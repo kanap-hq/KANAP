@@ -65,8 +65,8 @@ async function testRefusals(world: World) {
   // The first cell filled counts, whichever row says the identifier; a name of two identifiers is two servers.
   const said = await load(world, uploaded(Buffer.from('server,server id,serial,software\nredon,,SN-1,Tool\nREDON,77,SN-2,Tool\nredon,78,,Tool\nredon,,,Tool two')), { dryRun: 'false' });
   assert.deepEqual([said.total, said.reading.servers, said.reading.installations], [4, 2, 3]);
-  const redon = (await world.h.controller.servers({ q: 'redon', limit: 50 }, world.ctx)).items.map((row) => [row.external_id, row.name, row.serial]).sort();
-  assert.deepEqual(redon, [['77', 'redon', 'SN-1'], ['78', 'redon', null]]);
+  const redon = (await Promise.all(['ready', 'to_decide'].map((state) => world.h.controller.servers({ state, q: 'redon', limit: 50 }, world.ctx)))).flatMap(({ items }) => items).map((row) => [row.external_id, row.name, row.serial, row.reason]).sort();
+  assert.deepEqual(redon, [['77', 'redon', 'SN-1', 'unknown_server'], ['78', 'redon', null, 'same_name']]);
   // More rows than the other lists take; formulas and markup stay text.
   const many = Array.from({ length: 20_500 }, (_, index) => `srv-${index % 50},=HYPERLINK("x") ${index} <b>`);
   const large = await load(world, uploaded(Buffer.from(['server,software', ...many.map((row) => row.replace(/"/g, ''))].join('\n'))), { dryRun: 'false' });

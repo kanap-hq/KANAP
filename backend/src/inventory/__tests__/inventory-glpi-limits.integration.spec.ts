@@ -68,7 +68,7 @@ async function anotherAddress(world: GlpiWorld) {
 
   assert.deepEqual((await linkOf(world, web)).map(({ name, state }) => [name, state]), [['web-one', 'linked']]);
   assert.deepEqual((await linkOf(world, db)).map(({ name, state }) => [name, state]), [['db-01', 'missing']]);
-  for (const name of ['mail-09', 'proxy-02']) assert.deepEqual((({ state, asset: record }) => [state, record])(await serverNamed(world, name)), ['to_decide', null], name);
+  for (const name of ['mail-09', 'proxy-02']) assert.deepEqual((({ state, asset: record }) => [state, record])(await serverNamed(world, name)), ['ready', null], name);
 
   // The scheduled run reads, and writes nothing before a person has applied.
   assert.deepEqual((await scheduled(world)).errors, []);

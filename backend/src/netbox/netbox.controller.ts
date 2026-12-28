@@ -94,7 +94,7 @@ export class NetboxController {
   @RequireLevel('infrastructure', 'admin')
   @Post('sync')
   startSync(@Body() body: NetboxSyncInput, @Req() req: any) {
-    return this.sync.startManualRun(this.manager(req), this.tenantId(req), body ?? {});
+    return this.sync.startManualRun(this.manager(req), this.tenantId(req), body ?? {}, req?.user?.sub ?? null);
   }
 
   @UseGuards(PermissionGuard)
@@ -127,8 +127,15 @@ export class NetboxController {
 
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
-  @Post('records/:id/retire-asset')
-  retireAsset(@Param('id') id: string, @Req() req: any) {
-    return this.sync.retireAsset(this.manager(req), this.tenantId(req), id, req?.user?.sub ?? null);
+  @Post('records/:id/keep')
+  keepRecord(@Param('id') id: string, @Req() req: any) {
+    return this.sync.keepRecord(this.manager(req), this.tenantId(req), id, true);
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'admin')
+  @Post('records/:id/unkeep')
+  unkeepRecord(@Param('id') id: string, @Req() req: any) {
+    return this.sync.keepRecord(this.manager(req), this.tenantId(req), id, false);
   }
 }

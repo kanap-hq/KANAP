@@ -168,6 +168,10 @@ export async function apply(world: World, body: Record<string, unknown> = {}) {
 export async function decideServer(world: World, name: string, decision: Record<string, unknown>) {
   return world.h.controller.decideServers({ ids: [(await serverNamed(world, name)).id], decision }, world.ctx);
 }
+/** Makes these machines questions, as a workspace without a location has them: nothing says where a new record would be. */
+export async function unplaced(world: World, ...hosts: string[]): Promise<void> {
+  await world.mg.query(`UPDATE asset_external_links SET proposal = '{"by":"rule","reason":"unknown_server"}'::jsonb WHERE tenant_id = $1 AND external_name = ANY($2::text[]) AND state = 'ambiguous'`, [world.tenantId, hosts]);
+}
 export async function decide(world: World, name: string, decision: Record<string, unknown>) {
   return world.h.controller.decideSoftware({ ids: [(await softwareNamed(world, name)).id], decision }, world.ctx);
 }

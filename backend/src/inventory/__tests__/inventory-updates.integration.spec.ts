@@ -4,22 +4,26 @@ import {
   application, apply, asset, contextOf, decide, difference, host, id, linksOf, read, refused, removeLink, runInventorySpec, software, softwareNamed, technology, type World,
 } from './inventory.fixtures';
 
-// What Apply creates for an application nobody recorded, and the differences a person takes the
-// inventory's word for (fourth round of trials of 26.12.5): both are said first, and written on Apply.
+// What Apply creates for an application nobody recorded, what a new server is proposed with, and what a
+// person answers to the differences (one screen, 26.12.5): all is said first, and written by the one Apply.
 
 const MARIADB = (number: string) => software('Ubuntu', 'mariadb-server', `1:${number}-0ubuntu0.24.04.1`);
 const shown = async (world: World) => (await world.h.controller.differences({}, world.ctx)).items;
 const keyOf = async (world: World, kind: string) => {
   const found = (await shown(world)).filter((row) => row.kind === kind);
   assert.equal(found.length, 1, `${kind}: ${JSON.stringify(await difference(world))}`);
-  assert.ok(found[0].update, `${kind} can be updated`);
-  return found[0].update!;
+  assert.ok(found[0].can_take, `${kind} can be taken`);
+  return found[0].key;
 };
-/** Reads what it changes, then changes it. */
-async function update(world: World, ...differences: string[]) {
-  const preview = await world.h.controller.preview({ differences }, world.ctx);
-  const report = await world.h.controller.apply({ differences, digest: preview.digest }, world.ctx);
+const answer = (world: World, answered: 'take' | 'keep' | null, ...keys: string[]) => world.h.controller.answerDifferences({ keys, answer: answered }, world.ctx);
+const answers = async (world: World) => (await shown(world)).map((row) => [row.kind, row.answer]);
+/** Answers that the record takes it, reads what Apply changes, then applies. */
+async function update(world: World, ...keys: string[]) {
+  assert.deepEqual(await answer(world, 'take', ...keys), { updated: keys.length, skipped: [] });
+  const preview = await world.h.controller.preview({}, world.ctx);
+  const report = await world.h.controller.apply({ digest: preview.digest }, world.ctx);
   assert.ok(report.id, 'its report is kept');
+  assert.equal(report.refused.total, 0);
   return report;
 }
 const deployments = (world: World) => world.mg.query(
@@ -80,13 +84,17 @@ async function testVersion(world: World) {
   const typed = await id(world.mg, `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, source, notes) VALUES ($1, $2, $3, $4, '10.6.1', 'manual', 'mine')`, [world.tenantId, srv, mariadb.id, mariadb.versions[0]]);
   await read(world, [host('moelan', [MARIADB('10.11.13')])]);
   await apply(world);
-  await read(world, [host('moelan', [MARIADB('10.11.13'), software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')])]);
   const key = await keyOf(world, 'version_differs');
-  const preview = await world.h.controller.preview({ differences: [key] }, world.ctx);
-  assert.deepEqual([preview.links.updated, preview.links.created, preview.links.items.map(({ technology: name, version, server }) => [name, version, server])], [1, 0, [['MariaDB', '1:10.11.13-0ubuntu0.24.04.1', 'moelan']]]);
-  await refused(world, () => world.h.controller.apply({ differences: [key], digest: 'other' }, world.ctx), 409, 'inventory_changed');
+  const nothing = await world.h.controller.preview({}, world.ctx);
+  assert.deepEqual([nothing.links.updated, nothing.differences], [0, 1], 'a question writes nothing');
+  await answer(world, 'take', key);
+  assert.deepEqual(await answers(world), [['version_differs', 'take']]);
+  assert.equal((await linksOf(world, srv))[0].version, '10.6', 'nothing before Apply');
+  const preview = await world.h.controller.preview({}, world.ctx);
+  assert.deepEqual([preview.links.updated, preview.links.created, preview.differences, preview.links.items.map(({ technology: name, version, server }) => [name, version, server])], [1, 0, 0, [['MariaDB', '1:10.11.13-0ubuntu0.24.04.1', 'moelan']]]);
+  await refused(world, () => world.h.controller.apply({ digest: nothing.digest }, world.ctx), 409, 'inventory_changed');
   await update(world, key);
-  assert.deepEqual(await linksOf(world, srv), [{ technology: 'MariaDB', version: '10.11', number: '1:10.11.13-0ubuntu0.24.04.1', source: 'agent:file', os: false }], 'and Apache waits for Apply');
+  assert.deepEqual(await linksOf(world, srv), [{ technology: 'MariaDB', version: '10.11', number: '1:10.11.13-0ubuntu0.24.04.1', source: 'agent:file', os: false }]);
   const [kept] = await world.mg.query(`SELECT id, notes FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, srv]);
   assert.deepEqual(kept, { id: typed, notes: 'mine' }, 'the same link, with its notes');
   const [entry] = await world.mg.query(`SELECT before_json->>'source' AS before, after_json->>'source' AS after FROM audit_log WHERE tenant_id = $1 AND table_name = 'asset_technologies' AND action = 'update' ORDER BY created_at DESC LIMIT 1`, [world.tenantId]);
@@ -154,19 +162,89 @@ async function testBackAndDeployed(world: World) {
   assert.deepEqual(await difference(world), []);
 }
 
+/** Kept: the question comes back once the inventory says something else, and not before. */
+async function testKept(world: World) {
+  const srv = await asset(world, 'nizon');
+  const mariadb = await technology(world, 'MariaDB', 'MariaDB Foundation', ['10.6', '10.11']);
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, source) VALUES ($1, $2, $3, $4, '10.6.1', 'manual')`, [world.tenantId, srv, mariadb.id, mariadb.versions[0]]);
+  await read(world, [host('nizon', [MARIADB('10.11.13')])]);
+  await apply(world);
+  const key = await keyOf(world, 'version_differs');
+  await answer(world, 'keep', key);
+  const list = async (filter: string) => (await world.h.controller.differences({ answer: filter }, world.ctx)).total;
+  assert.deepEqual([await list('open'), await list('keep'), await list('take')], [0, 1, 0]);
+  assert.equal((await apply(world)).id, null, 'and nothing is written');
+  await read(world, [host('nizon', [MARIADB('10.11.13')])]);
+  assert.deepEqual(await answers(world), [['version_differs', 'keep']], 'the same reading asks nothing');
+  await read(world, [host('nizon', [MARIADB('10.11.15')])]);
+  assert.deepEqual(await answers(world), [['version_differs', null]], 'another number does');
+  await answer(world, 'keep', key);
+  await answer(world, null, key);
+  assert.deepEqual(await answers(world), [['version_differs', null]], 'and an answer is taken back');
+  const said = await world.mg.query(`SELECT before_json->>'answer' AS before, after_json->>'answer' AS after FROM audit_log WHERE tenant_id = $1 AND table_name = 'inventory_differences' ORDER BY created_at, id`, [world.tenantId]);
+  assert.equal(said.length, 3);
+  assert.equal((await linksOf(world, srv))[0].version, '10.6');
+}
+
+/** A server listed no more: its record is retired once a person says so, or kept. */
+async function testRetired(world: World) {
+  const [gone, stays] = [await asset(world, 'scaer'), await asset(world, 'elliant')];
+  await read(world, [host('scaer', []), host('elliant', []), host('tourch', [])]);
+  await apply(world);
+  await read(world, [host('tourch', [])]);
+  const missing = (await shown(world)).filter(({ kind }) => kind === 'server_missing');
+  assert.deepEqual(missing.map(({ can_take, answer: given }) => [can_take, given]), [[true, null], [true, null]]);
+  const of = (assetId: string) => missing.find(({ server }) => server.asset?.id === assetId)!.key;
+  await answer(world, 'keep', of(stays));
+  const report = await update(world, of(gone));
+  assert.deepEqual([report.retired.servers, report.retired.items.map(({ name }) => name)], [1, ['scaer']]);
+  const status = await world.mg.query(`SELECT name, status FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY name`, [world.tenantId, [gone, stays]]);
+  assert.deepEqual(status.map((row: any) => [row.name, row.status === 'retired']), [['elliant', false], ['scaer', true]]);
+  assert.deepEqual(await answers(world), [['server_missing', 'keep']], 'a retired record is no question');
+}
+
+/** One the record refuses is said and asked again; the rest is written. */
+async function testRefusedAnswer(world: World) {
+  const srv = await asset(world, 'guiscriff');
+  await read(world, [host('guiscriff', [MARIADB('10.11.13')], { serial: 'SN-G-0001' }), host('lanvenegen', [])], true, 'glpi');
+  await apply(world);
+  await world.mg.query(`UPDATE assets SET name = 'old', hostname = NULL, fqdn = NULL WHERE id = $1`, [srv]);
+  await asset(world, 'guiscriff');
+  await read(world, [host('guiscriff', [MARIADB('10.11.13'), software('Ubuntu', 'apache2', '2.4.58-1ubuntu8.21')], { serial: 'SN-G-0001' }), host('lanvenegen', [])], true, 'glpi');
+  await answer(world, 'take', await keyOf(world, 'name_differs'));
+  const report = await apply(world);
+  assert.deepEqual(report.refused.items.map(({ kind, name }) => [kind, name]), [['difference', 'old']]);
+  assert.equal((await linksOf(world, srv)).length, 2, 'Apache is written');
+  assert.deepEqual((await answers(world)).filter(([kind]) => kind === 'name_differs'), [['name_differs', null]]);
+}
+
+/** A new server is ready with what the workspace has most, then with what the person chose last. */
+async function testNewServers(world: World) {
+  const { controller } = world.h;
+  const other = await id(world.mg, `INSERT INTO locations (tenant_id, name, hosting_type, location_reference) VALUES ($1, 'Aaa second site', 'on_prem', 'LOC-SECOND')`, [world.tenantId]);
+  for (const name of ['un', 'deux']) await asset(world, name, { kind: 'physical_server' });
+  await read(world, [host('mellac', [MARIADB('10.11.13')]), host('baye', [], { kind: 'VMware' })], false);
+  const proposed = async (name: string) => { const row = (await controller.servers({ state: 'ready' }, world.ctx)).items.find((item) => item.name === name)!; return [row.decided_by, row.proposal!.asset!.kind, row.proposal!.asset!.environment, row.proposal!.asset!.location_id === world.locationId]; };
+  assert.deepEqual(await proposed('mellac'), ['rule', 'physical_server', 'prod', true]);
+  assert.deepEqual(await proposed('baye'), ['rule', 'virtual_machine', 'prod', true], 'what the machine says of itself counts first');
+  const summary = await controller.summary(world.ctx);
+  assert.deepEqual([summary.servers.ready, summary.servers.to_decide, summary.software.ready], [2, 0, 1], 'its software is ready with it');
+  const [baye] = (await controller.servers({ state: 'ready', q: 'baye' }, world.ctx)).items;
+  await controller.decideServers({ ids: [baye.id], decision: { action: 'create', asset: { kind: 'virtual_machine', environment: 'test', location_id: other } } }, world.ctx);
+  await read(world, [host('arzano', [])], false);
+  assert.deepEqual(await proposed('arzano'), ['rule', 'virtual_machine', 'test', false]);
+  assert.deepEqual(await proposed('mellac'), ['rule', 'physical_server', 'prod', true], 'what was proposed stays');
+  const report = await apply(world);
+  assert.deepEqual([report.servers.created, report.links.created], [3, 1]);
+}
+
 /** What a request may name, and what is settled on the record alone. */
 async function testRequests(world: World) {
   const { controller } = world.h;
-  for (const differences of [[], ['software:1'], ['name:x'], 'link:', Array(501).fill('link:00000000-0000-4000-8000-000000000000')]) await refused(world, () => controller.preview({ differences } as any, world.ctx), 400);
-  await refused(world, () => controller.preview({ differences: ['link:00000000-0000-4000-8000-000000000000'], source: 'file' } as any, world.ctx), 400);
-  await asset(world, 'scaer');
-  await read(world, [host('scaer', [MARIADB('10.11.13')])]);
-  const nothing = await controller.apply({ differences: ['link:00000000-0000-4000-8000-000000000000'] }, world.ctx);
-  assert.deepEqual([nothing.id, nothing.servers.linked, nothing.links.created], [null, 0, 0], 'a difference that is gone writes nothing, and nothing else is written');
-  await apply(world);
-  await read(world, [host('other', [])]);
-  const [gone] = (await shown(world)).filter(({ kind }) => kind === 'server_missing');
-  assert.equal(gone.update, null);
+  const unknown = 'link:00000000-0000-4000-8000-000000000000';
+  for (const keys of [undefined, [], ['software:1'], ['name:x'], 'link:', Array(501).fill(unknown)]) await refused(world, () => controller.answerDifferences({ keys, answer: 'take' } as any, world.ctx), 400);
+  await refused(world, () => controller.answerDifferences({ keys: [unknown], answer: 'yes' }, world.ctx), 400);
+  assert.deepEqual(await answer(world, 'take', unknown), { updated: 0, skipped: [{ id: unknown, reason: 'not_found' }] });
 }
 
-void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testRequests]);
+void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testKept, testRetired, testRefusedAnswer, testNewServers, testRequests]);

@@ -14,6 +14,7 @@ import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
+import { DIFFERENCE_ANSWERS } from './difference-answers';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
@@ -1041,8 +1042,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, completed, updated, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
+const countsOf = ({ servers, completed, updated, retired, technologies, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, links_removed: links?.removed ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0, applications_created: applications?.created ?? 0, deployments: applications?.deployments?.created ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });
@@ -1050,15 +1051,25 @@ const countsOf = ({ servers, completed, updated, technologies, versions, links, 
 type OfApplication = { application: { kind: 'application'; id: string } | Extract<SoftwareTarget, { kind: 'new_application' }> };
 type Named = { applications: { items: OfApplication[]; deployments?: { items: OfApplication[] } } };
 
-/** A page of what the inventories and the records say differently, the applications named as above. */
+const ANSWER_FILTERS = ['open', ...DIFFERENCE_ANSWERS] as const;
+
+/**
+ * A page of what the inventories and the records say differently, the applications named as above. `answer`: those a
+ * person answered so, or nobody yet (`open`). `counts`: how many of each, whatever the page.
+ */
 export async function showDifferences(all: readonly Difference[], query: Record<string, unknown>, rights: ApplicationRights) {
   const { page, limit } = pageOf(query);
-  const kept = all.filter((row) => (!query.kind || row.kind === query.kind) && (!query.source || row.source === query.source));
+  const answer = oneOf(query.answer, ANSWER_FILTERS, 'answer');
+  const q = boundedText(query.q, 100)?.toLowerCase();
+  const matching = all.filter((row) => (!query.kind || row.kind === query.kind) && (!query.source || row.source === query.source)
+    && (!q || [row.server.name, row.server.asset?.name, row.technology?.name].some((name) => name?.toLowerCase().includes(q))));
+  const answered = (wanted: (typeof ANSWER_FILTERS)[number]) => matching.filter((row) => (row.answer ?? 'open') === wanted);
+  const kept = answer ? answered(answer) : matching;
   const rows = kept.slice((page - 1) * limit, page * limit);
   const names = await rights.named(rows.flatMap((row) => row.application_id ?? []));
   return {
     items: rows.map(({ application_id, ...row }) => ({ ...row, application: application_id ? shownApplication(names.get(application_id)) : null })),
-    total: kept.length, page, limit,
+    total: kept.length, page, limit, counts: Object.fromEntries(ANSWER_FILTERS.map((wanted) => [wanted, answered(wanted).length])) as Record<(typeof ANSWER_FILTERS)[number], number>,
   };
 }
 

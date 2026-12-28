@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { assetNameKey } from '../assets/asset-rules';
 import { writeAuditLog, writeAuditLogs } from '../audit/audit.service';
+import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import type { KeptAnswer } from './difference-answers';
 import { InventoryKadService } from './inventory-kad.service';
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { InventoryNamesService } from './inventory-names.service';
@@ -10,6 +13,7 @@ import {
 } from './inventory.types';
 import { writtenOnceSql } from './inventory-plan';
 import { withoutNestedLoops } from './inventory-statement';
+import { newServerDefaults, type NewAsset } from './new-server';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
 import { recognize, targetKey } from './software-recognition';
@@ -30,6 +34,7 @@ export type ReadingCounts = {
 export const noReading = (): ReadingCounts => ({ servers: 0, software: 0, installations: 0, added: 0, updated: 0, missing: 0, servers_added: 0, servers_missing: 0 });
 
 type StoredHost = { id: string; external_id: string; asset_id: string | null; state: string; observed: ObservedHost; proposal: Proposal; candidate_asset_ids: string[] };
+type Machine = { source: string; external_id: string; observed: ObservedHost };
 type StoredInstallation = { id: string; host_id: string; software_id: string; version: string; written: boolean; /** A decision let go of its link, which it still knows (`LET_GO`). */ left: boolean | null; missing: boolean };
 
 /**
@@ -45,7 +50,7 @@ export type Proposal = {
   reason: string;
   action?: 'link' | 'create' | 'set_aside';
   asset_id?: string;
-  asset?: { kind: string; environment: string; location_id: string };
+  asset?: NewAsset;
   /** When, who (the user, when a person decided) and why, and since when a complete reading leaves the machine out. */
   at?: string;
   person?: string;
@@ -57,6 +62,8 @@ export type Proposal = {
   missing_since?: string;
   /** The fields of the record this machine filled, or tried to: never again. The exact numbers it filled on the links of others too (`filledNumber`). */
   filled?: string[];
+  /** What a person answered to its differences, by their key (`difference-answers.ts`). */
+  answers?: Record<string, KeptAnswer>;
 };
 
 /** What the history of a machine keeps of it, before and after a decision. */
@@ -95,6 +102,7 @@ export class InventoryReadingService {
     private readonly names: InventoryNamesService,
     private readonly kad: InventoryKadService,
     private readonly cpeEvents: TechnologyCpeEvents,
+    private readonly itOps: ItOpsSettingsService,
   ) {}
 
   /** The whole reading of a source at once. */
@@ -377,6 +385,7 @@ export class InventoryReadingService {
     });
     const byExternalId = new Map(stored.map((row) => [row.external_id, row]));
     const { index, assets } = await this.names.servers(mg, tenantId);
+    const proposed = await this.proposals(mg, tenantId, stored.map((row) => ({ ...row, source })));
     // A record belongs to one machine of a source: the one it is linked to, or the one a person said.
     const holders = new Map<string, string>();
     for (const row of stored) {
@@ -400,7 +409,7 @@ export class InventoryReadingService {
         const found = recognizeServer(observed, index, assets, (assetId) => holders.has(assetId) && holders.get(assetId) !== externalId);
         // The record it had, or that was chosen for it, was deleted: whatever the rules find now, a person says.
         const lost = row?.state === 'linked' || row?.proposal.reason === 'asset_deleted' || (!!row && row.proposal.by !== 'rule');
-        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found), ...leftToPerson(row), ...stillInDoubt(row, observed, found) }, candidates: found.candidates, asset_id: null };
+        const reading: Reading = { row, observed, state: found.state === 'set_aside' ? 'ignored' : 'ambiguous', proposal: { ...proposed(found, { source, external_id: externalId, observed }, row?.proposal), ...leftToPerson(row), ...stillInDoubt(row, observed, found) }, candidates: found.candidates, asset_id: null };
         if (lost) Object.assign(reading, { state: 'ambiguous', proposal: { by: 'rule', reason: 'asset_deleted', ...leftToPerson(row) } });
         // The record refused what was asked for it: the question and its reason stay, unless the rules now find the record.
         else if (row?.proposal.reason === 'refused' && found.state !== 'ready') Object.assign(reading, { state: 'ambiguous', proposal: withoutMissing(row.proposal) });
@@ -446,18 +455,48 @@ export class InventoryReadingService {
   async proposeAgain<T extends { id: string; source: string; external_id: string; observed: ObservedHost }>(mg: EntityManager, tenantId: string, rows: readonly T[]) {
     if (rows.length === 0) return [];
     const { index, assets } = await this.names.servers(mg, tenantId);
+    const others: Array<Machine & { proposal: Proposal }> = [];
     const changes: Array<{ row: T; proposal: Proposal; candidates: string[] }> = [];
     const again = new Set(rows.map(({ id }) => id));
     const holders = new Set<string>();
     for (const source of new Set(rows.map((row) => row.source))) {
-      for (const host of await this.hosts(mg, tenantId, source as InventorySource)) if (!again.has(host.id)) holders.add(`${source}|${host.asset_id ?? host.proposal.asset_id ?? claimOf(host)}`);
+      for (const host of await this.hosts(mg, tenantId, source as InventorySource)) {
+        if (again.has(host.id)) continue;
+        holders.add(`${source}|${host.asset_id ?? host.proposal.asset_id ?? claimOf(host)}`);
+        others.push({ ...host, source });
+      }
     }
+    const proposed = await this.proposals(mg, tenantId, others);
     for (const row of rows) {
       const found = recognizeServer(row.observed, index, assets, (assetId) => holders.has(`${row.source}|${assetId}`));
       if (found.assetId) holders.add(`${row.source}|${found.assetId}`);
-      changes.push({ row, proposal: proposed(found), candidates: found.candidates });
+      changes.push({ row, proposal: proposed(found, row), candidates: found.candidates });
     }
     return changes;
+  }
+
+  /**
+   * What the rules propose for a machine. One that nothing in the workspace looks like is a new server, ready with
+   * the type, the environment and the place `newServerDefaults` gives it, or those it was already proposed with.
+   * Two machines of one name in a source are not two records: the second is a question. `known`: the machines there already.
+   */
+  private async proposals(mg: EntityManager, tenantId: string, known: ReadonlyArray<Machine & { proposal: Proposal }>): Promise<(found: ServerRecognition, machine: Machine, before?: Proposal) => Proposal> {
+    const { serverKinds } = await this.itOps.getSettings(tenantId, { manager: mg });
+    const defaults = await newServerDefaults(mg, tenantId, serverKinds);
+    const nameOf = ({ source, observed }: Machine) => `${source}|${assetNameKey(observed.name)}`;
+    const named = new Map(known.flatMap((row) => (row.proposal.action === 'create' ? [[nameOf(row), row.external_id] as const] : [])));
+    return (found, machine, before) => {
+      const base = { by: 'rule' as const, reason: found.reason };
+      if (found.state === 'ready') return { ...base, action: 'link', asset_id: found.assetId! };
+      if (found.state === 'set_aside') return { ...base, action: 'set_aside' };
+      if (found.reason !== 'unknown_server') return base;
+      const name = nameOf(machine);
+      if ((named.get(name) ?? machine.external_id) !== machine.external_id) return { ...base, reason: 'same_name' };
+      const asset = (before?.by === 'rule' && before.action === 'create' && before.asset) || defaults(machine.observed);
+      if (!asset) return base;
+      named.set(name, machine.external_id);
+      return { ...base, action: 'create', asset };
+    };
   }
 
   private hosts(mg: EntityManager, tenantId: string, source: InventorySource): Promise<StoredHost[]> {
@@ -579,10 +618,6 @@ function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found
 /** The record the rules or Kad give a machine, or gave it before another one asked for the same. */
 const claimOf = ({ asset_id, proposal, candidate_asset_ids }: StoredHost): string | null =>
   (asset_id || proposal.by === 'person' ? null : proposal.asset_id ?? (proposal.reason === 'record_taken' ? candidate_asset_ids[0] ?? null : null));
-
-const proposed = (found: ServerRecognition): Proposal => ({
-  by: 'rule', reason: found.reason, ...(found.state === 'ready' ? { action: 'link' as const, asset_id: found.assetId! } : found.state === 'set_aside' ? { action: 'set_aside' as const } : {}),
-});
 
 const withoutMissing = ({ missing_since: _, ...proposal }: Proposal): Proposal => proposal;
 

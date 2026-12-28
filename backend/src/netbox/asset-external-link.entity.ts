@@ -71,7 +71,7 @@ export class AssetExternalLink {
   @Column('text', { array: true, nullable: true })
   managed_fields!: string[] | null;
 
-  /** What the software inventory reads of this machine, and what becomes of it (`inventory/`). NULL on every other link. */
+  /** What the software inventory reads of this machine, and what becomes of it (`inventory/`). NULL on every other link, except `{"kept": true}` in `proposal`: gone from Netbox, and its asset stays. */
   @Column('jsonb', { nullable: true })
   observed!: Record<string, unknown> | null;
 

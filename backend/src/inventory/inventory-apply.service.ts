@@ -15,7 +15,7 @@ import { OperatingSystemService } from '../technologies/operating-system.service
 import { TechnologiesService } from '../technologies/technologies.service';
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { technologyReference } from '../technologies/technology-rows';
-import { fieldUpdate, linkUpdate, machinesOf, softwareUpdate, systemUpdate } from './difference-updates';
+import { fieldKey, forgetAnswers, keptAnswers, linkKey, missingKey, netboxSystemKey, numbersKey, softwareKey, systemKey, valueOf, type DifferenceAnswer, type KeptAnswer } from './difference-answers';
 import { applicationsNamed, type ApplicationRights } from './inventory-applications';
 import { InventoryNamesService } from './inventory-names.service';
 import { connectionsFirst, filledNumber, filledNumbers, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
@@ -36,8 +36,6 @@ export type ApplyScope = {
   source?: InventorySource;
   /** Only what a person has applied once already: the servers that have their record, the software written somewhere as what it is today, on technologies that exist. The rest waits for them. */
   decided?: true;
-  /** Some differences alone (`Difference.update`): the inventory's word replaces the record's there, and nothing else is written. */
-  differences?: string[];
 };
 
 type HostRow = {
@@ -60,12 +58,14 @@ type NewApplication = Extract<SoftwareTarget, { kind: 'new_application' }>;
 type Assignment = { host: HostRow; /** Null: `created`, which Apply creates. */ application_id: string | null; created?: NewApplication; /** The application has no deployment there: Apply creates it. */ environment?: string; rows: InstallationRow[]; installations: string[]; state: 'assigned' | 'write' | 'removed' | 'no_deployment' | 'several_deployments' | 'withheld'; assignment_id?: string; instance_id?: string; /** Nothing new to keep of a removal. */ settled?: boolean; /** The person may write its servers. */ readable?: boolean; /** The one another source writes for the same record. */ same_as?: Assignment };
 /** What GLPI fills on a record it knows alone, and where the two do not say the same. */
 type Fields = { host: HostRow; asset_id: string; fills: Partial<Record<Fill, string>>; differs: FieldDifference[]; record: ServerRecord; /** The fields a person takes the inventory's word for. */ taken: FieldDifference[] };
+/** A record whose machine the inventory lists no more, that a person retires. */
+type Retired = { host_id: string; asset: { id: string; reference: string | null; name: string } };
 /** A link of the inventory that no installation holds any more, to take off its server. */
 type Drop = { id: string; asset: string; technology_id: string; technology: string; version: string | null };
-type State = { drops: Drop[]; hosts: HostRow[]; fields: Fields[]; doubts: Doubt[]; groups: Group[]; systems: System[]; assignments: Assignment[]; names: Map<string, { reference: string | null; name: string; versions: PlanVersion[] }>; completed: Map<string, string> };
+type State = { drops: Drop[]; /** The records to retire, their machine being gone. */ retired: Retired[]; hosts: HostRow[]; fields: Fields[]; doubts: Doubt[]; groups: Group[]; systems: System[]; assignments: Assignment[]; names: Map<string, { reference: string | null; name: string; versions: PlanVersion[] }>; completed: Map<string, string> };
 
 /** What a record answered to a row that could not be written: the row is a question again, with this reason. */
-export type Refusal = { kind: 'server' | 'software' | 'operating_system'; id: string; name: string; code: string | null; message: string };
+export type Refusal = { kind: 'server' | 'software' | 'operating_system' | /** `id`: the key of the difference taken. */ 'difference'; id: string; name: string; code: string | null; message: string };
 
 export type DifferenceKind = 'version_differs' | 'numbers_differ' | 'operating_system_differs' | 'operating_system_netbox' | `${ServerField}_differs` | 'operating_system_removed' | 'software_missing' | 'link_left' | 'server_missing' | 'link_removed' | 'no_deployment' | 'several_deployments';
 export type Difference = {
@@ -79,9 +79,14 @@ export type Difference = {
   since: string | null;
   /** A server an inventory lists no more, that Netbox still has: to look at, not to retire. */
   in_netbox?: boolean;
-  /** What Apply takes in `differences` to write what the inventory says. Null: it is settled on the record. */
-  update: string | null;
+  /** What it is answered by (`difference-answers.ts`). Two rows of one key have one answer. */
+  key: string;
+  /** Apply can write what the inventory says. Otherwise it is settled on the record. */
+  can_take: boolean;
+  /** `take`: the next Apply writes it. `keep`: the record keeps what it has, until the inventory says something else. */
+  answer: DifferenceAnswer | null;
 };
+type Found = Omit<Difference, 'answer'>;
 
 /** What Apply would change on the record of a machine: what it has, and what it gets. */
 export type ServerUpdate = { operating_system?: { from: string | null; to: string; /** The exact number alone changes. */ number?: string }; /** What was empty on it. */ fields?: Array<{ field: Fill; to: string }> };
@@ -132,8 +137,8 @@ export class InventoryApplyService {
   ) {}
 
   async preview(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights) {
-    const state = await this.state(scope, opts, rights);
-    return { ...await this.describe(state, scope, opts), refused: refusals([]) };
+    const taken = await this.taken(scope, opts, rights);
+    return { ...await this.describe(await this.state(scope, opts, rights, { taken }), scope, opts), refused: refusals([]) };
   }
 
   /** Whether an application would write anything. */
@@ -144,39 +149,44 @@ export class InventoryApplyService {
   async apply(scope: ApplyScope & { digest?: string }, opts: InventoryOpts, rights: ApplicationRights) {
     const { manager: mg, tenantId, userId = null } = opts;
     await lockInventory(mg, tenantId);
-    let state = await this.state(scope, opts, rights);
+    const taken = await this.taken(scope, opts, rights);
+    let state = await this.state(scope, opts, rights, { taken });
     let announced = await this.describe(state, scope, opts);
     if (scope.digest && scope.digest !== announced.digest) {
       throw new ConflictException({ statusCode: 409, code: 'inventory_changed', message: 'What Apply would do changed since you read it.', preview: { ...announced, refused: refusals([]) } });
     }
-    if (!scope.decided && !scope.differences && !scope.software_ids && !scope.server_ids && scope.source !== 'file') await personAppliedGlpi(mg, tenantId);
+    if (!scope.decided && !scope.software_ids && !scope.server_ids && scope.source !== 'file') await personAppliedGlpi(mg, tenantId);
     if (!pending(state)) return { id: null, ...announced, refused: refusals([]) };
     const refused: Refusal[] = [];
     const unmarked = new Set<string>();
+    const written = Array.from(taken);
     for (;;) {
       await mg.query('SAVEPOINT inventory_apply');
-      const found = await this.write(state, scope, opts, rights, unmarked);
+      const found = await this.write(state, scope, opts, rights, { unmarked, taken });
       if (found.length === 0) break;
-      // A difference is no question to send back: the person reads why, and nothing of the request is written.
-      if (scope.differences) throw new ConflictException({ statusCode: 409, code: found[0].code ?? undefined, message: `${found[0].name}: ${found[0].message}` });
       // As if they had never been asked: the plan of the others is worked out again without them.
       await mg.query('ROLLBACK TO SAVEPOINT inventory_apply');
       refused.push(...found);
-      for (const { kind, id } of found) if (kind === 'operating_system') unmarked.add(id);
+      for (const { kind, id } of found) {
+        if (kind === 'operating_system') { unmarked.add(id); taken.delete(systemKey(id)); }
+        if (kind === 'difference') taken.delete(id);
+      }
       await this.sendBack(state, found, opts);
-      state = await this.state(scope, opts, rights, unmarked);
+      state = await this.state(scope, opts, rights, { unmarked, taken });
       announced = await this.describe(state, scope, opts);
     }
+    // Written, or refused and a question again.
+    await forgetAnswers(mg, tenantId, written);
     await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     const id = randomUUID();
     const said = { ...announced, refused: refusals(refused) };
-    const report = { ...said, digest: undefined, scope: { differences: scope.differences ?? null, software_ids: scope.software_ids ?? null, server_ids: scope.server_ids ?? null, source: scope.source ?? null, decided: scope.decided ?? false } };
+    const report = { ...said, digest: undefined, scope: { software_ids: scope.software_ids ?? null, server_ids: scope.server_ids ?? null, source: scope.source ?? null, decided: scope.decided ?? false } };
     await writeAuditLog(mg, { table: INVENTORY_REPORT_TABLE, recordId: id, action: 'apply', before: null, after: report, userId, ...opts.audit });
     return { id, ...said };
   }
 
   /** Writes the plan. With a refusal, what it wrote is undone by the caller. */
-  private async write(planned: State, scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, unmarked: ReadonlySet<string>): Promise<Refusal[]> {
+  private async write(planned: State, scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, but: { unmarked: ReadonlySet<string>; taken: ReadonlySet<string> }): Promise<Refusal[]> {
     const { manager: mg, tenantId } = opts;
     const refused: Refusal[] = [];
     await this.materialize(planned, opts, refused);
@@ -192,7 +202,7 @@ export class InventoryApplyService {
     if (technologyIds.length > 0) {
       await mg.query(`SELECT id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR NO KEY UPDATE`, [tenantId, technologyIds]);
     }
-    const state = await this.state(scope, opts, rights, unmarked);
+    const state = await this.state(scope, opts, rights, but);
     await this.createVersions(state, opts, refused);
     if (refused.length > 0) return refused;
     await this.writeLinks(state, opts);
@@ -200,6 +210,7 @@ export class InventoryApplyService {
     const numbered = await this.writeNumbers(state, opts);
     await this.writeFields(state, opts, refused);
     await this.dropLinks(state, opts);
+    await this.retire(state, opts, refused);
     await this.writeAssignments(state, opts, refused);
     if (refused.length > 0) return refused;
     for (const technologyId of new Set([...technologyIds, ...numbered])) {
@@ -261,11 +272,13 @@ export class InventoryApplyService {
     return found;
   }
 
-  /** Everything an application reads, in a fixed number of queries, with what it would do. */
-  private async state(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, unmarked: ReadonlySet<string> = new Set()): Promise<State> {
+  /**
+   * Everything an application reads, in a fixed number of queries, with what it would do. `taken`: the differences
+   * where the inventory's word replaces the record's; without them, all that Apply leaves alone is a difference.
+   */
+  private async state(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, { unmarked = new Set(), taken }: { unmarked?: ReadonlySet<string>; taken?: ReadonlySet<string> } = {}): Promise<State> {
     const { manager: mg, tenantId } = opts;
-    const taken = scope.differences && new Set(scope.differences);
-    const hosts = await this.hosts(mg, tenantId, taken ? { server_ids: machinesOf(taken), decided: true } : scope);
+    const hosts = await this.hosts(mg, tenantId, scope);
     const byId = new Map(hosts.map((host) => [host.id, host]));
     const rows = await withoutNestedLoops<InstallationRow[]>(mg,
       `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, ${leftLinkSql('i')} AS left_link, s.name AS software_name, s.package_format, s.target
@@ -316,15 +329,10 @@ export class InventoryApplyService {
     const fields = wanted ? [] : await this.fields(mg, tenantId, acting, taken);
     const systems = await this.systems(mg, tenantId, wanted ? [] : acting.filter(({ id }) => !unmarked.has(id)).sort(connectionsFirst), scope.decided, taken);
     const assignments = await this.planAssignments(mg, tenantId, kept.filter(({ target }) => isApplication(target)), rights, removed, taken);
-    const drops = taken ? (await this.leftBehind(mg, tenantId)).flatMap(({ drop }) => (drop && taken.has(linkUpdate(drop.id)) ? [drop] : [])) : [];
-    if (!taken) return { hosts: acting, fields, doubts, groups, systems, assignments, names, completed, drops };
-    return {
-      hosts: acting, doubts: [], names, completed: new Map(), drops,
-      fields: fields.filter((item) => item.taken.length > 0),
-      groups: groups.filter(({ host, target }) => target.kind === 'technology' && taken.has(softwareUpdate(host.id, target.id))),
-      systems: systems.filter(({ host }) => taken.has(systemUpdate(host.id))),
-      assignments: assignments.filter(({ host, application_id }) => application_id && taken.has(softwareUpdate(host.id, application_id))),
-    };
+    const gone = taken?.size ? (await this.leftBehind(mg, tenantId)).filter((row) => taken.has(row.key) && (!scope.source || row.source === scope.source)) : [];
+    const drops = gone.flatMap(({ drop }) => drop ?? []);
+    const retired = gone.flatMap(({ kind, can_take, server: { id, asset } }) => (kind === 'server_missing' && can_take ? [{ host_id: id!, asset: asset! }] : []));
+    return { hosts: acting, fields, doubts, groups, systems, assignments, names, completed, drops, retired };
   }
 
   /** What becomes of each technology on each machine, the connections first (`planGroup`). */
@@ -340,7 +348,7 @@ export class InventoryApplyService {
       const own = links.get(key) ?? [];
       const versions = names.get(targetKey(group.target))?.versions ?? [];
       const given: PlanGroup = { source: group.host.source, versions, installations: group.installations, links: own, removed: removed.has(writtenFor(group.host, group.target)), beside: beside(group), decided };
-      const plan = (group.target.kind === 'technology' && taken?.has(softwareUpdate(group.host.id, group.target.id)) ? takeOver(given) : null) ?? planGroup(given);
+      const plan = (group.target.kind === 'technology' && taken?.has(softwareKey(group.host.id, group.target.id)) ? takeOver(given) : null) ?? planGroup(given);
       // What it writes speaks for the record: another source that knows the server finds it there.
       for (const write of plan.writes) if (!write.link_id) write.planned_id = `new:${group.host.id}:${targetKey(group.target)}:${write.label ?? ''}`;
       const changed = new Set(plan.writes.map((write) => write.link_id));
@@ -517,8 +525,8 @@ export class InventoryApplyService {
       const record = records.get(host.asset_id!)!;
       const filled = new Set<string>(host.proposal.filled ?? []);
       const differs = fieldDifferences(host.observed, record);
-      const fills = record.in_netbox || taken ? {} : Object.fromEntries(Object.entries(emptyFields(host.observed, record)).filter(([field]) => !filled.has(field)));
-      return { host, asset_id: record.id, fills, differs, record, taken: record.in_netbox ? [] : differs.filter(({ field }) => taken?.has(fieldUpdate(field, host.id))) };
+      const fills = record.in_netbox ? {} : Object.fromEntries(Object.entries(emptyFields(host.observed, record)).filter(([field]) => !filled.has(field)));
+      return { host, asset_id: record.id, fills, differs, record, taken: record.in_netbox ? [] : differs.filter(({ field }) => taken?.has(fieldKey(field, host.id))) };
     });
   }
 
@@ -549,7 +557,7 @@ export class InventoryApplyService {
     const once: Array<{ id: string }> = await mg.query(`SELECT DISTINCT system_asset_id AS id FROM asset_external_links WHERE tenant_id = $1 AND system_asset_id IS NOT NULL`, [tenantId]);
     const written = new Set(once.map(({ id }) => id));
     const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
-    const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (!!taken?.has(systemUpdate(host.id)) && isPersons(current)) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
+    const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (!!taken?.has(systemKey(host.id)) && isPersons(current)) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
     const numberOf = (said: SystemRead, current: Mark) => {
       const system = besideRecord(said, current);
       return current.version && system.installed_version && sameSystem(this.operatingSystems, system, current) && saysMore(system.installed_version, current.version) ? system.installed_version : null;
@@ -580,7 +588,7 @@ export class InventoryApplyService {
       const given = same && !system.versioned && label !== system.label ? null : system.installed_version;
       const installed_version = given ?? (same ? current.installed_version : null);
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
-      const outcome = !current ? (written.has(key) && !taken?.has(systemUpdate(host.id)) ? 'removed' : 'write')
+      const outcome = !current ? (written.has(key) && !taken?.has(systemKey(host.id)) ? 'removed' : 'write')
         : !speaks(host, current) ? 'differs'
           : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
       const state = outcome === 'write' && decided && !system.known ? 'waits' : outcome;
@@ -634,7 +642,7 @@ export class InventoryApplyService {
         if (!item.same_as) written.set(key, item);
         return [item];
       }
-      const wanted = !!application_id && !!taken?.has(softwareUpdate(host.id, application_id));
+      const wanted = !!application_id && !!taken?.has(softwareKey(host.id, application_id));
       const existing = held.find((row) => row.asset_id === host.asset_id && row.application_id === application_id);
       if (!existing && !wanted && removed.has(writtenFor(host, target))) return [{ ...base, state: 'removed', settled: installations.every((row) => row.applied_version != null) }];
       if (!readable.has(application_id!)) return [{ ...base, state: 'withheld' }];
@@ -700,6 +708,7 @@ export class InventoryApplyService {
       state.fields.filter(toFill).map(({ host, fills, taken }) => [host.id, fills, taken]),
       assigned.map((item) => [item.host.id, item.instance_id ?? [targetKey(shown(item)), item.environment]]),
       state.drops.map(({ id }) => id),
+      state.retired.map(({ host_id }) => host_id),
     ])).digest('hex');
     const [waiting] = await withoutNestedLoops<Array<{ software: number; servers: number; installations: number }>>(mg,
       `WITH held AS (
@@ -715,7 +724,9 @@ export class InventoryApplyService {
          FROM held`,
       [tenantId, scope.source ?? null],
     );
-    const whole = !scope.software_ids && !scope.server_ids && !scope.differences;
+    const whole = !scope.software_ids && !scope.server_ids;
+    const left = [...this.differencesOf(state), ...(whole ? await this.otherDifferences(mg, tenantId, scope.source) : [])];
+    const open = this.answered(left, await keptAnswers(mg, tenantId)).filter(({ answer }) => !answer);
     return {
       digest,
       servers: {
@@ -740,8 +751,9 @@ export class InventoryApplyService {
         withheld: state.assignments.filter((item) => item.state === 'withheld').length,
         items: assigned.slice(0, ITEMS).map((item) => ({ application: shown(item), server: { id: item.host.id, name: item.host.name } })),
       },
-      waiting: scope.differences ? { software: 0, servers: 0, installations: 0 } : { ...waiting, servers: waiting.servers + state.doubts.length, installations: waiting.installations + state.doubts.reduce((sum, { installations }) => sum + installations, 0) },
-      differences: this.differencesOf(state).length + (whole ? (await this.otherDifferences(mg, tenantId, scope.source)).length : 0),
+      waiting: { ...waiting, servers: waiting.servers + state.doubts.length, installations: waiting.installations + state.doubts.reduce((sum, { installations }) => sum + installations, 0) },
+      retired: { servers: state.retired.length, items: state.retired.slice(0, ITEMS).map(({ host_id, asset }) => ({ id: host_id, name: asset.name, asset })) },
+      differences: new Set(open.map(({ key }) => key)).size,
     };
   }
 
@@ -1049,7 +1061,7 @@ export class InventoryApplyService {
         await this.attempt(mg, [], [], () => this.assets.upsertHardwareInfo(asset_id, hardware, tenantId, userId, { manager: mg, tenantId, ...audit } as Parameters<AssetsService['upsertHardwareInfo']>[4]));
       }
       for (const { field, read } of taken) {
-        await this.attempt(mg, refused, [{ kind: 'server', id: host.id, name: assetOf(host)?.name ?? host.name }], async () => {
+        await this.attempt(mg, refused, [{ kind: 'difference', id: fieldKey(field, host.id), name: assetOf(host)?.name ?? host.name }], async () => {
           if (field === 'name') return update({ name: read })();
           if (field === 'address') {
             const [mapped] = mapPrimaryIp(read, { ipAddressTypes, subnets }, []) ?? [];
@@ -1082,6 +1094,14 @@ export class InventoryApplyService {
     for (const technologyId of new Set(gone.map(({ row }) => row.technology_id))) await this.cpeEvents.emit({ manager: mg, tenantId, technologyId, products: [] });
   }
 
+  /** Retires the records whose machine is gone, once a person says so. */
+  private async retire({ retired }: State, { manager: mg, tenantId, userId = null, audit }: InventoryOpts, refused: Refusal[]): Promise<void> {
+    for (const { host_id, asset } of retired) {
+      await this.attempt(mg, refused, [{ kind: 'difference', id: missingKey(host_id), name: asset.name }], () =>
+        this.assets.update(asset.id, { status: 'retired' } as Parameters<AssetsService['update']>[1], tenantId, userId, { manager: mg, tenantId, ...audit } as Parameters<AssetsService['update']>[4]));
+    }
+  }
+
   private async writeAssignments(state: State, { manager: mg, tenantId, userId = null }: InventoryOpts, refused: Refusal[]): Promise<void> {
     const keep = (item: Assignment, assignmentId: string | null) => mg.query(
       `UPDATE inventory_installations SET assignment_id = $3, applied_version = version, applied_to = $4 WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
@@ -1103,67 +1123,115 @@ export class InventoryApplyService {
 
   // ==================== DIFFERENCES ====================
 
-  /** What the inventory and the records say differently, and Apply leaves alone. */
+  /** What the inventory and the records say differently, and Apply leaves alone unless a person answers `take`. */
   async differences(opts: InventoryOpts, rights: ApplicationRights, source?: InventorySource): Promise<Difference[]> {
-    return [...this.differencesOf(await this.state({ source }, opts, rights)), ...await this.otherDifferences(opts.manager, opts.tenantId, source)];
+    const found = [...this.differencesOf(await this.state({ source }, opts, rights)), ...await this.otherDifferences(opts.manager, opts.tenantId, source)];
+    return this.answered(found, await keptAnswers(opts.manager, opts.tenantId));
+  }
+
+  /** An answer holds for what the inventory said that day: another word is a question again. */
+  private answered(found: readonly Found[], answers: ReadonlyMap<string, KeptAnswer>): Difference[] {
+    const rows = new Map<string, Found[]>();
+    for (const row of found) rows.set(row.key, [...(rows.get(row.key) ?? []), row]);
+    return found.map((row) => {
+      const kept = answers.get(row.key);
+      return { ...row, answer: kept && kept.value === valueOf(rows.get(row.key)!) && (kept.answer === 'keep' || row.can_take) ? kept.answer : null };
+    });
+  }
+
+  /** The differences a person takes the inventory's word for. An automatic reading leaves them to the next Apply. */
+  private async taken(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights): Promise<Set<string>> {
+    if (scope.decided || scope.software_ids || scope.server_ids) return new Set();
+    const wanted = Array.from((await keptAnswers(opts.manager, opts.tenantId)).values()).some(({ answer }) => answer === 'take');
+    return new Set(wanted ? (await this.differences(opts, rights, scope.source)).flatMap(({ key, answer }) => (answer === 'take' ? [key] : [])) : []);
+  }
+
+  /** Keeps what a person answers to these differences, or forgets it (`null`). Nothing is written on a record before Apply. */
+  async answerDifferences(keys: readonly string[], answer: DifferenceAnswer | null, opts: InventoryOpts, rights: ApplicationRights): Promise<{ updated: number; skipped: Array<{ id: string; reason: string }> }> {
+    const { manager: mg, tenantId, userId = null, audit } = opts;
+    await lockInventory(mg, tenantId);
+    const found = await this.differences(opts, rights);
+    const rows = new Map(keys.map((key) => [key, found.filter((row) => row.key === key)]));
+    const skipped = keys.flatMap((id) => (rows.get(id)!.length === 0 ? [{ id, reason: 'not_found' }] : answer === 'take' && !rows.get(id)!.some(({ can_take }) => can_take) ? [{ id, reason: 'settled_on_record' }] : []));
+    const kept = keys.filter((key) => !skipped.some(({ id }) => id === key));
+    await forgetAnswers(mg, tenantId, kept);
+    if (answer && kept.length > 0) {
+      // On the machine it is about; one that is another record's now, or none, leaves it to any other of its source.
+      await mg.query(
+        `WITH given AS (
+           SELECT w.key, w.value, (SELECT h.id FROM asset_external_links h WHERE h.tenant_id = $1 AND h.source = w.source ORDER BY h.id IS NOT DISTINCT FROM w.host_id DESC, h.asset_id IS NOT DISTINCT FROM w.asset_id DESC, h.id LIMIT 1) AS id
+             FROM jsonb_to_recordset($2::jsonb) AS w(key text, value text, source text, host_id uuid, asset_id uuid)),
+         answers AS (SELECT id, jsonb_object_agg(key, jsonb_build_object('answer', $3::text, 'value', value)) AS added FROM given GROUP BY id)
+         UPDATE asset_external_links h SET proposal = COALESCE(h.proposal, '{}'::jsonb) || jsonb_build_object('answers', COALESCE(h.proposal->'answers', '{}'::jsonb) || a.added), updated_at = now()
+           FROM answers a WHERE h.tenant_id = $1 AND h.id = a.id`,
+        [tenantId, JSON.stringify(kept.map((key) => { const [{ source, server }] = rows.get(key)!; return { key, value: valueOf(rows.get(key)!), source, host_id: server.id, asset_id: server.asset?.id ?? null }; })), answer],
+      );
+    }
+    await writeAuditLogs(mg, kept.map((key) => {
+      const [{ kind, answer: before, server, technology, application_id, recorded, read }] = rows.get(key)!;
+      const said = { difference: kind, asset_id: server.asset?.id ?? null, technology_id: technology?.id ?? null, application_id, recorded: recorded?.version ?? null, read: read?.version ?? null };
+      return { table: 'inventory_differences', recordId: (server.id ?? server.asset!.id), action: 'update' as const, before: { ...said, answer: before }, after: { ...said, answer }, userId, ...audit };
+    }));
+    return { updated: kept.length, skipped };
   }
 
   /** The differences no plan finds. What Netbox leaves to GLPI is shown with GLPI's. */
-  private async otherDifferences(mg: EntityManager, tenantId: string, source?: InventorySource): Promise<Difference[]> {
+  private async otherDifferences(mg: EntityManager, tenantId: string, source?: InventorySource): Promise<Found[]> {
     return [
       ...(await this.leftBehind(mg, tenantId)).filter((row) => !source || row.source === source).map(({ drop: _, ...row }) => row),
       ...(!source || source === 'glpi' ? await this.heldFromNetbox(mg, tenantId) : []),
     ];
   }
 
-  private differencesOf(state: State): Difference[] {
-    const found: Difference[] = [];
-    const base = (host: HostRow) => ({ source: host.source, server: { id: host.id, name: host.name, asset: assetOf(host) }, technology: null, application_id: null, recorded: null, read: null, since: null, update: null });
-    /** Once a machine has its record: before, Apply comes first. */
-    const key = (host: HostRow, update: string, settles: boolean) => (settles && !fresh(host) ? update : null);
+  private differencesOf(state: State): Found[] {
+    const found: Found[] = [];
+    const base = (host: HostRow, key: string, can_take: boolean) => ({ source: host.source, server: { id: host.id, name: host.name, asset: assetOf(host) }, technology: null, application_id: null, recorded: null, read: null, since: null, key, can_take });
     const contested = new Set<string>();
     for (const { host, target, plan, links, installations, given } of state.groups) {
-      const settled = target.kind === 'technology' && (plan.removed.length > 0 || plan.held.some(({ differs }) => differs)) ? key(host, softwareUpdate(host.id, target.id), !!takeOver(given)) : null;
+      const own = target.kind === 'technology' ? softwareKey(host.id, target.id) : '';
+      const settles = !!own && (plan.removed.length > 0 || plan.held.some(({ differs }) => differs)) && !!takeOver(given);
       const named = state.names.get(targetKey(target));
       const technology = target.kind === 'technology' && named ? { id: target.id, reference: named.reference, name: named.name } : null;
       const read = (id: string) => ({ version: installations.find((row) => row.id === id)?.version || null });
       for (const item of plan.held) {
         const link = links.find(({ id }) => id === item.link_id)!;
         const recorded = () => ({ version: link.label, installed_version: link.installed_version, source: link.source });
-        if (item.differs) found.push({ ...base(host), kind: 'version_differs', technology, recorded: recorded(), read: read(item.installation_id), update: settled });
+        if (item.differs) found.push({ ...base(host, own, settles), kind: 'version_differs', technology, recorded: recorded(), read: read(item.installation_id) });
         // Several numbers for one link are said once, whoever reads them.
         else if (item.numbers && !contested.has(link.id)) {
           contested.add(link.id);
-          found.push({ ...base(host), kind: 'numbers_differ', technology, recorded: recorded(), read: { version: item.numbers.join(', ') } });
+          found.push({ ...base(host, numbersKey(link.id), false), kind: 'numbers_differ', technology, recorded: recorded(), read: { version: item.numbers.join(', ') } });
         }
       }
-      for (const id of plan.removed) found.push({ ...base(host), kind: 'link_removed', technology, read: read(id), update: settled });
+      for (const id of plan.removed) found.push({ ...base(host, own, settles), kind: 'link_removed', technology, read: read(id) });
     }
     for (const { host, label, installed_version, current, state: status, numbers } of state.systems) {
-      if (status === 'removed') found.push({ ...base(host), kind: 'operating_system_removed', read: { version: label }, update: key(host, systemUpdate(host.id), true) });
+      const own = systemKey(host.id);
+      if (status === 'removed') found.push({ ...base(host, own, true), kind: 'operating_system_removed', read: { version: label } });
       if (status === 'contested' && !contested.has(current!.id!)) {
         contested.add(current!.id!);
-        found.push({ ...base(host), kind: 'numbers_differ', recorded: { version: current!.label, installed_version: null, source: current!.source }, read: { version: numbers!.join(', ') } });
+        found.push({ ...base(host, numbersKey(current!.id!), false), kind: 'numbers_differ', recorded: { version: current!.label, installed_version: null, source: current!.source }, read: { version: numbers!.join(', ') } });
       }
       if (status !== 'differs') continue;
-      found.push({ ...base(host), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(label, installed_version) }, update: key(host, systemUpdate(host.id), isPersons(current!)) });
+      found.push({ ...base(host, own, isPersons(current!)), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(label, installed_version) } });
     }
     for (const { host, differs, record } of state.fields) {
-      for (const { field, recorded, read } of differs) found.push({ ...base(host), kind: `${field}_differs`, recorded: { version: recorded, installed_version: null, source: '' }, read: { version: read }, update: key(host, fieldUpdate(field, host.id), !record.in_netbox) });
+      for (const { field, recorded, read } of differs) found.push({ ...base(host, fieldKey(field, host.id), !record.in_netbox), kind: `${field}_differs`, recorded: { version: recorded, installed_version: null, source: '' }, read: { version: read } });
     }
     for (const item of state.assignments) {
-      const update = item.application_id === null ? null : key(item.host, softwareUpdate(item.host.id, item.application_id), !!item.readable);
-      if (item.state === 'removed') found.push({ ...base(item.host), kind: 'link_removed', application_id: item.application_id, update });
-      if (item.state === 'no_deployment' || item.state === 'several_deployments') found.push({ ...base(item.host), kind: item.state, application_id: item.application_id, update: item.state === 'no_deployment' ? update : null });
+      if (item.application_id === null) continue;
+      const own = softwareKey(item.host.id, item.application_id);
+      if (item.state === 'removed') found.push({ ...base(item.host, own, !!item.readable), kind: 'link_removed', application_id: item.application_id });
+      if (item.state === 'no_deployment' || item.state === 'several_deployments') found.push({ ...base(item.host, own, item.state === 'no_deployment' && !!item.readable), kind: item.state, application_id: item.application_id });
     }
     return found;
   }
 
   /** The operating systems Netbox says otherwise, and leaves to GLPI: both values. */
-  private async heldFromNetbox(mg: EntityManager, tenantId: string): Promise<Difference[]> {
+  private async heldFromNetbox(mg: EntityManager, tenantId: string): Promise<Found[]> {
     return (await systemsHeldByGlpi(mg, tenantId, this.operatingSystems)).map((row) => ({
       kind: 'operating_system_netbox', source: 'netbox', server: { id: null, name: row.external_name ?? row.asset_name, asset: { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } },
-      technology: null, application_id: null, recorded: { version: row.recorded, installed_version: null, source: INVENTORY_LINK_SOURCE }, read: { version: row.netbox }, since: null, update: null,
+      technology: null, application_id: null, recorded: { version: row.recorded, installed_version: null, source: INVENTORY_LINK_SOURCE }, read: { version: row.netbox }, since: null, key: netboxSystemKey(row.asset_id), can_take: false,
     }));
   }
 
@@ -1172,7 +1240,7 @@ export class InventoryApplyService {
    * `software_missing` when it reads the software no more, or another version of it, `link_left` when a decision let go of
    * the link (`LET_GO`). One the next Apply takes up again is neither.
    */
-  private async leftBehind(mg: EntityManager, tenantId: string): Promise<Array<Difference & { drop: Drop | null }>> {
+  private async leftBehind(mg: EntityManager, tenantId: string): Promise<Array<Found & { drop: Drop | null }>> {
     const rows = await withoutNestedLoops<Array<{
       kind: DifferenceKind; source: string; host_id: string | null; host_name: string | null; asset_id: string; asset_reference: string | null; asset_name: string;
       technology_id: string | null; item_number: number | null; technology_name: string | null; version: string | null; installed_version: string | null; since: Date | null; in_netbox: boolean; link_id: string | null;
@@ -1187,7 +1255,7 @@ export class InventoryApplyService {
               NULL::uuid AS technology_id, NULL::int AS item_number, NULL AS technology_name, NULL AS version, NULL AS installed_version, (h.proposal->>'missing_since')::timestamptz AS since,
               EXISTS (SELECT 1 FROM asset_external_links n WHERE n.tenant_id = h.tenant_id AND n.asset_id = a.id AND n.source = 'netbox' AND n.state = 'linked') AND ${netboxReadSql('$1')} AS in_netbox, NULL::uuid AS link_id
          FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id
-        WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'missing'
+        WHERE h.tenant_id = $1 AND h.observed IS NOT NULL AND h.state = 'missing' AND a.status IS DISTINCT FROM 'retired'
        UNION ALL
        SELECT CASE WHEN g.since IS NULL AND (r.held OR NOT r.followed) THEN 'link_left' ELSE 'software_missing' END, at.source_ref, at.host_id, at.external_name, a.id, a.asset_reference, a.name,
               t.id, t.item_number, t.name, v.label, at.installed_version, g.since, false, at.id
@@ -1217,15 +1285,16 @@ export class InventoryApplyService {
       read: null,
       since: row.since ? new Date(row.since).toISOString() : null,
       ...(row.in_netbox ? { in_netbox: true } : {}),
-      update: row.link_id && linkUpdate(row.link_id),
+      key: row.link_id ? linkKey(row.link_id) : missingKey(row.host_id!),
+      can_take: !row.in_netbox,
       drop: row.link_id ? { id: row.link_id, asset: row.asset_name, technology_id: row.technology_id!, technology: row.technology_name!, version: row.installed_version ?? row.version } : null,
     }));
   }
 }
 
 /** Whether an application has anything to write: a second one in a row has nothing, and leaves no report. */
-function pending({ hosts, fields, doubts, groups, systems, assignments, drops }: State): boolean {
-  return drops.length > 0 || hosts.some(fresh) || doubts.length > 0 || groups.some(({ plan }) => plan.writes.length > 0 || plan.fills.length > 0) || fields.some(toFill) || systems.some(({ state }) => state === 'write' || state === 'fill') || assignments.some(({ state, settled }) => state === 'write' || state === 'assigned' || (state === 'removed' && !settled))
+function pending({ hosts, fields, doubts, groups, systems, assignments, drops, retired }: State): boolean {
+  return drops.length > 0 || retired.length > 0 || hosts.some(fresh) || doubts.length > 0 || groups.some(({ plan }) => plan.writes.length > 0 || plan.fills.length > 0) || fields.some(toFill) || systems.some(({ state }) => state === 'write' || state === 'fill') || assignments.some(({ state, settled }) => state === 'write' || state === 'assigned' || (state === 'removed' && !settled))
     || groups.some(({ plan, installations }) => installations.some((row) => {
       const held = plan.held.find((item) => item.installation_id === row.id);
       return (held || plan.removed.includes(row.id)) && !isSettled(row, held?.link_id ?? null);

@@ -72,6 +72,8 @@ export type NetboxSyncCounts = {
    * stored by an earlier build, which reads as zero.
    */
   deferred?: number;
+  /** Assets retired because a person said so, their object being gone. Absent on states stored by an earlier build. */
+  retired?: number;
 };
 
 export type ExistingLink = {

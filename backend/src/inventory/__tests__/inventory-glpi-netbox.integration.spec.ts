@@ -95,7 +95,7 @@ async function eachSaysItsPart(world: GlpiWorld) {
   // Both values, in the lists and on the record.
   const shown = await differences(world);
   assert.deepEqual(shown.filter(([kind]) => kind !== 'link_removed'), [['address_differs', '10.30.0.5', '10.99.0.5', false], ['operating_system_netbox', 'Ubuntu 24.04', 'Ubuntu 22.04', false]]);
-  assert.deepEqual((await world.h.controller.differences({ limit: 200 }, world.ctx)).items.filter(({ kind }) => ['address_differs', 'operating_system_netbox'].includes(kind)).map(({ update }) => update), [null, null], 'what Netbox says of it is settled there');
+  assert.deepEqual((await world.h.controller.differences({ limit: 200 }, world.ctx)).items.filter(({ kind }) => ['address_differs', 'operating_system_netbox'].includes(kind)).map(({ can_take }) => can_take), [false, false], 'what Netbox says of it is settled there');
   assert.deepEqual(await pageOf(world, app), { glpi: [{ field: 'address', recorded: '10.30.0.5', read: '10.99.0.5' }], netbox: [{ field: 'operating_system', recorded: 'Ubuntu 24.04', read: 'Ubuntu 22.04' }] });
 }
 
@@ -371,6 +371,39 @@ async function goneFromOneOnly(world: GlpiWorld) {
   assert.equal((await sync.retireAsset(mg, tenantId, record.id, userId)).asset.status, 'retired');
 }
 
+/** An object gone from Netbox: its asset is retired by the next run, or kept until the object comes back. */
+async function retiredOrKept(world: GlpiWorld) {
+  const vm = (id: number, name: string) => ({ id, name, ip: `10.30.0.${id}` });
+  const both = await withNetbox(world, [vm(51, 'leaves'), vm(52, 'kept'), vm(53, 'stays'), vm(54, 'returns')]);
+  const { h, mg, tenantId, userId } = world;
+  const sync = h.get('netbox/netbox-sync.service', 'NetboxSyncService');
+  await both.netbox();
+  const all = both.machines.splice(0);
+  both.machines.push(all[2]);
+  const { missing } = await sync.preview(mg, tenantId, {});
+  assert.deepEqual(missing.map((row: any) => [row.external_name, row.state, row.kept]), [['kept', 'linked', false], ['leaves', 'linked', false], ['returns', 'linked', false]]);
+  const idOf = (name: string) => missing.find((row: any) => row.external_name === name).id;
+  assert.equal((await sync.keepRecord(mg, tenantId, idOf('kept'), true)).kept, true);
+  // Answered on the preview, before any run said the object is gone; one is back meanwhile.
+  both.machines.push(all[3]);
+  const { counts } = await sync.executeRun(tenantId, [], new Set(), { ids: [idOf('leaves'), idOf('returns')], userId });
+  assert.deepEqual([counts.retired, counts.error], [1, 1]);
+  const status = async (name: string) => (await mg.query(`SELECT status, (SELECT l.user_id FROM audit_log l WHERE l.tenant_id = a.tenant_id AND l.record_id = a.id AND l.action = 'update' ORDER BY l.created_at DESC LIMIT 1) AS by FROM assets a WHERE tenant_id = $1 AND name = $2`, [tenantId, name]))[0];
+  assert.deepEqual([await status('leaves'), (await status('kept')).status === 'retired', (await status('returns')).status === 'retired'], [{ status: 'retired', by: userId }, false, false]);
+  const open = async () => [(await sync.getStatus(mg, tenantId)).records.missing, ...await Promise.all(['false', 'true'].map(async (kept) => (await sync.listRecords(mg, tenantId, { state: 'missing', kept })).total))];
+  assert.deepEqual(await open(), [0, 0, 1], 'nothing left to answer');
+  await sync.keepRecord(mg, tenantId, idOf('kept'), false);
+  assert.deepEqual(await open(), [1, 1, 0]);
+  await sync.keepRecord(mg, tenantId, idOf('kept'), true);
+  // Back, then gone again: asked again.
+  both.machines.push(all[1]);
+  await both.netbox();
+  both.machines.pop();
+  await both.netbox();
+  assert.deepEqual(await open(), [1, 1, 0]);
+  await assert.rejects(sync.startManualRun(mg, tenantId, { retire: ['x'] }), /could not be read/);
+}
+
 async function aFileNeverTakesNetboxs(world: GlpiWorld) {
   const both = await withNetbox(world, [{ ...VM }]);
   await both.netbox();
@@ -383,5 +416,5 @@ async function aFileNeverTakesNetboxs(world: GlpiWorld) {
 }
 
 void runGlpiSpec('inventory-glpi-netbox', [
-  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, aFileNeverTakesNetboxs,
+  eachSaysItsPart, anUpgradeStaysGlpis, oneSystemTwoLabels, glpiUnplugged, glpiSilentForAWeek, netboxUnplugged, netboxElsewhere, netboxTooSlow, aPersonsWordStays, glpiAloneFillsTheVoids, anAddressAlreadyTaken, oneRecordTwoLinks, goneFromOneOnly, retiredOrKept, aFileNeverTakesNetboxs,
 ]);

@@ -1,7 +1,7 @@
 // @database-spec
 import * as assert from 'node:assert/strict';
 import { glpiWorld, readGlpi, runGlpiSpec, type GlpiWorld } from './glpi.fixtures';
-import { asset, names, rowsOf, serverNamed, softwareNamed } from './inventory.fixtures';
+import { asset, names, rowsOf, serverNamed, softwareNamed, unplaced } from './inventory.fixtures';
 
 // The reading of GLPI, by its real client, on a GLPI that answers as the API of GLPI 11 does (`glpi.fake.ts`).
 
@@ -123,6 +123,7 @@ async function whatIsNotSeenIsNotGone(world: GlpiWorld) {
   const { web, db } = room(world);
   await asset(world, 'web-01', { serial: 'SGH1234AB' });
   await readGlpi(world);
+  await unplaced(world, 'db-01.example.test');
   await world.h.controller.apply({}, world.ctx);
   const states = async () => Object.fromEntries((await mg.query(`SELECT external_name AS name, state FROM asset_external_links WHERE tenant_id = $1 AND source = 'glpi'`, [tenantId])).map((row: any) => [row.name, row.state]));
   assert.equal((await states())['web-01'], 'linked');

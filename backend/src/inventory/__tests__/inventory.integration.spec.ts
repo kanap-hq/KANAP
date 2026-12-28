@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import {
   application, apply, asset, contextOf, createHarness, createHere, decide, decideServer, difference, host, id, linksOf, names, PROD, published, read, refused, rolledBack, rowsOf, seed, serverNamed,
   software, softwareNamed, technology, withoutCveList,
-  type Harness, type World,
+  type Harness, type World, unplaced,
 } from './inventory.fixtures';
 import type { InventoryNamesService } from '../inventory-names.service';
 import { inventoryDisagreements } from '../server-disagreements';
@@ -42,6 +42,11 @@ async function testWholePath(world: World) {
   const after = await rowsOf(world);
   for (const table of ['asset_technologies', 'technologies', 'technology_versions', 'assets', 'app_asset_assignments']) assert.equal(after[table], before[table], table);
 
+  // The machines nothing looks like are new servers, ready with their software.
+  assert.deepEqual(await names(world, 'ready'), ['apache2', 'mariadb-server', 'Mozilla Thunderbird', 'php8.3']);
+  assert.deepEqual([(await serverNamed(world, 'nantes-web')).state, (await serverNamed(world, 'nantes-web')).reason], ['ready', 'unknown_server']);
+  await unplaced(world, 'nantes-web', 'nantes-files');
+
   // Ready: Apply would write it now. What only waits for its servers is not, and says how many wait.
   assert.deepEqual(await names(world, 'ready'), ['Mozilla Thunderbird']);
   assert.deepEqual(await names(world, 'applied'), ['apache2', 'mariadb-server', 'php8.3']);
@@ -56,7 +61,7 @@ async function testWholePath(world: World) {
   const zip = await softwareNamed(world, '7-Zip');
   assert.deepEqual([zip.reason, zip.candidates[0].kind, zip.known_cves, zip.servers], ['publisher_differs', 'cve_name', 3, 1]);
   assert.equal((await softwareNamed(world, 'libssl3t64')).reason, 'library');
-  // The unknown and virtual machines are questions; the workstation has its record.
+  // The workstation has its record.
   assert.deepEqual([(await serverNamed(world, 'nantes-web')).state, (await serverNamed(world, 'nantes-web')).reason], ['to_decide', 'unknown_server']);
   const known = await serverNamed(world, 'NANTES-DESK');
   assert.deepEqual([known.state, known.reason, known.asset.id], ['ready', 'name', desk]);
@@ -420,7 +425,7 @@ async function testServers(world: World) {
   assert.deepEqual(await by('new-name'), ['ready', 'serial']);
   assert.equal((await by('dinan-app.other.test'))[0], 'to_decide');
   assert.deepEqual(await by('dinan-laptop'), ['set_aside', 'workstation']);
-  assert.deepEqual(await by('dinan-vm'), ['to_decide', 'unknown_server']);
+  assert.deepEqual(await by('dinan-vm'), ['ready', 'unknown_server']);
   const vm = (await serverNamed(world, 'dinan-vm')).id;
   await refused(world, () => controller.decideServers({ ids: [vm], decision: { action: 'link', asset_id: cluster } }, world.ctx), 409, 'asset_is_cluster');
   await refused(world, () => controller.decideServers({ ids: [vm], decision: { action: 'create', asset: { kind: 'vm', environment: 'nowhere', location_id: world.locationId } } }, world.ctx), 400);

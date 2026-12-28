@@ -73,7 +73,7 @@ export const SOFTWARE_REASONS = [
 export type SoftwareReason = (typeof SOFTWARE_REASONS)[number];
 
 export const SERVER_REASONS = [
-  'unknown_server', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted', 'refused',
+  'unknown_server', 'same_name', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted', 'refused',
   'serial', 'fqdn', 'name', 'kad', 'person', 'workstation',
 ] as const;
 export type ServerReason = (typeof SERVER_REASONS)[number];

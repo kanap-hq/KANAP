@@ -2,7 +2,7 @@
 import * as assert from 'node:assert/strict';
 import { ConflictException } from '@nestjs/common';
 import {
-  application, apply, asset, createHere, decide, decideServer, host, linksOf, names, PROD, read, refused, rowsOf, runInventorySpec, serverNamed, software, softwareNamed, type World,
+  application, apply, asset, createHere, decide, decideServer, host, linksOf, names, PROD, read, refused, rowsOf, runInventorySpec, serverNamed, software, softwareNamed, type World, unplaced,
 } from './inventory.fixtures';
 
 // A row whose record refuses it never holds the workspace back: it is a question again, with its name and
@@ -102,6 +102,7 @@ async function testRefusedAtOnce(world: World) {
   await asset(world, 'ploermel-1');
   await asset(world, 'ploermel-2', { serial: 'AB12CD34' });
   await read(world, [host('ploermel-1', []), host('ploermel-2', [], { serial: 'ZZ99YY88' }), host('ploermel-3', [], { external_id: 'a' }), host('PLOERMEL-3', [], { external_id: 'b' })]);
+  await unplaced(world, 'ploermel-3');
   await apply(world);
   const id = async (name: string) => (await serverNamed(world, name)).id;
   await refused(world, async () => decideServerId(world, [await id('ploermel-1')]), 409, 'already_linked');

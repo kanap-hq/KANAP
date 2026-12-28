@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+import type { EntityManager } from 'typeorm';
+import type { ServerField } from './server-fields';
+
+/**
+ * What the inventory and a record say differently is a question, with two answers: the record takes what the
+ * inventory says (`take`, written by the next application), or it keeps what it has (`keep`). The answer is
+ * kept on the machine (`asset_external_links.proposal.answers`) by the key of the difference (`Difference.key`),
+ * with what was read that day: the question comes back once the inventory says something else.
+ */
+export const softwareKey = (hostId: string, id: string): string => `software:${hostId}:${id}`;
+export const systemKey = (hostId: string): string => `system:${hostId}`;
+export const fieldKey = (field: ServerField, hostId: string): string => `${field}:${hostId}`;
+export const linkKey = (linkId: string): string => `link:${linkId}`;
+/** A server the inventory lists no more: taking it retires its record. */
+export const missingKey = (hostId: string): string => `missing:${hostId}`;
+/** Several numbers for one link: the record alone settles it. */
+export const numbersKey = (linkId: string): string => `numbers:${linkId}`;
+/** The operating system Netbox says otherwise than GLPI, on a record. */
+export const netboxSystemKey = (assetId: string): string => `netbox_system:${assetId}`;
+
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+export const DIFFERENCE_KEY = new RegExp(`^(?:software:${UUID}:${UUID}|(?:system|link|missing|numbers|netbox_system|name|serial_number|address|rack):${UUID})$`);
+/** As many as one request takes. */
+export const ANSWERS_MAX = 500;
+
+export const DIFFERENCE_ANSWERS = ['take', 'keep'] as const;
+export type DifferenceAnswer = (typeof DIFFERENCE_ANSWERS)[number];
+/** `value`: what the inventory said (`valueOf`). */
+export type KeptAnswer = { answer: DifferenceAnswer; value: string };
+
+/** What the inventory says in the rows of one key, as an answer keeps it. */
+export const valueOf = (rows: ReadonlyArray<{ kind: string; read: { version: string | null } | null; since: string | null }>): string =>
+  createHash('sha256').update(rows.map(({ kind, read, since }) => JSON.stringify([kind, read?.version ?? null, since])).sort().join()).digest('hex').slice(0, 16);
+
+/** Every answer kept in the workspace, by its key. */
+export async function keptAnswers(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<Map<string, KeptAnswer>> {
+  const rows: Array<{ key: string; value: KeptAnswer }> = await mg.query(
+    `SELECT e.key, e.value FROM asset_external_links h CROSS JOIN LATERAL jsonb_each(h.proposal->'answers') AS e(key, value) WHERE h.tenant_id = $1 AND jsonb_typeof(h.proposal->'answers') = 'object'`, [tenantId],
+  );
+  return new Map(rows.map(({ key, value }) => [key, value]));
+}
+
+/** Forgets these answers: they were written, refused, or taken back. */
+export async function forgetAnswers(mg: Pick<EntityManager, 'query'>, tenantId: string, keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  await mg.query(
+    `UPDATE asset_external_links h SET proposal = CASE WHEN (h.proposal->'answers') - $2::text[] = '{}'::jsonb THEN h.proposal - 'answers' ELSE jsonb_set(h.proposal, '{answers}', (h.proposal->'answers') - $2::text[]) END, updated_at = now()
+      WHERE h.tenant_id = $1 AND jsonb_typeof(h.proposal->'answers') = 'object' AND (h.proposal->'answers') ?| $2::text[]`,
+    [tenantId, keys],
+  );
+}
