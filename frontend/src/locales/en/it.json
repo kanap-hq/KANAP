@@ -1329,8 +1329,8 @@
         "takenBack_other": "{{count, count}} taken back",
         "leftLinks_one": "{{count, count}} link already written stays on the record.",
         "leftLinks_other": "{{count, count}} links already written stay on the record.",
-        "new": "{{name}}: new technology, created by Apply",
-        "new_application": "{{name}}: new application, created by Apply"
+        "new": "{{name}}: Apply will create this technology",
+        "new_application": "{{name}}: Apply will create this application"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",

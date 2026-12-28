@@ -1329,8 +1329,8 @@
         "takenBack_other": "{{count, count}} repris",
         "leftLinks_one": "{{count, count}} lien déjà écrit reste sur la fiche.",
         "leftLinks_other": "{{count, count}} liens déjà écrits restent sur la fiche.",
-        "new": "{{name}} : nouvelle technologie, créée par Appliquer",
-        "new_application": "{{name}} : nouvelle application, créée par Appliquer"
+        "new": "{{name}} : Appliquer créera cette technologie",
+        "new_application": "{{name}} : Appliquer créera cette application"
       },
       "refusal": {
         "title_one": "{{count, count}} laissé tel quel : {{reasons}}.",

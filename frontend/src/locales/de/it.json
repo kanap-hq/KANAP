@@ -1329,8 +1329,8 @@
         "takenBack_other": "{{count, count}} Entscheidungen aufgehoben",
         "leftLinks_one": "{{count, count}} bereits geschriebene Verknüpfung bleibt im Datensatz.",
         "leftLinks_other": "{{count, count}} bereits geschriebene Verknüpfungen bleiben im Datensatz.",
-        "new": "{{name}}: neue Technologie, wird beim Anwenden angelegt",
-        "new_application": "{{name}}: neue Anwendung, wird beim Anwenden angelegt"
+        "new": "{{name}}: Beim Anwenden wird diese Technologie angelegt",
+        "new_application": "{{name}}: Beim Anwenden wird diese Anwendung angelegt"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",

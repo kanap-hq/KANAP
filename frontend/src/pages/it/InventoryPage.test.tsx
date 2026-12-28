@@ -232,7 +232,7 @@ describe('Inventory import', () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Choose something else for Oddity' }));
     fireEvent.click(await screen.findByRole('option', { name: /New application.*Oddity.*Created by Apply/ }));
-    expect(await screen.findByText('Oddity: new application, created by Apply')).toBeInTheDocument();
+    expect(await screen.findByText('Oddity: Apply will create this application')).toBeInTheDocument();
     expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'new_application', name: 'Oddity', editor: 'Example Corp' } } }]);
     expect(web.post).not.toHaveBeenCalled();
     // It is with the rest of what Apply writes.
@@ -804,6 +804,13 @@ describe('Inventory import', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all the rows that can be updated' }));
     fireEvent.click(within(screen.getByText('2 selected').parentElement!).getByRole('button', { name: 'Update' }));
     await waitFor(() => expect(sent('POST /inventory/preview')[1]).toEqual({ differences: ['software:h1:t1', 'system:h1'] }));
+    // The last ones: the list goes, the report stays.
+    dialog = within(await screen.findByRole('dialog', { name: 'What will change' }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Update' })).toBeEnabled());
+    server.differences = [];
+    fireEvent.click(dialog.getByRole('button', { name: 'Update' }));
+    await waitFor(() => expect(screen.queryByRole('tab', { name: /Differences/, hidden: true })).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Records updated' })).toBeInTheDocument();
   });
 
   describe('GLPI beside the files', () => {

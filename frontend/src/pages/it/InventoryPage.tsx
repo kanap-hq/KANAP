@@ -160,6 +160,8 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const [asking, setAsking] = React.useState<Asking | null>(null);
   const [detail, setDetail] = React.useState<DetailOf | null>(null);
   const [dialog, setDialog] = React.useState<'apply' | 'file' | null>(null);
+  /** The differences to update. Their list goes with the last one: their window is the page's. */
+  const [updating, setUpdating] = React.useState<string[] | null>(null);
   const [complete, setComplete] = React.useState(false);
   const [newServer, setNewServer] = React.useState<InventoryNewAsset | null>(null);
   const [startingKad, setStartingKad] = React.useState(false);
@@ -543,7 +545,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
   const body = () => {
     if (!summary) return null;
     if (!started) return <Empty action={sourceButton}>{glpi && !glpi.enabled ? <GlpiOff /> : t(glpi ? `${K}glpi.first` : `${K}empty.first`)}</Empty>;
-    if (tab === 'differences') return <DifferencesList source={only} onUpdated={applied} />;
+    if (tab === 'differences') return <DifferencesList source={only} onUpdate={setUpdating} />;
     if (listFailed) {
       return <Alert severity="error" action={<Button variant="action" onClick={() => { void refresh(); }}>{t('common:buttons.retry')}</Button>}>{t(`${K}loadFailed`)}</Alert>;
     }
@@ -723,6 +725,7 @@ function InventoryReview({ sources, only, glpi }: { sources: React.ReactNode; on
         />
       )}
       {detail && <DetailDialog of={detail} onClose={() => setDetail(null)} />}
+      {updating && <ApplyDialog differences={updating} onClose={() => setUpdating(null)} onApplied={applied} />}
       {dialog === 'apply' && (
         <ApplyDialog
           source={only}

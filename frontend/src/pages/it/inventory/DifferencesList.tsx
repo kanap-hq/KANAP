@@ -7,12 +7,12 @@ import { inventoryApi, INVENTORY_DIFFERENCE_KINDS, type InventoryDifference } fr
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { drawerMenuItemSx } from '../../../theme/formSx';
-import ApplyDialog from './ApplyDialog';
 import { isWithheld, K, targetName } from './inventoryText';
 import { Pager, reviewTableSx } from './ReviewTable';
 import { INVENTORY_KEY } from './useInventoryDecisions';
 
 const LIMIT = 50;
+const WIDTHS: Record<string, number> = { subject: 204, since: 96 };
 
 function RecordName({ to, name, reference }: { to: string; name: string; reference: string | null }) {
   return (
@@ -27,13 +27,12 @@ function RecordName({ to, name, reference }: { to: string; name: string; referen
  * What the inventory and the records say differently. Apply changes none of it by itself: the person takes
  * the inventory's word for the rows they choose, and settles the others on the record.
  */
-export default function DifferencesList({ source, onUpdated }: { /** One source alone. */ source?: string; onUpdated: () => void }) {
+export default function DifferencesList({ source, onUpdate }: { /** One source alone. */ source?: string; /** The rows chosen, by their `update`. */ onUpdate: (keys: string[]) => void }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const [kind, setKind] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
-  const [updating, setUpdating] = React.useState<string[] | null>(null);
   const list = useQuery({
     queryKey: [...INVENTORY_KEY, 'differences', source ?? '', kind, page],
     queryFn: () => inventoryApi.differences({ ...(kind ? { kind } : {}), ...(source ? { source } : {}), page, limit: LIMIT }),
@@ -70,7 +69,7 @@ export default function DifferencesList({ source, onUpdated }: { /** One source 
         {chosen.length > 0 ? (
           <>
             <Box component="span" role="status" sx={{ fontSize: 13 }}>{t(`${K}selected`, { count: chosen.length })}</Box>
-            <Button variant="action" size="small" onClick={() => setUpdating(chosen)}>{t(`${K}actions.update`)}</Button>
+            <Button variant="action" size="small" onClick={() => onUpdate(chosen)}>{t(`${K}actions.update`)}</Button>
           </>
         ) : <Box component="span" sx={{ flex: '1 1 0', minWidth: 280, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}differences.hint`)}</Box>}
       </Box>
@@ -91,7 +90,7 @@ export default function DifferencesList({ source, onUpdated }: { /** One source 
                     />
                   )}
                 </Box>
-                {['kind', 'server', 'subject', 'recorded', 'read', 'since'].map((column) => <th key={column}>{t(`${K}differences.${column}`)}</th>)}
+                {['kind', 'server', 'subject', 'recorded', 'read', 'since'].map((column) => <Box key={column} component="th" sx={{ width: WIDTHS[column] }}>{t(`${K}differences.${column}`)}</Box>)}
                 <Box component="th" sx={{ width: 128 }} />
               </tr>
             </thead>
@@ -119,7 +118,7 @@ export default function DifferencesList({ source, onUpdated }: { /** One source 
                   <td className="mono">{row.read?.version}</td>
                   <td className="quiet">{formatShortInstantDate(row.since, locale)}</td>
                   <td className="r">
-                    {row.update && <Button variant="action" size="small" aria-label={t(`${K}actions.updateRow`, { name: what(row) })} onClick={() => setUpdating([row.update!])}>{t(`${K}actions.update`)}</Button>}
+                    {row.update && <Button variant="action" size="small" aria-label={t(`${K}actions.updateRow`, { name: what(row) })} onClick={() => onUpdate([row.update!])}>{t(`${K}actions.update`)}</Button>}
                   </td>
                 </tr>
               ))}
@@ -128,7 +127,6 @@ export default function DifferencesList({ source, onUpdated }: { /** One source 
           <Box sx={{ px: 1.25, py: list.data.total > LIMIT ? 0.75 : 0 }}><Pager page={page} limit={LIMIT} total={list.data.total} onPage={turnTo} /></Box>
         </Box>
       )}
-      {updating && <ApplyDialog differences={updating} onClose={() => setUpdating(null)} onApplied={() => { setSelected(new Set()); onUpdated(); }} />}
     </>
   );
 }
