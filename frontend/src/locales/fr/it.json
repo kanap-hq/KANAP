@@ -550,7 +550,9 @@
         "none": "Aucune vulnérabilité à traiter. Les vulnérabilités s'affichent pour les logiciels qui indiquent leurs identifiants CPE : renseignez-les sur une fiche, ou adoptez le logiciel depuis le catalogue.",
         "filtered": "Aucune vulnérabilité ne correspond à ces filtres.",
         "noneInAlerts": "Aucune vulnérabilité n'est dans les alertes.",
-        "showExcluded": "Afficher les exclues"
+        "showExcluded": "Afficher les exclues",
+        "utilitiesNotInAlerts": "Les utilitaires ne sont pas dans vos alertes.",
+        "showAll": "Tout afficher"
       },
       "columns": {
         "cve": "CVE",
@@ -569,7 +571,8 @@
         "epss": "EPSS (%)",
         "editor": "Éditeur",
         "note": "Note",
-        "match": "Correspondance"
+        "match": "Correspondance",
+        "kind": "Type"
       },
       "severities": {
         "critical": "Critique",
@@ -868,7 +871,8 @@
         "countLink_one": "Voir la vulnérabilité à traiter dans la page Vulnérabilités",
         "countLink_other": "Voir les {{count}} vulnérabilités à traiter dans la page Vulnérabilités",
         "excluded_one": "{{count, count}} vulnérabilité exclue des alertes",
-        "excluded_other": "{{count, count}} vulnérabilités exclues des alertes"
+        "excluded_other": "{{count, count}} vulnérabilités exclues des alertes",
+        "seeOf": "Voir les vulnérabilités de {{name}}"
       },
       "severeBadge": {
         "label_one": "{{count}} grave",
@@ -1097,6 +1101,11 @@
           },
           "kernelUnknown": "L'inventaire ne dit pas quel noyau tourne : le plus récent installé est examiné ({{version}})."
         }
+      },
+      "kinds": {
+        "technology": "Technologie",
+        "utility": "Utilitaire",
+        "application": "Application"
       }
     },
     "inventory": {
@@ -1923,7 +1932,11 @@
         "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée",
         "kadChecksImports": "{{agent}} vérifie chaque import",
         "kadChecksImportsHint": "Après chaque import, {{agent}} tranche ce qui peut l'être parmi les logiciels et les serveurs à décider. Rien n'est écrit sur une fiche avant Appliquer",
-        "kadChecksImportsIncluded": "Avec le modèle d'IA inclus, ces vérifications utilisent les messages inclus de l'espace de travail"
+        "kadChecksImportsIncluded": "Avec le modèle d'IA inclus, ces vérifications utilisent les messages inclus de l'espace de travail",
+        "utilitiesInventoried": "Recenser les utilitaires lus dans l'inventaire",
+        "utilitiesInventoriedHint": "Chrome, 7-Zip, agents. Sinon, l'import les laisse de côté. Vos fiches actuelles restent",
+        "utilitiesAlert": "Inclure les utilitaires dans les alertes de vulnérabilité",
+        "utilitiesAlertHint": "Leurs vulnérabilités restent visibles dans tous les cas. Chaque fiche peut faire exception"
       },
       "loadFailed": "Échec du chargement des paramètres de la cartographie.",
       "updateFailed": "Échec de la mise à jour des paramètres",
@@ -5140,6 +5153,7 @@
       "deleted_other": "{{count}} utilitaires supprimés",
       "title_one": "Supprimer l'utilitaire sélectionné",
       "title_other": "Supprimer les {{count}} utilitaires sélectionnés"
-    }
+    },
+    "titleCount": "Utilitaires ({{count}})"
   }
 }

@@ -2011,6 +2011,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   estate: 'it:pages.vulnerabilities.estateFilter.label',
   epss: 'it:pages.vulnerabilities.columns.epss',
   technology: 'it:pages.vulnerabilities.columns.technology',
+  kind: 'it:pages.vulnerabilities.columns.kind',
   asset: 'it:pages.vulnerabilities.columns.servers',
   application: 'it:pages.vulnerabilities.columns.applications',
 };

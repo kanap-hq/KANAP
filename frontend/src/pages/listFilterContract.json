@@ -642,6 +642,7 @@
       "epss": "number",
       "summary": "text",
       "technology": "set",
+      "kind": "set",
       "version": "set",
       "source": "set",
       "editor": "set",

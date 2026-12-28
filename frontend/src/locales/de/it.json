@@ -550,7 +550,9 @@
         "none": "Keine Schwachstelle zu prüfen. Schwachstellen erscheinen für Software mit CPE-Kennungen: Tragen Sie diese im Datensatz ein oder übernehmen Sie die Software aus dem Katalog.",
         "filtered": "Keine Schwachstelle entspricht diesen Filtern.",
         "noneInAlerts": "Keine Schwachstelle ist in den Warnungen.",
-        "showExcluded": "Ausgeschlossene anzeigen"
+        "showExcluded": "Ausgeschlossene anzeigen",
+        "utilitiesNotInAlerts": "Die Dienstprogramme sind nicht in Ihren Warnungen.",
+        "showAll": "Alle anzeigen"
       },
       "columns": {
         "cve": "CVE",
@@ -569,7 +571,8 @@
         "epss": "EPSS (%)",
         "editor": "Hersteller",
         "note": "Notiz",
-        "match": "Abgleich"
+        "match": "Abgleich",
+        "kind": "Typ"
       },
       "severities": {
         "critical": "Kritisch",
@@ -868,7 +871,8 @@
         "countLink_one": "Die zu prüfende Schwachstelle auf der Seite Schwachstellen ansehen",
         "countLink_other": "Die {{count}} zu prüfenden Schwachstellen auf der Seite Schwachstellen ansehen",
         "excluded_one": "{{count, count}} Schwachstelle von den Warnungen ausgeschlossen",
-        "excluded_other": "{{count, count}} Schwachstellen von den Warnungen ausgeschlossen"
+        "excluded_other": "{{count, count}} Schwachstellen von den Warnungen ausgeschlossen",
+        "seeOf": "Schwachstellen von {{name}} ansehen"
       },
       "severeBadge": {
         "label_one": "{{count}} schwerwiegend",
@@ -1097,6 +1101,11 @@
           },
           "kernelUnknown": "Das Inventar sagt nicht, welcher Kernel läuft: Der neueste installierte wird untersucht ({{version}})."
         }
+      },
+      "kinds": {
+        "technology": "Technologie",
+        "utility": "Dienstprogramm",
+        "application": "Anwendung"
       }
     },
     "inventory": {
@@ -1923,7 +1932,11 @@
         "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
         "kadChecksImports": "{{agent}} prüft jeden Import",
         "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben",
-        "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs"
+        "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs",
+        "utilitiesInventoried": "Im Inventar gelesene Dienstprogramme erfassen",
+        "utilitiesInventoriedHint": "Chrome, 7-Zip, Agents. Sonst lässt der Import sie beiseite. Ihre aktuellen Datensätze bleiben",
+        "utilitiesAlert": "Dienstprogramme in die Schwachstellenwarnungen aufnehmen",
+        "utilitiesAlertHint": "Ihre Schwachstellen bleiben in jedem Fall sichtbar. Jeder Datensatz kann davon abweichen"
       },
       "loadFailed": "Fehler beim Laden der IT-Landschaft-Einstellungen.",
       "updateFailed": "Fehler beim Aktualisieren der Einstellungen",
@@ -5140,6 +5153,7 @@
       "deleted_other": "{{count}} Dienstprogramme gelöscht",
       "title_one": "Ausgewähltes Dienstprogramm löschen",
       "title_other": "{{count}} ausgewählte Dienstprogramme löschen"
-    }
+    },
+    "titleCount": "Dienstprogramme ({{count}})"
   }
 }

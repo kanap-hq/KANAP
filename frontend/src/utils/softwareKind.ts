@@ -3,6 +3,7 @@
  * a utility, or the software an application is, which is read on that application.
  */
 export type SoftwareKind = 'technology' | 'utility' | 'application';
+export const SOFTWARE_KINDS: readonly SoftwareKind[] = ['technology', 'utility', 'application'];
 
 const LISTS: Record<SoftwareKind, string> = { technology: '/it/technologies', utility: '/it/utilities', application: '/it/applications' };
 

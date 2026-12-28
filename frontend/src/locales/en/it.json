@@ -550,7 +550,9 @@
         "none": "No vulnerability to review. Vulnerabilities show for the software that names its CPE identifiers: fill them in on its record, or adopt it from the catalog.",
         "filtered": "No vulnerability matches these filters.",
         "noneInAlerts": "No vulnerability is in the alerts.",
-        "showExcluded": "Show the excluded ones"
+        "showExcluded": "Show the excluded ones",
+        "utilitiesNotInAlerts": "The utilities are not in your alerts.",
+        "showAll": "Show all"
       },
       "columns": {
         "cve": "CVE",
@@ -569,7 +571,8 @@
         "epss": "EPSS (%)",
         "editor": "Publisher",
         "note": "Note",
-        "match": "Match"
+        "match": "Match",
+        "kind": "Type"
       },
       "severities": {
         "critical": "Critical",
@@ -868,7 +871,8 @@
         "countLink_one": "See the vulnerability to review on the Vulnerabilities page",
         "countLink_other": "See the {{count}} vulnerabilities to review on the Vulnerabilities page",
         "excluded_one": "{{count, count}} vulnerability excluded from alerts",
-        "excluded_other": "{{count, count}} vulnerabilities excluded from alerts"
+        "excluded_other": "{{count, count}} vulnerabilities excluded from alerts",
+        "seeOf": "See the vulnerabilities of {{name}}"
       },
       "severeBadge": {
         "label_one": "{{count}} severe",
@@ -1097,6 +1101,11 @@
           },
           "kernelUnknown": "The inventory does not say which kernel runs: the newest one installed is examined ({{version}})."
         }
+      },
+      "kinds": {
+        "technology": "Technology",
+        "utility": "Utility",
+        "application": "Application"
       }
     },
     "inventory": {
@@ -1923,7 +1932,11 @@
         "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent",
         "kadChecksImports": "{{agent}} checks each import",
         "kadChecksImportsHint": "After each import, {{agent}} settles what can be settled among the software and servers to decide. Nothing is written on a record before Apply",
-        "kadChecksImportsIncluded": "With the included AI model, these checks use the included messages of the workspace"
+        "kadChecksImportsIncluded": "With the included AI model, these checks use the included messages of the workspace",
+        "utilitiesInventoried": "Record the utilities read in the inventory",
+        "utilitiesInventoriedHint": "Chrome, 7-Zip, agents. When off, the import leaves them aside. Your current records stay",
+        "utilitiesAlert": "Include the utilities in vulnerability alerts",
+        "utilitiesAlertHint": "Their vulnerabilities stay visible in any case. Each record can make an exception"
       },
       "loadFailed": "Failed to load IT landscape settings.",
       "updateFailed": "Failed to update settings",
@@ -5140,6 +5153,7 @@
       "deleted_other": "{{count}} utilities deleted",
       "title_one": "Delete the selected utility",
       "title_other": "Delete the {{count}} selected utilities"
-    }
+    },
+    "titleCount": "Utilities ({{count}})"
   }
 }

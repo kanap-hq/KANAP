@@ -128,6 +128,7 @@ describe('VulnerabilitiesPage', () => {
     getMock.mockImplementation(async (url: string) => {
       if (url === `/vulnerabilities/${CVE}`) return { data: DETAIL } as any;
       if (url === '/technologies') return { data: { items: [{ id: 'tech-1', reference: 'TEC-1', name: 'Tomcat' }] } } as any;
+      if (url === '/utilities') return { data: { items: [{ id: 'tech-2', reference: 'UTI-2', name: '7-Zip' }] } } as any;
       if (url === '/vulnerabilities/filter-values') return { data: { version: ['9.0.80', '10.1.5', null] } } as any;
       throw new Error(`unexpected ${url}`);
     });
@@ -175,16 +176,16 @@ describe('VulnerabilitiesPage', () => {
     expect(grid.props!.getRowId(ROW_NONE)).toBe('row-2');
     expect(grid.props!.initialState.filter.filterModel).toEqual({ state: { filterType: 'set', values: ['to_review'] } });
     expect((grid.props!.columns as any[]).map((col) => col.field ?? col.colId)).toEqual([
-      'select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'match_sources', 'editor', 'asset', 'application', 'state', 'note', 'published_at', 'match_basis',
+      'select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'kind', 'version', 'match_sources', 'editor', 'asset', 'application', 'state', 'note', 'published_at', 'match_basis',
     ]);
     expect(column('published_at').filter).toBe('agDateColumnFilter');
     expect(column('published_at').sortable).not.toBe(false);
     // EPSS is shown as a percentage only. The exploited column stays hidden: the icon next to the severity carries that signal.
     // The default set was then 1,219 px, past the old 1,100 px budget. The summary still takes the rest.
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
-    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at', 'match_basis']);
+    expect(shown.map((col) => col.field ?? col.colId)).toEqual(['select', 'cve_id', 'severity', 'epss', 'summary', 'technology', 'kind', 'version', 'match_sources', 'asset', 'application', 'state', 'published_at', 'match_basis']);
     // The full publication date with a localized month and the year takes 35 more pixels, a CVE number of seven digits 20.
-    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1609);
+    expect(shown.reduce((sum, col) => sum + (col.width ?? col.minWidth), 0)).toBe(1739);
     expect(column('exploited').defaultHidden).toBe(true);
     expect(column('cvss_score').defaultHidden).toBe(true);
     expect(column('select')).toMatchObject({ suppressColumnsToolPanel: true, filter: false, sortable: false, width: 44 });
@@ -196,8 +197,18 @@ describe('VulnerabilitiesPage', () => {
     expect(grid.props!.rowCountText({ total: 1, cves: 1 })).toBe('Total: 1 row (1 CVE)');
     expect(column('asset').valueGetter({ data: ROW })).toBe(1);
     expect(column('application').valueGetter({ data: ROW })).toBeNull();
-    expect(await column('technology').filterParams.getValues({})).toEqual([{ value: 'TEC-1', label: 'TEC-1 Tomcat' }]);
-    expect(column('technology').valueFormatter({ value: ROW.technology })).toBe('TEC-1 Tomcat');
+    expect(await column('technology').filterParams.getValues({})).toEqual([{ value: 'TEC-1', label: 'TEC-1 Tomcat' }, { value: 'UTI-2', label: 'UTI-2 7-Zip' }]);
+    expect(column('technology').valueFormatter({ data: ROW })).toBe('TEC-1 Tomcat');
+    // The software of an application goes by its applications.
+    const shared: VulnerabilityRow = {
+      ...ROW,
+      technology: { id: 'tech-9', kind: 'application', reference: null, name: 'Grafana Enterprise' },
+      software_of: [{ id: 'a-4', reference: 'APP-4', name: 'Grafana' }, { id: 'a-9', reference: 'APP-9', name: 'Supervision' }],
+    };
+    expect(column('technology').valueFormatter({ data: shared })).toBe('APP-4 Grafana +1');
+    expect(column('technology').tooltipValueGetter({ data: shared })).toBe('APP-4 Grafana, APP-9 Supervision');
+    expect(column('kind').valueFormatter({ value: column('kind').valueGetter({ data: shared }) })).toBe('Application');
+    expect((await column('kind').filterParams.getValues({})).map((v: any) => v.label)).toEqual(['Technology', 'Utility', 'Application']);
     expect((await column('state').filterParams.getValues({})).map((v: any) => v.label)).toEqual(['To review', 'Handled', 'Not affected']);
     expect((await column('severity').filterParams.getValues({})).map((v: any) => v.label)).toEqual(['Critical', 'High', 'Medium', 'Low', 'None', 'Not rated']);
     // Critical in orange.
@@ -247,6 +258,7 @@ describe('VulnerabilitiesPage', () => {
       version: { filterType: 'set', values: ['9.0.80'] },
       severity: { filterType: 'set', values: ['high'] },
     });
+    expect(filterModelFromSearch('?kind=utility,application,unknown').kind).toEqual({ filterType: 'set', values: ['utility', 'application'] });
     expect(filterModelFromSearch('?version=none').version).toEqual({ filterType: 'set', values: [null] });
     expect(filterModelFromSearch('?severity=unknown').severity).toEqual({ filterType: 'set', values: ['unknown'] });
     expect(filterModelFromSearch('?severity=urgent').severity).toBeUndefined();
@@ -508,6 +520,20 @@ describe('VulnerabilitiesPage', () => {
     await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities?technology=TEC-1&alerts=excluded'));
   });
 
+  it('says the utilities are out of the alerts when they alone are asked for, and shows them all', async () => {
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      if (url === '/vulnerabilities' && config?.params?.alerts === 'excluded') return { data: { items: [], total: 4 } } as any;
+      throw new Error(`unexpected ${url}`);
+    });
+    renderPage('/it/vulnerabilities?kind=utility', true);
+    listed(0, JSON.stringify({ kind: { filterType: 'set', values: ['utility'] } }));
+    await waitFor(() => expect(Children.count((grid.props!.emptyState as ReactElement<{ children: ReactNode }>).props.children)).toBe(2));
+    render(<ThemeProvider theme={createAppTheme('light')}>{grid.props!.emptyState}</ThemeProvider>);
+    expect(screen.getByTestId('vulnerabilities-empty').textContent).toContain('The utilities are not in your alerts.');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities?kind=utility&alerts=all'));
+  });
+
   it('keeps the filtered empty line when no excluded row matches the same filters', async () => {
     getMock.mockImplementation(async (url: string, config?: any) => {
       if (url === '/vulnerabilities' && config?.params?.alerts === 'excluded') return { data: { items: [], total: 0 } } as any;
@@ -637,7 +663,7 @@ describe('VulnerabilitiesPage', () => {
           },
         } as any;
       }
-      if (url === '/technologies') return { data: { items: [] } } as any;
+      if (url === '/technologies' || url === '/utilities') return { data: { items: [] } } as any;
       throw new Error(`unexpected ${url}`);
     });
     renderPage();
@@ -1147,7 +1173,7 @@ describe('VulnerabilitiesPage', () => {
 
     it('puts the technologies and versions first, then the description, the sources, the exploitation and the reach', async () => {
       const detail = await openDetail({ ...DETAIL, cisa_kev: true, exploited: true, kev_sources: ['cisa'] });
-      const versions = within(detail).getByText('Technologies and versions');
+      const versions = within(detail).getByText('Software and versions');
       const summary = within(detail).getByTestId('vulnerability-summary');
       const feeds = within(detail).getByTestId('vulnerability-feeds');
       const exploitation = within(detail).getByText('Exploitation');
