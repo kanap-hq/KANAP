@@ -260,7 +260,7 @@ describe('describeFeedAges', () => {
         t('pages.vulnerabilities.feeds.age.item', { source: t('pages.vulnerabilities.feeds.age.eu_kev'), date: eu.date, time: eu.time }),
         t('pages.vulnerabilities.feeds.age.scores', { source: t('pages.vulnerabilities.feeds.age.epss'), date: scoreDay }),
         t('pages.vulnerabilities.feeds.age.never', { source: t('pages.vulnerabilities.feeds.age.euvd') }),
-      ].join(' · ');
+      ].join('\n');
       expect(described!.text).toBe(t('pages.vulnerabilities.feeds.age.line', { list }));
       expect(described!.text).toContain(scores);
       expect(described!.text).toContain(cisa);

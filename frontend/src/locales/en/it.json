@@ -572,6 +572,8 @@
         "seeAll": "See everything on the Vulnerabilities page",
         "unused": "No server or application uses this technology yet.",
         "noVersion": "Vulnerabilities are looked up by version, and this technology has none yet.",
+        "noVersionPublished_one": "{{count}} published vulnerability names this technology. Record a version to know whether it concerns you.",
+        "noVersionPublished_other": "{{count}} published vulnerabilities name this technology. Record a version to know which ones concern you.",
         "addVersion": "Add a version",
         "noIdentifier": "No vulnerability can be looked up: this technology has no identifier.",
         "addIdentifier": "Add one",
@@ -701,7 +703,9 @@
           }
         },
         "age": {
-          "line": "Data read: {{list}}",
+          "line": "Data read:\n{{list}}",
+          "warnings_one": "{{count}} source to check",
+          "warnings_other": "{{count}} sources to check",
           "item": "{{source}} on {{date}} at {{time}}",
           "scores": "{{source}} scores of {{date}}",
           "never": "{{source}} not read yet",

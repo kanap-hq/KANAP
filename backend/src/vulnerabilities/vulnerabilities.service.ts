@@ -18,7 +18,7 @@ import { compareVersionLabels, versionOrderSql } from '../technologies/version-o
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf, productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { vulnerabilityAlertsSql } from './vulnerability-alerts';
-import { vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
+import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { applicationCountsForTenantSql, applicationLinksSql, assetCountsForTenantSql, assetLinksSql, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, rowOnApplicationsSql, rowOnAssetsSql, technologyInEstateSql } from './vulnerability-reach-counts';
 import { publishedCounts } from './vulnerability-published';
 import { severityOf, VULNERABILITY_STATES, type MatchBasis, type VulnerabilityState } from './vulnerability-rules';
@@ -1483,6 +1483,8 @@ export class VulnerabilitiesService {
       collecting: products.some((product) => product.status === 'pending'),
       products,
       search,
+      // No version to judge: how many published CVE name the technology instead.
+      published_cves: search === 'no_version' ? await publishedNamingCount(mg, tech) : null,
       cves: Number(rows[0]?.cves ?? 0),
       versions: rows.filter((row) => row.installed != null).map((row) => ({
         version_id: row.technology_version_id,

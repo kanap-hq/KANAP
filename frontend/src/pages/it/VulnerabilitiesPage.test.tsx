@@ -9,7 +9,7 @@ import api from '../../api';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import { formatShortDate } from '../../lib/dateFormat';
-import VulnerabilitiesPage, { estateFromSearch, FeedAgeLine, filterModelFromSearch, publishedFromSearch, publishedRange, type VulnerabilityRow } from './VulnerabilitiesPage';
+import VulnerabilitiesPage, { estateFromSearch, FeedAge, filterModelFromSearch, publishedFromSearch, publishedRange, type VulnerabilityRow } from './VulnerabilitiesPage';
 import { formatEpssCell, formatEpssPercent, formatEpssPercentInput, parseEpssPercent, type VulnerabilityDetail } from './vulnerabilities/vulnerabilityTypes';
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
@@ -1408,43 +1408,50 @@ describe('VulnerabilitiesPage', () => {
       };
       const item = (entry: Record<string, unknown>) => ({ source: 'nvd', last_success_at: null, last_attempt_at: null, failing: false, enabled: true, ...entry }) as any;
       const line = (items: any[], dark = false) => {
-        const view = render(<ThemeProvider theme={createAppTheme(dark ? 'dark' : 'light')}><FeedAgeLine items={items} now={now} /></ThemeProvider>);
+        const view = render(<ThemeProvider theme={createAppTheme(dark ? 'dark' : 'light')}><FeedAge items={items} now={now} /></ThemeProvider>);
         const node = screen.queryByTestId('vulnerability-feed-age');
-        return { node, view };
+        const hint = node?.querySelector('[role="img"]')?.getAttribute('aria-label');
+        return { node, hint, view };
       };
       const NVD = '2026-10-21T02:20:00.000Z';
       const ORG = '2026-10-21T02:21:00.000Z';
       let shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: ORG })]);
-      expect(shown.node!.textContent).toBe(`Data read: NVD on ${at(NVD)} · Publishers (CVE.org) on ${at(ORG)}`);
+      expect(shown.hint).toBe(`Data read:\nNVD on ${at(NVD)}\nPublishers (CVE.org) on ${at(ORG)}`);
+      expect(shown.node!.textContent, 'the dates stay in the tooltip').toBe('');
       expect(shown.node!.querySelector('[data-feed-warning]')).toBeNull();
       shown.view.unmount();
       // A feed that is off is left out; one never read says so.
       shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', enabled: false, last_success_at: ORG })]);
-      expect(shown.node!.textContent).toBe(`Data read: NVD on ${at(NVD)}`);
+      expect(shown.hint).toBe(`Data read:\nNVD on ${at(NVD)}`);
       shown.view.unmount();
       shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org' })]);
-      expect(shown.node!.textContent).toBe(`Data read: NVD on ${at(NVD)} · Publishers (CVE.org) not read yet`);
+      expect(shown.hint).toBe(`Data read:\nNVD on ${at(NVD)}\nPublishers (CVE.org) not read yet`);
       shown.view.unmount();
       // Both off: no line.
       shown = line([item({ enabled: false }), item({ source: 'cve_org', enabled: false })]);
       expect(shown.node).toBeNull();
       shown.view.unmount();
-      // More than three days, then a failed last read, in the warning color on the same line.
+      // More than three days, then a failed last read, in the warning color beside the icon.
       shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: '2026-10-16T07:00:00.000Z' })]);
       const stale = shown.node!.querySelector('[data-feed-warning]') as HTMLElement;
       expect(stale.textContent).toBe('CVE.org has not been read for 5 days');
       expect(stale.querySelector('svg')).toBeTruthy();
       expect(getComputedStyle(stale).color).toBe('rgb(180, 83, 9)');
-      expect(getComputedStyle(shown.node!).whiteSpace).toBe('nowrap');
+      expect(shown.hint).toMatch(/^CVE\.org has not been read for 5 days\nData read:/);
       shown.view.unmount();
       shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: ORG, failing: true })], true);
       const failing = shown.node!.querySelector('[data-feed-warning]') as HTMLElement;
       expect(failing.textContent).toBe('The last read of CVE.org failed');
       expect(getComputedStyle(failing).color).toBe('rgb(240, 168, 48)');
       shown.view.unmount();
+      // Several warnings: their number, and each of them in the tooltip.
+      shown = line([item({ last_success_at: NVD, failing: true }), item({ source: 'cve_org', last_success_at: ORG, failing: true })]);
+      expect(shown.node!.textContent).toBe('2 sources to check');
+      expect(shown.hint).toMatch(/^The last read of the NVD failed\nThe last read of CVE\.org failed\nData read:/);
+      shown.view.unmount();
     });
 
-    it('reads the feeds once on the page, and shows no line when that read fails', async () => {
+    it('reads the feeds once on the page, and shows nothing when that read fails', async () => {
       getMock.mockImplementation(async (url: string) => {
         if (url === '/vulnerabilities/sources') {
           return { data: { items: [
@@ -1460,7 +1467,7 @@ describe('VulnerabilitiesPage', () => {
         throw new Error(`unexpected ${url}`);
       });
       renderPage();
-      const age = (await screen.findByTestId('vulnerability-feed-age')).textContent ?? '';
+      const age = (await screen.findByTestId('vulnerability-feed-age')).querySelector('[role="img"]')?.getAttribute('aria-label') ?? '';
       expect(age).toContain('Publishers (CVE.org) not read yet');
       expect(age).toContain('CISA KEV on');
       expect(age).toContain('EPSS scores of');

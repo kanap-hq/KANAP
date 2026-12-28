@@ -300,7 +300,7 @@ Kadratis rapproche à nouveau la technologie dès que ses identifiants, ses noms
 - « Recherche des vulnérabilités en cours… » : Kadratis lit un nouvel identifiant CPE produit dans la NVD.
 - « La recherche des vulnérabilités n'a pas pu aboutir. »
 - « La liste de CVE.org n'a pas encore été lue. »
-- « Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore. » Avec le niveau Membre sur l'infrastructure, **Ajouter une version** ouvre la table des versions.
+- « Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore. » Quand des vulnérabilités publiées la citent, la phrase donne plutôt leur nombre : « 7 vulnérabilités publiées citent cette technologie. Renseignez une version pour savoir lesquelles vous concernent. » Avec le niveau Membre sur l'infrastructure, **Ajouter une version** ouvre la table des versions.
 - « Aucun serveur ni aucune application n'utilise encore cette technologie. »
 - « Technologie retirée : les vulnérabilités ne sont pas recherchées. »
 

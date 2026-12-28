@@ -54,6 +54,8 @@ type VulnerabilitySectionData = {
   collecting?: boolean;
   products?: Array<{ product: string; status: 'collected' | 'pending' | 'failed' }>;
   search: VulnerabilitySearchState;
+  /** In the state `no_version`: the published CVE that name the technology, whatever the version. */
+  published_cves?: number | null;
   /** Distinct CVE of the technology, across versions. */
   cves?: number;
   versions: TechnologyVulnerabilityVersion[];
@@ -279,7 +281,9 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
             role={search === 'collecting' || search === 'failed' ? 'status' : undefined}
             data-testid={search === 'failed' ? 'technology-vulnerabilities-failed' : 'technology-vulnerabilities-state'}
           >
-            {t(STATE_SENTENCES[search])}
+            {search === 'no_version' && !!data?.published_cves
+              ? t('pages.vulnerabilities.section.noVersionPublished', { count: data.published_cves })
+              : t(STATE_SENTENCES[search])}
           </span>
           {search === 'no_version' && canEdit && (
             <>

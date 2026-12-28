@@ -1,3 +1,4 @@
+import InfoHint from '../../components/workspace/InfoHint';
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -571,11 +572,12 @@ function feedAgeItems(data: { items?: FeedSourceStatus[]; signals?: FeedSourceSt
 }
 
 /**
- * How fresh the data of each feed is, in one tertiary line above the grid. A feed that is off is
- * left out. A failed last read, or no success for more than three days, turns that feed's part
- * into a warning on the same line. EPSS names the day of its scores.
+ * How fresh the data of each feed is: an information icon beside the title, whose tooltip gives one
+ * line per source. A feed that is off is left out. A failed last read, or no success for more than
+ * three days, shows beside the icon in the warning color: the sentence of the source, or how many
+ * sources when there are several, named in the tooltip. EPSS gives the day of its scores.
  */
-export function FeedAgeLine({ items, now }: { items: FeedSourceStatus[] | null | undefined; now?: Date }) {
+export function FeedAge({ items, now }: { items: FeedSourceStatus[] | null | undefined; now?: Date }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const mode = useTheme().palette.mode;
@@ -583,25 +585,20 @@ export function FeedAgeLine({ items, now }: { items: FeedSourceStatus[] | null |
   if (!described) return null;
   const { text, warnings } = described;
   return (
-    <TextTooltip asChild title={[text, ...warnings].join(' · ')}>
-      <Box
-        data-testid="vulnerability-feed-age"
-        sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, mb: 1, fontSize: 12, color: 'kanap.text.tertiary', whiteSpace: 'nowrap', overflow: 'hidden' }}
-      >
-        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{text}</Box>
-        {warnings.length > 0 && (
-          <Box
-            component="span"
-            role="status"
-            data-feed-warning=""
-            sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: getDotColor('warning', mode), minWidth: 0, flexShrink: 1 }}
-          >
-            <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
-            <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{warnings.join(' · ')}</Box>
-          </Box>
-        )}
-      </Box>
-    </TextTooltip>
+    <Box data-testid="vulnerability-feed-age" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <InfoHint text={[...warnings, text].join('\n')} />
+      {warnings.length > 0 && (
+        <Box
+          component="span"
+          role="status"
+          data-feed-warning=""
+          sx={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: 12, color: getDotColor('warning', mode), minWidth: 0 }}
+        >
+          <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flexShrink: 0 }} />
+          {warnings.length === 1 ? warnings[0] : t('pages.vulnerabilities.feeds.age.warnings', { count: warnings.length })}
+        </Box>
+      )}
+    </Box>
   );
 }
 
@@ -1589,11 +1586,19 @@ export default function VulnerabilitiesPage() {
 
   return (
     <SelectionContext.Provider value={selectionApi}>
-      <PageHeader title={t('pages.vulnerabilities.title')} actions={actions} />
+      <PageHeader
+        title={t('pages.vulnerabilities.title')}
+        titleContent={(
+          <>
+            <Typography variant="h5">{t('pages.vulnerabilities.title')}</Typography>
+            <FeedAge items={feedAgeItems(feedSources.data)} />
+          </>
+        )}
+        actions={actions}
+      />
       {exportError && (
         <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>{t('pages.vulnerabilities.exportFailed')}</Typography>
       )}
-      <FeedAgeLine items={feedAgeItems(feedSources.data)} />
       <AddressFilterLine
         estate={estate}
         onRemoveEstate={() => writeSearch({ estate: false })}

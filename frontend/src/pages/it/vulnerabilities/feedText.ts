@@ -275,7 +275,7 @@ export function feedAges(items: FeedSourceStatus[] | null | undefined, now: Date
     });
 }
 
-/** The age line and its warnings, in the reader's language. Null when every source is off. */
+/** The age of each source, one per line, and the warnings, in the reader's language. Null when every source is off. */
 export function describeFeedAges(
   items: FeedSourceStatus[] | null | undefined,
   t: Translate,
@@ -300,5 +300,5 @@ export function describeFeedAges(
       ? t(`${K}.age.failing${suffix}`)
       : t(`${K}.age.stale${suffix}`, { count: age.warning.days })];
   });
-  return { text: t(`${K}.age.line`, { list: read.join(' · ') }), warnings };
+  return { text: t(`${K}.age.line`, { list: read.join('\n') }), warnings };
 }
