@@ -155,6 +155,10 @@ Ein Typ, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Technolo
 
 Der Support läuft an seinem Enddatum noch. Bei nur einem Datum ist dieses Datum das Ende. **Version hinzufügen** fügt eine Zeile hinzu; fahren Sie über eine Zeile, um sie zu bearbeiten oder zu löschen. Das Löschen einer Version, die Server oder Anwendungen nutzen, fragt zuerst nach, mit der Zahl der Server, auf denen sie installiert ist, und der Anwendungen: Diese Verknüpfungen zeigen dann eine unbekannte Version.
 
+Bei einer Technologie, deren Versionen nicht aus dem Katalog stammen, erspart Ihnen **Versionen vorschlagen** das Eintippen. Das Fenster listet die Versionen, die veröffentlichte Schwachstellen nennen, die neuesten zuerst: Haken Sie Ihre an und klicken Sie auf **Hinzufügen**. Dafür brauchen Sie die Stufe Mitglied für die Infrastruktur. Eine ausgemusterte Technologie hat diese Schaltfläche nicht.
+
+**Mit Kad ergänzen** fügt derselben Liste die Versionen hinzu, die Kad findet. Sie sind mit Kad gekennzeichnet und verlinken auf die Seite, die die Version nennt, sofern es eine gibt. Wenn die Websuche in den [KI-Einstellungen](ai-settings.md) eingeschaltet ist, sucht Kad im Web. Sonst antwortet Kad aus eigenem Wissen, und das Fenster weist darauf hin: Prüfen Sie diese Versionen, bevor Sie sie hinzufügen. Gesendet werden nur der Name und der Hersteller der Technologie. Kad speichert nichts von selbst. Für die Schaltfläche muss der Assistent eingeschaltet sein, und Sie brauchen das Recht, ihn zu nutzen. Beim enthaltenen Modell zählt jede Anfrage als eine Nachricht.
+
 **Notizen**: unten im Reiter, Freitext, etwa Lizenzbedingungen oder Verlängerungstermine.
 
 #### Warnungen zu Schwachstellen
@@ -181,7 +185,7 @@ Die Daten stammen aus zwei Quellen. Die meisten Produkte beziehen sie von endofl
 
 Eine Version, deren Daten Kadratis erhoben hat, zeigt ihre Quelle unter ihrer Bezeichnung: „Quelle:“, den Hersteller und den Tag, an dem die Daten geprüft wurden. Der Name des Herstellers führt zur Seite, aus der die Daten stammen. Die Zeile bleibt, solange beide Enddaten dem Katalog entsprechen. Sie verschwindet, sobald Sie eines davon ändern. Wenn der Hersteller kein Supportende plant, wie bei IBM WebSphere 8.5 und 9.0, zeigen beide Supportende-Spalten „Kein Ende vom Hersteller geplant“.
 
-Für einige Produkte enthält der Katalog keine Supportdaten, weil der Hersteller keine angibt oder weil Kadratis sie nicht geprüft hat. Der Katalog bringt diese Produkte ohne Versionen, damit Sie ihre Schwachstellen verfolgen können. Erfassen Sie Ihre Versionen und deren Daten selbst.
+Für einige Produkte enthält der Katalog keine Supportdaten, weil der Hersteller keine angibt oder weil Kadratis sie nicht geprüft hat. Der Katalog bringt diese Produkte ohne Versionen, damit Sie ihre Schwachstellen verfolgen können. Erfassen Sie Ihre Versionen und deren Daten selbst. **Versionen vorschlagen** hilft Ihnen beim Hinzufügen, ohne die Daten.
 
 Eine Linux-Distribution aus dem Katalog zeigt eine Zeile unter der Tabelle: „Dieser Anbieter veröffentlicht Schwachstellen pro Paket“. Die Zeile führt zum Sicherheitstracker des Anbieters, zum Beispiel zum Debian-Sicherheitstracker oder zu den Red Hat Sicherheitsupdates. Dort sehen Sie, welche Pakete eine Schwachstelle betrifft und welche Updates sie beheben. Siehe [Betriebssysteme](#betriebssysteme).
 
@@ -306,7 +310,7 @@ Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-
 - „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
 - „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
 - „Die CVE.org-Liste wurde noch nicht gelesen.“
-- „Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.“ Wenn veröffentlichte Schwachstellen sie nennen, gibt der Satz stattdessen ihre Anzahl an: „7 veröffentlichte Schwachstellen nennen diese Technologie. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle.
+- „Nach Schwachstellen wird je Version gesucht, und diese Technologie hat noch keine.“ Wenn veröffentlichte Schwachstellen sie nennen, gibt der Satz stattdessen ihre Anzahl an: „7 veröffentlichte Schwachstellen nennen diese Technologie. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle. **Versionen vorschlagen** daneben bietet Versionen zum Anhaken an.
 - „Diese Technologie wird noch von keinem Server und keiner Anwendung verwendet.“
 - „Technologie außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
 

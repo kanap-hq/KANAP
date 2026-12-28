@@ -155,6 +155,10 @@ Un type dont la case **Ne plus proposer** est cochée reste sur les technologies
 
 Le support court encore le jour de sa date de fin. Avec une seule date, cette date est la fin. **Ajouter une version** ajoute une ligne ; survolez une ligne pour la modifier ou la supprimer. Supprimer une version utilisée par des serveurs ou des applications demande confirmation, avec le nombre de serveurs sur lesquels elle est installée et d'applications : ces liens affichent alors une version inconnue.
 
+Pour une technologie dont les versions ne viennent pas du catalogue, **Proposer des versions** vous évite la saisie. La fenêtre liste les versions que citent les vulnérabilités publiées, les plus récentes d'abord : cochez les vôtres, puis **Ajouter**. Il faut le niveau Membre sur l'infrastructure, et une technologie retirée n'a pas ce bouton.
+
+**Compléter avec Kad** ajoute à la même liste les versions que trouve Kad. Elles portent la mention Kad, avec un lien vers la page qui cite la version quand il y en a une. Quand la recherche web est activée dans les [paramètres IA](ai-settings.md), Kad cherche sur le Web. Sinon, il répond d'après ses connaissances et la fenêtre l'indique : vérifiez ces versions avant de les ajouter. Seuls le nom et l'éditeur de la technologie sont envoyés. Kad n'enregistre rien de lui-même. Le bouton demande que l'assistant soit activé et que vous ayez le droit de l'utiliser. Avec le modèle inclus, chaque demande compte pour un message.
+
 **Notes** : en bas de l'onglet, texte libre, comme les conditions de licence ou les dates de renouvellement.
 
 #### Alertes de vulnérabilité
@@ -181,7 +185,7 @@ Les dates viennent de deux sources. La plupart des produits les tiennent d'endof
 
 Une version dont Kadratis a relevé les dates affiche leur source sous son libellé : « Source : », l'éditeur et le jour où les dates ont été vérifiées. Le nom de l'éditeur mène à la page d'où viennent les dates. La ligne reste tant que les deux dates de fin correspondent au catalogue. Elle disparaît dès que vous en changez une. Quand l'éditeur ne prévoit aucune fin de support, comme pour IBM WebSphere 8.5 et 9.0, les deux colonnes de fin de support indiquent « Aucune fin prévue par l'éditeur ».
 
-Pour certains produits, le catalogue n'a pas de dates de support, parce que l'éditeur n'en donne aucune ou parce que Kadratis ne les a pas vérifiées. Le catalogue apporte ces produits sans versions, pour que vous puissiez suivre leurs vulnérabilités. Saisissez vous-même vos versions et leurs dates.
+Pour certains produits, le catalogue n'a pas de dates de support, parce que l'éditeur n'en donne aucune ou parce que Kadratis ne les a pas vérifiées. Le catalogue apporte ces produits sans versions, pour que vous puissiez suivre leurs vulnérabilités. Saisissez vous-même vos versions et leurs dates. **Proposer des versions** vous aide à les ajouter, sans leurs dates.
 
 Une distribution Linux du catalogue affiche une ligne sous le tableau : « Ce distributeur publie ses vulnérabilités par paquet ». La ligne mène au suivi de sécurité du distributeur, par exemple le suivi de sécurité Debian ou les mises à jour de sécurité Red Hat. Vous y voyez quels paquets une vulnérabilité touche et quelles mises à jour la corrigent. Voir [Systèmes d'exploitation](#systemes-dexploitation).
 
@@ -306,7 +310,7 @@ Kadratis rapproche à nouveau la technologie dès que ses identifiants, ses noms
 - « Recherche des vulnérabilités en cours… » : Kadratis lit un nouvel identifiant CPE produit dans la NVD.
 - « La recherche des vulnérabilités n'a pas pu aboutir. »
 - « La liste de CVE.org n'a pas encore été lue. »
-- « Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore. » Quand des vulnérabilités publiées la citent, la phrase donne plutôt leur nombre : « 7 vulnérabilités publiées citent cette technologie. Renseignez une version pour savoir lesquelles vous concernent. » Avec le niveau Membre sur l'infrastructure, **Ajouter une version** ouvre la table des versions.
+- « Les vulnérabilités sont recherchées par version, et cette technologie n'en a pas encore. » Quand des vulnérabilités publiées la citent, la phrase donne plutôt leur nombre : « 7 vulnérabilités publiées citent cette technologie. Renseignez une version pour savoir lesquelles vous concernent. » Avec le niveau Membre sur l'infrastructure, **Ajouter une version** ouvre la table des versions. **Proposer des versions**, à côté, offre des versions à cocher.
 - « Aucun serveur ni aucune application n'utilise encore cette technologie. »
 - « Technologie retirée : les vulnérabilités ne sont pas recherchées. »
 

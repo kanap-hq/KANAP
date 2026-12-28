@@ -155,6 +155,10 @@ A type with **Stop offering** ticked stays on the technologies that have it. A t
 
 Support still runs on its end date. With a single date, that date is the end. **Add version** adds a line; hover a line to edit or delete it. Deleting a version used by servers or applications asks first, with the number of servers it is installed on and of applications: those links then show an unknown version.
 
+For a technology whose versions do not come from the catalog, **Suggest versions** saves you the typing. The window lists the versions that published vulnerabilities name, newest first: tick yours, then **Add**. You need the Member level on infrastructure, and a retired technology does not have the button.
+
+**Complete with Kad** adds the versions Kad finds to the same list. They are marked Kad, with a link to the page that names the version when there is one. When web search is on in the [AI settings](ai-settings.md), Kad searches the web. Otherwise it answers from what it knows, and the window says so: check these versions before you add them. Only the name and publisher of the technology are sent. Kad records nothing by itself. The button needs the assistant turned on and your right to use it. On the included model, each request counts as one message.
+
 **Notes**: at the bottom of the tab, free text such as licensing terms or renewal dates.
 
 #### Vulnerability alerts
@@ -181,7 +185,7 @@ The dates come from two sources. Most products take them from endoflife.date. Fo
 
 A version whose dates Kadratis read shows their source under its label: "Source:", the publisher, and the day the dates were verified. The publisher's name links to the page the dates come from. The line stays while both end dates match the catalog. It goes away once you change one of them. When the publisher plans no end of support, as for IBM WebSphere 8.5 and 9.0, both end of support columns say "No end planned by the vendor".
 
-For some products, the catalog has no support dates, because the publisher gives none or because Kadratis has not verified them. The catalog brings these products without versions, so that you can follow their vulnerabilities. Add your versions and their dates yourself.
+For some products, the catalog has no support dates, because the publisher gives none or because Kadratis has not verified them. The catalog brings these products without versions, so that you can follow their vulnerabilities. Add your versions and their dates yourself. **Suggest versions** helps you add them, without their dates.
 
 A Linux distribution from the catalog shows a line under the table: "This distributor publishes vulnerabilities per package". The line links to the distributor's security tracker, for example the Debian security tracker or Red Hat security updates. There you can see which packages a vulnerability affects and which updates fix it. See [Operating systems](#operating-systems).
 
@@ -306,7 +310,7 @@ Kadratis matches the technology again as soon as its identifiers, CVE.org names,
 - "Searching for vulnerabilities…": Kadratis is reading a new CPE product identifier from the NVD.
 - "The search for vulnerabilities could not be completed."
 - "The CVE.org feed has not been read yet."
-- "Vulnerabilities are looked up by version, and this technology has none yet." When published vulnerabilities name it, the sentence gives their number instead: "7 published vulnerabilities name this technology. Record a version to know which ones concern you." With the Member level on infrastructure, **Add a version** opens the versions table.
+- "Vulnerabilities are looked up by version, and this technology has none yet." When published vulnerabilities name it, the sentence gives their number instead: "7 published vulnerabilities name this technology. Record a version to know which ones concern you." With the Member level on infrastructure, **Add a version** opens the versions table. **Suggest versions**, beside it, offers versions to tick.
 - "No server or application uses this technology yet."
 - "Retired technology: vulnerabilities are not looked up."
 
