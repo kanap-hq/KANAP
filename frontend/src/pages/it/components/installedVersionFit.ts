@@ -25,3 +25,28 @@ export function ofAnotherVersion(installed: string, version: VersionPrefixes): b
   const readings = number[0] === 1 && number.length > 1 ? [number, number.slice(1)] : [number];
   return !starts.some((start) => readings.some((parts) => start.every((part, index) => index >= parts.length || part === parts[index])));
 }
+
+/**
+ * The version a full number typed in the search field belongs to: `13.2.9` is a number of 13.2, never a
+ * version to add beside it. The number says more than the version does (`13.2` names 13.2 itself), and the
+ * version that says the most wins (9.1 before 9). Nothing when two versions start alike, or for a service
+ * pack whose builds are not known.
+ */
+export function versionOfNumber<T extends VersionPrefixes>(typed: string, versions: readonly T[]): T | undefined {
+  const number = /^v?(\d{1,3}(?:\.\d+)+)(?![\d\s])/i.exec(typed.trim())?.[1].split('.').map(Number);
+  if (!number) return undefined;
+  let best: { version: T; length: number } | undefined;
+  let tie = false;
+  for (const version of versions) {
+    const [name, pack = ''] = version.label.trim().split(/\s+/);
+    const starts = [...(version.build_prefixes ?? []), ...(/\d/.test(pack) ? [] : [version.cpe_version ?? '', name])]
+      .filter((start) => /^\d{1,3}(\.\d+)*$/.test(start))
+      .map((start) => start.split('.').map(Number))
+      .filter((start) => start.length < number.length && start.every((part, index) => part === number[index]));
+    const length = Math.max(0, ...starts.map((start) => start.length));
+    if (length === 0) continue;
+    if (!best || length > best.length) { best = { version, length }; tie = false; }
+    else if (length === best.length) tie = true;
+  }
+  return tie ? undefined : best?.version;
+}

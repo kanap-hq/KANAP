@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, CircularProgress, MenuItem, MenuList, Popover, TextField, type Theme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { fieldResetSx } from '../../../theme/formSx';
-import { ofAnotherVersion, type VersionPrefixes } from './installedVersionFit';
+import { ofAnotherVersion, versionOfNumber, type VersionPrefixes } from './installedVersionFit';
 import { matchVersionLabel } from './versionLabelMatch';
 
 export type VersionOption = VersionPrefixes & { id: string };
@@ -62,7 +62,8 @@ const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.prima
  * the server creates. The label typed finds a version by the server's rule (`versionLabelMatch`:
  * the same label without case, `22.04` for `22.04 LTS`, `2022 Datacenter` for `2022`): that version
  * is offered, never the creation the server would not make. Enter takes it, else the first version
- * that contains the text; it creates the label typed only when no version matches.
+ * that contains the text; it creates the label typed only when no version matches. A full number typed
+ * there (13.2.9) is offered first as a number of the version it belongs to (`versionOfNumber`).
  * Between the field and the list, the exact number installed: saved with the version chosen, or alone (Enter, or a
  * click away) on a link that exists. Escape leaves the link as it is. A number that reads as one of
  * another version (`ofAnotherVersion`) is said in one line, and saved all the same.
@@ -78,12 +79,13 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
   const found = matchVersionLabel(versions ?? [], typed);
   const taken = found.kind === 'none' ? undefined : found.row;
   const matches = taken && !contained.includes(taken) ? [taken, ...contained] : contained;
+  const holder = taken ? undefined : versionOfNumber(typed, versions ?? []);
   const label = t('workspace.technology.versionPicker.search');
 
   const nextNumber = number.trim() || null;
   // The version the number would go with: the one typed, else the link's. Never the one under the
   // mouse: the line below would come and go, move the panel, and the click would take the next version.
-  const version = taken ?? versions?.find((option) => option.id === current);
+  const version = taken ?? holder ?? versions?.find((option) => option.id === current);
   const isOther = !!nextNumber && !!version && ofAnotherVersion(nextNumber, version);
   const numberChanged = nextNumber !== (installed ?? null);
   // A number left as it was is not sent: the server clears it when it is not one of the new version.
@@ -93,8 +95,15 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
     else onClose();
   };
 
+  const pickNumber = (of: VersionOption) => {
+    if (of.id !== current || !onNumber) onPick({ technology_version_id: of.id, installed_version: typed });
+    else if (typed !== installed) onNumber({ installed_version: typed });
+    else onClose();
+  };
+
   // Enter never creates a version while one matches: a partial label picks its first match.
   const submit = () => {
+    if (holder) { pickNumber(holder); return; }
     const match = taken ?? (needle ? matches[0] : undefined);
     if (match) pick({ technology_version_id: match.id });
     else if (typed) pick({ version_label: typed });
@@ -163,6 +172,11 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           {!typed && (
             <MenuItem role="option" aria-selected={current === null} selected={current === null} onClick={() => pick({ technology_version_id: null })} sx={{ ...itemSx, color: 'kanap.text.secondary' }}>
               {t('workspace.technology.versionPicker.unknown')}
+            </MenuItem>
+          )}
+          {holder && (
+            <MenuItem role="option" aria-selected={false} onClick={() => pickNumber(holder)} sx={itemSx}>
+              <span>{holder.label}<InstalledNumber value={typed} /></span>
             </MenuItem>
           )}
           {matches.map((version) => (
