@@ -635,6 +635,7 @@
       "hosting_model": "Alojamiento",
       "input_grain": "Granularidad de entrada",
       "ip": "Dirección IP",
+      "in_house": "Desarrollada internamente",
       "is_suite": "Puede incluir otras aplicaciones",
       "it_lead_id": "Responsable IT",
       "item_number": "Número de referencia",
