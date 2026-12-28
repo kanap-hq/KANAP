@@ -2234,6 +2234,8 @@ function buildToolIsolationCases(
     case 'update_technology_people':
     case 'update_technology_web_links':
     case 'set_technology_vulnerability_alerts':
+    case 'change_software_type':
+    case 'set_application_software':
     case 'update_end_of_support_actions':
     case 'change_vulnerability_state':
     case 'change_interface_instances':

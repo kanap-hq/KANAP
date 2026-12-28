@@ -214,12 +214,12 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     return link;
   }
 
-  private async setInHouse(applicationId: string, inHouse: boolean, { manager: mg, tenantId, userId }: ApplicationSoftwareOpts): Promise<void> {
+  private async setInHouse(applicationId: string, inHouse: boolean, { manager: mg, tenantId, userId, audit }: ApplicationSoftwareOpts): Promise<void> {
     const changed: unknown[] = await mg.query(
       `WITH u AS (UPDATE applications SET in_house = $3 WHERE tenant_id = $1 AND id = $2 AND in_house <> $3 RETURNING 1) SELECT * FROM u`, [tenantId, applicationId, inHouse],
     );
     if (changed.length > 0) {
-      await this.audit.log({ table: 'applications', recordId: applicationId, action: 'update', before: { in_house: !inHouse }, after: { in_house: inHouse }, userId: userId ?? null }, { manager: mg });
+      await this.audit.log({ table: 'applications', recordId: applicationId, action: 'update', before: { in_house: !inHouse }, after: { in_house: inHouse }, userId: userId ?? null, ...audit }, { manager: mg });
     }
   }
 
@@ -271,7 +271,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
 
   /** The application is that software no longer: it leaves the servers no other application has it on, and goes when nobody follows it. */
   private async stopFollowing(applicationId: string, software: TrackedSoftware, opts: ApplicationSoftwareOpts): Promise<void> {
-    const { manager: mg, tenantId, userId } = opts;
+    const { manager: mg, tenantId, userId, audit } = opts;
     const others: Array<{ application_id: string }> = await mg.query(
       `SELECT application_id FROM application_technologies WHERE tenant_id = $1 AND technology_id = $2 AND application_id <> $3`, [tenantId, software.id, applicationId],
     );
@@ -285,7 +285,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
       for (const { id } of alone) await this.links.removeAssetLink(software.id, id, this.linkOpts(opts));
     }
     await this.links.setApplicationTechnology(applicationId, software.id, false, {}, this.linkOpts(opts));
-    await dropUnusedSoftware(mg, tenantId, [software.id], { audit: this.audit, userId: userId ?? null });
+    await dropUnusedSoftware(mg, tenantId, [software.id], { audit: this.audit, userId: userId ?? null, ...(audit ? { source: { source: String(audit.source), sourceRef: audit.sourceRef ?? null } } : {}) });
   }
 
   /** `6.5.2` on a software whose versions are 6.4 and 6.5: the version 6.5, and the exact number. Null without a version. */

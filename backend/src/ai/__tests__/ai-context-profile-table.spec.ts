@@ -373,6 +373,17 @@ const FIXTURE_ROWS: Row[] = [
   { prompt: 'Désactive les alertes de failles de TEC-3', profile: 'write_business', mode: 'write', tools: ['set_technology_vulnerability_alerts'] },
   { prompt: 'Turn vulnerability alerts back on for PostgreSQL', profile: 'write_business', mode: 'write', tools: ['set_technology_vulnerability_alerts'] },
   { prompt: 'Exclus la version 14 de TEC-3 des alertes', profile: 'write_business', mode: 'write', tools: ['set_technology_vulnerability_alerts'] },
+  // The three types of software: a utility, a change of type, the software an application is.
+  { prompt: 'Exclus UTI-4 des alertes', profile: 'write_business', mode: 'write', tools: ['set_technology_vulnerability_alerts'] },
+  { prompt: 'Passe TEC-12 en utilitaire', profile: 'write_business', mode: 'write', tools: ['change_software_type'] },
+  { prompt: 'Turn 7-Zip into a utility please', profile: 'write_business', mode: 'write', tools: ['change_software_type'] },
+  { prompt: 'Make UTI-4 an application', profile: 'write_business', mode: 'write', tools: ['change_software_type'] },
+  { prompt: 'Change le type de APP-3', profile: 'write_business', mode: 'write', tools: ['change_software_type'] },
+  { prompt: 'APP-4 est développée en interne', profile: 'write_business', mode: 'write', tools: ['set_application_software'] },
+  { prompt: 'Suis Sage X3 comme logiciel de APP-4', profile: 'write_business', mode: 'write', tools: ['set_application_software'] },
+  { prompt: 'Stop tracking the software of APP-4', profile: 'write_business', mode: 'write', tools: ['set_application_software'] },
+  { prompt: 'Which applications are developed in house?', profile: 'read_query', mode: 'read' },
+  { prompt: 'Liste les utilitaires', profile: 'read_query', mode: 'read' },
   // A project attached to a deadline of the End of support report, or detached from it.
   { prompt: 'Rattache PRJ-12 à la fin de support de PostgreSQL 16', profile: 'write_relation', mode: 'write', tools: ['update_end_of_support_actions'] },
   { prompt: "Rattache le projet Migration SQL à l'échéance de fin de support de TEC-3", profile: 'write_relation', mode: 'write', tools: ['update_end_of_support_actions'] },

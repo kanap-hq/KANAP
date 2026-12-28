@@ -705,7 +705,7 @@ export class TechnologyLinksService {
   ): Promise<{ ok: true; changed: boolean; created: boolean; link_id: string | null; servers?: { added: number; skipped: number } }> {
     const { manager: mg, tenantId } = opts;
     const appId = await this.readApplicationId(mg, tenantId, applicationId);
-    const tech = await readTechnology(mg, tenantId, technologyIdOrRef, true);
+    const tech = await readSoftware(mg, tenantId, technologyIdOrRef, [opts.kind ?? 'technology'], true);
     const serverIds = await this.deploymentServerIdsOf(mg, tenantId, appId, body?.asset_ids);
     if (serverIds.length > 0 && tech.family === 'operating_system') {
       throw new BadRequestException("An operating system is recorded from the server's page.");

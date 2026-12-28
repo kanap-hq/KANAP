@@ -38,6 +38,7 @@ export type AiQueryEntityType =
   | 'tasks'
   | 'technologies'
   | 'technology_versions'
+  | 'utilities'
   | 'users'
   | 'vulnerabilities'
   | 'cost_centers'
@@ -290,6 +291,8 @@ export type AiQueryResult = {
   feeds?: AiVulnerabilityFeed[];
   /** Vulnerabilities: what these rows leave out, the packages of the Linux servers. */
   linux_packages?: string;
+  /** Utilities: the two settings of the workspace on them, as the vulnerabilities settings page shows them. */
+  settings?: { recorded_from_inventory: boolean; in_vulnerability_alerts: boolean };
   /** Vulnerabilities filtered on technologies: what was searched on each (`vulnerability_search`). */
   technology_search?: AiTechnologySearch[];
   page: number;

@@ -359,7 +359,7 @@ async function testReaderWithoutTheRight(seeded: Seeded) {
     read(seeded.data.tenantId, seeded.budgetOnly, { entity_type: 'technologies', entity_id: 'TEC-9' }),
     (error: any) => {
       assert.equal(error.status, 403);
-      assert.match(error.message, /^You need the right to read IT infrastructure \(assets, connections, technologies\)/);
+      assert.match(error.message, /^You need the right to read IT infrastructure \(assets, connections, technologies, utilities\)/);
       return true;
     },
   );

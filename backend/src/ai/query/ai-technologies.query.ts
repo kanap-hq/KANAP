@@ -12,7 +12,7 @@ import type { ActionReach } from '../../technologies/reports/deadline-actions';
 import type { AiContextEntityType, AiExecutionContextWithManager, AiSearchEntityType } from '../ai.types';
 import { DATE_OPS, NUMBER_OPS, filterModels, day, finite } from './ai-filter-input';
 import { resolveAiIncidentViewer, resolveAiParticipationAccessScope } from './ai-query-scope.util';
-import { kindAnd } from '../../technologies/software-kind';
+import { kindAnd, softwareReferenceSql, type RecordKind } from '../../technologies/software-kind';
 
 /**
  * The technologies as the assistant and the MCP server read them (`query_entities`,
@@ -46,6 +46,9 @@ import { kindAnd } from '../../technologies/software-kind';
  * its support dates and state by the same rule, its servers and the applications that declare
  * that version. It shares `technologyVersionFiguresColumns` with the technology detail, so the
  * details of a technology and that family cannot disagree.
+ *
+ * The utilities are the same rows of another kind, read by the same statements with
+ * `kind: 'utility'`; their registry (`utilities.registry.ts`) offers only what a utility shows.
  *
  * Every statement carries the tenant on every table besides RLS.
  */
@@ -216,6 +219,7 @@ const SET_COLUMNS: Record<string, { ci: boolean }> = {
   admin_zone: { ci: false },
   support_status: { ci: false },
   has_identifier: { ci: false },
+  vulnerability_alerts: { ci: false },
 };
 const TEXT_COLUMNS = new Set(['name']);
 const NUMBER_COLUMNS = new Set(['server_count', 'application_count', 'open_vulnerabilities']);
@@ -377,8 +381,10 @@ export type AiTechnologyRow = {
   /** The versions in use, the most severe first (`versionsInUseText`), null without one. */
   versions_in_use: string | null;
   open_vulnerabilities: number | null;
-  /** To review and out of the alerts, read with `ids` only (the detail). */
+  /** To review and out of the alerts: read with `ids` (the detail), and for the utilities, whose alerts are often off. */
   excluded_vulnerabilities: number | null;
+  /** Whether its vulnerabilities count in the alerts. */
+  vulnerability_alerts: 'true' | 'false';
 };
 
 /**
@@ -386,15 +392,18 @@ export type AiTechnologyRow = {
  * reference and catalog entry name, `filters` keyed by grid column), or its ids only (`idsOnly`,
  * for the aggregates). The name filter also matches the name of the catalog entry a technology was
  * adopted from; `catalog_entry` is that name, read from the shipped catalog by key after the query.
- * An unknown sort falls back to the name. `ids` narrows to those technologies (the detail).
+ * An unknown sort falls back to the name. `ids` narrows to those technologies (the detail);
+ * `kind` reads the utilities instead.
  */
 export async function listAiTechnologies(
   mg: Pick<EntityManager, 'query'>,
   tenantId: string,
   query: Record<string, any>,
   applications: AiApplicationsReach,
-  opts: { idsOnly?: boolean; ids?: string[] } = {},
+  opts: { idsOnly?: boolean; ids?: string[]; kind?: RecordKind } = {},
 ): Promise<{ items: AiTechnologyRow[]; ids: string[]; total: number; page: number; limit: number }> {
+  const kind = opts.kind ?? 'technology';
+  const withExcluded = !opts.idsOnly && (!!opts.ids || kind === 'utility');
   const params: unknown[] = [tenantId];
   const bind = (value: unknown) => { params.push(value); return `$${params.length}`; };
   const idFilter = opts.ids ? `AND t.id = ANY(${bind(opts.ids)}::uuid[])` : '';
@@ -426,7 +435,7 @@ export async function listAiTechnologies(
     total: string;
   }> = await mg.query(
     `WITH r AS (
-       SELECT t.id, t.item_number, ('TEC-' || t.item_number) AS reference, t.name, t.editor, t.family, t.hosting_type,
+       SELECT t.id, t.item_number, ${softwareReferenceSql('t')} AS reference, t.name, t.editor, t.family, t.hosting_type,
               t.lifecycle, t.admin_zone, t.description, t.created_at, t.updated_at, t.catalog_key,
               ${TECHNOLOGY_SERVER_COUNT} AS server_count,
               ${applicationCount} AS application_count,
@@ -434,17 +443,18 @@ export async function listAiTechnologies(
               ${technologyEndOfStandardSupportSql('t')} AS end_of_standard_support,
               ${technologyEndOfSupportSql('t')} AS end_of_support,
               ${technologyOpenVulnerabilitiesSql('t')} AS open_vulnerabilities,
-              CASE WHEN ${withoutIdentifierSql('t')} THEN 'false' ELSE 'true' END AS has_identifier
-              ${opts.ids ? `, ${technologyOpenVulnerabilitiesSql('t', true)} AS excluded_vulnerabilities` : ''}
+              CASE WHEN ${withoutIdentifierSql('t')} THEN 'false' ELSE 'true' END AS has_identifier,
+              t.vulnerability_alerts::text AS vulnerability_alerts
+              ${withExcluded ? `, ${technologyOpenVulnerabilitiesSql('t', true)} AS excluded_vulnerabilities` : ''}
               ${opts.idsOnly ? '' : `, ${technologyVersionsInUseSql('t', 'tsf.version_servers')} AS versions_in_use`}
          FROM technologies t
          ${technologyServerFiguresJoin('t')}
-        WHERE t.tenant_id = $1${kindAnd('t', ['technology'])} ${idFilter}
+        WHERE t.tenant_id = $1${kindAnd('t', [kind])} ${idFilter}
      )
      SELECT ${opts.idsOnly ? 'r.id' : `r.id, r.item_number, r.reference, r.name, r.catalog_key, r.editor, r.family, r.hosting_type, r.lifecycle,
             r.admin_zone, r.description, r.created_at, r.updated_at, r.server_count, r.application_count, r.support_status,
             to_char(r.end_of_standard_support, 'YYYY-MM-DD') AS end_of_standard_support,
-            to_char(r.end_of_support, 'YYYY-MM-DD') AS end_of_support, r.open_vulnerabilities, r.versions_in_use${opts.ids ? ', r.excluded_vulnerabilities' : ''}`},
+            to_char(r.end_of_support, 'YYYY-MM-DD') AS end_of_support, r.open_vulnerabilities, r.vulnerability_alerts, r.versions_in_use${withExcluded ? ', r.excluded_vulnerabilities' : ''}`},
             count(*) OVER () AS total
        FROM r
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}

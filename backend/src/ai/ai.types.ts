@@ -27,6 +27,8 @@ export type AiMutationWriteToolName =
   | 'update_technology_people'
   | 'update_technology_web_links'
   | 'set_technology_vulnerability_alerts'
+  | 'change_software_type'
+  | 'set_application_software'
   | 'update_end_of_support_actions'
   | 'change_vulnerability_state'
   | 'change_interface_instances'
@@ -101,6 +103,7 @@ export const AI_SEARCH_ENTITY_TYPES = [
   'tasks',
   'technologies',
   'users',
+  'utilities',
 ] as const;
 
 /**
@@ -155,6 +158,7 @@ export const AI_CONTEXT_ENTITY_TYPES = [
   'requests',
   'tasks',
   'technologies',
+  'utilities',
   'contracts',
 ] as const;
 

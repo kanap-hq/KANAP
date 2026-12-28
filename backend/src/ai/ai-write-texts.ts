@@ -438,6 +438,22 @@ export const writeActionText = {
       case 'es': return `modificación de las alertas de vulnerabilidades de ${subject}`;
     }
   },
+  /** The type of a software: technology, utility or application. */
+  changeSoftwareType(language: AiTranslatedWriteLanguage, subject: string): string {
+    switch (language) {
+      case 'fr': return `changement du type de ${subject}`;
+      case 'de': return `Typ von ${subject} ändern`;
+      case 'es': return `cambio del tipo de ${subject}`;
+    }
+  },
+  /** The software an application is, its versions and its alerts. */
+  setApplicationSoftware(language: AiTranslatedWriteLanguage, subject: string): string {
+    switch (language) {
+      case 'fr': return `modification du logiciel suivi de ${subject}`;
+      case 'de': return `verfolgte Software von ${subject} ändern`;
+      case 'es': return `modificación del software seguido de ${subject}`;
+    }
+  },
   /** A project, a request or a task attached to an end of support deadline, or detached from it. */
   updateEndOfSupportActions(language: AiTranslatedWriteLanguage, p: { attach: boolean; type: ActionType; item: string; subject: string }): string {
     switch (language) {
@@ -565,6 +581,7 @@ const RECORD_NOUNS: Record<string, TranslatedTexts> = {
   budget_lines: { fr: 'de la ligne budgétaire', de: 'Budgetzeile', es: 'de la línea presupuestaria' },
   incidents: { fr: "de l'incident", de: 'Vorfall', es: 'del incidente' },
   technologies: { fr: 'de la technologie', de: 'Technologie', es: 'de la tecnología' },
+  utilities: { fr: "de l'utilitaire", de: 'Dienstprogramm', es: 'de la utilidad' },
   companies: { fr: 'de la société', de: 'Unternehmen', es: 'de la empresa' },
   departments: { fr: 'du département', de: 'Abteilung', es: 'del departamento' },
   suppliers: { fr: 'du fournisseur', de: 'Lieferant', es: 'del proveedor' },
@@ -1224,14 +1241,16 @@ export function endOfSupportActionCardText(
   ].join('\n');
 }
 
-/** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology. */
-export function technologyAlertStateText(language: AiWriteLanguage, value: boolean | null): string {
+/** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology or the utility. */
+export function technologyAlertStateText(language: AiWriteLanguage, value: boolean | null, utility = false): string {
   if (value === true) return { en: 'alerts on', fr: 'alertes activées', de: 'Warnungen aktiv', es: 'alertas activadas' }[language];
   if (value === false) return { en: 'alerts off', fr: 'alertes désactivées', de: 'Warnungen inaktiv', es: 'alertas desactivadas' }[language];
+  if (utility) return { en: 'follows the utility', fr: "suit l'utilitaire", de: 'folgt dem Dienstprogramm', es: 'sigue la utilidad' }[language];
   return { en: 'follows the technology', fr: 'suit la technologie', de: 'folgt der Technologie', es: 'sigue la tecnología' }[language];
 }
 
 export type TechnologyAlertsCard = {
+  utility?: boolean;
   /** The technology's setting before and after, when the request names it; null, an operating system's default. */
   enabled: { from: boolean | null; to: boolean | null } | null;
   /** The version labels whose exceptions the setting clears. */
@@ -1298,7 +1317,7 @@ export function technologyAlertsCardText(language: AiWriteLanguage, card: Techno
     }[language];
     const colon = language === 'fr' ? ' : ' : ': ';
     const lines = card.versions.flatMap((version) => {
-      const state = `${technologyAlertStateText(language, version.from)} → ${technologyAlertStateText(language, version.to)}`;
+      const state = `${technologyAlertStateText(language, version.from, card.utility)} → ${technologyAlertStateText(language, version.to, card.utility)}`;
       const items = [`- ${version.label}${colon}${state}`];
       if (version.propagated.length) items.push(`  - ${follow(version.label, version.propagated)}`);
       return items;
@@ -1580,6 +1599,15 @@ type DeleteImpactRow = {
 };
 
 const DELETE_IMPACT_ROWS: Record<string, ReadonlyArray<DeleteImpactRow>> = {
+  utilities: [
+    { key: 'assets', link: true, labels: { en: 'Servers it is on', fr: 'Serveurs où il est installé', de: 'Server, auf denen es installiert ist', es: 'Servidores donde está instalada' } },
+    { key: 'applications', link: true, labels: { en: 'Links to applications', fr: 'Liens aux applications', de: 'Verknüpfungen mit Anwendungen', es: 'Vínculos con aplicaciones' } },
+    { key: 'contracts', link: true, labels: { en: 'Links to contracts', fr: 'Liens aux contrats', de: 'Verknüpfungen mit Verträgen', es: 'Vínculos con contratos' } },
+    { key: 'budget_lines', link: true, labels: { en: 'Links to budget lines', fr: 'Liens aux lignes budgétaires', de: 'Verknüpfungen mit Budgetzeilen', es: 'Vínculos con líneas presupuestarias' } },
+    { key: 'projects', link: true, labels: { en: 'Links to projects', fr: 'Liens aux projets', de: 'Verknüpfungen mit Projekten', es: 'Vínculos con proyectos' } },
+    { key: 'incidents', link: true, labels: { en: 'Links to incidents', fr: 'Liens aux incidents', de: 'Verknüpfungen mit Vorfällen', es: 'Vínculos con incidentes' } },
+    { key: 'attachments', labels: { en: 'Attachments', fr: 'Pièces jointes', de: 'Anhänge', es: 'Archivos adjuntos' } },
+  ],
   tasks: [
     { key: 'activities', labels: { en: 'Comments and changes', fr: 'Commentaires et changements', de: 'Kommentare und Änderungen', es: 'Comentarios y cambios' } },
     { key: 'time_entries', labels: { en: 'Time entries', fr: 'Temps saisis', de: 'Erfasste Zeiten', es: 'Tiempos registrados' } },
@@ -1687,6 +1715,7 @@ const DELETE_IMPACT_NONE: Record<string, Texts> = {
   connections: { en: 'Nothing else is deleted with this connection.', fr: 'Aucun autre élément ne part avec cette connexion.', de: 'Sonst wird mit dieser Verbindung nichts gelöscht.', es: 'No se elimina nada más con esta conexión.' },
   interfaces: { en: 'Nothing else is deleted with this interface.', fr: 'Aucun autre élément ne part avec cette interface.', de: 'Sonst wird mit dieser Schnittstelle nichts gelöscht.', es: 'No se elimina nada más con esta interfaz.' },
   documents: { en: 'Nothing else is deleted with this document.', fr: 'Aucun autre élément ne part avec ce document.', de: 'Sonst wird mit diesem Dokument nichts gelöscht.', es: 'No se elimina nada más con este documento.' },
+  utilities: { en: 'Nothing else is deleted with this utility.', fr: 'Aucun autre élément ne part avec cet utilitaire.', de: 'Sonst wird mit diesem Dienstprogramm nichts gelöscht.', es: 'No se elimina nada más con esta utilidad.' },
 };
 
 const DELETE_IMPACT_CLOSING: Record<string, Texts> = {
@@ -2612,6 +2641,8 @@ const PREVIEW_ERROR_THINGS: Record<string, { fr: string; de: string; es: string;
   departments: { fr: 'Départements', de: 'Abteilungen', es: 'los departamentos', plural: true },
   technology: { fr: 'Technologie', de: 'Technologie', es: 'la tecnología' },
   technologies: { fr: 'Technologies', de: 'Technologien', es: 'las tecnologías', plural: true },
+  utility: { fr: 'Utilitaire', de: 'Dienstprogramm', es: 'la utilidad' },
+  utilities: { fr: 'Utilitaires', de: 'Dienstprogramme', es: 'las utilidades', plural: true },
   contact: { fr: 'Contact', de: 'Kontakt', es: 'el contacto' },
   contacts: { fr: 'Contacts', de: 'Kontakte', es: 'los contactos', plural: true },
   link: { fr: 'Lien', de: 'Link', es: 'el enlace' },

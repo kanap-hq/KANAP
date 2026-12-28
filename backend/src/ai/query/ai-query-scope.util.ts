@@ -45,6 +45,7 @@ export type ScopedAiEntityType =
   | 'tasks'
   | 'technologies'
   | 'technology_versions'
+  | 'utilities'
   | 'users'
   | 'vulnerabilities'
   | 'cost_centers'
