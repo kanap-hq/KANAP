@@ -37,6 +37,7 @@ import { tasksRegistry } from './tasks.registry';
 import { technologiesRegistry } from './technologies.registry';
 import { technologyVersionsRegistry } from './technology-versions.registry';
 import { usersRegistry } from './users.registry';
+import { utilitiesRegistry } from './utilities.registry';
 import { vulnerabilitiesRegistry } from './vulnerabilities.registry';
 import { chargebackRegistry } from './chargeback.registry';
 import { chargebackLinesRegistry } from './chargeback-lines.registry';
@@ -74,6 +75,7 @@ export const aiEntityRegistries: Record<AiQueryEntityType, AiEntityFilterRegistr
   tasks: tasksRegistry,
   technologies: technologiesRegistry,
   technology_versions: technologyVersionsRegistry,
+  utilities: utilitiesRegistry,
   users: usersRegistry,
   vulnerabilities: vulnerabilitiesRegistry,
   chargeback: chargebackRegistry,

@@ -304,6 +304,11 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     feasibility_review: 'portfolio:workspace.request.analysis.sections.feasibilityReview',
     risks: 'portfolio:workspace.request.analysis.fields.risksMitigations',
   },
+  utilities: {
+    name: 'it:workspace.technology.fields.name',
+    editor: 'it:workspace.technology.fields.editor',
+    notes: 'it:workspace.technology.fields.notes',
+  },
   technologies: {
     name: 'it:workspace.technology.fields.name',
     editor: 'it:workspace.technology.fields.editor',

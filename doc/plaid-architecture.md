@@ -663,6 +663,40 @@ setting, beside the owners, the versions and the attachments (file name, type,
 size and upload date, never a storage path). The files are read with the
 technology, under the same right. Plaid does not add or remove them.
 
+### The three types of software
+
+A row of `technologies` is a technology (`TEC-n`), a utility (`UTI-n`) or the software of an application, which has
+no record of its own (`technologies.kind`, `software-kind.ts`). The assistant and MCP read each where it lives:
+
+- `utilities` is a family (search, filters, aggregates, detail, context, history) under `infrastructure`, with the
+  fields its page shows. Its list carries `settings`: whether an inventory import records the utilities, and whether
+  they are in the vulnerability alerts by default. A contract gives its `linked_utilities`.
+- An application gives its `software` (versions per server, ends of support, vulnerabilities, or a `suggestion`) and
+  its `software_state` (`tracked`, `in_house`, `none`); its list filters on `tracked_software` and `software_state`.
+- A vulnerability has a `software_type`, and `software_of` names the applications the software is, among those the
+  person reads (null when they read none).
+
+The writes, in the chat only, under approval:
+
+- `create_business_record`, `update_business_record` (`name`, `editor`, `notes`) and `delete_record`
+  (`infrastructure:admin`) take `utilities`. The catalog and CVE.org names work as for a technology.
+- `update_technology_links`, `update_technology_versions`, `set_technology_vulnerability_alerts` and
+  `change_vulnerability_state` take a utility too. The last one takes `APP-n` for the software of that application.
+  People, web links and the replacement stay the technologies'.
+- `change_software_type` changes one or several records (`SoftwareTypeChangeService`, the rights of
+  `/software-types`). Its card is the window's, from the same preview and the same words
+  (`ai-software-type-texts.ts`). The approval reads the preview again and is refused when it differs, the number of
+  vulnerabilities aside. A name that an application and a technology share is asked, never guessed. A change that
+  deletes an application, or needs that right, has no undo, and the card says so. The original files of a change stay
+  until the storage cleanup, since the approval commits after the operation.
+- `set_application_software` (`applications:member`, within the participation of a Business Contributor) chooses the
+  software of an application among what the screen offers, says it is developed in house, and sets its versions per
+  server and its alerts. A name nothing publishes needs `as_typed`. Leaving a software removes its versions, so that
+  change has no undo.
+
+A write by name takes the record of the type the tool writes. When only another type has the name, the refusal says
+which one and what to use.
+
 ### Non-writes of the technology family
 
 Attachments stay outside L5, though the Relations tab shows them and uploads

@@ -70,6 +70,7 @@ const ENTITY_RESOURCE: Record<AiQueryEntityType | AiContextEntityType, string> =
   suppliers: 'suppliers',
   tasks: 'tasks',
   technologies: 'infrastructure',
+  utilities: 'infrastructure',
   // One row per version of a technology, read with the technology right.
   technology_versions: 'infrastructure',
   // The two End of support report lists, read with the report's right.
@@ -172,7 +173,7 @@ const RIGHT_PLAIN_NAMES: Record<string, string> = {
   contracts: 'contracts',
   departments: 'departments',
   incidents: 'incidents',
-  infrastructure: 'IT infrastructure (assets, connections, technologies)',
+  infrastructure: 'IT infrastructure (assets, connections, technologies, utilities)',
   knowledge: 'knowledge documents',
   locations: 'locations',
   portfolio_projects: 'projects',

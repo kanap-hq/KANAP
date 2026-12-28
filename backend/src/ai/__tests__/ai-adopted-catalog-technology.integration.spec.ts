@@ -24,7 +24,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 const CATALOG_NAME = 'Alpine Linux';
 const CURRENT_NAME = 'Workspace Alpine';
 const REFERENCE = 'TEC-17';
-const RIGHT_REFUSAL = 'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.';
+const RIGHT_REFUSAL = 'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.';
 
 /** The text the model reads when the catalog entry is already in this workspace. */
 function alreadyAdopted(catalogName: string, reference: string, currentName: string): string {

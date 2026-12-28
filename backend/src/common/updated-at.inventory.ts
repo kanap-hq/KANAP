@@ -113,6 +113,7 @@ export const UPDATED_AT_FAMILIES: Readonly<Record<AiQueryEntityType, string | { 
   tasks: 'tasks',
   technologies: 'technologies',
   technology_versions: 'technology_versions',
+  utilities: 'technologies',
   users: 'users',
   vulnerabilities: 'technology_vulnerabilities',
   working_day_calendars: 'working_day_profiles',

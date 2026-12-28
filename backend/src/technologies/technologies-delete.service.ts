@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { AuditService } from '../audit/audit.service';
+import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { checkIds, refusalDetails, type DeleteRefusal, type UsageCount } from '../common/record-in-use';
 import { assertNoHiddenLinks, hiddenLinksRefusals } from '../data-access/hidden-links';
 import { withSavepoint } from '../common/savepoint.util';
@@ -10,7 +10,7 @@ import { readSoftware } from './technology-rows';
 import { everyKind, kindAnd, type SoftwareKind } from './software-kind';
 
 /** `kind`: the records of the route, technologies (left out) or utilities; a row of the other kind is not found. */
-type DeleteOpts = { manager: EntityManager; tenantId: string; userId?: string | null; kind?: SoftwareKind };
+type DeleteOpts = { manager: EntityManager; tenantId: string; userId?: string | null; kind?: SoftwareKind; /** The source of the audit row: the screen leaves it out. */ audit?: AuditSourceOptions };
 
 /**
  * The delete of technologies, and of utilities (`kind`) (on the model of `applications-delete.service.ts`). Only a limited
@@ -77,7 +77,7 @@ export class TechnologiesDeleteService {
       [tenantId, tech.id],
     );
     await mg.query(`DELETE FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('the row read above')}`, [tenantId, tech.id]);
-    await this.audit.log({ table: 'technologies', recordId: tech.id, action: 'delete', before: tech, after: null, userId: opts.userId ?? null }, { manager: mg });
+    await this.audit.log({ table: 'technologies', recordId: tech.id, action: 'delete', before: tech, after: null, userId: opts.userId ?? null, ...opts.audit }, { manager: mg });
     // A file another row still names stays.
     const paths = await unreferencedPaths(mg, tenantId, [...new Set(attachments.map((a) => a.storage_path).filter(Boolean))]);
     for (const storagePath of paths) {

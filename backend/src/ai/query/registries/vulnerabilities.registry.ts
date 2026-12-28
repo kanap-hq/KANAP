@@ -4,6 +4,7 @@ import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-co
 import { kadratisFeedShipped } from '../../../vulnerabilities/vendor-fixes';
 import { rowAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
+import { SOFTWARE_KINDS } from '../../../technologies/software-kind';
 import { MATCH_BASES } from '../../../vulnerabilities/vulnerability-rules';
 import {
   ALL,
@@ -13,6 +14,7 @@ import {
   VULNERABILITY_SEVERITIES,
   VULNERABILITY_UNMATCHED_BASES,
   reachCountSql,
+  softwareGroupNameSql,
   vulnerabilityServersReachedByRowSql,
   vulnerabilitySources,
 } from '../ai-vulnerabilities.query';
@@ -123,13 +125,23 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'technology',
       grid: 'technology',
       type: 'set',
-      description: 'The technology the CVE concerns: its reference (TEC-n) or its exact name, without case. Each item carries the reference (technology) and the name (technology_name).',
-      acceptedValueKind: 'TEC-n reference or technology name',
+      description: 'The software the CVE concerns: its reference (TEC-n, or UTI-n for a utility) or its exact name, without case. Each item carries the reference (technology) and the name (technology_name). The software of an application has no reference: name that application, given in software_of. A technology and the software of an application may share a name, which then keeps both: software_type tells them apart, and "Grafana (application)" names the second alone.',
+      acceptedValueKind: 'TEC-n or UTI-n reference, or software name',
       examples: ['TEC-12'],
       lookupEntity: 'technologies',
       dynamic: true,
       discoverable: true,
       sortable: true,
+      groupable: true,
+    },
+    software_type: {
+      ai: 'software_type',
+      grid: 'software_type',
+      type: 'set',
+      description: 'What the software is: technology (what applications depend on, TEC-n), utility (a common tool installed on the servers, UTI-n), application (the software one or several applications are, named in software_of with those the user can read, null when the user reads no application). The utilities start out of the alerts: add alerts all to see them. With the application filter, application keeps the vulnerabilities of that application\'s own software.',
+      values: [...SOFTWARE_KINDS],
+      discoverable: true,
+      sortable: false,
       groupable: true,
     },
     version: {
@@ -278,10 +290,11 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       score_source: { expression: SCORE_SOURCE_SQL, joins },
       exploited: { expression: asText(exploitedSql('c')), joins },
       state: { expression: 'tv.state' },
-      technology: { expression: 't.name', joins },
+      technology: { expression: softwareGroupNameSql('t.kind', 't.name'), joins },
+      software_type: { expression: 't.kind', joins },
       // The technology and the version, as the page's summary by version; no version: the page's `version=none`.
       version: {
-        expression: `(CASE WHEN tv.technology_version_id IS NULL THEN t.name || ' (no version recorded)' ELSE t.name || ' ' || v.label END)`,
+        expression: `(CASE WHEN tv.technology_version_id IS NULL THEN ${softwareGroupNameSql('t.kind', 't.name')} || ' (no version recorded)' ELSE ${softwareGroupNameSql('t.kind', 't.name')} || ' ' || v.label END)`,
         joins,
       },
       match_basis: { expression: VULNERABILITY_MATCH_BASIS_SQL },

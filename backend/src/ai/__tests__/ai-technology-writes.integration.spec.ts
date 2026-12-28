@@ -865,7 +865,7 @@ async function testRights(harness: Harness) {
     const readerCtx = context(seed, runner, 'rights-reader', seed.users.reader);
     await expectRejects(
       () => harness.previews.createPreview(readerCtx, 'update_technology_links', FLAGSHIP),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
 
     const serverOnlyCtx = context(seed, runner, 'rights-server', seed.users.serverOnly);
@@ -901,7 +901,7 @@ async function testRights(harness: Harness) {
     );
     await expectRejects(
       () => harness.previews.executePreview(ctx, preview.preview_id),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
     const untouched = await runner.query(
       `SELECT 1 FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND technology_id = $3`,
@@ -1847,7 +1847,7 @@ async function testCreateThenLinkPlan(harness: Harness) {
 async function testTechnologyRights(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const readerCtx = context(seed, runner, 'technology-rights-reader', seed.users.reader);
-    const message = 'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.';
+    const message = 'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.';
     for (const [tool, input] of [
       ['create_business_record', { entity_type: 'technologies', fields: { name: 'Redis', family: 'Database', lifecycle: 'Active', from_catalog: false } }],
       ['update_business_record', { entity_type: 'technologies', ref: 'TEC-1', fields: { lifecycle: 'Deprecated' } }],
@@ -1869,7 +1869,7 @@ async function testTechnologyRights(harness: Harness) {
     );
     await expectRejects(
       () => harness.previews.executePreview(ctx, preview.preview_id),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
     const versions = await runner.query(
       `SELECT 1 FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 AND label = '18'`,
@@ -2449,7 +2449,7 @@ async function testTechnologyDetailRead(harness: Harness) {
 
 /** The three new writes at the screen's level: reader refused, a role lowered in between refused. */
 async function testTechnologyNewToolRights(harness: Harness) {
-  const message = 'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.';
+  const message = 'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.';
   await withSeededTransaction(harness, async (runner, seed) => {
     const readerCtx = context(seed, runner, 'technology-new-rights-reader', seed.users.reader);
     for (const [tool, input] of [

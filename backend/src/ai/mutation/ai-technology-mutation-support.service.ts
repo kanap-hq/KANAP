@@ -3,7 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { validate as isUuid } from 'uuid';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
 import { AuditService, type AuditSourceOptions } from '../../audit/audit.service';
-import { readTechnology, resolveVersionLabel } from '../../technologies/technology-rows';
+import { readSoftware, resolveVersionLabel } from '../../technologies/technology-rows';
 import {
   TechnologyLinksService,
   type ApplicationsReach,
@@ -14,11 +14,25 @@ import type { AiExecutionContextWithManager } from '../ai.types';
 import { AiPolicyService } from '../ai-policy.service';
 import { parseItemNumber } from '../../common/parse-item-number';
 import { resolveAiParticipationAccessScope } from '../query/ai-query-scope.util';
-import { kindAnd } from '../../technologies/software-kind';
+import { everyKind, softwareReference, type RecordKind, type SoftwareKind } from '../../technologies/software-kind';
 
-/** A technology the link write resolved, with the reference and the screen's label. */
+/** The kinds a write takes when it names none: a utility has no owner, no contact and no web link. */
+const TECHNOLOGY_ONLY: readonly RecordKind[] = ['technology'];
+
+/** The family of a card: a utility has its own list and its own page. */
+export function softwareEntityType(kind: RecordKind): 'technologies' | 'utilities' {
+  return kind === 'utility' ? 'utilities' : 'technologies';
+}
+
+/** The family a stored card names. */
+export function softwareEntityTypeOf(preview: { target_entity_type?: string | null }): 'technologies' | 'utilities' {
+  return preview.target_entity_type === 'utilities' ? 'utilities' : 'technologies';
+}
+
+/** A technology or a utility the write resolved, with the reference and the screen's label. */
 export type AiTechnologyTarget = {
   id: string;
+  kind: RecordKind;
   ref: string;
   name: string;
   label: string;
@@ -98,30 +112,47 @@ export class AiTechnologyMutationSupportService {
   ) {}
 
   /**
-   * The technology by TEC-n, UUID or exact name. A technology outside the tenant is refused at
-   * preparation with what to do next: this tool never creates one, the model prepares a plan that
-   * creates or adopts it, then writes the link or the versions.
+   * The technology, or the record of one of `kinds`, by TEC-n, UTI-n, UUID or exact name. A record
+   * outside the tenant is refused at preparation with what to do next: this tool never creates one,
+   * the model prepares a plan that creates or adopts it, then writes the link or the versions. One of
+   * another type is refused in words: the software of an application is written on that application.
    */
   async resolveTechnology(
     context: AiExecutionContextWithManager,
     reference: string,
+    kinds: readonly RecordKind[] = TECHNOLOGY_ONLY,
   ): Promise<AiTechnologyTarget> {
     const raw = text(reference);
     if (!raw) throw new NotFoundException('Technology "" is not in this workspace.');
-    const ref = raw.match(/^TEC-(\d+)$/i)?.[1] ?? null;
+    const ref = raw.match(/^(?:TEC|UTI)-(\d+)$/i)?.[1] ?? null;
     const params: unknown[] = [context.tenantId, raw];
     params.push(ref == null ? null : parseItemNumber(ref));
-    const rows: Array<{ id: string; item_number: number; name: string; family: string }> = await context.manager.query(
-      `SELECT t.id, t.item_number, t.name, t.family
+    const found: Array<{ id: string; kind: SoftwareKind; item_number: number; name: string; family: string }> = await context.manager.query(
+      `SELECT t.id, t.kind, t.item_number, t.name, t.family
          FROM technologies t
-        WHERE t.tenant_id = $1${kindAnd('t', ['technology'])}
-          AND (${isUuid(raw) ? 't.id = $2::uuid OR ' : ''}($3::int IS NOT NULL AND t.item_number = $3::int)
-               OR lower(btrim(t.name)) = lower(btrim($2)))
+        WHERE t.tenant_id = $1${everyKind('a record of another type is refused by its type')}
+          AND (${isUuid(raw) ? 't.id = $2::text::uuid OR ' : ''}($3::int IS NOT NULL AND t.item_number = $3::int)
+               OR lower(btrim(t.name)) = lower(btrim($2::text)))
         ORDER BY lower(t.name), t.id
         LIMIT 6`,
       params,
     );
+    const rows = found.filter((row): row is typeof row & { kind: RecordKind } => (kinds as readonly SoftwareKind[]).includes(row.kind));
     if (rows.length === 0) {
+      // A name may be a utility's and the software's of an application: the record says more.
+      const other = found.find((row) => row.kind !== 'application') ?? found[0];
+      if (other?.kind === 'application') {
+        throw new NotFoundException(
+          `"${raw}" is the software of an application here. Its versions and its alerts are written on that application, with set_application_software.`,
+        );
+      }
+      if (other) {
+        const [is, isNot] = other.kind === 'utility' ? ['a utility', 'technology'] : ['a technology', 'utility'];
+        throw new NotFoundException(
+          `${softwareReference(other.kind, other.item_number)} (${other.name}) is ${is}: this change is made on a ${isNot} only. `
+          + 'change_software_type changes its type, when the person asks.',
+        );
+      }
       // One message whatever the calling tool: it prepares a creation or an adoption, then asks again.
       throw new NotFoundException(
         `Technology "${raw}" is not in this workspace. Prepare a plan that creates or adopts it `
@@ -131,9 +162,10 @@ export class AiTechnologyMutationSupportService {
     }
     if (rows.length > 1) throw new BadRequestException(`Multiple technologies matched "${raw}". Use a TEC reference or the UUID.`);
     const row = rows[0];
-    const refLabel = `TEC-${row.item_number}`;
+    const refLabel = softwareReference(row.kind, row.item_number)!;
     return {
       id: String(row.id),
+      kind: row.kind,
       ref: refLabel,
       name: String(row.name ?? ''),
       label: labelOf(refLabel, row.name, raw),
@@ -141,12 +173,14 @@ export class AiTechnologyMutationSupportService {
     };
   }
 
-  /** The technology row, locked `FOR NO KEY UPDATE`, as every link write locks it first. */
-  async lockTechnology(context: AiExecutionContextWithManager, idOrRef: string): Promise<AiTechnologyTarget> {
-    const row = await readTechnology(context.manager, context.tenantId, idOrRef, true);
-    const ref = `TEC-${row.item_number}`;
+  /** The row, locked `FOR NO KEY UPDATE`, as every link write locks it first: a technology, or one of `kinds`. */
+  async lockTechnology(context: AiExecutionContextWithManager, idOrRef: string, kinds: readonly RecordKind[] = TECHNOLOGY_ONLY): Promise<AiTechnologyTarget> {
+    const row = await readSoftware(context.manager, context.tenantId, idOrRef, kinds, true);
+    const kind = row.kind as RecordKind;
+    const ref = softwareReference(kind, row.item_number)!;
     return {
       id: String(row.id),
+      kind,
       ref,
       name: String(row.name ?? ''),
       label: labelOf(ref, row.name, ref),

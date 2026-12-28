@@ -16,6 +16,8 @@ import { CapexItemsDeleteService, SpendItemsDeleteService } from '../../spend/sp
 import { assertTaskDeletable } from '../../tasks/task-data-access';
 import { originRefusals, TasksDeleteService } from '../../tasks/tasks-delete.service';
 import { RecordInUseException } from '../../common/record-in-use';
+import { assertNoHiddenLinks } from '../../data-access/hidden-links';
+import { TechnologiesDeleteService } from '../../technologies/technologies-delete.service';
 import { AiPolicyService } from '../ai-policy.service';
 import { AiMutationPreview } from '../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../ai.types';
@@ -36,6 +38,7 @@ export const AI_DELETE_ENTITY_TYPES = [
   'connections',
   'interfaces',
   'documents',
+  'utilities',
 ] as const;
 export type AiDeleteEntityType = typeof AI_DELETE_ENTITY_TYPES[number];
 
@@ -66,6 +69,7 @@ const LABELS: Record<AiDeleteEntityType, string> = {
   connections: 'Connection',
   interfaces: 'Interface',
   documents: 'Document',
+  utilities: 'Utility',
 };
 
 /** The object type a task of a line of either nature carries (`spend/item-delete-cleanup.ts`). */
@@ -132,6 +136,7 @@ export class AiDeleteMutationSupportService {
     private readonly documentSupport: AiDocumentMutationSupportService,
     private readonly knowledge: KnowledgeService,
     private readonly policy: AiPolicyService,
+    private readonly software: TechnologiesDeleteService,
   ) {}
 
   /**
@@ -242,6 +247,21 @@ export class AiDeleteMutationSupportService {
             updatedAt: isoTimestamp(found.row.updated_at),
           },
           ...await this.connectionImpact(context, found.id),
+        };
+      }
+      case 'utilities': {
+        const found = await this.businessRecords.resolveRecordReference(context, 'utilities', ref);
+        // The screen's refusal before any preview: links to contracts or lines outside the person's access.
+        await assertNoHiddenLinks(context.manager, 'technology', found.id);
+        return {
+          target: {
+            entityType,
+            id: found.id,
+            ref: found.ref,
+            title: found.label,
+            updatedAt: isoTimestamp(found.row.updated_at),
+          },
+          impact: await this.utilityImpact(context, found.id),
         };
       }
       case 'interfaces': {
@@ -430,6 +450,26 @@ export class AiDeleteMutationSupportService {
     if (readable.has('knowledge')) return { counts };
     const hidden = counts.documents;
     delete counts.documents;
+    return hidden > 0 ? { counts, hidden } : { counts };
+  }
+
+  /**
+   * What the delete of a utility takes, as its own check counts it (`TechnologiesDeleteService`): its
+   * servers and the applications that declare it, and what it kept from a time as a technology. A
+   * family the person cannot read is counted among the other links.
+   */
+  private async utilityImpact(context: AiExecutionContextWithManager, utilityId: string): Promise<AiDeleteImpact> {
+    const { removes } = await this.software.deleteCheck([utilityId], { manager: context.manager, tenantId: context.tenantId, userId: context.userId, kind: 'utility' });
+    const resources: Record<string, string> = {
+      applications: 'applications', contracts: 'contracts', budget_lines: 'budget', projects: 'portfolio_projects', incidents: 'incidents',
+    };
+    const readable = await this.policy.readableResources(context, Object.values(resources), context.manager);
+    const counts: Record<string, number> = {};
+    let hidden = 0;
+    for (const { type, total } of removes) {
+      if (resources[type] && !readable.has(resources[type])) hidden += total;
+      else counts[type === 'documents' ? 'attachments' : type] = total;
+    }
     return hidden > 0 ? { counts, hidden } : { counts };
   }
 
@@ -834,6 +874,13 @@ export class AiDeleteMutationSupportService {
         }
         this.assertImpactUnchanged(entityType, preview, impact);
         await this.connections.delete(found.id, context.userId, { manager: context.manager, audit });
+        return;
+      }
+      case 'utilities': {
+        const found = await this.businessRecords.resolveRecordReference(context, 'utilities', targetId);
+        this.assertNotChanged(entityType, expectedUpdatedAt, isoTimestamp(found.row.updated_at));
+        this.assertImpactUnchanged(entityType, preview, await this.utilityImpact(context, found.id));
+        await this.software.delete(found.id, { manager: context.manager, tenantId: context.tenantId, userId: context.userId, kind: 'utility', audit });
         return;
       }
       case 'interfaces': {

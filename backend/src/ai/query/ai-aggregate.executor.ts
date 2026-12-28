@@ -193,6 +193,7 @@ type SupportedAggregateEntityType =
   | 'tasks'
   | 'technologies'
   | 'technology_versions'
+  | 'utilities'
   | 'users'
   | 'vulnerabilities'
   | 'documents';
@@ -1057,7 +1058,7 @@ export class AiAggregateExecutor {
       };
     }
 
-    if (entityType === 'technologies') {
+    if (entityType === 'technologies' || entityType === 'utilities') {
       // "me" and "my_team" do not apply to technologies: refused as for assets.
       await applyScopeToAiQuery(context, entityType, {}, scope);
       const applications = await resolveAiApplicationsReach(context, this.policy);
@@ -1066,7 +1067,7 @@ export class AiAggregateExecutor {
         context.tenantId,
         { q, limit: AGGREGATE_ID_COLLECTION_LIMIT, filters: adaptedFilters },
         applications,
-        { idsOnly: true },
+        { idsOnly: true, kind: entityType === 'utilities' ? 'utility' : 'technology' },
       );
       return { ids: result.ids, total: result.total, scope: null };
     }

@@ -40,6 +40,8 @@ import { BudgetLinesController } from '../../spend/budget-lines.controller';
 import { SpendVersionsController } from '../../spend/spend-versions.controller';
 import { TasksController } from '../../spend/tasks.controller';
 import { SuppliersController } from '../../suppliers/suppliers.controller';
+import { SoftwareTypeChangeController } from '../../technologies/software-type-change.controller';
+import { UtilitiesController } from '../../technologies/utilities.controller';
 import { TechnologiesController } from '../../technologies/technologies.controller';
 import { VulnerabilitiesController } from '../../vulnerabilities/vulnerabilities.controller';
 import { InterfaceChangesController } from '../../interface-changes/interface-changes.controller';
@@ -74,6 +76,7 @@ const BUSINESS_RECORD_ROUTES: Record<string, Controller> = {
   budget_lines: BudgetLinesController,
   incidents: IncidentsController,
   technologies: TechnologiesController,
+  utilities: UtilitiesController,
 };
 
 const MASTER_DATA_ROUTES: Record<string, Controller> = {
@@ -144,6 +147,13 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
   },
   set_technology_vulnerability_alerts: {
     technologies: { resource: 'infrastructure', level: 'member', route: [TechnologiesController, 'setVulnerabilityAlerts'] },
+  },
+  // What an application needs of its own on top of it is checked by the operation, as by the route.
+  change_software_type: {
+    technologies: { resource: 'infrastructure', level: 'member', route: [SoftwareTypeChangeController, 'change'] },
+  },
+  set_application_software: {
+    applications: { resource: 'applications', level: 'member', route: [ApplicationsController, 'setSoftware'] },
   },
   // The routes of the report's page open at the report's read; the service then asks the right that
   // edits the subject, the one of the Relations tab, whose link it also writes.
@@ -223,6 +233,7 @@ const TABLE: Record<AiMutationWriteToolName, Record<string, Row>> = {
     connections: { resource: 'infrastructure', level: 'member', route: [ConnectionsController, 'delete'] },
     interfaces: { resource: 'applications', level: 'admin', route: [InterfacesController, 'bulkDelete'] },
     documents: { resource: 'knowledge', level: 'admin', route: [KnowledgeController, 'remove'] },
+    utilities: { resource: 'infrastructure', level: 'admin', route: [UtilitiesController, 'delete'] },
   },
   // The column mapping of a file needs what the import route of its import needs (lot I2).
   prepare_import_mapping: Object.fromEntries(AI_IMPORT_KEYS.map((key) => [key, {
