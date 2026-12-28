@@ -1147,13 +1147,6 @@
         "remaining_other": "{{agent}} está comprobando… quedan {{count, count}}",
         "nothing": "{{agent}} no tiene nada que comprobar aquí.",
         "runFailed": "{{agent}} no ha podido empezar.",
-        "yours": {
-          "merge": "Decida usted: este vínculo podría fusionar dos servidores.",
-          "retired": "Decida usted: la ficha está retirada.",
-          "refused": "Decida usted: su ficha lo ha rechazado.",
-          "deleted": "Decida usted: se ha eliminado aquello a lo que estaba vinculado.",
-          "person": "Decida usted: una persona ya ha decidido sobre ello."
-        },
         "problem": {
           "model": "{{agent}} ha tenido que parar: el modelo de IA no responde. Decida usted las filas restantes.",
           "quota": "{{agent}} está a la espera: el espacio de trabajo ha usado sus mensajes incluidos del mes. La comprobación seguirá por sí sola cuando vuelva a haber mensajes.",

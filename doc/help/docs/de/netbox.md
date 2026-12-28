@@ -7,7 +7,7 @@ Die Aufteilung der Zuständigkeiten ist bewusst gewählt. Netbox bleibt die Refe
 ## Wo Sie es finden
 
 - Modul: **IT-Landschaft**
-- Pfad: **IT-Landschaft > Inventarimport**, Ansicht **Netbox**, zum Prüfen und Anwenden. Die Zuordnungen stehen unter **IT-Landschaft > Einstellungen**, Tab **Netbox**.
+- Pfad: **IT-Landschaft > Inventarimport**, Ansicht **Netbox**, für die Prüfung. Die Zuordnungen stehen unter **IT-Landschaft > Einstellungen**, Tab **Netbox**.
 - Route: `/it/inventory?source=netbox` für die Prüfung, `/it/settings/netbox` für die Zuordnungen. Die frühere Adresse `/it/netbox` öffnet die Prüfung, und `/it/settings?tab=netbox` öffnet den Tab.
 - Verbindungseinstellungen: **Administration > Integrationen**
 - Berechtigung: `infrastructure:admin`, für die Verbindungskarte, die Prüfung und den Tab **Netbox**. Mit dieser Berechtigung erscheint der Eintrag **Einstellungen** im Menü der IT-Landschaft, auch wenn Sie die Listen des Tabs **Listen** nicht sehen.
@@ -43,7 +43,7 @@ Das Info-Symbol neben einem Feld sagt, wo Sie seinen Wert finden.
 
 **Testen** führt mit den Werten auf der Karte, gespeichert oder nicht, einen reinen Leseaufruf aus, sobald Adresse und Token eingetragen sind. Die Statuszeile oben rechts auf der Karte nennt das Ergebnis: „Letzter Test erfolgreich am …“ mit der gefundenen Netbox-Version oder den Grund des Fehlschlags. Führen Sie den Test nach jeder Änderung der Adresse oder des Tokens aus. Ein Test der gespeicherten Werte bleibt erhalten und erscheint wieder, wenn Sie zur Seite zurückkehren, mit der Version oder dem Grund; ein Test nicht gespeicherter Werte bleibt sichtbar, bis Sie die Seite verlassen. Ohne Test zeigt die Statuszeile **Gespeichert, noch nicht getestet** oder **Nie getestet**, und **Änderungen nicht gespeichert**, solange die Karte Änderungen enthält. **Speichern** ist verfügbar, sobald sich etwas geändert hat. Sind die Einstellungen gespeichert, bietet die Karte den Link **Synchronisierung einrichten** an, der Sie zum Tab **Netbox** unter **IT-Landschaft > Einstellungen** führt.
 
-**Die Verbindung entfernen.** Leeren Sie die Adresse, speichern Sie und bestätigen Sie. Kadratis löscht die Adresse und das Token, schaltet die Verbindung und die automatische Synchronisierung aus und schreibt einen Eintrag ins Audit-Protokoll. Importierte Assets bleiben mit ihrer Verknüpfung zu Netbox erhalten, ebenso Ihre Zuordnungen, außer denen der Cluster. Bei einer neuen Verbindung ordnen Sie die Cluster erneut zu, und sie beginnt wieder mit einer Synchronisierung, die Sie selbst anwenden, bevor der stündliche Lauf weitergeht.
+**Die Verbindung entfernen.** Leeren Sie die Adresse, speichern Sie und bestätigen Sie. Kadratis löscht die Adresse und das Token, schaltet die Verbindung und die automatische Synchronisierung aus und schreibt einen Eintrag ins Audit-Protokoll. Importierte Assets bleiben mit ihrer Verknüpfung zu Netbox erhalten, ebenso Ihre Zuordnungen, außer denen der Cluster. Bei einer neuen Verbindung ordnen Sie die Cluster erneut zu, und sie beginnt wieder mit einer Synchronisierung, die Sie selbst starten, bevor der stündliche Lauf weitergeht.
 
 ---
 
@@ -80,17 +80,17 @@ Netbox vergibt Leserechte je Objekttyp. Ein Token, das Geräte, Rollen und Stand
 
 Der Abschnitt **Cluster** ordnet jedem Netbox-Cluster einen Cluster in Ihrem Arbeitsbereich zu: ein Asset, das als Cluster markiert und in Betrieb ist. Jede Zeile zeigt, wie viele virtuelle Maschinen der Netbox-Cluster enthält. Ein Cluster mit demselben Namen wird vorgeschlagen, und wie überall zählt ein Vorschlag erst, wenn er gespeichert ist.
 
-Beim nächsten Lauf wird jede virtuelle Maschine eines zugeordneten Clusters zu den Beziehungen **Enthält** des entsprechenden Clusters hinzugefügt. Eine auf dem Cluster installierte Technologie erreicht dann die Maschine und die darauf gehosteten Anwendungen. Eine Maschine, bei der sich nur der Cluster ändert, erscheint unter **Zu aktualisieren**, mit einer Zeile **Cluster**. Eine Maschine, die der Lauf anlegt, kommt sofort in ihren Cluster.
+Beim nächsten Lauf wird jede virtuelle Maschine eines zugeordneten Clusters zu den Beziehungen **Enthält** des entsprechenden Clusters hinzugefügt. Eine auf dem Cluster installierte Technologie erreicht dann die Maschine und die darauf gehosteten Anwendungen. Eine Maschine, bei der sich nur der Cluster ändert, erscheint unter **Aktualisierte Datensätze**, mit einer Zeile **Cluster**. Eine Maschine, die der Lauf anlegt, kommt sofort in ihren Cluster.
 
 Wenn ein Mitglieds-Host des zugeordneten Clusters die Maschine heute enthält, ersetzt ihre Zuordnung zum Cluster die Verknüpfung des Hosts. Die Prüfung zeigt das in der Zeile der Maschine, mit einer Zeile **Platzierung** vom Host zum Cluster. Siehe [Virtuelle Maschinen auf einem Cluster](assets.md#virtual-machines-on-a-cluster).
 
 Abgesehen davon fügt der Import nur hinzu:
 
-- Eine Maschine, die bereits in einem anderen Cluster ist, bleibt dort. Das Fenster **Was sich ändert** weist vor dem Anwenden darauf hin, damit Sie diese Beziehung von Hand entfernen können, wenn sie veraltet ist.
+- Eine Maschine, die bereits in einem anderen Cluster ist, bleibt dort. Eine Warnung unter **Was sich ändert** weist vor der Aktualisierung darauf hin, damit Sie diese Beziehung von Hand entfernen können, wenn sie veraltet ist.
 - Wenn Sie eine Zuordnung ändern, kommen die Maschinen in den neuen Cluster und bleiben im alten.
 - Eine Maschine, die Sie aus ihrem Cluster nehmen, kommt beim nächsten Lauf zurück, solange sie in diesem Netbox-Cluster ist und die Zuordnung besteht. Um sie dauerhaft herauszunehmen, entfernen Sie zuerst die Zuordnung, dann die Beziehung.
 
-Ein Netbox-Cluster, der auf **Keine Zuordnung** bleibt, ordnet nichts zu und blockiert den Import nicht. Das Fenster **Was sich ändert** erwähnt ihn einmal. Eine Zuordnung zu einem Asset, das gelöscht, ausgemustert oder kein Cluster mehr ist, ordnet ebenfalls nichts zu, und jeder Lauf meldet sie als Warnung. Sie hindert Sie nicht daran, die anderen Zuordnungen zu speichern.
+Ein Netbox-Cluster, der auf **Keine Zuordnung** bleibt, ordnet nichts zu und blockiert den Import nicht. Die Warnungen unter **Was sich ändert** erwähnen ihn einmal. Eine Zuordnung zu einem Asset, das gelöscht, ausgemustert oder kein Cluster mehr ist, ordnet ebenfalls nichts zu, und jeder Lauf meldet sie als Warnung. Sie hindert Sie nicht daran, die anderen Zuordnungen zu speichern.
 
 Die Hosts werden nicht zugeordnet: Die Mitglieder eines Clusters verwalten Sie weiterhin selbst auf der Seite des Clusters. Kann das API-Token keine Cluster lesen, sagt der Abschnitt das, und der Rest des Tabs funktioniert weiter.
 
@@ -100,42 +100,40 @@ Die Hosts werden nicht zugeordnet: Die Mitglieder eines Clusters verwalten Sie w
 
 Klicken Sie im Tab **Netbox** auf **Jetzt synchronisieren**, oder öffnen Sie **IT-Landschaft > Inventarimport** und wählen Sie **Netbox**. Kadratis liest Netbox und zeigt, was es gefunden hat, ohne etwas zu schreiben. **Netbox neu lesen** aktualisiert die Listen.
 
-Die Objekte sind auf vier Listen verteilt.
+Der Bildschirm hat dieselben Teile wie bei einer Datei oder GLPI. Siehe [Inventarimport](inventory-import.md).
 
-**Zu entscheiden**
+Wenn Ihre Datensätze bereits mit Netbox übereinstimmen, gibt es nichts zu ändern. Klicken Sie einmal auf **Datensätze verknüpfen**, damit die automatische Synchronisierung laufen kann.
 
-- **Zu entscheiden**: Objekte, über die Kadratis nicht allein entscheidet. Mit ihnen geschieht nichts, bis Sie sie klären.
-- **Konnten nicht gespeichert werden**: Objekte, die ein früherer Lauf nicht schreiben konnte, mit dem Grund. Sie werden beim nächsten **Anwenden** erneut versucht.
-- **Fehlt in Netbox**: Assets, die ein früherer Lauf verknüpft hat und deren Netbox-Objekt verschwunden ist. Siehe [Fehlt in Netbox](#fehlt-in-netbox).
+### Ihre Antwort
 
-**Bereit**
+Kadratis fragt Sie nur, was es nicht weiß. Ohne Antwort wartet die Zeile, und der Rest kann geschrieben werden.
 
-- **Anzulegen**: Objekte ohne Gegenstück in Ihrem Arbeitsbereich.
-- **Zu aktualisieren**: Objekte, die einem vorhandenen Asset zugeordnet sind und davon abweichen. Jedes listet die Felder auf, die sich ändern, als `vorher → nachher`.
-- **Nicht mehr in Netbox**: Assets, deren Objekt gerade verschwunden ist. **Anwenden** vermerkt es, danach entscheiden Sie, was mit dem Asset geschieht.
+- **Ist das Ihr Asset PAR-ESX-01?** oder **Welches Asset ist das?**: Wählen Sie das richtige Asset oder **Neues Asset**. **Etwas anderes** öffnet eine Suche.
+- **Netbox führt es nicht mehr. Seinen Datensatz außer Betrieb setzen?**: siehe [Fehlt in Netbox](#fehlt-in-netbox).
+- **Es konnte beim letzten Mal nicht geschrieben werden.**: Der Grund folgt.
 
-**Aussortiert** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert. Klicken Sie auf einen Grund, um die ersten Namen zu sehen. Was Sie gerade aussortiert haben, steht unter **Von Ihnen ignoriert**, in **Beim nächsten Anwenden ausgelassen**, und **Anwenden** hält diese Wahl fest. **Verknüpft** listet die Objekte auf, die bereits mit einem Asset verbunden sind.
+**Ignorieren** lässt das Objekt bei dieser und den nächsten Synchronisierungen beiseite. Kein Asset wird verändert.
 
-### Die Listen vor dem Anwenden korrigieren
+### Was sich ändert
 
-Kadratis erkennt ein Asset an seiner Seriennummer, seinem Hostnamen oder seinem Namen. Ein Gerät, das Sie umbenannt haben und bei dem nichts davon übereinstimmt, erscheint unter **Anzulegen** und würde ein zweites Mal angelegt. Klären Sie das vorher. Ein erster Treffer nennt seine Grundlage („Erkannt an der Seriennummer“), so erkennen Sie einen falschen.
+- **Neue Assets**: Objekte ohne Gegenstück in Ihrem Arbeitsbereich.
+- **Aktualisierte Datensätze**: Objekte, die einem vorhandenen Asset zugeordnet sind. Jedes listet die Felder auf, die sich ändern, als `vorher → nachher`.
+- **Außer Betrieb gesetzte Datensätze**: die Datensätze, die Sie außer Betrieb setzen wollen.
+- **Unterstandorte**: die, die die Aktualisierung anlegt, verknüpft oder umbenennt.
 
-- **Annehmen**: übernimmt das vorgeschlagene Asset, wenn es nur eines gibt.
-- **Etwas anderes wählen**: Suchen Sie das richtige Asset oder wählen Sie **Neues Asset**. Ein verknüpftes Objekt wandert zu **Zu aktualisieren** und zeigt, was Netbox an diesem Asset ändert.
-- **Aussortieren**: Das Objekt bleibt bei dieser und den nächsten Synchronisierungen außen vor. Kein Asset wird verändert. Es verlässt **Bereit** sofort und steht dann unter **Aussortiert**, Grund **Von Ihnen ignoriert**.
-- **Aufheben**: nimmt Ihre Entscheidung zurück.
+Darunter stehen die **Warnungen**, zum Beispiel ein Betriebssystem, das Kadratis nicht unter seinen Technologien findet.
 
-Wählen Sie mehrere Zeilen aus, um sie zusammen anzunehmen oder auszusortieren. Die Tasten und **Rückgängig** sind dieselben wie bei der Software: siehe [Entscheiden](inventory-import.md#entscheiden). Ein Objekt, das ein früherer Lauf bereits verknüpft hat, hat keine Schaltfläche: Es ist geklärt, und die Zeile zeigt nur, was sich ändert.
+Lesen Sie zuerst **Neue Assets**. Kadratis erkennt ein Asset an seiner Seriennummer, seinem Hostnamen oder seinem Namen. Ein Gerät, das Sie umbenannt haben und bei dem nichts davon übereinstimmt, erscheint dort und würde ein zweites Mal angelegt. Ein erster Treffer nennt seine Grundlage („Erkannt an der Seriennummer.“), so erkennen Sie einen falschen. **Ändern** verknüpft das Objekt mit dem richtigen Asset, macht daraus ein neues oder ignoriert es. Ein Objekt, das ein früherer Lauf bereits verknüpft hat, hat diese Schaltfläche nicht: Die Zeile zeigt nur, was sich ändert.
 
-Ihre Entscheidungen bleiben im offenen Browser-Tab, bis Sie anwenden. Der Browser warnt Sie, bevor Sie den Tab schließen oder neu laden, denn dabei gehen sie verloren. Einmal angewendet, bleiben sie bestehen: Die automatische Synchronisierung folgt den Verknüpfungen, die Sie gesetzt haben.
+**Rückgängig** nimmt Ihre eigene Antwort zurück. **Zeigen, was beiseitegelassen ist (12)** gruppiert die weggelassenen Objekte nach Grund: Rolle nicht zugeordnet, Standort nicht zugeordnet, kein Name in Netbox, von Ihnen ignoriert, unverändert beibehaltene Datensätze. **Aufheben** holt ein von Ihnen ignoriertes Objekt zu den Fragen oder den Änderungen zurück.
 
-### Anwenden
+**Ignorieren** und **Behalten** werden sofort gespeichert. Verknüpfungen, neue Assets und Datensätze, die außer Betrieb gesetzt werden sollen, bleiben bis zur Aktualisierung im offenen Browser-Tab, und der Browser warnt Sie, bevor Sie ihn schließen oder neu laden.
 
-Klicken Sie auf **Anwenden**. Das Fenster **Was sich ändert** nennt die Anzahl der Objekte, die angelegt und aktualisiert werden, die betroffenen Unterstandorte und die Warnungen, zum Beispiel ein Betriebssystem, das Kadratis nicht unter seinen Technologien findet. Klicken Sie im Fenster auf **Anwenden**, um sie zu schreiben. Bereits identische Objekte werden nicht angefasst.
+### Kadratis aktualisieren
 
-Ein großes Inventar wird in Stapeln von 500 geprüft. Die Schaltfläche heißt dann **Diesen Stapel anwenden**, und der nächste Stapel wird von selbst gelesen, sobald der erste geschrieben ist. Eine Synchronisierung, die Sie starten, legt nur Objekte an oder ändert nur Objekte, die Ihnen gezeigt wurden.
+Klicken Sie auf **Kadratis aktualisieren (42)**. Ein Klick schreibt genau das, was die Seite auflistet. Die Aktualisierung läuft im Hintergrund, danach sagt eine Zeile, was getan wurde und was noch auf eine Antwort wartet. Die automatische Synchronisierung folgt dann den Verknüpfungen, die Sie gesetzt haben.
 
-Das Anwenden läuft im Hintergrund. Die Seite verfolgt es und aktualisiert sich am Ende von selbst.
+Ein großes Inventar wird in Teilen von 500 Objekten bearbeitet. Eine Zeile sagt, wie viele weitere warten: Sie erscheinen nach der Aktualisierung.
 
 ---
 
@@ -148,14 +146,14 @@ Ein erster Import in ein bereits gefülltes Kadratis muss die vorhandenen Assets
 3. **Der Hostname**, ganz genommen. `par-esx-01.example.com` in Netbox ist das Asset, dessen Hostname genau so geschrieben ist. Es ist auch das Asset `par-esx-01`, wenn `example.com` eine Ihrer Domänen ist, denn diese Endung haben Sie selbst hinterlegt.
 4. **Der Asset-Name**, ohne Beachtung von Groß- und Kleinschreibung, auf dieselbe Weise gelesen.
 
-Findet ein Schritt genau ein Asset, ist das die Zuordnung. Findet er mehrere, hält Kadratis dort an und legt das Objekt unter **Zu entscheiden** ab, mit den aufgeführten Kandidaten. Auf Verdacht wird nie zusammengeführt.
+Findet ein Schritt genau ein Asset, ist das die Zuordnung. Findet er mehrere, hält Kadratis dort an und fragt Sie unter **Ihre Antwort**, mit den aufgeführten Kandidaten. Auf Verdacht wird nie zusammengeführt.
 
 **Zwei Hinweise sind Vorschläge, nie Zuordnungen.** Wenn keiner der vier Schritte das Objekt identifiziert, sucht Kadratis nach einer Ähnlichkeit, statt sofort anzulegen.
 
 - **Ein Name, der gleich beginnt.** Ein Asset, dessen Name oder Hostname nur zum ersten Teil des Netbox-Namens passt, bis zum ersten Punkt, wird als Kandidat angeboten. In einem Inventar, das Geräte `dl3.robot-15ms.ie2000` nennt, ist dieser erste Teil ein Gebäude und keine Maschine, und ein einziges Asset namens `dl3` würde still die ganze Etage aufsaugen.
 - **Eine bereits getragene Adresse.** Ein Asset, das die primäre Adresse des Objekts bereits trägt, wird genauso angeboten. Adressen werden wiederverwendet, unter Cluster-Mitgliedern geteilt oder sind schlicht veraltet.
 
-In beiden Fällen wird das Objekt nicht angelegt. Es geht unter **Zu entscheiden** mit diesem Asset als Vorschlag, unter „Ein Asset hat einen ähnlichen Namen. Entscheiden Sie, ob es dasselbe Gerät ist.“ oder „Ein Asset nutzt die Adresse ... bereits.“, und ein Klick klärt die Sache. Keiner der beiden Hinweise verknüpft je von sich aus, auch dann nicht, wenn nur ein einziges Asset gefunden wird: Eine falsche Verknüpfung ließe Netbox das falsche Asset überschreiben. Die automatische Synchronisierung folgt derselben Regel und schreibt für ein solches Objekt nichts. Ein neues Netbox-Gerät wird also nie unbemerkt zum Duplikat.
+In beiden Fällen wird das Objekt nicht angelegt. **Ihre Antwort** fragt Sie danach, mit diesem Asset als vorgeschlagener Antwort und dem Grund: „Ein Asset hat einen ähnlichen Namen. Entscheiden Sie, ob es dasselbe Gerät ist.“ oder „Ein Asset nutzt die Adresse ... bereits.“ Ein Klick klärt die Sache. Keiner der beiden Hinweise verknüpft je von sich aus, auch dann nicht, wenn nur ein einziges Asset gefunden wird: Eine falsche Verknüpfung ließe Netbox das falsche Asset überschreiben. Die automatische Synchronisierung folgt derselben Regel und schreibt für ein solches Objekt nichts. Ein neues Netbox-Gerät wird also nie unbemerkt zum Duplikat.
 
 Zwei weitere Regeln halten das Ergebnis sauber:
 
@@ -210,9 +208,9 @@ Assets, die vor dieser Regel importiert wurden und deren Hostname am ersten Punk
 | Decommissioning | Veraltet |
 | Alles andere | Bleibt unverändert, mit einer Warnung |
 
-**Offline, Failed und Paused bleiben sichtbar.** Der Lebenszyklus bleibt Aktiv, denn das Gerät ist formal weiter in Betrieb. Kadratis merkt sich den Netbox-Status und zeigt ihn als Hinweis an: am Asset neben der Quelle („Netbox-Status: Ausgefallen“), in der Liste **Verknüpft** und unter den Warnungen, die vor dem Anwenden erscheinen. Ändert sich in Netbox nur dieser Status, wird das Asset nicht neu geschrieben.
+**Offline, Failed und Paused bleiben sichtbar.** Der Lebenszyklus bleibt Aktiv, denn das Gerät ist formal weiter in Betrieb. Kadratis merkt sich den Netbox-Status und zeigt ihn als Hinweis an: am Asset neben der Quelle („Netbox-Status: Ausgefallen“), in der Liste der verknüpften Datensätze und unter den Warnungen, die vor der Aktualisierung erscheinen. Ändert sich in Netbox nur dieser Status, wird das Asset nicht neu geschrieben.
 
-Eine Synchronisierung setzt ein Asset nie auf **Außer Betrieb**. Geräte außer Betrieb zu nehmen ist eine Entscheidung, die Sie treffen, aus der Liste **Fehlt in Netbox**.
+Eine Synchronisierung setzt ein Asset nie von selbst auf **Außer Betrieb**. Geräte außer Betrieb zu nehmen ist Ihre Entscheidung: siehe [Fehlt in Netbox](#fehlt-in-netbox).
 
 **Die Umgebung wird einmal gesetzt.** Neue Assets erhalten die auf der Integrationskarte gewählte Umgebung. Spätere Läufe fassen sie nie an, Sie können sie also korrigieren, und die Korrektur bleibt bestehen.
 
@@ -228,7 +226,7 @@ Eine Synchronisierung setzt ein Asset nie auf **Außer Betrieb**. Geräte außer
 
 **Zwei Locations mit demselben Namen an einem Standort.** Netbox erlaubt „Technikraum“ und „technikraum“ nebeneinander, Kadratis nicht. Der zuerst importierte gewinnt, der andere wird als Warnung gemeldet. Dasselbe passiert, wenn zwei Netbox-Standorte demselben Standort zugeordnet sind und beide eine Location desselben Namens führen.
 
-**Wenn Netbox seine Locations nicht zurückgibt**, wird der Lauf mit den Geräten fortgesetzt und jeder Unterstandort unverändert gelassen, mit einem Hinweis darauf vor dem Anwenden. Eine teilweise Zuordnung wäre schlimmer als keine.
+**Wenn Netbox seine Locations nicht zurückgibt**, wird der Lauf mit den Geräten fortgesetzt und jeder Unterstandort unverändert gelassen, mit einem Hinweis darauf vor der Aktualisierung. Eine teilweise Zuordnung wäre schlimmer als keine.
 
 **Ein neues Asset übernimmt den Anbieter seines Standorts**, wenn dieser Anbieter in Ihren IT-Einstellungen vorhanden ist, sonst „Sonstige“. Netbox kennt keinen Hosting-Anbieter.
 
@@ -242,9 +240,9 @@ Eine Synchronisierung setzt ein Asset nie auf **Außer Betrieb**. Geräte außer
 
 ## Automatische Synchronisierung
 
-Aktivieren Sie **Automatische Synchronisierung** auf der Integrationskarte, und Kadratis führt denselben Lauf stündlich aus und wendet die Änderungen ohne Vorschau an. Der Schalter gilt pro Mandant, und nur Mandanten, die ihn aktiviert haben, werden angefahren. Der stündliche Lauf übernimmt nie den ersten Import: Er startet, sobald Sie selbst eine Synchronisierung angewendet haben und diese fehlerfrei beendet wurde. Bis dahin kann der Schalter eingeschaltet sein, ohne dass etwas läuft. Eine Adresse, die auf einen anderen Netbox-Server führt, gilt als neuer erster Import. Jedes Asset wird an seiner Seriennummer erkannt, oder an seinem Namen, wenn es keine hat. Die anderen durchlaufen die Prüfung erneut, und Sie ordnen die Cluster erneut zu. Der stündliche Lauf bleibt auch ausgesetzt, solange eine Prüfung nicht abgeschlossen ist und Objekte auf ihren Stapel warten, denn er würde importieren, was niemand gelesen hat. Er läuft wieder, sobald eine von Ihnen angewendete Synchronisierung nichts mehr warten lässt.
+Aktivieren Sie **Automatische Synchronisierung** auf der Integrationskarte, und Kadratis führt denselben Lauf stündlich aus und schreibt die Änderungen ohne Vorschau. Der Schalter gilt pro Mandant, und nur Mandanten, die ihn aktiviert haben, werden angefahren. Der stündliche Lauf übernimmt nie den ersten Import: Er startet, sobald Sie selbst eine Synchronisierung aus der Prüfung gestartet haben, mit **Kadratis aktualisieren** oder **Datensätze verknüpfen**, und diese fehlerfrei beendet wurde. Bis dahin kann der Schalter eingeschaltet sein, ohne dass etwas läuft. Eine Adresse, die auf einen anderen Netbox-Server führt, gilt als neuer erster Import. Jedes Asset wird an seiner Seriennummer erkannt, oder an seinem Namen, wenn es keine hat. Die anderen durchlaufen die Prüfung erneut, und Sie ordnen die Cluster erneut zu. Der stündliche Lauf bleibt auch ausgesetzt, solange eine Prüfung nicht abgeschlossen ist und Objekte auf den nächsten Teil warten, denn er würde importieren, was niemand gelesen hat. Er läuft wieder, sobald eine Ihrer Aktualisierungen nichts mehr warten lässt.
 
-Objekte, die eine Entscheidung brauchen, werden nie automatisch aufgelöst. Sie sammeln sich unter **Zu entscheiden** und warten auf Sie.
+Objekte, die eine Antwort brauchen, werden nie automatisch geklärt. Sie warten unter **Ihre Antwort** auf Sie.
 
 Unterstandorte werden auch vom automatischen Lauf angelegt und umbenannt. Ein Mandant, dessen erster Import bereits erledigt ist, erhält sie beim nächsten stündlichen Lauf, ohne vorherige Vorschau.
 
@@ -256,18 +254,18 @@ Ein manueller und ein geplanter Lauf können sich nicht überschneiden: Läuft b
 
 Der Tab **Netbox** unter **IT-Landschaft > Einstellungen** zeigt den letzten Lauf: wann er stattfand, ob er manuell oder automatisch gestartet wurde, wie lange er dauerte, sein Ergebnis und wie viele Objekte verknüpft sind oder geprüft werden müssen. **Jetzt synchronisieren** öffnet die Prüfung. Darunter stehen die vier Zuordnungstabellen.
 
-## Die Liste Verknüpft
+## Die verknüpften Datensätze
 
-In der Prüfung zeigt **Verknüpft** jedes mit einem Asset verbundene Objekt, mit seinem Typ, seinem Asset, der letzten Meldung und dem Datum, an dem es zuletzt gesehen wurde. Das Suchfeld durchsucht den Netbox-Namen, den Asset-Namen und die Asset-Referenz. Klicken Sie auf den Namen, um das Objekt in Netbox zu öffnen, oder auf das Asset, um seinen Datensatz zu öffnen.
+Unten in der Prüfung öffnet **Die 240 mit Netbox verknüpften Datensätze ansehen** die Liste der Objekte, die mit einem Asset verbunden sind, mit ihrem Typ, ihrem Asset, der letzten Meldung und dem Datum, an dem sie zuletzt gesehen wurden. Das Suchfeld durchsucht den Netbox-Namen, den Asset-Namen und die Asset-Referenz. Klicken Sie auf den Namen, um das Objekt in Netbox zu öffnen, oder auf das Asset, um seinen Datensatz zu öffnen.
 
 ## Fehlt in Netbox
 
-**Kadratis löscht nie ein Asset.** Verschwindet ein Objekt aus Netbox, bleiben das Asset, seine Verknüpfungen und seine Historie genau so, wie sie sind. Das Objekt steht unter **Zu entscheiden**, in **Fehlt in Netbox**:
+**Kadratis löscht nie ein Asset.** Verschwindet ein Objekt aus Netbox, bleiben das Asset, seine Verknüpfungen und seine Historie genau so, wie sie sind. **Ihre Antwort** fragt Sie, was geschehen soll:
 
-- **Jetzt stilllegen** setzt den Lebenszyklus des Assets auf Außer Betrieb und lässt alles Übrige unverändert. Sie werden um eine Bestätigung gebeten, dann wird sofort geschrieben, ohne auf **Anwenden** zu warten.
-- **Aussortieren** lässt das Asset, wie es ist, und nimmt das Objekt von der Liste.
+- **Datensatz außer Betrieb setzen** setzt den Lebenszyklus des Assets bei der nächsten Aktualisierung auf Außer Betrieb und lässt alles Übrige unverändert.
+- **Behalten** lässt das Asset, wie es ist, und die Frage kommt nicht zurück, solange das Objekt fehlt. Der Datensatz steht dann bei dem, was beiseitegelassen ist, unter **Unverändert beibehaltene Datensätze**. Dort stellt **Aufheben** die Frage erneut.
 
-Unter **Aussortiert**, Grund **Von Ihnen ignoriert**, holt **Aufheben** ein Objekt in die Listen zurück.
+Wenn GLPI den Server noch sieht, wird nur **Behalten** angeboten.
 
 Zwei Sicherungen greifen. Es wird nichts als fehlend gemeldet, wenn der Aufruf an Netbox fehlgeschlagen ist oder wenn Netbox ein leeres Inventar geliefert hat: Eine Störung ist keine Außerbetriebnahme. Und ein Asset, dessen Netbox-Objekt verschwunden ist, ist wieder frei, sodass dieselbe Maschine, in Netbox neu angelegt, wieder damit verknüpft wird, statt ein Duplikat zu erzeugen.
 
@@ -277,7 +275,7 @@ Zwei Sicherungen greifen. Es wird nichts als fehlend gemeldet, wenn der Aufruf a
 
 Für Ihr persönliches Dashboard steht eine Kachel **Netbox-Synchronisierung** bereit. Sie ist standardmäßig aus. Zum Einschalten klicken Sie auf **Startseite anpassen**, dann im Abschnitt **IT-Landschaft** auf **Kachel hinzufügen**, und wählen Sie **Netbox-Synchronisierung**. Siehe [Ihr Dashboard anpassen](my-dashboard.md#customizing-the-budget-section). Die Kachel benötigt `infrastructure:admin`, wie der Rest der Integration.
 
-Die Kachel hält sich zurück, wenn es nichts zu tun gibt: eine Zeile, dass die Synchronisierung aktuell ist, mit dem Zeitpunkt des letzten Laufs. Gibt es etwas zu prüfen, listet sie nur das auf: Objekte zu entscheiden, Assets, die in Netbox fehlen, Fehler oder einen fehlgeschlagenen Lauf. Jede Zeile öffnet die Prüfung, in der Sie es klären.
+Die Kachel hält sich zurück, wenn es nichts zu tun gibt: eine Zeile, dass die Synchronisierung aktuell ist, mit dem Zeitpunkt des letzten Laufs. Gibt es etwas zu prüfen, listet sie nur das auf: Objekte, die auf eine Antwort warten, Assets, die in Netbox fehlen, Fehler oder einen fehlgeschlagenen Lauf. Jede Zeile öffnet die Prüfung, in der Sie es klären.
 
 ---
 
@@ -289,7 +287,7 @@ Die Kachel hält sich zurück, wenn es nichts zu tun gibt: eine Zeile, dass die 
 | Diese Adresse zeigt auf ein privates Netz | Die Cloud-Edition erreicht nur öffentliche Adressen. Veröffentlichen Sie Netbox unter einer Adresse, die Kadratis erreichen kann, oder betreiben Sie Kadratis on-premise daneben. |
 | Das Netbox-Zertifikat konnte nicht geprüft werden | Netbox zeigt ein Zertifikat, dem Kadratis nicht vertraut. Installieren Sie ein vertrauenswürdiges Zertifikat oder aktivieren Sie **Zertifikatsfehler ignorieren**, wenn das Zertifikat eines Ihrer eigenen ist. |
 | Der Netbox-Server hat nicht rechtzeitig geantwortet | Netbox ist langsam, nicht erreichbar oder hinter einer Firewall, die den Aufruf verwirft. Prüfen Sie es vom Kadratis-Server aus und erhöhen Sie dann das Anfrage-Timeout, wenn die Instanz einfach groß ist. |
-| Objekte stehen unter **Aussortiert**, Grund „Rolle nicht zugeordnet“ oder „Standort nicht zugeordnet“ | Erwartet für alles, was Sie auf **Nicht importieren** gelassen haben. Wenn Sie sie haben möchten, ordnen Sie die Rolle oder den Standort zu und lesen Sie Netbox neu. |
+| Objekte sind beiseitegelassen, Grund „Rolle nicht zugeordnet“ oder „Standort nicht zugeordnet“ | Erwartet für alles, was Sie auf **Nicht importieren** gelassen haben. Wenn Sie sie haben möchten, ordnen Sie die Rolle oder den Standort zu und lesen Sie Netbox neu. |
 | Eine Warnung meldet, dass ein Betriebssystem nicht in Ihrem Katalog steht | Die Netbox-Plattform hat keine Zuordnung unter **Zuordnungen > Betriebssysteme**, und ihr Name entspricht keiner Technologie der Familie **Betriebssystem** und keinem Betriebssystem des Katalogs. Ordnen Sie sie dort zu oder legen Sie die Technologie unter **IT-Landschaft > Technologien** an, und führen Sie den Lauf erneut aus. Bis dahin bleibt das Betriebssystem unverändert. |
 | „Netbox hat seine Plattformen nicht zurückgegeben“ | Das API-Token darf keine Plattformen lesen. Geben Sie ihm in Netbox die Berechtigung auf `dcim.platform`, oder lassen Sie es: Geräte werden weiterhin importiert, nur die Zuordnung der Betriebssysteme ist nicht möglich. |
 | Ein Asset trägt den vollständigen Netbox-Namen als Hostnamen | Der Name endet nicht auf eine DNS-Endung aus Ihrer Domänenliste, deshalb behält Kadratis ihn unverändert. Für einen Namen, dessen Punkte zum Namen gehören, ist das genau das erwartete Ergebnis. Handelt es sich doch um eine Domäne, legen Sie sie unter **IT-Landschaft > Einstellungen** an und führen Sie den Lauf erneut aus. |
@@ -307,6 +305,6 @@ Die Kachel hält sich zurück, wenn es nichts zu tun gibt: eine Zeile, dass die 
 - **Erst zuordnen, dann synchronisieren.** Die Zuordnung ist der Umfang. Beginnen Sie mit den Rollen und Standorten, bei denen Sie sicher sind, lassen Sie einen Lauf laufen und erweitern Sie danach.
 - **Hinterlegen Sie zuerst Ihre DNS-Endungen.** Ein Netbox-Name wird nur dann in Hostname und Domäne geteilt, wenn er auf eine Endung aus **IT-Landschaft > Einstellungen** endet. Legen Sie die Domänen, die Sie nutzen, vor dem ersten Lauf an, dann kommen die Namen bereits geteilt an.
 - **Lesen Sie die Listen beim ersten Lauf.** Es ist der einzige Lauf, bei dem jede Zuordnung neu ist, also der eine, den es Zeile für Zeile zu lesen lohnt.
-- **Umbenannte Geräte: Prüfen Sie die Liste Anzulegen.** Alles, was Sie dort wiedererkennen, steht kurz davor, verdoppelt zu werden. Verknüpfen Sie es über **Etwas anderes wählen** mit seinem Asset, oder tragen Sie seine Seriennummer oder seinen Hostnamen an diesem Asset nach und klicken Sie auf **Netbox neu lesen**.
-- **Pflegen Sie die Seriennummern.** Sie sind das stabilste Zuordnungsmerkmal. Assets mit Seriennummer überstehen Umbenennungen auf beiden Seiten, ohne je unter **Zu entscheiden** zu landen.
+- **Umbenannte Geräte: Prüfen Sie die neuen Assets.** Alles, was Sie dort wiedererkennen, steht kurz davor, verdoppelt zu werden. Verknüpfen Sie es über **Ändern** mit seinem Asset, oder tragen Sie seine Seriennummer oder seinen Hostnamen an diesem Asset nach und klicken Sie auf **Netbox neu lesen**.
+- **Pflegen Sie die Seriennummern.** Sie sind das stabilste Zuordnungsmerkmal. Assets mit Seriennummer überstehen Umbenennungen auf beiden Seiten, ohne je eine Frage aufzuwerfen.
 - **Warten Sie, bevor Sie den stündlichen Lauf einschalten.** Zwei saubere manuelle Läufe hintereinander, bei denen der zweite nichts mehr zu ändern hat, zeigen, dass Zuordnung und Treffer stimmen.

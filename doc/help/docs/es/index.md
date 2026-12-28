@@ -52,7 +52,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 **Infraestructura**
 
 - [Activos](assets.md): Gestión del inventario de infraestructura (servidores, VMs, contenedores, instancias en la nube)
-- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, revisarlo y aplicarlo
+- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, responder a unas preguntas y actualizar Kadratis
 - [Conexiones](connections.md): Seguimiento de conexiones de red y sistemas
 - [Mapa de conexiones](connection-map.md): Visualización de la topología de conexiones
 - [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio

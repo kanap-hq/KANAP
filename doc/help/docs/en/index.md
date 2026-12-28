@@ -52,7 +52,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 **Infrastructure**
 
 - [Assets](assets.md): Manage infrastructure inventory (servers, VMs, containers, cloud instances)
-- [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, review it, then apply
+- [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, answer a few questions, then update Kadratis
 - [Connections](connections.md): Track network and system connections
 - [Connection Map](connection-map.md): Visualize connection topology
 - [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers

@@ -21,7 +21,7 @@ The page has three tabs, each with its own address, so a link or a bookmark open
 
 - **Lists** (`/it/settings/lists`) holds the dropdown values described on this page.
 - **Vulnerabilities** (`/it/settings/vulnerabilities`) says which operating systems count and which emails go out. It shows when vulnerabilities are followed. See [Vulnerabilities](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) shows the last synchronisation and says which Netbox roles, sites, operating systems and clusters match yours. You review and apply the objects on [Inventory import](inventory-import.md#netbox). See [Netbox synchronisation](netbox.md).
+- **Netbox** (`/it/settings/netbox`) shows the last synchronisation and says which Netbox roles, sites, operating systems and clusters match yours. You review the objects and update Kadratis on [Inventory import](inventory-import.md#netbox). See [Netbox synchronisation](netbox.md).
 
 `/it/settings` opens the first tab you may see. The former address `/it/settings?tab=netbox` opens the **Netbox** tab. `/it/netbox` opens the review, on **Inventory import**.
 
@@ -451,7 +451,7 @@ The **Vulnerabilities** tab holds four settings for the whole workspace. Each ch
 | **Operating systems** | When the vulnerabilities of a server's operating system are counted and sent by email. **When the exact version is known**: for the servers whose exact version is recorded and comparable, such as Windows Server. **Always**: for every server, Linux included. **Never**: for no server | **When the exact version is known** |
 | **Severity** | The lowest severity sent by email: **Critical**, **High**, **Medium** or **Low** | **High** |
 | **Vulnerabilities to confirm** | Whether the emails include the vulnerabilities the known version or the sources cannot settle. Their **Match** column starts with "To confirm" | On |
-| **Kad checks each import** | Whether Kad settles what it can of the software and servers to decide after each [inventory import](inventory-import.md#kad). Off, it checks when you ask. It shows when your workspace has the assistant | On |
+| **Kad checks each import** | Whether Kad answers what it can of the questions after each [inventory import](inventory-import.md#kad). Off, it checks when you ask. It shows when your workspace has the assistant | On |
 
 **Operating systems** applies to the operating systems whose alerts nobody has set. When someone has included or excluded an operating system or one of its versions, that choice stays. See [Servers whose exact version is known](vulnerabilities.md#known-servers).
 

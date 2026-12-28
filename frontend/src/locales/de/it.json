@@ -1147,13 +1147,6 @@
         "remaining_other": "{{agent}} prüft… noch {{count, count}}",
         "nothing": "{{agent}} hat hier nichts zu prüfen.",
         "runFailed": "{{agent}} konnte nicht starten.",
-        "yours": {
-          "merge": "Ihre Entscheidung: Diese Verknüpfung könnte zwei Server zusammenführen.",
-          "retired": "Ihre Entscheidung: Der Datensatz ist außer Betrieb.",
-          "refused": "Ihre Entscheidung: Der Datensatz hat es abgelehnt.",
-          "deleted": "Ihre Entscheidung: Das verknüpfte Element wurde gelöscht.",
-          "person": "Ihre Entscheidung: Eine Person hat bereits darüber entschieden."
-        },
         "problem": {
           "model": "{{agent}} musste aufhören: Das KI-Modell antwortet nicht. Über die übrigen Zeilen entscheiden Sie.",
           "quota": "{{agent}} wartet: Der Arbeitsbereich hat seine enthaltenen Nachrichten des Monats verbraucht. Die Prüfung geht von selbst weiter, sobald es wieder Nachrichten gibt.",

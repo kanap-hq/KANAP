@@ -21,7 +21,7 @@ La página tiene tres pestañas. Cada una tiene su propia dirección, así que u
 
 - **Listas** (`/it/settings/lists`) contiene los valores desplegables descritos en esta página.
 - **Vulnerabilidades** (`/it/settings/vulnerabilities`) dice qué sistemas operativos cuentan y qué correos se envían. Aparece cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) muestra la última sincronización e indica qué roles, sitios, sistemas operativos y clústeres de Netbox corresponden a los suyos. Los objetos se revisan y se aplican en [Importación del inventario](inventory-import.md#netbox). Consulte [Sincronización con Netbox](netbox.md).
+- **Netbox** (`/it/settings/netbox`) muestra la última sincronización e indica qué roles, sitios, sistemas operativos y clústeres de Netbox corresponden a los suyos. En [Importación del inventario](inventory-import.md#netbox), usted revisa los objetos y actualiza Kadratis. Consulte [Sincronización con Netbox](netbox.md).
 
 `/it/settings` abre la primera pestaña que usted puede ver. La dirección anterior `/it/settings?tab=netbox` abre la pestaña **Netbox**. `/it/netbox` abre la revisión, en **Importación del inventario**.
 
@@ -451,7 +451,7 @@ La pestaña **Vulnerabilidades** contiene cuatro opciones para todo el espacio d
 | **Sistemas operativos** | Cuándo se cuentan y se envían por correo las vulnerabilidades del sistema operativo de un servidor. **Cuando se conoce la versión exacta**: para los servidores cuya versión exacta está registrada y es comparable, como Windows Server. **Siempre**: para todos los servidores, incluidos los de Linux. **Nunca**: para ningún servidor | **Cuando se conoce la versión exacta** |
 | **Gravedad** | La gravedad más baja que se envía por correo: **Crítica**, **Alta**, **Media** o **Baja** | **Alta** |
 | **Vulnerabilidades por confirmar** | Si los correos incluyen las vulnerabilidades que la versión conocida o las fuentes no permiten resolver. Su columna **Coincidencia** empieza por «Por confirmar» | Activado |
-| **Kad comprueba cada importación** | Si Kad resuelve lo que puede del software y los servidores por decidir después de cada [importación de inventario](inventory-import.md#kad). Desactivada, comprueba cuando usted lo pide. La opción aparece cuando su espacio de trabajo tiene el asistente | Activado |
+| **Kad comprueba cada importación** | Si Kad responde a lo que puede de las preguntas después de cada [importación de inventario](inventory-import.md#kad). Desactivada, comprueba cuando usted lo pide. La opción aparece cuando su espacio de trabajo tiene el asistente | Activado |
 
 **Sistemas operativos** se aplica a los sistemas operativos cuyas alertas nadie ha ajustado. Cuando alguien ha incluido o excluido un sistema operativo o una de sus versiones, esa elección se mantiene. Consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers).
 

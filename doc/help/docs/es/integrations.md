@@ -94,7 +94,7 @@ Si su instancia de Kadratis no tiene un almacén de secretos configurado, una l�
 
 Esta conexión es independiente de las funcionalidades de IA. Necesita `infrastructure:admin`, funciona en la nube y en la edición on-premise, y sigue disponible cuando la IA está desactivada.
 
-Configure aquí la conexión y abra después la pestaña **Netbox** de **Panorama IT > Configuración** para elegir qué se importa. La sincronización se revisa y se aplica en [Importación del inventario](inventory-import.md#netbox). El procedimiento completo, las reglas de asociación y la tabla de resolución de problemas están en [Sincronización con Netbox](netbox.md).
+Configure aquí la conexión y abra después la pestaña **Netbox** de **Panorama IT > Configuración** para elegir qué se importa. En [Importación del inventario](inventory-import.md#netbox), usted revisa la sincronización y actualiza Kadratis. El procedimiento completo, las reglas de asociación y la tabla de resolución de problemas están en [Sincronización con Netbox](netbox.md).
 
 ---
 

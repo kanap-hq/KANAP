@@ -52,7 +52,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 **Infrastruktur**
 
 - [Assets](assets.md): Infrastruktur-Inventar verwalten (Server, VMs, Container, Cloud-Instanzen)
-- [Inventarimport](inventory-import.md): Die Software Ihrer Server mit der genauen Version übernehmen, prüfen und dann anwenden
+- [Inventarimport](inventory-import.md): Die Software Ihrer Server mit der genauen Version übernehmen, einige Fragen beantworten und dann Kadratis aktualisieren
 - [Verbindungen](connections.md): Netzwerk- und Systemverbindungen verfolgen
 - [Verbindungskarte](connection-map.md): Verbindungstopologie visualisieren
 - [Administrationszonen](administration-view.md): Sehen, wer was verwaltet: Zonen, Kontrollpunkte, Domänen und Domänencontroller

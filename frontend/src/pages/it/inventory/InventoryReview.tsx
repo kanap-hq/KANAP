@@ -296,13 +296,12 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
 
   // ---------- The rows ----------
   const stays = (kind: DecisionStep['kind']) => (row: { id: string }) => !leaving.has(rowKeyOf(kind, row.id));
-  const kadAnswers = kad?.state === 'idle' || kadRuns;
   const open = (kind: 'software' | 'servers', row: { id: string; name: string }) => () => setDetail({ kind, id: row.id, name: row.name });
   const differenceRows = (rows: Parameters<typeof byKey>[0]) => byKey(rows).filter(({ row }) => !leaving.has(rowKeyOf('differences', row.key)));
   const questions: Question[] = [
     ...askedServers.rows.filter(stays('servers')).map((row): Question => ({
       key: `servers:${row.id}`, name: row.name, onOpen: open('servers', row), version: osText(row.os),
-      ...serverQuestion(t, row, kadAnswers, {
+      ...serverQuestion(t, row, {
         accept: () => onServer(row, { action: 'accept' }, 'accepted'),
         create: () => create(row),
         choose: () => setAsking({ ask: 'server', row, settled: false }),
@@ -311,7 +310,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     })),
     ...askedSoftware.rows.filter(stays('software')).map((row): Question => ({
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), on: t(`${K}review.on`, { servers: serversText(t, row) }),
-      ...softwareQuestion(t, row, kadAnswers, applications, {
+      ...softwareQuestion(t, row, applications, {
         accept: () => onSoftware(row, { action: 'accept' }, row.suggested === 'set_aside' ? 'ignored' : 'accepted'),
         link: (target) => linkTo(row, target),
         choose: () => setAsking({ ask: 'software', row, settled: false }),

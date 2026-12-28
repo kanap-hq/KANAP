@@ -28,6 +28,7 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-12-28 | `inventory-import.md`, `netbox.md` (en/fr/de/es) | Inventory import on one screen, the same for a file, GLPI and Netbox: a file is read as soon as it is given, **Your input** holds the questions (differences included), **What will change** the rest, and **Update Kadratis** writes. Anchor `#decide` renamed `#your-input`, `#new-application` removed. |
 | 2026-12-26 | `inventory-import.md` (new), `netbox.md`, `it-ops-settings.md`, `ai-settings.md` (en, fr, de, es) | Explain the inventory import: load a file, decide, apply, next imports. The Netbox review moves to that page, the settings keep the matches. |
 | 2026-12-25 | `on-premise/sso-openid-connect.md` (new), `authentication.md`, `users.md`, `audit-log.md`, `on-premise/configuration.md` and the pages that name single sign-on (en, fr, de, es) | New guide **OpenID Connect single sign-on**: Keycloak client, settings, test, activation, accounts, messages. The Authentication page exists in every workspace and holds one provider at a time. |
 | 2026-12-13 | `portfolio-planning.md`, `portfolio-requests.md` (en, fr, de, es) | Explain how to simulate a request, adjust its effort and check the delivery week before conversion. |

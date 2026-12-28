@@ -69,7 +69,7 @@ export const rowActionSx = {
 /** The title and the buttons, in sight however long the lists are (16 px: the page's own margin). */
 export function ImportHeader({ title, actions }: { title: string; actions: React.ReactNode }) {
   return (
-    <Box sx={{ position: 'sticky', top: -16, zIndex: 3, mt: -2, pt: 2, bgcolor: 'background.default' }}>
+    <Box sx={{ position: 'sticky', top: -16, zIndex: 3, mt: -2, pt: 2, bgcolor: 'background.default', boxShadow: (theme) => `0 4px 0 ${theme.palette.background.default}` }}>
       <PageHeader title={title} actions={<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{actions}</Box>} />
     </Box>
   );

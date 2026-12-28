@@ -21,7 +21,7 @@ Die Seite hat drei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ei
 
 - **Listen** (`/it/settings/lists`) enthält die Dropdown-Werte, die auf dieser Seite beschrieben sind.
 - **Schwachstellen** (`/it/settings/vulnerabilities`) legt fest, welche Betriebssysteme zählen und welche E-Mails hinausgehen. Der Tab erscheint, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) zeigt die letzte Synchronisierung und legt fest, welche Rollen, Standorte, Betriebssysteme und Cluster aus Netbox Ihren entsprechen. Prüfen und anwenden können Sie die Objekte im [Inventarimport](inventory-import.md#netbox). Siehe [Netbox-Synchronisierung](netbox.md).
+- **Netbox** (`/it/settings/netbox`) zeigt die letzte Synchronisierung und legt fest, welche Rollen, Standorte, Betriebssysteme und Cluster aus Netbox Ihren entsprechen. Im [Inventarimport](inventory-import.md#netbox) prüfen Sie die Objekte und aktualisieren Kadratis. Siehe [Netbox-Synchronisierung](netbox.md).
 
 `/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die frühere Adresse `/it/settings?tab=netbox` öffnet den Tab **Netbox**. `/it/netbox` öffnet die Prüfung im **Inventarimport**.
 
@@ -451,7 +451,7 @@ Der Tab **Schwachstellen** enthält vier Einstellungen für den ganzen Arbeitsbe
 | **Betriebssysteme** | Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden. **Wenn die genaue Version bekannt ist**: für die Server, deren genaue Version erfasst und vergleichbar ist, etwa bei Windows Server. **Immer**: für alle Server, auch mit Linux. **Nie**: für keinen Server | **Wenn die genaue Version bekannt ist** |
 | **Schweregrad** | Der niedrigste Schweregrad, der per E-Mail gesendet wird: **Kritisch**, **Hoch**, **Mittel** oder **Niedrig** | **Hoch** |
 | **Zu bestätigende Schwachstellen** | Ob die E-Mails die Schwachstellen umfassen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Ihre Spalte **Abgleich** beginnt mit „Zu bestätigen“ | Ein |
-| **Kad prüft jeden Import** | Ob Kad nach jedem [Inventarimport](inventory-import.md#kad) klärt, was er bei der Software und den Servern unter „Zu entscheiden“ klären kann. Ist die Einstellung aus, prüft er auf Ihre Anfrage. Sie erscheint, wenn Ihr Arbeitsbereich den Assistenten hat | Ein |
+| **Kad prüft jeden Import** | Ob Kad nach jedem [Inventarimport](inventory-import.md#kad) die Fragen beantwortet, die er beantworten kann. Ist die Einstellung aus, prüft er auf Ihre Anfrage. Sie erscheint, wenn Ihr Arbeitsbereich den Assistenten hat | Ein |
 
 **Betriebssysteme** gilt für die Betriebssysteme, deren Warnungen niemand eingestellt hat. Hat jemand ein Betriebssystem oder eine seiner Versionen aufgenommen oder ausgeschlossen, bleibt diese Wahl bestehen. Siehe [Server, deren genaue Version bekannt ist](vulnerabilities.md#known-servers).
 

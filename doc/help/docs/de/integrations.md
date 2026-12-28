@@ -94,7 +94,7 @@ Wenn Ihre Kadratis-Instanz keinen konfigurierten Geheimnisspeicher hat, sagt ein
 
 Diese Verbindung ist von den KI-Funktionen unabhängig. Sie benötigt `infrastructure:admin`, funktioniert in der Cloud und in der On-Premise-Edition und bleibt verfügbar, wenn KI deaktiviert ist.
 
-Konfigurieren Sie die Verbindung hier und öffnen Sie dann den Tab **Netbox** unter **IT-Landschaft > Einstellungen**, um auszuwählen, was importiert wird. Prüfen und anwenden können Sie die Synchronisierung im [Inventarimport](inventory-import.md#netbox). Das vollständige Vorgehen, die Zuordnungsregeln und die Tabelle zur Fehlerbehebung finden Sie unter [Netbox-Synchronisierung](netbox.md).
+Konfigurieren Sie die Verbindung hier und öffnen Sie dann den Tab **Netbox** unter **IT-Landschaft > Einstellungen**, um auszuwählen, was importiert wird. Im [Inventarimport](inventory-import.md#netbox) prüfen Sie die Synchronisierung und aktualisieren Kadratis. Das vollständige Vorgehen, die Zuordnungsregeln und die Tabelle zur Fehlerbehebung finden Sie unter [Netbox-Synchronisierung](netbox.md).
 
 ---
 

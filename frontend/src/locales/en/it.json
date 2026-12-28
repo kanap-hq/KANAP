@@ -1147,13 +1147,6 @@
         "remaining_other": "{{agent}} is checking… {{count, count}} left",
         "nothing": "{{agent}} has nothing to check here.",
         "runFailed": "{{agent}} could not start.",
-        "yours": {
-          "merge": "Yours to decide: linking it could merge two servers.",
-          "retired": "Yours to decide: the record is retired.",
-          "refused": "Yours to decide: its record refused it.",
-          "deleted": "Yours to decide: what it was linked to has been deleted.",
-          "person": "Yours to decide: someone has already decided on it."
-        },
         "problem": {
           "model": "{{agent}} stopped: the AI model does not answer. The rows stay for you to decide.",
           "quota": "{{agent}} is waiting: the workspace has used its included messages of the month. The check goes on by itself when there are messages again.",

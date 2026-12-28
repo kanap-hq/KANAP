@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { InventoryNamedTarget, InventoryServer, InventorySoftware } from '../../../api/endpoints/inventory';
 import type { Answer } from './importParts';
-import { K, proposedChoice, publisherName, reasonText, SET_ASIDE, yoursText } from './inventoryText';
+import { K, proposedChoice, publisherName, reasonText, SET_ASIDE } from './inventoryText';
 
 /** The questions of a software and of a server, in plain words, with what each answer does. */
 
@@ -25,23 +25,19 @@ export function serversText(t: TFunction, { servers, server_names: names = [] }:
 }
 
 /** Why it is asked: Kad's reason when the answer is his, what the rules saw otherwise. */
-function whyOf(t: TFunction, row: InventorySoftware | InventoryServer, kadAnswers: boolean): string {
+function whyOf(t: TFunction, row: InventorySoftware | InventoryServer): string {
   if (row.suggested && row.decision_note) return row.decision_note;
-  // "Yours to decide: the record is retired." says the reason with it.
-  const saidOnce = ['target_deleted', 'asset_deleted', 'record_retired', 'refused'].includes(row.reason);
-  const yours = kadAnswers && row.for_person;
-  if (yours && saidOnce) return join([yoursText(t, row.reason), row.decision_note]);
-  return join([reasonText(t, row), row.decision_note, yours && yoursText(t, row.reason)]);
+  return join([reasonText(t, row), row.decision_note]);
 }
 
 export type SoftwareAnswers = { accept: () => void; link: (target: InventoryNamedTarget) => void; choose: () => void; ignore: () => void };
 
-export function softwareQuestion(t: TFunction, row: InventorySoftware, kadAnswers: boolean, applications: boolean, does: SoftwareAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
+export function softwareQuestion(t: TFunction, row: InventorySoftware, applications: boolean, does: SoftwareAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
   const ignore: Answer = { key: 'ignore', label: t(`${K}actions.ignore`), onClick: does.ignore };
   const kad = !!row.suggested;
   if (row.suggested === SET_ASIDE) {
     return {
-      kad, ask: t(`${K}ask.ignore`), why: whyOf(t, row, kadAnswers),
+      kad, ask: t(`${K}ask.ignore`), why: whyOf(t, row),
       answers: [{ key: 'accept', label: t(`${K}ask.yesIgnore`), onClick: does.accept }, { key: 'choose', label: t(`${K}actions.other`), onClick: does.choose }],
     };
   }
@@ -50,7 +46,7 @@ export function softwareQuestion(t: TFunction, row: InventorySoftware, kadAnswer
   const withheld = row.candidates_withheld > 0 && t(`${K}proposal.withheldCount`, { count: row.candidates_withheld });
   if (first) {
     return {
-      kad, ask: t(`${K}ask.is`, { name: first.name }), why: join([whyOf(t, row, kadAnswers), withheld && `${withheld}.`]),
+      kad, ask: t(`${K}ask.is`, { name: first.name }), why: join([whyOf(t, row), withheld && `${withheld}.`]),
       answers: [
         { key: 'accept', label: t(`${K}ask.yes`, { name: first.name }), onClick: does.accept },
         { key: 'choose', label: t(`${K}actions.other`), onClick: does.choose },
@@ -62,7 +58,7 @@ export function softwareQuestion(t: TFunction, row: InventorySoftware, kadAnswer
   const known = row.reason !== 'unknown';
   return {
     kad, ask: t(`${K}ask.${known ? 'what' : 'unknown'}`),
-    why: join([known && whyOf(t, row, kadAnswers), withheld && `${withheld}.`, editor && t(`${K}picker.publisher`, { name: editor })]),
+    why: join([known && whyOf(t, row), withheld && `${withheld}.`, editor && t(`${K}picker.publisher`, { name: editor })]),
     answers: [
       ...(applications ? [{ key: 'application', label: t(`${K}ask.application`), onClick: () => does.link({ kind: 'new_application', name: row.name, editor }) }] : []),
       { key: 'technology', label: t(`${K}ask.technology`), onClick: () => does.link({ kind: 'new', name: row.name, editor }) },
@@ -74,12 +70,12 @@ export function softwareQuestion(t: TFunction, row: InventorySoftware, kadAnswer
 
 export type ServerAnswers = { accept: () => void; create: () => void; choose: () => void; ignore: () => void };
 
-export function serverQuestion(t: TFunction, row: InventoryServer, kadAnswers: boolean, does: ServerAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
+export function serverQuestion(t: TFunction, row: InventoryServer, does: ServerAnswers): { kad: boolean; ask: string; why: string; answers: Answer[] } {
   const choice = proposedChoice(row);
   // A record another machine of the source has cannot be this one's too: the server refuses it.
   const first = row.candidates.find((candidate) => candidate.choice === choice && !candidate.taken);
   const why = join([
-    whyOf(t, row, kadAnswers),
+    whyOf(t, row),
     (row.netbox === 'unknown' || row.netbox === 'missing') && t(`${K}netbox.${row.netbox}`),
     row.software > 0 && t(`${K}ask.waiting`, { count: row.software }),
   ]);

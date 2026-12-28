@@ -21,7 +21,7 @@ La page compte trois onglets. Chacun a sa propre adresse : un lien ou un favori 
 
 - **Listes** (`/it/settings/lists`) contient les valeurs des listes déroulantes décrites sur cette page.
 - **Vulnérabilités** (`/it/settings/vulnerabilities`) dit quels systèmes d'exploitation comptent et quels e-mails partent. Il s'affiche quand les vulnérabilités sont suivies. Voir [Vulnérabilités](#vulnerabilities).
-- **Netbox** (`/it/settings/netbox`) montre la dernière synchronisation et dit quels rôles, sites, systèmes d'exploitation et clusters Netbox correspondent aux vôtres. Vous vérifiez et appliquez les objets dans [Import de l'inventaire](inventory-import.md#netbox). Voir [Synchronisation Netbox](netbox.md).
+- **Netbox** (`/it/settings/netbox`) montre la dernière synchronisation et dit quels rôles, sites, systèmes d'exploitation et clusters Netbox correspondent aux vôtres. Vous vérifiez les objets et mettez à jour Kadratis dans [Import de l'inventaire](inventory-import.md#netbox). Voir [Synchronisation Netbox](netbox.md).
 
 `/it/settings` ouvre le premier onglet que vous pouvez voir. L'ancienne adresse `/it/settings?tab=netbox` ouvre l'onglet **Netbox**. `/it/netbox` ouvre la vérification, dans **Import de l'inventaire**.
 
@@ -451,7 +451,7 @@ L'onglet **Vulnérabilités** contient quatre paramètres pour tout l'espace de 
 | **Systèmes d'exploitation** | Quand les vulnérabilités du système d'exploitation d'un serveur sont comptées et envoyées par e-mail. **Quand la version exacte est connue** : pour les serveurs dont la version exacte est renseignée et comparable, comme Windows Server. **Toujours** : pour tous les serveurs, Linux compris. **Jamais** : pour aucun serveur | **Quand la version exacte est connue** |
 | **Sévérité** | La sévérité la plus basse envoyée par e-mail : **Critique**, **Élevée**, **Moyenne** ou **Faible** | **Élevée** |
 | **Vulnérabilités à confirmer** | Si les e-mails comprennent les vulnérabilités que la version connue ou les sources ne permettent pas de trancher. Leur colonne **Correspondance** commence par « À confirmer » | Activé |
-| **Kad vérifie chaque import** | Si Kad tranche ce qu'il peut parmi les logiciels et les serveurs à décider après chaque [import d'inventaire](inventory-import.md#kad). Désactivé, il vérifie quand vous le demandez. Ce paramètre s'affiche quand votre espace de travail a l'assistant | Activé |
+| **Kad vérifie chaque import** | Si Kad répond à ce qu'il peut parmi les questions après chaque [import d'inventaire](inventory-import.md#kad). Désactivé, il vérifie quand vous le demandez. Ce paramètre s'affiche quand votre espace de travail a l'assistant | Activé |
 
 **Systèmes d'exploitation** vaut pour les systèmes d'exploitation dont personne n'a réglé les alertes. Quand quelqu'un a inclus ou exclu un système d'exploitation ou l'une de ses versions, ce choix reste. Voir [Serveurs dont la version exacte est connue](vulnerabilities.md#known-servers).
 

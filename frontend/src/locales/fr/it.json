@@ -1147,13 +1147,6 @@
         "remaining_other": "{{agent}} vérifie… reste {{count, count}}",
         "nothing": "{{agent}} n’a rien à vérifier ici.",
         "runFailed": "{{agent}} n’a pas pu démarrer.",
-        "yours": {
-          "merge": "À vous de décider : ce lien pourrait fusionner deux serveurs.",
-          "retired": "À vous de décider : la fiche est retirée.",
-          "refused": "À vous de décider : sa fiche l’a refusé.",
-          "deleted": "À vous de décider : ce à quoi il était lié a été supprimé.",
-          "person": "À vous de décider : une personne s’est déjà prononcée."
-        },
         "problem": {
           "model": "{{agent}} a dû s’arrêter : le modèle d’IA ne répond pas. À vous de décider des lignes restantes.",
           "quota": "{{agent}} attend : l’espace de travail a utilisé ses messages inclus du mois. La vérification reprendra d’elle-même quand il y aura de nouveau des messages.",

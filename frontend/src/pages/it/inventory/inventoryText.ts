@@ -56,15 +56,6 @@ export function reasonText(t: TFunction, row: InventorySoftware | InventoryServe
   return byCode(t, 'reasons', row.reason);
 }
 
-/** Why Kad leaves a question to a person. */
-export function yoursText(t: TFunction, reason: string): string {
-  const why = reason === 'record_taken' || reason === 'record_differs' ? 'merge'
-    : reason === 'record_retired' ? 'retired'
-      : reason === 'refused' ? 'refused'
-        : reason === 'target_deleted' || reason === 'asset_deleted' ? 'deleted' : 'person';
-  return t(`${K}kad.yours.${why}`);
-}
-
 /** "Debian Nginx Maintainers", without the address a package gives after it: a list shows names only. */
 export function publisherName(publisher: string | null | undefined): string {
   if (!publisher) return '';

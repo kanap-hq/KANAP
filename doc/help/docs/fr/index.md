@@ -52,7 +52,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 **Infrastructure**
 
 - [Actifs](assets.md): Gérez l'inventaire de l'infrastructure (serveurs, VM, conteneurs, instances cloud)
-- [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, vérifiez, puis appliquez
+- [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, répondez à quelques questions, puis mettez à jour Kadratis
 - [Connexions](connections.md): Suivez les connexions réseau et système
 - [Carte des connexions](connection-map.md): Visualisez la topologie des connexions
 - [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
