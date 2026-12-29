@@ -8704,6 +8704,7 @@
   },
   "serverNamedFields": [
     "ai_adapter_configs.cluster_map",
+    "ai_adapter_configs.glpi_site_map",
     "ai_adapter_configs.site_map",
     "ai_settings.chat_model_config_id",
     "allocation_rules.company_ids",

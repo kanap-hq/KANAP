@@ -372,7 +372,7 @@ describe('Inventory import', () => {
       expect(asked()).toEqual(['places:Brest', 'places:Lyon']);
       const lyon = await question(LYON);
       expect(lyon.getByText('4 servers')).toBeInTheDocument();
-      expect(lyon.getByText('SRV-1, SRV-2, SRV-3 · 1 other', { exact: false })).toBeInTheDocument();
+      expect(lyon.getByText('SRV-1, SRV-2, SRV-3 · 1 other')).toBeInTheDocument();
       expect(lyon.getByRole('button', { name: 'Confirm: Lyon' })).toBeDisabled();
       fireEvent.click(lyon.getByRole('button', { name: 'Location: Lyon' }));
       await answer(LYON, 'Confirm');
@@ -402,6 +402,19 @@ describe('Inventory import', () => {
       await answer(LYON, 'Ignore');
       expect(await screen.findByText('Lyon: its servers are ignored')).toBeInTheDocument();
       expect(sent('POST /inventory/servers/decide')).toEqual([{ ids: ['h1', 'h2', 'h3', 'h4'], decision: { action: 'set_aside' } }]);
+    });
+
+    it('answers at once for the servers between the same two sites', async () => {
+      server = new FakeInventory([], [aServer('h1', 'SRV-1', { state: 'applied' })]);
+      const moved = (n: number, read = 'Lyon') => aDifference(`location:h${n}`, { kind: 'location_differs', technology: null, server: { id: `h${n}`, name: `SRV-${n}`, asset: null }, recorded: { version: 'Nice', installed_version: null, source: null }, read: { version: read } });
+      server.differences = [moved(1), moved(2), moved(3), moved(4, 'Metz')];
+      show();
+      expect((await question('SRV-4')).queryByRole('checkbox')).not.toBeInTheDocument();
+      fireEvent.click((await question('SRV-2')).getByRole('checkbox', { name: 'Also for the other servers in this case' }));
+      await answer('SRV-2', 'Take Lyon');
+      expect(await screen.findByText('3 records will follow the inventory')).toBeInTheDocument();
+      expect(sent('POST /inventory/differences/answer')).toMatchObject([{ keys: ['location:h1', 'location:h2', 'location:h3'], answer: 'take' }]);
+      await heading('Your input (1)');
     });
 
     it('keeps the answer of a file on its servers', async () => {

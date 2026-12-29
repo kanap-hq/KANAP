@@ -291,6 +291,20 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null, deployment: InventoryDeploymentChoice | null = null) => (
     send([{ kind: 'differences', rows: deployment ? rows.map((row) => ({ ...row, deployments: row.deployments && { ...row.deployments, chosen: deployment } })) : rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
   );
+  /** The questions about a site to answer with all those between the same two sites. */
+  const [alike, setAlike] = React.useState<Readonly<Record<string, boolean>>>({});
+  const answerAlike = async ({ recorded, read }: InventoryDifference, answer: InventoryDifferenceAnswer) => {
+    setWorking(true);
+    try {
+      const rows = await readAll(({ page: at, limit }) => inventoryApi.differences({ source, kind: 'location_differs', answer: 'open', page: at, limit }), {});
+      send([{ kind: 'differences', rows: rows.filter((row) => row.recorded?.version === recorded?.version && row.read?.version === read?.version), decision: answer }], said(answer === 'take' ? 'takenAll' : 'keptAll', null));
+      await settled();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
+    } finally {
+      setWorking(false);
+    }
+  };
   const acceptSuggested = async () => {
     setWorking(true);
     try {
@@ -386,7 +400,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       const choose = (next: { site?: InventorySiteAnswer; also?: boolean }) => setSites((current) => ({ ...current, [place]: { ...current[place], ...next } }));
       return {
         key: `places:${place}`, name: place, on: t(`${K}places.servers`, { count: waiting }), ask: t(`${K}places.ask`),
-        why: [names.join(', '), waiting > names.length && t(`${K}versions.more`, { count: waiting - names.length })].filter(Boolean).join(' · '),
+        why: [names.join(', '), waiting > names.length && t(`${K}places.more`, { count: waiting - names.length })].filter(Boolean).join(' · '),
         field: (
           <Box sx={{ width: 260, mr: 0.75 }}>
             <LocationSelect
@@ -431,14 +445,18 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       const page = differencePage(item.row);
       const { key, can_take, deployments } = item.row;
       const options = can_take && deployments ? deploymentOptions(t, deployments) : null;
+      const several = item.row.kind === 'location_differs' && askedDifferences.rows.some((row) => row.key !== key && row.kind === item.row.kind && row.recorded?.version === item.row.recorded?.version && row.read?.version === item.row.read?.version);
+      const answer = (given: InventoryDifferenceAnswer, deployment?: InventoryDeploymentChoice) => (
+        several && alike[key] ? void answerAlike(item.row, given) : answerDifference(item, words.name, given, deployment));
       const picked = options?.find(({ value }) => value === chosen[key]) ?? options?.find(({ value }) => value === choiceValue(deployments!.chosen));
       return {
         key: `differences:${item.row.key}`, name: words.name, on: words.on && t(`${K}review.on`, { servers: words.on }), ask: words.ask, why: words.why,
         choice: options ? { label: t(`${K}differences.deployment`), placeholder: t(`${K}differences.chooseDeployment`), value: picked?.value ?? '', options, onChange: (value) => setChosen((current) => ({ ...current, [key]: value })) } : undefined,
         answers: [
-          ...(words.take ? [{ key: 'take', label: words.take, disabled: !!options && !picked, onClick: () => answerDifference(item, words.name, 'take', picked?.choice) }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
-          { key: 'keep', label: words.keep, onClick: () => answerDifference(item, words.name, 'keep') },
+          ...(words.take ? [{ key: 'take', label: words.take, disabled: !!options && !picked, onClick: () => answer('take', picked?.choice) }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
+          { key: 'keep', label: words.keep, onClick: () => answer('keep') },
         ],
+        also: several ? { label: t(`${K}places.alsoServers`), checked: !!alike[key], onChange: (checked) => setAlike((current) => ({ ...current, [key]: checked })) } : undefined,
       };
     }),
   ];

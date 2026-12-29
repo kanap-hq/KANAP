@@ -44,11 +44,10 @@ export default function GlpiPlaces({ items }: { items: readonly InventoryPlace[]
   };
   return (
     <>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}><SaveStatus status={autosave.status} /></Box>
       {refusal ? <Typography role="alert" sx={{ mb: 1, fontSize: 12, color: 'kanap.danger' }}>{autosaveErrorMessage(refusal, t, t('aiAdmin.messages.saveFailed'))}</Typography> : null}
       <Box component="table" sx={tableSx}>
         <colgroup><col style={{ width: '46%' }} /><col style={{ width: '12%' }} /><col /></colgroup>
-        <thead><tr><th>{t('aiAdmin.glpi.places.place')}</th><th>{t('aiAdmin.glpi.places.servers')}</th><th>{t('aiAdmin.glpi.places.location')}</th></tr></thead>
+        <thead><tr><th>{t('aiAdmin.glpi.places.place')}</th><th>{t('aiAdmin.glpi.places.servers')}</th><th>{t('aiAdmin.glpi.places.location')}<Box component="span" sx={{ float: 'right' }}><SaveStatus status={autosave.status} /></Box></th></tr></thead>
         <tbody>
           {items.slice(0, shown).map((item) => (
             <tr key={item.place}>

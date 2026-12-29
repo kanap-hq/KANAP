@@ -238,7 +238,7 @@ GLPI donne un lieu à chaque ordinateur, par exemple `France > Lyon > Salle 2`. 
 - **Le nom n'est pas trouvé** : Kadratis vous pose une seule question, quel que soit le nombre de serveurs à cet endroit. Choisissez un site, ou créez-en un : il est écrit avec le reste quand vous cliquez sur **Mettre à jour Kadratis**. Une case à cocher donne la même réponse aux autres lieux voisins, par exemple à toutes les salles d'un bâtiment.
 - **GLPI ne donne pas de lieu** : le nouveau serveur reçoit la proposition habituelle, avec la mention **Lieu absent de GLPI**.
 
-Pour un serveur qui a déjà une fiche, un autre site est une différence : les deux valeurs sont affichées, et rien ne change sans votre réponse.
+Pour un serveur qui a déjà une fiche, un autre site est une différence : les deux valeurs sont affichées, et rien ne change sans votre réponse. Une case à cocher donne la même réponse à tous les serveurs dans le même cas.
 
 Vos réponses sont conservées dans **Administration > Intégrations**, sur la carte GLPI, sous **Lieux de GLPI**. Ce tableau liste les lieux de GLPI, le nombre de serveurs et le site de chacun. Changez une ligne quand vous le souhaitez : les nouveaux serveurs suivent aussitôt, et les fiches qui existent déjà deviennent des différences dans l'import.
 

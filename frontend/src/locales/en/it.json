@@ -1295,6 +1295,10 @@
         "workstations_one": "{{count, count}} workstation taken back",
         "workstations_other": "{{count, count}} workstations taken back",
         "placed": "{{name}}: location chosen",
+        "takenAll_one": "{{count, count}} record will follow the inventory",
+        "takenAll_other": "{{count, count}} records will follow the inventory",
+        "keptAll_one": "{{count, count}} record stays as it is",
+        "keptAll_other": "{{count, count}} records stay as they are",
         "placeIgnored": "{{name}}: its servers are ignored"
       },
       "refusal": {
@@ -1643,6 +1647,9 @@
       "places": {
         "ask": "Which location is it?",
         "choose": "Choose a location",
+        "more_one": "{{count, count}} other",
+        "more_other": "{{count, count}} others",
+        "alsoServers": "Also for the other servers in this case",
         "also_one": "Also for the other place in {{place}}",
         "also_other": "Also for the {{count, count}} other places in {{place}}",
         "servers_one": "{{count, count}} server",

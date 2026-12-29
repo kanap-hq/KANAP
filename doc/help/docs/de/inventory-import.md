@@ -238,7 +238,7 @@ GLPI nennt für jeden Computer einen Ort, zum Beispiel `Frankreich > Lyon > Raum
 - **Der Name wird nicht gefunden**: Kadratis fragt Sie einmal, unabhängig von der Zahl der Server an diesem Ort. Wählen Sie einen Standort oder legen Sie einen an: Er wird mit dem Rest geschrieben, wenn Sie auf **Kadratis aktualisieren** klicken. Ein Kontrollkästchen gibt dieselbe Antwort für die anderen Orte daneben, zum Beispiel für alle Räume eines Gebäudes.
 - **GLPI nennt keinen Ort**: Der neue Server erhält den üblichen Vorschlag, mit dem Hinweis **Kein Ort in GLPI**.
 
-Bei einem Server, der bereits einen Datensatz hat, ist ein anderer Standort eine Abweichung: Beide Werte werden angezeigt, und ohne Ihre Antwort ändert sich nichts.
+Bei einem Server, der bereits einen Datensatz hat, ist ein anderer Standort eine Abweichung: Beide Werte werden angezeigt, und ohne Ihre Antwort ändert sich nichts. Ein Kontrollkästchen gibt dieselbe Antwort für alle Server im gleichen Fall.
 
 Ihre Antworten bleiben unter **Administration > Integrationen** gespeichert, auf der GLPI-Karte unter **Orte in GLPI**. Diese Tabelle zeigt die Orte von GLPI, die Zahl der Server und den Standort zu jedem Ort. Sie können eine Zeile jederzeit ändern: Die neuen Server folgen sofort, und bei vorhandenen Datensätzen entstehen Abweichungen im Import.
 

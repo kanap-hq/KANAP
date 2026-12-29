@@ -63,7 +63,7 @@
         "servers": "Serveurs",
         "location": "Site",
         "sameName": "Même nom",
-        "nameOf": "Nom de {{place}}",
+        "nameOf": "D'après {{place}}",
         "above": "Comme {{place}}"
       }
     },

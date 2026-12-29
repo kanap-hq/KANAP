@@ -100,7 +100,7 @@ describe('GlpiIntegrationCard', () => {
     const row = (name: string) => screen.getByRole('group', { name: `Location: ${name}` });
     await screen.findByRole('heading', { name: 'Locations in GLPI' });
     expect(['Brest', 'Lyon', 'Lyon > Room 2', 'Nice', 'Nice > Room 1'].map((name) => row(name).textContent!.replace('chooseempty', '').trim())).toEqual([
-      'none', 'loc-1 Same name', 'loc-1 Name of Lyon', 'Nice site', 'loc-3 As Nice',
+      'none', 'loc-1 Same name', 'loc-1 From Lyon', 'Nice site', 'loc-3 As Nice',
     ]);
     // Nothing to forget where nothing was chosen.
     fireEvent.click(within(row('Lyon')).getByRole('button', { name: 'empty' }));

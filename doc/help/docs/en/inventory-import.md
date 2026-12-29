@@ -238,7 +238,7 @@ GLPI gives a location for each computer, for example `France > Lyon > Room 2`. K
 - **The name is not found**: Kadratis asks you once, whatever the number of servers there. Choose a location, or create one: it is written with the rest when you click **Update Kadratis**. A tick box gives the same answer to the other places next to it, such as every room of one building.
 - **GLPI gives no location**: the new server gets the usual proposal, with the note **No location in GLPI**.
 
-For a server that already has a record, another location is a difference: both values are shown, and nothing changes without your answer.
+For a server that already has a record, another location is a difference: both values are shown, and nothing changes without your answer. A tick box gives the same answer to every server in the same case.
 
 Your answers are kept in **Administration > Integrations**, on the GLPI card, under **Locations in GLPI**. This table lists the places of GLPI, the number of servers and the location of each one. Change a row there at any time: the new servers follow at once, and the records that already exist become differences in the import.
 

@@ -1295,6 +1295,10 @@
         "workstations_one": "{{count, count}} Arbeitsplatzrechner übernommen",
         "workstations_other": "{{count, count}} Arbeitsplatzrechner übernommen",
         "placed": "{{name}}: Standort gewählt",
+        "takenAll_one": "{{count, count}} Datensatz wird dem Inventar folgen",
+        "takenAll_other": "{{count, count}} Datensätze werden dem Inventar folgen",
+        "keptAll_one": "{{count, count}} Datensatz bleibt unverändert",
+        "keptAll_other": "{{count, count}} Datensätze bleiben unverändert",
         "placeIgnored": "{{name}}: Server ignoriert"
       },
       "refusal": {
@@ -1643,6 +1647,9 @@
       "places": {
         "ask": "Welcher Standort ist das?",
         "choose": "Standort wählen",
+        "more_one": "{{count, count}} weiterer",
+        "more_other": "{{count, count}} weitere",
+        "alsoServers": "Auch für die anderen Server in diesem Fall",
         "also_one": "Auch für den anderen Ort in {{place}}",
         "also_other": "Auch für die {{count, count}} anderen Orte in {{place}}",
         "servers_one": "{{count, count}} Server",

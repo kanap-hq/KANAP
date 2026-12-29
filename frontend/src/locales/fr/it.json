@@ -1295,6 +1295,10 @@
         "workstations_one": "{{count, count}} poste repris",
         "workstations_other": "{{count, count}} postes repris",
         "placed": "{{name}} : site choisi",
+        "takenAll_one": "{{count, count}} fiche suivra l’inventaire",
+        "takenAll_other": "{{count, count}} fiches suivront l’inventaire",
+        "keptAll_one": "{{count, count}} fiche reste telle quelle",
+        "keptAll_other": "{{count, count}} fiches restent telles quelles",
         "placeIgnored": "{{name}} : ses serveurs sont ignorés"
       },
       "refusal": {
@@ -1643,6 +1647,9 @@
       "places": {
         "ask": "Quel est ce site ?",
         "choose": "Choisir un site",
+        "more_one": "{{count, count}} autre",
+        "more_other": "{{count, count}} autres",
+        "alsoServers": "Aussi pour les autres serveurs dans ce cas",
         "also_one": "Aussi pour l'autre lieu de {{place}}",
         "also_other": "Aussi pour les {{count, count}} autres lieux de {{place}}",
         "servers_one": "{{count, count}} serveur",

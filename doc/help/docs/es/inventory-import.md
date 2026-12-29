@@ -238,7 +238,7 @@ GLPI da un lugar a cada ordenador, por ejemplo `Francia > Lyon > Sala 2`. Kadrat
 - **El nombre no se encuentra**: Kadratis le hace una sola pregunta, sea cual sea el número de servidores en ese lugar. Elija una ubicación o cree una: se escribe con el resto cuando haga clic en **Actualizar Kadratis**. Una casilla da la misma respuesta a los demás lugares vecinos, por ejemplo a todas las salas de un edificio.
 - **GLPI no da ningún lugar**: el servidor nuevo recibe la propuesta habitual, con la indicación **Sin lugar en GLPI**.
 
-Para un servidor que ya tiene ficha, otra ubicación es una diferencia: se muestran los dos valores y nada cambia sin su respuesta.
+Para un servidor que ya tiene ficha, otra ubicación es una diferencia: se muestran los dos valores y nada cambia sin su respuesta. Una casilla da la misma respuesta a todos los servidores en el mismo caso.
 
 Sus respuestas se guardan en **Administración > Integraciones**, en la tarjeta de GLPI, en **Lugares de GLPI**. Esta tabla muestra los lugares de GLPI, el número de servidores y la ubicación de cada uno. Cambie una fila cuando quiera: los servidores nuevos la siguen de inmediato, y las fichas que ya existen pasan a ser diferencias en la importación.
 
