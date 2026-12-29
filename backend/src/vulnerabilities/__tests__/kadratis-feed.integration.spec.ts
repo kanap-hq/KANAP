@@ -316,6 +316,23 @@ async function testBranchWithoutFix() {
   });
 }
 
+async function testVendorNumbering() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'feed-numbering', '13.2.1');
+    await feedOn(runner).collect(runtime(file([entry(NEW), entry(KNOWN, { fixed: ['15SU5'] })])));
+    assert.deepEqual(await held(runner), [NEW, KNOWN].sort(), 'the file is read whole');
+    await setTenant(runner, s.tenantId);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    assert.deepEqual(await rowsOf(runner, s.tenantId), [
+      [NEW, 'version_in_range', ['kadratis'], 'kadratis', '13.2.9'],
+      [KNOWN, 'version_not_comparable', ['kadratis'], 'kadratis', null],
+    ]);
+    const detail: any = await service.detail(KNOWN, { manager: runner.manager, tenantId: s.tenantId }, {});
+    const [match] = detail.technologies[0].versions[0].matches;
+    assert.deepEqual([match.fixed_version, match.next_fixed_version, match.fixed_versions], [null, null, ['15SU5']], 'the number is shown as the vendor writes it');
+  });
+}
+
 async function testRejectedCve() {
   await inRolledBackTransaction(async (runner) => {
     await runner.query(`INSERT INTO vulnerability_cve_records (cve_id, state, assigner) VALUES ($1, 'rejected', 'spec')`, [NEW]);
@@ -872,6 +889,7 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['the feed adds, clarifies and withdraws', testMatching],
   ['a branch without a fix', testBranchWithoutFix],
   ['a rejected CVE', testRejectedCve],
+  ['a fix in the vendor\'s own numbering', testVendorNumbering],
   ['one e-mail for Grafana 13.2.1', testOneEmailForGrafana],
   ['each number is told once', testEachNumberOnce],
   ['the first file is silent', testFirstFileIsSilent],

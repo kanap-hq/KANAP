@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { assertSigned, branchOf, dayOf, FeedRefused, FeedSignatureRefused, fixVerdict, parseFeed, type FixVerdict } from '../kadratis-feed-format';
+import { assertSigned, branchOf, branchWithoutFix, dayOf, FeedRefused, FeedSignatureRefused, fixInBranch, fixVerdict, isComparable, parseFeed, type FixVerdict } from '../kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from '../kadratis-feed-keys';
 import { plainPassage } from '../vendor-fixes';
 
@@ -52,7 +52,7 @@ function testMalformedEntryRefusesTheFile() {
   const broken = (patch: Record<string, unknown>) => JSON.stringify({ ...document, fixes: [document.fixes[0], { ...document.fixes[1], ...patch }] });
   assert.equal(parseFeed(broken({})).fixes.length, 2);
   for (const patch of [
-    { cve: 'cve-2026-0002' }, { product: 'Grafana' }, { fixed: [] }, { fixed: ['v13.2.9'] }, { fixed: ['13.2.9', '13.1.4'] }, { fixed: ['13.2', '13.2.0'] },
+    { cve: 'cve-2026-0002' }, { product: 'Grafana' }, { fixed: [] }, { fixed: ['13.2.9', '13.1.4'] }, { fixed: ['13.2', '13.2.0'] },
     { fixed: ['1.2.3.4.5.6.7'] }, { fixed: Array.from({ length: 51 }, (_, i) => `${i + 1}.0`) }, { uncertain_from: null }, { uncertain_from: '' },
     { uncertain_from: '13.2' }, { status: 'Confirmed' }, { method: 3 }, { added_at: '2026-12-26' }, { added_at: '2026-02-31T10:00:00Z' },
     { source_url: 'http://example.com/x' }, { source_url: 'javascript:alert(1)' }, { source_url: 'https://user:secret@example.com/x' }, { source_url: `https://example.com/${'x'.repeat(2000)}` }, { method: 'x'.repeat(101) }, { quote: 'two\nlines' }, { quote: 'x'.repeat(501) },
@@ -73,6 +73,43 @@ function testMalformedEntryRefusesTheFile() {
   assert.equal(parseFeed(ahead(23)).fixes.length, document.fixes.length);
   assert.throws(() => parseFeed('{"format":1'), FeedRefused);
   assert.throws(() => parseFeed('null'), FeedRefused);
+}
+
+// A vendor's own numbering is kept as written and never ordered: read as a number, `15SU5` would rule out every version.
+function testVendorNumbering() {
+  const document = JSON.parse(TEXT);
+  const read = (patch: Record<string, unknown>) => parseFeed(JSON.stringify({ ...document, fixes: [...document.fixes, { ...document.fixes[1], product: 'vendor-numbered', uncertain_from: undefined, ...patch }] }));
+  const untouched = parseFeed(TEXT).fixes;
+  const versions = ['1', '3.3', '9.4', '9.4.5', '14', '14.2', '15', '15.5.3', '15.5.21', '16', '16.0.1', '99.1', '15SU4', '15SU5', 'X15.5.20', '3.3 Patch 4', null];
+  const branches = ['1', '3.3', '9.4', '14', '14.2', '15', '15.5', '16', '99', '15SU5', null];
+  for (const patch of [
+    { fixed: ['15SU5'] }, { fixed: ['X15.5.20'] }, { fixed: ['3.3 Patch 12'] }, { fixed: ['9.4(5a)'] }, { fixed: ['4.3(6.260049)'] }, { fixed: ['v13.2.9'] },
+    { fixed: ['14.2', '15SU5'] }, { fixed: ['15SU5', '14.2'] }, { fixed: ['14.2'], uncertain_from: '15SU1' }, { fixed: ['15SU5'], uncertain_from: '16' },
+  ] as Array<{ fixed: string[]; uncertain_from?: string }>) {
+    const said = JSON.stringify(patch);
+    const { fixes } = read(patch);
+    assert.deepEqual(fixes.slice(0, -1), untouched, `the other entries stay as they are: ${said}`);
+    const entry = fixes[fixes.length - 1];
+    assert.deepEqual([entry.fixed, entry.uncertain_from, isComparable(entry)], [patch.fixed, patch.uncertain_from ?? null, false], said);
+    for (const installed of versions) for (const branch of branches) for (const branchReleased of ['2020-01-01', '2030-01-01', null]) {
+      const version = { installed, branch, branchReleased };
+      const at = `${said} ${JSON.stringify(version)}`;
+      assert.deepEqual(fixVerdict(entry, version, document.generated_at), { verdict: 'to_confirm', fixedVersion: null }, at);
+      assert.deepEqual(branchWithoutFix(entry, version), { newer: false, above: null }, at);
+      if (!patch.fixed.every((fix) => /^[\d.]+$/.test(fix))) assert.equal(fixInBranch(entry.fixed, branch), null, at);
+    }
+  }
+  assert.equal(read({ fixed: [`1${'a'.repeat(39)}`] }).fixes.length, untouched.length + 1, 'forty characters');
+  for (const fixed of [
+    '', ' ', 'latest', `1${'a'.repeat(40)}`, '15SU5\n', '15\nSU5', '15\tSU5', '<b>15</b>', '15SU5 ', ' 15SU5', '-15SU5', '15SU5-', '(15)', '15SU5;', '15/5', '15\u00a0SU5', '15\u200bSU5', '15é', '15\0SU5',
+    // Dots and digits are the first form, whose limits hold.
+    '1..2', '1.2.', '1.2.3.4.5.6.7', '1234567890',
+  ]) {
+    assert.throws(() => read({ fixed: [fixed] }), FeedRefused, JSON.stringify(fixed));
+    assert.throws(() => read({ fixed: ['14.2'], uncertain_from: fixed }), FeedRefused, `uncertain_from ${JSON.stringify(fixed)}`);
+  }
+  assert.throws(() => read({ fixed: ['15SU5', '15SU5'] }), /\(fixed\)/, 'listed twice');
+  assert.throws(() => read({ fixed: ['15SU5', 15] }), /\(fixed\)/, 'not a text');
 }
 
 function testWhatIsNoError() {
@@ -114,6 +151,7 @@ const tests: Array<[string, () => void]> = [
   ['one valid signature of the exact bytes', testSignature],
   ['the verdicts of the example', testExampleVerdicts],
   ['a malformed entry refuses the file', testMalformedEntryRefusesTheFile],
+  ['a vendor\'s own numbering', testVendorNumbering],
   ['what is no error', testWhatIsNoError],
   ['the branch of a version typed by hand', testBranchOfATypedVersion],
   ['days', testDays],
