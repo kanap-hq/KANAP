@@ -5370,7 +5370,7 @@
   "applicationSoftware": {
     "title": "Logiciel suivi",
     "hint": "Le logiciel que cette application est. Ses versions, ses fins de support et ses vulnérabilités s'affichent ici.",
-    "question": "Est-ce {{name}}, de {{editor}} ?",
+    "question": "Est-ce {{name}} ({{editor}}) ?",
     "questionNameOnly": "Est-ce {{name}} ?",
     "confirm": "Oui, le suivre",
     "other": "Autre logiciel",
