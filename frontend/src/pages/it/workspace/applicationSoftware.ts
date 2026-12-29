@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../api';
+import type { TechnologyCveName } from './TechnologyCveNames';
 
 type RecordName = { id: string; reference: string | null; name: string };
 
@@ -25,7 +26,7 @@ export type ApplicationSoftwareVersion = {
 /** `GET /applications/:id/software`, which every write answers too. */
 export type ApplicationSoftware = {
   state: 'tracked' | 'suggested' | 'untracked' | 'in_house';
-  software: { id: string; name: string; editor: string | null; vulnerability_alerts: boolean; shared_with: RecordName[]; shared_with_hidden: number } | null;
+  software: { id: string; name: string; editor: string | null; cpe_products?: string[]; cve_names?: TechnologyCveName[]; vulnerability_alerts: boolean; shared_with: RecordName[]; shared_with_hidden: number } | null;
   suggestion: { target: SoftwareTarget; name: string; editor: string | null } | null;
   versions: ApplicationSoftwareVersion[];
   /** The deployment servers a version can be added on. */

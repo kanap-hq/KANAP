@@ -872,7 +872,11 @@
         "countLink_other": "Die {{count}} zu prüfenden Schwachstellen auf der Seite Schwachstellen ansehen",
         "excluded_one": "{{count, count}} Schwachstelle von den Warnungen ausgeschlossen",
         "excluded_other": "{{count, count}} Schwachstellen von den Warnungen ausgeschlossen",
-        "seeOf": "Schwachstellen von {{name}} ansehen"
+        "seeOf": "Schwachstellen von {{name}} ansehen",
+        "outOfService": {
+          "asset": "Asset außer Betrieb: Seine Schwachstellen werden nicht gezählt.",
+          "application": "Anwendung außer Betrieb: Ihre Schwachstellen werden nicht gezählt."
+        }
       },
       "severeBadge": {
         "label_one": "{{count}} schwerwiegend",
@@ -2676,6 +2680,7 @@
         "compliance": "Compliance",
         "deployments": "Bereitstellungen",
         "operations": "Betrieb",
+        "vulnerabilities": "Schwachstellen",
         "history": "Verlauf"
       },
       "createNewVersion": "Neue Version",
@@ -3066,6 +3071,7 @@
       "tabs": {
         "overview": "Übersicht",
         "operations": "Betrieb",
+        "vulnerabilities": "Schwachstellen",
         "network": "Netzwerk",
         "hardware": "Hardware",
         "dependencies": "Abhängigkeiten",
@@ -3380,6 +3386,7 @@
         "servers": "Server",
         "applications": "Anwendungen",
         "operations": "Betrieb",
+        "vulnerabilities": "Schwachstellen",
         "compliance": "Compliance",
         "relations": "Beziehungen",
         "history": "Verlauf"
@@ -3410,8 +3417,9 @@
         "cpeCount_other": "{{count, count}} CPE-Kennungen",
         "cveNameCount_one": "{{count, count}} CVE.org-Name",
         "cveNameCount_other": "{{count, count}} CVE.org-Namen",
-        "missing": "Ohne CPE-Kennung und ohne CVE.org-Namen wird für diese Software nach keiner Schwachstelle gesucht.",
-        "missingCpe": "Ohne CPE-Kennung wird für diese Software nach keiner Schwachstelle gesucht."
+        "none": "keine",
+        "hint": "Wonach Schwachstellen gesucht werden: das Produkt, wie NVD und CVE.org es schreiben.",
+        "hintCpe": "Wonach Schwachstellen gesucht werden: das Produkt, wie die NVD es schreibt."
       },
       "cpe": {
         "title": "CPE-Produktkennungen",
@@ -3419,8 +3427,8 @@
         "add": "CPE-Produktkennung hinzufügen",
         "remove": "{{value}} entfernen",
         "invalid": "Verwenden Sie die Form Teil:Hersteller:Produkt, z. B. a:microsoft:sql_server. Übernehmen Sie die Kennung so, wie die NVD sie schreibt, mit dem Backslash vor einem Zeichen: veeam_backup_\\&_replication.",
-        "hint": "Wo Sie diesen Wert finden: Suchen Sie das Produkt im CPE-Wörterbuch des NIST und übernehmen Sie Teil, Hersteller und Produkt.",
-        "dictionary": "CPE-Wörterbuch des NIST"
+        "hint": "Teil, Hersteller und Produkt der Software im CPE-Wörterbuch des NIST.",
+        "dictionary": "CPE-Wörterbuch des NIST öffnen"
       },
       "cveNames": {
         "title": "CVE.org-Namen",
@@ -3446,8 +3454,8 @@
         "seeMore_one": "Den anderen anzeigen",
         "seeMore_other": "Die {{count}} anderen anzeigen",
         "suggestionsFailed": "Die Vorschläge konnten nicht geladen werden.",
-        "hint": "Geben Sie einen Teil des Produktnamens ein: Die Liste zeigt die genauen Namen, die die Hersteller in ihren Einträgen schreiben, mit der Zahl ihrer Schwachstellen. Ein Name muss mit dem des Eintrags übereinstimmen, im Abschnitt Product status auf",
-        "site": "cve.org",
+        "hint": "Der genaue Name, den der Hersteller in seinen Einträgen auf cve.org unter Product status schreibt. Geben Sie einen Teil davon ein: Die Liste bietet die genauen Namen mit der Zahl ihrer Schwachstellen an.",
+        "site": "cve.org öffnen",
         "versionHint": "Eine Version beschränkt den Namen auf die Versionen der Software, deren Bezeichnung damit beginnt, z. B. 2019."
       },
       "versions": {
@@ -5283,13 +5291,11 @@
     "hint": "Die Software, die diese Anwendung ist. Ihre Versionen, Supportenden und Schwachstellen erscheinen hier.",
     "question": "Ist das {{name}} von {{editor}}?",
     "questionNameOnly": "Ist das {{name}}?",
-    "questionHelp": "Nach der Bestätigung erscheinen ihre Schwachstellen und Supportenden hier.",
     "confirm": "Ja, verfolgen",
     "other": "Andere Software",
     "choose": "Software wählen",
     "markInHouse": "Intern entwickelt",
     "untracked": "Keine verfolgte Software.",
-    "untrackedHelp": "Wählen Sie sie, um ihre Schwachstellen und Supportenden zu sehen.",
     "inHouse": "Intern entwickelt: Unter ihrem Namen ist keine Schwachstelle veröffentlicht.",
     "inHouseSaved": "Intern entwickelte Anwendung.",
     "notInHouse": "Nicht mehr intern",

@@ -5,8 +5,6 @@ import { classificationText } from '../../../utils/applicationClassification';
 import { HelpLabel, LevelSelect } from '../components/ApplicationClassificationPanel';
 import DurationEditor from '../components/DurationEditor';
 import type { TechnologyDetail, TechnologyPatch } from './TechnologyOverviewTab';
-import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
-import TechnologyVulnerabilitiesSection from './TechnologyVulnerabilitiesSection';
 
 // The rows and titles of the application's classification panel, so both read the same.
 const rowSx = { display: 'grid', gridTemplateColumns: '180px minmax(0, 1fr)', columnGap: '18px', alignItems: 'start' } as const;
@@ -18,18 +16,14 @@ const sectionTitleSx = (theme: any) => ({ fontSize: 16, fontWeight: 500, color: 
  * with the controls, labels and catalog of the application's classification. A technology has no
  * review circuit: each value is saved on change.
  */
-export default function TechnologyComplianceTab({ technology, canManage, onPatch, onAttached, onError }: {
+export default function TechnologyComplianceTab({ technology, canManage, onPatch }: {
   technology: TechnologyDetail;
   canManage: boolean;
   onPatch: (patch: TechnologyPatch) => void;
-  /** The technology was attached to its catalog entry. */
-  onAttached: () => Promise<void>;
-  onError: (message: string) => void;
 }) {
   const { data: catalog } = useApplicationClassificationCatalog();
   return (
     <Stack spacing={3}>
-      <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={onAttached} onError={onError} />
       <Box>
         <Typography component="h2" sx={sectionTitleSx}>{classificationText('Criticality')}</Typography>
         <PropertyRow label={<HelpLabel text="Cyber criticality" help="Cyber help" />} sx={rowSx} valueSx={valueSx}>
@@ -77,7 +71,6 @@ export default function TechnologyComplianceTab({ technology, canManage, onPatch
           </PropertyRow>
         </Stack>
       </Box>
-      <TechnologyVulnerabilitiesSection technologyId={technology.id} canEdit={canManage} />
     </Stack>
   );
 }

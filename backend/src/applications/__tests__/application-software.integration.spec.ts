@@ -125,6 +125,39 @@ async function testVersions(harness: Harness) {
   });
 }
 
+/** What its vulnerabilities are searched on is set from the application, for every application that is this software; its known versions are offered. */
+async function testIdentifiersAndKnownVersions(harness: Harness) {
+  await harness.inSpace(async (runner, space) => {
+    const { tenantId } = space;
+    const svc = harness.get(ApplicationSoftwareService) as ApplicationSoftwareService;
+    const opts = optsOf(runner, space);
+    const [app, other] = [await application(runner, tenantId, 'Supervision'), await application(runner, tenantId, 'Untracked')];
+    const { software: followed } = await svc.set(app, { target: { kind: 'new', name: 'Kanapspec monitor' } }, opts);
+    await version(runner, tenantId, followed!.id, '23.4');
+    for (const [cve, exact] of [['CVE-2097-31001', '23.4.88'], ['CVE-2097-31002', '24.1.92']]) {
+      await runner.query(`INSERT INTO vulnerability_cves (cve_id) VALUES ($1) ON CONFLICT DO NOTHING`, [cve]);
+      await runner.query(
+        `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, version_exact, vulnerable) VALUES ($1, 'a:kanapspec:monitor', 'cpe:2.3:a:kanapspec:monitor:' || $2, $2, true)`, [cve, exact]);
+    }
+    assert.deepEqual((await svc.knownVersions(app, opts)).versions, [{ label: '23.4' }]);
+
+    const named = await svc.setIdentifiers(app, { cpe_products: ['a:kanapspec:monitor'] }, opts);
+    assert.deepEqual([named.software?.cpe_products, named.software?.cve_names], [['a:kanapspec:monitor'], []]);
+    // The version already there is said once, the one the vulnerabilities cite beside it, newest first.
+    assert.deepEqual((await svc.knownVersions(app, opts)).versions, [{ label: '24.1' }, { label: '23.4' }]);
+    // One list leaves the other as it is.
+    const both = await svc.setIdentifiers(app, { cve_names: [{ vendor: 'Kanapspec', product: 'Monitor', version: null }] }, opts);
+    assert.deepEqual([both.software?.cpe_products, both.software?.cve_names], [['a:kanapspec:monitor'], [{ vendor: 'Kanapspec', product: 'Monitor', version: null }]]);
+    const [{ n }] = await runner.query(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1 AND table_name = 'technologies' AND record_id = $2 AND action = 'update'`, [tenantId, followed!.id]);
+    assert.equal(n, 2);
+
+    await assert.rejects(svc.setIdentifiers(app, {}, opts), refused(/Give cpe_products or cve_names/));
+    await assert.rejects(svc.setIdentifiers(app, { cpe_products: ['monitor'] }, opts), (error: any) => error.getStatus?.() === 400);
+    await assert.rejects(svc.setIdentifiers(other, { cpe_products: [] }, opts), refused(/follows no software/));
+    await assert.rejects(svc.knownVersions(other, opts), refused(/follows no software/));
+  });
+}
+
 /** The version shown: list, sort, filter, record, export. What was typed is kept, and an import of the export changes nothing. */
 async function testShownVersion(harness: Harness) {
   await harness.inSpace(async (runner, space) => {
@@ -196,6 +229,7 @@ void runOn('application software', [
   ['the suggestion confirmed', testSuggestionConfirmed],
   ['one software at most', testOneAtMost],
   ['its versions', testVersions],
+  ['its identifiers and known versions', testIdentifiersAndKnownVersions],
   ['the version shown', testShownVersion],
   ['a copy and a new version', testCopyAndNewVersion],
 ]);

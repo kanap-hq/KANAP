@@ -41,7 +41,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function renderSection(canEdit: boolean, path = '/it/technologies/TEC-7/compliance', mode: 'light' | 'dark' = 'dark') {
+function renderSection(canEdit: boolean, path = '/it/technologies/TEC-7/vulnerabilities', mode: 'light' | 'dark' = 'dark') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider theme={createAppTheme(mode)}>
@@ -168,7 +168,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
     getMock.mockResolvedValue({
       data: summary({ technology_alerts: false, versions_included: 0, versions_excluded: 2, versions: [version({ alerts: false })] }),
     } as any);
-    renderSection(true, '/it/technologies/TEC-7/compliance?q=tom&sort=name');
+    renderSection(true, '/it/technologies/TEC-7/vulnerabilities?q=tom&sort=name');
     const change = await screen.findByRole('link', { name: 'Change' });
     expect(change.parentElement?.textContent).toContain('Excluded from alerts');
     expect(change.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?q=tom&sort=name#technology-versions');
@@ -296,14 +296,14 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('gives a member the way to add the missing identifier', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [] }) } as any);
-    renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
+    renderSection(true, '/it/technologies/TEC-7/vulnerabilities?sort=name');
     const link = await screen.findByRole('link', { name: 'Add one' });
-    expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-vulnerability-identifiers');
+    expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/vulnerabilities?sort=name#vulnerability-identifiers');
   });
 
   it('gives a member the way to add the missing version', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'no_version', to_review: 0, cves: 0, versions: [] }) } as any);
-    renderSection(true, '/it/technologies/TEC-7/compliance?sort=name');
+    renderSection(true, '/it/technologies/TEC-7/vulnerabilities?sort=name');
     const link = await screen.findByRole('link', { name: 'Add a version' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/overview?sort=name#technology-versions');
     fireEvent.click(screen.getByRole('button', { name: 'Suggest versions' }));
@@ -312,7 +312,7 @@ describe('TechnologyVulnerabilitiesSection', () => {
 
   it('says how many published CVE name a technology without a version', async () => {
     getMock.mockResolvedValue({ data: summary({ search: 'no_version', published_cves: 7, cves: 0, versions: [] }) } as any);
-    renderSection(true, '/it/technologies/TEC-7/compliance');
+    renderSection(true, '/it/technologies/TEC-7/vulnerabilities');
     expect(await screen.findByText('7 published vulnerabilities name this software. Record a version to know which ones concern you.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add a version' })).toBeTruthy();
     // Not a count of vulnerabilities to review.

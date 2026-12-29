@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
-import { KanapDialogProvider } from '../../../components/design';
 import { createAppTheme } from '../../../config/ThemeContext';
 import { formatShortDate } from '../../../lib/dateFormat';
-import TechnologyOverviewTab, { type TechnologyDetail } from './TechnologyOverviewTab';
+import SoftwareIdentifiers from './SoftwareIdentifiers';
+import type { TechnologyDetail } from './TechnologyOverviewTab';
 
 const features = vi.hoisted(() => ({ vulnerabilityFeed: false, cveNames: true }));
 vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
@@ -45,20 +46,12 @@ function renderTab(technology: TechnologyDetail = TECHNOLOGY, canManage = true, 
   const tree = (next: TechnologyDetail, manage: boolean) => (
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme(mode)}>
-        <KanapDialogProvider>
-          <TechnologyOverviewTab
-            technology={next}
-            canManage={manage}
-            onPatch={onPatch}
-            onVersionsChanged={vi.fn(async () => undefined)}
-            onError={vi.fn()}
-          />
-        </KanapDialogProvider>
+        <MemoryRouter><SoftwareIdentifiers software={next} canManage={manage} onChange={onPatch} /></MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>
   );
   const view = render(tree(technology, canManage));
-  // The names sit in the identifiers group, folded when the technology has an identifier.
+  // The names sit in the identifiers group, folded until it is asked for.
   const toggle = screen.getByRole('button', { name: /Vulnerability identifiers/ });
   if (toggle.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
   return {
@@ -268,12 +261,35 @@ describe('TechnologyCveNames', () => {
     expect(screen.queryByText('Seen on the vulnerabilities of your CPE identifiers')).not.toBeInTheDocument();
   });
 
-  it('explains where the name is written and what a version does', () => {
+  it('explains on hover where the name is written and what a version does, with no text in the way', () => {
     renderTab();
-    const link = within(section()).getByRole('link', { name: 'cve.org' });
-    expect(link).toHaveAttribute('href', 'https://www.cve.org');
-    expect(within(section()).getByText(/Type part of the product name: the list offers the exact names publishers write on their records, with their number of vulnerabilities\. A name must match the one on the record, in its Product status section on/)).toBeInTheDocument();
-    expect(within(section()).getByText(/A version limits the name to the versions of the software whose label starts with it, e\.g\., 2019\./)).toBeInTheDocument();
+    expect(within(section()).getByRole('link', { name: 'Open cve.org' })).toHaveAttribute('href', 'https://www.cve.org');
+    expect(within(section()).getByRole('img', { name: /^The exact name the publisher writes in its records on cve\.org/ })).toBeInTheDocument();
+    expect(within(section()).getByRole('img', { name: /^A version limits the name to the versions of the software/ })).toBeInTheDocument();
+    expect(within(section()).queryByText(/The exact name the publisher writes|A version limits the name/)).toBeNull();
+  });
+
+  it('searches under the rights of the page that shows the names', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <MemoryRouter initialEntries={['/it/applications/APP-1/vulnerabilities#vulnerability-identifiers']}>
+            <SoftwareIdentifiers
+              software={TECHNOLOGY}
+              canManage
+              onChange={vi.fn()}
+              cveNamePaths={{ directory: '/applications/app-1/software/cve-names', suggestions: '/applications/app-1/software/cve-names/suggestions' }}
+            />
+          </MemoryRouter>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    // The address asks for the group: it is open.
+    typeSearch('sap');
+    await waitFor(() => expect(callsTo('/applications/app-1/software/cve-names')).toHaveLength(1));
+    expect(callsTo('/applications/app-1/software/cve-names/suggestions')).toHaveLength(1);
+    expect(callsTo('/vulnerabilities/cve-names')).toHaveLength(0);
+    expect(callsTo('/technologies/tech-1/cve-names/suggestions')).toHaveLength(0);
   });
 
   it('offers no command to a reader', () => {
@@ -285,6 +301,6 @@ describe('TechnologyCveNames', () => {
     expect(within(body).queryByRole('combobox')).not.toBeInTheDocument();
     expect(within(body).queryByLabelText(/Remove/)).not.toBeInTheDocument();
     expect(screen.queryByText('Seen on the vulnerabilities of your CPE identifiers')).not.toBeInTheDocument();
-    expect(within(body).getByRole('link', { name: 'cve.org' })).toBeInTheDocument();
+    expect(within(body).getByRole('link', { name: 'Open cve.org' })).toBeInTheDocument();
   });
 });

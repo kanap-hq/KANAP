@@ -11,7 +11,8 @@ import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocalStorageState } from '../../../hooks/useLocalStorageState';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
-import { TECHNOLOGY_IDENTIFIERS_ANCHOR, TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
+import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
+import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDialog';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
@@ -96,20 +97,33 @@ const STATE_SENTENCES: Record<Exclude<VulnerabilitySearchState, 'searched'>, str
 /** A neutral table link: underline and teal on hover only. */
 const seeLinkSx = { color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } } as const;
 
+/** One read for the tab's badge and its section. */
+export const useTechnologyVulnerabilities = (technologyId: string, enabled: boolean) => useQuery({
+  queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
+  queryFn: async () => (await api.get<VulnerabilitySectionData>(`/technologies/${technologyId}/vulnerabilities/summary`)).data,
+  enabled: enabled && !!technologyId,
+  // While the feed collects a new product of the technology, read again every 10 seconds.
+  refetchInterval: (q) => {
+    const data = q.state.data;
+    if (!data) return false;
+    return data.collecting || (data.products ?? []).some((product) => product.status === 'pending') ? 10_000 : false;
+  },
+});
+
 type Props = {
   /** The technology's id (or `TEC-n`). */
   technologyId: string;
   /** `infrastructure:member`: may match the technology again. */
   canEdit: boolean;
-  /** The page that holds the versions and the identifiers: the technology's Overview tab without it, a utility's own page. */
+  /** The page that holds the versions: the technology's Overview tab without it, a utility's own page. */
   recordPath?: string;
 };
 
-/** On the page that already shows them, the versions or the identifiers come into view: its address alone moves nothing. */
+/** On the page that already shows them, the versions come into view: its address alone moves nothing. */
 const reveal = (anchor: string) => document.getElementById(anchor)?.scrollIntoView?.({ block: 'start' });
 
 /**
- * The vulnerabilities of a technology (its Compliance tab) or of a utility (its page): one line per version in use, with
+ * The vulnerabilities of a technology (its Vulnerabilities tab) or of a utility (its page): one line per version in use, with
  * its servers, the CVE still to review in one column per severity, and their total. Under their own
  * title come the versions nothing uses, with their published CVE by severity, read apart and after
  * (no alert, no counter). That title folds them, on every technology, and the browser keeps the choice. "See" opens the Vulnerabilities page on an installed version that has a
@@ -130,17 +144,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const [busy, setBusy] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [unusedFolded, setUnusedFolded] = useLocalStorageState('kanap.technologyVulnerabilities.unusedFolded', false);
-  const query = useQuery({
-    queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
-    queryFn: async () => (await api.get<VulnerabilitySectionData>(`/technologies/${technologyId}/vulnerabilities/summary`)).data,
-    enabled,
-    // While the feed collects a new product of the technology, read again every 10 seconds.
-    refetchInterval: (q) => {
-      const data = q.state.data;
-      if (!data) return false;
-      return data.collecting || (data.products ?? []).some((product) => product.status === 'pending') ? 10_000 : false;
-    },
-  });
+  const query = useTechnologyVulnerabilities(technologyId, enabled);
   const data = query.data;
   const versions = data?.versions ?? [];
   const search = data?.search;
@@ -344,7 +348,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
           {search === 'no_identifier' && canEdit && (
             <>
               {' '}
-              <Link component={RouterLink} to={`${overviewHref}#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`} underline="hover" onClick={() => reveal(TECHNOLOGY_IDENTIFIERS_ANCHOR)}>
+              <Link component={RouterLink} to={`${location.pathname}${location.search}#${SOFTWARE_IDENTIFIERS_ANCHOR}`} replace underline="hover">
                 {t('pages.vulnerabilities.section.addIdentifier')}
               </Link>
             </>

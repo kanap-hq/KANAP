@@ -9,12 +9,13 @@ import api from '../../../api';
 import { KanapDialogProvider } from '../../../components/design';
 import { NotifyProvider } from '../../../components/notify/NotifyProvider';
 import { createAppTheme } from '../../../config/ThemeContext';
-import ApplicationSoftwareSection from './ApplicationSoftwareSection';
+import ApplicationSoftwareSection, { ApplicationSoftwareIdentifiers } from './ApplicationSoftwareSection';
 import { useApplicationSoftware, useSoftwareCountsWith, type ApplicationSoftware, type ApplicationSoftwareVersion } from './applicationSoftware';
 
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { vulnerabilityFeed: true } } }) }));
 const mocked = vi.mocked(api);
+const onError = vi.fn();
 
 const TARGET = { kind: 'catalog', key: 'papercut' } as const;
 const suggested: ApplicationSoftware = { state: 'suggested', software: null, suggestion: { target: TARGET, name: 'PaperCut MF', editor: 'PaperCut' }, versions: [], servers: [] };
@@ -36,14 +37,19 @@ function Section({ canManage }: { canManage: boolean }) {
   const [vulnerabilities, setVulnerabilities] = React.useState<unknown>({ pending: true });
   found = setVulnerabilities;
   useSoftwareCountsWith('app-1', vulnerabilities);
-  return data ? <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} /> : null;
+  return data ? (
+    <>
+      <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} />
+      <ApplicationSoftwareIdentifiers applicationId="app-1" data={data} canManage={canManage} onError={onError} />
+    </>
+  ) : null;
 }
 let answer: ApplicationSoftware;
 async function show(data: ApplicationSoftware, canManage = true) {
   answer = data;
   mocked.get.mockImplementation(async (url: string) => (url.endsWith('/choices')
     ? { data: { items: [{ target: { kind: 'cve_name', vendor: 'papercut', product: 'ng' }, name: 'PaperCut NG', editor: 'PaperCut', applications: [] }] } }
-    : { data: answer }) as never);
+    : url.endsWith('/known-versions') ? { data: { versions: [{ label: '23.0' }, { label: '22.0' }] } } : { data: answer }) as never);
   for (const verb of ['put', 'post', 'patch', 'delete'] as const) mocked[verb].mockImplementation(async () => ({ data: answer }) as never);
   render(
     <ThemeProvider theme={createAppTheme('light')}>
@@ -102,15 +108,49 @@ describe('ApplicationSoftwareSection', () => {
     let dialog = await screen.findByRole('dialog');
     fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Server' }));
     fireEvent.click(screen.getByRole('option', { name: 'PRINT-2' }));
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Version' }), { target: { value: ' 22.1 ' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Version' }), { target: { value: ' 22.1 ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/applications/app-1/software/versions', { asset_id: 'srv-2', version: '22.1' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Change version 21.0, No server' }));
     dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Version' }), { target: { value: '21.2' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: 'Version' }), { target: { value: '21.2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/applications/app-1/software/versions/l-2', { version: '21.2' }));
+  });
+
+  it('offers the versions known of the software, and takes one with its exact number', async () => {
+    await show(tracked);
+    expect(mocked.get).not.toHaveBeenCalledWith('/applications/app-1/software/known-versions');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a version' }));
+    const dialog = await screen.findByRole('dialog');
+    const field = within(dialog).getByRole('combobox', { name: 'Version' });
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Open' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['23.0', '22.0']);
+    fireEvent.click(screen.getByRole('option', { name: '23.0' }));
+    expect(field).toHaveValue('23.0');
+    fireEvent.change(field, { target: { value: '23.0.7' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/applications/app-1/software/versions', { asset_id: 'srv-1', version: '23.0.7' }));
+  });
+
+  it('sets what the vulnerabilities of its software are searched on, under the rights of the application', async () => {
+    await show({ ...tracked, software: { ...tracked.software!, cpe_products: ['a:papercut:mf'], cve_names: [] } });
+    const group = screen.getByRole('button', { name: /Vulnerability identifiers/ });
+    expect(group).toHaveTextContent('1 CPE identifier');
+    fireEvent.click(group);
+    const field = screen.getByRole('textbox', { name: 'Add a CPE product identifier' });
+    fireEvent.change(field, { target: { value: 'a:papercut:papercut_mf' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.put).toHaveBeenCalledWith('/applications/app-1/software/identifiers', { cpe_products: ['a:papercut:mf', 'a:papercut:papercut_mf'] }));
+    mocked.put.mockRejectedValueOnce(new Error('down'));
+    fireEvent.click(screen.getByLabelText('Remove a:papercut:mf'));
+    await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+  });
+
+  it('has no identifiers without a tracked software', async () => {
+    await show(suggested);
+    expect(screen.queryByRole('button', { name: /Vulnerability identifiers/ })).toBeNull();
   });
 
   it('asks before another software replaces one that has versions', async () => {

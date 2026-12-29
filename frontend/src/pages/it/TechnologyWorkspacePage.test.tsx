@@ -22,6 +22,8 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
 const RANK: Record<string, number> = { reader: 1, member: 2, admin: 3 };
+const features = vi.hoisted(() => ({ vulnerabilityFeed: false, cveNames: false }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (_resource: string, level: string) => RANK[auth.level] >= RANK[level] }),
@@ -258,7 +260,7 @@ describe('TechnologyWorkspacePage', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/it/technologies/TEC-9/overview');
   });
 
-  it('shows the reference, the name, the ready tabs and the tabs of the next lots disabled', async () => {
+  it('shows the reference, the name and the tabs, without Vulnerabilities while the feed is off', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Microsoft SQL Server' })).toBeTruthy();
     expect(screen.getByTestId('reference').textContent).toBe('TEC-3');
@@ -277,6 +279,29 @@ describe('TechnologyWorkspacePage', () => {
     expect(screen.getByTestId('owners-workspace.technology.fields.itOwners').textContent).toBe('Ada Lovelace');
     expect(screen.queryByTestId('owners-workspace.technology.fields.businessOwners')).toBeNull();
     expect(screen.queryByText(/Grace Hopper/)).toBeNull();
+  });
+
+  it('gathers its vulnerabilities and what they are searched on in one tab, which counts those to review', async () => {
+    features.vulnerabilityFeed = true;
+    try {
+      get.mockImplementation(async (url: string) => {
+        if (url === '/technologies/TEC-3') return { data: DETAIL };
+        if (url === '/technologies/tech-1/vulnerabilities/summary') return { data: { technology: { id: 'tech-1', reference: 'TEC-3' }, search: 'no_identifier', to_review: 4, excluded: 0, cves: 4, versions: [] } };
+        if (url === '/technologies/tech-1/catalog-suggestion') return { data: { suggestion: null } };
+        return { data: { items: [], has_more: false } };
+      });
+      renderPage('/it/technologies/TEC-3/vulnerabilities');
+      const tab = await screen.findByRole('tab', { name: 'workspace.technology.tabs.vulnerabilities' });
+      await waitFor(() => expect(tab.getAttribute('data-badge')).toBe('4'));
+      const identifiers = screen.getByRole('button', { name: /workspace\.technology\.identifiers\.title/ });
+      expect(identifiers).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(await screen.findByRole('link', { name: 'pages.vulnerabilities.section.addIdentifier' }));
+      expect(identifiers).toHaveAttribute('aria-expanded', 'true');
+      // One read for the badge and the section.
+      expect(get.mock.calls.filter(([url]) => url === '/technologies/tech-1/vulnerabilities/summary')).toHaveLength(1);
+    } finally {
+      features.vulnerabilityFeed = false;
+    }
   });
 
   it('renders the technology history on the History tab', async () => {

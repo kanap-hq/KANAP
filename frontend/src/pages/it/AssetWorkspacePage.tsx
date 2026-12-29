@@ -51,7 +51,7 @@ import AssetRelationsTab from './workspace/AssetRelationsTab';
 import { assetRelationsBadge, assetRelationsKey, fetchAssetRelationsTab } from './workspace/assetRelationsData';
 import AssetTechnologiesSection from './components/AssetTechnologiesSection';
 import { invalidateTechnologyLinks } from './components/technologyLinkQueries';
-import ReachVulnerabilitiesSection, { reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
+import ReachVulnerabilitiesSection, { ReachVulnerabilitiesNone, reachVulnerabilitiesRefetchMs, type ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
 import VulnerabilitySevereBadge, { highestSevereOf } from './workspace/VulnerabilitySevereBadge';
 import PendingMetadata from './workspace/PendingMetadata';
 import { useFeatures } from '../../config/FeaturesContext';
@@ -210,11 +210,11 @@ type ClusterSummary = {
   status: string;
 };
 
-type TabKey = 'overview' | 'operations' | 'network' | 'hardware' | 'dependencies' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
+type TabKey = 'overview' | 'operations' | 'vulnerabilities' | 'network' | 'hardware' | 'dependencies' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
 
-const VALID_ASSET_TABS = new Set<TabKey>(['overview', 'operations', 'network', 'hardware', 'dependencies', 'relations', RECORD_HISTORY_TAB_KEY]);
+const VALID_ASSET_TABS = new Set<TabKey>(['overview', 'operations', 'vulnerabilities', 'network', 'hardware', 'dependencies', 'relations', RECORD_HISTORY_TAB_KEY]);
 /** Former tab keys, and the tab that holds their sections now. Old links land there. */
 const LEGACY_TAB_TARGETS: Record<string, TabKey> = {
   technical: 'operations',
@@ -229,7 +229,7 @@ const legacyTabTarget = (key: string | undefined): TabKey | null => (
 /** Tabs shown for physical assets only. */
 const PHYSICAL_ONLY_TABS: ReadonlySet<string> = new Set<TabKey>(['hardware']);
 /** Tabs that need a saved asset: a creation falls back to the overview. */
-const CREATE_DISABLED_TABS: ReadonlySet<string> = new Set<TabKey>(['operations', 'network', 'hardware', 'dependencies', 'relations', RECORD_HISTORY_TAB_KEY]);
+const CREATE_DISABLED_TABS: ReadonlySet<string> = new Set<TabKey>(['operations', 'vulnerabilities', 'network', 'hardware', 'dependencies', 'relations', RECORD_HISTORY_TAB_KEY]);
 /** A dimmed group of the metadata bar keeps the bar's flow. */
 const METADATA_PREVIEW_SX = { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'inherit' } as const;
 /** A name longer than this wraps the title over the tabs. The column itself is unbounded. */
@@ -427,10 +427,12 @@ function AssetWorkspaceRoute() {
   const routeId = String(params.id || '');
   const assetReferenceRoute = /^AST-\d+$/i.test(routeId);
   const rawTab = params.tab as string | undefined;
+  const vulnerabilityFeed = useFeatures().config.features.vulnerabilityFeed === true;
   const tab = React.useMemo<TabKey>(() => {
+    if (rawTab === 'vulnerabilities' && !vulnerabilityFeed) return 'overview';
     if (VALID_ASSET_TABS.has(rawTab as TabKey)) return rawTab as TabKey;
     return legacyTabTarget(rawTab) ?? 'overview';
-  }, [rawTab]);
+  }, [rawTab, vulnerabilityFeed]);
   const isCreate = routeId === 'new';
   const [canonicalAssetId, setCanonicalAssetId] = React.useState<string | null>(null);
   const id = isCreate ? routeId : (assetReferenceRoute ? canonicalAssetId || '' : routeId);
@@ -1429,13 +1431,11 @@ function AssetWorkspaceRoute() {
     enabled: !isCreate && !!id,
   });
   const relationCounts = assetRelationsQuery.data?.counts;
-  // One query for the Vulnerabilities section and the severe badge. Its key sits under the asset's
+  // One query for the Vulnerabilities tab, its count and the severe badge. Its key sits under the asset's
   // technologies: every change of a technology link (`invalidateTechnologyLinks`), on this asset or on
   // the host or cluster that carries technologies to it, reads it again. While the search is still
   // pending (a match, or the first collection of a linked product), it reads again every second,
   // and stops once the answer is no longer pending.
-  const { config: featuresConfig } = useFeatures();
-  const vulnerabilityFeed = featuresConfig.features.vulnerabilityFeed === true;
   const assetVulnerabilitiesKey = React.useMemo(() => ['asset-technologies', id, 'vulnerabilities'] as const, [id]);
   const assetVulnerabilitiesQuery = useQuery({
     queryKey: assetVulnerabilitiesKey,
@@ -1443,7 +1443,7 @@ function AssetWorkspaceRoute() {
     enabled: vulnerabilityFeed && !isCreate && !!id,
     refetchInterval: (query) => reachVulnerabilitiesRefetchMs(query.state.data),
   });
-  // A retired asset counts nothing (`totals: null`): no section and no badge.
+  // A retired asset counts nothing (`totals: null`): the tab says so, and no badge.
   const reachVulnerabilities = vulnerabilityFeed && !isCreate && assetVulnerabilitiesQuery.data?.totals
     ? assetVulnerabilitiesQuery.data
     : null;
@@ -1470,7 +1470,7 @@ function AssetWorkspaceRoute() {
   React.useEffect(() => {
     if (!rawTab) return;
     const createBlocked = isCreate && CREATE_DISABLED_TABS.has(tab);
-    if (VALID_ASSET_TABS.has(rawTab as TabKey) && !createBlocked) return;
+    if (rawTab === tab && !createBlocked) return;
     if (!isCreate && data && !routeMatchesLoadedAsset) return;
     const qs = listContextParams.toString();
     const target: TabKey = createBlocked ? 'overview' : tab;
@@ -1713,6 +1713,7 @@ function AssetWorkspaceRoute() {
   const workspaceTabs = [
     { key: 'overview', label: t('workspace.asset.tabs.overview') },
     { key: 'operations', label: t('workspace.asset.tabs.operations'), disabled: isCreate },
+    ...(vulnerabilityFeed ? [{ key: 'vulnerabilities', label: t('workspace.asset.tabs.vulnerabilities'), badge: badgeTotals?.open || undefined, disabled: isCreate }] : []),
     { key: 'network', label: t('workspace.asset.tabs.network'), disabled: isCreate },
     ...(showPhysicalTabs ? [
       { key: 'hardware', label: t('workspace.asset.tabs.hardware'), disabled: isCreate },
@@ -2630,17 +2631,21 @@ function AssetWorkspaceRoute() {
                   <AssetTechnologiesSection assetId={id} canManage={canManage} isServer={isPhysicalServer} heading={(title) => <SectionLabel>{title}</SectionLabel>} vulnerabilities={reachVulnerabilities ? { rows: reachVulnerabilities.rows, assetReference: data?.asset_reference || id } : null} />
                 </Box>
               )}
-              {reachVulnerabilities && id && (
-                <Box sx={{ width: '100%', maxWidth: 900, minWidth: 0 }}>
-                  <ReachVulnerabilitiesSection
-                    data={reachVulnerabilities}
-                    kind="asset"
-                    subjectReference={data?.asset_reference || id}
-                    heading={<SectionLabel>{t('pages.vulnerabilities.section.title')}</SectionLabel>}
-                  />
-                </Box>
-              )}
             </Stack>
+          )}
+          {validTab === 'vulnerabilities' && id && (
+            <Box sx={{ width: '100%', maxWidth: 900, minWidth: 0 }}>
+              {reachVulnerabilities ? (
+                <ReachVulnerabilitiesSection
+                  data={reachVulnerabilities}
+                  kind="asset"
+                  subjectReference={data?.asset_reference || id}
+                  heading={<SectionLabel>{t('pages.vulnerabilities.section.title')}</SectionLabel>}
+                />
+              ) : (assetVulnerabilitiesQuery.data || assetVulnerabilitiesQuery.isError) && (
+                <ReachVulnerabilitiesNone kind="asset" failed={!assetVulnerabilitiesQuery.data} />
+              )}
+            </Box>
           )}
           {validTab === 'network' && (
             <Stack spacing={3.5} sx={tabContentSx}>

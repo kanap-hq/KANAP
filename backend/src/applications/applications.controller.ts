@@ -1010,6 +1010,37 @@ export class ApplicationsController {
     return this.software.set(id, body, await this.softwareOpts(ctx));
   }
 
+  /** What the vulnerabilities of its software are searched on. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software/identifiers')
+  async setSoftwareIdentifiers(@Param('id') id: string, @Body() body: { cpe_products?: unknown; cve_names?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.setIdentifiers(id, body, await this.softwareOpts(ctx));
+  }
+
+  /** The names published on CVE.org, for the words typed: the directory of `GET /vulnerabilities/cve-names`, under the application's rights. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/cve-names')
+  async softwareCveNames(@Param('id') id: string, @Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    return this.software.cveNameDirectory(id, q, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/cve-names/suggestions')
+  async softwareCveNameSuggestions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.cveNameSuggestions(id, await this.softwareOpts(ctx));
+  }
+
+  /** The versions known of its software, to choose from instead of typing. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/known-versions')
+  async softwareKnownVersions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.knownVersions(id, await this.softwareOpts(ctx));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Put(':id/software/alerts')
