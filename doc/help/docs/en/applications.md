@@ -176,7 +176,7 @@ A cell with no value shows a dash.
 
 Click any row to open the workspace. The workspace has a **header** with quick metadata, a **properties panel** on the right (the application's identity card, always visible), and a **content area** in the centre that switches with each tab.
 
-The tabs are **Overview**, **Deployments**, **Interfaces**, **Operations**, **Compliance**, **Relations** and **History** (the changes made to the application, see [Record history](record-history.md)).
+The tabs are **Overview**, **Deployments**, **Interfaces**, **Operations**, **Vulnerabilities** (when vulnerabilities are followed), **Compliance**, **Relations** and **History** (the changes made to the application, see [Record history](record-history.md)).
 
 **Values no longer offered**: The category, the lifecycle, the access methods and the lifecycle of a deployment list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the applications that already have it, which keep it when they are saved. The other applications cannot take it, on this page, in bulk, in a CSV import or through Kad.
 
@@ -206,7 +206,7 @@ The panel is the application's identity card. It is shown on every tab and edite
 - **Included in**: the suites this application belongs to. Pick one in **Add a suite**: the list offers the applications that have **Can have child apps** checked. Each name opens the suite. To remove one, hover its name and click the cross at its end. A suite can belong to another suite, but a link that would make a loop is refused (a suite inside one of its own components, for example)
 
 **Version and lifecycle dates**:
-- **Version**. When the [tracked software](#tracked-software) has versions, they show here and are changed in the Operations tab. Under it, **Previous version** opens the application this one was created from with **New version**, and **Next version** opens the applications created from it. These links show only when such applications exist
+- **Version**. When the [tracked software](#tracked-software) has versions, they show here and are changed in that section. Under it, **Previous version** opens the application this one was created from with **New version**, and **Next version** opens the applications created from it. These links show only when such applications exist
 - **Go live**, **End of support**, **Retired date**. **End of support** and **Retired date** cannot be earlier than **Go live**. While **End of support** is empty, it shows the earliest one of the tracked software. A date you type replaces it
 
 **Business processes and owners**:
@@ -339,56 +339,13 @@ The interfaces without any instance on this application come last, under **No in
 
 ### Operations { #operations }
 
-The Operations tab holds, in this order, how users access the application (**Technical**), the software it is (**Tracked software**), its vulnerabilities, and the technologies it depends on.
+The Operations tab holds how users access the application (**Technical**), then the technologies it depends on (**Technologies**). When vulnerabilities are not followed, the [tracked software](#tracked-software) sits between the two.
 
 **Technical**:
 - **Access methods** (multi-select): how users access this application. Options are configurable in [IT Landscape Settings](it-ops-settings.md). Defaults include Web, Locally installed application, Mobile application, Proprietary HMI (industrial interface), Terminal / CLI, VDI / Remote Desktop, Kiosk.
 - **External facing**: whether the application is accessible from the internet
 - **Data integration / ETL**: whether the application participates in data integration pipelines (also flips this app into "middleware" mode for the Interfaces and Connections views). Check it before using the application as middleware. To uncheck it, first remove the application from the routes that use it as middleware
 - **Can have child apps**: turn this application into a Suite that groups other applications. You cannot uncheck it while applications are included in the suite: remove them from the suite first
-
-#### Tracked software { #tracked-software }
-
-An application can be a published product, such as WordPress or Grafana. When you track this software, its versions, ends of support and vulnerabilities show on the application. You need `applications:member` to change this section.
-
-**Choosing the software**: when the name of the application looks like a known product, Kadratis asks, for example "Is it WordPress, by WordPress Foundation?"
-
-- **Yes, track it** confirms.
-- **Other software**, or **Choose a software** when there is no proposal, opens a search in the software your other applications track, the Kadratis catalog and the names of CVE.org. You can also track the name you type.
-- **Developed in house** says that the application is your own: no vulnerability is published under its name. **No longer in house** takes it back.
-
-When you confirm, the version typed on the application is recorded on each of its servers in service that does not have the software yet, or on the application itself when it has no server.
-
-**What the section shows**: the name and the publisher of the software, the other applications that track it (**Also tracked by**), and one line per version, with its server, the day it was read (**By hand** for a version you typed), its end of support and its vulnerabilities. An [inventory import](inventory-import.md) keeps the versions up to date.
-
-- **Add a version** records a version on a server, or without a server. The cross at the end of a line removes it. When the application leaves a server, its software leaves it too, unless another application deployed there tracks the same software. A server out of service keeps its software.
-- **Change** replaces the software, and **Stop tracking** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version. After **Stop tracking**, the [inventory import](inventory-import.md) keeps the deployments up to date and tracks software again only once someone chooses it. After **Change**, the next import records the versions on the new software.
-- **Include in vulnerability alerts** is on by default. Turn it off to leave this software out of the counts and the emails. See [Alerts](vulnerabilities.md#alerts). This setting applies to every application that tracks the software. When some of them are not visible to you, their number shows under the switch.
-
-The versions then show in the list, in the header, in the properties panel and in the export. When you import a file you exported, these versions stay as they are.
-
-#### Vulnerabilities { #application-vulnerabilities }
-
-**Vulnerabilities** (when vulnerabilities are followed) lists the vulnerabilities still to review on the application, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the application. One line per software and version:
-
-| Column | What it shows |
-|---|---|
-| **Software**, **Version** | The software and its version. **Version not recorded (potentially concerned)** when no version is named |
-| **Servers** | The deployment servers that have this technology and version recorded on themselves. **Declared** when the application declares it and no server has it. **Record on a server** then offers its deployment servers, as in **Technologies** |
-| **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
-| **Total** | The distinct vulnerabilities still to review on this line |
-
-When the application has tracked software, or is developed in house, the lines come in two groups: **Of the application** and **Of its technologies**. Choose **All** or **The application only** beside the title.
-
-**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the application and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system whose exact version is not recorded, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this application or on one of its deployment servers, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. A disabled application has no section.
-
-**Linux packages to update** follows when the application runs on Linux servers whose packages are examined, or has containers: one line per package, with the servers and containers that have it, the version installed and the version to move to. See [Linux packages](vulnerabilities.md#linux-packages).
-
-**Containers** lists the container images of the application. **Add a CycloneDX file** (`applications:member`) adds an image from the list of its components. For an image already there, you choose to replace it or to keep both. Each line gives the image and its tag, its Linux distribution, how many packages were examined, what was not, and the day of the file. The bin at the end of a line deletes the container and what was found in it. See [Containers](vulnerabilities.md#containers).
-
-The section counts direct links only. A technology the **Technologies** section shows through the host of a virtual machine does not count here: it counts on the host. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts). The utilities installed on its servers count on the server.
-
-A user who can read applications without reading the infrastructure still sees this section, the badge in the header and the list column, for the applications they can read.
 
 #### Technologies { #application-technologies }
 
@@ -404,6 +361,65 @@ A technology can be both. A dash in the version column means the version is not 
 **Changing a declared technology**: click its version to choose another one, or to type its **Exact version** above the list. When no server of the application carries a declared technology, the server icon at the end of its row (**Record on a server**) offers the same list of servers. A hosted technology is changed on the server: click the server in **Via** to open its page.
 
 To add, change or remove a declared technology, and to record it on servers, you need `applications:member` and `infrastructure:member`. A hosted technology has no cross: remove it from the server instead.
+
+### Vulnerabilities { #application-vulnerabilities }
+
+This tab shows when vulnerabilities are followed. Its badge gives the number of distinct vulnerabilities to review, in the alerts. The tab holds the software the application is (**Tracked software**), its vulnerabilities, then the vulnerability identifiers of the software.
+
+#### Tracked software { #tracked-software }
+
+An application can be a published product, such as WordPress or Grafana. When you track this software, its versions, ends of support and vulnerabilities show on the application. You need `applications:member` to change this section.
+
+**Choosing the software**: when the name of the application looks like a known product, Kadratis asks, for example "Is it WordPress, by WordPress Foundation?"
+
+- **Yes, track it** confirms.
+- **Other software**, or **Choose a software** when there is no proposal, opens a search in the software your other applications track, the Kadratis catalog and the names of CVE.org. You can also track the name you type.
+- **Developed in house** says that the application is your own: no vulnerability is published under its name. **No longer in house** takes it back.
+
+When you confirm, the version typed on the application is recorded on each of its servers in service that does not have the software yet, or on the application itself when it has no server.
+
+**What the section shows**: the name and the publisher of the software, the other applications that track it (**Also tracked by**), and one line per version, with its server, the day it was read (**By hand** for a version you typed), its end of support and its vulnerabilities. An [inventory import](inventory-import.md) keeps the versions up to date.
+
+- **Add a version** records a version on a server, or without a server. The list offers the known versions, newest first. You can also type another number. The cross at the end of a line removes it. When the application leaves a server, its software leaves it too, unless another application deployed there tracks the same software. A server out of service keeps its software.
+- **Change** replaces the software, and **Stop tracking** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version. After **Stop tracking**, the [inventory import](inventory-import.md) keeps the deployments up to date and tracks software again only once someone chooses it. After **Change**, the next import records the versions on the new software.
+- **Include in vulnerability alerts** is on by default. Turn it off to leave this software out of the counts and the emails. See [Alerts](vulnerabilities.md#alerts). This setting applies to every application that tracks the software. When some of them are not visible to you, their number shows under the switch.
+
+The versions then show in the list, in the header, in the properties panel and in the export. When you import a file you exported, these versions stay as they are.
+
+#### Merging the same product { #merge }
+
+When a technology or a utility is the same product as the tracked software, a line says so, for example "UTI-12 Grafana is the same product, on 3 servers." **Merge** brings it into the application. You need `infrastructure:member` and `applications:member`.
+
+Before you confirm, the window shows what the application receives, what it keeps and what is lost. The application keeps its own fields, and the versions, servers and vulnerabilities are put together. **A merge cannot be undone.** See [Merging the same product](utilities.md#merge) for the details.
+
+#### Vulnerabilities to review { #vulnerabilities-to-review }
+
+The **Vulnerabilities** section lists the vulnerabilities still to review on the application, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the application. One line per software and version:
+
+| Column | What it shows |
+|---|---|
+| **Software**, **Version** | The software and its version. **Version not recorded (potentially concerned)** when no version is named |
+| **Servers** | The deployment servers that have this technology and version recorded on themselves. **Declared** when the application declares it and no server has it. **Record on a server** then offers its deployment servers, as in **Technologies** |
+| **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
+| **Total** | The distinct vulnerabilities still to review on this line |
+
+When the application has tracked software, or is developed in house, the lines come in two groups: **Of the application** and **Of its technologies**. Choose **All** or **The application only** beside the title.
+
+**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the application and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system whose exact version is not recorded, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this application or on one of its deployment servers, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. For an application out of service, the tab says that its vulnerabilities are not counted.
+
+A question mark beside a version means that the exact number is missing and that some vulnerabilities may already be fixed. Click the version to go where you enter it. See [Exact number unknown](vulnerabilities.md#exact-number-unknown).
+
+**Linux packages to update** follows when the application runs on Linux servers whose packages are examined, or has containers: one line per package, with the servers and containers that have it, the version installed and the version to move to. See [Linux packages](vulnerabilities.md#linux-packages).
+
+**Containers** lists the container images of the application. **Add a CycloneDX file** (`applications:member`) adds an image from the list of its components. For an image already there, you choose to replace it or to keep both. Each line gives the image and its tag, its Linux distribution, how many packages were examined, what was not, and the day of the file. The bin at the end of a line deletes the container and what was found in it. See [Containers](vulnerabilities.md#containers).
+
+The section counts direct links only. A technology the **Technologies** section shows through the host of a virtual machine does not count here: it counts on the host. See [What Kadratis counts](vulnerabilities.md#what-kanap-counts). The utilities installed on its servers count on the server.
+
+A user who can read applications without reading the infrastructure still sees this tab, the badge in the header and the list column, for the applications they can read.
+
+#### Vulnerability identifiers { #application-identifiers }
+
+When the application tracks a software, the **Vulnerability identifiers** group holds the CPE identifiers and the CVE.org names of that software. It is folded, and its title says what it holds. Without an identifier, no vulnerability can be looked up: **Add one** opens the group. You need `applications:member` to change it. The software is shared: a change applies to every application that tracks it. See [Vulnerability identifiers](technologies.md#vulnerability-identifiers).
 
 ---
 
@@ -907,7 +923,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) reads the version, go-live date, end of support date and retirement date of each application. It filters, sorts and groups the applications by these dates. Its list keeps the retired applications, while the [End of support](end-of-support.md) report keeps only those in service.
 
-Kad reads the [tracked software](#tracked-software) of an application, with its versions and its vulnerabilities. In a preview that you approve, it chooses this software, stops tracking it, says that the application is developed in house, or changes its versions and its alerts. Replacing the software or stopping the tracking cannot be undone, because its versions are removed.
+Kad reads the [tracked software](#tracked-software) of an application, with its versions and its vulnerabilities. In a preview that you approve, it chooses this software, stops tracking it, says that the application is developed in house, or changes its versions and its alerts. Replacing the software or stopping the tracking cannot be undone, because its versions are removed. With your approval, it also merges a technology or a utility that is the same product. This cannot be undone either.
 
 Kad also declares a technology on an application, or removes it, with its version, its exact version and, if you ask, on the application's deployment servers. This needs the right to read applications and the Member level on infrastructure. A Business Contributor does it only on the applications they take part in. Kad does not link an operating system: set it on the server's page. Every change comes as a preview that you approve. When you ask Kad to undo it, it puts back exactly what it changed. A version created along the way stays on the technology.
 

@@ -167,7 +167,7 @@ Haga clic en cualquier fila para abrir el espacio de trabajo. El espacio de trab
 
 Una dirección que no designa ningún activo abre una página **Activo no encontrado**, con un enlace para volver a la lista.
 
-Las pestañas son **Vista general**, **Operaciones**, **Red**, **Hardware** (solo para tipos de activos físicos), **Dependencias**, **Relaciones** e **Historial** (los cambios hechos en el activo, vea [Historial de los registros](record-history.md)). Un activo nuevo solo muestra su título, su tipo y su ubicación. Todas las pestañas se abren en cuanto se crea el activo.
+Las pestañas son **Vista general**, **Operaciones**, **Vulnerabilidades** (cuando se siguen las vulnerabilidades), **Red**, **Hardware** (solo para tipos de activos físicos), **Dependencias**, **Relaciones** e **Historial** (los cambios hechos en el activo, vea [Historial de los registros](record-history.md)). Un activo nuevo solo muestra su título, su tipo y su ubicación. Todas las pestañas se abren en cuanto se crea el activo.
 
 **Valores que ya no se proponen**: el tipo, el ciclo de vida, el dominio, la zona de administración, el tipo y la subred de una dirección IP, y el rol de un servidor en un despliegue ofrecen los valores que siguen disponibles en [Configuración del Panorama IT](it-ops-settings.md). Un valor con **Dejar de proponer** marcado permanece en los activos que ya lo tienen, que lo conservan al guardarse. Los demás activos no pueden tomarlo, ni en esta página, ni en una importación CSV, ni a través de Kad.
 
@@ -229,7 +229,7 @@ La pestaña Vista general es la página de inicio del activo.
 
 ### Operaciones { #operations }
 
-La pestaña Operaciones muestra el clúster del activo y lo que se ejecuta en él: las aplicaciones que aloja, las tecnologías y utilidades que lleva, y sus vulnerabilidades. Se abre una vez creado el activo.
+La pestaña Operaciones muestra el clúster del activo y lo que se ejecuta en él: las aplicaciones que aloja, y las tecnologías y utilidades que lleva. Se abre una vez creado el activo.
 
 **Clúster**, en la parte superior de la pestaña:
 
@@ -286,9 +286,9 @@ Para que VMware ESXi o FortiOS sea el sistema operativo de un host, ponga esa te
 
 El sistema operativo aparece en la columna **OS** de la lista, en la tabla de miembros de un clúster y en el [Mapa de conexiones](connection-map.md). Sus versiones y fechas de fin de soporte vienen de la tecnología: consulte [Tecnologías](technologies.md).
 
-#### Vulnerabilidades
+### Vulnerabilidades { #asset-vulnerabilities }
 
-Cuando se siguen las vulnerabilidades, la última sección de la pestaña lista las vulnerabilidades aún por revisar en el software registrado en este activo, en las alertas. El número junto al título es el de vulnerabilidades distintas por revisar: haga clic en él para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo. Una línea por software y versión:
+Esta pestaña aparece cuando se siguen las vulnerabilidades. Lista las vulnerabilidades aún por revisar en el software registrado en este activo, en las alertas. Su insignia y el número junto al título indican cuántas vulnerabilidades distintas quedan por revisar: haga clic en el número para abrir la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo. Una línea por software y versión:
 
 | Columna | Qué muestra |
 |---|---|
@@ -296,7 +296,9 @@ Cuando se siguen las vulnerabilidades, la última sección de la pestaña lista 
 | **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
 | **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
 
-**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como las de un sistema operativo cuya versión exacta no está registrada, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en este activo, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. Un activo retirado no tiene sección.
+**Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada por el activo y la tecnología. Cuando no queda nada por revisar, la sección lo dice en una línea. Las vulnerabilidades excluidas de las alertas, como las de un sistema operativo cuya versión exacta no está registrada, no se cuentan: una línea bajo la tabla indica su número, por ejemplo «12 vulnerabilidades excluidas de las alertas», y abre la página Vulnerabilidades con ellas. Mientras la primera lectura de un producto en la NVD, o el cotejo de una tecnología recién registrada en este activo, sigue en curso, la sección muestra «Búsqueda de vulnerabilidades en curso…» y se completa sola. Cuando la búsqueda no se puede completar, la sección lo dice. En un activo fuera de servicio, la pestaña indica que sus vulnerabilidades no se cuentan.
+
+Un signo de interrogación junto a una versión indica que falta el número exacto y que algunas vulnerabilidades quizá ya están corregidas. Haga clic en la versión para ir adonde se introduce. Consulte [Número exacto desconocido](vulnerabilities.md#exact-number-unknown).
 
 En un servidor Linux cuyo inventario incluye sus paquetes, aparece a continuación **Paquetes Linux por actualizar**: una línea por paquete, con la versión instalada, la versión que se debe instalar y las vulnerabilidades que corrige esa actualización. Las explotadas van primero. Haga clic en un paquete para abrirlo en [Qué actualizar primero](vulnerabilities.md#to-update). Bajo la tabla, una línea indica cuántos paquetes se examinaron, cuántos no se reconocieron y cuántas vulnerabilidades conocidas no tienen corrección publicada o la distribución aún no ha evaluado. Para Red Hat, AlmaLinux, SUSE, Alpine y Debian 11, que solo publican las vulnerabilidades que han corregido, la línea lo dice en lugar de ese número. Cuando los paquetes no se examinan, la línea da el motivo, por ejemplo una distribución que Kadratis no lee. Consulte [Paquetes Linux](vulnerabilities.md#linux-packages).
 

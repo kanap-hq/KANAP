@@ -93,7 +93,7 @@ Les logiciels d'un serveur qui attend une réponse attendent avec lui.
 
 ### Logiciels
 
-Kadratis donne à chaque logiciel l'un des [trois types](utilities.md#three-types) : application, technologie ou utilitaire. Un produit du catalogue est une technologie. Les agents, les navigateurs, les outils bureautiques et d'administration sont des utilitaires. Un logiciel qui porte le nom de l'une de vos applications rejoint cette application.
+Kadratis donne à chaque logiciel l'un des [trois types](utilities.md#three-types) : application, technologie ou utilitaire. Un produit du catalogue est une technologie. Les agents, les navigateurs, les outils bureautiques et d'administration sont des utilitaires. Un logiciel qui porte le nom de l'une de vos applications rejoint cette application. L'import ne crée ni technologie ni utilitaire du nom de l'une de vos applications, sauf si vous le choisissez.
 
 Kadratis ne vous interroge que sur les logiciels qu'il ne sait pas placer :
 
@@ -112,8 +112,10 @@ Quand l'inventaire et une fiche ne disent pas la même chose, c'est une question
 | Un logiciel que l'inventaire ne lit plus sur un serveur, ou qu'il ne suit plus | **Retirer** l'enlève du serveur dans Kadratis. Il revient si un import le lit de nouveau. **Garder** le laisse. |
 | Un logiciel ou un système d'exploitation que quelqu'un a retiré de la fiche, et que l'inventaire lit encore | **Remettre** ou **Laisser retiré**. |
 | Un serveur que l'inventaire ne lit plus | **Retirer la fiche** la fait passer au cycle de vie Retiré et ne supprime rien. **Garder** laisse la fiche telle quelle. |
-| Une de vos applications n'a pas de déploiement pour le serveur | **Créer le déploiement** ou **Ignorer**. |
+| L'application du logiciel n'a pas de déploiement dans l'environnement du serveur, ou en a plusieurs | Choisissez le **Déploiement**, puis **Valider**. Ou **Ignorer**. |
 | Plusieurs réponses sont possibles, ou la valeur relève d'une autre source comme Netbox | **Ouvrir la fiche** pour régler la question sur place, ou **Garder**. |
+
+**Dans quel déploiement se trouve ce serveur ?** Le menu liste les déploiements en service de l'application, puis un nouveau déploiement pour chaque environnement qui n'en a pas. Kadratis sélectionne le seul déploiement de l'application, ou un nouveau dans l'environnement du serveur. Changez-le si besoin. Quand l'application a exactement un déploiement dans cet environnement, Kadratis ne demande rien. Si le déploiement choisi n'est plus en service au moment de la mise à jour, la question revient.
 
 Quand vous prenez l'inventaire, la fiche change à la prochaine mise à jour. D'ici là, la ligne est sous **Fiches mises à jour**. Une fois que vous avez pris une version, les prochains imports la tiennent à jour.
 
@@ -144,8 +146,10 @@ Le modèle d'IA reçoit l'éditeur, le nom, les versions et les systèmes d'un l
 
 - **Nouveaux serveurs** : chacun a un type, un environnement et un site, proposés d'après l'inventaire, vos derniers choix et vos autres serveurs. Changez-les sur la ligne, ou pour tous les nouveaux serveurs sur la ligne **Pour tous**. **Modifier** relie le serveur à une fiche que vous avez déjà. **Ignorer** le laisse de côté, avec ses logiciels.
 - **Serveurs déjà dans Kadratis** : la fiche reconnue pour chaque serveur, et pourquoi.
-- **Fiches mises à jour** : un nouveau système d'exploitation ou un nouveau numéro exact sur un serveur que vous avez déjà, et les différences où vous avez pris l'inventaire.
-- **Applications**, **Technologies** et **Utilitaires** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Voir [Le type de chaque logiciel](#utilities).
+- **Fiches mises à jour** : un nouveau système d'exploitation ou un nouveau numéro exact sur un serveur que vous avez déjà, les différences où vous avez pris l'inventaire, et les technologies et utilitaires à compléter.
+- **Applications**, **Technologies** et **Utilitaires** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Voir [Le type de chaque logiciel](#utilities). Une nouvelle application montre aussi les environnements de ses déploiements.
+
+Une technologie ou un utilitaire saisi à la main sans identifiant est complété à la prochaine mise à jour, quand Kadratis est certain du produit : le même nom, et aucun autre éditeur. La ligne indique, par exemple, « À compléter : éditeur Grafana Labs, identifiants de Grafana ». Son nom reste, et les identifiants que vous avez retirés ne reviennent pas. La mise à jour automatique de GLPI ne complète pas ces fiches.
 
 **Modifier** corrige ce que Kadratis ou Kad a trouvé. **Annuler** annule votre propre réponse.
 

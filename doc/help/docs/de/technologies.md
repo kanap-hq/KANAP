@@ -32,11 +32,11 @@ Eine Technologie umfasst ein Produkt als Ganzes. „SQL Server" steht für alle 
 
 Navigieren Sie zu **IT-Landschaft > Technologien** und klicken Sie auf **Neue Technologie**.
 
-Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach Name oder Hersteller und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Für eine unter einem anderen Namen erfasste Technologie siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
+Das Fenster öffnet sich auf dem **Katalog**: einer Liste gängiger Produkte mit einer kurzen Beschreibung, Hersteller, Familie und Hosting-Typ. Suchen Sie nach Name oder Hersteller und klicken Sie auf einen Eintrag. Kadratis legt die Technologie sofort mit Hersteller, Familie, Hosting-Typ, CPE-Produktkennungen, CVE.org-Namen, ihren Versionen samt Supportende-Daten und der kurzen Beschreibung in Ihrer Sprache an und öffnet sie. Ein Eintrag bleibt angeboten, wenn eine Technologie desselben Namens von Hand erfasst wurde. Das Hinzufügen ergänzt diese Technologie, und der Eintrag weist darauf hin (Ergänzt TEC-10). Für eine unter einem anderen Namen erfasste Technologie siehe [Eine Technologie mit ihrem Produkt verknüpfen](#known-product). Eine Suche, die einen bereits übernommenen Katalogeintrag trifft, listet ihn unter **Bereits in Ihren Technologien** mit der Referenz Ihrer Technologie auf, und ein Klick öffnet diese Technologie; solange die Suche leer ist, bleibt dieser Abschnitt ausgeblendet.
 
 Eine aus dem Katalog übernommene Technologie bleibt aktuell: Wenn der Hersteller eine neue Version veröffentlicht oder ein Datum ändert, fügt Kadratis die Version hinzu und verschiebt das Datum (siehe [Versionen aus dem Katalog](#versionen-aus-dem-katalog)).
 
-Wenn Kadratis die CVE.org-Liste erhält, zeigt die Suche auch **Weitere auf CVE.org veröffentlichte Produkte**: die Produkte, die im Katalog fehlen, jeweils mit Hersteller und Anzahl der Schwachstellen. Klicken Sie auf eines, um die Technologie mit ihrem Namen, ihrem Hersteller und ihrem CVE.org-Namen anzulegen. Ihre Schwachstellen werden sofort verfolgt, und sie hat keine Version und kein Supportdatum, bis Sie welche hinzufügen. Ein Produkt, das eine Ihrer Technologien bereits abdeckt, zeigt deren Referenz, und ein Klick öffnet sie. Siehe [Schwachstellenkennungen](#schwachstellenkennungen).
+Wenn Kadratis die CVE.org-Liste erhält, zeigt die Suche auch **Weitere auf CVE.org veröffentlichte Produkte**: die Produkte, die im Katalog fehlen, jeweils mit Hersteller und Anzahl der Schwachstellen. Klicken Sie auf eines, um die Technologie mit ihrem Namen, ihrem Hersteller und ihrem CVE.org-Namen anzulegen. Ihre Schwachstellen werden sofort verfolgt, und sie hat keine Version und kein Supportdatum, bis Sie welche hinzufügen. Ein Produkt, das eine Ihrer Technologien bereits abdeckt, zeigt deren Referenz, und ein Klick öffnet sie. Siehe [Schwachstellenkennungen](#vulnerability-identifiers).
 
 Für jedes andere Produkt klicken Sie auf **Eine Technologie erfassen, die nicht im Katalog steht**. Füllen Sie aus:
 
@@ -111,7 +111,7 @@ Wenn Schwachstellen verfolgt werden, öffnet die Spalte **Hersteller** auch die 
 
 ## Der Technologie-Arbeitsbereich
 
-Der Arbeitsbereich hat eine Kopfzeile, rechts einen Eigenschaftenbereich und sieben Reiter: **Übersicht**, **Server**, **Anwendungen**, **Betrieb**, **Compliance**, **Beziehungen** und **Verlauf** (die Änderungen an der Technologie, siehe [Verlauf der Datensätze](record-history.md)). Die Reiter **Server**, **Anwendungen** und **Beziehungen** zeigen ihre Anzahl als Badge.
+Der Arbeitsbereich hat eine Kopfzeile, rechts einen Eigenschaftenbereich und acht Reiter: **Übersicht**, **Server**, **Anwendungen**, **Betrieb**, **Schwachstellen** (wenn Schwachstellen verfolgt werden), **Compliance**, **Beziehungen** und **Verlauf** (die Änderungen an der Technologie, siehe [Verlauf der Datensätze](record-history.md)). Die Reiter **Server**, **Anwendungen** und **Beziehungen** zeigen ihre Anzahl als Badge. Das Badge von **Schwachstellen** nennt die Anzahl der zu prüfenden Schwachstellen in den Warnungen.
 
 ### Kopfzeile
 
@@ -166,7 +166,7 @@ Bei einer Technologie, deren Versionen nicht aus dem Katalog stammen, erspart Ih
 
 #### Warnungen zu Schwachstellen
 
-Wenn Schwachstellen verfolgt werden, legt die Versionstabelle fest, welche Versionen in den Warnungen zu Schwachstellen zählen. Eine Version in den Warnungen erscheint standardmäßig auf der Seite [Schwachstellen](vulnerabilities.md), in den E-Mails und in den Zählern. Eine Version außerhalb der Warnungen wird weiter mit den Schwachstellen abgeglichen: Der Abschnitt [Schwachstellen](#schwachstellen) der Technologie zeigt sie weiterhin, und die Seite zeigt ihre Zeilen über ihren Filter **Warnungen**.
+Wenn Schwachstellen verfolgt werden, legt die Versionstabelle fest, welche Versionen in den Warnungen zu Schwachstellen zählen. Eine Version in den Warnungen erscheint standardmäßig auf der Seite [Schwachstellen](vulnerabilities.md), in den E-Mails und in den Zählern. Eine Version außerhalb der Warnungen wird weiter mit den Schwachstellen abgeglichen: Der Abschnitt [Schwachstellen](#vulnerabilities) der Technologie zeigt sie weiterhin, und die Seite zeigt ihre Zeilen über ihren Filter **Warnungen**.
 
 - **In Schwachstellenwarnungen aufnehmen**: der Schalter in der Titelzeile **Versionen**, neben **Version hinzufügen**. Er ist die Einstellung der Technologie. Fahren Sie mit der Maus darüber für einen Hinweis: Sie gilt für die Versionen ohne eigene Einstellung, für später hinzugefügte Versionen und für die Server und Anwendungen, die keine Version angeben. Eine Änderung ersetzt die eigenen Einstellungen der Versionen; haben einige eine, fragt Kadratis zuerst nach und nennt ihre Anzahl. Der Schalter erscheint auch, wenn die Technologie keine Version hat.
 - Spalte **Warnungen**: ein Schalter pro Version, für eine Ausnahme bei einer Version. Das Informationssymbol in ihrer Kopfzeile erklärt beim Überfahren, was sie bewirkt. Ein kleiner Punkt neben dem Schalter markiert eine Version mit eigener Einstellung. Stellen Sie den Schalter auf den Wert der Technologie zurück, dann folgt die Version wieder der Technologie.
@@ -194,31 +194,21 @@ Eine Linux-Distribution aus dem Katalog zeigt eine Zeile unter der Tabelle: „D
 
 Die Prüfung fügt die neuen Versionen, CPE-Produktkennungen und CVE.org-Namen des Produkts hinzu und aktualisiert die Supportende-Daten, Kennungen und Namen, die der Katalog geändert hat. Sie überschreibt nie einen Wert, den Sie geändert haben, und stellt nie eine Version, Kennung oder einen Namen wieder her, die Sie gelöscht haben. Eine Version, die Sie erfasst haben, bevor der Katalog sie kannte, wird ihm bei gleicher Bezeichnung zugeordnet, und ihre leeren Daten werden ergänzt.
 
-Zwei Zeilen im Tab **Übersicht** verbinden mit dem Katalog, was Sie von Hand erfasst haben. Sie erscheinen mit der Stufe Mitglied für die Infrastruktur:
+Was Sie von Hand erfasst haben, kann sich dem Katalog anschließen, mit der Stufe Mitglied für die Infrastruktur:
 
-- **Eine Technologie, die einem Katalogeintrag ähnelt**: oben auf den Reitern **Übersicht** und **Compliance**, zum Beispiel „Diese Technologie ähnelt VMware vSphere (Broadcom) im Katalog.“ **Zuordnen** fügt die fehlenden Kennungen und Versionen mit ihren Daten hinzu sowie Hersteller und Beschreibung, wenn diese leer sind. Die Technologie behält ihren Namen, ihre Familie, ihren Hosting-Typ und ihre Verknüpfungen. Kommen mehrere Einträge infrage, erscheint nichts.
+- **Eine Technologie ohne Produkt**: Kadratis hilft Ihnen, sie zu verknüpfen. Siehe [Eine Technologie mit ihrem Produkt verknüpfen](#known-product).
 - **Verknüpfungen auf einer erfassten Version, die der Katalog unter einer ähnlichen Bezeichnung führt**: unter den Versionen, zum Beispiel „Auf 22.04: 3 Server. Der Katalog enthält 22.04 LTS.“ **Auf 22.04 LTS verschieben** verschiebt sie samt Notizen. Die Entscheidungen und Notizen zu ihren Schwachstellen werden mitgenommen. Ein Server oder eine Anwendung, die schon mit der Katalogversion verknüpft sind, behalten diese Verknüpfung, und die auf der erfassten Version wird entfernt. Die behaltene Verknüpfung enthält dann beide Notizen nacheinander (denselben Text nur einmal) und übernimmt die Kennzeichnung als Betriebssystem. Eine Verknüpfung behält ihre genaue Version, wenn sie eine Nummer der Katalogversion ist. Die behaltene Verknüpfung übernimmt die genaue Version der anderen, wenn sie selbst keine hat. Weichen beide voneinander ab, behält sie ihre eigene und schreibt die andere in ihre Notizen. Sind die beiden Notizen zusammen zu lang, wird nichts verschoben: Kürzen Sie zuerst eine. Die erfasste Version bleibt in der Tabelle, und Anwendungen, die Sie nicht lesen dürfen, bleiben auf ihr. Der Verlauf zeigt die Verschiebung.
 
-#### Schwachstellenkennungen
+#### Eine Technologie mit ihrem Produkt verknüpfen { #known-product }
 
-Die Gruppe **Schwachstellenkennungen** unter den Versionen fasst die CPE-Produktkennungen und die CVE.org-Namen zusammen. Über sie findet Kadratis die Schwachstellen einer Technologie.
+Kadratis sucht nur dann nach den Schwachstellen einer Technologie, wenn es weiß, um welches veröffentlichte Produkt es sich handelt. Bei einer von Hand erfassten Technologie hilft Ihnen eine Zeile oben auf den Reitern **Übersicht** und **Schwachstellen**, sie zu verknüpfen. Dafür brauchen Sie die Stufe Mitglied für die Infrastruktur.
 
-- **Eingeklappt**: Hat die Technologie mindestens eine Kennung, ist die Gruppe eingeklappt, mit einer Zusammenfassung in ihrer Titelzeile, zum Beispiel `2 CPE-Kennungen · 3 CVE.org-Namen`. Klicken Sie auf den Titel, um sie zu öffnen.
-- **Geöffnet**: Hat die Technologie keine, ist die Gruppe geöffnet, mit einem Warnhinweis: Für diese Technologie wird nach keiner Schwachstelle gesucht.
+- **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware vSphere von Broadcom?“ **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
+- **Kadratis erkennt es nicht**: Wenn Schwachstellen verfolgt werden, zeigt die Zeile „Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht“. **Produkt auswählen** öffnet dieselbe Suche.
 
-Der Abgleich erfolgt auf Ebene der Technologie. Jede Version der Technologie wird mit den Schwachstellen ihrer Kennungen verglichen, und eine Version, die Sie hinzufügen, wird sofort abgeglichen. Ohne Kennung sucht Kadratis für keine Version nach Schwachstellen.
+Die Technologie behält ihren Namen, ihre Familie, ihren Hosting-Typ und ihre Verknüpfungen. Sie übernimmt die Kennungen des Produkts und dessen Hersteller, wenn Ihrer leer ist. Aus dem Katalog übernimmt sie auch die Versionen mit ihren Daten und die Beschreibung, wenn diese leer ist. Die Suche nach Schwachstellen beginnt sofort.
 
-**CPE-Produktkennungen**: die Namen, die Sicherheitsdatenbanken diesem Produkt geben, in der Form `part:vendor:product` (zum Beispiel `a:microsoft:sql_server`). Kadratis gleicht sie mit den veröffentlichten Schwachstellen ab. Ein Produkt kann mehrere haben (vSphere umfasst vCenter und ESXi). Wo Sie diesen Wert finden: Suchen Sie das Produkt im [CPE-Wörterbuch des NIST](https://nvd.nist.gov/products/cpe/search) und übernehmen Sie Teil, Hersteller und Produkt. Übernehmen Sie sie so, wie die NVD sie schreibt, mit dem Backslash vor einem Zeichen: `a:veeam:veeam_backup_\&_replication`. Die meisten Katalogeinträge bringen ihre Kennungen mit, die Betriebssysteme eingeschlossen.
-
-**CVE.org-Namen**: die Hersteller- und Produktnamen, so wie der Hersteller sie in seinen eigenen Schwachstelleneinträgen schreibt, zum Beispiel Hersteller `SAP_SE` und Produkt `SAP HANA Database`. Kadratis gleicht sie mit der CVE.org-Liste ab, die auch Schwachstellen enthält, die die NVD nicht analysiert hat (siehe [Schwachstellen](vulnerabilities.md#wie-kanap-sie-findet)). Die Namen stehen unter den CPE-Produktkennungen und erscheinen, wenn Kadratis die CVE.org-Liste liest. Jeder Name wird einzeln aufgeführt.
-
-- **Einen Namen hinzufügen**: Geben Sie einen Teil des Produktnamens in die Suche ein. Die Liste zeigt die genauen Namen, die die Hersteller in ihren Einträgen schreiben, jeweils mit der Anzahl ihrer Schwachstellen und dem Datum der letzten. Wählen Sie einen aus, mit einer optionalen Version. Ein Name, der nicht in der Liste steht, lässt sich nicht eintippen.
-- **Vorschläge**: die Namen, die auf den Schwachstellen Ihrer CPE-Kennungen vorkommen. Jeder zeigt seine Anzahl an Schwachstellen und den Anteil dieser Schwachstellen, die ihn tragen.
-- **Genaue Namen**: Der Vergleich ignoriert Groß- und Kleinschreibung sowie Satzzeichen und verlangt ansonsten den genauen Namen. Ein ähnlicher Name passt nicht: Erfassen Sie jede Variante eines Produkts einzeln. Zum Beispiel findet `Microsoft SQL Server 2008` nichts: Die Einträge schreiben `Microsoft SQL Server 2008 Service Pack 4 (QFE)`. Wählen Sie diesen Namen, mit der Version `2008`.
-- **Version**: Eine Version beschränkt den Namen auf die Versionen der Technologie, deren Bezeichnung mit ihr beginnt, zum Beispiel `2019` für `Windows Server 2019`. Beginnt eine Bezeichnung mit mehreren davon, zählt nur die längste: `2012 R2` erhält den Namen von `2012 R2` und nicht den von `2012`.
-- **Aus dem Katalog**: Viele Katalogeinträge bringen ihre Namen mit (Microsoft, Apache, Datenbanken und andere). Die Katalogprüfung hält sie wie die CPE-Kennungen aktuell, und ein Name, den Sie entfernt haben, kommt nicht zurück.
-
-Wo Sie diesen Wert finden: Öffnen Sie auf [cve.org](https://www.cve.org) den Eintrag einer Schwachstelle des Produkts. Der Name muss der aus seinem Abschnitt **Product status** sein. Zum Ändern der Namen brauchen Sie die Stufe Mitglied für die Infrastruktur, wie für die CPE-Kennungen.
+In der Suche öffnet ein Produkt, das einer Ihrer Einträge bereits verfolgt, diesen Eintrag. Nach der Verknüpfung mit einem Namen von CVE.org bietet die Meldung **Rückgängig** an.
 
 ### Server
 
@@ -275,20 +265,9 @@ Wen Sie anrufen und wie Sie Hilfe bekommen:
 
 Die Technologie erscheint dann im Abschnitt **Verwendet in** der Seite jedes Kontakts.
 
-### Compliance
+### Schwachstellen { #vulnerabilities }
 
-Dieselbe Einstufung wie bei Anwendungen, für die Technologien, die in Ihren Kontinuitätsplänen zählen:
-
-- **Kritikalität**: **Cyberkritikalität**.
-- **Kontinuität und Wiederanlauf**: **Wiederanlaufwelle**, **Wiederanlaufzeitziel (RTO)** und **Datenverlustziel (RPO)**.
-
-Die Stufen und Wellen stammen aus **Einstufungen und Kontinuität** in den [IT-Landschaft-Einstellungen](it-ops-settings.md#einstufungen-und-kontinuitat). Fahren Sie über das Fragezeichen neben einem Feld, um seine Bedeutung zu sehen.
-
-Darunter fasst der Abschnitt **Schwachstellen** die bekannten Schwachstellen jeder Version zusammen, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#schwachstellen).
-
-#### Schwachstellen
-
-Eine Zusammenfassung der Schwachstellen, eine Zeile pro eingesetzter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, die diese Zeilen zählen.
+Dieser Reiter erscheint, wenn Schwachstellen verfolgt werden. Er fasst die Schwachstellen zusammen, eine Zeile pro eingesetzter Version der Technologie, in der Reihenfolge der Versionstabelle. Die Zahl neben dem Titel ist die Anzahl verschiedener Schwachstellen, die diese Zeilen zählen.
 
 | Spalte | Was sie zeigt |
 |---|---|
@@ -298,6 +277,8 @@ Eine Zusammenfassung der Schwachstellen, eine Zeile pro eingesetzter Version der
 | **Gesamt** | Die Schwachstellen der Schweregrad-Spalten zusammen |
 
 **Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Version: auf die Schwachstellen, die ihre Zeile zählt, wenn sie welche hat, sonst auf alle Status. **Alles auf der Seite Schwachstellen ansehen** unter der Tabelle öffnet die Seite für die ganze Technologie, alle Status zusammen.
+
+Ein Fragezeichen neben einer Version bedeutet, dass ihre genaue Nummer irgendwo fehlt, zum Beispiel „3 vielleicht schon behoben: genaue Nummer angeben“. Klicken Sie auf die Version, um dorthin zu gelangen, wo Sie sie eintragen. Siehe [Genaue Nummer unbekannt](vulnerabilities.md#exact-number-unknown).
 
 Bei einem Betriebssystem kann eine Version nur für die Server in den Warnungen sein, deren genaue Version bekannt ist. Ihre Zeile zählt dann die Schwachstellen in den Warnungen. Die Schwachstellen, die nur die anderen Server betreffen, sind über der Tabelle gezählt, zum Beispiel „24 Schwachstellen von den Warnungen ausgeschlossen“: Der Link öffnet sie.
 
@@ -309,13 +290,42 @@ Kadratis gleicht die Technologie erneut ab, sobald sich ihre Kennungen, CVE.org-
 
 „Keine bekannte Schwachstelle betrifft diese Software.“ erscheint nur nach einer erfolgreichen Suche. Andernfalls sagt der Abschnitt, was fehlt:
 
-- „Es kann nach keiner Schwachstelle gesucht werden: Diese Software hat keine Kennung.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Kennung hinzufügen** die [Kennungen](#schwachstellenkennungen).
+- „Es kann nach keiner Schwachstelle gesucht werden: Diese Software hat keine Kennung.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Kennung hinzufügen** die [Kennungen](#vulnerability-identifiers).
 - „Suche nach Schwachstellen läuft…“: Kadratis liest eine neue CPE-Produktkennung aus der NVD.
 - „Die Suche nach Schwachstellen konnte nicht abgeschlossen werden.“
 - „Die CVE.org-Liste wurde noch nicht gelesen.“
 - „Nach Schwachstellen wird je Version gesucht, und diese Software hat noch keine.“ Wenn veröffentlichte Schwachstellen sie nennen, gibt der Satz stattdessen ihre Anzahl an: „7 veröffentlichte Schwachstellen nennen diese Software. Erfassen Sie eine Version, um zu erfahren, welche Sie betreffen.“ Mit der Stufe Mitglied für die Infrastruktur öffnet **Version hinzufügen** die Versionstabelle. **Versionen vorschlagen** daneben bietet Versionen zum Anhaken an.
 - „Diese Software wird noch von keinem Server und keiner Anwendung verwendet.“
 - „Software außer Betrieb: Nach Schwachstellen wird nicht gesucht.“
+
+#### Schwachstellenkennungen { #vulnerability-identifiers }
+
+Die Gruppe **Schwachstellenkennungen** unten auf dem Reiter **Schwachstellen** fasst die CPE-Produktkennungen und die CVE.org-Namen zusammen. Über sie findet Kadratis die Schwachstellen einer Technologie. Wenn Schwachstellen nicht verfolgt werden, steht die Gruppe auf dem Reiter **Übersicht** unter den Versionen.
+
+Die Gruppe ist eingeklappt. Ihr Titel sagt, was sie enthält, zum Beispiel `2 CPE-Kennungen · 3 CVE.org-Namen` oder `keine`. Klicken Sie auf den Titel, um sie zu öffnen. Darin öffnet ein Symbol neben jeder Art das CPE-Wörterbuch des NIST oder cve.org.
+
+Der Abgleich erfolgt auf Ebene der Technologie. Jede Version der Technologie wird mit den Schwachstellen ihrer Kennungen verglichen, und eine Version, die Sie hinzufügen, wird sofort abgeglichen. Ohne Kennung sucht Kadratis für keine Version nach Schwachstellen.
+
+**CPE-Produktkennungen**: die Namen, die Sicherheitsdatenbanken diesem Produkt geben, in der Form `part:vendor:product` (zum Beispiel `a:microsoft:sql_server`). Kadratis gleicht sie mit den veröffentlichten Schwachstellen ab. Ein Produkt kann mehrere haben (vSphere umfasst vCenter und ESXi). Wo Sie diesen Wert finden: Suchen Sie das Produkt im [CPE-Wörterbuch des NIST](https://nvd.nist.gov/products/cpe/search) und übernehmen Sie Teil, Hersteller und Produkt. Übernehmen Sie sie so, wie die NVD sie schreibt, mit dem Backslash vor einem Zeichen: `a:veeam:veeam_backup_\&_replication`. Die meisten Katalogeinträge bringen ihre Kennungen mit, die Betriebssysteme eingeschlossen.
+
+**CVE.org-Namen**: die Hersteller- und Produktnamen, so wie der Hersteller sie in seinen eigenen Schwachstelleneinträgen schreibt, zum Beispiel Hersteller `SAP_SE` und Produkt `SAP HANA Database`. Kadratis gleicht sie mit der CVE.org-Liste ab, die auch Schwachstellen enthält, die die NVD nicht analysiert hat (siehe [Schwachstellen](vulnerabilities.md#wie-kanap-sie-findet)). Die Namen stehen unter den CPE-Produktkennungen und erscheinen, wenn Kadratis die CVE.org-Liste liest. Jeder Name wird einzeln aufgeführt.
+
+- **Einen Namen hinzufügen**: Geben Sie einen Teil des Produktnamens in die Suche ein. Die Liste zeigt die genauen Namen, die die Hersteller in ihren Einträgen schreiben, jeweils mit der Anzahl ihrer Schwachstellen und dem Datum der letzten. Wählen Sie einen aus, mit einer optionalen Version. Ein Name, der nicht in der Liste steht, lässt sich nicht eintippen.
+- **Vorschläge**: die Namen, die auf den Schwachstellen Ihrer CPE-Kennungen vorkommen. Jeder zeigt seine Anzahl an Schwachstellen und den Anteil dieser Schwachstellen, die ihn tragen.
+- **Genaue Namen**: Der Vergleich ignoriert Groß- und Kleinschreibung sowie Satzzeichen und verlangt ansonsten den genauen Namen. Ein ähnlicher Name passt nicht: Erfassen Sie jede Variante eines Produkts einzeln. Zum Beispiel findet `Microsoft SQL Server 2008` nichts: Die Einträge schreiben `Microsoft SQL Server 2008 Service Pack 4 (QFE)`. Wählen Sie diesen Namen, mit der Version `2008`.
+- **Version**: Eine Version beschränkt den Namen auf die Versionen der Technologie, deren Bezeichnung mit ihr beginnt, zum Beispiel `2019` für `Windows Server 2019`. Beginnt eine Bezeichnung mit mehreren davon, zählt nur die längste: `2012 R2` erhält den Namen von `2012 R2` und nicht den von `2012`.
+- **Aus dem Katalog**: Viele Katalogeinträge bringen ihre Namen mit (Microsoft, Apache, Datenbanken und andere). Die Katalogprüfung hält sie wie die CPE-Kennungen aktuell, und ein Name, den Sie entfernt haben, kommt nicht zurück.
+
+Wo Sie diesen Wert finden: Öffnen Sie auf [cve.org](https://www.cve.org) den Eintrag einer Schwachstelle des Produkts. Der Name muss der aus seinem Abschnitt **Product status** sein. Zum Ändern der Namen brauchen Sie die Stufe Mitglied für die Infrastruktur, wie für die CPE-Kennungen.
+
+### Compliance
+
+Dieselbe Einstufung wie bei Anwendungen, für die Technologien, die in Ihren Kontinuitätsplänen zählen:
+
+- **Kritikalität**: **Cyberkritikalität**.
+- **Kontinuität und Wiederanlauf**: **Wiederanlaufwelle**, **Wiederanlaufzeitziel (RTO)** und **Datenverlustziel (RPO)**.
+
+Die Stufen und Wellen stammen aus **Einstufungen und Kontinuität** in den [IT-Landschaft-Einstellungen](it-ops-settings.md#einstufungen-und-kontinuitat). Fahren Sie über das Fragezeichen neben einem Feld, um seine Bedeutung zu sehen.
 
 ### Beziehungen
 
@@ -437,11 +447,11 @@ Ein als Anwendung angelegter Eintrag kann in Wirklichkeit eine Technologie sein,
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest die Technologien mit denselben Rechten wie diese Seite, einschließlich der Dateien, die an einer Technologie hängen (Name, Typ, Größe und Datum des Hinzufügens). Fragen Sie zum Beispiel: „Wer ist für TEC-3 verantwortlich?“, „Welche Weblinks hat PostgreSQL?“, „Welche Dateien sind an TEC-3 angehängt?“, „Sind die Schwachstellenwarnungen für TEC-3 eingeschaltet?“ oder „Welche Technologien haben keinen Support mehr?“ Es liest auch die beiden Vorschläge unter [Versionen aus dem Katalog](#versionen-aus-dem-katalog) und, wenn Schwachstellen verfolgt werden, was für eine Technologie gesucht wurde, sowie die veröffentlichten Schwachstellen der nicht verwendeten Versionen.
+[Kad](ai-assistant.md) liest die Technologien mit denselben Rechten wie diese Seite, einschließlich der Dateien, die an einer Technologie hängen (Name, Typ, Größe und Datum des Hinzufügens). Fragen Sie zum Beispiel: „Wer ist für TEC-3 verantwortlich?“, „Welche Weblinks hat PostgreSQL?“, „Welche Dateien sind an TEC-3 angehängt?“, „Sind die Schwachstellenwarnungen für TEC-3 eingeschaltet?“ oder „Welche Technologien haben keinen Support mehr?“ Es liest auch die beiden Vorschläge unter [Versionen aus dem Katalog](#versionen-aus-dem-katalog) und, wenn Schwachstellen verfolgt werden, was für eine Technologie gesucht wurde, sowie die veröffentlichten Schwachstellen der nicht verwendeten Versionen. Es liest auch, wo eine genaue Nummer fehlt und welche Schwachstellen sie klären könnte.
 
 Mit der Stufe Mitglied für die Infrastruktur schreibt Kad auch, und jede Änderung kommt als Vorschau, die Sie genehmigen:
 
-- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen, eine Technologie dem Eintrag zuordnen, den ihre Seite vorschlägt, oder eine Technologie anlegen, die der Katalog nicht kennt. Wenn nur CVE.org das Produkt kennt, findet Kad seinen veröffentlichten Namen und legt die Technologie damit an, sodass ihre Schwachstellen sofort verfolgt werden. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
+- Einen Katalogeintrag übernehmen, eine von Hand erfasste Technologie gleichen Namens vervollständigen, eine von Hand erfasste Technologie mit ihrem Produkt aus dem Katalog oder von CVE.org verknüpfen, oder eine Technologie anlegen, die der Katalog nicht kennt. Wenn nur CVE.org das Produkt kennt, findet Kad seinen veröffentlichten Namen und legt die Technologie damit an, sodass ihre Schwachstellen sofort verfolgt werden. Für einen Katalogeintrag, der schon unter Ihren Technologien steht, auch umbenannt, bereitet Kad keine zweite Technologie vor: Es nennt Ihre Technologie mit ihrer Referenz und ihrem aktuellen Namen und bietet an, sie zu öffnen oder zu ändern.
 - Die Felder der Technologie ändern.
 - Sie mit Servern und Anwendungen verknüpfen oder diese Verknüpfungen entfernen. Ein Betriebssystem wird auf der Seite des Servers erfasst.
 - Die Verknüpfungen einer erfassten Version auf die Katalogversion verschieben, wie die Schaltfläche **Auf … verschieben** dieser Seite, auch für ein Betriebssystem. Die Vorschau nennt beide Versionen und zählt die Server und Anwendungen. Eine Verschiebung lässt sich nicht rückgängig machen.

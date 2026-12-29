@@ -41,7 +41,7 @@ Die Kette ist einfach: **Anwendung → Umgebung → Server**. Am Ende dieses Lei
 
 Gehen Sie zu **IT-Landschaft > Anwendungen** und klicken Sie auf **Neue Anwendung**.
 
-Geben Sie den Namen in den Titel ein, zum Beispiel `Salesforce CRM`, und drücken Sie die Eingabetaste. Ihre Anwendung ist jetzt im Register, und ihre sechs Tabs öffnen sich für die detaillierte Dokumentation: **Übersicht**, **Bereitstellungen**, **Schnittstellen**, **Betrieb**, **Compliance** und **Beziehungen**.
+Geben Sie den Namen in den Titel ein, zum Beispiel `Salesforce CRM`, und drücken Sie die Eingabetaste. Ihre Anwendung ist jetzt im Register, und ihre Tabs öffnen sich für die detaillierte Dokumentation: **Übersicht**, **Bereitstellungen**, **Schnittstellen**, **Betrieb**, **Schwachstellen**, **Compliance** und **Beziehungen**.
 
 Füllen Sie dann das Wesentliche in der Kopfzeile und im Eigenschaftenbereich aus:
 

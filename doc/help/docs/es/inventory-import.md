@@ -93,7 +93,7 @@ El software de un servidor que espera una respuesta espera con él.
 
 ### Software
 
-Kadratis da a cada software uno de los [tres tipos](utilities.md#three-types): aplicación, tecnología o utilidad. Un producto del catálogo es una tecnología. Los agentes, los navegadores, las herramientas de oficina y de administración son utilidades. Un software con el nombre de una de sus aplicaciones se une a esa aplicación.
+Kadratis da a cada software uno de los [tres tipos](utilities.md#three-types): aplicación, tecnología o utilidad. Un producto del catálogo es una tecnología. Los agentes, los navegadores, las herramientas de oficina y de administración son utilidades. Un software con el nombre de una de sus aplicaciones se une a esa aplicación. La importación no crea ninguna tecnología ni utilidad con el nombre de una de sus aplicaciones, salvo si usted lo elige.
 
 Kadratis solo le pregunta por el software que no sabe situar:
 
@@ -112,8 +112,10 @@ Cuando el inventario y una ficha no dicen lo mismo, es una pregunta como las dem
 | Un software que el inventario ya no lee en un servidor, o que ya no sigue | **Quitar** lo elimina del servidor en Kadratis. Vuelve si una importación lo lee de nuevo. **Conservar** lo deja. |
 | Un software o un sistema operativo que alguien quitó de la ficha y que el inventario todavía lee | **Volver a poner** o **Dejar quitado**. |
 | Un servidor que el inventario ya no lee | **Retirar la ficha** le da el ciclo de vida Retirado y no elimina nada. **Conservar** deja la ficha como está. |
-| Una de sus aplicaciones no tiene despliegue para el servidor | **Crear el despliegue** o **Ignorar**. |
+| La aplicación del software no tiene despliegue en el entorno del servidor, o tiene varios | Elija el **Despliegue** y después **Confirmar**. O **Ignorar**. |
 | Hay varias respuestas posibles, o el valor corresponde a otra fuente como Netbox | **Abrir la ficha** para resolverlo ahí, o **Conservar**. |
+
+**¿En qué despliegue está este servidor?** El menú muestra los despliegues en servicio de la aplicación y después un despliegue nuevo para cada entorno que no tiene ninguno. Kadratis selecciona el único despliegue de la aplicación, o uno nuevo en el entorno del servidor. Cámbielo si hace falta. Cuando la aplicación tiene exactamente un despliegue en ese entorno, Kadratis no pregunta nada. Si el despliegue elegido ya no está en servicio en el momento de la actualización, la pregunta vuelve.
 
 Cuando toma el inventario, la ficha cambia en la próxima actualización. Hasta entonces, la fila está en **Fichas actualizadas**. Una vez que ha tomado una versión, las próximas importaciones la mantienen al día.
 
@@ -144,8 +146,10 @@ El modelo de IA recibe el editor, el nombre, las versiones y los sistemas de un 
 
 - **Servidores nuevos**: cada uno tiene un tipo, un entorno y una ubicación, propuestos según el inventario, sus últimas elecciones y sus demás servidores. Cámbielos en la fila, o para todos los servidores nuevos en la fila **Para todos**. **Modificar** vincula el servidor con una ficha que ya tiene. **Ignorar** lo deja de lado, con su software.
 - **Servidores que ya están en Kadratis**: la ficha reconocida para cada servidor, y por qué.
-- **Fichas actualizadas**: un sistema operativo o un número exacto nuevo en un servidor que ya tiene, y las diferencias en las que usted tomó el inventario.
-- **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities).
+- **Fichas actualizadas**: un sistema operativo o un número exacto nuevo en un servidor que ya tiene, las diferencias en las que usted tomó el inventario, y las tecnologías y utilidades por completar.
+- **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities). Una aplicación nueva muestra también los entornos de sus despliegues.
+
+Una tecnología o una utilidad introducida a mano sin identificador se completa en la próxima actualización, cuando Kadratis está seguro del producto: el mismo nombre, y ningún otro editor. La fila indica, por ejemplo, «Por completar: editor Grafana Labs, identificadores de Grafana». Su nombre se conserva, y los identificadores que usted quitó no vuelven. La actualización automática de GLPI no completa estas fichas.
 
 **Modificar** corrige lo que Kadratis o Kad ha encontrado. **Deshacer** anula su propia respuesta.
 

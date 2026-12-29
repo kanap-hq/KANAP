@@ -176,7 +176,7 @@ Eine Zelle ohne Wert zeigt einen Strich.
 
 Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Der Arbeitsbereich hat eine **Kopfzeile** mit schnellen Metadaten, einen **Eigenschaftenbereich** auf der rechten Seite (die Identitätskarte der Anwendung, immer sichtbar) und einen **Inhaltsbereich** in der Mitte, der mit jedem Reiter wechselt.
 
-Die Reiter sind **Übersicht**, **Bereitstellungen**, **Schnittstellen**, **Betrieb**, **Compliance**, **Beziehungen** und **Verlauf** (die Änderungen an der Anwendung, siehe [Verlauf der Datensätze](record-history.md)).
+Die Reiter sind **Übersicht**, **Bereitstellungen**, **Schnittstellen**, **Betrieb**, **Schwachstellen** (wenn Schwachstellen verfolgt werden), **Compliance**, **Beziehungen** und **Verlauf** (die Änderungen an der Anwendung, siehe [Verlauf der Datensätze](record-history.md)).
 
 **Nicht mehr angebotene Werte**: Kategorie, Lebenszyklus, Zugriffsmethoden und der Lebenszyklus einer Bereitstellung bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Anwendungen, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Anwendungen können ihn nicht übernehmen, weder auf dieser Seite noch per Massenänderung, CSV-Import oder über Kad.
 
@@ -206,7 +206,7 @@ Der Bereich ist die Identitätskarte der Anwendung. Er wird in jedem Reiter ange
 - **Enthalten in**: die Suiten, zu denen diese Anwendung gehört. Wählen Sie eine unter **Suite hinzufügen**: Die Liste bietet die Anwendungen an, bei denen **Kann untergeordnete Anwendungen haben** aktiviert ist. Jeder Name öffnet die Suite. Um eine zu entfernen, fahren Sie mit der Maus über ihren Namen und klicken Sie auf das Kreuz am Zeilenende. Eine Suite kann zu einer anderen Suite gehören, aber eine Verknüpfung, die eine Schleife bilden würde, wird abgelehnt (zum Beispiel eine Suite in einer ihrer eigenen Komponenten)
 
 **Version und Lebenszyklus-Daten**:
-- **Version**. Hat die [verfolgte Software](#tracked-software) Versionen, erscheinen sie hier und werden im Reiter Betrieb geändert. Darunter öffnet **Vorherige Version** die Anwendung, aus der diese mit **Neue Version** erstellt wurde, und **Nächste Version** die Anwendungen, die aus ihr erstellt wurden. Diese Links erscheinen nur, wenn es solche Anwendungen gibt
+- **Version**. Hat die [verfolgte Software](#tracked-software) Versionen, erscheinen sie hier und werden in diesem Abschnitt geändert. Darunter öffnet **Vorherige Version** die Anwendung, aus der diese mit **Neue Version** erstellt wurde, und **Nächste Version** die Anwendungen, die aus ihr erstellt wurden. Diese Links erscheinen nur, wenn es solche Anwendungen gibt
 - **Go-Live**, **Support-Ende**, **Außerbetriebnahmedatum**. **Support-Ende** und **Außerbetriebnahmedatum** dürfen nicht vor dem **Go-Live** liegen. Solange **Support-Ende** leer ist, zeigt es das früheste der verfolgten Software. Ein Datum, das Sie eingeben, ersetzt es
 
 **Geschäftsprozesse und Verantwortliche**:
@@ -339,56 +339,13 @@ Verwalten Sie Schnittstellen auf der Seite **Schnittstellen**. Über diesen schr
 
 ### Betrieb { #operations }
 
-Der Reiter Betrieb enthält in dieser Reihenfolge, wie Benutzer auf die Anwendung zugreifen (**Technik**), die Software, die sie ist (**Verfolgte Software**), ihre Schwachstellen und die Technologien, von denen sie abhängt.
+Der Reiter Betrieb zeigt, wie Benutzer auf die Anwendung zugreifen (**Technik**), dann die Technologien, von denen sie abhängt (**Technologien**). Wenn Schwachstellen nicht verfolgt werden, steht die [verfolgte Software](#tracked-software) dazwischen.
 
 **Technik**:
 - **Zugriffsmethoden** (Mehrfachauswahl): Wie Benutzer auf diese Anwendung zugreifen. Optionen sind in den [IT-Landschaft-Einstellungen](it-ops-settings.md) konfigurierbar. Standards umfassen Web, Lokal installierte Anwendung, Mobile Anwendung, Proprietäre HMI (industrielle Schnittstelle), Terminal / CLI, VDI / Remote Desktop, Kiosk.
 - **Extern erreichbar**: Ob die Anwendung aus dem Internet zugänglich ist
 - **Datenintegration / ETL**: Ob die Anwendung an Datenintegrations-Pipelines teilnimmt (versetzt diese App auch in den „Middleware"-Modus für die Schnittstellen- und Verbindungsansichten). Aktivieren Sie die Option, bevor Sie die Anwendung als Middleware einsetzen. Um sie zu deaktivieren, entfernen Sie die Anwendung zuerst aus den Routen, die sie als Middleware nutzen
 - **Kann Unteranwendungen haben**: Diese Anwendung in eine Suite verwandeln, die andere Anwendungen gruppiert. Solange Anwendungen in der Suite enthalten sind, können Sie das Kontrollkästchen nicht deaktivieren: Entfernen Sie sie zuerst aus der Suite
-
-#### Verfolgte Software { #tracked-software }
-
-Eine Anwendung kann eine veröffentlichte Software sein, etwa WordPress oder Grafana. Wenn Sie diese Software verfolgen, erscheinen ihre Versionen, Supportenden und Schwachstellen bei der Anwendung. Um diesen Abschnitt zu ändern, brauchen Sie `applications:member`.
-
-**Die Software wählen**: Ähnelt der Name der Anwendung einer bekannten Software, fragt Kadratis nach, zum Beispiel „Ist das WordPress von WordPress Foundation?“
-
-- **Ja, verfolgen** bestätigt.
-- **Andere Software**, oder **Software wählen**, wenn es keinen Vorschlag gibt, öffnet eine Suche in der Software, die Ihre anderen Anwendungen verfolgen, im Kadratis-Katalog und in den Namen von CVE.org. Sie können auch den Namen verfolgen, den Sie eingeben.
-- **Intern entwickelt** sagt, dass die Anwendung Ihre eigene ist: Unter ihrem Namen ist keine Schwachstelle veröffentlicht. **Nicht mehr intern** nimmt das zurück.
-
-Wenn Sie bestätigen, wird die bei der Anwendung eingegebene Version auf jedem ihrer Server in Betrieb erfasst, der die Software noch nicht hat, oder bei der Anwendung selbst, wenn sie keinen Server hat.
-
-**Was der Abschnitt zeigt**: den Namen und den Hersteller der Software, die anderen Anwendungen, die sie verfolgen (**Auch verfolgt von**), und eine Zeile pro Version, mit ihrem Server, dem Tag der Erfassung (**Von Hand** bei einer von Ihnen eingegebenen Version), ihrem Supportende und ihren Schwachstellen. Ein [Inventarimport](inventory-import.md) hält die Versionen aktuell.
-
-- **Version hinzufügen** erfasst eine Version auf einem Server oder ohne Server. Das Kreuz am Ende einer Zeile entfernt sie. Verlässt die Anwendung einen Server, verlässt ihn auch ihre Software, außer eine andere dort bereitgestellte Anwendung verfolgt dieselbe Software. Ein Server außer Betrieb behält seine Software.
-- **Ändern** ersetzt die Software, und **Nicht mehr verfolgen** entfernt sie. Beide bitten um eine Bestätigung, denn die für diese Anwendung erfassten Versionen werden mit entfernt. Ein Server, der auch zu einer anderen Anwendung mit derselben verfolgten Software gehört, behält seine Version. Nach **Nicht mehr verfolgen** hält der [Inventarimport](inventory-import.md) die Bereitstellungen weiter aktuell und verfolgt erst dann wieder eine Software, wenn jemand eine gewählt hat. Nach **Ändern** schreibt der nächste Import die Versionen zur neuen Software.
-- **In die Schwachstellenwarnungen aufnehmen** ist standardmäßig ein. Schalten Sie es aus, um diese Software aus den Zählern und den E-Mails herauszuhalten. Siehe [Warnungen](vulnerabilities.md#warnungen). Diese Einstellung gilt für alle Anwendungen, die die Software verfolgen. Sehen Sie einige davon nicht, steht ihre Anzahl unter dem Schalter.
-
-Die Versionen erscheinen dann in der Liste, in der Kopfzeile, im Eigenschaftenbereich und im Export. Wenn Sie eine exportierte Datei importieren, bleiben diese Versionen unverändert.
-
-#### Schwachstellen { #application-vulnerabilities }
-
-**Schwachstellen** (wenn Schwachstellen verfolgt werden) listet die noch zu prüfenden Schwachstellen der Anwendung, in den Warnungen. Die Zahl neben dem Titel ist die Zahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick darauf öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Anwendung. Eine Zeile pro Software und Version:
-
-| Spalte | Was sie zeigt |
-|---|---|
-| **Software**, **Version** | Die Software und ihre Version. **Version nicht erfasst (möglicherweise betroffen)**, wenn keine Version genannt ist |
-| **Server** | Die Bereitstellungsserver, die diese Technologie und Version selbst erfasst haben. **Deklariert**, wenn die Anwendung sie deklariert und kein Server sie hat. **Auf einem Server erfassen** bietet dann ihre Bereitstellungsserver an, wie in **Technologien** |
-| **Krit.**, **Hoch**, **Mittel**, **Niedrig**, **N. bew.** | Eine Spalte pro Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Nicht bewertet, der volle Name im Tooltip der Überschrift): die noch zu prüfenden Schwachstellen. Eine mit **Keine** bewertete Schwachstelle zählt bei **Niedrig** |
-| **Gesamt** | Die verschiedenen noch zu prüfenden Schwachstellen dieser Zeile |
-
-Wenn die Anwendung eine verfolgte Software hat oder intern entwickelt ist, stehen die Zeilen in zwei Gruppen: **Der Anwendung** und **Ihrer Technologien**. Wählen Sie **Alle** oder **Nur die Anwendung** neben dem Titel.
-
-**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Anwendung und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie die eines Betriebssystems, dessen genaue Version nicht erfasst ist, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf dieser Anwendung oder auf einem ihrer Bereitstellungsserver erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Eine deaktivierte Anwendung hat keinen Abschnitt.
-
-**Zu aktualisierende Linux-Pakete** folgt, wenn die Anwendung auf Linux-Servern läuft, deren Pakete untersucht werden, oder wenn sie Container hat: eine Zeile pro Paket, mit den Servern und Containern, die es enthalten, der installierten Version und der Zielversion. Siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
-
-**Container** listet die Container-Images der Anwendung auf. **CycloneDX-Datei hinzufügen** (`applications:member`) fügt ein Image anhand der Liste seiner Komponenten hinzu. Bei einem bereits vorhandenen Image wählen Sie, ob Sie es ersetzen oder beide behalten. Jede Zeile nennt das Image und sein Tag, seine Linux-Distribution, die Anzahl der untersuchten Pakete, was nicht untersucht wurde, und den Tag der Datei. Der Papierkorb am Ende einer Zeile löscht den Container und alles, was darin gefunden wurde. Siehe [Container](vulnerabilities.md#containers).
-
-Der Abschnitt zählt nur direkte Verknüpfungen. Eine Technologie, die der Abschnitt **Technologien** über den Host einer virtuellen Maschine zeigt, zählt hier nicht: Sie zählt auf dem Host. Siehe [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts). Die auf ihren Servern installierten Dienstprogramme zählen beim Server.
-
-Wer Anwendungen lesen darf, aber nicht die Infrastruktur, sieht diesen Abschnitt, das Badge in der Kopfzeile und die Spalte der Liste trotzdem, für die Anwendungen, die er lesen darf.
 
 #### Technologien { #application-technologies }
 
@@ -404,6 +361,65 @@ Eine Technologie kann beides sein. Ein Strich in der Versionsspalte bedeutet, da
 **Eine deklarierte Technologie ändern**: Klicken Sie auf ihre Version, um eine andere zu wählen oder über der Liste ihre **Genaue Version** einzugeben. Trägt kein Server der Anwendung eine deklarierte Technologie, bietet das Serversymbol am Zeilenende (**Auf einem Server erfassen**) dieselbe Serverliste an. Eine gehostete Technologie wird am Server geändert: Klicken Sie unter **Über** auf den Server, um seine Seite zu öffnen.
 
 Um eine deklarierte Technologie hinzuzufügen, zu ändern oder zu entfernen und sie auf Servern zu erfassen, brauchen Sie `applications:member` und `infrastructure:member`. Eine gehostete Technologie hat kein Kreuz: Entfernen Sie sie am Server.
+
+### Schwachstellen { #application-vulnerabilities }
+
+Dieser Reiter erscheint, wenn Schwachstellen verfolgt werden. Sein Badge nennt die Anzahl der verschiedenen zu prüfenden Schwachstellen in den Warnungen. Der Reiter enthält die Software, die die Anwendung ist (**Verfolgte Software**), ihre Schwachstellen und dann die Schwachstellenkennungen der Software.
+
+#### Verfolgte Software { #tracked-software }
+
+Eine Anwendung kann eine veröffentlichte Software sein, etwa WordPress oder Grafana. Wenn Sie diese Software verfolgen, erscheinen ihre Versionen, Supportenden und Schwachstellen bei der Anwendung. Um diesen Abschnitt zu ändern, brauchen Sie `applications:member`.
+
+**Die Software wählen**: Ähnelt der Name der Anwendung einer bekannten Software, fragt Kadratis nach, zum Beispiel „Ist das WordPress von WordPress Foundation?“
+
+- **Ja, verfolgen** bestätigt.
+- **Andere Software**, oder **Software wählen**, wenn es keinen Vorschlag gibt, öffnet eine Suche in der Software, die Ihre anderen Anwendungen verfolgen, im Kadratis-Katalog und in den Namen von CVE.org. Sie können auch den Namen verfolgen, den Sie eingeben.
+- **Intern entwickelt** sagt, dass die Anwendung Ihre eigene ist: Unter ihrem Namen ist keine Schwachstelle veröffentlicht. **Nicht mehr intern** nimmt das zurück.
+
+Wenn Sie bestätigen, wird die bei der Anwendung eingegebene Version auf jedem ihrer Server in Betrieb erfasst, der die Software noch nicht hat, oder bei der Anwendung selbst, wenn sie keinen Server hat.
+
+**Was der Abschnitt zeigt**: den Namen und den Hersteller der Software, die anderen Anwendungen, die sie verfolgen (**Auch verfolgt von**), und eine Zeile pro Version, mit ihrem Server, dem Tag der Erfassung (**Von Hand** bei einer von Ihnen eingegebenen Version), ihrem Supportende und ihren Schwachstellen. Ein [Inventarimport](inventory-import.md) hält die Versionen aktuell.
+
+- **Version hinzufügen** erfasst eine Version auf einem Server oder ohne Server. Die Liste bietet die bekannten Versionen an, die neueste zuerst. Sie können auch eine andere Nummer eingeben. Das Kreuz am Ende einer Zeile entfernt sie. Verlässt die Anwendung einen Server, verlässt ihn auch ihre Software, außer eine andere dort bereitgestellte Anwendung verfolgt dieselbe Software. Ein Server außer Betrieb behält seine Software.
+- **Ändern** ersetzt die Software, und **Nicht mehr verfolgen** entfernt sie. Beide bitten um eine Bestätigung, denn die für diese Anwendung erfassten Versionen werden mit entfernt. Ein Server, der auch zu einer anderen Anwendung mit derselben verfolgten Software gehört, behält seine Version. Nach **Nicht mehr verfolgen** hält der [Inventarimport](inventory-import.md) die Bereitstellungen weiter aktuell und verfolgt erst dann wieder eine Software, wenn jemand eine gewählt hat. Nach **Ändern** schreibt der nächste Import die Versionen zur neuen Software.
+- **In die Schwachstellenwarnungen aufnehmen** ist standardmäßig ein. Schalten Sie es aus, um diese Software aus den Zählern und den E-Mails herauszuhalten. Siehe [Warnungen](vulnerabilities.md#warnungen). Diese Einstellung gilt für alle Anwendungen, die die Software verfolgen. Sehen Sie einige davon nicht, steht ihre Anzahl unter dem Schalter.
+
+Die Versionen erscheinen dann in der Liste, in der Kopfzeile, im Eigenschaftenbereich und im Export. Wenn Sie eine exportierte Datei importieren, bleiben diese Versionen unverändert.
+
+#### Dasselbe Produkt zusammenführen { #merge }
+
+Wenn eine Technologie oder ein Dienstprogramm dasselbe Produkt wie die verfolgte Software ist, sagt es eine Zeile, zum Beispiel „UTI-12 Grafana ist dasselbe Produkt, auf 3 Servern.“ **Zusammenführen** nimmt den Eintrag in die Anwendung auf. Dafür brauchen Sie `infrastructure:member` und `applications:member`.
+
+Bevor Sie bestätigen, zeigt das Fenster, was die Anwendung erhält, was sie behält und was verloren geht. Die Anwendung behält ihre eigenen Felder, und die Versionen, Server und Schwachstellen werden zusammengelegt. **Eine Zusammenführung lässt sich nicht rückgängig machen.** Einzelheiten siehe [Dasselbe Produkt zusammenführen](utilities.md#merge).
+
+#### Zu prüfende Schwachstellen { #vulnerabilities-to-review }
+
+Der Abschnitt **Schwachstellen** listet die noch zu prüfenden Schwachstellen der Anwendung, in den Warnungen. Die Zahl neben dem Titel ist die Zahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick darauf öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Anwendung. Eine Zeile pro Software und Version:
+
+| Spalte | Was sie zeigt |
+|---|---|
+| **Software**, **Version** | Die Software und ihre Version. **Version nicht erfasst (möglicherweise betroffen)**, wenn keine Version genannt ist |
+| **Server** | Die Bereitstellungsserver, die diese Technologie und Version selbst erfasst haben. **Deklariert**, wenn die Anwendung sie deklariert und kein Server sie hat. **Auf einem Server erfassen** bietet dann ihre Bereitstellungsserver an, wie in **Technologien** |
+| **Krit.**, **Hoch**, **Mittel**, **Niedrig**, **N. bew.** | Eine Spalte pro Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Nicht bewertet, der volle Name im Tooltip der Überschrift): die noch zu prüfenden Schwachstellen. Eine mit **Keine** bewertete Schwachstelle zählt bei **Niedrig** |
+| **Gesamt** | Die verschiedenen noch zu prüfenden Schwachstellen dieser Zeile |
+
+Wenn die Anwendung eine verfolgte Software hat oder intern entwickelt ist, stehen die Zeilen in zwei Gruppen: **Der Anwendung** und **Ihrer Technologien**. Wählen Sie **Alle** oder **Nur die Anwendung** neben dem Titel.
+
+**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf die Anwendung und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie die eines Betriebssystems, dessen genaue Version nicht erfasst ist, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf dieser Anwendung oder auf einem ihrer Bereitstellungsserver erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Bei einer Anwendung außer Betrieb sagt der Reiter, dass ihre Schwachstellen nicht gezählt werden.
+
+Ein Fragezeichen neben einer Version bedeutet, dass die genaue Nummer fehlt und einige Schwachstellen vielleicht schon behoben sind. Klicken Sie auf die Version, um dorthin zu gelangen, wo Sie sie eintragen. Siehe [Genaue Nummer unbekannt](vulnerabilities.md#exact-number-unknown).
+
+**Zu aktualisierende Linux-Pakete** folgt, wenn die Anwendung auf Linux-Servern läuft, deren Pakete untersucht werden, oder wenn sie Container hat: eine Zeile pro Paket, mit den Servern und Containern, die es enthalten, der installierten Version und der Zielversion. Siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
+
+**Container** listet die Container-Images der Anwendung auf. **CycloneDX-Datei hinzufügen** (`applications:member`) fügt ein Image anhand der Liste seiner Komponenten hinzu. Bei einem bereits vorhandenen Image wählen Sie, ob Sie es ersetzen oder beide behalten. Jede Zeile nennt das Image und sein Tag, seine Linux-Distribution, die Anzahl der untersuchten Pakete, was nicht untersucht wurde, und den Tag der Datei. Der Papierkorb am Ende einer Zeile löscht den Container und alles, was darin gefunden wurde. Siehe [Container](vulnerabilities.md#containers).
+
+Der Abschnitt zählt nur direkte Verknüpfungen. Eine Technologie, die der Abschnitt **Technologien** über den Host einer virtuellen Maschine zeigt, zählt hier nicht: Sie zählt auf dem Host. Siehe [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts). Die auf ihren Servern installierten Dienstprogramme zählen beim Server.
+
+Wer Anwendungen lesen darf, aber nicht die Infrastruktur, sieht diesen Reiter, das Badge in der Kopfzeile und die Spalte der Liste trotzdem, für die Anwendungen, die er lesen darf.
+
+#### Schwachstellenkennungen { #application-identifiers }
+
+Wenn die Anwendung eine Software verfolgt, enthält die Gruppe **Schwachstellenkennungen** die CPE-Kennungen und die CVE.org-Namen dieser Software. Sie ist eingeklappt, und ihr Titel sagt, was sie enthält. Ohne Kennung kann nach keiner Schwachstelle gesucht werden: **Kennung hinzufügen** öffnet die Gruppe. Um sie zu ändern, brauchen Sie `applications:member`. Die Software wird geteilt: Eine Änderung gilt für jede Anwendung, die sie verfolgt. Siehe [Schwachstellenkennungen](technologies.md#vulnerability-identifiers).
 
 ---
 
@@ -907,7 +923,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) liest die Version, das Datum der Inbetriebnahme, das Datum des Supportendes und das Datum der Außerbetriebnahme jeder Anwendung. Es filtert, sortiert und gruppiert die Anwendungen nach diesen Daten. Seine Liste behält die außer Betrieb genommenen Anwendungen, während der Bericht [Supportende](end-of-support.md) nur die Anwendungen in Betrieb behält.
 
-Kad liest die [verfolgte Software](#tracked-software) einer Anwendung, mit ihren Versionen und Schwachstellen. In einer Vorschau, die Sie genehmigen, wählt es diese Software, beendet die Verfolgung, vermerkt, dass die Anwendung intern entwickelt ist, oder ändert ihre Versionen und Warnungen. Die Software zu ersetzen oder nicht mehr zu verfolgen lässt sich nicht rückgängig machen, denn ihre Versionen werden entfernt.
+Kad liest die [verfolgte Software](#tracked-software) einer Anwendung, mit ihren Versionen und Schwachstellen. In einer Vorschau, die Sie genehmigen, wählt es diese Software, beendet die Verfolgung, vermerkt, dass die Anwendung intern entwickelt ist, oder ändert ihre Versionen und Warnungen. Die Software zu ersetzen oder nicht mehr zu verfolgen lässt sich nicht rückgängig machen, denn ihre Versionen werden entfernt. Mit Ihrer Genehmigung führt es auch eine Technologie oder ein Dienstprogramm, das dasselbe Produkt ist, mit der Anwendung zusammen. Auch das lässt sich nicht rückgängig machen.
 
 Kad deklariert auch eine Technologie für eine Anwendung oder entfernt sie, mit ihrer Version, ihrer genauen Version und, wenn Sie es verlangen, auf den Deployment-Servern der Anwendung. Dazu brauchen Sie das Recht, Anwendungen zu lesen, und die Stufe Mitglied für die Infrastruktur. Ein Business Contributor tut dies nur für die Anwendungen, an denen er beteiligt ist. Kad verknüpft kein Betriebssystem: Erfassen Sie es auf der Seite des Servers. Jede Änderung kommt als Vorschau, die Sie genehmigen. Wenn Sie Kad bitten, sie rückgängig zu machen, stellt es genau das wieder her, was es geändert hat. Eine dabei angelegte Version bleibt bei der Technologie.
 

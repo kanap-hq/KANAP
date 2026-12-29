@@ -6,7 +6,7 @@ Open it from **IT Landscape > Vulnerabilities**, in the **Operations** group. Yo
 
 ## Availability
 
-Vulnerabilities are followed by default in the cloud. On an on-premise installation they are off until your administrator turns them on in [External feeds](external-feeds.md), and the server must then reach the NVD (the US National Vulnerability Database) and the CVE.org list, or a mirror of each. The same switch also reads three exploitation sources, or a mirror of each: the CISA catalog, ENISA's European vulnerability database and the daily EPSS scores. While they are off, Kadratis shows none of it: no page, no column in the technologies, assets and applications lists, no section or badge on a record, no dashboard tile, no notification setting and no email. Kad does not answer about vulnerabilities either.
+Vulnerabilities are followed by default in the cloud. On an on-premise installation they are off until your administrator turns them on in [External feeds](external-feeds.md), and the server must then reach the NVD (the US National Vulnerability Database) and the CVE.org list, or a mirror of each. The same switch also reads three exploitation sources, or a mirror of each: the CISA catalog, ENISA's European vulnerability database and the daily EPSS scores. While they are off, Kadratis shows none of it: no page, no column in the technologies, assets and applications lists, no tab, section or badge on a record, no dashboard tile, no notification setting and no email. Kad does not answer about vulnerabilities either.
 
 ## How Kadratis finds them { #how-kanap-finds-them }
 
@@ -61,7 +61,7 @@ A distribution fixes its packages without changing the publisher's number: `open
 
 ### Containers { #containers }
 
-The containers of an application are examined the same way, from the list of their components. In the **Operations** tab of the application, under **Vulnerabilities**, **Add a CycloneDX file** takes the file of one image or of several, in CycloneDX format (JSON). Most image scanners write it, for example:
+The containers of an application are examined the same way, from the list of their components. In the **Vulnerabilities** tab of the application, under **Containers**, **Add a CycloneDX file** takes the file of one image or of several, in CycloneDX format (JSON). Most image scanners write it, for example:
 
 ```bash
 syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
@@ -88,6 +88,17 @@ A server or an application can record the exact version installed, for example 1
 - **The row**: it stays while one server or application is concerned. Its counts, its filters and its side panel leave the others out. When no server and no application is concerned any more, the row says **Ruled out** or **No longer matches**.
 - **Unclear cases**: the NVD sometimes names the updates of a version in another way, such as Update 3c of ESXi 8.0. When no source shows a fix for your number, the row stays and says "To confirm: version not comparable".
 - **Linux distributions, IBM AIX, IBM i and Oracle Solaris**: an exact version changes nothing, as their publishers deliver fixes without changing this number.
+
+### Exact number unknown { #exact-number-unknown }
+
+A version such as 23.4 can hide several exact numbers. When a vulnerability is fixed in 23.4.88 and a server only says 23.4, the fix may already be there. The row then says **Exact number unknown** in the **Match** column. A question mark beside the version names the servers and applications to check.
+
+- **What to do**: enter the exact number on the server or the application. Kadratis then knows whether the vulnerability still concerns it.
+- **Until then**: the row stays open and counted.
+- **On the records**: a question mark beside the version says how many vulnerabilities may already be fixed. Click the version to go where you enter its number.
+- **Two records of the same version with different counts**: one of them often has its exact number, and the other does not.
+
+The mark does not show when no version is recorded, when the fix is in another branch, or for Linux distributions, IBM AIX, IBM i and Oracle Solaris.
 
 ## Alerts
 
@@ -137,7 +148,7 @@ On a Linux server whose packages are examined, the vulnerabilities of its packag
 
 A virtual machine or a guest does not count the vulnerabilities of its host. A vulnerability of VMware ESXi counts on the ESXi hosts only. Counting through the hosts would put one vulnerability of a hypervisor on almost every server and application of a virtualised estate.
 
-The reach through another asset stays visible, without being counted: in the side panel of a vulnerability, under **Through another asset**, and on the record of an asset, under a closed line **Underlying platform (n)** of its **Vulnerabilities** section. That line holds what only comes from a host, such as the ESXi of the host a virtual machine runs on. See [Assets](assets.md#operations).
+The reach through another asset stays visible, without being counted: in the side panel of a vulnerability, under **Through another asset**, and on the record of an asset, under a closed line **Underlying platform (n)** of its **Vulnerabilities** section. That line holds what only comes from a host, such as the ESXi of the host a virtual machine runs on. See [Assets](assets.md#asset-vulnerabilities).
 
 ## The list
 
@@ -171,7 +182,7 @@ The information icon beside the title of the page says when Kadratis last read e
 | **State** | **To review**, **Handled** or **Not affected** |
 | **Note** | The note of the row. Hidden by default |
 | **Published** | The publication date |
-| **Match** | What is not certain about the row: **Sources disagree**, **To confirm** (version not comparable) or **Potential** (no version recorded). It is empty when the version is in the published range. A row that no longer matches is greyed and says **Ruled out** when a source decided it, or **No longer matches** otherwise, for example when the version is no longer in use. While a source leaves a doubt, a question mark beside the **Version** says why on hover. Hover over the value to read the full reason, who decided and when. The column's filter names each case in full, **Concerned** included |
+| **Match** | What is not certain about the row: **Sources disagree**, **To confirm** (version not comparable), **Potential** (no version recorded) or **Exact number unknown** (see [Exact number unknown](#exact-number-unknown)). Otherwise, it is empty when the version is in the published range. A row that no longer matches is greyed and says **Ruled out** when a source decided it, or **No longer matches** otherwise, for example when the version is no longer in use. While a source leaves a doubt, a question mark beside the **Version** says why on hover. Hover over the value to read the full reason, who decided and when. The column's filter names each case in full, **Concerned** included |
 
 **Filters**: each column has its own filter under its header. **Servers** and **Applications** list the servers and the applications a vulnerability reaches by direct links: search one by name or reference and tick one or several. Several values keep the rows of any of them, and a filter in both columns keeps the rows that match both. The **Applications** filter needs the right to read applications. **Severity**, **Software**, **Type**, **Version**, **Publisher**, **Source**, **Match**, **State** and **Exploited** offer checkboxes (**Version** offers **Not recorded** too, **Exploited** offers **Yes** and **No**), **Score** a number, **EPSS (%)** a minimum percentage from 0 to 100, **Published** a date, **CVE** and **Summary** a text. **Source** offers **NVD**, **Publisher** and **Both**: a row that both sources matched stays under each of them, and **Both** keeps only these rows. Rows still **To review** that no longer match show only when you tick **Ruled out** or **No longer matches** under **Match**. The export and a change of state in bulk follow it, as they follow the other column filters. The search box above the grid matches the CVE identifier, the summary and the name of the software.
 
@@ -264,7 +275,7 @@ For example, to mark every unrecorded version of PostgreSQL as not affected: fil
 
 Click a row to open its vulnerability in a side panel. Its header stays in view with the CVE identifier, the severity, the information icon when the score comes from the publisher, and the alert icon when the vulnerability is actively exploited. **Close** (the cross) or Escape closes the panel. The panel covers every technology and version the vulnerability concerns. You see, in this order:
 
-- **Software and versions**: each concerned version, with its **State** and a note. Under each version, the badges of the sources that matched it, and a line that says which source decided, since when, and the version that fixes the vulnerability when the source names it. For example: "Ruled out by CVE.org on 27 Dec 26: fixed in 13.2.9". **Why this row** opens the criteria of each source in plain words, each line starting with its source, for example "NVD: CPE identifier a:apache:tomcat: versions before 9.0.99" or "CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0 to 9.0.98 affected". When two sources disagree, the line under the version names both. **Why this row** is then already open, and shows the reading of each one.
+- **Software and versions**: each concerned version, with its **State** and a note. Under each version, the badges of the sources that matched it, and a line that says which source decided, since when, and the version that fixes the vulnerability when the source names it. For example: "Ruled out by CVE.org on 27 Dec 26: fixed in 13.2.9". **Why this row** opens the criteria of each source in plain words, each line starting with its source, for example "NVD: CPE identifier a:apache:tomcat: versions before 9.0.99" or "CVE.org: Apache Software Foundation · Apache Tomcat: versions 9.0.0 to 9.0.98 affected". When two sources disagree, the line under the version names both. **Why this row** is then already open, and shows the reading of each one. When an exact number is missing, the version says **Exact number unknown**: hover it to see on which servers or applications.
 - The description, cut at three lines (**See more** shows the rest), the CVSS vector and the reference links (publisher advisories, patches).
 - **Sources**: the state of the vulnerability at the NVD (**analyzed**, **awaiting analysis**, **not analyzed**, **rejected**, or **not linked to this product yet**), with a link to its NVD page. When Kadratis has read the publisher's record, a second line gives who released it and when, its last update, and **See on CVE.org**.
 - **Exploitation**, when a catalog, an EPSS score or a European identifier is known. See [Exploitation](#exploitation).
@@ -309,7 +320,7 @@ The email to the IT owners announces an exploited vulnerability of any severity,
 
 ## Export
 
-**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order. The separator of the CSV file and the name of the sheet follow the language of your screen. The column titles and the fixed values are in English in every language. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range` (empty on screen), `To confirm: the sources disagree` (**Sources disagree**), `Version not comparable` (**To confirm**), `Version unknown` (**Potential**), `Ruled out` or `No longer matches`. Its **State** column gives `To review`, `Handled` or `Not affected`. The **Source** column gives `NVD`, `CVE.org` or `Kadratis`, separated by commas when several sources matched the row. The last two columns are `Type` and `Software of`, which names the applications that track the software. Above 10,000 vulnerabilities, narrow the filters first.
+**Export** downloads the vulnerabilities that match the filters as a CSV or Excel file, one line per row of the grid, in its order. The separator of the CSV file and the name of the sheet follow the language of your screen. The column titles and the fixed values are in English in every language. In the Excel file, scores, EPSS and dates are values Excel can sort and filter. Its **Match** column gives `Version in range` (on screen, empty or **Exact number unknown**), `To confirm: the sources disagree` (**Sources disagree**), `Version not comparable` (**To confirm**), `Version unknown` (**Potential**), `Ruled out` or `No longer matches`. Its **State** column gives `To review`, `Handled` or `Not affected`. The **Source** column gives `NVD`, `CVE.org` or `Kadratis`, separated by commas when several sources matched the row. The last two columns are `Type` and `Software of`, which names the applications that track the software. Above 10,000 vulnerabilities, narrow the filters first.
 
 ## Email notifications
 
@@ -325,16 +336,16 @@ The recipients are the IT owners of the technology whose account is enabled and 
 ## Where vulnerabilities also appear
 
 - **Technologies list**: the **Vulnerabilities to review** column, in orange when some are critical or high. See [Technologies](technologies.md#working-with-the-list).
-- **Technology workspace**: the **Vulnerabilities** section of the Compliance tab. See [Technologies](technologies.md#vulnerabilities).
+- **Technology workspace**: the **Vulnerabilities** tab. See [Technologies](technologies.md#vulnerabilities).
 - **Utility record**: the **Vulnerabilities** section. See [Utilities](utilities.md#record).
 - **Assets and applications lists**: the **Vulnerabilities to review** column. See [Assets](assets.md#working-with-the-list) and [Applications](applications.md#working-with-the-list).
-- **Asset and application records**: the **Vulnerabilities** section and the badge of severe vulnerabilities in the header. See [Assets](assets.md#operations) and [Applications](applications.md#operations).
+- **Asset and application records**: the **Vulnerabilities** tab and the badge of severe vulnerabilities in the header. See [Assets](assets.md#asset-vulnerabilities) and [Applications](applications.md#application-vulnerabilities).
 - **Dashboard**: the **Vulnerabilities in your estate** tile. See [My dashboard](my-dashboard.md#vulnerabilities).
 - **Kad**: the assistant answers questions about vulnerabilities and changes their state. See [Ask the assistant](#ask-the-assistant).
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the vulnerabilities with the same rights as this page. It counts rows and distinct CVE, as the page does, keeps the technologies in use in the estate when you ask, and says when Kadratis last read each source. For a technology, it says that there is no known vulnerability only after a search that succeeded, and otherwise gives the reason. Ask, for example: "How many critical vulnerabilities are to review on PostgreSQL, by version?" or "Which exploited CVE reach APP-4?"
+[Kad](ai-assistant.md) reads the vulnerabilities with the same rights as this page. It counts rows and distinct CVE, as the page does, keeps the technologies in use in the estate when you ask, and says when Kadratis last read each source. For a technology, it says that there is no known vulnerability only after a search that succeeded, and otherwise gives the reason. It also says where an exact number is missing and which vulnerabilities it may settle, and compares two records of the same version CVE by CVE. Ask, for example: "How many critical vulnerabilities are to review on PostgreSQL, by version?" or "Which exploited CVE reach APP-4?"
 
 Kad also answers from the **To update** view, with the same lines in the same order. Ask, for example: "What should we update first?" or "Which updates does AST-12 need?" It gives the version to move to, what it closes, what stays to confirm or open, and the servers and applications concerned.
 

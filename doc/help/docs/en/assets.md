@@ -167,7 +167,7 @@ Click any row to open the workspace. The workspace has a **header** with quick m
 
 An address that names no asset opens an **Asset not found** page, with a link back to the list.
 
-The tabs are **Overview**, **Operations**, **Network**, **Hardware** (physical asset types only), **Dependencies**, **Relations** and **History** (the changes made to the asset, see [Record history](record-history.md)). A new asset shows only its title, its type and its location. All tabs open once the asset is created.
+The tabs are **Overview**, **Operations**, **Vulnerabilities** (when vulnerabilities are followed), **Network**, **Hardware** (physical asset types only), **Dependencies**, **Relations** and **History** (the changes made to the asset, see [Record history](record-history.md)). A new asset shows only its title, its type and its location. All tabs open once the asset is created.
 
 **Values no longer offered**: The type, the lifecycle, the domain, the administration zone, the type and the subnet of an IP address, and the role of a server in a deployment list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the assets that already have it, which keep it when they are saved. The other assets cannot take it, on this page, in a CSV import or through Kad.
 
@@ -229,7 +229,7 @@ The Overview tab is the asset's home page.
 
 ### Operations { #operations }
 
-The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, the technologies and utilities it carries, and their vulnerabilities. It opens once the asset is created.
+The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, and the technologies and utilities it carries. It opens once the asset is created.
 
 **Cluster**, at the top of the tab:
 
@@ -286,9 +286,9 @@ To make VMware ESXi or FortiOS the operating system of a host, put that technolo
 
 The operating system shows in the **OS** column of the list, in the cluster members table and on the [Connection Map](connection-map.md). Its versions and end of support dates come from the technology: see [Technologies](technologies.md).
 
-#### Vulnerabilities
+### Vulnerabilities { #asset-vulnerabilities }
 
-When vulnerabilities are followed, the last section of the tab lists the vulnerabilities still to review on the software recorded on this asset, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per software and version:
+This tab shows when vulnerabilities are followed. It lists the vulnerabilities still to review on the software recorded on this asset, in the alerts. Its badge and the count next to the title give the number of distinct vulnerabilities to review: click the count to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per software and version:
 
 | Column | What it shows |
 |---|---|
@@ -296,7 +296,9 @@ When vulnerabilities are followed, the last section of the tab lists the vulnera
 | **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
 | **Total** | The distinct vulnerabilities still to review on this line |
 
-**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the asset and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system whose exact version is not recorded, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this asset, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. A retired asset has no section.
+**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the asset and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system whose exact version is not recorded, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this asset, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. For an asset out of service, the tab says that its vulnerabilities are not counted.
+
+A question mark beside a version means that the exact number is missing and that some vulnerabilities may already be fixed. Click the version to go where you enter it. See [Exact number unknown](vulnerabilities.md#exact-number-unknown).
 
 On a Linux server whose inventory lists its packages, **Linux packages to update** follows: one line per package, with the installed version, the version to install, and the vulnerabilities that update closes. The exploited ones come first. Click a package to open it in [What to update first](vulnerabilities.md#to-update). Under the table, a line says how many packages were examined, how many were not recognised, and how many known vulnerabilities have no published fix or are not assessed yet by the distribution. For Red Hat, AlmaLinux, SUSE, Alpine and Debian 11, which publish only the vulnerabilities they fixed, the line says so in place of that number. When the packages are not examined, the line gives the reason, for example a distribution Kadratis does not read. See [Linux packages](vulnerabilities.md#linux-packages).
 

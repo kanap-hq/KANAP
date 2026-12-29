@@ -167,7 +167,7 @@ Cliquez sur n'importe quelle ligne pour ouvrir l'espace de travail. L'espace de 
 
 Une adresse qui ne désigne aucun actif ouvre une page **Actif introuvable**, avec un lien de retour à la liste.
 
-Les onglets sont **Vue d'ensemble**, **Exploitation**, **Réseau**, **Matériel** (types d'actifs physiques uniquement), **Dépendances**, **Relations** et **Historique** (les modifications apportées à l'actif, voir [Historique des fiches](record-history.md)). Un nouvel actif n'affiche que son titre, son type et son site. Tous les onglets s'ouvrent dès que l'actif est créé.
+Les onglets sont **Vue d'ensemble**, **Exploitation**, **Vulnérabilités** (quand les vulnérabilités sont suivies), **Réseau**, **Matériel** (types d'actifs physiques uniquement), **Dépendances**, **Relations** et **Historique** (les modifications apportées à l'actif, voir [Historique des fiches](record-history.md)). Un nouvel actif n'affiche que son titre, son type et son site. Tous les onglets s'ouvrent dès que l'actif est créé.
 
 **Valeurs qui ne sont plus proposées** : le type, le cycle de vie, le domaine, la zone d'administration, le type et le sous-réseau d'une adresse IP, et le rôle d'un serveur dans un déploiement listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les actifs qui l'ont déjà, et ils la gardent quand ils sont enregistrés. Les autres actifs ne peuvent pas la prendre, sur cette page, dans un import CSV ou par Kad.
 
@@ -229,7 +229,7 @@ L'onglet Vue d'ensemble est la page d'accueil de l'actif.
 
 ### Exploitation { #operations }
 
-L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : les applications qu'il héberge, les technologies et les utilitaires qu'il porte, et leurs vulnérabilités. Il s'ouvre une fois l'actif créé.
+L'onglet Exploitation montre le cluster de l'actif et ce qui tourne sur lui : les applications qu'il héberge, et les technologies et les utilitaires qu'il porte. Il s'ouvre une fois l'actif créé.
 
 **Cluster**, en haut de l'onglet :
 
@@ -286,9 +286,9 @@ Pour que VMware ESXi ou FortiOS soit le système d'exploitation d'un hôte, plac
 
 Le système d'exploitation apparaît dans la colonne **OS** de la liste, dans le tableau des membres d'un cluster et sur la [Carte des connexions](connection-map.md). Ses versions et ses dates de fin de support viennent de la technologie : voir [Technologies](technologies.md).
 
-#### Vulnérabilités
+### Vulnérabilités { #asset-vulnerabilities }
 
-Quand les vulnérabilités sont suivies, la dernière section de l'onglet liste les vulnérabilités encore à traiter sur les logiciels renseignés sur cet actif, dans les alertes. Le nombre à côté du titre est celui des vulnérabilités distinctes à traiter : cliquez dessus pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif. Une ligne par logiciel et version :
+Cet onglet s'affiche quand les vulnérabilités sont suivies. Il liste les vulnérabilités encore à traiter sur les logiciels renseignés sur cet actif, dans les alertes. Sa pastille et le nombre à côté du titre donnent le nombre de vulnérabilités distinctes à traiter : cliquez sur ce dernier pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif. Une ligne par logiciel et version :
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
@@ -296,7 +296,9 @@ Quand les vulnérabilités sont suivies, la dernière section de l'onglet liste 
 | **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
 | **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
 
-**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme celles d'un système d'exploitation dont la version exacte n'est pas renseignée, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cet actif, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Un actif retiré n'a pas de section.
+**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'actif et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme celles d'un système d'exploitation dont la version exacte n'est pas renseignée, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cet actif, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Pour un actif hors service, l'onglet dit que ses vulnérabilités ne sont pas comptées.
+
+Un point d'interrogation à côté d'une version signale que le numéro exact manque et que des vulnérabilités sont peut-être déjà corrigées. Cliquez sur la version pour aller là où il se saisit. Voir [Numéro exact inconnu](vulnerabilities.md#exact-number-unknown).
 
 Sur un serveur Linux dont l'inventaire liste les paquets, **Paquets Linux à mettre à jour** suit : une ligne par paquet, avec la version installée, la version à installer et les vulnérabilités que cette mise à jour corrige. Les exploitées viennent en premier. Cliquez sur un paquet pour l'ouvrir dans [Que mettre à jour en premier](vulnerabilities.md#to-update). Sous le tableau, une ligne dit combien de paquets ont été examinés, combien n'ont pas été reconnus, et combien de vulnérabilités connues n'ont pas de correctif publié ou n'ont pas encore été évaluées par la distribution. Pour Red Hat, AlmaLinux, SUSE, Alpine et Debian 11, qui ne publient que les vulnérabilités qu'elles ont corrigées, la ligne le dit à la place de ce nombre. Quand les paquets ne sont pas examinés, la ligne en donne la raison, par exemple une distribution que Kadratis ne lit pas. Voir [Paquets Linux](vulnerabilities.md#linux-packages).
 

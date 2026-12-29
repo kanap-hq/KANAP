@@ -41,7 +41,7 @@ The chain is simple: **Application → Environment → Server**. By the end of t
 
 Go to **IT Landscape → Applications** and click **New application**.
 
-Type the name in the title, for example `Salesforce CRM`, and press Enter. Your application is now in the registry, and its six tabs open for detailed documentation: **Overview**, **Deployments**, **Interfaces**, **Operations**, **Compliance**, and **Relations**.
+Type the name in the title, for example `Salesforce CRM`, and press Enter. Your application is now in the registry, and its tabs open for detailed documentation: **Overview**, **Deployments**, **Interfaces**, **Operations**, **Vulnerabilities**, **Compliance**, and **Relations**.
 
 Then fill in the essentials in the header and the properties panel:
 

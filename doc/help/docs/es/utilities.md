@@ -65,7 +65,10 @@ La búsqueda abarca el nombre, el editor y la referencia.
 
 ## Crear una utilidad { #create }
 
-La mayoría de las utilidades vienen de la [importación del inventario](inventory-import.md), con sus versiones y sus servidores. Para añadir una a mano, haga clic en **Nueva utilidad** e indique su nombre, y después su editor si lo conoce.
+La mayoría de las utilidades vienen de la [importación del inventario](inventory-import.md), con sus versiones y sus servidores. Para añadir una a mano, haga clic en **Nueva utilidad** y escriba su nombre.
+
+- **Es un producto publicado**: **Productos conocidos** muestra hasta cinco bajo el nombre. Haga clic en uno para crear la utilidad con su editor, sus identificadores y, si es un producto del catálogo, sus versiones. Un producto que ya tiene muestra su referencia, y un clic lo abre.
+- **No está en la lista**: indique su nombre, y después su editor si lo conoce.
 
 Un nombre es único entre sus tecnologías y sus utilidades juntas. Cuando el nombre ya existe, Kadratis lo dice: abra la ficha existente y cambie su tipo si hace falta.
 
@@ -78,10 +81,10 @@ La página muestra después, de arriba abajo:
 - **Versiones**: cada versión en uso, con sus fines de soporte y su interruptor de alerta. **Proponer versiones** ofrece versiones publicadas para marcar.
 - **Servidores**: los servidores que tienen la utilidad, con la versión de cada uno.
 - **Vulnerabilidades**: las vulnerabilidades encontradas para esas versiones. Presente cuando se siguen las vulnerabilidades.
-- **Identificadores de vulnerabilidad**: los identificadores de producto CPE y los nombres de CVE.org con los que Kadratis busca las vulnerabilidades.
+- **Identificadores de vulnerabilidad**: los identificadores de producto CPE y los nombres de CVE.org con los que Kadratis busca las vulnerabilidades. El grupo está plegado, y su título dice lo que contiene.
 - **Notas**: texto libre.
 
-Estas secciones funcionan como en una tecnología: consulte [Tecnologías](technologies.md). Cuando el nombre se parece a un producto del catálogo de Kadratis, una línea en la parte superior propone asociarlo. La utilidad toma entonces los identificadores y las versiones del catálogo.
+Estas secciones funcionan como en una tecnología: consulte [Tecnologías](technologies.md). Cuando la utilidad no tiene ningún producto vinculado, una línea en la parte superior de la página le ayuda a elegirlo. Consulte [Vincular una tecnología a su producto](technologies.md#known-product).
 
 Una utilidad no tiene responsables, contactos de soporte, contratos, líneas presupuestarias, proyectos, enlaces ni documentos. Si una de sus utilidades los necesita, cámbiela a tecnología o a aplicación.
 
@@ -113,7 +116,7 @@ No sale ningún correo por una utilidad, aunque esté en las alertas: los correo
 
 Elija el nuevo tipo. Antes de que confirme, la ventana dice lo que se conserva, lo que pasa a la nueva ficha, lo que ya no aparece y lo que se pierde. Cuando cambia varias fichas, las que no pueden cambiar conservan su tipo, con el motivo, y las demás cambian.
 
-En todos los casos se conservan las versiones, los servidores, las vulnerabilidades con sus decisiones y el historial. La ficha toma una referencia nueva, y los enlaces a la antigua abren la nueva ficha. El cambio queda escrito en el historial. La [importación del inventario](inventory-import.md) sigue a la ficha: la próxima la actualiza con su nuevo tipo.
+Se conservan las versiones, los servidores, las vulnerabilidades con sus decisiones y el historial. La ficha toma una referencia nueva, y los enlaces a la antigua abren la nueva ficha. Una [unión](#merge) conserva menos: vea más abajo. El cambio queda escrito en el historial. La [importación del inventario](inventory-import.md) sigue a la ficha: la próxima la actualiza con su nuevo tipo.
 
 ### Entre tecnología y utilidad
 
@@ -124,7 +127,7 @@ El número se conserva: `TEC-29` pasa a ser `UTI-29`. No se borra nada.
 
 Una aplicación que declara el software conserva su vínculo con él.
 
-### Hacia una aplicación
+### Hacia una aplicación { #to-application }
 
 Kadratis crea una aplicación, y la ficha pasa a ser su [software seguido](applications.md#tracked-software).
 
@@ -140,6 +143,17 @@ Cuando **una aplicación ya tiene este nombre** y no sigue ningún software, Kad
 - Los responsables, los contratos, los incidentes y los demás vínculos de la ficha se añaden a los de la aplicación.
 - Los servidores donde aún no está se unen al despliegue de su entorno. Kadratis crea los despliegues que faltan.
 - **Este cambio no se puede deshacer.**
+
+#### Unir el mismo producto { #merge }
+
+Cuando una aplicación ya sigue el mismo producto, la ficha se une a su software seguido. Haga clic en **Unir** en el [software seguido](applications.md#tracked-software) de la aplicación, o use **Cambiar de tipo** en la ficha. Kadratis reconoce el mismo producto por su entrada del catálogo, por un identificador común o por su nombre.
+
+- **Las versiones, los servidores y las vulnerabilidades** se ponen en común. Un servidor que tenía dos veces la misma versión conserva una sola línea, con su número exacto.
+- **Las decisiones**: donde la aplicación ya tiene una sobre una vulnerabilidad, se queda. En las demás, se conserva la de la ficha.
+- **La aplicación** conserva sus propios campos. Los responsables, los contactos de soporte, los contratos, las líneas presupuestarias, los proyectos, los enlaces, los documentos y los incidentes de la ficha pasan a ella.
+- **Los servidores en los que aún no está** se unen al despliegue de su entorno. Kadratis crea los despliegues que faltan.
+- **Lo que se pierde**: el historial de la ficha, y sus decisiones donde la aplicación tenía las suyas. Cuando la aplicación ya había tomado otra ficha, los enlaces antiguos a esta dejan de funcionar: la línea **Referencia** de la ventana lo dice.
+- **Una unión no se puede deshacer.**
 
 ### Desde una aplicación
 
@@ -163,8 +177,9 @@ La ventana da el motivo. Una ficha conserva su tipo en estos casos:
 
 - **Sistema operativo**: sigue siendo una tecnología.
 - **Nombre o producto del catálogo ya usado** por una ficha del nuevo tipo.
-- **Aplicación con este nombre que ya sigue un software**, hacia una aplicación: haga clic primero en **Dejar de seguir** en esa aplicación, o elimine la ficha.
+- **Aplicación con este nombre que sigue otro software**, hacia una aplicación: haga clic primero en **Dejar de seguir** en esa aplicación, o elimine la ficha.
 - **Tecnología o utilidad que declaran aplicaciones**, hacia una aplicación: quite primero esos vínculos.
+- **Notas demasiado largas para juntarlas**, en una unión: la ventana las nombra. Acorte una y vuelva a intentarlo.
 - **Aplicación usada por interfaces**: es origen, destino o middleware de una interfaz, o hay flujos de interfaz que pasan por sus despliegues.
 - **Suite** que contiene aplicaciones.
 - **Contrato o línea presupuestaria que usted no ve**, vinculado a la ficha, cuando el cambio parte de una aplicación o lleva a ella. Pida a alguien que lo vea que haga el cambio.
@@ -187,7 +202,7 @@ Para conservar una sola herramienta dejada de lado, use **Retomar** en la import
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las utilidades y, con su aprobación, las crea, las modifica, las elimina y cambia el tipo de una ficha. Pregunte, por ejemplo: «¿Qué servidores tienen 7-Zip, y en qué versión?» o «Cambia TEC-29 a utilidad.» Cuando una aplicación y una tecnología tienen el mismo nombre, Kad pregunta cuál. Como en la pantalla, cambiar una aplicación a tecnología o a utilidad no se puede deshacer.
+[Kad](ai-assistant.md) lee las utilidades y, con su aprobación, las crea, las modifica, las elimina, las vincula a su producto, cambia el tipo de una ficha y la une a la aplicación que sigue el mismo producto. Pregunte, por ejemplo: «¿Qué servidores tienen 7-Zip, y en qué versión?» o «Cambia TEC-29 a utilidad.» Cuando una aplicación y una tecnología tienen el mismo nombre, Kad pregunta cuál. Como en la pantalla, una unión no se puede deshacer, ni tampoco cambiar una aplicación a tecnología o a utilidad.
 
 ## Consejos
 
