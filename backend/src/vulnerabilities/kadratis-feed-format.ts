@@ -14,7 +14,7 @@ export type VendorFix = {
   cve_id: string;
   /** The product's key in the technology catalog. */
   product: string;
-  /** Ascending. */
+  /** Ascending when every one is dotted numbers. One in the vendor's own numbering (`15SU5`) is shown, never compared. */
   fixed: string[];
   /** From this branch on, the feed cannot tell whether the fix is there. */
   uncertain_from: string | null;
@@ -37,6 +37,11 @@ export class FeedSignatureRefused extends FeedRefused {}
 const CVE = /^CVE-\d{4}-\d{4,}$/;
 const PRODUCT = /^[a-z0-9][a-z0-9-]*$/;
 const VERSION = /^\d{1,9}(\.\d{1,9}){0,5}$/;
+/**
+ * A version in its vendor's own numbering: `15SU5`, `X15.5.20`, `3.3 Patch 12`, `9.4(5a)`. Forty plain
+ * characters at most, with a digit and another sign than digits and dots, which are the form above.
+ */
+const VENDOR_VERSION = /^(?=.*\d)(?=.*[^\d.])[A-Za-z0-9](?:[A-Za-z0-9 ._()+-]{0,38}[A-Za-z0-9)])?$/;
 const STATUS = /^[a-z_]{1,40}$/;
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const SIGNATURE = /^[A-Za-z0-9+/]{86}==$/;
@@ -94,6 +99,16 @@ export function parseFeed(text: string): KadratisFeed {
 
 const matches = (value: unknown, pattern: RegExp): value is string => typeof value === 'string' && pattern.test(value);
 const numbersOf = (version: string): number[] => version.split('.').map(Number);
+const isVersion = (value: unknown): value is string => matches(value, VERSION) || matches(value, VENDOR_VERSION);
+
+/**
+ * Whether every version of an entry is dotted numbers, the only ones this format orders. With one that
+ * is not, the entry says no branch, no order and no verdict: `15SU5` read as a number would rule out
+ * every installed version. To ask before any `numbersOf`.
+ */
+export function isComparable(entry: { fixed: readonly string[]; uncertain_from?: string | null }): boolean {
+  return [...entry.fixed, ...(entry.uncertain_from == null ? [] : [entry.uncertain_from])].every((version) => VERSION.test(version));
+}
 
 /** The name of the first field that breaks the contract, or null. */
 function faultOf(raw: any): string | null {
@@ -101,10 +116,13 @@ function faultOf(raw: any): string | null {
   if (!matches(raw.cve, CVE)) return 'cve';
   if (!matches(raw.product, PRODUCT)) return 'product';
   const { fixed } = raw;
-  if (!Array.isArray(fixed) || fixed.length === 0 || fixed.length > MAX_FIXED || !fixed.every((version) => matches(version, VERSION))) return 'fixed';
-  if (fixed.some((version, i) => i > 0 && compareSegments(numbersOf(fixed[i - 1]), numbersOf(version)) >= 0)) return 'fixed';
-  if (raw.uncertain_from !== undefined
-    && (!matches(raw.uncertain_from, VERSION) || !isNewer(numbersOf(raw.uncertain_from), numbersOf(fixed[fixed.length - 1])))) return 'uncertain_from';
+  if (!Array.isArray(fixed) || fixed.length === 0 || fixed.length > MAX_FIXED || !fixed.every(isVersion)) return 'fixed';
+  if (new Set(fixed).size !== fixed.length) return 'fixed';
+  if (isComparable({ fixed }) && fixed.some((version, i) => i > 0 && compareSegments(numbersOf(fixed[i - 1]), numbersOf(version)) >= 0)) return 'fixed';
+  if (raw.uncertain_from !== undefined) {
+    if (!isVersion(raw.uncertain_from)) return 'uncertain_from';
+    if (isComparable({ fixed, uncertain_from: raw.uncertain_from }) && !isNewer(numbersOf(raw.uncertain_from), numbersOf(fixed[fixed.length - 1]))) return 'uncertain_from';
+  }
   if (!matches(raw.status, STATUS)) return 'status';
   if ([raw.method, raw.source_url, raw.quote].some((text) => typeof text === 'string' && text.includes('\0'))) return 'a null character';
   if (typeof raw.method !== 'string' || raw.method.length > MAX_METHOD) return 'method';
@@ -163,9 +181,9 @@ export function branchOf(installed: string | null, keys: readonly string[]): str
     .reduce<string | null>((best, key) => (best == null || numbersOf(key).length > numbersOf(best).length ? key : best), null);
 }
 
-/** The fix the entry names in a branch: the later one when two fall in it. */
+/** The fix the entry names in a branch: the later one when two fall in it. None for an entry that cannot be compared. */
 export function fixInBranch(fixed: readonly string[], branch: string | null): string | null {
-  if (!branch || !VERSION.test(branch)) return null;
+  if (!branch || !VERSION.test(branch) || !isComparable({ fixed })) return null;
   const key = numbersOf(branch);
   return fixed.filter((version) => belongs(numbersOf(version), key))
     .reduce<string | null>((last, version) => (last == null || compareSegments(numbersOf(version), numbersOf(last)) > 0 ? version : last), null);
@@ -174,12 +192,12 @@ export function fixInBranch(fixed: readonly string[], branch: string | null): st
 /**
  * Where a version's branch stands when the entry names no fix in it: newer than every fix
  * (`newer`), else the first fix above the version (`above`), which is then older than that fix.
- * Neither when the entry has a fix in the branch, or when the branch cannot be read.
+ * Neither when the entry has a fix in the branch, or when the branch or the entry cannot be read.
  */
-export function branchWithoutFix(entry: Pick<VendorFix, 'fixed'>, version: InstalledVersion): { newer: boolean; above: string | null } {
+export function branchWithoutFix(entry: Pick<VendorFix, 'fixed'> & Partial<Pick<VendorFix, 'uncertain_from'>>, version: InstalledVersion): { newer: boolean; above: string | null } {
   const own = readInstalled(version.installed);
   const none = { newer: false, above: null };
-  if (!own || !version.branch || !VERSION.test(version.branch) || !belongs(own.numbers, numbersOf(version.branch))) return none;
+  if (!isComparable(entry) || !own || !version.branch || !VERSION.test(version.branch) || !belongs(own.numbers, numbersOf(version.branch))) return none;
   if (fixInBranch(entry.fixed, version.branch)) return none;
   if (isNewer(numbersOf(version.branch), numbersOf(entry.fixed[entry.fixed.length - 1]))) return { newer: true, above: null };
   return { newer: false, above: entry.fixed.find((fix) => compareSegments(numbersOf(fix), own.numbers) > 0) ?? null };
@@ -193,8 +211,8 @@ export function fixVerdict(
 ): { verdict: FixVerdict; fixedVersion: string | null } {
   const toConfirm = { verdict: 'to_confirm', fixedVersion: null } as const;
   const own = readInstalled(version.installed);
-  // 1. Not reviewed, unreadable, or read in a branch it is not of.
-  if (entry.status !== 'confirmed' || !own || !version.branch || !VERSION.test(version.branch)) return toConfirm;
+  // 1. Not reviewed, in the vendor's own numbering, unreadable, or read in a branch it is not of.
+  if (entry.status !== 'confirmed' || !isComparable(entry) || !own || !version.branch || !VERSION.test(version.branch)) return toConfirm;
   const branch = numbersOf(version.branch);
   if (!belongs(own.numbers, branch)) return toConfirm;
   const fix = fixInBranch(entry.fixed, version.branch);
