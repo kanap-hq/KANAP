@@ -154,6 +154,13 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(screen.queryByRole('button', { name: 'Record on a server' })).toBeNull();
   });
 
+  it('leads nowhere from the software of the application itself, which is taken off in its own section', () => {
+    const own = row({ technology: { id: 'sw-1', name: 'Adobe Acrobat', reference: null, kind: 'application' }, servers: [], declared: true });
+    renderSection({ kind: 'application', subjectReference: 'APP-3', data: { rows: [own], totals: { open: 6, severe: 3, exploited_severe: 1 } } });
+    expect(screen.getByText('Declared')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Declared' })).toBeNull();
+  });
+
   it('lists apart, under its own title, what a cluster\'s members carry', () => {
     renderSection({
       data: {
