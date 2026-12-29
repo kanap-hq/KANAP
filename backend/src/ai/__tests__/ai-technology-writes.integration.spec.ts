@@ -1444,6 +1444,69 @@ async function testTechnologyFromCveName(harness: Harness) {
   }
 }
 
+/** A record typed by hand and its product: said on the card of a creation, linked on one that is there, as on the screens. */
+async function testKnownProducts(harness: Harness) {
+  const { Features } = require('../../config/features');
+  const saved = { feed: Features.VULNERABILITY_FEED_ENABLED, list: Features.CVE_LIST_FEED_ENABLED };
+  Features.VULNERABILITY_FEED_ENABLED = true;
+  Features.CVE_LIST_FEED_ENABLED = true;
+  try {
+    await withSeededTransaction(harness, async (runner, seed) => {
+      await runner.query(
+        `INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary)
+         SELECT id, 'published', now(), now(), 'Spec' FROM unnest($1::text[]) AS id`, [['CVE-2096-87001', 'CVE-2096-87002', 'CVE-2096-87003']],
+      );
+      await runner.query(
+        `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products)
+         VALUES ('CVE-2096-87001', 'cna', 'Padspec', 'Padspec++', 'padspec', 'padspec', 'affected', '[]', '{}'),
+                ('CVE-2096-87002', 'cna', 'Zipspec', 'Archivespec', 'zipspec', 'archivespec', 'affected', '[]', '{}'),
+                ('CVE-2096-87003', 'cna', 'Lampspec', 'Lampspec', 'lampspec', 'lampspec', 'affected', '[]', '{}')`,
+      );
+      const ctx = context(seed, runner, 'known-products');
+      const create = (fields: Record<string, unknown>) => executeToolPreview(harness, ctx, 'create_business_record', { entity_type: 'utilities', fields });
+      const refuse = (fields: Record<string, unknown>, reason: RegExp) => expectRejects(() => harness.previews.createPreview(ctx, 'create_business_record', { entity_type: 'utilities', fields }), reason);
+      const recordOf = async (id: string) => (await runner.query(`SELECT name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, id]))[0];
+
+      // The card of a creation says the product, and the approval links it.
+      const card = await create({ name: 'Padspec++' });
+      assert.deepEqual([card.changes.cve_name.to, card.changes.editor.to], ['Padspec · Padspec++', 'Padspec']);
+      const free = await create({ name: 'Archivespec', from_catalog: false });
+      assert.equal('cve_name' in free.changes, false, 'typed as it is, on request');
+      const made = await approvePreview(harness, ctx, card);
+      assert.deepEqual((await recordOf(made.target.entity_id)).cve_names.map(({ product }: any) => product), ['Padspec++']);
+      await refuse({ name: 'vCenter Server' }, /looks like "VMware vSphere"/);
+
+      // One that was typed: its detail says what it looks like, and the suggestion is linked under its own name.
+      const typed = (await approvePreview(harness, ctx, free)).target;
+      const detail = await harness.app.get(require('../ai-tool.registry').AiToolRegistry).execute(ctx, 'get_entity_detail', { entity_type: 'utilities', entity_id: typed.ref });
+      assert.deepEqual(detail.data.catalog_suggestion, { name: 'Archivespec', publisher: 'Zipspec' });
+      await refuse({ name: 'Archivespec', catalog_entry: 'Nothing' }, /no .* catalog entry is named "Nothing"/);
+      await refuse({ name: 'Archivespec', catalog_entry: 'Archivespec', notes: 'x' }, /changes nothing else/);
+      const link = await create({ name: 'Archivespec', catalog_entry: 'Archivespec' });
+      assert.deepEqual([link.target.entity_id, link.changes.cve_name.to], [typed.entity_id, 'Zipspec · Archivespec']);
+      assert.match(link.summary, /^Update utility/);
+      assert.equal((await recordOf(typed.entity_id)).cve_names.length, 0, 'nothing before the approval');
+      await approvePreview(harness, ctx, link);
+      const linked = await recordOf(typed.entity_id);
+      assert.deepEqual([linked.name, linked.editor, linked.cve_names.length], ['Archivespec', 'Zipspec', 1]);
+
+      // No product answers its name: the person names an entry of the catalog.
+      const other = await approvePreview(harness, ctx, await create({ name: 'Our dashboards' }));
+      // Or a published name; a record linked in between refuses it.
+      const late = await approvePreview(harness, ctx, await create({ name: 'Lampspec', from_catalog: false }));
+      const lamp = await create({ name: 'Lampspec', cve_name: { vendor: 'Lampspec', product: 'Lampspec' } });
+      assert.equal(lamp.target.entity_id, late.target.entity_id);
+      await runner.query(`UPDATE technologies SET cpe_products = '{a:lampspec:lampspec}' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, late.target.entity_id]);
+      assert.match((await approveFailingPreview(harness, ctx, lamp)).error_message, /no longer applies/);
+      await approvePreview(harness, ctx, await create({ name: 'Our dashboards', catalog_entry: 'Grafana' }));
+      assert.equal((await recordOf(other.target.entity_id)).catalog_key, 'grafana');
+    });
+  } finally {
+    Features.VULNERABILITY_FEED_ENABLED = saved.feed;
+    Features.CVE_LIST_FEED_ENABLED = saved.list;
+  }
+}
+
 async function testTechnologyUnknownFamilyIsRefused(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'technology-unknown-family');
@@ -3151,6 +3214,7 @@ async function run() {
     await testApplicationsRightIsReverifiedAtExecutionAndUndo(harness);
     await testTechnologyFreeCreate(harness);
     await testTechnologyFromCveName(harness);
+    await testKnownProducts(harness);
     await testTechnologyUnknownFamilyIsRefused(harness);
     await testTechnologyAdoption(harness);
     await testTechnologyCatalogAmbiguousAndFreeOnRequest(harness);

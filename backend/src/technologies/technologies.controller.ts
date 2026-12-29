@@ -21,7 +21,6 @@ import { TechnologiesService, type Opts } from './technologies.service';
 import { TechnologiesDeleteService } from './technologies-delete.service';
 import { TechnologiesRelationsService, technologyRelationKindOrThrow, type TechnologyRelationsContext } from './technologies-relations.service';
 import { attachCatalogScreen, type CatalogScreen } from './catalog/catalog-screen';
-import { catalogSuggestionFor, linkCatalogSuggestion } from './catalog/catalog-suggestion';
 import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { TechnologyLinksCsvService, type LinkFileImportRequest } from './technology-links-csv.service';
 import { TechnologyLinksService, type ApplicationsReach, type LinkInput } from './technology-links.service';
@@ -219,23 +218,6 @@ export class TechnologiesController {
   @Post('adopt')
   adopt(@Body() body: { catalog_key?: string; language?: string }, @Tenant() ctx: TenantRequest) {
     return this.catalog.adopt(String(body?.catalog_key ?? ''), { ...this.opts(ctx), language: body?.language });
-  }
-
-  /** The catalog entry a hand-typed technology looks like, when one is clear: `{ suggestion }`, null otherwise. */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'reader')
-  @Get(':id/catalog-suggestion')
-  async catalogSuggestion(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    const { suggestion } = await catalogSuggestionFor(this.catalog, id, this.opts(ctx));
-    return { suggestion };
-  }
-
-  /** Attaches the technology to the proposed entry, `{ catalog_key }`: the adoption, under its own name. */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'member')
-  @Post(':id/catalog-link')
-  catalogLink(@Param('id') id: string, @Body() body: { catalog_key?: string; language?: string }, @Tenant() ctx: TenantRequest) {
-    return linkCatalogSuggestion(this.catalog, id, body?.catalog_key, { ...this.opts(ctx), language: body?.language });
   }
 
   /** The typed versions the catalog writes otherwise, with what is linked to them (`versionMoves`). */

@@ -27,9 +27,10 @@ const pairs = (names: unknown): Array<{ vendor: string; product: string }> =>
 export class InventoryNamesService {
   constructor(private readonly catalog: TechnologyCatalogService, private readonly cveNames: CveNamesService) {}
 
-  async load(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[]): Promise<RecognitionNames> {
+  /** `except`: the record whose own product is looked for, which is no answer to itself. */
+  async load(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[], except?: string): Promise<RecognitionNames> {
     const technologies: TechnologyRow[] = await mg.query(
-      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} ORDER BY item_number`, [tenantId],
+      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND id IS DISTINCT FROM $2::uuid${kindAnd(null, RECORD_KINDS)} ORDER BY item_number`, [tenantId, except ?? null],
     );
     const applications: Array<{ id: string; name: string; editor: string | null; in_house: boolean }> = await mg.query(
       `SELECT id, name, editor, in_house FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' ORDER BY id`, [tenantId],
@@ -148,11 +149,9 @@ export class InventoryNamesService {
     const read = readProductName(name);
     const own = new Set(nameKeys(read).filter((key) => !isBareProductName(key) && !isGeneric(key)));
     const itself = ({ vendor, product }: { vendor: string; product: string }) => cveNameKey(vendor) === cveNameKey(product);
-    // The keys drop the signs: `Notepad++` is not `Notepad--`.
-    const sign = (product: string) => /[+#-]*$/.exec(product.trim())![0];
     const given = (vendor: string) => publishers.some((publisher) => isPublisher(vendor, publisher));
     const found = (await this.published(mg, cveProductKeys(read))).filter((other) => sameReadProduct(read, readProductName(other))
-      || (own.has(cveNameKey(other.product)) && sign(other.product) === sign(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
+      || (own.has(cveNameKey(other.product)) && signsOf(other.product) === signsOf(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
     const key = (other: { vendor: string; product: string }) => `${cveNameKey(other.vendor)}|${cveNameKey(other.product)}`;
     return [{ vendor: name.vendor, product: name.product }, ...found.sort((a, b) => b.cves - a.cves).filter((other) => key(other) !== key(name)).map(({ vendor, product }) => ({ vendor, product }))].slice(0, 10);
   }
@@ -183,6 +182,9 @@ export function isProduct(row: Omit<TechnologyRow, 'id'>, product: SoftwareProdu
   if (product.kind === 'cve_name' && pairs(row.cve_names).some((name) => cveNameKey(name.vendor) === cveNameKey(product.vendor) && cveNameKey(name.product) === cveNameKey(product.product))) return true;
   return row.name.trim().toLowerCase() === product.name.trim().toLowerCase();
 }
+
+/** The signs a name ends with, which the keys drop: `Notepad++` is not `Notepad--`. */
+export const signsOf = (product: string): string => /[+#-]*$/.exec(product.trim())![0];
 
 const NOTHING_TAKEN = { keys: new Set<string>(), names: new Set<string>() };
 

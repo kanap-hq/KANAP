@@ -11,13 +11,13 @@ import { softwareIdentity } from '../../inventory/software-name';
 import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../technologies/installed-version';
+import { findProducts } from '../../technologies/known-products.service';
 import { everyKind, kindAnd } from '../../technologies/software-kind';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { TechnologyLinksService, type LinkOpts } from '../../technologies/technology-links.service';
 import { optionalText, readSoftware, UUID_RE } from '../../technologies/technology-rows';
 import { versionOrderSql } from '../../technologies/version-order';
-import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../../vulnerabilities/cve-names.service';
 import { countColumnsSql, countingLinkSql, linkNamesRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { Application } from '../application.entity';
@@ -173,6 +173,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     const words = String(q ?? '').trim().toLowerCase();
     if (words.length < 2) return { items: [] };
     const has = (...texts: Array<string | null>) => texts.some((text) => text?.toLowerCase().includes(words));
+    const { entries, published } = await findProducts(this.catalog, this.cveNames, mg, tenantId, words);
     const followed: Array<{ id: string; name: string; editor: string | null; catalog_key: string | null }> = await mg.query(
       `SELECT id, name, editor, catalog_key FROM technologies WHERE tenant_id = $1${kindAnd(null, ['application'])} ORDER BY lower(name), id`, [tenantId],
     );
@@ -181,16 +182,11 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
       .map((row) => ({ target: { kind: 'software', id: row.id }, name: row.name, editor: row.editor, applications: applications.get(row.id)! }));
     const offered = new Set(items.map((item) => item.name.toLowerCase()));
     const held = new Set(followed.filter((row) => applications.has(row.id)).map((row) => row.catalog_key));
-    for (const product of Array.from((await this.catalog.effectiveProducts(mg)).values()).filter((entry) => entry.family !== 'operating_system' && !held.has(entry.key) && has(entry.name, entry.editor))
-      .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' })).slice(0, CHOICES)) {
-      items.push({ target: { kind: 'catalog', key: product.key }, name: product.name, editor: product.editor, applications: [] });
-      offered.add(product.name.toLowerCase());
+    for (const { key, name, editor } of entries.filter((entry) => entry.family !== 'operating_system' && !held.has(entry.key)).slice(0, CHOICES)) {
+      items.push({ target: { kind: 'catalog', key }, name, editor, applications: [] });
     }
-    if (cveListEnabled()) {
-      const { items: published } = await this.cveNames.offers(mg, tenantId, words, () => this.catalog.cveNames(mg, words));
-      for (const { vendor, product, name, editor } of published.filter((row) => !offered.has(row.name.toLowerCase())).slice(0, CHOICES)) {
-        items.push({ target: { kind: 'cve_name', vendor, product, name, editor }, name, editor, applications: [] });
-      }
+    for (const { vendor, product, name, editor } of published.filter((row) => !offered.has(row.name.toLowerCase())).slice(0, CHOICES)) {
+      items.push({ target: { kind: 'cve_name', vendor, product, name, editor }, name, editor, applications: [] });
     }
     return { items };
   }

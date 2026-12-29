@@ -1,11 +1,6 @@
-import { ConflictException } from '@nestjs/common';
-import type { EntityManager } from 'typeorm';
-import type { AuditSourceOptions } from '../../audit/audit.service';
 import { accentFreeKey, nameWords } from '../../common/name-matching';
 import { productRelease } from '../../vulnerabilities/vulnerability-rules';
-import { readSoftware } from '../technology-rows';
-import type { CatalogProduct, TechnologyCatalogService } from './technology-catalog.service';
-import { kindAnd, RECORD_KINDS } from '../software-kind';
+import type { CatalogProduct } from './technology-catalog.service';
 
 /**
  * The catalog entry a hand-typed technology looks like (lot V1 of 26.12.5): one proposal, only when
@@ -80,37 +75,4 @@ export function suggestCatalogEntry(
       .some((listed) => typed.join('') === withoutPublisher(listed, vendors).join(''));
   });
   return close.length === 1 ? close[0] : null;
-}
-
-type Opts = { manager: EntityManager; tenantId: string; userId?: string | null; audit?: AuditSourceOptions };
-
-/** The proposal for one technology; none once it has a catalog key, or is retired. */
-export async function catalogSuggestionFor(catalog: TechnologyCatalogService, idOrRef: string, opts: Opts) {
-  const { manager: mg, tenantId } = opts;
-  const technology = await readSoftware(mg, tenantId, idOrRef, RECORD_KINDS);
-  if (technology.catalog_key || technology.lifecycle === 'retired') return { technology_id: technology.id, suggestion: null };
-  const others: Array<{ name: string; catalog_key: string | null }> = await mg.query(
-    `SELECT name, catalog_key FROM technologies WHERE tenant_id = $1 AND id <> $2${kindAnd(null, RECORD_KINDS)}`,
-    [tenantId, technology.id],
-  );
-  const entry = suggestCatalogEntry(technology, catalog.all(), {
-    keys: new Set(others.map((row) => row.catalog_key).filter((key): key is string => !!key)),
-    names: new Set(others.map((row) => accentFreeKey(row.name))),
-  });
-  return {
-    technology_id: technology.id,
-    suggestion: entry ? { key: entry.key, name: entry.name, editor: entry.editor } : null,
-  };
-}
-
-/**
- * Attaches the technology to the entry proposed for it, through the adoption (which completes the
- * record and keeps its name). The key is checked against today's proposal: nothing else attaches here.
- */
-export async function linkCatalogSuggestion(catalog: TechnologyCatalogService, idOrRef: string, key: unknown, opts: Opts & { language?: unknown }) {
-  const { technology_id, suggestion } = await catalogSuggestionFor(catalog, idOrRef, opts);
-  if (!suggestion || suggestion.key !== String(key ?? '')) {
-    throw new ConflictException('This suggestion no longer applies. Reload the page.');
-  }
-  return catalog.adopt(suggestion.key, { ...opts, into: technology_id });
 }
