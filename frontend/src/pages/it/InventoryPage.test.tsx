@@ -533,6 +533,24 @@ describe('Inventory import', () => {
       expect(await screen.findByRole('group', { name: 'Utilities (2)' })).toBeInTheDocument();
     });
 
+    it('gives one line to a record that an entry of the catalog completes', async () => {
+      web.get.mockImplementation(async (url: string) => ({ data: { items: ({
+        '/utilities': [{ id: 'u70', reference: 'UTI-70', name: 'WinRAR', editor: 'Win-Rar' }, { id: 'u71', reference: 'UTI-71', name: 'WinRAR themes', editor: null }],
+        '/technologies/catalog': [{ key: 'winrar', kind: 'utility', name: 'WinRAR', editor: 'RARLAB', completes: 'UTI-70', completes_id: 'u70' }],
+        '/technologies/cve-names': [{ vendor: 'win-rar', product: 'winrar', name: 'WinRAR', editor: 'Win-Rar', technology: { id: 'u70', reference: 'UTI-70', name: 'WinRAR' } }],
+      } as Record<string, unknown[]>)[url] ?? [] } }));
+      server = new FakeInventory([ODDITY()], []);
+      show();
+      await answer('Oddity', 'Something else');
+      fireEvent.change(await screen.findByRole('combobox', { name: 'Technology, utility or application' }), { target: { value: 'winrar' } });
+      const line = await screen.findByRole('option', { name: /Completes UTI-70/ });
+      expect(line).toHaveTextContent('WinRARCompletes UTI-70 · Publisher: RARLAB');
+      expect(screen.getAllByText(/UTI-70/)).toHaveLength(1);
+      expect(screen.getByRole('option', { name: /WinRAR themes/ })).toHaveTextContent('UTI-71');
+      fireEvent.click(line);
+      await waitFor(() => expect(sent('POST /inventory/software/decide')).toEqual([{ ids: ['s3'], decision: { action: 'link', target: { kind: 'catalog', key: 'winrar', as: 'utility' } } }]));
+    });
+
     it('says the workstations left aside beside the reading, and takes them back', async () => {
       server.servers = [aServer('w1', 'DESK-01', { state: 'set_aside', reason: 'workstation', os: { name: 'Windows 11', version: null, build: null } })].map((row) => ({ ...row, ruled: { ...row } }));
       show();
