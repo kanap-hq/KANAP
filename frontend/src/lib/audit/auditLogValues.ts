@@ -1141,7 +1141,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   // The Netbox matches, named as the Netbox page names its sections, and the places of GLPI as its card does.
   'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
   'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },
-  'ai_adapter_configs.glpi_site_map': { key: 'admin:aiAdmin.glpi.places.title', fallback: 'Locations in GLPI' },
+  'ai_adapter_configs.glpi_site_map': { key: 'it:pages.settings.glpi.places', fallback: 'Locations in GLPI' },
   'ai_adapter_configs.os_map': { key: 'it:pages.netbox.mappings.operatingSystems', fallback: 'Operating systems' },
   'ai_adapter_configs.cluster_map': { key: 'it:pages.netbox.mappings.clusters', fallback: 'Clusters' },
   'ai_adapter_configs.cluster_names': { key: 'it:pages.netbox.mappings.columns.netboxCluster', fallback: 'Netbox cluster' },

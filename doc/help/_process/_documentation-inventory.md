@@ -200,6 +200,7 @@ _Note: `/ops/opex`, `/ops/capex` and their line addresses (`/ops/opex/:id`, `/op
 | `/it/administration-view` | AdministrationViewPage | **DOCUMENTED** | `administration-view.md` |
 | `/it/inventory` | InventoryPage | **DOCUMENTED** | `inventory-import.md` |
 | `/it/settings/netbox` | NetboxSyncPage | **DOCUMENTED** | `netbox.md` |
+| `/it/settings/glpi` | GlpiMatchesPanel | **DOCUMENTED** | `inventory-import.md` |
 
 **Applications**
 

@@ -2604,6 +2604,96 @@
       ]
     },
     {
+      "id": "it.settings-glpi",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "glpi",
+        "in": "path"
+      },
+      "href": "/it/settings/glpi",
+      "open": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "inventory-import"
+      },
+      "label": {
+        "en": "GLPI",
+        "fr": "GLPI",
+        "de": "GLPI",
+        "es": "GLPI"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.settings.glpi.place",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Place in GLPI",
+            "fr": "Lieu dans GLPI",
+            "de": "Ort in GLPI",
+            "es": "Lugar en GLPI"
+          }
+        },
+        {
+          "key": "it:pages.netbox.mappings.columns.location",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Location",
+            "fr": "Site",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        },
+        {
+          "key": "it:pages.settings.glpi.places",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Locations in GLPI",
+            "fr": "Lieux de GLPI",
+            "de": "Orte in GLPI",
+            "es": "Lugares de GLPI"
+          }
+        }
+      ]
+    },
+    {
       "id": "portfolio.settings-criteria",
       "scope": {
         "cloud": "module",

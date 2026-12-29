@@ -2,7 +2,7 @@ import React from 'react';
 import { Alert, Box, Button, MenuItem, Select, TextField } from '@mui/material';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryApplied,
@@ -743,6 +743,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
         title={t(`${K}title`)}
         actions={started && (
           <>
+            {glpi && <Button variant="action" component={RouterLink} to="/it/settings/glpi">{t('pages.netbox.tabs.mappings')}</Button>}
             {glpi ? <GlpiReadButton glpi={glpi} onRefused={setRefusal} /> : !dropping && <Button variant="action" onClick={() => setDropping(true)}>{t(`${K}actions.otherFile`)}</Button>}
             <HistoryPanelButton><InventoryHistory /></HistoryPanelButton>
             {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite }))}

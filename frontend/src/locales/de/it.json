@@ -1988,7 +1988,8 @@
       "title": "IT-Landschaft Einstellungen",
       "tabs": {
         "lists": "Listen",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "Die Einstellungen zu Schwachstellen konnten nicht geladen werden.",
@@ -2245,6 +2246,18 @@
         "zoneRequired": "Wählen Sie eine Netzwerkzone",
         "durationInvalid": "Eine ganze Zahl von Minuten, 1 oder mehr",
         "tooManyLevels": "Höchstens {{max}} Stufen"
+      },
+      "glpi": {
+        "lastReading": "Zuletzt gelesen",
+        "places": "Orte in GLPI",
+        "placesHint": "Ein Ort in GLPI, der wie ein Standort heißt, wird von selbst zugeordnet. Bei einem Ort ohne Zuordnung fragt der Inventarimport nach, und Ihre Antwort bleibt hier gespeichert. Eine Auswahl hier gilt für die nächsten Server. Bei einem vorhandenen Datensatz fragt der Import nach.",
+        "notRead": "Die Zuordnungen erscheinen hier nach dem ersten Lesen von GLPI.",
+        "noPlace": "GLPI gibt für Ihre Server keinen Ort an. Tragen Sie den Ort der Computer in GLPI ein und lesen Sie erneut.",
+        "place": "Ort in GLPI",
+        "servers": "Server",
+        "sameName": "Gleicher Name",
+        "nameOf": "Nach {{place}}",
+        "above": "Wie {{place}}"
       }
     },
     "netbox": {

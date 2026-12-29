@@ -11,17 +11,18 @@ Para la legibilidad del mapa, las **Entidades** y **Roles de servidor** también
 - Permisos:
   - Necesita al menos `settings:reader` para ver las pestañas **Listas** y **Vulnerabilidades**.
   - Necesita `settings:admin` para cambiar valores.
-  - Necesita `infrastructure:admin` para ver la pestaña **Netbox**.
+  - Necesita `infrastructure:admin` para ver las pestañas **Netbox** y **GLPI**.
 
 Solo ve las pestañas que sus permisos permiten. Si no ve la entrada **Configuración** en el menú del Panorama IT, solicite a su administrador que le otorgue los permisos apropiados. Otras pantallas llaman a esta página la configuración de IT.
 
 ## Cómo está organizada la página
 
-La página tiene tres pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
+La página tiene cuatro pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
 
 - **Listas** (`/it/settings/lists`) contiene los valores desplegables descritos en esta página.
 - **Vulnerabilidades** (`/it/settings/vulnerabilities`) dice qué sistemas operativos cuentan y qué correos se envían. Aparece cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) muestra la última sincronización e indica qué roles, sitios, sistemas operativos y clústeres de Netbox corresponden a los suyos. En [Importación del inventario](inventory-import.md#netbox), usted revisa los objetos y actualiza Kadratis. Consulte [Sincronización con Netbox](netbox.md).
+- **GLPI** (`/it/settings/glpi`) muestra la última lectura de GLPI e indica cuál de sus ubicaciones es cada lugar de GLPI. Consulte [Ubicaciones](inventory-import.md#ubicaciones).
 
 `/it/settings` abre la primera pestaña que usted puede ver. La dirección anterior `/it/settings?tab=netbox` abre la pestaña **Netbox**. `/it/netbox` abre la revisión, en **Importación del inventario**.
 

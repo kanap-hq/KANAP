@@ -951,6 +951,7 @@ describe('Inventory import', () => {
       expect(screen.getByRole('button', { name: 'Another file' })).toBeInTheDocument();
       fireEvent.click(source('GLPI'));
       await question('SRV-GLPI');
+      expect(screen.getByRole('link', { name: 'Mappings' })).toHaveAttribute('href', '/it/settings/glpi');
     });
 
     it('reads GLPI on demand, follows the reading, then shows what it found', async () => {

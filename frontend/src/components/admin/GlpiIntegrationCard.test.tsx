@@ -15,15 +15,6 @@ vi.mock('../../api', () => ({
 
 const inventory = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn() }));
 vi.mock('../../api/client', () => ({ api: inventory }));
-vi.mock('../fields/LocationSelect', () => ({
-  default: ({ value, label, pending, helperText, onChange }: { value: string | null; label: string; pending?: { name: string }; helperText?: string; onChange: (id: string | null) => void }) => (
-    <div role="group" aria-label={label}>
-      {value ?? pending?.name ?? 'none'} {helperText}
-      <button type="button" onClick={() => onChange('loc-2')}>choose</button>
-      <button type="button" onClick={() => onChange(null)}>empty</button>
-    </div>
-  ),
-}));
 const access = vi.hoisted(() => ({ infrastructure: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => access.infrastructure }) }));
 const INVENTORY = { connected: true, enabled: false, auto_sync: false, read_once: false, last: { status: 'never', notices: [] } };
@@ -85,30 +76,6 @@ describe('GlpiIntegrationCard', () => {
     fireEvent.click(auto);
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(inventory.put).toHaveBeenCalledWith('/inventory/glpi', { enabled: true, auto_sync: true }));
-    expect(api.patch).not.toHaveBeenCalled();
-  });
-
-  it('lists the places of GLPI with their locations, and saves each choice at once', async () => {
-    const place = (name: string, site: object | null = null) => ({ place: name, servers: 3, asked: 0, asked_names: [], site, beside: null });
-    const items = [
-      place('Brest'), place('Lyon', { id: 'loc-1', name: 'Lyon', from: 'name', at: 'Lyon' }), place('Lyon > Room 2', { id: 'loc-1', name: 'Lyon', from: 'name', at: 'Lyon' }),
-      place('Nice', { new_location: { name: 'Nice site', hosting_type: 'on_prem' }, name: 'Nice site', from: 'place', at: 'Nice' }), place('Nice > Room 1', { id: 'loc-3', name: 'Nice', from: 'above', at: 'Nice' }),
-    ];
-    inventory.get.mockImplementation(async (url: string) => (url === '/inventory/places' ? { items } : { ...INVENTORY, enabled: true }));
-    inventory.put.mockResolvedValue({ items: [place('Brest', { id: 'loc-2', name: 'Two', from: 'place', at: 'Brest' }), ...items.slice(1)] });
-    renderCard();
-    const row = (name: string) => screen.getByRole('group', { name: `Location: ${name}` });
-    await screen.findByRole('heading', { name: 'Locations in GLPI' });
-    expect(['Brest', 'Lyon', 'Lyon > Room 2', 'Nice', 'Nice > Room 1'].map((name) => row(name).textContent!.replace('chooseempty', '').trim())).toEqual([
-      'none', 'loc-1 Same name', 'loc-1 From Lyon', 'Nice site', 'loc-3 As Nice',
-    ]);
-    // Nothing to forget where nothing was chosen.
-    fireEvent.click(within(row('Lyon')).getByRole('button', { name: 'empty' }));
-    fireEvent.click(within(row('Brest')).getByRole('button', { name: 'choose' }));
-    await waitFor(() => expect(inventory.put.mock.calls).toEqual([['/inventory/glpi/places', { place: 'Brest', site: { location_id: 'loc-2' } }]]));
-    await waitFor(() => expect(row('Brest')).toHaveTextContent('loc-2'));
-    fireEvent.click(within(row('Brest')).getByRole('button', { name: 'empty' }));
-    await waitFor(() => expect(inventory.put).toHaveBeenLastCalledWith('/inventory/glpi/places', { place: 'Brest', site: null }));
     expect(api.patch).not.toHaveBeenCalled();
   });
 

@@ -49,7 +49,6 @@ The integration is configured tenant-by-tenant; the credentials below are scoped
 - **Enable GLPI ticket import**: the switch for tickets. When off, neither Kad imports nor agent checks reach your service desk. The inventory has its own switch, below, and is read even when this one is off.
 - **Read the software inventory**: lists the servers of GLPI and their software in [Inventory import](inventory-import.md#glpi). Fill in the GLPI URL first.
 - **Update automatically**: reads GLPI every 6 hours and updates what you have already decided. It starts after the first reading you start yourself.
-- **Locations in GLPI**: appears once GLPI has been read and gives a location to your servers. It says which of your locations each place of GLPI is. A place with the same name as one of your locations is recognised on its own. Each choice is saved at once. See [Locations](inventory-import.md#locations).
 - **GLPI URL**: the address you open GLPI with, for example `https://glpi.example.com`. The GLPI API must be on: in GLPI, **Setup > General > API**, **Enable Rest API**.
 - **User token**: the personal API token of the GLPI account Kadratis will use. In GLPI, open your preferences (your name at the top right), then **Remote access keys**, and copy the **API token**. If it is empty, tick **Regenerate** and save.
 - **App token**: optional. In GLPI, **Setup > General > API**, open the API client Kadratis connects through and copy its application token. Leave it empty if the client has none.

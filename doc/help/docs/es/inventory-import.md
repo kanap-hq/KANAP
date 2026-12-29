@@ -240,7 +240,7 @@ GLPI da un lugar a cada ordenador, por ejemplo `Francia > Lyon > Sala 2`. Kadrat
 
 Para un servidor que ya tiene ficha, otra ubicación es una diferencia: se muestran los dos valores y nada cambia sin su respuesta. Una casilla da la misma respuesta a todos los servidores en el mismo caso.
 
-Sus respuestas se guardan en **Administración > Integraciones**, en la tarjeta de GLPI, en **Lugares de GLPI**. Esta tabla muestra los lugares de GLPI, el número de servidores y la ubicación de cada uno. Cambie una fila cuando quiera: los servidores nuevos la siguen de inmediato, y las fichas que ya existen pasan a ser diferencias en la importación.
+Sus respuestas se guardan en **Panorama IT > Configuración**, en la pestaña **GLPI**, junto a **Netbox**. El botón **Correspondencias** de la vista **GLPI** la abre. La tabla muestra los lugares de GLPI, el número de servidores y la ubicación de cada uno. Cambie una fila cuando quiera: los servidores nuevos la siguen de inmediato, y las fichas que ya existen pasan a ser diferencias en la importación. Antes de la primera lectura, la pestaña ofrece **Leer ahora**.
 
 En GLPI, la cuenta necesita el derecho de leer los lugares. Sin él, los servidores se leen sin lugar.
 

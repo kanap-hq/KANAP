@@ -11,17 +11,18 @@ For map readability, **Entities** and **Server roles** also include a **Graph ti
 - Permissions:
   - You need at least `settings:reader` to view the **Lists** and **Vulnerabilities** tabs.
   - You need `settings:admin` to change values.
-  - You need `infrastructure:admin` to see the **Netbox** tab.
+  - You need `infrastructure:admin` to see the **Netbox** and **GLPI** tabs.
 
 You only see the tabs your permissions allow. If you don't see the **Settings** entry in the IT Landscape drawer, ask your administrator to grant you the appropriate permissions. Other screens call this page the IT settings.
 
 ## How the page is organized
 
-The page has three tabs, each with its own address, so a link or a bookmark opens the right one:
+The page has four tabs, each with its own address, so a link or a bookmark opens the right one:
 
 - **Lists** (`/it/settings/lists`) holds the dropdown values described on this page.
 - **Vulnerabilities** (`/it/settings/vulnerabilities`) says which operating systems count and which emails go out. It shows when vulnerabilities are followed. See [Vulnerabilities](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) shows the last synchronisation and says which Netbox roles, sites, operating systems and clusters match yours. You review the objects and update Kadratis on [Inventory import](inventory-import.md#netbox). See [Netbox synchronisation](netbox.md).
+- **GLPI** (`/it/settings/glpi`) shows the last reading of GLPI and says which of your locations each place of GLPI is. See [Locations](inventory-import.md#locations).
 
 `/it/settings` opens the first tab you may see. The former address `/it/settings?tab=netbox` opens the **Netbox** tab. `/it/netbox` opens the review, on **Inventory import**.
 

@@ -1988,7 +1988,8 @@
       "title": "IT landscape settings",
       "tabs": {
         "lists": "Lists",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "The vulnerability settings could not be loaded.",
@@ -2245,6 +2246,18 @@
         "zoneRequired": "Choose a network zone",
         "durationInvalid": "A whole number of minutes, 1 or more",
         "tooManyLevels": "{{max}} levels at most"
+      },
+      "glpi": {
+        "lastReading": "Last reading",
+        "places": "Locations in GLPI",
+        "placesHint": "A place in GLPI with the same name as a location is matched on its own. For a place without a match, the inventory import asks you, and your answer is kept here. A choice made here applies to the next servers. For a record that already exists, the import asks you.",
+        "notRead": "Matches appear here after the first reading of GLPI.",
+        "noPlace": "GLPI gives no location for your servers. Set the location of the computers in GLPI, then read it again.",
+        "place": "Place in GLPI",
+        "servers": "Servers",
+        "sameName": "Same name",
+        "nameOf": "From {{place}}",
+        "above": "As {{place}}"
       }
     },
     "netbox": {

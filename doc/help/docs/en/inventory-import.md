@@ -240,7 +240,7 @@ GLPI gives a location for each computer, for example `France > Lyon > Room 2`. K
 
 For a server that already has a record, another location is a difference: both values are shown, and nothing changes without your answer. A tick box gives the same answer to every server in the same case.
 
-Your answers are kept in **Administration > Integrations**, on the GLPI card, under **Locations in GLPI**. This table lists the places of GLPI, the number of servers and the location of each one. Change a row there at any time: the new servers follow at once, and the records that already exist become differences in the import.
+Your answers are kept in **IT landscape → Settings**, on the **GLPI** tab, beside **Netbox**. The **Mappings** button of the **GLPI** view opens it. The table lists the places of GLPI, the number of servers and the location of each one. Change a row there at any time: the new servers follow at once, and the records that already exist become differences in the import. Before the first reading, the tab offers **Read now**.
 
 In GLPI, the account needs the right to read the locations. Without it, servers are read without a location.
 

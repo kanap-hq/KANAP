@@ -1988,7 +1988,8 @@
       "title": "Paramètres de la cartographie",
       "tabs": {
         "lists": "Listes",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "Les paramètres des vulnérabilités n'ont pas pu être chargés.",
@@ -2245,6 +2246,18 @@
         "zoneRequired": "Choisissez une zone réseau",
         "durationInvalid": "Un nombre entier de minutes, 1 ou plus",
         "tooManyLevels": "{{max}} niveaux au plus"
+      },
+      "glpi": {
+        "lastReading": "Dernière lecture",
+        "places": "Lieux de GLPI",
+        "placesHint": "Un lieu de GLPI qui porte le nom d'un site est associé tout seul. Pour un lieu sans correspondance, l'import de l'inventaire vous pose la question, et votre réponse est gardée ici. Un choix fait ici vaut pour les prochains serveurs. Pour une fiche déjà créée, l'import vous pose la question.",
+        "notRead": "Les correspondances s'affichent ici après la première lecture de GLPI.",
+        "noPlace": "GLPI ne donne aucun lieu pour vos serveurs. Renseignez le lieu des ordinateurs dans GLPI, puis relancez la lecture.",
+        "place": "Lieu dans GLPI",
+        "servers": "Serveurs",
+        "sameName": "Même nom",
+        "nameOf": "D'après {{place}}",
+        "above": "Comme {{place}}"
       }
     },
     "netbox": {

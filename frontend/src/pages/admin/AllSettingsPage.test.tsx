@@ -110,7 +110,7 @@ describe('AllSettingsPage', () => {
       'Users', 'Roles', 'Data access', 'Audit log', 'Billing', 'Authentication', 'Branding', 'Sample data',
       'AI models', 'Kad', 'Usage & costs', 'Integrations',
     ]);
-    expect(linksOf('IT landscape')).toEqual(['IT landscape settings', 'Netbox']);
+    expect(linksOf('IT landscape')).toEqual(['IT landscape settings', 'Netbox', 'GLPI']);
     // The link opens the page, and the tab when it is in the address.
     expect(hrefOf('Netbox')).toBe('/it/settings/netbox');
     expect(hrefOf('IT landscape settings')).toBe('/it/settings/lists');
@@ -233,7 +233,7 @@ describe('AllSettingsPage', () => {
     as({ perms: {}, administrator: true });
     renderPage();
     const search = screen.getByRole('textbox', { name: 'Search settings' });
-    for (const value of ['PRTG', 'GLPI']) {
+    for (const value of ['PRTG', 'GLPI integration']) {
       fireEvent.change(search, { target: { value } });
       expect(screen.getAllByRole('link').map((link) => link.textContent), value).toEqual(['Integrations']);
     }
@@ -275,9 +275,9 @@ describe('AllSettingsPage', () => {
     // The infrastructure administrator sees the Netbox card, not GLPI and PRTG (shown with the AI settings).
     as({ perms: { infrastructure: 'admin' } });
     renderPage();
-    // Netbox is also the name of a tab of the IT landscape settings.
+    // Netbox and GLPI are also tabs of the IT landscape settings.
     expect(found('Netbox')).toEqual(['Netbox', 'Integrations']);
-    expect(found('GLPI')).toEqual([]);
+    expect(found('GLPI')).toEqual(['GLPI']);
     expect(found('PRTG')).toEqual([]);
     cleanup();
     // The AI settings administrator sees GLPI and PRTG, not Netbox.

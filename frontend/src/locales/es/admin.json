@@ -55,16 +55,6 @@
         "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene.",
         "inventory": "Los servidores de GLPI y su software aparecen en Panorama IT > Importación del inventario, donde usted decide qué se convierte en ficha. No se escribe nada en GLPI.",
         "inventoryAuto": "Cada 6 horas, lee GLPI y actualiza lo que usted ya ha decidido. Lo nuevo le espera. Empieza después de la primera lectura que inicie usted mismo."
-      },
-      "places": {
-        "title": "Lugares de GLPI",
-        "hint": "Un lugar de GLPI con el mismo nombre que una ubicación se reconoce solo. Una elección hecha aquí vale para los próximos servidores. Para una ficha ya creada, la importación del inventario le pregunta.",
-        "place": "Lugar en GLPI",
-        "servers": "Servidores",
-        "location": "Ubicación",
-        "sameName": "Mismo nombre",
-        "nameOf": "Según {{place}}",
-        "above": "Como {{place}}"
       }
     },
     "keys": {

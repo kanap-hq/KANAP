@@ -55,16 +55,6 @@
         "appToken": "Optional. Öffnen Sie in GLPI unter Konfiguration > Allgemein > API den API-Client, über den sich Kadratis verbindet, und kopieren Sie sein Anwendungstoken. Leer lassen, wenn der Client keines hat.",
         "inventory": "Die Server von GLPI und ihre Software stehen unter IT-Landschaft > Inventarimport. Dort entscheiden Sie, was ein Datensatz wird. In GLPI wird nichts geschrieben.",
         "inventoryAuto": "Liest GLPI alle 6 Stunden und aktualisiert, was Sie bereits entschieden haben. Neues wartet auf Sie. Beginnt nach dem ersten Lesen, das Sie selbst starten."
-      },
-      "places": {
-        "title": "Orte in GLPI",
-        "hint": "Ein Ort in GLPI, der wie ein Standort heißt, wird von selbst erkannt. Eine Auswahl hier gilt für die nächsten Server. Bei einem vorhandenen Datensatz fragt der Inventarimport nach.",
-        "place": "Ort in GLPI",
-        "servers": "Server",
-        "location": "Standort",
-        "sameName": "Gleicher Name",
-        "nameOf": "Nach {{place}}",
-        "above": "Wie {{place}}"
       }
     },
     "keys": {

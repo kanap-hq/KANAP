@@ -1988,7 +1988,8 @@
       "title": "Configuración del panorama IT",
       "tabs": {
         "lists": "Listas",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "No se pudo cargar la configuración de las vulnerabilidades.",
@@ -2245,6 +2246,18 @@
         "zoneRequired": "Elija una zona de red",
         "durationInvalid": "Un número entero de minutos, 1 o más",
         "tooManyLevels": "{{max}} niveles como máximo"
+      },
+      "glpi": {
+        "lastReading": "Última lectura",
+        "places": "Lugares de GLPI",
+        "placesHint": "Un lugar de GLPI con el mismo nombre que una ubicación se asocia solo. Para un lugar sin correspondencia, la importación del inventario le pregunta, y su respuesta se guarda aquí. Una elección hecha aquí vale para los próximos servidores. Para una ficha ya creada, la importación le pregunta.",
+        "notRead": "Las correspondencias aparecen aquí después de la primera lectura de GLPI.",
+        "noPlace": "GLPI no da ningún lugar para sus servidores. Indique el lugar de los equipos en GLPI y vuelva a leerlo.",
+        "place": "Lugar en GLPI",
+        "servers": "Servidores",
+        "sameName": "Mismo nombre",
+        "nameOf": "Según {{place}}",
+        "above": "Como {{place}}"
       }
     },
     "netbox": {

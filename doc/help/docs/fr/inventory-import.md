@@ -240,7 +240,7 @@ GLPI donne un lieu à chaque ordinateur, par exemple `France > Lyon > Salle 2`. 
 
 Pour un serveur qui a déjà une fiche, un autre site est une différence : les deux valeurs sont affichées, et rien ne change sans votre réponse. Une case à cocher donne la même réponse à tous les serveurs dans le même cas.
 
-Vos réponses sont conservées dans **Administration > Intégrations**, sur la carte GLPI, sous **Lieux de GLPI**. Ce tableau liste les lieux de GLPI, le nombre de serveurs et le site de chacun. Changez une ligne quand vous le souhaitez : les nouveaux serveurs suivent aussitôt, et les fiches qui existent déjà deviennent des différences dans l'import.
+Vos réponses sont conservées dans **Cartographie > Paramètres**, onglet **GLPI**, à côté de **Netbox**. Le bouton **Correspondances** de la vue **GLPI** y mène. Le tableau liste les lieux de GLPI, le nombre de serveurs et le site de chacun. Changez une ligne quand vous le souhaitez : les nouveaux serveurs suivent aussitôt, et les fiches qui existent déjà deviennent des différences dans l'import. Avant la première lecture, l'onglet propose **Lire maintenant**.
 
 Dans GLPI, le compte doit avoir le droit de lire les lieux. Sans lui, les serveurs sont lus sans lieu.
 

@@ -240,7 +240,7 @@ GLPI nennt für jeden Computer einen Ort, zum Beispiel `Frankreich > Lyon > Raum
 
 Bei einem Server, der bereits einen Datensatz hat, ist ein anderer Standort eine Abweichung: Beide Werte werden angezeigt, und ohne Ihre Antwort ändert sich nichts. Ein Kontrollkästchen gibt dieselbe Antwort für alle Server im gleichen Fall.
 
-Ihre Antworten bleiben unter **Administration > Integrationen** gespeichert, auf der GLPI-Karte unter **Orte in GLPI**. Diese Tabelle zeigt die Orte von GLPI, die Zahl der Server und den Standort zu jedem Ort. Sie können eine Zeile jederzeit ändern: Die neuen Server folgen sofort, und bei vorhandenen Datensätzen entstehen Abweichungen im Import.
+Ihre Antworten bleiben unter **IT-Landschaft > Einstellungen** auf dem Tab **GLPI** gespeichert, neben **Netbox**. Die Schaltfläche **Zuordnungen** der Ansicht **GLPI** öffnet ihn. Die Tabelle zeigt die Orte von GLPI, die Zahl der Server und den Standort zu jedem Ort. Sie können eine Zeile jederzeit ändern: Die neuen Server folgen sofort, und bei vorhandenen Datensätzen entstehen Abweichungen im Import. Vor dem ersten Lesen bietet der Tab **Jetzt lesen** an.
 
 In GLPI braucht das Konto das Recht, die Standorte zu lesen. Ohne dieses Recht werden die Server ohne Ort gelesen.
 
