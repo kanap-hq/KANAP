@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { recordImport } from '../audit/import-events.interceptor';
 import { ImportRoute } from '../audit/security-events';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
+import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
@@ -17,7 +18,7 @@ import { analyzeAfterLargeImport } from '../spend/budget-import-statistics';
 import { requireManager, UUID_RE } from '../technologies/technology-rows';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
 import { GlpiInventoryService } from './glpi/glpi-inventory.service';
-import { ANSWERS_MAX, DIFFERENCE_ANSWERS, DIFFERENCE_KEY, type DifferenceAnswer } from './difference-answers';
+import { ANSWERS_MAX, DIFFERENCE_ANSWERS, DIFFERENCE_KEY, type DeploymentChoice, type DifferenceAnswer } from './difference-answers';
 import { InventoryApplyService, type ApplyScope } from './inventory-apply.service';
 import { applicationRights, type ApplicationRights } from './inventory-applications';
 import { inventoryFileMulterOptions, InventoryFileService } from './inventory-file.service';
@@ -35,7 +36,7 @@ export async function rightsOf(ctx: TenantRequest): Promise<ApplicationRights> {
   const access = hasLevel(ctx, 'applications', 'reader')
     ? { scope: await resolveBusinessContributorScopeForUser({ manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin }, 'applications', 'reader') }
     : null;
-  return applicationRights(manager, ctx.tenantId, access, hasLevel(ctx, 'applications', 'member'));
+  return applicationRights(manager, ctx.tenantId, access, hasLevel(ctx, 'applications', 'member'), hasLevel(ctx, 'companies', 'reader'));
 }
 
 function scopeOf(body: Record<string, unknown> | undefined): ApplyScope {
@@ -51,6 +52,18 @@ function sourceOf(value: unknown): InventorySource | undefined {
   if (value == null || value === '') return undefined;
   if (!INVENTORY_SOURCES.includes(value as InventorySource)) throw new BadRequestException(`source must be one of: ${INVENTORY_SOURCES.join(', ')}.`);
   return value as InventorySource;
+}
+
+/** The deployment chosen for each difference: `{ id }`, one of the application's, or `{ environment }`, a new one. */
+function deploymentsOf(value: unknown): Record<string, DeploymentChoice> {
+  const refuse = () => new BadRequestException('deployments must be an object: by the `key` of a difference, `{ "id" }` of a deployment or `{ "environment" }` of a new one.');
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) throw refuse();
+  return Object.fromEntries(Object.entries(value).map(([key, choice]): [string, DeploymentChoice] => {
+    const { id, environment } = (choice ?? {}) as { id?: unknown; environment?: unknown };
+    if (id !== undefined && environment === undefined && UUID_RE.test(String(id))) return [key, { id: String(id).toLowerCase() }];
+    if (id === undefined && ENVIRONMENTS.some((code) => code === environment)) return [key, { environment: String(environment) }];
+    throw refuse();
+  }));
 }
 
 /**
@@ -146,14 +159,14 @@ export class InventoryController {
     return showDifferences(await this.applying.differences(optsOf(ctx), rights, sourceOf(query?.source)), { ...query, source: undefined }, rights);
   }
 
-  /** `take`: the next Apply writes what the inventory says. `keep`: the record keeps what it has. `null`: a question again. `values`: the `value` of each as it was read, by key. */
+  /** `take`: the next Apply writes what the inventory says. `keep`: the record keeps what it has. `null`: a question again. `values`: the `value` of each as it was read, by key. `deployments`: the one to take, by key, where there is one to choose. */
   @Post('differences/answer')
   async answerDifferences(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
-    const { keys, answer = null, values = {} } = body ?? {};
+    const { keys, answer = null, values = {}, deployments = {} } = body ?? {};
     if (!Array.isArray(keys) || keys.length === 0 || keys.length > ANSWERS_MAX || !keys.every((key) => DIFFERENCE_KEY.test(String(key)))) throw new BadRequestException(`keys must be a list of the \`key\` of at most ${ANSWERS_MAX} differences.`);
     if (answer !== null && !(DIFFERENCE_ANSWERS as readonly unknown[]).includes(answer)) throw new BadRequestException(`answer must be one of: ${DIFFERENCE_ANSWERS.join(', ')}, or null.`);
     if (values === null || typeof values !== 'object' || Array.isArray(values)) throw new BadRequestException('values must be an object: the `value` of each difference, by its `key`.');
-    return this.applying.answerDifferences(Array.from(new Set(keys.map(String))), answer as DifferenceAnswer | null, optsOf(ctx), await rightsOf(ctx), values as Record<string, unknown>);
+    return this.applying.answerDifferences(Array.from(new Set(keys.map(String))), answer as DifferenceAnswer | null, optsOf(ctx), await rightsOf(ctx), values as Record<string, unknown>, deploymentsOf(deployments));
   }
 
   @LongRunningRequest(BULK_WRITE_TIMEOUTS)

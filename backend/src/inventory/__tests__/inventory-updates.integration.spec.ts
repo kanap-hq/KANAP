@@ -155,7 +155,9 @@ async function testBackAndDeployed(world: World) {
   await apply(world);
   await removeLink(world, srv, 'MariaDB');
   const [back, missing] = [await keyOf(world, 'link_removed'), await keyOf(world, 'no_deployment')];
-  const report = await update(world, back, missing);
+  // Its only deployment is proposed: this one is a new one, where the server is.
+  assert.deepEqual(await world.h.controller.answerDifferences({ keys: [missing], answer: 'take', deployments: { [missing]: { environment: 'test' } } }, world.ctx), { updated: 1, skipped: [] });
+  const report = await update(world, back);
   assert.deepEqual([report.links.created, report.applications.deployments.created, report.applications.assigned], [1, 1, 1]);
   assert.deepEqual((await linksOf(world, srv)).map(({ technology: name }) => name), ['MariaDB']);
   assert.ok((await deployments(world)).some((row: any) => row.environment === 'test' && row.servers === 'melgven'));

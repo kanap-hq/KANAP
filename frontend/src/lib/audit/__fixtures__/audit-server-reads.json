@@ -8733,6 +8733,7 @@
     "interface_shared_configs.job_runner_instance_id",
     "interface_shared_configs.source_instance_id",
     "interface_shared_configs.target_instance_id",
+    "inventory_differences.app_instance_id",
     "inventory_differences.application_id",
     "inventory_differences.asset_id",
     "inventory_differences.technology_id",

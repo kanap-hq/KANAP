@@ -219,6 +219,7 @@ const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, Derive
   capex_allocations: { version_id: LINE_VERSION },
   app_asset_assignments: { app_instance_id: DEPLOYMENT },
   app_instance_companies: { app_instance_id: DEPLOYMENT },
+  inventory_differences: { app_instance_id: DEPLOYMENT },
   asset_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   application_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   technology_vulnerabilities: { technology_version_id: TECHNOLOGY_VERSION },

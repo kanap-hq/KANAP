@@ -6319,7 +6319,9 @@
         "application_id": "00000000-0000-4000-8000-000000000004",
         "recorded_value": null,
         "inventory_value": null,
-        "answer": "take"
+        "answer": "take",
+        "app_instance_id": null,
+        "environment": "test"
       },
       "after": {
         "difference": "no_deployment",
@@ -6328,7 +6330,9 @@
         "application_id": "00000000-0000-4000-8000-000000000004",
         "recorded_value": null,
         "inventory_value": null,
-        "answer": "keep"
+        "answer": "keep",
+        "app_instance_id": null,
+        "environment": null
       }
     }
   ],

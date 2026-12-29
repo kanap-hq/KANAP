@@ -31,7 +31,7 @@ import { withoutNestedLoops } from './inventory-statement';
 import { usableSerial, type ObservedHost } from './server-recognition';
 import { shownPublisher } from './software-name';
 import { typeRuleFor } from './software-rules';
-import { alignProducts, asKind, factsOf, productOf, targetKey, type CandidateFacts } from './software-recognition';
+import { alignProducts, asKind, createdKind, factsOf, productOf, targetKey, type CandidateFacts } from './software-recognition';
 import { readVulnerabilitySettings } from '../vulnerabilities/vulnerability-settings.service';
 
 const LIMIT = 50;
@@ -199,7 +199,7 @@ export class InventoryListsService {
     const ready = software.filter(({ state }) => state === 'ready');
     return {
       sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']),
-      servers_to_update: (await this.applying.updates(opts, { source })).size, waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
+      servers_to_update: (await this.applying.updates(opts, { source })).size, records_to_complete: await this.applying.toComplete(opts, source), waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
       ready_types: Object.fromEntries(SOFTWARE_TYPES.map((type) => [type, ready.reduce((sum, row) => sum + (row.type === type ? row.count : 0), 0)])) as Record<SoftwareType, number>,
       utilities_inventoried: (await readVulnerabilitySettings(mg, tenantId)).utilities_inventoried,
       workstations: { total: workstations.reduce((sum, { count }) => sum + count, 0), systems: systemsOf(workstations) },
@@ -658,7 +658,9 @@ export class InventoryListsService {
     return asked.flatMap((row) => {
       const candidates = row.candidates.filter((target) => show(target));
       if (candidates.some((target) => target.kind === 'application' && (!rights.write || 'withheld' in show(target)!))) return [];
-      return [{ row, choices: [...candidates.map(targetKey), ...(row.candidates.length === 0 ? [NEW_UTILITY] : []), SET_ASIDE, ASK_PERSON] }];
+      // An application has this name: only a person makes a second record beside it.
+      const named = candidates.some(({ kind }) => kind === 'application');
+      return [{ row, choices: [...candidates.filter((target) => !named || !createdKind(target)).map(targetKey), ...(row.candidates.length === 0 ? [NEW_UTILITY] : []), SET_ASIDE, ASK_PERSON] }];
     });
   }
 
@@ -1192,8 +1194,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, completed, updated, retired, technologies, utilities, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
-  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, utilities: utilities?.created ?? 0, versions: versions?.created ?? 0,
+const countsOf = ({ servers, completed, identified, updated, retired, technologies, utilities, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+  servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, records_completed: identified?.records ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, utilities: utilities?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, links_removed: links?.removed ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0, applications_created: applications?.created ?? 0, deployments: applications?.deployments?.created ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });

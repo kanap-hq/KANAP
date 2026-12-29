@@ -1527,6 +1527,7 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'inventory_servers.state': 'auditLogs.values.inventoryState',
   'inventory_differences.difference': 'auditLogs.values.inventoryDifference',
   'inventory_differences.answer': 'auditLogs.values.inventoryAnswer',
+  'inventory_differences.environment': 'it:enums.environment',
   'technology_vulnerabilities.match_basis': 'auditLogs.values.matchBasis',
   'technology_vulnerabilities.verdict_source': 'it:pages.vulnerabilities.feeds.badge',
   'users.data_access_mode': { all: 'auditLogs.dataAccess.allData', limited: 'auditLogs.dataAccess.limitedTo' },
