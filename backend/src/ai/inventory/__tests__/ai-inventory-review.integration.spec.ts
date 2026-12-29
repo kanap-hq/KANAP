@@ -681,16 +681,16 @@ async function testTypes(world: World) {
   await company(world);
   await world.mg.query(`UPDATE users SET locale = 'fr' WHERE id = $1`, [world.userId]);
   await published(world.mg, 'Northwind', 'Orion Desk', 2);
-  await published(world.mg, 'Northwind', 'Mozilla Firefox', 2);
-  const list = hosts([software('Contoso', 'Orion Desk', '1.0'), software('Contoso', 'Mozilla Firefox', '140.0')]);
+  await published(world.mg, 'Northwind', 'Vivaldi', 2);
+  const list = hosts([software('Contoso', 'Orion Desk', '1.0'), software('Contoso', 'Vivaldi', '140.0')]);
   const typed: Model = ({ name }) => (name === 'Orion Suite' ? { answer: 'c1', type: 'technology', why: 'A platform others run on.' } : name === 'Orion Desk' ? { answer: 'c1', type: 'application' }
-    : name === 'Mozilla Firefox' ? { answer: 'c1', type: 'technology' } : name === 'Alpha Tool' ? { answer: 'utility', why: 'An archive tool.' } : { answer: 'person', why: 'Nobody knows this name.' });
+    : name === 'Vivaldi' ? { answer: 'c1', type: 'technology' } : name === 'Alpha Tool' ? { answer: 'utility', why: 'An archive tool.' } : { answer: 'person', why: 'Nobody knows this name.' });
   const { work, prompts } = play(world, typed);
   await read(world, list);
   await work();
   const said = async (name: string) => { const { state, type, suggested, decision_note, target } = await softwareNamed(world, name); return [state, type, suggested, decision_note, target?.kind ?? null]; };
   assert.deepEqual(await said('Orion Suite'), ['ready', 'technology', null, 'A platform others run on.', 'cve_name']);
-  assert.deepEqual((await said('Mozilla Firefox')).slice(0, 2), ['ready', 'utility'], 'a shipped rule is not discussed');
+  assert.deepEqual((await said('Vivaldi')).slice(0, 2), ['ready', 'utility'], 'a shipped rule is not discussed');
   assert.deepEqual([(await said('Orion Desk'))[1], (await said('Orion Desk'))[4]], ['application', 'new_application']);
   assert.deepEqual(await said('Alpha Tool'), ['to_decide', null, 'utility', 'An archive tool.', null]);
   assert.deepEqual(prompts.filter(({ payload }) => payload.software.some((item: Item) => item.name === 'Alpha Tool')).length, 1, 'asked once');

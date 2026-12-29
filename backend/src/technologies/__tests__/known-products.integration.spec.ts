@@ -29,7 +29,7 @@ async function published(runner: QueryRunner, vendor: string, product: string, c
 
 const NAMES = [
   // Most of them write the `++` out, as CVE.org does.
-  ['Notepad++', 'Notepad++', 2], ['notepad-plus-plus', 'notepad-plus-plus', 6], ['n/a', 'NotePad++', 1], ['cxasm', 'notepad--', 1], ['7-Zip', '7-Zip', 3], ['mcmilk', '7-Zip', 2], ['Specone', 'Widgetspec', 1], ['Spectwo', 'Widgetspec', 2],
+  ['Penpad++', 'Penpad++', 2], ['penpad-plus-plus', 'penpad-plus-plus', 6], ['n/a', 'PenPad++', 1], ['cxasm', 'penpad--', 1], ['7-Zap', '7-Zap', 3], ['mcmilk', '7-Zap', 2], ['Specone', 'Widgetspec', 1], ['Spectwo', 'Widgetspec', 2],
   ['Specone', 'Dashboard', 1], ['Specone', 'Gadgetspec', 1], ['Specone Inc.', 'Gadgetspec', 1],
 ] as const;
 
@@ -48,36 +48,36 @@ async function inSpace(tag: string, run: (space: { runner: QueryRunner; tenantId
   });
 }
 
-const notepad = { kind: 'cve_name', vendor: 'Notepad++', product: 'Notepad++' };
+const penpad = { kind: 'cve_name', vendor: 'Penpad++', product: 'Penpad++' };
 
 async function testAfterCreation() {
   await inSpace('known-after', async ({ technologies, products, opts, audit, asked, runner }) => {
-    const typed = await technologies.create({ name: 'notepad++', notes: 'Mine' } as any, { ...opts, kind: 'utility' });
+    const typed = await technologies.create({ name: 'penpad++', notes: 'Mine' } as any, { ...opts, kind: 'utility' });
     const { suggestion } = await products.suggestion(typed.reference!, opts);
-    assert.deepEqual(suggestion, { target: notepad, name: 'Notepad++', editor: 'Notepad++' }, 'the signs of the name count');
+    assert.deepEqual(suggestion, { target: penpad, name: 'Penpad++', editor: 'Penpad++' }, 'the signs of the name count');
 
     audit.length = 0;
     asked.length = 0;
-    const answer = await products.link(typed.id, notepad, opts);
-    assert.deepEqual(answer.technology, { id: typed.id, kind: 'utility', reference: typed.reference, name: 'notepad++' });
+    const answer = await products.link(typed.id, penpad, opts);
+    assert.deepEqual(answer.technology, { id: typed.id, kind: 'utility', reference: typed.reference, name: 'penpad++' });
     const after = await technologies.get(typed.id, { ...opts, kind: 'utility' });
-    assert.deepEqual([after.name, after.editor, after.notes, after.cve_names.map(({ vendor, product }) => [vendor, product])], ['notepad++', 'Notepad++', 'Mine', [['n/a', 'NotePad++'], ['notepad-plus-plus', 'notepad-plus-plus'], ['Notepad++', 'Notepad++']]], 'under every writing');
+    assert.deepEqual([after.name, after.editor, after.notes, after.cve_names.map(({ vendor, product }) => [vendor, product])], ['penpad++', 'Penpad++', 'Mine', [['n/a', 'PenPad++'], ['penpad-plus-plus', 'penpad-plus-plus'], ['Penpad++', 'Penpad++']]], 'under every writing');
     assert.deepEqual(asked, [typed.id], 'its vulnerabilities are looked for');
     assert.deepEqual(audit.map(({ table, action }) => [table, action]), [['technologies', 'update']]);
     assert.equal((await products.suggestion(typed.id, opts)).suggestion, null);
-    await assert.rejects(products.link(typed.id, notepad, opts), /no longer applies/);
+    await assert.rejects(products.link(typed.id, penpad, opts), /no longer applies/);
 
     // A technology too, and a publisher the person gave stays; a product published under its own name is asked whoever publishes it.
-    const zip = await technologies.create({ name: '7-Zip', editor: 'Igor Pavlov' }, opts);
-    assert.deepEqual((await products.suggestion(zip.id, opts)).suggestion?.target, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip' });
-    await products.link(zip.id, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip' }, opts);
+    const zip = await technologies.create({ name: '7-Zap', editor: 'Igor Pavlov' }, opts);
+    assert.deepEqual((await products.suggestion(zip.id, opts)).suggestion?.target, { kind: 'cve_name', vendor: '7-Zap', product: '7-Zap' });
+    await products.link(zip.id, { kind: 'cve_name', vendor: '7-Zap', product: '7-Zap' }, opts);
     const kept = await technologies.get(zip.id, opts);
-    assert.deepEqual([kept.editor, kept.cve_names.map(({ vendor }) => vendor)], ['Igor Pavlov', ['7-Zip']], 'never the fork');
+    assert.deepEqual([kept.editor, kept.cve_names.map(({ vendor }) => vendor)], ['Igor Pavlov', ['7-Zap']], 'never the fork');
 
     // Another record of a product the workspace has is not asked about it, nor linked to it.
-    const second = await technologies.create({ name: 'Notepad++ (64-bit)' }, opts);
+    const second = await technologies.create({ name: 'Penpad++ (64-bit)' }, opts);
     assert.equal((await products.suggestion(second.id, opts)).suggestion, null);
-    await assert.rejects(products.link(second.id, notepad, opts), new RegExp(`already in the workspace: ${typed.reference}`));
+    await assert.rejects(products.link(second.id, penpad, opts), new RegExp(`already in the workspace: ${typed.reference}`));
     assert.equal((await technologies.get(second.id, opts)).cve_names.length, 0);
     await runner.query(`UPDATE technologies SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [opts.tenantId, second.id]);
     await assert.rejects(products.link(second.id, { kind: 'cve_name', vendor: 'Specone', product: 'Gadgetspec' }, opts), /no longer applies/);
@@ -86,7 +86,7 @@ async function testAfterCreation() {
 
 async function testInDoubt() {
   await inSpace('known-doubt', async ({ technologies, products, opts }) => {
-    for (const [name, editor] of [['Widgetspec', null], ['Dashboard', null], ['Notepad', null], ['Gadgetspec', 'Another'], ['Internal tool', null]] as const) {
+    for (const [name, editor] of [['Widgetspec', null], ['Dashboard', null], ['Penpad', null], ['Gadgetspec', 'Another'], ['Internal tool', null]] as const) {
       const typed = await technologies.create({ name, editor }, { ...opts, kind: 'utility' });
       assert.equal((await products.suggestion(typed.id, opts)).suggestion, null, name);
     }
@@ -104,8 +104,18 @@ async function testInDoubt() {
     assert.deepEqual((await products.suggestion(fortios.id, opts)).suggestion?.target, { kind: 'catalog', key: 'fortios' });
     await assert.rejects(products.link(fortios.id, { kind: 'catalog', key: 'postgresql' }, opts), /no longer applies/);
     await products.link(fortios.id, { kind: 'catalog', key: 'fortios' }, opts);
-    const named = await technologies.create({ name: 'notepad++', cpe_products: ['a:notepad-plus-plus:notepad\\+\\+'] } as any, opts);
+    const named = await technologies.create({ name: 'penpad++', cpe_products: ['a:penpad-plus-plus:penpad\\+\\+'] } as any, opts);
     assert.equal((await products.suggestion(named.id, opts)).suggestion, null, 'it is followed already');
+
+    // A common tool of the catalog is proposed as its entry, also when the record holds its published name already.
+    for (const [name, editor, cve_names, key] of [
+      ['Notepad++', null, [], 'notepad-plus-plus'], ['7-Zip', 'Igor Pavlov', [{ vendor: '7-Zip', product: '7-Zip' }], '7-zip'], ['Google Chrome', 'Google', [], 'google-chrome'],
+    ] as const) {
+      const tool = await technologies.create({ name, editor, cve_names } as any, { ...opts, kind: 'utility' });
+      assert.deepEqual((await products.suggestion(tool.id, opts)).suggestion?.target, { kind: 'catalog', key }, name);
+      const linked = await products.link(tool.id, { kind: 'catalog', key }, opts);
+      assert.deepEqual([linked.technology.id, linked.technology.kind], [tool.id, 'utility'], `${name}: the same record`);
+    }
 
     // The short name of an entry is asked too, unless the publisher is another one or a record has the entry.
     const prtg = await technologies.create({ name: 'PRTG' }, opts);
@@ -125,19 +135,19 @@ async function testInDoubt() {
 
 async function testCreation() {
   await inSpace('known-create', async ({ technologies, products, opts, asked, runner }) => {
-    const { items } = await products.search('note', { kind: 'utility', limit: '5' }, opts);
+    const { items } = await products.search('penp', { kind: 'utility', limit: '5' }, opts);
     assert.ok(items.length <= 5);
-    assert.deepEqual(items.filter(({ target }) => target.kind === 'cve_name').map(({ name, editor }) => [name, editor]), [['Notepad++', 'Notepad++'], ['notepad--', 'cxasm']]);
+    assert.deepEqual(items.filter(({ target }) => target.kind === 'cve_name').map(({ name, editor }) => [name, editor]), [['Penpad++', 'Penpad++'], ['penpad--', 'cxasm']]);
     assert.deepEqual((await products.search('n', { kind: 'utility' }, opts)).items, []);
     await products.search('++', { kind: 'utility' }, opts);
 
-    const { created, technology } = await products.create(notepad, { ...opts, kind: 'utility' });
-    assert.deepEqual([created, technology.kind, technology.name], [true, 'utility', 'Notepad++']);
+    const { created, technology } = await products.create(penpad, { ...opts, kind: 'utility' });
+    assert.deepEqual([created, technology.kind, technology.name], [true, 'utility', 'Penpad++']);
     const record = await technologies.get(technology.id, { ...opts, kind: 'utility' });
-    assert.deepEqual([record.editor, record.cve_names.length], ['Notepad++', 3]);
+    assert.deepEqual([record.editor, record.cve_names.length], ['Penpad++', 3]);
     assert.deepEqual(asked, [technology.id]);
-    assert.equal((await products.search('notepad', { kind: 'technology' }, opts)).items.find(({ name }) => name === 'Notepad++')?.record?.reference, technology.reference);
-    assert.deepEqual(await products.create(notepad, { ...opts, kind: 'technology' }), { created: false, technology }, 'the one the workspace has');
+    assert.equal((await products.search('penpad', { kind: 'technology' }, opts)).items.find(({ name }) => name === 'Penpad++')?.record?.reference, technology.reference);
+    assert.deepEqual(await products.create(penpad, { ...opts, kind: 'technology' }), { created: false, technology }, 'the one the workspace has');
 
     const spelled = await products.create({ kind: 'cve_name', vendor: 'Specone', product: 'Gadgetspec' }, { ...opts, kind: 'technology' });
     assert.equal((await technologies.get(spelled.technology.id, opts)).cve_names.length, 2, 'every spelling of the published name');
@@ -153,7 +163,7 @@ async function testCreation() {
     // Another workspace sees none of it, and links none of it.
     const other = await seedTenant(runner, 'known-other');
     const elsewhere = { manager: runner.manager, tenantId: other };
-    assert.equal((await products.search('notepad', { kind: 'utility' }, elsewhere)).items.every(({ record: held }) => held === null), true);
+    assert.equal((await products.search('penpad', { kind: 'utility' }, elsewhere)).items.every(({ record: held }) => held === null), true);
     await assert.rejects(products.link(typed.id, { kind: 'catalog', key: 'postgresql' }, elsewhere), /not found/);
     await assert.rejects(products.suggestion(typed.id, elsewhere), /not found/);
     await setTenant(runner, opts.tenantId);
@@ -165,9 +175,9 @@ async function testWithoutTheList() {
   await inSpace('known-nolist', async ({ technologies, products, opts }) => {
     Features.CVE_LIST_FEED_ENABLED = false;
     try {
-      const typed = await technologies.create({ name: 'Notepad++' }, { ...opts, kind: 'utility' });
+      const typed = await technologies.create({ name: 'Penpad++' }, { ...opts, kind: 'utility' });
       assert.equal((await products.suggestion(typed.id, opts)).suggestion, null);
-      assert.deepEqual((await products.search('notepad++', { kind: 'utility' }, opts)).items, []);
+      assert.deepEqual((await products.search('penpad++', { kind: 'utility' }, opts)).items, []);
       assert.ok((await products.search('grafana', { kind: 'utility' }, opts)).items.length > 0);
       const grafana = await technologies.create({ name: 'Grafana' }, opts);
       assert.deepEqual((await products.suggestion(grafana.id, opts)).suggestion?.target, { kind: 'catalog', key: 'grafana' });

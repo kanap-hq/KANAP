@@ -277,6 +277,28 @@ async function testCommonTools() {
     const explorer = identity({ publisher: 'Microsoft Corporation', name: 'Internet Explorer 11', version: '11.0' });
     assert.equal(recognize(explorer, await service.load(manager, 'tenant', [explorer]), []).reason, 'system_component', 'a part of Windows');
   }
+  // Records the workspace already has, made before the catalog knew these tools: each stays the one of its product.
+  const held = [
+    { id: 'zip', name: '7-Zip', editor: '7-Zip', cve_names: [{ vendor: '7-Zip', product: '7-Zip' }] },
+    { id: 'reader', name: 'Acrobat Reader', editor: 'Adobe', cve_names: [{ vendor: 'Adobe', product: 'Acrobat Reader' }] },
+    { id: 'apps', name: 'Microsoft 365 Apps for enterprise', editor: 'Microsoft', cve_names: [{ vendor: 'Microsoft', product: 'Microsoft 365 Apps for Enterprise' }] },
+    { id: 'office', name: 'Microsoft Office LTSC Standard 2021', editor: 'Microsoft', cve_names: [] },
+    { id: 'firefox', name: 'Mozilla Firefox', editor: 'Mozilla', cve_names: [{ vendor: 'Mozilla', product: 'Firefox' }] },
+    { id: 'esr', name: 'Mozilla Firefox ESR', editor: 'Mozilla', cve_names: [{ vendor: 'Mozilla', product: 'Firefox ESR' }] },
+  ].map((row) => ({ catalog_key: null, ...row }));
+  const workspace = { query: async (sql: string) => (/vulnerability_cve_affected/.test(sql) ? names : /FROM technologies WHERE/.test(sql) ? held : []) } as unknown as EntityManager;
+  for (const [publisher, name, version, wanted] of [
+    ['Igor Pavlov', '7-Zip 26.01 (x64)', '26.01', 'zip'],
+    ['Adobe Systems Incorporated', 'Adobe Acrobat Reader DC - Français', '23.008.20470', 'reader'],
+    ['Microsoft Corporation', 'Microsoft 365 Apps for business - fr-fr', '16.0.19929.20062', 'apps'],
+    ['Microsoft Corporation', 'Microsoft Office LTSC Standard 2021 - fr-fr', '16.0.14332.20763', 'office'],
+    ['Mozilla', 'Mozilla Firefox (x64 fr)', '162.0.1', 'firefox'],
+    ['Mozilla', 'Mozilla Firefox ESR (x64 fr)', '153.9.0', 'esr'],
+  ] as const) {
+    const software = identity({ publisher, name, version });
+    const found = recognize(software, await service.load(workspace, 'tenant', [software]), []);
+    assert.deepEqual([found.state, found.target], ['ready', { kind: 'technology', id: wanted }], `${name}: its record`);
+  }
 }
 for (const server of ['Microsoft SQL Server', 'Office Web Apps Server', 'Microsoft Project Server 2019', 'ONLYOFFICE Docs']) assert.equal(typeRuleFor(server), null, server);
 assert.equal((read({ publisher: 'Google LLC', name: 'Google Chrome' }).target as { as?: string }).as, 'utility');

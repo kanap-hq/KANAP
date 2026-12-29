@@ -44,12 +44,25 @@ export class InventoryNamesService {
     const products = Array.from((await this.catalog.effectiveProducts(mg)).values()).filter((product) => product.mode !== 'subscribed');
 
     const ofTechnology = (row: TechnologyRow): SoftwareTarget => ({ kind: 'technology', id: row.id });
+    // A record without an entry that bears a published name of one is that product, whatever it is called:
+    // `Acrobat Reader` for Adobe Acrobat Reader. Two of them, as Firefox and its ESR, do not say which.
+    const nameKey = ({ vendor, product }: { vendor: string; product: string }) => `${cveNameKey(vendor)}|${cveNameKey(product)}`;
+    const bearers = new Map<string, TechnologyRow[]>();
+    for (const row of technologies) {
+      if (!row.catalog_key) for (const key of new Set(pairs(row.cve_names).map(nameKey))) bearers.set(key, [...(bearers.get(key) ?? []), row]);
+    }
+    const bearerOf = (product: CatalogProduct): TechnologyRow | null => {
+      const rows = new Set(pairs(product.cve_names).flatMap((name) => bearers.get(nameKey(name)) ?? []));
+      return rows.size === 1 ? Array.from(rows)[0] : null;
+    };
     const ofCatalog: RecognitionNames['ofCatalog'] = (key) => {
       const technology = adopted.get(key);
       const product = products.find((entry) => entry.key === key);
       const names = product ? namesOf(product) : [];
       if (technology) return { target: ofTechnology(technology), sure: true, names };
       if (!product) return null;
+      const bearer = bearerOf(product);
+      if (bearer) return { target: ofTechnology(bearer), sure: true, names };
       // Adopting an entry completes the technology typed under its name: only when it is the same product.
       const typed = byName.get(product.name.trim().toLowerCase());
       if (typed && (typed.catalog_key || !sameReadProduct(readProductName({ vendor: typed.editor, product: typed.name }), readProductName({ vendor: product.editor, product: product.name })))) {
@@ -69,7 +82,8 @@ export class InventoryNamesService {
       technologies: new NameIndex(technologies.flatMap((row) => [{ vendor: row.editor, product: row.name }, ...pairs(row.cve_names)]
         .map((name) => ({ target: ofTechnology(row), read: readProductName(name), weight: 0 })))),
       catalog: new NameIndex(products.filter((product) => !adopted.has(product.key)).flatMap((product) => {
-        const target: SoftwareTarget = { kind: 'catalog', key: product.key, name: product.name, editor: product.editor };
+        const bearer = bearerOf(product);
+        const target: SoftwareTarget = bearer ? ofTechnology(bearer) : { kind: 'catalog', key: product.key, name: product.name, editor: product.editor };
         return [{ vendor: product.editor, product: product.name }, ...pairs(product.cve_names)].map((name) => ({ target, read: readProductName(name), weight: 0 }));
       })),
       suggested: (item) => {

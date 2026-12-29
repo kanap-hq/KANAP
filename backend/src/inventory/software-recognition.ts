@@ -222,6 +222,10 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames, s
   if (rule && 'set_aside' in rule.outcome) return setAside(rule.outcome.set_aside);
   if (rule && 'catalog' in rule.outcome) {
     const entry = names.ofCatalog(rule.outcome.catalog);
+    // The workspace first: its record of that very name, never a second one beside it.
+    const own = entry?.target.kind === 'catalog' && !isPackage(software)
+      ? targetsOf(names.technologies.sharing(read).filter(({ read: other }) => other.brand.length > 0 && sameReadProduct(read, other))) : [];
+    if (own.length === 1) return ready(own[0], 'technology_name');
     if (entry) return entry.sure ? ready(entry.target, 'rule') : ask('publisher_differs', [entry.target]);
   }
   if (software.package_format && !(rule && 'cve' in rule.outcome)) {
