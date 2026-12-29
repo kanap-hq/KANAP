@@ -6,6 +6,7 @@ import { TechnologiesService } from '../technologies/technologies.service';
 import { readSoftware } from '../technologies/technology-rows';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
 import type { InventoryOpts, SoftwareProduct } from './inventory.types';
+import type { RecordToComplete } from './record-completion';
 
 type CveName = { vendor: string; product: string };
 
@@ -30,6 +31,15 @@ export class SoftwareRecords {
     const context = { ...opts, kind };
     if (product.kind === 'catalog') return (await this.catalog.adopt(product.key, context)).technology.id;
     return (await this.technologies.create({ name, editor: product.editor, ...(cveNames ? { cve_names: cveNames } : {}) } as Parameters<TechnologiesService['create']>[0], context)).id;
+  }
+
+  /** Gives a record typed by hand its entry of the catalog, or its names on CVE.org, and its publisher when it has none. Its name stays. */
+  async complete({ id, kind, product }: RecordToComplete, cveNames: readonly CveName[] | null, opts: InventoryOpts): Promise<void> {
+    const context = { ...opts, kind };
+    const held = await readSoftware(opts.manager, opts.tenantId, id, [kind], true);
+    if (held.catalog_key || held.cpe_products.length > 0 || held.cve_names.length > 0) return;
+    if (product.kind === 'catalog') await this.catalog.adopt(product.key, { ...context, into: id });
+    else await this.technologies.update(id, { cve_names: cveNames, ...(held.editor || !product.editor ? {} : { editor: product.editor }) } as Parameters<TechnologiesService['update']>[1], context);
   }
 
   /** The software an application follows: the one it has, the one another application follows for this product, or a new one. */

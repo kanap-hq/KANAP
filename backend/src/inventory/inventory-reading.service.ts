@@ -17,7 +17,7 @@ import { withoutNestedLoops } from './inventory-statement';
 import { newServerDefaults, type NewAsset } from './new-server';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
-import { alignProducts, recognize } from './software-recognition';
+import { alignProducts, createdKind, recognize, targetKey } from './software-recognition';
 
 /** What a reading found and changed, as its report says it. */
 export type ReadingCounts = {
@@ -562,16 +562,18 @@ export class InventoryReadingService {
    * target deleted since is a question again, until a person answers it. So is one Kad set aside, once the
    * products it may be are no longer those he saw: a name published since may carry vulnerabilities.
    * A line whose product was decided on another line follows it (`alignProducts`).
+   * A record Kad said to create is read again too, once an application has that name or follows that product: only a
+   * person puts a second record beside an application.
    */
   async recognizeAgain(mg: EntityManager, tenantId: string, ids?: readonly string[]): Promise<void> {
-    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
-      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, CASE WHEN target_kind IS NOT NULL THEN target END AS target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad,
+    const rows: Array<SoftwareIdentity & { id: string; state: string; reason: string; candidates: SoftwareTarget[]; target: SoftwareTarget | null; by_kad: boolean; decision_note: string | null; asked: 'target_deleted' | 'refused' | null }> = await mg.query(
+      `SELECT id, software_key AS key, publisher, name, package_format, component, state, reason, candidates, CASE WHEN target_kind IS NOT NULL THEN target END AS target, decided_as IS NOT DISTINCT FROM 'kad' AS by_kad, decision_note,
               CASE WHEN (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) THEN 'target_deleted' WHEN reason IN ('target_deleted', 'refused') THEN reason END AS asked
          FROM inventory_software
         WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
           AND ((decided_at IS NULL AND technology_id IS NULL AND application_id IS NULL)
             OR (target_kind = 'technology' AND technology_id IS NULL) OR (target_kind = 'application' AND application_id IS NULL) OR reason = 'target_deleted'
-            OR (decided_as = 'kad' AND state = 'set_aside'))
+            OR (decided_as = 'kad' AND (state = 'set_aside' OR state = 'ready' AND target_kind IN ('catalog', 'cve_name', 'new') AND target->>'kind' <> 'new_application')))
         ORDER BY id`,
       [tenantId, ids ?? null],
     );
@@ -580,8 +582,15 @@ export class InventoryReadingService {
     const systems = await this.systemsOf(mg, tenantId, rows.map(({ id }) => id));
     const reopened: SoftwareChange[] = [];
     const recognized = new Map(rows.map((row) => [row.id, recognize(row, names, systems.get(row.id))]));
+    const decided = await decidedProducts(mg, tenantId);
+    const personal = new Set(decided.filter(({ decided_as, target }) => decided_as === 'person' && createdKind(target)).map(({ target }) => targetKey(target)));
+    const joinsApplication = ({ id, by_kad, state, target }: (typeof rows)[number]) => {
+      const { target: next, candidates } = recognized.get(id)!;
+      return by_kad && state === 'ready' && !!target && !personal.has(targetKey(target)) && [...candidates, ...(next ? [next] : [])].some(({ kind }) => kind === 'application');
+    };
+    const outdated = new Set(rows.filter(joinsApplication).map(({ id }) => id));
     const followed = new Map(alignProducts([
-      ...await decidedProducts(mg, tenantId),
+      ...decided.filter(({ id }) => !outdated.has(id)),
       ...rows.filter((row) => !row.asked && !row.by_kad).map(({ id }) => ({ id, target: null, own: recognized.get(id)!.target, decided_as: null, decided_at: null })),
     ]).map(({ row, target }) => [row.id, target]));
     const changed = rows.flatMap((row) => {
@@ -591,8 +600,8 @@ export class InventoryReadingService {
       const next = row.asked ? { ...found, state: 'to_decide' as const, reason: row.asked, target: null } : found;
       const facts = (candidates: readonly SoftwareTarget[]) => candidates.map((item) => stable(item)).sort().join();
       const sameCandidates = facts(row.candidates) === facts(next.candidates);
-      if (row.by_kad && row.state === 'set_aside') {
-        if (!sameCandidates) reopened.push({ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) });
+      if (row.by_kad && !row.asked) {
+        if (row.state === 'set_aside' ? !sameCandidates : outdated.has(row.id)) reopened.push({ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, ...targetColumns(next.target) });
         return [];
       }
       const same = row.state === next.state && row.reason === next.reason && stable(row.candidates) === stable(next.candidates)
@@ -603,7 +612,13 @@ export class InventoryReadingService {
       return [{ id: row.id, state: next.state, reason: next.reason, candidates: next.candidates, forget_note: !row.asked && !sameFacts, keep_suggestion: sameFacts && next.state === 'to_decide', ...targetColumns(next.target) }];
     });
     if (changed.length > 0) await writeSoftware(mg, tenantId, changed);
-    if (reopened.length > 0) await writeSoftware(mg, tenantId, reopened, 'rules');
+    if (reopened.length === 0) return;
+    await writeSoftware(mg, tenantId, reopened, 'rules');
+    const before = new Map(rows.map((row) => [row.id, row]));
+    await writeAuditLogs(mg, reopened.map(({ id, state, target }) => {
+      const { decision_note, ...row } = before.get(id)!;
+      return { table: 'inventory_software', recordId: id, action: 'update' as const, userId: null, before: auditedSoftware({ ...row, decided_as: 'kad', decision_note }), after: auditedSoftware({ ...row, state, target, decided_as: null, decision_note: null }) };
+    }));
   }
 
   /** The systems each software was read on: the client of a product is told from its server by them. */

@@ -88,7 +88,7 @@ export class KnownProductsService {
     const software = softwareIdentity({ name: typed.name, publisher: typed.editor, version: null });
     if (!software) return null;
     const nobody = new NameIndex([]);
-    const { target, reason, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software], typed.id)), applications: nobody, followers: () => [], application: () => null });
+    const { target, reason, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software], new Set(typed.id ? [typed.id] : []))), applications: nobody, followers: () => [], application: () => null });
     const found = target ?? (reason === 'publisher_missing' || reason === 'publisher_differs' ? onlyNamed(software.name, candidates, reason === 'publisher_differs') : null);
     if (found?.kind === 'cve_name') return ofName(found);
     const known = found?.kind === 'catalog' ? offered.find(({ key, name }) => key === found.key && !taken.keys.has(key) && !taken.names.has(accentFreeKey(name))) : undefined;

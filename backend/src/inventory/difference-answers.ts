@@ -26,8 +26,20 @@ export const ANSWERS_MAX = 500;
 
 export const DIFFERENCE_ANSWERS = ['take', 'keep'] as const;
 export type DifferenceAnswer = (typeof DIFFERENCE_ANSWERS)[number];
-/** `value`: what the inventory and the record said (`valueOf`). */
-export type KeptAnswer = { answer: DifferenceAnswer; value: string };
+/** Where an application runs on a server, as a person says it: one of its deployments, or a new one in an environment where it has none. */
+export type DeploymentChoice = { id: string } | { environment: string };
+/** `value`: what the inventory and the record said (`valueOf`). `deployment`: the one taken, for an application the server has none of. */
+export type KeptAnswer = { answer: DifferenceAnswer; value: string; deployment?: DeploymentChoice };
+
+/**
+ * What a choice is with the deployments in service today: one of them, or the environment of the one to create, which is
+ * the one somebody created there since. Null when it no longer answers: gone, or several where there was none.
+ */
+export function deploymentToday(choice: DeploymentChoice, inService: ReadonlyArray<{ id: string; environment: string }>): DeploymentChoice | null {
+  if ('id' in choice) return inService.some(({ id }) => id === choice.id) ? { id: choice.id } : null;
+  const there = inService.filter(({ environment }) => environment === choice.environment);
+  return there.length === 0 ? { environment: choice.environment } : there.length === 1 ? { id: there[0].id } : null;
+}
 
 /** What the inventory and the record say in the rows of one key, as an answer keeps it. */
 export const valueOf = (rows: ReadonlyArray<{ kind: string; read: { version: string | null } | null; recorded: { version: string | null; installed_version: string | null } | null; since: string | null }>): string =>

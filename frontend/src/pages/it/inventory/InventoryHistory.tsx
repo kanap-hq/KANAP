@@ -49,6 +49,7 @@ function Entry({ row }: { row: InventoryReportRow }) {
       (row.counts.links_removed ?? 0) > 0 && counted('apply.linksRemoved', row.counts.links_removed ?? 0),
       row.counts.operating_systems > 0 && counted('apply.operatingSystems', row.counts.operating_systems),
       (row.counts.servers_completed ?? 0) > 0 && counted('apply.completed', row.counts.servers_completed ?? 0),
+      (row.counts.records_completed ?? 0) > 0 && counted('apply.identified', row.counts.records_completed ?? 0),
       (row.counts.servers_updated ?? 0) > 0 && counted('apply.updated', row.counts.servers_updated ?? 0),
       (row.counts.servers_retired ?? 0) > 0 && counted('apply.retired', row.counts.servers_retired ?? 0),
       (row.counts.applications_created ?? 0) > 0 && counted('apply.applicationsCreated', row.counts.applications_created ?? 0),

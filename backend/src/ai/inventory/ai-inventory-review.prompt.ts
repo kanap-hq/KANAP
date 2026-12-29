@@ -168,7 +168,7 @@ A wrong product, or a real product set aside, is much worse than a question left
 - the software is what other programs run on (Java, a language, the runtime of a licence protection), a service, or a part of another product that is none of the kinds above;
 - the software is a real product that people install and use for itself, and no candidate is that product, unless the item has no candidate and it is a utility. A small tool, a browser, a database, a hardware administration tool, an agent of security, of backup or of monitoring are real products: never "${ASIDE}". A product whose name also says its version, its edition, its architecture or the system it was built for is still that product, never a part of it.
 
-When an application of the company has the name of the software too: choose the technology or the product when one of them is the software itself (a database, a server, a tool, a monitoring or a development platform), since it carries the versions and the vulnerabilities; choose the application for a business software (accounting, payroll, sales, a tool made for the company) that no other candidate is.
+When an application of the company has the name of the software too, the list has no new product: only a person records one beside an application. Choose the technology the company already follows when it is the software itself, since it carries the versions and the vulnerabilities; choose the application for a business software (accounting, payroll, sales, a tool made for the company) that no other candidate is; answer "${PERSON}" otherwise.
 
 \`same_publisher\` and \`same_name\` compare the texts only: true, false, or null when one is unknown.
 
@@ -221,9 +221,9 @@ export function payloadOf(batch: Batch): Record<string, unknown> {
       n: index + 1, publisher: item.publisher, name: item.name, versions: item.versions.flatMap(({ version }) => (version ? [version] : [])).slice(0, 5), systems: item.platforms,
       ...(item.to_confirm ? { package: 'package of a Linux distribution' } : {}),
       question: ASKED[item.reason] ?? null,
-      candidates: item.candidates.map((candidate, at) => ({
+      candidates: item.candidates.flatMap((candidate, at) => (item.choices.includes(candidate.choice) ? [{
         id: alias(at), type: TYPES[candidate.kind], name: candidate.name, new: isNew(candidate), publisher: 'editor' in candidate ? candidate.editor : null, same_publisher: candidate.same_publisher, same_name: candidate.exact_name,
-      })),
+      }] : [])),
     })),
   };
 }

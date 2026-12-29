@@ -909,6 +909,7 @@
   "glpi_inventory_unsupported": "Ce GLPI ne fournit pas son inventaire.",
   "glpi_inventory_off": "L'inventaire de GLPI n'est pas lu. Activez sa lecture dans les paramètres de l'intégration.",
   "glpi_inventory_running": "Un inventaire est déjà en cours de lecture. Attendez qu'il se termine.",
+  "inventory_application_named": "Une application porte déjà ce nom.",
   "glpi_inventory_interrupted": "La lecture a été interrompue. Lancez-en une nouvelle.",
   "glpi_inventory_too_large": "L'inventaire de GLPI dépasse ce qu'une lecture peut prendre (300 000 lignes par table, 200 Mo). Rien n'a été écrit. Limitez ce que voit le compte GLPI.",
   "glpi_inventory_too_long": "GLPI a mis plus de 20 minutes à donner son inventaire. Rien n'a été écrit. Réessayez plus tard.",

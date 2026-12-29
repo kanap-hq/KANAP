@@ -51,6 +51,9 @@ export class FakeInventory {
   software: Ruled<InventorySoftware>[];
   servers: Ruled<InventoryServer>[];
   differences: InventoryDifference[] = [];
+  /** The records typed by hand that Apply completes, and the deployments it creates. */
+  identified: NonNullable<InventoryApplication['identified']>['items'] = [];
+  deployments: NonNullable<InventoryApplication['applications']['deployments']>['items'] = [];
   reports: Array<Record<string, unknown> & { id: string }> = [];
   kad: InventoryKad | undefined;
   glpi: InventoryGlpi = {
@@ -98,7 +101,12 @@ export class FakeInventory {
       const seen = (body.values ?? {}) as Record<string, string>;
       const changed = body.answer ? keys.filter((key) => this.differences.some((row) => row.key === key && seen[key] !== undefined && seen[key] !== row.value)) : [];
       const known = keys.filter((key) => !changed.includes(key) && this.differences.some((row) => row.key === key && (body.answer !== 'take' || row.can_take)));
-      this.differences.forEach((row) => { if (known.includes(row.key)) row.answer = body.answer as InventoryDifference['answer']; });
+      const places = (body.deployments ?? {}) as Record<string, NonNullable<InventoryDifference['deployments']>['chosen']>;
+      this.differences.forEach((row) => {
+        if (!known.includes(row.key)) return;
+        row.answer = body.answer as InventoryDifference['answer'];
+        if (row.deployments && places[row.key]) row.deployments = { ...row.deployments, chosen: places[row.key] };
+      });
       return ok({ updated: known.length, skipped: keys.filter((key) => !known.includes(key)).map((id) => ({ id, reason: changed.includes(id) ? 'changed' : 'settled_on_record' })) });
     }
     if (route === 'POST /inventory/preview') return ok({ digest: `v${this.version}`, ...this.plan() });
@@ -145,6 +153,7 @@ export class FakeInventory {
     const states = ['to_decide', 'ready', 'applied', 'set_aside'];
     return {
       servers_to_update: servers.filter((row) => row.state === 'applied' && row.updates).length,
+      records_to_complete: this.identified.length,
       waiting_for_server: this.software.filter(isWaiting).length,
       sources: this.read ? (held.length > 0 ? held : ['file']).map((source) => ({ source, last_read_at: '2026-12-26T10:43:00Z', filename: source === 'file' ? 'inventory.csv' : null, servers: of(source), installations: 973 })) : [],
       software: count(software, states),
@@ -230,7 +239,8 @@ export class FakeInventory {
         items: software.slice(0, 100).map(({ target }) => ({ action: 'create' as const, technology: named(target), version: '2.4.58', server: 'SRV-01' })),
       },
       operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })) },
-      applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [] },
+      applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [], deployments: { created: this.deployments.length, items: this.deployments } },
+      identified: { records: this.identified.length, items: this.identified },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,
       updated: { servers: this.differences.filter(({ answer }) => answer === 'take').length, items: [] },
@@ -246,6 +256,8 @@ export class FakeInventory {
     this.servers.forEach((row) => { delete row.updates; });
     [...this.software, ...this.servers].forEach((row) => { if (row.state === 'ready') row.state = 'applied'; });
     this.differences = this.differences.filter(({ answer }) => answer !== 'take');
+    this.identified = [];
+    this.deployments = [];
     this.version += 1;
     this.reports.unshift({
       id: report.id, kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', source: null, filename: null,

@@ -1207,7 +1207,11 @@
         "new_application": "New application",
         "utility": "Existing utility",
         "new_utility": "New utility",
-        "typeOf": "Type of {{name}}"
+        "typeOf": "Type of {{name}}",
+        "identifies": "To complete: identifiers of {{product}}",
+        "identifiesWithEditor": "To complete: publisher {{editor}}, identifiers of {{product}}",
+        "deployments_one": "Deployment: {{environments}}",
+        "deployments_other": "Deployments: {{environments}}"
       },
       "reasons": {
         "several_candidates": "Several answers are possible.",
@@ -1309,7 +1313,8 @@
           "set_aside_by_rule": "set aside by a rule, choose what each one is",
           "several_candidates": "several proposals, choose one",
           "no_location": "no location to propose, create one first",
-          "settled_on_record": "it is settled on the record"
+          "settled_on_record": "it is settled on the record",
+          "deployment_missing": "choose a deployment"
         }
       },
       "picker": {
@@ -1395,7 +1400,9 @@
         "retired_one": "record retired",
         "retired_other": "records retired",
         "utilities_one": "utility created",
-        "utilities_other": "utilities created"
+        "utilities_other": "utilities created",
+        "identified_one": "technology or utility completed",
+        "identified_other": "technologies or utilities completed"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1452,13 +1459,12 @@
         "remove": "Remove",
         "putBack": "Put back",
         "leaveOut": "Leave it out",
-        "deploy": "Create the deployment",
         "open": "Open the record",
         "change": {
           "retired": "record retired",
           "removed": "removed from its server",
           "putBack": "put back on the record",
-          "deployed": "deployment created"
+          "deployment": "Deployment: {{deployment}}"
         },
         "ask": {
           "version_differs": "Which version is the right one?",
@@ -1472,12 +1478,15 @@
           "link_removed": "Someone removed it from the record, and the inventory still reads it. Put it back?",
           "operating_system_removed": "Someone removed the operating system from the record, and the inventory still reads it. Put it back?",
           "server_missing": "The inventory no longer reads this server. Retire its record?",
-          "no_deployment": "This application has no deployment for this server. Create it?",
-          "several_deployments": "Several deployments are possible: choose the right one on the application.",
           "operating_system_netbox": "Netbox gives another operating system: correct it on the record or in Netbox.",
           "numbers_differ": "The inventory reads several exact numbers: choose the right one on the record.",
-          "other": "The record and the inventory differ."
-        }
+          "other": "The record and the inventory differ.",
+          "deployment": "Which deployment is this server in?"
+        },
+        "deployment": "Deployment",
+        "chooseDeployment": "Choose a deployment",
+        "newDeployment": "New deployment: {{environment}}",
+        "choose": "Confirm"
       },
       "detail": {
         "installations": "Servers",

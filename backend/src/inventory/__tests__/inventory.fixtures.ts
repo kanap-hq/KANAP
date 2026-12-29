@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { seedManagedDocsKnowledgeAssets } from '../../knowledge/integrated-document-seed';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, type EntityManager, type QueryRunner } from 'typeorm';
 import type { TenantRequest } from '../../common/decorators/tenant.decorator';
@@ -71,6 +72,8 @@ export async function seed(h: Harness, runner: QueryRunner): Promise<World> {
   const roleId = await id(runner, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Administrator', 'All')`, [tenantId]);
   const userId = await id(runner, `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Ada', 'Martin', $3, 'enabled')`, [tenantId, `ada-${tag}@example.test`, roleId]);
   const locationId = await id(runner, `INSERT INTO locations (tenant_id, name, hosting_type, location_reference) VALUES ($1, 'Lorient', 'on_prem', $2)`, [tenantId, `LOC-${tag}`]);
+  // The description of an application is a document: a technology completed from the catalog has one when its type changes.
+  await seedManagedDocsKnowledgeAssets(runner, tenantId, { supportedSourceEntityTypes: ['applications'] });
   return { h, runner, mg: runner.manager, tenantId, userId, locationId, ctx: contextOf(runner.manager, tenantId, userId) };
 }
 
@@ -169,7 +172,7 @@ export const createHere = (world: World) => ({ action: 'create', asset: { ...PRO
 /** Applies, and checks what the screen counts on: once everything was applied, nothing is ready any more. */
 export async function apply(world: World, body: Record<string, unknown> = {}) {
   const report = await world.h.controller.apply(body, world.ctx);
-  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers, servers_to_update }) => [software.ready, servers.ready, servers_to_update - report.refused.items.filter(({ kind }) => kind === 'operating_system').length])(await world.h.controller.summary(world.ctx)), [0, 0, 0], 'ready after an application');
+  if (!body.software_ids && !body.server_ids) assert.deepEqual((({ software, servers, servers_to_update, records_to_complete }) => [software.ready, servers.ready, records_to_complete + servers_to_update - report.refused.items.filter(({ kind }) => kind === 'operating_system').length])(await world.h.controller.summary(world.ctx)), [0, 0, 0], 'ready after an application');
   return report;
 }
 export async function decideServer(world: World, name: string, decision: Record<string, unknown>) {

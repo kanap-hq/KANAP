@@ -41,7 +41,11 @@ function acceptedOf(step: SoftwareStep | ServerStep, ids: string[]): InventoryCh
 }
 
 function send(step: DecisionStep, ids: string[]): Promise<Pick<InventoryDecisionAnswer<unknown>, 'skipped' | 'left_links'>> {
-  if (step.kind === 'differences') return inventoryApi.answerDifferences(ids, step.decision, Object.fromEntries(step.rows.filter(({ key }) => ids.includes(key)).map(({ key, value }) => [key, value])));
+  if (step.kind === 'differences') {
+    const rows = step.rows.filter(({ key }) => ids.includes(key));
+    const chosen = step.decision === 'take' ? rows.flatMap(({ key, deployments }) => (deployments?.chosen ? [[key, deployments.chosen] as const] : [])) : [];
+    return inventoryApi.answerDifferences(ids, step.decision, Object.fromEntries(rows.map(({ key, value }) => [key, value])), Object.fromEntries(chosen));
+  }
   if (step.kind === 'software') {
     return step.decision === 'undo' ? inventoryApi.undoSoftware(ids) : inventoryApi.decideSoftware(ids, step.decision, step.note, acceptedOf(step, ids));
   }

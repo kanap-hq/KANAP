@@ -27,11 +27,12 @@ const pairs = (names: unknown): Array<{ vendor: string; product: string }> =>
 export class InventoryNamesService {
   constructor(private readonly catalog: TechnologyCatalogService, private readonly cveNames: CveNamesService) {}
 
-  /** `except`: the record whose own product is looked for, which is no answer to itself. */
-  async load(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[], except?: string): Promise<RecognitionNames> {
-    const technologies: TechnologyRow[] = await mg.query(
-      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND id IS DISTINCT FROM $2::uuid${kindAnd(null, RECORD_KINDS)} ORDER BY item_number`, [tenantId, except ?? null],
+  /** `without`: the technologies and utilities to read the software as if they were not there. */
+  async load(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[], without: ReadonlySet<string> = new Set()): Promise<RecognitionNames> {
+    const records: TechnologyRow[] = await mg.query(
+      `SELECT id, name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} ORDER BY item_number`, [tenantId],
     );
+    const technologies = records.filter(({ id }) => !without.has(id));
     const applications: Array<{ id: string; name: string; editor: string | null; in_house: boolean }> = await mg.query(
       `SELECT id, name, editor, in_house FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' ORDER BY id`, [tenantId],
     );

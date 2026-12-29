@@ -49,7 +49,7 @@ function Lines({ lines }: { lines: Line[] }) {
 function writesOf(plan: InventoryApplication): number {
   return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + (plan.utilities?.created ?? 0) + plan.versions.created
     + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned
-    + (plan.completed?.servers ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0) + (plan.retired?.servers ?? 0);
+    + (plan.completed?.servers ?? 0) + (plan.identified?.records ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0) + (plan.retired?.servers ?? 0);
 }
 
 /** The rows whose record said no, each with why: the rest was written. */
@@ -97,6 +97,7 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
     { key: 'apply.linksRemoved', count: plan.links.removed ?? 0, names: links('remove') },
     { key: 'apply.operatingSystems', count: plan.operating_systems.written, names: plan.operating_systems.items?.map(({ system, server }) => `${system} (${server})`) },
     { key: 'apply.completed', count: plan.completed?.servers ?? 0, names: records(plan.completed) },
+    { key: 'apply.identified', count: plan.identified?.records ?? 0, names: plan.identified?.items.map(({ name }) => name) },
     { key: 'apply.updated', count: plan.updated?.servers ?? 0, names: records(plan.updated) },
     { key: 'apply.retired', count: plan.retired?.servers ?? 0, names: plan.retired?.items.map(({ name, asset }) => asset?.name ?? name) },
     { key: 'apply.applicationsCreated', count: plan.applications.created ?? 0, names: plan.applications.created_names },
@@ -104,7 +105,7 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
       key: 'apply.deployments', count: plan.applications.deployments?.created ?? 0,
       names: plan.applications.deployments?.items.map((item) => `${targetName(t, item.application)} (${environmentLabel(t, item.environment)})`),
     },
-    { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server }) => `${targetName(t, application)} (${server.name})`) },
+    { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server, environment }) => `${targetName(t, application)} (${[server.name, environment && environmentLabel(t, environment)].filter(Boolean).join(', ')})`) },
     { key: 'apply.asked', count: plan.servers.asked },
     { key: 'apply.withheld', count: plan.applications.withheld },
   ].filter((line) => line.count > 0);

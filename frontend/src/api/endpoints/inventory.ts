@@ -1,4 +1,5 @@
 import { api } from '../client';
+import type { DeploymentLabelPieces } from '../../utils/deploymentLabel';
 
 /**
  * The software inventory (`doc/api-reference.md`, Software inventory): what a source says runs on
@@ -155,6 +156,8 @@ export type InventorySummary = {
   workstations: { total: number; systems: string[] };
   /** Servers of `applied` whose record Apply changes, beside their software. */
   servers_to_update?: number;
+  /** Technologies and utilities typed by hand that Apply completes with what is known of their product. */
+  records_to_complete?: number;
   /** Recognised, with nothing written yet, for want of a decision on their servers: counted in `applied`. */
   waiting_for_server: number;
   decided_by_kad: { software: number; servers: number };
@@ -236,7 +239,7 @@ export type InventoryApplication = {
   operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
   applications: {
-    assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string } }>;
+    assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string }; /** The one of its deployment. */ environment?: string }>;
     /** Absent from the reports kept before, as `deployments`. */
     created?: number; created_names?: string[];
     deployments?: { created: number; items: Array<{ application: InventoryReportedApplication; environment: string }> };
@@ -245,6 +248,8 @@ export type InventoryApplication = {
   differences: number;
   /** The records whose empty fields are filled. Absent from the reports kept before. */
   completed?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
+  /** Technologies and utilities typed by hand, completed with the identifiers of a product; `editor` when they had none. */
+  identified?: { records: number; items: Array<{ id: string; as: InventoryRecordKind; reference: string | null; name: string; product: string; editor: string | null }> };
   /** The records whose fields take what the inventory says, from a difference. */
   updated?: { servers: number; items: Array<{ id: string; name: string; asset: InventoryAssetRef | null; fields: string[] }> };
   /** The records retired, their server being gone from the source. */
@@ -258,7 +263,7 @@ export type InventoryReadCounts = {
   servers: number; software: number; installations: number; added: number; updated: number; missing: number; servers_added: number; servers_missing: number;
 };
 export type InventoryApplyCounts = {
-  servers_created: number; servers_linked: number; servers_completed?: number; servers_updated?: number; servers_retired?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; utilities?: number; versions: number; links_created: number; links_updated: number;
+  servers_created: number; servers_linked: number; servers_completed?: number; records_completed?: number; servers_updated?: number; servers_retired?: number; applications_created?: number; deployments?: number; links_removed?: number; technologies: number; utilities?: number; versions: number; links_created: number; links_updated: number;
   operating_systems: number; applications: number; waiting: number; differences: number; refused: number;
 };
 type ReportHead = { id: string; at: string; by: string | null };
@@ -270,6 +275,17 @@ export type InventoryReport = ReportHead & (
   | { kind: 'read'; source: string | null; filename: string | null; complete: boolean; counts: InventoryReadCounts }
   | ({ kind: 'apply' } & InventoryApplication)
 );
+
+/** A deployment of the application, or a new one in this environment. */
+export type InventoryDeploymentChoice = { id: string } | { environment: string };
+/** Where the server may go, when its environment does not say it. */
+export type InventoryDeployments = {
+  in_service: Array<DeploymentLabelPieces & { id: string }>;
+  /** The environments where the application has none. */
+  new_in: string[];
+  /** The one answered, else the one proposed; null: nothing to propose. */
+  chosen: InventoryDeploymentChoice | null;
+};
 
 export type InventoryDifference = {
   kind: string;
@@ -283,6 +299,7 @@ export type InventoryDifference = {
   in_netbox?: boolean;
   /** The same, and GLPI still does. */
   in_glpi?: boolean;
+  deployments?: InventoryDeployments;
   /** What it is answered by. Two rows of one key have one answer. */
   key: string;
   /** What both say today, sent back with the answer: one that changed since is not answered. */
@@ -367,9 +384,9 @@ export const inventoryApi = {
   differences: (params: { answer?: 'open' | InventoryDifferenceAnswer; q?: string; kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryDifferencePage> =>
     api.get('/inventory/differences', { params }),
 
-  /** `null` takes the answer back. */
-  answerDifferences: (keys: string[], answer: InventoryDifferenceAnswer | null, values: Record<string, string>): Promise<{ updated: number; skipped: InventorySkipped[] }> =>
-    api.post('/inventory/differences/answer', { keys, answer, values }),
+  /** `null` takes the answer back. `deployments`: the one chosen, by key. */
+  answerDifferences: (keys: string[], answer: InventoryDifferenceAnswer | null, values: Record<string, string>, deployments: Record<string, InventoryDeploymentChoice> = {}): Promise<{ updated: number; skipped: InventorySkipped[] }> =>
+    api.post('/inventory/differences/answer', { keys, answer, values, ...(Object.keys(deployments).length > 0 ? { deployments } : {}) }),
 
   preview: (scope: InventoryScope = {}): Promise<InventoryPreview> => api.post('/inventory/preview', scope),
 

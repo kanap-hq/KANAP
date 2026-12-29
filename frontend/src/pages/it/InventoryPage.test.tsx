@@ -403,7 +403,7 @@ describe('Inventory import', () => {
       await heading('What will change (3)');
       expect(web.patch).toHaveBeenLastCalledWith('/it-ops/settings/vulnerabilities', { utilities_inventoried: true });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Stop recording utilities' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Stop recording utilities' }));
       fireEvent.click(await screen.findByRole('button', { name: 'See what is left aside (1)' }));
       fireEvent.click(await screen.findByRole('button', { name: /^Utilities, which you do not record/ }));
       // One of them alone, then all.
@@ -538,6 +538,74 @@ describe('Inventory import', () => {
       expect(screen.getByText(/^Not read since 20 Dec 26\.$/)).toBeInTheDocument();
       expect(answers(/^SRV-01/)).toEqual(['Retire the record', 'Keep']);
       expect(answers(/^An application you cannot see/)).toEqual(['Open the record', 'Ignore']);
+    });
+  });
+
+  describe('the deployment of an application', () => {
+    const PROD = { id: 'i1', environment: 'prod', name: null, companies: null, shared: false, alone: true };
+    const asks = (key: string, more: Parameters<typeof aDifference>[1] = {}) => aDifference(key, {
+      kind: 'no_deployment', technology: null, application: { kind: 'application', id: 'p1', reference: 'APP-26', name: 'SonarQube', editor: null } as any, recorded: null, read: null,
+      deployments: { in_service: [PROD], new_in: ['test', 'dev'], chosen: { id: 'i1' } }, ...more,
+    });
+    const ASK = 'SonarQube: Which deployment is this server in?';
+    const menu = () => screen.findByRole('combobox', { name: 'Deployment: SonarQube' });
+    const choose = async (option: string) => { fireEvent.mouseDown(await menu()); fireEvent.click(await screen.findByRole('option', { name: option })); };
+    beforeEach(() => { server = new FakeInventory(); server.servers = new FakeInventory([], [aServer('h1', 'SRV-01', { state: 'applied' })]).servers; });
+
+    it('asks in which deployment the server is, says it with what will change, and asks again with the same choice', async () => {
+      server.differences = [asks('k1')];
+      show();
+      await screen.findByRole('group', { name: ASK });
+      expect(await menu()).toHaveTextContent('Prod');
+      fireEvent.mouseDown(await menu());
+      expect((await screen.findAllByRole('option')).map((node) => node.textContent)).toEqual(['Prod', 'New deployment: Test', 'New deployment: Dev']);
+      fireEvent.click(screen.getByRole('option', { name: 'New deployment: Test' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm: SonarQube' }));
+      await heading('What will change (1)');
+      expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k1'], answer: 'take', values: { k1: 'v1' }, deployments: { k1: { environment: 'test' } } }]);
+      expect(group('Records updated (1)').getByText('New deployment: Test')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo: SonarQube' }));
+      await screen.findByRole('group', { name: ASK });
+      expect(await menu()).toHaveTextContent('New deployment: Test');
+    });
+
+    it('proposes the only deployment, and names it by its environment', async () => {
+      server.differences = [asks('k1')];
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm: SonarQube' }));
+      expect(await screen.findByText('Deployment: Prod')).toBeInTheDocument();
+      expect(sent('POST /inventory/differences/answer')[0]).toMatchObject({ deployments: { k1: { id: 'i1' } } });
+    });
+
+    it('waits for a choice when several deployments are alike, told apart by their name', async () => {
+      server.differences = [asks('k1', { kind: 'several_deployments', deployments: { in_service: [{ ...PROD, alone: false, companies: [{ name: 'Example SA' }] }, { ...PROD, id: 'i2', alone: false, name: 'Europe' }], new_in: ['test'], chosen: null } })];
+      show();
+      expect(await menu()).toHaveTextContent('Choose a deployment');
+      expect(screen.getByRole('button', { name: 'Confirm: SonarQube' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Ignore: SonarQube' })).toBeEnabled();
+      await choose('Prod · Europe');
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm: SonarQube' }));
+      expect(await screen.findByText('Deployment: Prod · Europe')).toBeInTheDocument();
+      expect(sent('POST /inventory/differences/answer')[0]).toMatchObject({ deployments: { k1: { id: 'i2' } } });
+    });
+
+    it('says the environments a new application gets', async () => {
+      const target = { kind: 'new_application', name: 'Cheese Control', editor: null } as any;
+      server.software = new FakeInventory([aSoftware('s1', 'cheese-control', { state: 'ready', target, decided_by: 'person' })]).software;
+      server.deployments = [{ application: target, environment: 'test' }, { application: target, environment: 'prod' }, { application: { kind: 'application', withheld: true }, environment: 'dev' }];
+      show();
+      expect(await within(await change('cheese-control')).findByText('Deployments: Prod, Test')).toBeInTheDocument();
+    });
+
+    it('says the records it completes, and counts them on the button', async () => {
+      server.identified = [{ id: 't1', as: 'utility', reference: 'UTI-3', name: 'My Notepad', product: 'Notepad++', editor: 'Notepad++ Team' }, { id: 't2', as: 'technology', reference: 'TEC-4', name: 'Redis', product: 'Redis', editor: null }];
+      show();
+      await writeButton(2);
+      await screen.findByText('To complete: publisher Notepad++ Team, identifiers of Notepad++');
+      expect(group('Records updated (2)').getByText('To complete: identifiers of Redis')).toBeInTheDocument();
+      fireEvent.click(await writeButton(2));
+      expect(await screen.findByText('Kadratis is up to date: 2 records corrected.')).toBeInTheDocument();
+      expect(screen.queryByText('My Notepad')).not.toBeInTheDocument();
     });
   });
 

@@ -365,7 +365,7 @@ export class AiInventoryReviewService implements InventoryKadWorker, OnModuleIni
     const reads = hasLevel(access, 'applications', 'reader')
       ? { scope: await resolveBusinessContributorScopeForUser({ manager, userId, tenantId, isAdmin: access.isAdmin }, 'applications', 'reader') }
       : null;
-    return applicationRights(manager, tenantId, reads, hasLevel(access, 'applications', 'member'));
+    return applicationRights(manager, tenantId, reads, hasLevel(access, 'applications', 'member'), hasLevel(access, 'companies', 'reader'));
   }
 
   private async overBudget(mg: EntityManager, tenantId: string): Promise<boolean> {

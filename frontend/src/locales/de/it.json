@@ -1207,7 +1207,11 @@
         "new_application": "Neue Anwendung",
         "utility": "Vorhandenes Dienstprogramm",
         "new_utility": "Neues Dienstprogramm",
-        "typeOf": "Typ von {{name}}"
+        "typeOf": "Typ von {{name}}",
+        "identifies": "Zu ergänzen: Kennungen von {{product}}",
+        "identifiesWithEditor": "Zu ergänzen: Hersteller {{editor}}, Kennungen von {{product}}",
+        "deployments_one": "Bereitstellung: {{environments}}",
+        "deployments_other": "Bereitstellungen: {{environments}}"
       },
       "reasons": {
         "several_candidates": "Mehrere Antworten sind möglich.",
@@ -1309,7 +1313,8 @@
           "set_aside_by_rule": "durch eine Regel aussortiert, wählen Sie einzeln, worum es sich handelt",
           "several_candidates": "mehrere Vorschläge, wählen Sie einen",
           "no_location": "kein Standort vorzuschlagen, legen Sie zuerst einen an",
-          "settled_on_record": "das wird im Datensatz geregelt"
+          "settled_on_record": "das wird im Datensatz geregelt",
+          "deployment_missing": "wählen Sie eine Bereitstellung"
         }
       },
       "picker": {
@@ -1395,7 +1400,9 @@
         "retired_one": "Datensatz außer Betrieb gesetzt",
         "retired_other": "Datensätze außer Betrieb gesetzt",
         "utilities_one": "Dienstprogramm angelegt",
-        "utilities_other": "Dienstprogramme angelegt"
+        "utilities_other": "Dienstprogramme angelegt",
+        "identified_one": "Technologie oder Dienstprogramm ergänzt",
+        "identified_other": "Technologien oder Dienstprogramme ergänzt"
       },
       "reports": {
         "read": "{{source}} gelesen",
@@ -1452,13 +1459,12 @@
         "remove": "Entfernen",
         "putBack": "Wieder eintragen",
         "leaveOut": "Weglassen",
-        "deploy": "Bereitstellung anlegen",
         "open": "Datensatz öffnen",
         "change": {
           "retired": "Datensatz außer Betrieb",
           "removed": "von seinem Server entfernt",
           "putBack": "wieder im Datensatz",
-          "deployed": "Bereitstellung angelegt"
+          "deployment": "Bereitstellung: {{deployment}}"
         },
         "ask": {
           "version_differs": "Welche Version ist die richtige?",
@@ -1472,12 +1478,15 @@
           "link_removed": "Jemand hat es aus dem Datensatz entfernt, und das Inventar liest es noch. Wieder eintragen?",
           "operating_system_removed": "Jemand hat das Betriebssystem aus dem Datensatz entfernt, und das Inventar liest es noch. Wieder eintragen?",
           "server_missing": "Das Inventar liest diesen Server nicht mehr. Seinen Datensatz außer Betrieb setzen?",
-          "no_deployment": "Diese Anwendung hat keine Bereitstellung für diesen Server. Anlegen?",
-          "several_deployments": "Mehrere Bereitstellungen sind möglich: Wählen Sie die richtige in der Anwendung.",
           "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem: Korrigieren Sie es im Datensatz oder in Netbox.",
           "numbers_differ": "Das Inventar liest mehrere genaue Nummern: Wählen Sie die richtige im Datensatz.",
-          "other": "Datensatz und Inventar weichen voneinander ab."
-        }
+          "other": "Datensatz und Inventar weichen voneinander ab.",
+          "deployment": "In welcher Bereitstellung ist dieser Server?"
+        },
+        "deployment": "Bereitstellung",
+        "chooseDeployment": "Bereitstellung wählen",
+        "newDeployment": "Neue Bereitstellung: {{environment}}",
+        "choose": "Bestätigen"
       },
       "detail": {
         "installations": "Server",

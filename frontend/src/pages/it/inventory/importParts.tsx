@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, Link, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, MenuItem, Select, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CheckIcon from '@mui/icons-material/Check';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -9,7 +9,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import PageHeader from '../../../components/PageHeader';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
-import { tealLinkSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, tealLinkSx } from '../../../theme/formSx';
 import { K } from './inventoryText';
 
 /**
@@ -20,7 +20,7 @@ import { K } from './inventoryText';
 /** The width of the screen: a line reads from its name to its answers without a jump. */
 export const IMPORT_WIDTH = 1180;
 
-export type Answer = { key: string; label: string } & ({ onClick: () => void; to?: undefined } | { to: string; onClick?: undefined });
+export type Answer = { key: string; label: string; disabled?: boolean } & ({ onClick: () => void; to?: undefined } | { to: string; onClick?: undefined });
 export type Question = {
   key: string;
   name: string;
@@ -36,6 +36,8 @@ export type Question = {
   kad?: boolean;
   ask: string;
   why?: React.ReactNode;
+  /** What the first answer holds, chosen beside it. */
+  choice?: { label: string; placeholder: string; value: string; options: ReadonlyArray<{ value: string; label: string }>; onChange: (value: string) => void };
   answers: Answer[];
 };
 export type Change = {
@@ -161,12 +163,26 @@ export function Questions({ rows, busy = false, children }: { rows: readonly Que
               {row.waits && <Box component="span" sx={{ ml: 0.75, color: 'kanap.text.secondary' }}>{row.onOpen ? <CountLink onClick={row.onOpen}>{row.waits}</CountLink> : row.waits}</Box>}
             </Box>
           </Box>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: { md: 'flex-end' }, maxWidth: { md: 520 } }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, justifyContent: { md: 'flex-end' }, maxWidth: { md: 520 } }}>
+            {row.choice && (
+              <Select
+                variant="standard"
+                displayEmpty
+                value={row.choice.value}
+                disabled={busy}
+                onChange={(event) => row.choice!.onChange(event.target.value)}
+                renderValue={(value) => row.choice!.options.find((option) => option.value === value)?.label ?? row.choice!.placeholder}
+                SelectDisplayProps={{ 'aria-label': `${row.choice.label}: ${row.name}` } as React.HTMLAttributes<HTMLDivElement>}
+                sx={{ mr: 0.75, fontSize: 13, maxWidth: 300 }}
+              >
+                {row.choice.options.map(({ value, label }) => <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{label}</MenuItem>)}
+              </Select>
+            )}
             {row.answers.map((answer) => {
               const common = { variant: 'action' as const, size: 'small' as const, 'aria-label': `${answer.label}: ${row.name}`, 'data-answer': '' };
               return answer.to !== undefined
                 ? <Button key={answer.key} {...common} component={RouterLink} to={answer.to}>{answer.label}</Button>
-                : <Button key={answer.key} {...common} disabled={busy} onClick={() => { answered.current = index; answer.onClick!(); }}>{answer.label}</Button>;
+                : <Button key={answer.key} {...common} disabled={busy || answer.disabled} onClick={() => { answered.current = index; answer.onClick!(); }}>{answer.label}</Button>;
             })}
           </Box>
         </Box>
