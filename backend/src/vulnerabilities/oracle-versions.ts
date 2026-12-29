@@ -13,11 +13,14 @@ import { compareSegments, cpeVersionAndUpdate, parseVersion, withoutEpoch, type 
  * alone is often the only one affected (Fortinet, Grafana), or one of a list (the NVD, for a library
  * that a product of Oracle holds).
  */
-export const ORACLE_ASSIGNER = 'oracle';
+
+/** A column more: whether Oracle publishes the CVE. Read by its key, never the whole table (`EXISTS` hashes it). */
+export const ofOracleSql = (cveId: string): string => `,
+                (SELECT o.assigner = 'oracle' FROM vulnerability_cve_records o WHERE o.cve_id = ${cveId}) AS of_oracle`;
 
 /**
- * A version named alone as affected, on a product of Oracle (empty for a range). `pack`: the Enterprise Performance Pack
- * of Java 8 (`8u503-perf`), an edition apart that says nothing of the ordinary Java 8.
+ * A version named alone as affected, on a product of Oracle (empty for a range). `pack`: the Enterprise
+ * Performance Pack of Java 8 (`8u503-perf`), an edition apart that says nothing of the ordinary Java 8.
  */
 type NamedVersion = { java: boolean; version: string; update: string; pack: boolean };
 
