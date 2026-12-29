@@ -28,7 +28,8 @@ async function published(runner: QueryRunner, vendor: string, product: string, c
 }
 
 const NAMES = [
-  ['Notepad++', 'Notepad++', 3], ['cxasm', 'notepad--', 1], ['7-Zip', '7-Zip', 3], ['mcmilk', '7-Zip', 2], ['Specone', 'Widgetspec', 1], ['Spectwo', 'Widgetspec', 2],
+  // Most of them write the `++` out, as CVE.org does.
+  ['Notepad++', 'Notepad++', 2], ['notepad-plus-plus', 'notepad-plus-plus', 6], ['n/a', 'NotePad++', 1], ['cxasm', 'notepad--', 1], ['7-Zip', '7-Zip', 3], ['mcmilk', '7-Zip', 2], ['Specone', 'Widgetspec', 1], ['Spectwo', 'Widgetspec', 2],
   ['Specone', 'Dashboard', 1], ['Specone', 'Gadgetspec', 1], ['Specone Inc.', 'Gadgetspec', 1],
 ] as const;
 
@@ -60,7 +61,7 @@ async function testAfterCreation() {
     const answer = await products.link(typed.id, notepad, opts);
     assert.deepEqual(answer.technology, { id: typed.id, kind: 'utility', reference: typed.reference, name: 'notepad++' });
     const after = await technologies.get(typed.id, { ...opts, kind: 'utility' });
-    assert.deepEqual([after.name, after.editor, after.notes, after.cve_names.map(({ vendor, product }) => [vendor, product])], ['notepad++', 'Notepad++', 'Mine', [['Notepad++', 'Notepad++']]]);
+    assert.deepEqual([after.name, after.editor, after.notes, after.cve_names.map(({ vendor, product }) => [vendor, product])], ['notepad++', 'Notepad++', 'Mine', [['n/a', 'NotePad++'], ['notepad-plus-plus', 'notepad-plus-plus'], ['Notepad++', 'Notepad++']]], 'under every writing');
     assert.deepEqual(asked, [typed.id], 'its vulnerabilities are looked for');
     assert.deepEqual(audit.map(({ table, action }) => [table, action]), [['technologies', 'update']]);
     assert.equal((await products.suggestion(typed.id, opts)).suggestion, null);
@@ -125,7 +126,7 @@ async function testCreation() {
     const { created, technology } = await products.create(notepad, { ...opts, kind: 'utility' });
     assert.deepEqual([created, technology.kind, technology.name], [true, 'utility', 'Notepad++']);
     const record = await technologies.get(technology.id, { ...opts, kind: 'utility' });
-    assert.deepEqual([record.editor, record.cve_names.length], ['Notepad++', 1]);
+    assert.deepEqual([record.editor, record.cve_names.length], ['Notepad++', 3]);
     assert.deepEqual(asked, [technology.id]);
     assert.equal((await products.search('notepad', { kind: 'technology' }, opts)).items.find(({ name }) => name === 'Notepad++')?.record?.reference, technology.reference);
     assert.deepEqual(await products.create(notepad, { ...opts, kind: 'technology' }), { created: false, technology }, 'the one the workspace has');

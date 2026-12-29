@@ -7,7 +7,7 @@ import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { cveNameKey } from '../vulnerabilities/cve-record';
-import { isBareProductName, NO_PRODUCT_KEYS, publisherOf, readProductName, sameReadProduct, technologyNameOf } from '../vulnerabilities/cve-product-name';
+import { isBareProductName, NO_PRODUCT_KEYS, publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { buildMatcherIndex, type ExistingAsset, type NetboxMatcherIndex } from '../netbox/netbox-matcher';
 import type { SoftwareProduct, SoftwareTarget } from './inventory.types';
 import type { KnownAsset } from './server-recognition';
@@ -151,7 +151,7 @@ export class InventoryNamesService {
     const itself = ({ vendor, product }: { vendor: string; product: string }) => cveNameKey(vendor) === cveNameKey(product);
     const given = (vendor: string) => publishers.some((publisher) => isPublisher(vendor, publisher));
     const found = (await this.published(mg, cveProductKeys(read))).filter((other) => sameReadProduct(read, readProductName(other))
-      || (own.has(cveNameKey(other.product)) && signsOf(other.product) === signsOf(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
+      || (own.has(readProductName({ vendor: null, product: other.product }).words.join(' ')) && signsOf(other.product) === signsOf(name.product) && (itself(other) ? given(name.vendor) : itself(name) && given(other.vendor))));
     const key = (other: { vendor: string; product: string }) => `${cveNameKey(other.vendor)}|${cveNameKey(other.product)}`;
     return [{ vendor: name.vendor, product: name.product }, ...found.sort((a, b) => b.cves - a.cves).filter((other) => key(other) !== key(name)).map(({ vendor, product }) => ({ vendor, product }))].slice(0, 10);
   }
@@ -182,9 +182,6 @@ export function isProduct(row: Omit<TechnologyRow, 'id'>, product: SoftwareProdu
   if (product.kind === 'cve_name' && pairs(row.cve_names).some((name) => cveNameKey(name.vendor) === cveNameKey(product.vendor) && cveNameKey(name.product) === cveNameKey(product.product))) return true;
   return row.name.trim().toLowerCase() === product.name.trim().toLowerCase();
 }
-
-/** The signs a name ends with, which the keys drop: `Notepad++` is not `Notepad--`. */
-export const signsOf = (product: string): string => /[+#-]*$/.exec(product.trim())![0];
 
 const NOTHING_TAKEN = { keys: new Set<string>(), names: new Set<string>() };
 

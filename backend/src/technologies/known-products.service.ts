@@ -2,13 +2,13 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import type { EntityManager } from 'typeorm';
 import type { AuditSourceOptions } from '../audit/audit.service';
 import { accentFreeKey } from '../common/name-matching';
-import { InventoryNamesService, signsOf } from '../inventory/inventory-names.service';
+import { InventoryNamesService } from '../inventory/inventory-names.service';
 import type { SoftwareTarget } from '../inventory/inventory.types';
 import { softwareIdentity } from '../inventory/software-name';
 import { NameIndex, recognize } from '../inventory/software-recognition';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
-import { publisherOf, readProductName, sameReadProduct, technologyNameOf } from '../vulnerabilities/cve-product-name';
+import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { suggestCatalogEntry } from './catalog/catalog-suggestion';
 import { matchesSearch, TechnologyCatalogService, type CatalogProduct } from './catalog/technology-catalog.service';
