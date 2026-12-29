@@ -18,6 +18,7 @@ import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx } from '.
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../../utils/supportState';
+import { editorBeside } from '../components/knownProducts';
 import SoftwareIdentifiers from './SoftwareIdentifiers';
 import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
 import { applicationSoftwareKey, isSearchable, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
@@ -215,7 +216,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
         label: choice.name,
         hint: choice.applications.length > 0
           ? t('it:applicationSoftware.usedBy', { names: choice.applications.map(({ name }) => name).join(', ') })
-          : choice.editor,
+          : editorBeside(choice.name, choice.editor),
       };
     });
   };
@@ -296,7 +297,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
       hint={t('it:applicationSoftware.hint')}
       actions={(
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 0.75, minWidth: 0 }}>
-          {software && <Typography component="span" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{[software.name, software.editor].filter(Boolean).join(' · ')}</Typography>}
+          {software && <Typography component="span" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{[software.name, editorBeside(software.name, software.editor)].filter(Boolean).join(' · ')}</Typography>}
           {canManage && state === 'tracked' && [
             pick(t('it:applicationSoftware.modify')),
             button(t('it:applicationSoftware.stop'), () => { void leave({ none: true }); }),
@@ -317,7 +318,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
             <Typography sx={{ fontSize: 13 }}>
               {!suggestion
                 ? t('it:applicationSoftware.untracked')
-                : suggestion.editor
+                : editorBeside(suggestion.name, suggestion.editor)
                   ? t('it:applicationSoftware.question', { name: suggestion.name, editor: suggestion.editor })
                   : t('it:applicationSoftware.questionNameOnly', { name: suggestion.name })}
             </Typography>

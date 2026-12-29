@@ -7,6 +7,9 @@ export type ProductRecord = { id: string; kind: 'technology' | 'utility'; refere
 /** `record`: the technology or the utility that is this product already. */
 export type KnownProductChoice = KnownProduct & { record: ProductRecord | null };
 
+/** The publisher, when it says more than the name does: `Notepad++`, of `Notepad++`, is written once. */
+export const editorBeside = (name: string, editor: string | null | undefined): string | null => (editor && editor.trim().toLowerCase() !== name.trim().toLowerCase() ? editor : null);
+
 /** The shortest search the products answer. */
 export const PRODUCT_SEARCH_MIN = 2;
 
