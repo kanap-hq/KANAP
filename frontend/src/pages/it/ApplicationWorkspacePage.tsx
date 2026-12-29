@@ -1011,7 +1011,7 @@ export function VulnerabilitiesTab({ app, canManage, vulnerabilities, failed, so
               kind="application"
               subjectReference={reference}
               applicationId={app.id}
-              editContainers={canManage}
+              canEdit={canManage}
               onRecordOnServer={recordOnServer ? (row, anchor) => recordOnServer({
                 technologyId: row.technology.id,
                 name: row.technology.name,

@@ -88,12 +88,18 @@ export default function SoftwareIdentifiers({ software, canManage, onChange, cve
   const contentId = React.useId();
   const [openFor, setOpenFor] = React.useState<string | null>(null);
   const open = openFor === software.id;
-  // "Add one" lands here, each time it is chosen.
+  // "Add one" lands here, each time it is chosen: opened first, so that its content comes into view with it.
+  const asked = React.useRef(false);
   React.useEffect(() => {
     if (hash !== `#${SOFTWARE_IDENTIFIERS_ANCHOR}`) return;
+    asked.current = true;
     setOpenFor(software.id);
-    document.getElementById(SOFTWARE_IDENTIFIERS_ANCHOR)?.scrollIntoView?.({ block: 'start' });
   }, [hash, software.id, visit]);
+  React.useEffect(() => {
+    if (!open || !asked.current) return;
+    asked.current = false;
+    document.getElementById(SOFTWARE_IDENTIFIERS_ANCHOR)?.scrollIntoView?.({ block: 'start' });
+  }, [open, visit]);
 
   const cpeProducts = software.cpe_products ?? [];
   // Without the CVE.org list, its names match nothing: they do not count as identifiers.
