@@ -267,7 +267,7 @@ describe('TechnologyCreateDialog', () => {
 
   it('creates a technology from a name published on CVE.org in one click, followed by that name', async () => {
     offerCveNames();
-    post.mockResolvedValueOnce({ data: { id: 'n', reference: 'TEC-9' } });
+    post.mockResolvedValueOnce({ data: { created: true, technology: { id: 'n', kind: 'technology', reference: 'TEC-9', name: 'Edge Gate' } } });
     const onCreated = renderDialog();
     expect(screen.queryByText('pages.technologies.create.cveHeading')).toBeNull();
     searchFor('edge');
@@ -279,7 +279,7 @@ describe('TechnologyCreateDialog', () => {
     expect(screen.queryByText('n/a')).toBeNull();
     fireEvent.click(row);
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-9'));
-    expect(post).toHaveBeenCalledWith('/technologies', { name: 'Edge Gate', editor: 'Acme', cve_names: [{ vendor: 'Acme', product: 'Edge Gate' }] });
+    expect(post).toHaveBeenCalledWith('/technologies/from-product', { target: { kind: 'cve_name', vendor: 'Acme', product: 'Edge Gate' } });
   });
 
   it('names the technology as its line says, and follows the published name', async () => {
@@ -289,7 +289,7 @@ describe('TechnologyCreateDialog', () => {
         ? { items: [{ vendor: 'TeamViewer', product: 'Remote', name: 'TeamViewer Remote', editor: 'TeamViewer', cve_count: 1530, technology: null }] }
         : { items: [], adopted: [] } }
     ));
-    post.mockResolvedValueOnce({ data: { reference: 'TEC-9' } });
+    post.mockResolvedValueOnce({ data: { created: true, technology: { reference: 'TEC-9' } } });
     renderDialog();
     fireEvent.change(screen.getByLabelText('pages.technologies.create.searchLabel'), { target: { value: 'remote' } });
     const name = await screen.findByText('TeamViewer Remote');
@@ -303,8 +303,8 @@ describe('TechnologyCreateDialog', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(await screen.findByRole('tooltip', {}, { timeout: 2000 })).toHaveTextContent('TeamViewer Remote');
     fireEvent.click(row);
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/technologies', {
-      name: 'TeamViewer Remote', editor: 'TeamViewer', cve_names: [{ vendor: 'TeamViewer', product: 'Remote' }],
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/technologies/from-product', {
+      target: { kind: 'cve_name', vendor: 'TeamViewer', product: 'Remote' },
     }));
   });
 

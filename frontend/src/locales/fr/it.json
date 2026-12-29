@@ -3363,9 +3363,13 @@
         "move": "Déplacer vers {{to}}"
       },
       "suggestion": {
-        "line": "Cette technologie ressemble à {{name}} ({{editor}}) dans le catalogue.",
-        "attach": "Rattacher",
-        "hint": "Ajoute ses identifiants, ses versions et ses dates de support. Le nom reste celui que vous avez saisi."
+        "yes": "Oui",
+        "other": "Un autre produit",
+        "hint": "Ses vulnérabilités sont alors recherchées, et ce que le catalogue en sait est ajouté. Le nom reste celui que vous avez saisi.",
+        "none": "Aucun produit relié : aucune vulnérabilité n'est recherchée",
+        "choose": "Choisir le produit",
+        "linked": "Relié à {{name}}.",
+        "known": "Produits connus"
       },
       "loading": "Chargement de la technologie…",
       "notFound": "Technologie introuvable.",

@@ -3363,9 +3363,13 @@
         "move": "Mover a {{to}}"
       },
       "suggestion": {
-        "line": "Esta tecnología se parece a {{name}} ({{editor}}) en el catálogo.",
-        "attach": "Vincular",
-        "hint": "Añade sus identificadores, versiones y fechas de soporte. El nombre queda tal como usted lo escribió."
+        "yes": "Sí",
+        "other": "Otro producto",
+        "hint": "A partir de entonces se buscan sus vulnerabilidades y se añade lo que el catálogo sabe de él. El nombre sigue siendo el que ha escrito.",
+        "none": "Ningún producto vinculado: no se busca ninguna vulnerabilidad",
+        "choose": "Elegir el producto",
+        "linked": "Vinculado a {{name}}.",
+        "known": "Productos conocidos"
       },
       "loading": "Cargando la tecnología…",
       "notFound": "Tecnología no encontrada.",

@@ -15,10 +15,13 @@ import { CreationActions, CreationPreview, useCreationReturn, useTitleCreation }
 import { armCreatedRecordFocus } from '../../components/workspace/creation/creationFieldFocus';
 import { useUtilityItemNav } from '../../hooks/useModuleItemNav';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
+import { useLocale } from '../../i18n/useLocale';
 import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
-import { movedSoftware, softwarePath } from '../../utils/softwareKind';
+import { movedSoftware, softwarePath, type SoftwareKind } from '../../utils/softwareKind';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
+import KnownProductMatches from './components/KnownProductMatches';
+import type { KnownProductChoice, KnownProductTarget, ProductRecord } from './components/knownProducts';
 import { EditorField } from './components/TechnologyCreateDialog';
 import TechnologyCatalogSuggestion from './workspace/TechnologyCatalogSuggestion';
 import { AutosaveText, SectionLabel, TechnologyIdentifiers, VersionsTable, type SoftwareRecord } from './workspace/TechnologyOverviewTab';
@@ -172,19 +175,44 @@ export default function UtilityWorkspacePage() {
   };
 
   const creationReturn = useCreationReturn(listPath);
-  const creation = useTitleCreation<UtilityDetail>({
+  const locale = useLocale();
+  const [draft, setDraft] = React.useState('');
+  React.useEffect(() => { if (isCreate) setDraft(''); }, [isCreate]);
+  // The known product clicked under the title, for the write it starts; the name alone gives none.
+  const product = React.useRef<KnownProductTarget | null>(null);
+  const creation = useTitleCreation<Pick<UtilityDetail, 'id' | 'reference' | 'name'> & { linkedAs?: SoftwareKind }>({
     isCreate,
     requiredMessage: t('utilities.nameRequired'),
-    post: async (name) => ({ creation_token: '', ...(await api.post<UtilityDetail>('/utilities', { name })).data }),
+    post: async (name) => {
+      const target = product.current;
+      product.current = null;
+      if (!target) return { creation_token: '', ...(await api.post<UtilityDetail>('/utilities', { name })).data };
+      const { technology } = (await api.post<{ technology: ProductRecord }>('/utilities/from-product', { target, language: locale })).data;
+      return { creation_token: '', ...technology, linkedAs: technology.kind };
+    },
     onCreated: (created) => {
+      // Someone recorded this product in the meantime, as a technology.
+      if (created.linkedAs === 'technology') {
+        navigate(softwarePath('technology', created.reference), { replace: true });
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ['utilities'], refetchType: 'none' });
-      queryClient.setQueryData<UtilityDetail>(['technology-utility', created.reference], { ...EMPTY_UTILITY, ...created });
+      // Created from a product, it has versions and identifiers already: the page reads them.
+      if (!created.linkedAs) queryClient.setQueryData<UtilityDetail>(['technology-utility', created.reference], { ...EMPTY_UTILITY, ...created });
       armCreatedRecordFocus();
       navigate(`${softwarePath('utility', created.reference)}${location.search}`, { replace: true });
     },
     errorMessage: (err) => (isDuplicateError(err) ? t('utilities.nameTaken') : getApiErrorMessage(err, t, t('utilities.createFailed'))),
   });
   const close = () => navigate(isCreate ? creationReturn : listPath);
+  const pickProduct = (choice: KnownProductChoice) => {
+    if (choice.record) {
+      navigate(softwarePath(choice.record.kind, choice.record.reference));
+      return;
+    }
+    product.current = choice.target;
+    creation.commit(choice.name);
+  };
 
   if (!isCreate && (!utility || query.isError)) {
     if (query.isError && !moved) {
@@ -232,7 +260,11 @@ export default function UtilityWorkspacePage() {
           if (isCreate) creation.commit(value);
           else if (value.trim() && value.trim() !== utility?.name) patchUtility({ name: value.trim() }).catch(ignore);
         }}
-        onTitleDraftChange={(draft) => (isCreate ? creation.onTitleDraftChange(draft) : setTitleError(null))}
+        onTitleDraftChange={(value) => {
+          if (!isCreate) { setTitleError(null); return; }
+          setDraft(value);
+          creation.onTitleDraftChange(value);
+        }}
         titleError={isCreate ? creation.titleError : titleError}
         titleAutoEdit={isCreate}
         titleOnCancel={isCreate ? close : undefined}
@@ -296,12 +328,15 @@ export default function UtilityWorkspacePage() {
             <UtilityNotes value={utility.notes} disabled={!canManage} onSave={(notes) => { patchUtility({ notes }).catch(ignore); }} />
           </Stack>
         ) : (
-          <CreationPreview>
-            <Stack spacing={3.5}>
-              <VersionsTable technology={EMPTY_UTILITY} canManage={false} onChanged={async () => undefined} onError={ignore} />
-              <UtilityNotes value={null} disabled={false} onSave={ignore} />
-            </Stack>
-          </CreationPreview>
+          <>
+            <KnownProductMatches text={draft} disabled={creation.writing} onPick={pickProduct} />
+            <CreationPreview>
+              <Stack spacing={3.5}>
+                <VersionsTable technology={EMPTY_UTILITY} canManage={false} onChanged={async () => undefined} onError={ignore} />
+                <UtilityNotes value={null} disabled={false} onSave={ignore} />
+              </Stack>
+            </CreationPreview>
+          </>
         )}
       </PortfolioDetailWorkspaceShell>
     </Box>

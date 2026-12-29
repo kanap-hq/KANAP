@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
+import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import UtilityWorkspacePage from './UtilityWorkspacePage';
 
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }));
@@ -33,6 +34,7 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       <h1>{props.title || props.titleFallback}</h1>
       <div data-testid="title-error">{props.titleError}</div>
       {props.canEditTitle && <button onClick={() => props.onTitleSave('7-Zip')}>give title</button>}
+      {props.titleAutoEdit && <input aria-label="title" onChange={(event) => props.onTitleDraftChange(event.target.value)} />}
       <div>{props.actions}</div>
       <div data-testid="notices">{props.notices}</div>
       <aside>{props.properties}</aside>
@@ -92,6 +94,7 @@ const calledUrls = () => http.get.mock.calls.map(([url]) => String(url));
 
 describe('UtilityWorkspacePage', () => {
   beforeEach(() => {
+    clearCreationFieldFocus();
     Object.values(http).forEach((fn) => fn.mockReset());
     recent.addToRecent.mockReset();
     auth.level = 'admin';
@@ -150,6 +153,52 @@ describe('UtilityWorkspacePage', () => {
     fireEvent.click(screen.getByText('give title'));
     await waitFor(() => expect(address()).toBe('/it/utilities/UTI-30'));
     expect(http.post).toHaveBeenCalledExactlyOnceWith('/utilities', { name: '7-Zip' });
+  });
+
+  const known = [
+    { target: { kind: 'cve_name', vendor: 'Notepad++', product: 'Notepad++' }, name: 'Notepad++', editor: 'Notepad++ team', record: null },
+    { target: { kind: 'catalog', key: 'grafana' }, name: 'Grafana', editor: 'Grafana Labs', record: { id: 'tec-4', kind: 'technology', reference: 'TEC-4', name: 'Grafana' } },
+  ];
+  const offerProducts = () => {
+    const answer = http.get.getMockImplementation()!;
+    http.get.mockImplementation(async (url: string, options: unknown) => (url === '/technologies/known-products' ? { data: { items: known } } : answer(url, options)));
+  };
+
+  it('offers the known products while the title is typed, and creates the utility from the one clicked', async () => {
+    serve(() => ({ ...CHROME, id: 'uti-2', reference: 'UTI-30', name: 'Notepad++' }));
+    offerProducts();
+    http.post.mockResolvedValue({ data: { created: true, technology: { id: 'uti-2', kind: 'utility', reference: 'UTI-30', name: 'Notepad++' } } });
+    renderPage('/it/utilities/new');
+    const title = screen.getByLabelText('title');
+    fireEvent.change(title, { target: { value: 'n' } });
+    await act(async () => { await new Promise((done) => { setTimeout(done, 300); }); });
+    expect(calledUrls()).not.toContain('/technologies/known-products');
+    title.focus();
+    fireEvent.change(title, { target: { value: 'note' } });
+    const row = (await screen.findByText('Notepad++ team')).closest('button')!;
+    expect(http.get).toHaveBeenCalledWith('/technologies/known-products', expect.objectContaining({ params: { q: 'note', kind: 'utility', limit: 5 } }));
+    // The title keeps the focus: the press does not take it, and Tab does not stop on the list.
+    expect(row.tabIndex).toBe(-1);
+    expect(fireEvent.mouseDown(row)).toBe(false);
+    expect(document.activeElement).toBe(title);
+    expect(http.post).not.toHaveBeenCalled();
+    fireEvent.click(row);
+    await waitFor(() => expect(address()).toBe('/it/utilities/UTI-30'));
+    expect(http.post).toHaveBeenCalledExactlyOnceWith('/utilities/from-product', { target: known[0].target, language: expect.any(String) });
+  });
+
+  it('keeps the typed name as it is, and opens the record of a product the workspace has', async () => {
+    offerProducts();
+    http.post.mockRejectedValue(refused(409, { code: 'duplicate' }));
+    renderPage('/it/utilities/new');
+    fireEvent.change(screen.getByLabelText('title'), { target: { value: 'gra' } });
+    const row = (await screen.findByText('TEC-4')).closest('button')!;
+    fireEvent.click(screen.getByText('give title'));
+    await waitFor(() => expect(screen.getByTestId('title-error')).toHaveTextContent('utilities.nameTaken'));
+    expect(http.post).toHaveBeenCalledExactlyOnceWith('/utilities', { name: '7-Zip' });
+    fireEvent.click(row);
+    await waitFor(() => expect(address()).toBe('/it/technologies/TEC-4'));
+    expect(http.post).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the new page and says why when the name is taken', async () => {

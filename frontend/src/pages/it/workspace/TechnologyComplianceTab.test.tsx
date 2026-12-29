@@ -106,7 +106,7 @@ describe('TechnologyComplianceTab', () => {
   });
 
   it('proposes the catalog entry the technology looks like, first', async () => {
-    vi.mocked(api.get).mockResolvedValue({ data: { suggestion: { key: 'ad', name: 'Active Directory', editor: 'Microsoft' } } } as any);
+    vi.mocked(api.get).mockResolvedValue({ data: { suggestion: { target: { kind: 'catalog', key: 'ad' }, name: 'Active Directory', editor: 'Microsoft' } } } as any);
     renderTab();
     expect(await screen.findByTestId('technology-catalog-suggestion')).toBeInTheDocument();
     expect(vi.mocked(api.get)).toHaveBeenCalledWith('/technologies/tech-1/catalog-suggestion');
