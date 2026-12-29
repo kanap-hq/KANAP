@@ -123,8 +123,7 @@ import {
   aiInstalledNumber,
   INSTALLED_NUMBERS,
 } from './ai-vulnerabilities.query';
-import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
-import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
+import { KnownProductsService } from '../../technologies/known-products.service';
 import { TechnologyLinksService } from '../../technologies/technology-links.service';
 import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
 import { publishedNamingCount, VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
@@ -796,9 +795,9 @@ export class AiQueryExecutor {
     @Optional() private readonly recordCosts?: AiRecordCostsService,
     /** The catalogs the tools name codes with, so that a detail measures its answer as they render it. */
     @Optional() private readonly itOpsSettings?: ItOpsSettingsService,
-    /** What the technology record offers: its links, the catalog proposal, the published flaws. */
+    /** What the technology record offers: its links, the known product it looks like, the published flaws. */
     @Optional() private readonly technologyLinks?: TechnologyLinksService,
-    @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
+    @Optional() private readonly knownProducts?: KnownProductsService,
     @Optional() private readonly vulnerabilities?: VulnerabilitiesService,
     /** The software an application is, in its detail. */
     @Optional() private readonly applicationSoftware?: ApplicationSoftwareService,
@@ -4686,7 +4685,7 @@ export class AiQueryExecutor {
     const numbers = await numbersInUse(context.manager, context.tenantId, [record.id], applications);
     const numbersOf = (id: string) => numbers.filter((one) => one.technology_version_id === id);
     // What the record offers beside its fields, as its Overview tab does.
-    const suggestion = this.technologyCatalog ? (await catalogSuggestionFor(this.technologyCatalog, record.id, opts)).suggestion : null;
+    const suggestion = this.knownProducts ? (await this.knownProducts.suggestion(record.id, opts)).suggestion : null;
     const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
     const published = search && this.vulnerabilities ? (await this.vulnerabilities.publishedForUnused(record.id, opts)).versions : null;
     const citedVersions = search && record.lifecycle !== 'retired' && !record.versions.some((version: any) => version.catalog_key)

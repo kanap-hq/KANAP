@@ -348,12 +348,10 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ reference: string }>('/technologies', {
-        name: offer.name,
-        editor: offer.editor ?? undefined,
-        cve_names: [{ vendor: offer.vendor, product: offer.product }],
+      const res = await api.post<{ technology: { reference: string } }>('/technologies/from-product', {
+        target: { kind: 'cve_name', vendor: offer.vendor, product: offer.product },
       });
-      await finish(res.data.reference);
+      await finish(res.data.technology.reference);
     } catch (err) {
       setError(isDuplicateError(err)
         ? t('workspace.technology.messages.duplicateName')

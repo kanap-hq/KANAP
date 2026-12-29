@@ -5,9 +5,9 @@ import { RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
-import { catalogSuggestionFor, linkCatalogSuggestion, suggestCatalogEntry } from '../catalog/catalog-suggestion';
+import { suggestCatalogEntry } from '../catalog/catalog-suggestion';
 import type { CatalogProduct } from '../catalog/technology-catalog.service';
-import { TechnologiesController } from '../technologies.controller';
+import { KnownProductsController } from '../known-products.controller';
 import { asset, installed, services, version, type AuditEntry } from './technologies.fixtures';
 
 // The catalog entry a hand-typed technology looks like (lot V1 of 26.12.5): proposed when clear,
@@ -74,10 +74,13 @@ function testClearOrNothing() {
 }
 
 function testRoutes() {
-  const proto = TechnologiesController.prototype as unknown as Record<string, object>;
+  const proto = KnownProductsController.prototype as unknown as Record<string, object>;
   const expected: Array<[string, string, RequestMethod, string]> = [
-    ['catalogSuggestion', ':id/catalog-suggestion', RequestMethod.GET, 'reader'],
-    ['catalogLink', ':id/catalog-link', RequestMethod.POST, 'member'],
+    ['search', 'technologies/known-products', RequestMethod.GET, 'reader'],
+    ['createTechnology', 'technologies/from-product', RequestMethod.POST, 'member'],
+    ['createUtility', 'utilities/from-product', RequestMethod.POST, 'member'],
+    ['suggestion', 'technologies/:id/catalog-suggestion', RequestMethod.GET, 'reader'],
+    ['link', 'technologies/:id/catalog-link', RequestMethod.POST, 'member'],
   ];
   for (const [name, path, method, level] of expected) {
     assert.equal(Reflect.getMetadata(PATH_METADATA, proto[name]), path);
@@ -90,19 +93,18 @@ async function testAttach() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'vsugg');
     const audit: AuditEntry[] = [];
-    const { technologies, catalog } = services(audit);
+    const { technologies, products } = services(audit);
     const opts = { manager: runner.manager, tenantId };
     const typed = await technologies.create({ name: 'vSphere', family: 'hypervisor' }, opts);
     const v8 = await version(runner, tenantId, typed.id, '8.0');
     const server = await asset(runner, tenantId, 'esx-01');
     await installed(runner, tenantId, server, typed.id, v8);
 
-    const before = await catalogSuggestionFor(catalog, typed.reference!, opts);
-    assert.deepEqual(before.suggestion, { key: 'vsphere', name: 'VMware vSphere', editor: 'Broadcom' });
-    await assert.rejects(() => linkCatalogSuggestion(catalog, typed.id, 'fortios', opts), /no longer applies/);
+    const before = await products.suggestion(typed.reference!, opts);
+    assert.deepEqual(before.suggestion, { target: { kind: 'catalog', key: 'vsphere' }, name: 'VMware vSphere', editor: 'Broadcom' });
 
     audit.length = 0;
-    const result = await linkCatalogSuggestion(catalog, typed.id, 'vsphere', opts);
+    const result = await products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts);
     assert.equal(result.created, false);
     assert.equal(result.technology.name, 'vSphere', 'the chosen name stays');
     assert.equal(result.technology.id, typed.id);
@@ -117,19 +119,19 @@ async function testAttach() {
     assert.ok(audit.some((item) => item.table === 'technologies' && item.action === 'update'), 'audited');
     assert.equal((await runner.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1`, [tenantId]))[0].n, 1, 'no second record');
 
-    assert.equal((await catalogSuggestionFor(catalog, typed.id, opts)).suggestion, null, 'nothing left to propose');
-    await assert.rejects(() => linkCatalogSuggestion(catalog, typed.id, 'vsphere', opts), /no longer applies/);
+    assert.equal((await products.suggestion(typed.id, opts)).suggestion, null, 'nothing left to propose');
+    await assert.rejects(() => products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts), /no longer applies/);
 
     // Two hand-typed records of one product: the second one is not proposed once the first holds it.
     const second = await technologies.create({ name: 'VMware vSphere', family: 'hypervisor' }, opts);
-    assert.equal((await catalogSuggestionFor(catalog, second.id, opts)).suggestion, null);
+    assert.equal((await products.suggestion(second.id, opts)).suggestion, null);
 
     const retired = await technologies.create({ name: 'FortiOS', family: 'network' }, opts);
     await runner.query(`UPDATE technologies SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [tenantId, retired.id]);
-    assert.equal((await catalogSuggestionFor(catalog, retired.id, opts)).suggestion, null);
+    assert.equal((await products.suggestion(retired.id, opts)).suggestion, null);
 
     const other = await seedTenant(runner, 'vsugg2');
-    await assert.rejects(() => catalogSuggestionFor(catalog, typed.id, { manager: runner.manager, tenantId: other }));
+    await assert.rejects(() => products.suggestion(typed.id, { manager: runner.manager, tenantId: other }));
     await setTenant(runner, tenantId);
   });
 }
@@ -139,7 +141,7 @@ async function testTypedVersions() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'vsugg-typed');
     const audit: AuditEntry[] = [];
-    const { technologies, catalog } = services(audit);
+    const { technologies, products } = services(audit);
     const opts = { manager: runner.manager, tenantId };
     const typed = await technologies.create({ name: 'vSphere', family: 'hypervisor' }, opts);
     const v8 = await version(runner, tenantId, typed.id, '8.0');
@@ -152,7 +154,7 @@ async function testTypedVersions() {
     const link = await installed(runner, tenantId, server, typed.id, v8);
 
     audit.length = 0;
-    await linkCatalogSuggestion(catalog, typed.id, 'vsphere', opts);
+    await products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts);
     const rows: Array<{ id: string; label: string; catalog_key: string | null; standard: string | null; extended: string | null }> = await runner.query(
       `SELECT id, label, catalog_key, to_char(standard_support_end, 'YYYY-MM-DD') AS standard, to_char(extended_support_end, 'YYYY-MM-DD') AS extended
          FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, typed.id]);

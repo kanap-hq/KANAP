@@ -1,0 +1,177 @@
+// @database-spec
+import 'dotenv/config';
+import 'reflect-metadata';
+import type { QueryRunner } from 'typeorm';
+import { Features } from '../../config/features';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import { cveNameKey } from '../../vulnerabilities/cve-record';
+import { TechnologyCpeEvents } from '../technology-cpe-events';
+import { services, type AuditEntry } from './technologies.fixtures';
+
+// A record typed by hand finds its product (lot R2 of 26.12.5): asked when it is clear, searched otherwise,
+// linked or created complete, from the catalog as from the names published on CVE.org.
+
+Features.VULNERABILITY_FEED_ENABLED = true;
+Features.CVE_LIST_FEED_ENABLED = true;
+
+let serial = 0;
+async function published(runner: QueryRunner, vendor: string, product: string, count = 1) {
+  for (let i = 0; i < count; i += 1) {
+    serial += 1;
+    const id = `CVE-2095-${String(70000 + serial)}`;
+    await runner.query(`INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary) VALUES ($1, 'published', now(), now(), 'Spec')`, [id]);
+    await runner.query(
+      `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products) VALUES ($1, 'cna', $2, $3, $4, $5, 'affected', '[]', '{}')`,
+      [id, vendor, product, cveNameKey(vendor), cveNameKey(product)],
+    );
+  }
+}
+
+const NAMES = [
+  // Most of them write the `++` out, as CVE.org does.
+  ['Notepad++', 'Notepad++', 2], ['notepad-plus-plus', 'notepad-plus-plus', 6], ['n/a', 'NotePad++', 1], ['cxasm', 'notepad--', 1], ['7-Zip', '7-Zip', 3], ['mcmilk', '7-Zip', 2], ['Specone', 'Widgetspec', 1], ['Spectwo', 'Widgetspec', 2],
+  ['Specone', 'Dashboard', 1], ['Specone', 'Gadgetspec', 1], ['Specone Inc.', 'Gadgetspec', 1],
+] as const;
+
+/** One workspace, the published names, and what the services say to the vulnerability feed. */
+async function inSpace(tag: string, run: (space: { runner: QueryRunner; tenantId: string; opts: any; audit: AuditEntry[]; asked: string[] } & ReturnType<typeof services>) => Promise<void>) {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, tag);
+    for (const [vendor, product, count] of NAMES) await published(runner, vendor, product, count);
+    const audit: AuditEntry[] = [];
+    const asked: string[] = [];
+    const all = services(audit);
+    const events = new TechnologyCpeEvents();
+    events.subscribe(async ({ technologyId }) => { asked.push(technologyId); });
+    (all.technologies as any).cpeEvents = events;
+    await run({ runner, tenantId, opts: { manager: runner.manager, tenantId }, audit, asked, ...all });
+  });
+}
+
+const notepad = { kind: 'cve_name', vendor: 'Notepad++', product: 'Notepad++' };
+
+async function testAfterCreation() {
+  await inSpace('known-after', async ({ technologies, products, opts, audit, asked, runner }) => {
+    const typed = await technologies.create({ name: 'notepad++', notes: 'Mine' } as any, { ...opts, kind: 'utility' });
+    const { suggestion } = await products.suggestion(typed.reference!, opts);
+    assert.deepEqual(suggestion, { target: notepad, name: 'Notepad++', editor: 'Notepad++' }, 'the signs of the name count');
+
+    audit.length = 0;
+    asked.length = 0;
+    const answer = await products.link(typed.id, notepad, opts);
+    assert.deepEqual(answer.technology, { id: typed.id, kind: 'utility', reference: typed.reference, name: 'notepad++' });
+    const after = await technologies.get(typed.id, { ...opts, kind: 'utility' });
+    assert.deepEqual([after.name, after.editor, after.notes, after.cve_names.map(({ vendor, product }) => [vendor, product])], ['notepad++', 'Notepad++', 'Mine', [['n/a', 'NotePad++'], ['notepad-plus-plus', 'notepad-plus-plus'], ['Notepad++', 'Notepad++']]], 'under every writing');
+    assert.deepEqual(asked, [typed.id], 'its vulnerabilities are looked for');
+    assert.deepEqual(audit.map(({ table, action }) => [table, action]), [['technologies', 'update']]);
+    assert.equal((await products.suggestion(typed.id, opts)).suggestion, null);
+    await assert.rejects(products.link(typed.id, notepad, opts), /no longer applies/);
+
+    // A technology too, and a publisher the person gave stays; a product published under its own name is asked whoever publishes it.
+    const zip = await technologies.create({ name: '7-Zip', editor: 'Igor Pavlov' }, opts);
+    assert.deepEqual((await products.suggestion(zip.id, opts)).suggestion?.target, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip' });
+    await products.link(zip.id, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip' }, opts);
+    const kept = await technologies.get(zip.id, opts);
+    assert.deepEqual([kept.editor, kept.cve_names.map(({ vendor }) => vendor)], ['Igor Pavlov', ['7-Zip']], 'never the fork');
+
+    // Another record of a product the workspace has is not asked about it, nor linked to it.
+    const second = await technologies.create({ name: 'Notepad++ (64-bit)' }, opts);
+    assert.equal((await products.suggestion(second.id, opts)).suggestion, null);
+    await assert.rejects(products.link(second.id, notepad, opts), new RegExp(`already in the workspace: ${typed.reference}`));
+    assert.equal((await technologies.get(second.id, opts)).cve_names.length, 0);
+    await runner.query(`UPDATE technologies SET lifecycle = 'retired' WHERE tenant_id = $1 AND id = $2`, [opts.tenantId, second.id]);
+    await assert.rejects(products.link(second.id, { kind: 'cve_name', vendor: 'Specone', product: 'Gadgetspec' }, opts), /no longer applies/);
+  });
+}
+
+async function testInDoubt() {
+  await inSpace('known-doubt', async ({ technologies, products, opts }) => {
+    for (const [name, editor] of [['Widgetspec', null], ['Dashboard', null], ['Notepad', null], ['Gadgetspec', 'Another'], ['Internal tool', null]] as const) {
+      const typed = await technologies.create({ name, editor }, { ...opts, kind: 'utility' });
+      assert.equal((await products.suggestion(typed.id, opts)).suggestion, null, name);
+    }
+    const typed = await technologies.create({ name: 'Widgetspec agent', editor: 'Spectwo' }, opts);
+    // The person searches, and chooses.
+    const { items } = await products.search('widgetspec', { kind: 'technology', record: typed.id }, opts);
+    assert.deepEqual(items.map(({ target, record }) => [(target as any).vendor, record?.name ?? null]), [['Spectwo', 'Widgetspec'], ['Specone', 'Widgetspec']], 'a record already typed for it is said');
+    await assert.rejects(products.link(typed.id, { kind: 'cve_name', vendor: 'Made', product: 'Up' }, opts), /No published vulnerability/);
+    await assert.rejects(products.link(typed.id, { kind: 'cve_name', vendor: 'Specone' }, opts), /needs a vendor and a product/);
+    const catalogued = await products.link(typed.id, { kind: 'catalog', key: 'grafana' }, opts);
+    assert.ok(catalogued.versions_added > 0, 'an entry of the catalog brings its versions');
+
+    // Identifiers but no entry: the entry proposed, and nothing else.
+    const fortios = await technologies.create({ name: 'FortiOS', cpe_products: ['o:fortinet:fortios'] } as any, opts);
+    assert.deepEqual((await products.suggestion(fortios.id, opts)).suggestion?.target, { kind: 'catalog', key: 'fortios' });
+    await assert.rejects(products.link(fortios.id, { kind: 'catalog', key: 'postgresql' }, opts), /no longer applies/);
+    await products.link(fortios.id, { kind: 'catalog', key: 'fortios' }, opts);
+    const named = await technologies.create({ name: 'notepad++', cpe_products: ['a:notepad-plus-plus:notepad\\+\\+'] } as any, opts);
+    assert.equal((await products.suggestion(named.id, opts)).suggestion, null, 'it is followed already');
+
+    // An operating system is no utility.
+    const debian = await technologies.create({ name: 'Debian' }, { ...opts, kind: 'utility' });
+    assert.equal((await products.suggestion(debian.id, opts)).suggestion, null);
+    await assert.rejects(products.link(debian.id, { kind: 'catalog', key: 'debian' }, opts), /is a technology/);
+    assert.equal((await products.search('debian', { kind: 'utility' }, opts)).items.some(({ target }) => target.kind === 'catalog' && target.key === 'debian'), false);
+  });
+}
+
+async function testCreation() {
+  await inSpace('known-create', async ({ technologies, products, opts, asked, runner }) => {
+    const { items } = await products.search('note', { kind: 'utility', limit: '5' }, opts);
+    assert.ok(items.length <= 5);
+    assert.deepEqual(items.filter(({ target }) => target.kind === 'cve_name').map(({ name, editor }) => [name, editor]), [['Notepad++', 'Notepad++'], ['notepad--', 'cxasm']]);
+    assert.deepEqual((await products.search('n', { kind: 'utility' }, opts)).items, []);
+    await products.search('++', { kind: 'utility' }, opts);
+
+    const { created, technology } = await products.create(notepad, { ...opts, kind: 'utility' });
+    assert.deepEqual([created, technology.kind, technology.name], [true, 'utility', 'Notepad++']);
+    const record = await technologies.get(technology.id, { ...opts, kind: 'utility' });
+    assert.deepEqual([record.editor, record.cve_names.length], ['Notepad++', 3]);
+    assert.deepEqual(asked, [technology.id]);
+    assert.equal((await products.search('notepad', { kind: 'technology' }, opts)).items.find(({ name }) => name === 'Notepad++')?.record?.reference, technology.reference);
+    assert.deepEqual(await products.create(notepad, { ...opts, kind: 'technology' }), { created: false, technology }, 'the one the workspace has');
+
+    const spelled = await products.create({ kind: 'cve_name', vendor: 'Specone', product: 'Gadgetspec' }, { ...opts, kind: 'technology' });
+    assert.equal((await technologies.get(spelled.technology.id, opts)).cve_names.length, 2, 'every spelling of the published name');
+
+    const grafana = await products.create({ kind: 'catalog', key: 'grafana' }, { ...opts, kind: 'utility' });
+    assert.deepEqual([grafana.created, grafana.technology.kind], [true, 'utility']);
+    // A record typed under the name of an entry is opened as it is: its page asks the question.
+    const typed = await technologies.create({ name: 'postgresql' }, opts);
+    assert.deepEqual(await products.create({ kind: 'catalog', key: 'postgresql' }, { ...opts, kind: 'technology' }), { created: false, technology: { id: typed.id, kind: 'technology', reference: typed.reference, name: 'postgresql' } });
+    assert.equal((await technologies.get(typed.id, opts)).catalog_key, null);
+    await assert.rejects(products.create({ kind: 'catalog', key: 'debian' }, { ...opts, kind: 'utility' }), /is a technology/);
+
+    // Another workspace sees none of it, and links none of it.
+    const other = await seedTenant(runner, 'known-other');
+    const elsewhere = { manager: runner.manager, tenantId: other };
+    assert.equal((await products.search('notepad', { kind: 'utility' }, elsewhere)).items.every(({ record: held }) => held === null), true);
+    await assert.rejects(products.link(typed.id, { kind: 'catalog', key: 'postgresql' }, elsewhere), /not found/);
+    await assert.rejects(products.suggestion(typed.id, elsewhere), /not found/);
+    await setTenant(runner, opts.tenantId);
+  });
+}
+
+/** On premise without the published names: the catalog alone answers. */
+async function testWithoutTheList() {
+  await inSpace('known-nolist', async ({ technologies, products, opts }) => {
+    Features.CVE_LIST_FEED_ENABLED = false;
+    try {
+      const typed = await technologies.create({ name: 'Notepad++' }, { ...opts, kind: 'utility' });
+      assert.equal((await products.suggestion(typed.id, opts)).suggestion, null);
+      assert.deepEqual((await products.search('notepad++', { kind: 'utility' }, opts)).items, []);
+      assert.ok((await products.search('grafana', { kind: 'utility' }, opts)).items.length > 0);
+      const grafana = await technologies.create({ name: 'Grafana' }, opts);
+      assert.deepEqual((await products.suggestion(grafana.id, opts)).suggestion?.target, { kind: 'catalog', key: 'grafana' });
+    } finally {
+      Features.CVE_LIST_FEED_ENABLED = true;
+    }
+  });
+}
+
+runSpecs('known-products.integration.spec', [
+  ['a record typed by hand is asked about its product, and linked', testAfterCreation],
+  ['in doubt nothing is asked, and the search answers', testInDoubt],
+  ['a record is created complete, or the one that is there opened', testCreation],
+  ['without the published names the catalog answers alone', testWithoutTheList],
+]).catch((error) => { console.error(error); process.exit(1); });

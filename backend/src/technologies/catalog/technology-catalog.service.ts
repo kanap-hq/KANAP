@@ -171,7 +171,7 @@ export async function effectiveCatalogProducts(
 }
 
 /** The catalog search: the name, the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
-function matchesSearch(product: CatalogProduct, needle: string): boolean {
+export function matchesSearch(product: CatalogProduct, needle: string): boolean {
   return product.name.toLowerCase().includes(needle)
     || product.editor.toLowerCase().includes(needle)
     || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));

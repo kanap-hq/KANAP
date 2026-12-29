@@ -1,7 +1,10 @@
 import type { EntityManager, QueryRunner } from 'typeorm';
 import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { IncidentRelationsService } from '../../incidents/services/incident-relations.service';
+import { InventoryNamesService } from '../../inventory/inventory-names.service';
+import { CveNamesService } from '../../vulnerabilities/cve-names.service';
 import { TechnologyCatalogService } from '../catalog/technology-catalog.service';
+import { KnownProductsService } from '../known-products.service';
 import { TechnologiesRelationsService } from '../technologies-relations.service';
 import { TechnologiesService } from '../technologies.service';
 import { TechnologyLinksService } from '../technology-links.service';
@@ -29,12 +32,16 @@ export function services(audit: AuditEntry[] = []) {
   const fxRates = { resolveRates: async () => ({ map: new Map(), settings: { reportingCurrency: 'EUR' } }), convertValue: (a: number, r: number) => a * r };
   // The incident side is the real service: its row lock, visibility and journal are under test.
   const incidents = new IncidentRelationsService(undefined as any, auditLog as any);
+  const technologies = new TechnologiesService(auditLog as any, itOps as any, reach, storage as any);
+  const catalog = new TechnologyCatalogService(auditLog as any, itOps as any);
+  const cveNames = new CveNamesService();
   return {
     reach,
-    technologies: new TechnologiesService(auditLog as any, itOps as any, reach, storage as any),
+    technologies,
+    products: new KnownProductsService(technologies, catalog, cveNames, new InventoryNamesService(catalog, cveNames)),
     links: new TechnologyLinksService(auditLog as any, reach, itOps as any),
     relations: new TechnologiesRelationsService(auditLog as any, fxRates as any, incidents),
-    catalog: new TechnologyCatalogService(auditLog as any, itOps as any),
+    catalog,
   };
 }
 

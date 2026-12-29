@@ -551,10 +551,24 @@ creation refuses (409, nothing written) when a technology of the same name
 appeared between the preview and the approval, in words rather than the
 service's duplicate-name error.
 
-`catalog_entry` attaches a technology typed by hand to the entry proposed on
-its page (`catalog-suggestion.ts`), whatever its name: `name` is its current
-name, which stays. Only today's proposal is accepted. The preview is a
-completion of that record, and the execution calls `adopt` with `into`.
+A free creation follows the recognition of the screens
+(`KnownProductsService.proposal`). When the name clearly says a product
+published on CVE.org, the card shows it in `cve_name`, with the publisher when
+the person gave none, and the approval writes the record with every spelling of
+that name. When it clearly says a catalog entry under another name, the
+preparation is refused with that name. `from_catalog: false` creates the record
+as typed, linked to nothing.
+
+`catalog_entry` links a technology or a utility typed by hand to its product:
+`name` is its current name, which stays. It takes the name of the product
+proposed on its page (`catalog_suggestion` in `get_entity_detail`), from the
+catalog or from CVE.org. A record that nothing identifies (no catalog key, no
+CPE product, no CVE.org name) also takes any catalog entry by its exact name,
+or a published name in `cve_name`. For a catalog entry the preview is
+a completion of that record, and the execution calls `adopt` with `into`. For
+a published name it is an update, and the execution calls
+`KnownProductsService.link`, which checks again: 409 when the record was
+identified in the meantime or when another one is this product.
 
 An update changes the same fields, checks the name and the replacement at the
 preparation, compares every changed field with the live record before writing

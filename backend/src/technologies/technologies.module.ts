@@ -7,12 +7,15 @@ import { AuditModule } from '../audit/audit.module';
 import { StorageModule } from '../common/storage/storage.module';
 import { CurrencyModule } from '../currency/currency.module';
 import { IncidentsModule } from '../incidents/incidents.module';
+import { InventoryNamesService } from '../inventory/inventory-names.service';
 import { ItOpsSettingsModule } from '../it-ops-settings/it-ops-settings.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { UsersModule } from '../users/users.module';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { TechnologyCatalogSyncService } from './catalog/technology-catalog-sync.service';
+import { KnownProductsController } from './known-products.controller';
+import { KnownProductsService } from './known-products.service';
 import { TechnologiesController } from './technologies.controller';
 import { TechnologiesDeleteService } from './technologies-delete.service';
 import { TechnologiesRelationsService } from './technologies-relations.service';
@@ -36,6 +39,7 @@ import { EndOfSupportService } from './reports/end-of-support.service';
  * `TechnologyLinksService` and `TechnologyReachService` are exported for the assets, the
  * applications and the business processes, which read and write the links from their side.
  * `SoftwareTypeChangeController` changes what a software is: a technology, a utility or an application.
+ * `KnownProductsService` says which product of the catalog or of CVE.org a record typed by hand is.
  * `TechnologyCatalogSyncService` keeps the adopted technologies up to date with the living catalog (lot C4).
  * `EndOfSupportService` is exported for the assistant's two report families, which read its rows.
  * `TechnologyCpeEvents` lives in `TechnologyCpeEventsModule`, re-exported here: the tenant baseline
@@ -43,8 +47,8 @@ import { EndOfSupportService } from './reports/end-of-support.service';
  */
 @Module({
   imports: [AppAssetAssignmentsModule, AppInstancesModule, TechnologyCpeEventsModule, AuditModule, PermissionsModule, forwardRef(() => UsersModule), StorageModule, ItOpsSettingsModule, CurrencyModule, IncidentsModule, forwardRef(() => ApplicationsModule), ScheduledTasksModule],
-  // The report's controller first: its static paths are registered before `technologies/:id`.
-  controllers: [EndOfSupportController, TechnologiesController, UtilitiesController, SoftwareTypeChangeController],
+  // The report's and the known products' controllers first: their static paths are registered before `technologies/:id`.
+  controllers: [EndOfSupportController, KnownProductsController, TechnologiesController, UtilitiesController, SoftwareTypeChangeController],
   providers: [
     TechnologiesService,
     TechnologyLinksService,
@@ -56,11 +60,13 @@ import { EndOfSupportService } from './reports/end-of-support.service';
     UtilitiesService,
     TechnologyCatalogService,
     CveNamesService,
+    InventoryNamesService,
+    KnownProductsService,
     TechnologyCatalogSyncService,
     EndOfSupportService,
     DeadlineActionLinksService,
     SoftwareTypeChangeService,
   ],
-  exports: [TechnologiesService, TechnologiesDeleteService, SoftwareTypeChangeService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, EndOfSupportService, DeadlineActionLinksService],
+  exports: [TechnologiesService, TechnologiesDeleteService, SoftwareTypeChangeService, TechnologyLinksService, TechnologyLinksCsvService, OperatingSystemService, TechnologyReachService, TechnologyCatalogService, TechnologyCpeEventsModule, CveNamesService, KnownProductsService, EndOfSupportService, DeadlineActionLinksService],
 })
 export class TechnologiesModule {}

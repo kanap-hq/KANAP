@@ -3376,9 +3376,13 @@
         "move": "Auf {{to}} verschieben"
       },
       "suggestion": {
-        "line": "Diese Technologie ähnelt {{name}} ({{editor}}) im Katalog.",
-        "attach": "Zuordnen",
-        "hint": "Fügt die Kennungen, Versionen und Supportdaten aus dem Katalog hinzu. Der Name bleibt so, wie Sie ihn eingegeben haben."
+        "yes": "Ja",
+        "other": "Ein anderes Produkt",
+        "hint": "Danach wird nach seinen Schwachstellen gesucht, und was der Katalog darüber weiß, wird ergänzt. Der Name bleibt, wie Sie ihn eingegeben haben.",
+        "none": "Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht",
+        "choose": "Produkt auswählen",
+        "linked": "Mit {{name}} verknüpft.",
+        "known": "Bekannte Produkte"
       },
       "loading": "Technologie wird geladen…",
       "notFound": "Technologie nicht gefunden.",

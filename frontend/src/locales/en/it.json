@@ -3376,9 +3376,13 @@
         "move": "Move to {{to}}"
       },
       "suggestion": {
-        "line": "This looks like {{name}} ({{editor}}) in the catalog.",
-        "attach": "Attach",
-        "hint": "Adds its identifiers, versions and support dates. The name stays as you wrote it."
+        "yes": "Yes",
+        "other": "Another product",
+        "hint": "Its vulnerabilities are then looked for, and what the catalog knows of it is added. The name stays as you wrote it.",
+        "none": "No product linked: no vulnerability is looked for",
+        "choose": "Choose the product",
+        "linked": "Linked to {{name}}.",
+        "known": "Known products"
       },
       "loading": "Loading technology…",
       "notFound": "Technology not found.",

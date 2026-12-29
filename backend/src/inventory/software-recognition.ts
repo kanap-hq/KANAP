@@ -1,4 +1,4 @@
-import { isBareProductName, readProductName, sameReadProduct, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { isBareProductName, publishedKeysOf, readProductName, sameReadProduct, writesPlusOut, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
 import type { RecordKind } from '../technologies/software-kind';
 import { isKnownUtility, PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
 import type { ApplicationTarget, SoftwareProduct, SoftwareReason, SoftwareTarget } from './inventory.types';
@@ -91,7 +91,7 @@ export function nameKeys(read: ReadProductName): string[] {
 export function cveProductKeys(read: ReadProductName): string[] {
   const keys = nameKeys(read);
   for (let length = read.words.length - 1; length > 1; length -= 1) keys.push(...nameKeys({ brand: read.brand, words: read.words.slice(0, length) }));
-  return Array.from(new Set(keys.filter((key) => !isBareProductName(key) || key === keys[0])));
+  return Array.from(new Set(keys.filter((key) => !isBareProductName(key) || key === keys[0]).flatMap(publishedKeysOf)));
 }
 
 /** An application of the workspace, as far as it says whether a software is it. */
@@ -183,7 +183,7 @@ export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, 
 }
 
 /**
- * The targets of a list, each once, the heaviest first inside a tier. A published name is left out when a
+ * The targets of a list, each once, the heaviest first inside a tier (the spelling that keeps its `++` before it). A published name is left out when a
  * technology or an entry already listed bears it, or another spelling of it is: `MySQL` of the catalog is
  * the `MySQL Server` of CVE.org, which writes its publisher `Oracle` and `Oracle Corporation`. A record that
  * names no publisher, or a distribution (`n/a / redis`, `Debian / redis`), speaks of the product of that name.
@@ -191,9 +191,10 @@ export function factsOf(software: Pick<SoftwareIdentity, 'publisher' | 'name'>, 
 function targetsOf(...tiers: Named[][]): SoftwareTarget[] {
   const kept = new Map<string, SoftwareTarget>();
   const borne: ReadProductName[] = [];
+  const writtenOut = (target: SoftwareTarget) => target.kind === 'cve_name' && writesPlusOut(target.product);
   const saysWho = ({ brand }: ReadProductName) => brand.length > 0 && !isDistribution(brand);
   for (const tier of tiers) {
-    for (const { target, read, guess } of [...tier].sort((a, b) => Number(saysWho(b.read)) - Number(saysWho(a.read)) || b.weight - a.weight)) {
+    for (const { target, read, guess } of [...tier].sort((a, b) => Number(saysWho(b.read)) - Number(saysWho(a.read)) || Number(writtenOut(a.target)) - Number(writtenOut(b.target)) || b.weight - a.weight)) {
       const name = saysWho(read) ? read : { brand: [], words: read.words };
       const twin = target.kind === 'cve_name' && borne.some((other) => saysWho(other) && sameReadProduct(other, name));
       if (twin && !kept.has(targetKey(target))) continue;
