@@ -35,7 +35,7 @@ import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { useLocationOptions } from '../../../hooks/useLocationOptions';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
-import { drawerMenuItemSx, inlineControlSx, tealLinkSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, inlineControlSx, rowFieldSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { compareEnvironments, environmentLabel } from '../../../utils/applicationEnvironments';
 import { softwareListPath } from '../../../utils/softwareKind';
@@ -295,8 +295,12 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     if (source === 'glpi') send([step()], message);
     else void forPlace(place, (rows) => [step(rows.map(({ id }) => id))], message);
   };
+  const saidChosen = ({ deployments }: InventoryDifference, name: string, to: InventoryDeploymentChoice) => said('chosen', name, { target: (deployments && deploymentText(t, deployments, to)) ?? '' });
   const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null, deployment: InventoryDeploymentChoice | null = null) => (
-    send([{ kind: 'differences', rows, decision: answer, chosen: deployment ?? undefined }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
+    send(
+      [{ kind: 'differences', rows, decision: answer, chosen: deployment ?? undefined }],
+      answer === 'take' && deployment ? saidChosen(rows[0], name, deployment) : said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name),
+    )
   );
   /** The servers of an application that go to one deployment without a question. */
   const placedIn = async (application: string, deployment: InventoryDeploymentChoice) => (
@@ -326,13 +330,20 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       setWorking(false);
     }
   };
-  /** The questions about a site to answer with all those between the same two sites. */
+  /** The questions to answer with all those alike: between the same two sites, or for the same application in the same environment. */
   const [alike, setAlike] = React.useState<Readonly<Record<string, boolean>>>({});
-  const answerAlike = async ({ recorded, read }: InventoryDifference, answer: InventoryDifferenceAnswer) => {
+  const isAlike = (row: InventoryDifference) => (other: InventoryDifference) => other.kind === row.kind && (
+    row.kind === 'location_differs' ? other.recorded?.version === row.recorded?.version && other.read?.version === row.read?.version
+      : (row.kind === 'no_deployment' || row.kind === 'several_deployments') && !!row.application && !isWithheld(row.application) && !!other.application && !isWithheld(other.application)
+        && other.application.id === row.application.id && other.deployments?.environment === row.deployments?.environment);
+  const answerAlike = async (row: InventoryDifference, name: string, answer: InventoryDifferenceAnswer, deployment?: InventoryDeploymentChoice) => {
     setWorking(true);
     try {
-      const rows = await readAll(({ page: at, limit }) => inventoryApi.differences({ source, kind: 'location_differs', answer: 'open', page: at, limit }), {});
-      send([{ kind: 'differences', rows: rows.filter((row) => row.recorded?.version === recorded?.version && row.read?.version === read?.version), decision: answer }], said(answer === 'take' ? 'takenAll' : 'keptAll', null));
+      const rows = await readAll(({ page: at, limit }) => inventoryApi.differences({ source, kind: row.kind, answer: 'open', page: at, limit }), {});
+      send(
+        [{ kind: 'differences', rows: rows.filter(isAlike(row)), decision: answer, chosen: deployment }],
+        answer === 'take' && deployment ? saidChosen(row, name, deployment) : said(answer === 'take' ? 'takenAll' : 'keptAll', null),
+      );
       await settled();
     } catch (error) {
       setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
@@ -440,6 +451,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
           <Box sx={{ width: 260, mr: 0.75 }}>
             <LocationSelect
               hideLabel
+              textFieldSx={rowFieldSx}
               label={`${t(`${K}create.location`)}: ${place}`}
               placeholder={t(`${K}places.choose`)}
               value={site && 'location_id' in site ? site.location_id : null}
@@ -479,9 +491,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       const words = differenceWords(t, locale, item);
       const page = differencePage(item.row);
       const { key, can_take, deployments } = item.row;
-      const several = item.row.kind === 'location_differs' && askedDifferences.rows.some((row) => row.key !== key && row.kind === item.row.kind && row.recorded?.version === item.row.recorded?.version && row.read?.version === item.row.read?.version);
+      const several = askedDifferences.rows.some((row) => row.key !== key && isAlike(item.row)(row));
       const answer = (given: InventoryDifferenceAnswer, deployment?: InventoryDeploymentChoice) => (
-        several && alike[key] ? void answerAlike(item.row, given) : answerDifference(item, words.name, given, deployment));
+        several && alike[key] ? void answerAlike(item.row, words.name, given, deployment) : answerDifference(item, words.name, given, deployment));
       const offer = can_take ? deployments : undefined;
       // One retired since is no longer a choice.
       const picked = offer ? [chosen[key], offer.chosen].find((choice) => deploymentText(t, offer, choice)) ?? null : null;
@@ -575,7 +587,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
             : <>{targetName(t, target)}{'reference' in target && target.reference && <Tag>{target.reference}</Tag>}</>}
           {environments.length > 0 && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t(`${K}proposal.deployments`, { count: environments.length, environments: environments.map((one) => environmentLabel(t, one)).join(', ') })}</Box>}
           {application && placement && placement.groups.map((group) => {
-            const servers = placement.groups.length > 1 && [group.items.join(', '), group.servers > group.items.length && t(`${K}places.more`, { count: group.servers - group.items.length })].filter(Boolean).join(' · ');
+            // Said when they are not all the servers of the line.
+            const servers = (placement.groups.length > 1 || group.servers < row.servers) && [group.items.join(', '), group.servers > group.items.length && t(`${K}places.more`, { count: group.servers - group.items.length })].filter(Boolean).join(' · ');
             return (
               <Box key={choiceValue(group.chosen)} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, fontSize: 12, color: 'kanap.text.tertiary' }}>
                 <DeploymentSelect

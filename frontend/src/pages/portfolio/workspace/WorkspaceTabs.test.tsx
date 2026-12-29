@@ -27,8 +27,8 @@ describe('WorkspaceTabs', () => {
     expect(overview).toHaveStyle({ marginRight: '16px' });
     expect(relations).toHaveStyle({ marginRight: '22px' });
     // A long count grows to the right, off the label.
-    expect(vulnerabilities).toHaveStyle({ marginRight: '34px' });
-    expect(screen.getByText('5248')).toHaveStyle({ right: '-28px' });
+    expect(vulnerabilities).toHaveStyle({ marginRight: '40px' });
+    expect(screen.getByText('5,248')).toHaveStyle({ right: '-34px' });
     expect(screen.getByText('3')).toHaveStyle({ right: '-16px' });
     overview.focus();
     await user.keyboard('{End}');

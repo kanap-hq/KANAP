@@ -6,7 +6,7 @@ import LocationSelect from '../../../components/fields/LocationSelect';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { useLocale } from '../../../i18n/useLocale';
-import { drawerMenuItemSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, rowFieldSx } from '../../../theme/formSx';
 import { APPLICATION_ENVIRONMENTS } from '../../../utils/applicationEnvironments';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { Arrow, RowActions } from './importParts';
@@ -54,16 +54,17 @@ function Lists({ value, of, kinds, kindLabel, several, siteNote, onChange }: {
   const differs = several ? <MenuItem value="" disabled sx={drawerMenuItemSx}>{several}</MenuItem> : null;
   return (
     <>
-      <Select variant="standard" fullWidth displayEmpty value={value.kind ?? ''} onChange={(event) => onChange({ kind: event.target.value })} SelectDisplayProps={label('kind')}>
+      <Select variant="standard" fullWidth displayEmpty value={value.kind ?? ''} onChange={(event) => onChange({ kind: event.target.value })} SelectDisplayProps={label('kind')} sx={rowFieldSx}>
         {differs}
         {listed.map(({ code, label: name }) => <MenuItem key={code} value={code} sx={drawerMenuItemSx}>{name}</MenuItem>)}
       </Select>
-      <Select variant="standard" fullWidth displayEmpty value={value.environment ?? ''} onChange={(event) => onChange({ environment: event.target.value })} SelectDisplayProps={label('environment')}>
+      <Select variant="standard" fullWidth displayEmpty value={value.environment ?? ''} onChange={(event) => onChange({ environment: event.target.value })} SelectDisplayProps={label('environment')} sx={rowFieldSx}>
         {differs}
         {APPLICATION_ENVIRONMENTS.map((option) => <MenuItem key={option.value} value={option.value} sx={drawerMenuItemSx}>{t(option.labelKey)}</MenuItem>)}
       </Select>
       <LocationSelect
         hideLabel
+        textFieldSx={rowFieldSx}
         label={`${t(`${K}create.location`)}: ${of}`}
         value={value.location_id}
         placeholder={several}

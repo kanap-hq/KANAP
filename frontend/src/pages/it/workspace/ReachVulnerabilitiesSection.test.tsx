@@ -310,7 +310,7 @@ describe('ReachVulnerabilitiesSection', () => {
       const severityIndexes = headers.map((cell, index) => (cell.querySelector('[data-severity]') ? index : -1)).filter((index) => index >= 0);
       expect(severityIndexes).toHaveLength(5);
       for (const index of severityIndexes) expect((cols[index] as HTMLElement).style.width).toBe('52px');
-      expect(within(table).getAllByRole('row')[1].querySelectorAll('td')[severityIndexes[0]].textContent).toBe('2617');
+      expect(within(table).getAllByRole('row')[1].querySelectorAll('td')[severityIndexes[0]].textContent).toBe('2,617');
     } finally {
       width.mockRestore();
     }
@@ -426,6 +426,8 @@ describe('ReachVulnerabilitiesSection', () => {
     const table = screen.getByRole('table', { name: 'Linux packages to update' });
     expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Package', 'Installed', 'Update to', 'Exploited', 'Crit. or high', 'Closed', 'To confirm']);
     expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => td.textContent)).toEqual(['openssl', '1.0-1', '1.0-3', '1', '4', '6', '3']);
+    // Exploited, critical and high in orange, as in the table of the software above it.
+    expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => !!td.querySelector('[data-attention]'))).toEqual([false, false, false, true, true, false, false]);
     expect(within(table).getByRole('link', { name: 'openssl' })).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-12&q=openssl');
     expect(within(table).queryByText('package-16')).toBeNull();
     fireEvent.click(within(table).getByText('3 more packages'));

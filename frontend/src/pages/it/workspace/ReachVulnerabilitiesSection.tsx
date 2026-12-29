@@ -13,7 +13,7 @@ import { useFeatures } from '../../../config/FeaturesContext';
 import { isSearchable, type ApplicationSoftware } from './applicationSoftware';
 import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
-import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
+import { openSeverityColumns, VulnerabilityCount, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 import { softwarePath } from '../../../utils/softwareKind';
 import { softwareName, softwareRecord, type SoftwareApplication, type SoftwareSubject } from '../../../utils/softwareRecord';
 
@@ -185,7 +185,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
   const number = (value: number) => value.toLocaleString(i18n.language);
   // Two lines rather than a cut one: the longest word of the four languages takes 66 pixels ("Ausgenutzt"), and the cell 8 more.
   const wrapped = (header: string) => <Box component="span" sx={{ ...wordWrapSx, display: 'block', whiteSpace: 'normal', lineHeight: 1.2 }}>{header}</Box>;
-  const count = (key: string, header: string, value: (row: ReachPackageRow) => number, hint?: (row: ReachPackageRow) => string[]): RelationsColumn<ReachPackageRow> => ({
+  const count = (key: string, header: string, value: (row: ReachPackageRow) => number, hint?: (row: ReachPackageRow) => string[], attention?: boolean): RelationsColumn<ReachPackageRow> => ({
     key,
     header: wrapped(header),
     width: 78,
@@ -193,7 +193,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
     align: 'right',
     render: (row) => {
       const hints = value(row) > 0 ? hint?.(row) ?? [] : [];
-      const text = <Box component="span" sx={numberSx}>{number(value(row))}</Box>;
+      const text = <VulnerabilityCount count={value(row)} attention={attention} />;
       return hints.length > 0 ? <TextTooltip title={hints.join('\n')}>{text}</TextTooltip> : text;
     },
   });
@@ -245,8 +245,8 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
         return <TextTooltip title={names.join('\n')}>{counts.filter(Boolean).join(', ')}</TextTooltip>;
       },
     }] : []),
-    count('exploited', t('pages.vulnerabilities.columns.exploited'), (row) => row.closed.exploited),
-    count('severe', t(`${K}.columns.severe`), (row) => row.closed.severe),
+    count('exploited', t('pages.vulnerabilities.columns.exploited'), (row) => row.closed.exploited, undefined, true),
+    count('severe', t(`${K}.columns.severe`), (row) => row.closed.severe, undefined, true),
     count('closed', t('pages.vulnerabilities.updates.columns.closed'), (row) => row.closed.total),
     ...(rows.some((row) => row.to_confirm > 0)
       ? [count('toConfirm', t(`${K}.columns.toConfirm`), (row) => row.to_confirm, (row) => doubtTexts(row.package.reasons, t))]
@@ -290,7 +290,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
  * The caller refetches on `reachVulnerabilitiesRefetchMs` until `pending` is no longer set.
  */
 export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, canEdit = false, applicationId, software }: Props) {
-  const { t } = useTranslation('it');
+  const { t, i18n } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const subjectParam = `${kind}=${encodeURIComponent(subjectReference)}`;
   const technologyParam = (row: ReachVulnerabilityRow) => `technology=${encodeURIComponent(row.technology.reference ?? row.technology.id)}`;
@@ -404,7 +404,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       // Gesamt (44px) with the cell padding.
       width: 54,
       align: 'right',
-      render: (row) => <Box component="span" sx={{ ...numberSx, fontWeight: 500 }}>{row.total}</Box>,
+      render: (row) => <VulnerabilityCount count={row.total} total />,
     },
     {
       key: 'see',
@@ -471,7 +471,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       data-testid="reach-vulnerabilities-count"
       sx={{ color: 'inherit', fontVariantNumeric: 'tabular-nums', '&:hover': { color: 'primary.main' } }}
     >
-      {open}
+      {open.toLocaleString(i18n.language)}
     </Link>
   );
 

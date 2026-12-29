@@ -15,7 +15,7 @@ import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
 import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
 import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDialog';
-import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
+import { numberSx, openSeverityColumns, VulnerabilityCount, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 
 export type { VulnerabilityOpenCounts };
 
@@ -138,7 +138,7 @@ const reveal = (anchor: string) => document.getElementById(anchor)?.scrollIntoVi
  * Renders nothing while the vulnerability feed is off (`features.vulnerabilityFeed`).
  */
 export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit, recordPath }: Props) {
-  const { t } = useTranslation('it');
+  const { t, i18n } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const location = useLocation();
   const { config } = useFeatures();
@@ -279,7 +279,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
       header: t('pages.vulnerabilities.section.columns.total'),
       width: 56,
       align: 'right',
-      render: (row) => row.kind !== 'title' ? <Box component="span" sx={{ ...numberSx, fontWeight: 500 }}>{row.version.total}</Box> : null,
+      render: (row) => row.kind !== 'title' ? <VulnerabilityCount count={row.version.total} total /> : null,
     },
     {
       key: 'see',
@@ -307,7 +307,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     <RelationsSection
       title={t('pages.vulnerabilities.section.title')}
       // No "0" next to the title when nothing was looked up.
-      count={data && (search === 'searched' || toReview > 0) ? toReview : undefined}
+      count={data && (search === 'searched' || toReview > 0) ? toReview.toLocaleString(i18n.language) : undefined}
       actions={canEdit ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           {result && <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{result}</Typography>}

@@ -662,6 +662,19 @@ describe('Inventory import', () => {
       expect(await menu()).toHaveTextContent('New deployment: Test');
     });
 
+    it('answers at once for the servers in the same case: the same application, the same environment', async () => {
+      const on = (key: string, more: Partial<ReturnType<typeof aDifference>> = {}) => asks(key, { server: { id: key, name: `SRV-${key}`, asset: null }, ...more });
+      server.differences = [on('k1'), on('k2'), on('k3', { deployments: { ...asks('k3').deployments!, environment: 'dev' } }), on('k4', { application: { kind: 'application', id: 'p2', reference: 'APP-27', name: 'Grafana', editor: null } as any })];
+      show();
+      const asked = await screen.findAllByRole('group', { name: ASK });
+      expect(asked.map((node) => within(node).queryByRole('checkbox', { name: /^Also for the other servers in this case/ }) !== null)).toEqual([true, true, false]);
+      fireEvent.click(within(asked[0]).getByRole('checkbox', { name: /^Also for the other servers in this case/ }));
+      fireEvent.click(within(asked[0]).getByRole('button', { name: 'Confirm: SonarQube' }));
+      expect(await screen.findByText('SonarQube: Deployment: Prod')).toBeInTheDocument();
+      expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k1', 'k2'], answer: 'take', values: { k1: 'v1', k2: 'v1' }, deployments: { k1: { id: 'i1' }, k2: { id: 'i1' } } }]);
+      await waitFor(() => expect(screen.getAllByRole('group', { name: ASK })).toHaveLength(1));
+    });
+
     it('proposes the only deployment, and names it by its environment', async () => {
       server.differences = [asks('k1')];
       show();
@@ -731,6 +744,13 @@ describe('Inventory import', () => {
         expect(await screen.findByRole('combobox', { name: 'Deployment: SonarQube (SRV-02)' })).toHaveTextContent('New deployment: Prod · Bretagne · Bretagne SAS');
         expect(screen.getByRole('combobox', { name: 'Deployment: SonarQube (SRV-01)' })).toHaveTextContent('Deployment: Prod');
         expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k2'], answer: 'take', values: { k2: 'v1' }, deployments: { k2: { environment: 'prod', name: 'Bretagne', company_ids: ['c2'] } } }]);
+      });
+
+      it('names the servers it speaks of when the software is on others too', async () => {
+        server.software = new FakeInventory([aSoftware('s1', 'sonarqube', { state: 'ready', target: APP, decided_by: 'person', servers: 3 })]).software;
+        show();
+        expect(await (await line()).findByRole('combobox', { name: 'Deployment: SonarQube (SRV-01, SRV-02)' })).toHaveTextContent('Deployment: Prod');
+        expect((await line()).getByText('SRV-01, SRV-02')).toBeInTheDocument();
       });
 
       it('keeps the deployment said when the answer is refused', async () => {

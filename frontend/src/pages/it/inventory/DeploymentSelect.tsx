@@ -2,7 +2,7 @@ import React from 'react';
 import { MenuItem, Select } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { InventoryDeploymentChoice, InventoryDeploymentOffer } from '../../../api/endpoints/inventory';
-import { drawerMenuItemSx, inlineControlSx } from '../../../theme/formSx';
+import { drawerMenuItemSx, inlineControlSx, rowFieldSx } from '../../../theme/formSx';
 import { choiceValue, deploymentOptions, deploymentText } from './differenceText';
 import { K } from './inventoryText';
 
@@ -36,7 +36,7 @@ export default function DeploymentSelect({ name, offer, chosen, inline = false, 
       SelectDisplayProps={{ 'aria-label': `${t(`${K}differences.deployment`)}: ${name}` } as React.HTMLAttributes<HTMLDivElement>}
       sx={inline
         ? { ...inlineControlSx, maxWidth: '100%', '& .MuiSelect-select': { fontSize: '12px !important', color: 'kanap.text.secondary' } }
-        : { mr: 0.75, fontSize: 13, maxWidth: 300 }}
+        : { ...rowFieldSx, mr: 0.75, maxWidth: 300 }}
     >
       {options.map(({ value, label }) => <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{label}</MenuItem>)}
       <MenuItem value={OTHER} sx={drawerMenuItemSx}>{t(`${K}differences.otherDeployment`)}</MenuItem>
