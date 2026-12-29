@@ -5,6 +5,7 @@ import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { gridTextClause } from '../../technologies/technologies.service';
 import { catalogEntryName, catalogKeysNameContaining } from '../../technologies/catalog/technology-catalog.service';
 import { versionInUseSql, versionSupportSql } from '../../technologies/reports/version-support';
+import { mayBeFixedRowSql } from '../../vulnerabilities/exact-number';
 import { countingRowSql, openRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { withoutIdentifierSql } from '../../vulnerabilities/vulnerability-search-state';
 import { inServiceSql, technologyServerFiguresSql } from '../../technologies/technology-reach.service';
@@ -499,7 +500,8 @@ export function technologyVersionFiguresColumns(
  * version installed on them, clusters excluded), whether it is in use, and its
  * support state (unknown without a date) and that state's date, by the End of support report rule.
  * With them the CVE to review that alert (`open_vulnerabilities`) and those out of the alerts
- * (`excluded_vulnerabilities`), as the technology's Vulnerabilities section shows them; null with the feed off.
+ * (`excluded_vulnerabilities`), as the technology's Vulnerabilities section shows them, and those of the first a missing
+ * exact number may settle (`exact-number.ts`); null with the feed off.
  */
 export async function technologyVersionFigures(
   mg: Pick<EntityManager, 'query'>,
@@ -507,23 +509,25 @@ export async function technologyVersionFigures(
   technologyId: string,
 ): Promise<Map<string, {
   servers: number; in_use: boolean; support_status: string; support_date: string | null;
-  open_vulnerabilities: number | null; excluded_vulnerabilities: number | null;
+  open_vulnerabilities: number | null; excluded_vulnerabilities: number | null; may_be_fixed_vulnerabilities: number | null;
 }>> {
   const figures = technologyVersionFiguresColumns('v', 'sf');
   const a = { row: 'tv', technology: 'tc', version: 'ver', cve: 'vc', record: 'vr' };
   const rows: Array<{
     id: string; servers: number; in_use: boolean; support_status: string; support_date: string | null;
-    open_vulnerabilities: number | null; to_review: number | null;
+    open_vulnerabilities: number | null; to_review: number | null; may_be_fixed: number | null;
   }> = await mg.query(
     `SELECT v.id, ${figures.servers} AS servers, ${figures.in_use} AS in_use,
             ${figures.support_status} AS support_status, ${figures.support_date} AS support_date,
             ${vulnerabilityCountsEnabled() ? 'COALESCE(cv.alerting, 0)' : 'NULL::int'} AS open_vulnerabilities,
-            ${vulnerabilityCountsEnabled() ? 'COALESCE(cv.to_review, 0)' : 'NULL::int'} AS to_review
+            ${vulnerabilityCountsEnabled() ? 'COALESCE(cv.to_review, 0)' : 'NULL::int'} AS to_review,
+            ${vulnerabilityCountsEnabled() ? 'COALESCE(cv.may_be_fixed, 0)' : 'NULL::int'} AS may_be_fixed
        FROM technology_versions v
        LEFT JOIN ${technologyServerFiguresSql('$1', '= $2::uuid')} sf ON sf.technology_id = v.technology_id
        ${vulnerabilityCountsEnabled() ? `LEFT JOIN (
          SELECT tv.technology_version_id, count(DISTINCT tv.cve_id)::int AS to_review,
-                count(DISTINCT tv.cve_id) FILTER (WHERE ${countingRowSql(a)})::int AS alerting
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${countingRowSql(a)})::int AS alerting,
+                count(DISTINCT tv.cve_id) FILTER (WHERE ${countingRowSql(a)} AND ${mayBeFixedRowSql(a)})::int AS may_be_fixed
            FROM technology_vulnerabilities tv
            ${rowJoinsSql(a)}
           WHERE tv.tenant_id = $1 AND tv.technology_id = $2 AND ${openRowSql('tv')}
@@ -540,6 +544,7 @@ export async function technologyVersionFigures(
     open_vulnerabilities: row.open_vulnerabilities == null ? null : Number(row.open_vulnerabilities),
     // One row per version and CVE: what does not alert is the rest.
     excluded_vulnerabilities: row.to_review == null ? null : Number(row.to_review) - Number(row.open_vulnerabilities),
+    may_be_fixed_vulnerabilities: row.may_be_fixed == null ? null : Number(row.may_be_fixed),
   }]));
 }
 

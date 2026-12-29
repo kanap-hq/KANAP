@@ -1,6 +1,7 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { SCORE_SOURCE_SQL } from '../../../vulnerabilities/vulnerabilities.service';
 import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-counts';
+import { mayBeFixedRowSql } from '../../../vulnerabilities/exact-number';
 import { kadratisFeedShipped } from '../../../vulnerabilities/vendor-fixes';
 import { rowAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
@@ -202,6 +203,16 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       sortable: false,
       groupable: true,
     },
+    may_be_fixed: {
+      ai: 'may_be_fixed',
+      grid: 'may_be_fixed',
+      type: 'set',
+      description: 'true: the row is open because at least one server or application gives the version without its exact number, and fixed_version is inside that version (version 23.4, fixed in 23.4.88.1429). It may already be fixed there: recording the exact number settles it. It stays open and counted until then. The detail gives, for each row of the CVE, the exact numbers in place (installed_versions: number, null where nobody recorded it, servers, and whether the CVE concerns it).',
+      values: ['true', 'false'],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
     published_at: {
       ai: 'published_at',
       grid: 'published_at',
@@ -298,6 +309,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
         joins,
       },
       match_basis: { expression: VULNERABILITY_MATCH_BASIS_SQL },
+      may_be_fixed: { expression: asText(mayBeFixedRowSql()), joins },
       estate: { expression: asText(technologyInEstateSql('tv')) },
       alerts: { expression: asText(rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })), joins },
     },

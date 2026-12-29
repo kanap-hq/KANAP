@@ -120,6 +120,8 @@ import {
   readAiTechnologySearches,
   readAiLinuxPackagesNote,
   readAiVulnerabilityFeeds,
+  aiInstalledNumber,
+  INSTALLED_NUMBERS,
 } from './ai-vulnerabilities.query';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { catalogSuggestionFor } from '../../technologies/catalog/catalog-suggestion';
@@ -205,6 +207,7 @@ import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
+import { numbersInUse } from '../../vulnerabilities/exact-number';
 import { vendorFixesByRow } from '../../vulnerabilities/vendor-fixes';
 import { applicationVulnerabilityCounts, assetVulnerabilityCounts, vulnerabilityCountsEnabled, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
 import { FIXED_SLOTS, FixedSlot, fteFieldKey, resolveFteField, SlotMetric, SUMMARY_COLUMNS } from '../../spend/spend-summary.builder';
@@ -1426,6 +1429,7 @@ export class AiQueryExecutor {
         verdict_source: scalar(row.verdict_source),
         verdict_at: scalar(row.verdict_at),
         fixed_version: scalar(row.fixed_version),
+        may_be_fixed: row.may_be_fixed,
         fixed_by_update_of: scalar(row.fixed_by_update_of),
         published_at: scalar(row.published_at),
         detected_at: scalar(row.detected_at),
@@ -4637,6 +4641,7 @@ export class AiQueryExecutor {
           extended_support_end: version.extended_support_end,
           open_vulnerabilities: version.vulnerabilities?.open ?? null,
           severe_vulnerabilities: version.vulnerabilities?.severe ?? null,
+          may_be_fixed_vulnerabilities: version.vulnerabilities?.may_be_fixed ?? null,
         })),
       } : {}),
       ...(suggestion ? { suggestion: { name: suggestion.name, publisher: suggestion.editor } } : {}),
@@ -4668,9 +4673,11 @@ export class AiQueryExecutor {
     const search = (await this.vulnerabilitySearches(context, [record.id])).get(record.id) ?? null;
     const summary = kind === 'utility' ? this.mapUtility(row, search) : this.mapTechnology(row, search);
     // Nothing is searched for a version nothing uses: its flaws are in `unused_versions_published_vulnerabilities`.
-    const versionCount = (id: string, count: 'open_vulnerabilities' | 'excluded_vulnerabilities') => (
+    const versionCount = (id: string, count: 'open_vulnerabilities' | 'excluded_vulnerabilities' | 'may_be_fixed_vulnerabilities') => (
       searchedCount(figures.get(id)?.in_use ? search : 'unused', figures.get(id)?.[count])
     );
+    const numbers = await numbersInUse(context.manager, context.tenantId, [record.id], applications);
+    const numbersOf = (id: string) => numbers.filter((one) => one.technology_version_id === id);
     // What the record offers beside its fields, as its Overview tab does.
     const suggestion = this.technologyCatalog ? (await catalogSuggestionFor(this.technologyCatalog, record.id, opts)).suggestion : null;
     const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
@@ -4733,6 +4740,11 @@ export class AiQueryExecutor {
         vulnerability_alerts_effective: version.vulnerability_alerts_effective === true,
         open_vulnerabilities: versionCount(version.id, 'open_vulnerabilities'),
         excluded_vulnerabilities: versionCount(version.id, 'excluded_vulnerabilities'),
+        // Of the open ones, those the missing exact number may settle (`may_be_fixed` on a vulnerability).
+        may_be_fixed_vulnerabilities: versionCount(version.id, 'may_be_fixed_vulnerabilities'),
+        // The exact numbers in place, null where nobody recorded one: what tells two records of one version apart.
+        installed_versions: numbersOf(version.id).slice(0, INSTALLED_NUMBERS).map((one) => aiInstalledNumber(one, applications)),
+        installed_versions_total: numbersOf(version.id).length,
       })),
     };
     if (kind === 'utility') {
@@ -4833,10 +4845,13 @@ export class AiQueryExecutor {
         verdict_source: item.verdict_source,
         verdict_at: item.verdict_at,
         fixed_version: item.fixed_version,
+        may_be_fixed: item.may_be_fixed,
         vendor_fixed_version: vendorFixes.get(item.id)?.fixed_version ?? null,
         fixed_by_update_of: item.fixed_by_update_of,
         servers_reached: item.servers_reached,
         applications_reached: item.applications_reached,
+        installed_versions: item.installed_versions,
+        installed_versions_total: item.installed_versions_total,
       })),
     });
   }
