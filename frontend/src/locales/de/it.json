@@ -927,6 +927,13 @@
         "ruledOutByUpdate": "Widerlegt am {{date}}. Microsoft hat sie mit dem Update von {{month}} behoben; der installierte Build ist neuer.",
         "noLongerMatches": "Trifft seit {{date}} nicht mehr zu"
       },
+      "exactNumber": {
+        "unknown": "Genaue Nummer unbekannt",
+        "hint": "Die genaue Nummer fehlt bei {{names}}. Die Korrektur ({{version}}) ist dort vielleicht schon installiert: Die genaue Nummer gibt Auskunft.",
+        "hintUnnamed": "Die genaue Nummer fehlt bei einigen Einträgen. Die Korrektur ({{version}}) ist dort vielleicht schon installiert: Die genaue Nummer gibt Auskunft.",
+        "count_one": "{{count}} vielleicht schon behoben: genaue Nummer angeben",
+        "count_other": "{{count}} vielleicht schon behoben: genaue Nummer angeben"
+      },
       "updates": {
         "view": "Ansicht",
         "listTab": "Schwachstellen",

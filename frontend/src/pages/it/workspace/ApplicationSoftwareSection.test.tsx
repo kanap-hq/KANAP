@@ -155,6 +155,13 @@ describe('ApplicationSoftwareSection', () => {
     expect(cells.some((cell) => cell.textContent === '0')).toBe(false);
   });
 
+  it('says beside a version that its exact number may settle a vulnerability, and opens the version to give it', async () => {
+    await show({ ...tracked, versions: [version({ label: '22.0', installed_version: null, vulnerabilities: { open: 2, severe: 1, may_be_fixed: 1 } })] });
+    expect(screen.getByRole('img', { name: '1 may already be fixed: enter the exact number' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change version 22.0, PRINT-1' }));
+    expect(within(await screen.findByRole('dialog')).getByRole('combobox', { name: 'Version' })).toHaveValue('22.0');
+  });
+
   it('has no identifiers without a tracked software', async () => {
     await show(suggested);
     expect(screen.queryByRole('button', { name: /Vulnerability identifiers/ })).toBeNull();

@@ -155,6 +155,23 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(filterModelFromSearch(`?${all}`).state).toBeUndefined();
   });
 
+  it('marks a version whose missing exact number may settle some of its vulnerabilities, and opens where it is filled in', async () => {
+    getMock.mockResolvedValue({ data: summary({ versions: [
+      version({ may_be_fixed: 1, without_number: { on: 'assets', names: ['SRV-A', 'SRV-B', 'SRV-C'], total: 4 } }),
+      version({ version_id: 'v-2', label: '9.0', may_be_fixed: 2, without_number: { on: 'applications', names: ['Portal'], total: 1 } }),
+      version({ version_id: 'v-3', label: '8.5', may_be_fixed: 0, without_number: null }),
+    ] }) } as any);
+    renderSection(false);
+    const table = await screen.findByRole('table', { name: 'Vulnerabilities' });
+    expect(Array.from(table.querySelectorAll('[data-exact-number]')).map((mark) => mark.getAttribute('aria-label'))).toEqual([
+      '1 may already be fixed: enter the exact number\nSRV-A, SRV-B, SRV-C and 1 more',
+      '2 may already be fixed: enter the exact number\nPortal',
+    ]);
+    expect(within(table).getByRole('link', { name: '10.1' })).toHaveAttribute('href', '/it/technologies/TEC-7/servers');
+    expect(within(table).getByRole('link', { name: '9.0' })).toHaveAttribute('href', '/it/technologies/TEC-7/applications');
+    expect(within(table).queryByRole('link', { name: '8.5' })).toBeNull();
+  });
+
   it('dims a version that stays out of the alerts', async () => {
     renderSection(false);
     const table = await screen.findByRole('table', { name: 'Vulnerabilities' });

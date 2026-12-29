@@ -6,6 +6,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
+import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
 import { useFeatures } from '../../../config/FeaturesContext';
@@ -13,6 +14,7 @@ import { isSearchable, type ApplicationSoftware } from './applicationSoftware';
 import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
+import { softwarePath } from '../../../utils/softwareKind';
 import { softwareName, softwareRecord, type SoftwareApplication, type SoftwareSubject } from '../../../utils/softwareRecord';
 
 /** One technology and version of `GET /assets/:id/vulnerabilities` or `GET /applications/:id/vulnerabilities`. */
@@ -31,8 +33,10 @@ export type ReachVulnerabilityRow = {
   severe: number;
   /** Severe CVE known as exploited. */
   exploited_severe: number;
-  /** Application: its servers in service that carry this technology and version directly. */
-  servers?: Array<{ id: string; name: string }>;
+  /** Of `total`, those that may already be fixed where the exact number is missing. */
+  may_be_fixed?: number;
+  /** Application: its servers in service that carry this technology and version directly, with their exact number. */
+  servers?: Array<{ id: string; name: string; installed_version?: string | null }>;
   /** Application: it declares this technology and version. */
   declared?: boolean;
   /** Asset, indirect lines only: the asset that carries the technology (the first of `via_assets`). */
@@ -296,6 +300,19 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
     ? `/it/vulnerabilities?asset=${encodeURIComponent(row.via.reference ?? row.via.id)}&${technologyParam(row)}`
     : `/it/vulnerabilities?${technologyParam(row)}`);
 
+  // Where the exact number is filled in: the asset's own technologies, or the servers of the technology.
+  // The versions of an application's software are on the application itself.
+  const numberPage = (row: ReachVulnerabilityRow) => {
+    if (row.technology.kind === 'application') return null;
+    if (kind === 'asset' && !row.via) return `/it/assets/${encodeURIComponent(subjectReference)}/operations`;
+    const page = softwarePath(row.technology.kind ?? 'technology', row.technology.reference ?? row.technology.id);
+    return row.technology.kind === 'utility' ? page : `${page}/${row.servers?.length === 0 ? 'applications' : 'servers'}`;
+  };
+  const withoutNumber = (row: ReachVulnerabilityRow) => {
+    const servers = (row.servers ?? []).filter((server) => server.installed_version == null);
+    return { names: servers.slice(0, 3).map((server) => server.name), total: servers.length };
+  };
+
   const leading: Array<RelationsColumn<ReachVulnerabilityRow>> = [
     { key: 'technology', header: t('pages.vulnerabilities.columns.technology'), wrap: true, render: nameOf },
     {
@@ -306,7 +323,11 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       width: 120,
       minWidth: 111,
       wrap: true,
-      render: (row) => <Box component="span" sx={wordWrapSx}>{versionText({ version_label: row.label }, t)}</Box>,
+      render: (row) => (
+        <Box component="span" sx={wordWrapSx}>
+          <VersionWithNumberMark text={versionText({ version_label: row.label }, t)} count={row.may_be_fixed} where={withoutNumber(row)} to={numberPage(row)} />
+        </Box>
+      ),
     },
   ];
 

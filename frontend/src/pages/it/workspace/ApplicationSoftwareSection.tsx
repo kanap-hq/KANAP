@@ -18,6 +18,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../../utils/supportState';
 import SoftwareIdentifiers from './SoftwareIdentifiers';
+import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
 import { applicationSoftwareKey, isSearchable, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
 
 /** The version an application says without a server, in the list of the servers. */
@@ -232,7 +233,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
       render: (row) => {
         const text = shownVersion(row) ?? '—';
         const title = [row.label, row.installed_version].filter((value, at, all) => value && all.indexOf(value) === at).join(' · ');
-        return canManage ? (
+        const version = canManage ? (
           <TextTooltip asChild title={title}>
             <Box
               component="button"
@@ -245,6 +246,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
             </Box>
           </TextTooltip>
         ) : <TextTooltip title={title}>{text}</TextTooltip>;
+        return <VersionWithNumberMark text={version} count={row.vulnerabilities?.may_be_fixed} />;
       },
     },
     { key: 'server', header: t('it:applicationSoftware.columns.server'), wrap: true, render: ({ asset }) => asset?.name ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('it:applicationSoftware.noServer')}</Box> },

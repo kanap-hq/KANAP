@@ -19,6 +19,7 @@ import { optionalText, readSoftware, UUID_RE } from '../../technologies/technolo
 import { compareVersionLabels, versionOrderSql } from '../../technologies/version-order';
 import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameDirectoryItem, type CveNameSuggestion } from '../../vulnerabilities/cve-names.service';
+import { mayBeFixedLinkSql } from '../../vulnerabilities/exact-number';
 import { countColumnsSql, countingLinkSql, linkNamesRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { Application } from '../application.entity';
 import { applicationSoftwareServersSql, deployedServers, dropUnusedSoftware, leaveServers, trackedSoftware, type TrackedSoftware } from '../application-software';
@@ -46,7 +47,8 @@ export type ApplicationSoftwareVersion = {
   observed_at: string | null;
   standard_support_end: string | null;
   extended_support_end: string | null;
-  vulnerabilities: { open: number; severe: number } | null;
+  /** `may_be_fixed`: of `open`, those the missing exact number may settle (`exact-number.ts`). */
+  vulnerabilities: { open: number; severe: number; may_be_fixed: number } | null;
 };
 
 export type ApplicationSoftware = {
@@ -373,7 +375,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
   }
 
   private async versionsOf(applicationId: string, software: TrackedSoftware, { manager: mg, tenantId }: ApplicationSoftwareOpts): Promise<ApplicationSoftwareVersion[]> {
-    const rows: Array<Omit<ApplicationSoftwareVersion, 'asset' | 'vulnerabilities'> & { asset_id: string | null; asset_name: string; asset_reference: string | null; open: number; severe: number }> = await mg.query(
+    const rows: Array<Omit<ApplicationSoftwareVersion, 'asset' | 'vulnerabilities'> & { asset_id: string | null; asset_name: string; asset_reference: string | null; open: number; severe: number; may_be_fixed: number }> = await mg.query(
       `WITH l AS (
          SELECT x.tenant_id, x.id, x.technology_id, x.technology_version_id, x.installed_version, x.source, x.source_ref, x.observed_at, x.asset_id
            FROM asset_technologies x WHERE x.tenant_id = $1 AND x.technology_id = $3 AND x.asset_id IN (${applicationSoftwareServersSql('$1', '$2::uuid')})
@@ -381,22 +383,22 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
          SELECT x.tenant_id, x.id, x.technology_id, x.technology_version_id, x.installed_version, x.source, x.source_ref, x.observed_at, NULL
            FROM application_technologies x WHERE x.tenant_id = $1 AND x.id = $4 AND (x.technology_version_id IS NOT NULL OR x.installed_version IS NOT NULL)
        ), counts AS (
-         SELECT l.id, ${countColumnsSql()} FROM l JOIN technology_vulnerabilities tv ON ${linkNamesRowSql('l')} ${rowJoinsSql()}
+         SELECT l.id, ${countColumnsSql()}, count(DISTINCT tv.cve_id) FILTER (WHERE ${mayBeFixedLinkSql('l.installed_version')})::int AS may_be_fixed FROM l JOIN technology_vulnerabilities tv ON ${linkNamesRowSql('l')} ${rowJoinsSql()}
           WHERE ${countingLinkSql('l.installed_version')} GROUP BY l.id
        )
        SELECT l.id AS link_id, l.asset_id, sa.name AS asset_name, sa.asset_reference, l.technology_version_id, lv.label, l.installed_version, l.source, l.source_ref, l.observed_at,
               to_char(lv.standard_support_end, 'YYYY-MM-DD') AS standard_support_end, to_char(lv.extended_support_end, 'YYYY-MM-DD') AS extended_support_end,
-              COALESCE(n.open, 0) AS open, COALESCE(n.severe, 0) AS severe
+              COALESCE(n.open, 0) AS open, COALESCE(n.severe, 0) AS severe, COALESCE(n.may_be_fixed, 0) AS may_be_fixed
          FROM l LEFT JOIN assets sa ON sa.tenant_id = $1 AND sa.id = l.asset_id
          LEFT JOIN technology_versions lv ON lv.tenant_id = $1 AND lv.id = l.technology_version_id
          LEFT JOIN counts n ON n.id = l.id
         ORDER BY ${versionOrderSql('COALESCE(l.installed_version, lv.label)')}, lower(sa.name), l.id`,
       [tenantId, applicationId, software.id, software.link_id],
     );
-    return rows.map(({ asset_id, asset_name, asset_reference, open, severe, ...row }) => ({
+    return rows.map(({ asset_id, asset_name, asset_reference, open, severe, may_be_fixed, ...row }) => ({
       ...row,
       asset: asset_id ? { id: asset_id, reference: asset_reference, name: asset_name } : null,
-      vulnerabilities: vulnerabilityCountsEnabled() ? { open, severe } : null,
+      vulnerabilities: vulnerabilityCountsEnabled() ? { open, severe, may_be_fixed } : null,
     }));
   }
 

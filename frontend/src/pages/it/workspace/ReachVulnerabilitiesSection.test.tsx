@@ -575,6 +575,29 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(screen.queryByTestId('reach-vulnerabilities-failed')).toBeNull();
   });
 
+  it('marks a version whose missing exact number may settle some of its vulnerabilities, and opens where it is filled in', () => {
+    const server = (name: string, installed_version: string | null) => ({ id: name, name, installed_version });
+    const totals = { open: 6, severe: 3, exploited_severe: 1 };
+    const marked = { may_be_fixed: 1, label: '23.4', servers: [server('SRV-KNOWN', '23.4.90.1306'), server('SRV-A', null), server('SRV-B', null)] };
+    const show = (over: Partial<ReachVulnerabilityRow>, props: Partial<React.ComponentProps<typeof ReachVulnerabilitiesSection>> = {}) => {
+      const view = renderSection({ kind: 'application', subjectReference: 'APP-1', data: { rows: [row({ ...marked, ...over })], totals }, ...props });
+      const found = {
+        tip: view.container.querySelector('[data-exact-number]')?.getAttribute('aria-label') ?? null,
+        page: screen.queryByRole('link', { name: '23.4' })?.getAttribute('href') ?? null,
+        total: within(screen.getAllByRole('row')[1]).getAllByRole('cell').slice(-2)[0].textContent,
+      };
+      view.unmount();
+      return found;
+    };
+    expect(show({})).toEqual({ tip: '1 may already be fixed: enter the exact number\nSRV-A, SRV-B', page: '/it/technologies/TEC-7/servers', total: '6' });
+    expect(show({ may_be_fixed: 2, servers: [], declared: true })).toMatchObject({ tip: '2 may already be fixed: enter the exact number', page: '/it/technologies/TEC-7/applications' });
+    expect(show({ technology: { id: 'u', kind: 'utility', name: 'Monitor', reference: 'UTI-2' } }).page).toBe('/it/utilities/UTI-2');
+    // The versions of an application's own software are on the application itself.
+    expect(show({ technology: { id: 's', kind: 'application', name: 'Monitor', reference: null } }).page).toBeNull();
+    expect(show({ servers: undefined }, { kind: 'asset', subjectReference: 'AST-12' })).toMatchObject({ tip: '1 may already be fixed: enter the exact number', page: '/it/assets/AST-12/operations' });
+    expect(show({ may_be_fixed: 0 })).toMatchObject({ tip: null, page: null });
+  });
+
   it('refetches only while the answer is pending', () => {
     expect(reachVulnerabilitiesRefetchMs(undefined)).toBe(false);
     expect(reachVulnerabilitiesRefetchMs({ rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 } })).toBe(false);

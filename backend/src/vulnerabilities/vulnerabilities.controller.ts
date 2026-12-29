@@ -168,7 +168,7 @@ export class TechnologyVulnerabilitiesController {
   @RequireLevel('infrastructure', 'reader')
   @Get('summary')
   async summary(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    return this.svc.summary(id, opts(ctx));
+    return this.svc.summary(id, opts(ctx), await applicationsAccess(ctx));
   }
 
   /** The published vulnerabilities of the versions nothing uses. Declared before `:cveId`. */

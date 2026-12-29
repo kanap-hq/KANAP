@@ -19,8 +19,8 @@ export type ApplicationSoftwareVersion = {
   observed_at: string | null;
   standard_support_end: string | null;
   extended_support_end: string | null;
-  /** Null while the vulnerability feed is off. */
-  vulnerabilities: { open: number; severe: number } | null;
+  /** Null while the vulnerability feed is off. `may_be_fixed`: of `open`, those a missing exact number may settle. */
+  vulnerabilities: { open: number; severe: number; may_be_fixed?: number } | null;
 };
 
 /** `GET /applications/:id/software`, which every write answers too. */

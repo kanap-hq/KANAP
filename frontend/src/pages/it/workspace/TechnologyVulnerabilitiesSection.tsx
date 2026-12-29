@@ -10,6 +10,7 @@ import InfoHint from '../../../components/workspace/InfoHint';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocalStorageState } from '../../../hooks/useLocalStorageState';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
+import { VersionWithNumberMark, type WithoutNumber } from '../vulnerabilities/ExactNumberMark';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
 import { TECHNOLOGY_VERSIONS_ANCHOR } from './TechnologyOverviewTab';
@@ -31,6 +32,9 @@ export type TechnologyVulnerabilityVersion = {
   open: VulnerabilityOpenCounts;
   /** Distinct CVE the severity columns count, together. */
   total: number;
+  /** Of `total`, those that may already be fixed where the exact number is missing (`without_number`). */
+  may_be_fixed?: number;
+  without_number?: WithoutNumber | null;
   /** Distinct CVE of this version, every state. */
   cves: number;
 };
@@ -180,6 +184,10 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
   const pageOf = (row: TechnologyVulnerabilityVersion) => `${pageBase}&version=${encodeURIComponent(row.label ?? 'none')}${
     row.total === 0 ? '&alerts=all&state=all' : row.alerts === false ? '&alerts=all' : ''}`;
 
+  // The exact numbers are filled in on the tab of the servers, or of the applications. A utility has them on this page.
+  const numberPageOf = (row: TechnologyVulnerabilityVersion) => (recordPath
+    ? null : `/it/technologies/${encodeURIComponent(technologyRef)}/${row.without_number?.on === 'applications' ? 'applications' : 'servers'}`);
+
   const rematch = async () => {
     setBusy(true);
     setResult(null);
@@ -235,7 +243,14 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
         }
         return (
           <>
-            {versionText({ version_label: row.version.label }, t)}
+            {row.kind === 'installed' ? (
+              <VersionWithNumberMark
+                text={versionText({ version_label: row.version.label }, t)}
+                count={row.version.may_be_fixed}
+                where={row.version.without_number}
+                to={numberPageOf(row.version)}
+              />
+            ) : versionText({ version_label: row.version.label }, t)}
             {row.kind === 'installed' && row.version.alerts === false && (
               <Box component="span" data-muted-reason="" sx={{ ml: 1, fontSize: 11, color: 'kanap.text.tertiary' }}>
                 {t('pages.vulnerabilities.section.alerts.excluded')}

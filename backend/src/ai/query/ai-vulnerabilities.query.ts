@@ -15,6 +15,7 @@ import {
   vulnerabilityFeedSources,
   vulnerabilitySubjectIds,
 } from '../../vulnerabilities/vulnerabilities.service';
+import { mayBeFixedRowSql, numbersInUse, type NumberInUse } from '../../vulnerabilities/exact-number';
 import { kadratisFeedShipped } from '../../vulnerabilities/vendor-fixes';
 import { rowAlertsSql } from '../../vulnerabilities/vulnerability-alerts';
 import {
@@ -207,6 +208,7 @@ const SET_COLUMNS: Record<string, 'text' | 'boolean'> = {
   alerts: 'boolean',
   estate: 'boolean',
   matching: 'boolean',
+  may_be_fixed: 'boolean',
   match_basis: 'text',
   software_type: 'text',
 };
@@ -395,6 +397,8 @@ export type AiVulnerabilityRow = {
   verdict_source: string | null;
   verdict_at: string | null;
   fixed_version: string | null;
+  /** Open, and maybe fixed already on a link without an exact number (`exact-number.ts`). */
+  may_be_fixed: boolean;
   /** Set aside by the cumulative updates of Windows: the month of Microsoft's update, `2020-08`. */
   fixed_by_update_of: string | null;
   published_at: string | null;
@@ -425,7 +429,30 @@ export type AiVulnerabilityDetailRow = AiVulnerabilityRow & {
   state_changed_by: string | null;
   /** The versions newly concerned that put a handled row back to to_review by itself; null otherwise. */
   reopened_for: Array<string | null> | null;
+  installed_versions: Array<AiInstalledNumber & { concerned: boolean }>;
+  installed_versions_total: number;
 };
+
+/** An exact number in use of a version, null where nobody recorded it, and who has it: three names each. */
+export type AiInstalledNumber = {
+  installed_version: string | null;
+  servers: string[];
+  server_count: number;
+  /** Those that declare the version themselves; null when the caller reads no application. */
+  applications: string[] | null;
+  application_count: number | null;
+};
+
+/** The numbers given per version: the missing ones come first. */
+export const INSTALLED_NUMBERS = 20;
+
+export const aiInstalledNumber = ({ installed_version, assets, applications }: NumberInUse, access: AiApplicationsReach): AiInstalledNumber => ({
+  installed_version,
+  servers: assets.names,
+  server_count: assets.total,
+  applications: access ? applications.names : null,
+  application_count: access ? applications.total : null,
+});
 
 const numberOrNull = (value: unknown): number | null => (value == null || value === '' ? null : Number(value));
 
@@ -517,7 +544,8 @@ export async function listAiVulnerabilities(
               tv.match_sources, ${rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })} AS alerts,
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
-              tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version, ${cumulativeMonthSql('tv')} AS verdict_update_month,
+              tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version, ${mayBeFixedRowSql()} AS may_be_fixed,
+              ${cumulativeMonthSql('tv')} AS verdict_update_month,
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,
               -- As text too: the driver would read a date at local midnight.
               to_char(c.published_at::date, 'YYYY-MM-DD') AS published_day, to_char(tv.detected_at::date, 'YYYY-MM-DD') AS detected_day,
@@ -555,7 +583,9 @@ export async function listAiVulnerabilities(
     software: row.technology_id, servers: ofRow(direct.assets, row).map((link) => link.asset_id), applications: ofRow(direct.applications, row).map((link) => link.application_id),
   })), applications) : [];
   const softwareOf = new Map(own.map((row, at) => [row.id, named[at]]));
+  const numbers = opts.detail ? await numbersInUse(mg, tenantId, rows.map((row) => row.technology_id), applications) : [];
   const items = opts.idsOnly ? [] : rows.map((row): AiVulnerabilityDetailRow => {
+    const installed = ofRow(numbers, row);
     const sources = (Array.isArray(row.match_sources) ? row.match_sources as string[] : []).filter((s) => (vulnerabilitySources() as readonly string[]).includes(s)).sort();
     return {
       id: row.id,
@@ -581,6 +611,7 @@ export async function listAiVulnerabilities(
       verdict_source: row.verdict_source ?? null,
       verdict_at: row.verdict_at ?? null,
       fixed_version: row.verdict_fixed_version ?? null,
+      may_be_fixed: row.may_be_fixed === true,
       fixed_by_update_of: row.verdict_update_month ?? null,
       published_at: row.published_day ?? null,
       detected_at: row.detected_day ?? null,
@@ -603,6 +634,10 @@ export async function listAiVulnerabilities(
       state_changed_at: row.state_changed_at ?? null,
       state_changed_by: row.state_changed_by ?? null,
       reopened_for: row.reopened_for ?? null,
+      installed_versions: installed.slice(0, INSTALLED_NUMBERS).map((one) => ({
+        ...aiInstalledNumber(one, applications), concerned: row.matching === true && !row.cleared_versions.includes(one.installed_version ?? ''),
+      })),
+      installed_versions_total: installed.length,
     };
   });
   return {

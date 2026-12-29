@@ -666,6 +666,37 @@ async function testDetail(harness: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(tool.data.note, 'Patched in March', 'through the tool registry');
 }
 
+/** A fix inside the version, and a server without its exact number: what tells two records of one version apart, by name and number. */
+async function testExactNumber(harness: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query('SAVEPOINT exact_number');
+  try {
+    await runner.query(
+      `UPDATE technology_vulnerabilities SET verdict_fixed_version = '15.4', concerned_versions = '{""}' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.rows.r1]);
+    const { items } = await list(harness, runner, s, { filters: { ...EVERY_ROW, may_be_fixed: ['true'] } });
+    assert.deepEqual(items.map((item: any) => [item.id, item.metadata.version, item.metadata.fixed_version, item.metadata.may_be_fixed]), [[s.rows.r1, '15', '15.4', true]]);
+    const groups = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'may_be_fixed', filters: EVERY_ROW });
+    assert.deepEqual(groups.groups.map((g: any) => [g.key, g.count]).sort(), [['false', 4], ['true', 1]]);
+
+    const read = async (type: string, id: string, user: keyof Seed['users'] = 'full') =>
+      (await harness.tools.execute(ctx(runner, s, user), 'get_entity_detail', { entity_type: type, entity_id: id })).data;
+    const [row] = (await read('vulnerabilities', s.cve.c1)).rows;
+    assert.deepEqual([row.fixed_version, row.may_be_fixed], ['15.4', true]);
+    assert.deepEqual(row.installed_versions.map((n: any) => [n.installed_version, n.server_count, n.concerned]), [[null, 1, true]]);
+    const versionOf = async (user: keyof Seed['users'] = 'full') => (await read('technologies', 'TEC-1', user)).versions.find((v: any) => v.label === '15');
+    assert.deepEqual([(await versionOf()).may_be_fixed_vulnerabilities, (await versionOf()).installed_versions.map((n: any) => n.installed_version)], [1, [null]]);
+    assert.deepEqual((await versionOf('infraOnly')).installed_versions.map((n: any) => [n.applications, n.application_count]), [[null, null]], 'null without the applications right, never none');
+
+    // The number recorded: the same read gives it, with its server.
+    await runner.query(`UPDATE asset_technologies SET installed_version = '15.6' WHERE tenant_id = $1 AND technology_id = (SELECT technology_id FROM technology_vulnerabilities WHERE id = $2)
+      AND technology_version_id = (SELECT technology_version_id FROM technology_vulnerabilities WHERE id = $2)`, [s.tenantId, s.rows.r1]);
+    const known = (await versionOf()).installed_versions.find((n: any) => n.installed_version === '15.6');
+    assert.equal(known.servers.length, 1);
+    assert.doesNotMatch(JSON.stringify(await versionOf()), UUID_IN_TEXT);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT exact_number');
+  }
+}
+
 async function testInfrastructureRight(harness: Harness, runner: QueryRunner, s: Seed) {
   const call = (tool: string, input: Record<string, unknown>) => harness.tools.execute(ctx(runner, s, 'appsOnly'), tool, input);
   await rejects(runner, () => call('query_entities', { entity_type: 'vulnerabilities' }), /infrastructure/, 'query_entities');
@@ -853,6 +884,7 @@ async function run() {
       await testEstateAndMatching(harness, runner, s);
       await testFeeds(harness, runner, s);
       await testDetail(harness, runner, s);
+      await testExactNumber(harness, runner, s);
       await testInfrastructureRight(harness, runner, s);
       await testFeedOff(harness, runner, s);
       await testTenantIsolation(harness, runner, s);
