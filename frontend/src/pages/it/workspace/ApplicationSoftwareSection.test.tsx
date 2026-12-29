@@ -148,6 +148,13 @@ describe('ApplicationSoftwareSection', () => {
     await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
   });
 
+  it('counts no vulnerability on a software that nothing identifies', async () => {
+    await show({ ...tracked, versions: [version({ vulnerabilities: { open: 0, severe: 0 } })], software: { ...tracked.software!, cpe_products: [], cve_names: [] } });
+    const cells = within(screen.getByRole('table', { name: 'Tracked software' })).getAllByRole('cell');
+    expect(cells.some((cell) => cell.textContent === '—')).toBe(true);
+    expect(cells.some((cell) => cell.textContent === '0')).toBe(false);
+  });
+
   it('has no identifiers without a tracked software', async () => {
     await show(suggested);
     expect(screen.queryByRole('button', { name: /Vulnerability identifiers/ })).toBeNull();

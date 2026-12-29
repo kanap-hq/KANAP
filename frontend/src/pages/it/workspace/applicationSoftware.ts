@@ -57,5 +57,11 @@ export function useSoftwareCountsWith(applicationId: string | undefined, vulnera
   }, [applicationId, client, vulnerabilities]);
 }
 
+/** Whether anything can be searched on a tracked software. Without the CVE.org list, its names match nothing. */
+export const isSearchable = (software: ApplicationSoftware['software'], cveNames: boolean) => !software
+  || !software.cpe_products // An answer that does not say.
+  || software.cpe_products.length > 0
+  || (cveNames && (software.cve_names?.length ?? 0) > 0);
+
 /** The number read on the server (`6.5.2`), else the version it is on (`6.5`). */
 export const shownVersion = ({ installed_version, label }: Pick<ApplicationSoftwareVersion, 'installed_version' | 'label'>) => installed_version ?? label;

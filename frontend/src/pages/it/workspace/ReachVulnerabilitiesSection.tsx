@@ -2,13 +2,15 @@ import React from 'react';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { Box, Link, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
-import type { ApplicationSoftware } from './applicationSoftware';
+import { useFeatures } from '../../../config/FeaturesContext';
+import { isSearchable, type ApplicationSoftware } from './applicationSoftware';
+import { SOFTWARE_IDENTIFIERS_ANCHOR } from './SoftwareIdentifiers';
 import { versionText } from '../vulnerabilities/vulnerabilityTypes';
 import { numberSx, openSeverityColumns, type VulnerabilityOpenCounts } from './vulnerabilityOpenColumns';
 import { softwareName, softwareRecord, type SoftwareApplication, type SoftwareSubject } from '../../../utils/softwareRecord';
@@ -131,8 +133,8 @@ type Props = {
    * Without it, a declared line shows "Declared" alone.
    */
   onRecordOnServer?: (row: ReachVulnerabilityRow, anchor: HTMLElement) => void;
-  /** Application: puts the file of a container on it, or removes one. */
-  editContainers?: boolean;
+  /** Application: puts the file of a container on it or removes one, and adds an identifier to its software. */
+  canEdit?: boolean;
   /** Application: its id, for the files of its containers. */
   applicationId?: string;
   /**
@@ -283,7 +285,7 @@ function LinuxPackages({ rows, check, subjectParam }: { rows: ReachPackageRow[];
  * The CVE kept out of the alerts are counted on one line under the table, which opens the page on them.
  * The caller refetches on `reachVulnerabilitiesRefetchMs` until `pending` is no longer set.
  */
-export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, editContainers = false, applicationId, software }: Props) {
+export default function ReachVulnerabilitiesSection({ data, kind, subjectReference, heading, onRecordOnServer, canEdit = false, applicationId, software }: Props) {
   const { t } = useTranslation('it');
   const mode = useTheme().palette.mode;
   const subjectParam = `${kind}=${encodeURIComponent(subjectReference)}`;
@@ -385,6 +387,9 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const grouped = kind === 'application' && (software?.state === 'tracked' || software?.state === 'in_house');
   const [ownChosen, setOwnChosen] = React.useState(false);
   const ownOnly = grouped && ownChosen;
+  const location = useLocation();
+  const { config } = useFeatures();
+  const searchable = software?.state !== 'tracked' || isSearchable(software.software, config.features.cveNames === true);
   const own = grouped ? data.rows.filter((row) => row.technology.id === software?.software?.id) : [];
   const rows = grouped ? data.rows.filter((row) => !own.includes(row)) : data.rows;
   // The lines of the application's own software all name it: the version says which.
@@ -462,7 +467,15 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
               <RelationsEmpty>
                 {software?.state === 'in_house'
                   ? t('applicationSoftware.groups.inHouse')
-                  : t(data.pending ? 'pages.vulnerabilities.section.searching' : data.search_failed ? 'pages.vulnerabilities.section.searchFailed' : 'applicationSoftware.groups.ownNone')}
+                  : !searchable ? t('pages.vulnerabilities.section.noIdentifier') : t(data.pending ? 'pages.vulnerabilities.section.searching' : data.search_failed ? 'pages.vulnerabilities.section.searchFailed' : 'applicationSoftware.groups.ownNone')}
+                {!searchable && canEdit && (
+                  <>
+                    {' '}
+                    <Link component={RouterLink} to={`${location.pathname}${location.search}#${SOFTWARE_IDENTIFIERS_ANCHOR}`} replace underline="hover">
+                      {t('pages.vulnerabilities.section.addIdentifier')}
+                    </Link>
+                  </>
+                )}
               </RelationsEmpty>
             )}
         </Box>
@@ -488,8 +501,8 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
           {t('pages.vulnerabilities.packages.serversNotExamined', { count: notExamined.length, names: notExamined.map(({ name }) => name).join(', ') })}
         </Typography>
       )}
-      {applicationId && (containers.length > 0 || editContainers) && (
-        <ApplicationContainers applicationId={applicationId} containers={containers} canEdit={editContainers} />
+      {applicationId && (containers.length > 0 || canEdit) && (
+        <ApplicationContainers applicationId={applicationId} containers={containers} canEdit={canEdit} />
       )}
       </>}
       {/* What the lines and the count leave out: the page lists them under Excluded. Not while the search runs. */}

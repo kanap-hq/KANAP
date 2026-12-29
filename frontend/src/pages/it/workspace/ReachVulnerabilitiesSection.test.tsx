@@ -66,6 +66,18 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(screen.getByText('None to review.')).toBeInTheDocument();
   });
 
+  it('says that nothing can be searched on an application software without an identifier, and leads to them', () => {
+    const software = { state: 'tracked', software: { id: 'soft-1', cpe_products: [], cve_names: [] } } as unknown as React.ComponentProps<typeof ReachVulnerabilitiesSection>['software'];
+    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
+    const reader = renderSection({ kind: 'application', software, data });
+    expect(screen.getByText('No vulnerability can be looked up: this software has no identifier.')).toBeInTheDocument();
+    expect(screen.queryByText('No known vulnerability for the versions in service.')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Add one' })).toBeNull();
+    reader.unmount();
+    renderSection({ kind: 'application', software, data, canEdit: true });
+    expect(screen.getByRole('link', { name: 'Add one' }).getAttribute('href')).toBe('/#vulnerability-identifiers');
+  });
+
   it('shows one line per technology and version, None counted with Low, and links to the filtered page', () => {
     const { container } = renderSection({
       data: {

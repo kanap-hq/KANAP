@@ -18,7 +18,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../../utils/supportState';
 import SoftwareIdentifiers from './SoftwareIdentifiers';
-import { applicationSoftwareKey, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
+import { applicationSoftwareKey, isSearchable, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
 
 /** The version an application says without a server, in the list of the servers. */
 const NO_SERVER = 'none';
@@ -155,6 +155,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
   const notify = useNotify();
   const dialogs = useKanapDialogs();
   const { config } = useFeatures();
+  const searchable = isSearchable(data.software, config.features.cveNames === true);
   const [picker, setPicker] = React.useState<HTMLElement | null>(null);
   const [draft, setDraft] = React.useState<VersionDraft | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -282,7 +283,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
         >
           {vulnerabilities.open}
         </Link>
-      ) : <Box component="span" sx={{ color: 'kanap.text.tertiary', fontVariantNumeric: 'tabular-nums' }}>0</Box>),
+      ) : <Box component="span" sx={{ color: 'kanap.text.tertiary', fontVariantNumeric: 'tabular-nums' }}>{searchable ? 0 : '—'}</Box>),
     }] : []),
   ];
 

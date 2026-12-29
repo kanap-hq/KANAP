@@ -30,7 +30,7 @@ function show(data: Partial<ReachVulnerabilities>, canEdit = true) {
       <QueryClientProvider client={client}>
         <MemoryRouter>
           <KanapDialogProvider>
-            <ReachVulnerabilitiesSection data={{ ...NONE, ...data }} kind="application" subjectReference="APP-2" applicationId="app-1" editContainers={canEdit} />
+            <ReachVulnerabilitiesSection data={{ ...NONE, ...data }} kind="application" subjectReference="APP-2" applicationId="app-1" canEdit={canEdit} />
           </KanapDialogProvider>
         </MemoryRouter>
       </QueryClientProvider>
