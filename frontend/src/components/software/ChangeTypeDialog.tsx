@@ -151,7 +151,7 @@ export type ChangeTypeDialogProps = {
   items: TypeChangeItem[];
   /** The type chosen when the window opens; none by default. */
   initialType?: SoftwareKind;
-  /** The application the record joins (« Réunir » on its page), when it alone becomes an application. */
+  /** The application the one record joins (« Réunir » on its page): the window says a merge, and no type is chosen. */
   application?: string;
   open: boolean;
   onClose: () => void;
@@ -234,9 +234,11 @@ export default function ChangeTypeDialog({ items, initialType, application, open
       const left = refused.length + result.refused.length;
       notify({
         message: [
-          result.changed.length === 1
-            ? t(`it:softwareType.done.${to}`, { name: first.name, reference: first.reference })
-            : t('it:softwareType.doneSeveral', { count: result.changed.length }),
+          application
+            ? t('it:softwareType.merge.done', { reference: first.reference })
+            : result.changed.length === 1
+              ? t(`it:softwareType.done.${to}`, { name: first.name, reference: first.reference })
+              : t('it:softwareType.doneSeveral', { count: result.changed.length }),
           ...(left > 0 ? [t('it:softwareType.left', { count: left })] : []),
         ].join(' '),
         ...(result.undo.length > 0 ? { undo: () => undo(result.undo) } : {}),
@@ -253,39 +255,41 @@ export default function ChangeTypeDialog({ items, initialType, application, open
   return (
     <KanapDialog
       open={open}
-      title={single ? t('it:softwareType.title', { name: items[0].name }) : t('it:softwareType.titleSeveral', { count: items.length })}
+      title={single ? t(application ? 'it:softwareType.merge.title' : 'it:softwareType.title', { name: items[0].name }) : t('it:softwareType.titleSeveral', { count: items.length })}
       onClose={onClose}
       closeDisabled={saving}
       onSave={save}
-      saveLabel={to ? t(`it:softwareType.save.${to}`) : t('it:softwareType.choose')}
+      saveLabel={application ? t('it:applicationSoftware.merge') : to ? t(`it:softwareType.save.${to}`) : t('it:softwareType.choose')}
       saveDisabled={!to || query.isFetching || accepted.length === 0 || (needsFamily && !family) || saving}
       saveLoading={saving}
       notice={error ? <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{error}</Typography> : undefined}
     >
-      <RadioGroup
-        aria-label={t('it:softwareType.choose')}
-        value={to ?? ''}
-        onChange={(event) => { setTo(event.target.value as SoftwareKind); setError(null); }}
-      >
-        {offered.map((kind) => (
-          <FormControlLabel
-            key={kind}
-            value={kind}
-            disabled={kind === current || saving}
-            control={<Radio size="small" sx={{ py: 0.25 }} />}
-            sx={{ alignItems: 'flex-start', mr: 0, mb: 1 }}
-            label={(
-              <>
-                <Typography component="span" sx={{ display: 'block', fontSize: 13, fontWeight: 500, lineHeight: 1.7 }}>
-                  {t(`it:softwareType.types.${kind}`)}
-                  {kind === current && <Box component="span" sx={{ fontWeight: 400 }}>{` ${t('it:softwareType.current')}`}</Box>}
-                </Typography>
-                <Typography component="span" sx={{ display: 'block', fontSize: 13, color: 'kanap.text.secondary' }}>{t(`it:softwareType.meaning.${kind}`)}</Typography>
-              </>
-            )}
-          />
-        ))}
-      </RadioGroup>
+      {!application && (
+        <RadioGroup
+          aria-label={t('it:softwareType.choose')}
+          value={to ?? ''}
+          onChange={(event) => { setTo(event.target.value as SoftwareKind); setError(null); }}
+        >
+          {offered.map((kind) => (
+            <FormControlLabel
+              key={kind}
+              value={kind}
+              disabled={kind === current || saving}
+              control={<Radio size="small" sx={{ py: 0.25 }} />}
+              sx={{ alignItems: 'flex-start', mr: 0, mb: 1 }}
+              label={(
+                <>
+                  <Typography component="span" sx={{ display: 'block', fontSize: 13, fontWeight: 500, lineHeight: 1.7 }}>
+                    {t(`it:softwareType.types.${kind}`)}
+                    {kind === current && <Box component="span" sx={{ fontWeight: 400 }}>{` ${t('it:softwareType.current')}`}</Box>}
+                  </Typography>
+                  <Typography component="span" sx={{ display: 'block', fontSize: 13, color: 'kanap.text.secondary' }}>{t(`it:softwareType.meaning.${kind}`)}</Typography>
+                </>
+              )}
+            />
+          ))}
+        </RadioGroup>
+      )}
       {to && query.isLoading && <LinearProgress sx={{ mt: 2 }} />}
       {to && query.isError && (
         <Typography role="alert" sx={{ mt: 2, fontSize: 13, color: 'kanap.danger' }}>{getApiErrorMessage(query.error, t, t('it:softwareType.previewFailed'))}</Typography>
@@ -313,7 +317,7 @@ export default function ChangeTypeDialog({ items, initialType, application, open
           <Effects previews={accepted} to={to} t={t} />
           {deletesApplications > 0
             ? <Typography sx={{ mt: 2, fontSize: 13, fontWeight: 500 }}>{t('it:softwareType.deletesApplication', { count: deletesApplications })}</Typography>
-            : joins > 0 ? <Typography sx={{ mt: 2, fontSize: 13, fontWeight: 500 }}>{t('it:softwareType.joinsForGood', { count: joins })}</Typography>
+            : joins > 0 ? <Typography sx={{ mt: 2, fontSize: 13, fontWeight: 500 }}>{application ? t('it:softwareType.merge.forGood') : t('it:softwareType.joinsForGood', { count: joins })}</Typography>
             : accepted.some(({ undoable }) => !undoable) && (
               <Typography sx={{ mt: 2, fontSize: 13, color: 'kanap.text.secondary' }}>{t('it:softwareType.notUndoable')}</Typography>
             )}

@@ -47,7 +47,8 @@ describe('SameProductLine', () => {
     expect(screen.getByRole('link', { name: 'TEC-43 PRTG Network Monitor' })).toHaveAttribute('href', '/it/technologies/TEC-43');
     fireEvent.click(screen.getByRole('button', { name: 'Merge' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByRole('radio', { name: /Application/ })).toBeChecked();
+    expect(within(dialog).getByText('Merge PRTG Network Monitor into this application')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio')).toBeNull();
     await within(dialog).findByText('Joins');
     expect(post).toHaveBeenLastCalledWith('/software-types/preview', { to: 'application', items: [{ kind: 'technology', id: 't-43' }], application: 'a-26' });
     expect(row(dialog, 'Joins')).toBe('APP-26 PRTG, which already tracks this software and keeps its own fields');
@@ -55,10 +56,11 @@ describe('SameProductLine', () => {
     expect(row(dialog, 'Kept')).toBe('1 version, 2 servers, 8 vulnerabilities and your decisions');
     expect(row(dialog, 'Lost')).toBe('history, decisions on vulnerabilities, where the application has others (2)');
     expect(row(dialog, 'Reference')).toBe('TEC-43 becomes APP-26. Old links lead to it.');
-    expect(within(dialog).getByText('The application is already there: this change cannot be undone.')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to application' }));
+    expect(within(dialog).getByText('A merge cannot be undone.')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
     await waitFor(() => expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'application', items: [{ kind: 'technology', id: 't-43' }], application: 'a-26' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('The records are merged into APP-26.')).toBeInTheDocument();
   });
 
   it('says when old links lead nowhere any more, and leaves out a server count of zero', async () => {

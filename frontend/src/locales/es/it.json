@@ -5150,6 +5150,11 @@
     "actionSeveral": "Cambiar de tipo ({{count}})",
     "title": "Cambiar el tipo de {{name}}",
     "titleSeveral": "Cambiar el tipo de {{count}} fichas",
+    "merge": {
+      "title": "Unir {{name}} a esta aplicación",
+      "forGood": "La unión no se puede deshacer.",
+      "done": "Las fichas están unidas en {{reference}}."
+    },
     "choose": "Elegir un tipo",
     "current": "(tipo actual)",
     "types": {
