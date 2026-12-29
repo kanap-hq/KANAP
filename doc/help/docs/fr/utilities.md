@@ -65,7 +65,10 @@ La recherche porte sur le nom, l'éditeur et la référence.
 
 ## Créer un utilitaire { #create }
 
-La plupart des utilitaires viennent de l'[import de l'inventaire](inventory-import.md), avec leurs versions et leurs serveurs. Pour en ajouter un à la main, cliquez sur **Nouvel utilitaire** et donnez son nom, puis son éditeur si vous le connaissez.
+La plupart des utilitaires viennent de l'[import de l'inventaire](inventory-import.md), avec leurs versions et leurs serveurs. Pour en ajouter un à la main, cliquez sur **Nouvel utilitaire** et tapez son nom.
+
+- **C'est un produit publié** : **Produits connus** en liste jusqu'à cinq sous le nom. Cliquez sur l'un d'eux pour créer l'utilitaire avec son éditeur, ses identifiants et, pour un produit du catalogue, ses versions. Un produit que vous avez déjà affiche sa référence, et un clic l'ouvre.
+- **Il n'est pas dans la liste** : donnez son nom, puis son éditeur si vous le connaissez.
 
 Un nom est unique parmi vos technologies et vos utilitaires réunis. Quand le nom est pris, Kadratis le dit : ouvrez la fiche existante et changez son type si besoin.
 
@@ -78,10 +81,10 @@ La page montre ensuite, de haut en bas :
 - **Versions** : chaque version en service, avec ses fins de support et son interrupteur d'alerte. **Proposer des versions** offre des versions publiées à cocher.
 - **Serveurs** : les serveurs qui ont l'utilitaire, avec la version de chacun.
 - **Vulnérabilités** : les vulnérabilités trouvées pour ces versions. Affichée quand les vulnérabilités sont suivies.
-- **Identifiants de vulnérabilité** : les identifiants de produit CPE et les noms CVE.org dont Kadratis se sert pour rechercher les vulnérabilités.
+- **Identifiants de vulnérabilité** : les identifiants de produit CPE et les noms CVE.org dont Kadratis se sert pour rechercher les vulnérabilités. Le groupe est replié, et son titre dit ce qu'il contient.
 - **Notes** : un texte libre.
 
-Ces sections fonctionnent comme sur une technologie : voir [Technologies](technologies.md). Quand le nom ressemble à un produit du catalogue Kadratis, une ligne en haut de la page propose de le rattacher. L'utilitaire prend alors les identifiants et les versions du catalogue.
+Ces sections fonctionnent comme sur une technologie : voir [Technologies](technologies.md). Quand aucun produit n'est relié à l'utilitaire, une ligne en haut de la page vous aide à le choisir. Voir [Relier une technologie à son produit](technologies.md#known-product).
 
 Un utilitaire n'a ni responsable, ni contact de support, ni contrat, ni ligne budgétaire, ni projet, ni lien, ni document. Si l'un de vos utilitaires en a besoin, changez-le en technologie ou en application.
 
@@ -113,7 +116,7 @@ Aucun e-mail ne part pour un utilitaire, même dans les alertes : les e-mails vo
 
 Choisissez le nouveau type. Avant que vous confirmiez, la fenêtre dit ce qui reste, ce qui passe à la nouvelle fiche, ce qui n'apparaît plus et ce qui est perdu. Quand vous changez plusieurs fiches, celles qui ne peuvent pas changer gardent leur type, avec la raison, et les autres passent.
 
-Dans tous les cas, les versions, les serveurs, les vulnérabilités avec vos décisions et l'historique restent. La fiche prend une nouvelle référence, et les liens vers l'ancienne ouvrent la nouvelle fiche. Le changement est inscrit dans l'historique. L'[import de l'inventaire](inventory-import.md) suit la fiche : le prochain la met à jour sous son nouveau type.
+Les versions, les serveurs, les vulnérabilités avec vos décisions et l'historique restent. La fiche prend une nouvelle référence, et les liens vers l'ancienne ouvrent la nouvelle fiche. Une [réunion](#merge) garde moins de choses : voir plus bas. Le changement est inscrit dans l'historique. L'[import de l'inventaire](inventory-import.md) suit la fiche : le prochain la met à jour sous son nouveau type.
 
 ### Entre technologie et utilitaire
 
@@ -124,7 +127,7 @@ Le numéro reste : `TEC-29` devient `UTI-29`. Rien n'est effacé.
 
 Une application qui déclare le logiciel garde son lien avec lui.
 
-### Vers une application
+### Vers une application { #to-application }
 
 Kadratis crée une application, et la fiche devient son [logiciel suivi](applications.md#tracked-software).
 
@@ -140,6 +143,17 @@ Quand **une application porte déjà ce nom** et ne suit aucun logiciel, Kadrati
 - Les responsables, les contrats, les incidents et les autres liens de la fiche s'ajoutent à ceux de l'application.
 - Les serveurs où elle n'est pas encore rejoignent le déploiement de leur environnement. Kadratis crée les déploiements qui manquent.
 - **Ce changement ne s'annule pas.**
+
+#### Réunir le même produit { #merge }
+
+Quand une application suit déjà le même produit, la fiche est réunie à son logiciel suivi. Cliquez sur **Réunir** dans le [logiciel suivi](applications.md#tracked-software) de l'application, ou utilisez **Changer de type** sur la fiche. Kadratis reconnaît le même produit à son entrée du catalogue, à un identifiant commun ou à son nom.
+
+- **Les versions, les serveurs et les vulnérabilités** sont mis en commun. Un serveur qui avait deux fois la même version garde une seule ligne, avec son numéro exact.
+- **Les décisions** : là où l'application en a déjà une sur une vulnérabilité, elle reste. Ailleurs, celle de la fiche est gardée.
+- **L'application** garde ses propres champs. Les responsables, les contacts de support, les contrats, les lignes budgétaires, les projets, les liens, les documents et les incidents de la fiche passent à l'application.
+- **Les serveurs où elle n'est pas encore** rejoignent le déploiement de leur environnement. Kadratis crée les déploiements qui manquent.
+- **Ce qui est perdu** : l'historique de la fiche, et ses décisions là où l'application avait les siennes. Quand l'application avait déjà repris une autre fiche, les anciens liens vers celle-ci ne fonctionnent plus : la ligne **Référence** de la fenêtre le dit.
+- **Une réunion ne s'annule pas.**
 
 ### Depuis une application
 
@@ -163,8 +177,9 @@ La fenêtre donne la raison. Une fiche garde son type dans ces cas :
 
 - **Système d'exploitation** : il reste une technologie.
 - **Nom ou produit du catalogue déjà pris** par une fiche du nouveau type.
-- **Application de ce nom qui suit déjà un logiciel**, vers une application : cliquez d'abord sur **Ne plus suivre** dans cette application, ou supprimez la fiche.
+- **Application de ce nom qui suit un autre logiciel**, vers une application : cliquez d'abord sur **Ne plus suivre** dans cette application, ou supprimez la fiche.
 - **Technologie ou utilitaire que des applications déclarent**, vers une application : retirez d'abord ces liens.
+- **Notes trop longues pour être réunies**, dans une réunion : la fenêtre les nomme. Raccourcissez-en une, puis réessayez.
 - **Application utilisée par des interfaces** : elle est source, cible ou middleware d'une interface, ou des flux d'interface passent par ses déploiements.
 - **Suite** qui contient des applications.
 - **Contrat ou ligne budgétaire que vous ne voyez pas**, lié à la fiche, quand le changement part d'une application ou y mène. Demandez à une personne qui le voit de faire le changement.
@@ -187,7 +202,7 @@ Pour garder un seul outil laissé de côté, utilisez **Reprendre** dans l'impor
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les utilitaires et, avec votre approbation, les crée, les modifie, les supprime et change le type d'une fiche. Demandez par exemple : « Quels serveurs ont 7-Zip, et dans quelle version ? » ou « Passe TEC-29 en utilitaire. » Quand une application et une technologie portent le même nom, Kad demande laquelle. Comme à l'écran, changer une application en technologie ou en utilitaire ne s'annule pas.
+[Kad](ai-assistant.md) lit les utilitaires et, avec votre approbation, les crée, les modifie, les supprime, les relie à leur produit, change le type d'une fiche et la réunit à l'application qui suit le même produit. Demandez par exemple : « Quels serveurs ont 7-Zip, et dans quelle version ? » ou « Passe TEC-29 en utilitaire. » Quand une application et une technologie portent le même nom, Kad demande laquelle. Comme à l'écran, une réunion ne s'annule pas, ni le changement d'une application en technologie ou en utilitaire.
 
 ## Conseils
 

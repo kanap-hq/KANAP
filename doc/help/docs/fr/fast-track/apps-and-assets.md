@@ -41,7 +41,7 @@ La chaîne est simple : **Application > Environnement > Serveur**. À la fin de 
 
 Allez dans **Cartographie > Applications** et cliquez sur **Nouvelle application**.
 
-Saisissez le nom dans le titre, par exemple `Salesforce CRM`, et appuyez sur Entrée. Votre application est maintenant dans le registre, et ses six onglets s'ouvrent pour une documentation détaillée : **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Conformité** et **Relations**.
+Saisissez le nom dans le titre, par exemple `Salesforce CRM`, et appuyez sur Entrée. Votre application est maintenant dans le registre, et ses onglets s'ouvrent pour une documentation détaillée : **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Vulnérabilités**, **Conformité** et **Relations**.
 
 Complétez ensuite l'essentiel dans l'en-tête et dans le panneau Propriétés :
 

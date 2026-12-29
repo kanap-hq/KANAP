@@ -93,7 +93,7 @@ Die Software eines Servers, der auf eine Antwort wartet, wartet mit ihm.
 
 ### Software
 
-Kadratis gibt jeder Software einen der [drei Typen](utilities.md#three-types): Anwendung, Technologie oder Dienstprogramm. Ein Produkt des Katalogs ist eine Technologie. Agenten, Browser, Büro- und Administrationswerkzeuge sind Dienstprogramme. Eine Software, die den Namen einer Ihrer Anwendungen trägt, wird dieser Anwendung zugeordnet.
+Kadratis gibt jeder Software einen der [drei Typen](utilities.md#three-types): Anwendung, Technologie oder Dienstprogramm. Ein Produkt des Katalogs ist eine Technologie. Agenten, Browser, Büro- und Administrationswerkzeuge sind Dienstprogramme. Eine Software, die den Namen einer Ihrer Anwendungen trägt, wird dieser Anwendung zugeordnet. Der Import legt keine Technologie und kein Dienstprogramm mit dem Namen einer Ihrer Anwendungen an, außer Sie wählen es.
 
 Kadratis fragt Sie nur nach der Software, die es nicht einordnen kann:
 
@@ -112,8 +112,10 @@ Wenn das Inventar und ein Datensatz nicht übereinstimmen, ist das eine Frage wi
 | Software, die das Inventar auf einem Server nicht mehr liest oder nicht mehr verfolgt | **Entfernen** nimmt sie in Kadratis vom Server. Sie kommt zurück, wenn ein Import sie wieder liest. **Behalten** lässt sie stehen. |
 | Software oder ein Betriebssystem, das jemand aus dem Datensatz entfernt hat und das Inventar noch liest | **Wieder eintragen** oder **Weglassen**. |
 | Ein Server, den das Inventar nicht mehr liest | **Datensatz außer Betrieb setzen** gibt ihm den Lebenszyklus „Außer Betrieb“ und löscht nichts. **Behalten** lässt den Datensatz, wie er ist. |
-| Eine Ihrer Anwendungen hat keine Bereitstellung für den Server | **Bereitstellung anlegen** oder **Ignorieren**. |
+| Die Anwendung der Software hat keine Bereitstellung in der Umgebung des Servers oder mehrere | Wählen Sie die **Bereitstellung**, dann **Bestätigen**. Oder **Ignorieren**. |
 | Mehrere Antworten sind möglich, oder der Wert gehört zu einer anderen Quelle wie Netbox | **Datensatz öffnen**, um es dort zu klären, oder **Behalten**. |
+
+**In welcher Bereitstellung ist dieser Server?** Das Menü listet die Bereitstellungen der Anwendung in Betrieb auf, dann eine neue Bereitstellung für jede Umgebung, die keine hat. Kadratis wählt die einzige Bereitstellung der Anwendung aus, oder eine neue in der Umgebung des Servers. Ändern Sie sie bei Bedarf. Hat die Anwendung in dieser Umgebung genau eine Bereitstellung, fragt Kadratis nichts. Ist die gewählte Bereitstellung bei der Aktualisierung nicht mehr in Betrieb, kommt die Frage zurück.
 
 Wenn Sie das Inventar übernehmen, ändert sich der Datensatz bei der nächsten Aktualisierung. Bis dahin steht die Zeile unter **Aktualisierte Datensätze**. Sobald Sie eine Version übernommen haben, halten die nächsten Importe sie aktuell.
 
@@ -144,8 +146,10 @@ Das KI-Modell erhält Hersteller, Name, Versionen und Systeme einer Software sow
 
 - **Neue Server**: Jeder hat einen Typ, eine Umgebung und einen Standort, vorgeschlagen nach dem Inventar, Ihrer letzten Wahl und Ihren anderen Servern. Ändern Sie sie in der Zeile, oder für alle neuen Server in der Zeile **Für alle**. **Ändern** verknüpft den Server mit einem vorhandenen Datensatz. **Ignorieren** lässt ihn beiseite, mit seiner Software.
 - **Server, die schon in Kadratis sind**: der Datensatz, als der jeder Server erkannt wurde, und warum.
-- **Aktualisierte Datensätze**: ein neues Betriebssystem oder eine neue genaue Nummer bei einem vorhandenen Server und die Abweichungen, bei denen Sie das Inventar übernommen haben.
-- **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities).
+- **Aktualisierte Datensätze**: ein neues Betriebssystem oder eine neue genaue Nummer bei einem vorhandenen Server, die Abweichungen, bei denen Sie das Inventar übernommen haben, und die Technologien und Dienstprogramme, die zu ergänzen sind.
+- **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities). Eine neue Anwendung zeigt auch die Umgebungen ihrer Bereitstellungen.
+
+Eine von Hand ohne Kennung erfasste Technologie oder ein solches Dienstprogramm wird bei der nächsten Aktualisierung ergänzt, wenn Kadratis sich des Produkts sicher ist: derselbe Name und kein anderer Hersteller. Die Zeile zeigt zum Beispiel „Zu ergänzen: Hersteller Grafana Labs, Kennungen von Grafana“. Der Name bleibt, und Kennungen, die Sie entfernt haben, kommen nicht zurück. Die automatische Aktualisierung von GLPI ergänzt diese Datensätze nicht.
 
 **Ändern** korrigiert, was Kadratis oder Kad gefunden hat. **Rückgängig** nimmt Ihre eigene Antwort zurück.
 

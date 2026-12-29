@@ -167,7 +167,7 @@ Klicken Sie auf eine Zeile, um den Arbeitsbereich zu öffnen. Der Arbeitsbereich
 
 Eine Adresse, die kein Asset bezeichnet, öffnet eine Seite **Asset nicht gefunden** mit einem Link zurück zur Liste.
 
-Die Reiter sind **Übersicht**, **Betrieb**, **Netzwerk**, **Hardware** (nur physische Asset-Typen), **Abhängigkeiten**, **Beziehungen** und **Verlauf** (die Änderungen am Asset, siehe [Verlauf der Datensätze](record-history.md)). Ein neues Asset zeigt nur seinen Titel, seinen Typ und seinen Standort. Alle Reiter öffnen sich, sobald das Asset erstellt ist.
+Die Reiter sind **Übersicht**, **Betrieb**, **Schwachstellen** (wenn Schwachstellen verfolgt werden), **Netzwerk**, **Hardware** (nur physische Asset-Typen), **Abhängigkeiten**, **Beziehungen** und **Verlauf** (die Änderungen am Asset, siehe [Verlauf der Datensätze](record-history.md)). Ein neues Asset zeigt nur seinen Titel, seinen Typ und seinen Standort. Alle Reiter öffnen sich, sobald das Asset erstellt ist.
 
 **Nicht mehr angebotene Werte**: Typ, Lebenszyklus, Domäne, Administrationszone, Typ und Subnetz einer IP-Adresse sowie die Rolle eines Servers in einer Bereitstellung bieten die Werte an, die in den [IT-Landschaft-Einstellungen](it-ops-settings.md) noch angeboten werden. Ein Wert, bei dem **Nicht mehr anbieten** angekreuzt ist, bleibt bei den Assets, die ihn bereits haben, und sie behalten ihn beim Speichern. Andere Assets können ihn nicht übernehmen, weder auf dieser Seite noch per CSV-Import oder über Kad.
 
@@ -229,7 +229,7 @@ Der Reiter Übersicht ist die Startseite des Assets.
 
 ### Betrieb { #operations }
 
-Der Reiter Betrieb zeigt den Cluster des Assets und was darauf läuft: die Anwendungen, die es hostet, die Technologien und Dienstprogramme, die es trägt, und ihre Schwachstellen. Er öffnet sich, sobald das Asset erstellt ist.
+Der Reiter Betrieb zeigt den Cluster des Assets und was darauf läuft: die Anwendungen, die es hostet, und die Technologien und Dienstprogramme, die es trägt. Er öffnet sich, sobald das Asset erstellt ist.
 
 **Cluster**, oben im Reiter:
 
@@ -286,9 +286,9 @@ Damit VMware ESXi oder FortiOS das Betriebssystem eines Hosts ist, ordnen Sie di
 
 Das Betriebssystem erscheint in der Spalte **OS** der Liste, in der Mitgliedertabelle eines Clusters und in der [Verbindungskarte](connection-map.md). Seine Versionen und Support-Enddaten kommen von der Technologie: siehe [Technologien](technologies.md).
 
-#### Schwachstellen
+### Schwachstellen { #asset-vulnerabilities }
 
-Wenn Schwachstellen verfolgt werden, listet der letzte Abschnitt des Reiters die noch zu prüfenden Schwachstellen der auf diesem Asset erfassten Software, in den Warnungen. Die Zahl neben dem Titel ist die Zahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick darauf öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset. Eine Zeile pro Software und Version:
+Dieser Reiter erscheint, wenn Schwachstellen verfolgt werden. Er listet die noch zu prüfenden Schwachstellen der auf diesem Asset erfassten Software, in den Warnungen. Sein Badge und die Zahl neben dem Titel nennen die Anzahl der verschiedenen zu prüfenden Schwachstellen: Ein Klick auf die Zahl öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset. Eine Zeile pro Software und Version:
 
 | Spalte | Was sie zeigt |
 |---|---|
@@ -296,7 +296,9 @@ Wenn Schwachstellen verfolgt werden, listet der letzte Abschnitt des Reiters die
 | **Krit.**, **Hoch**, **Mittel**, **Niedrig**, **N. bew.** | Eine Spalte pro Schweregrad (Kritisch, Hoch, Mittel, Niedrig, Nicht bewertet, der volle Name im Tooltip der Überschrift): die noch zu prüfenden Schwachstellen. Eine mit **Keine** bewertete Schwachstelle zählt bei **Niedrig** |
 | **Gesamt** | Die verschiedenen noch zu prüfenden Schwachstellen dieser Zeile |
 
-**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie die eines Betriebssystems, dessen genaue Version nicht erfasst ist, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf diesem Asset erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Ein außer Betrieb genommenes Asset hat keinen Abschnitt.
+**Ansehen** öffnet die Seite [Schwachstellen](vulnerabilities.md), gefiltert auf das Asset und die Technologie. Wenn nichts mehr zu prüfen ist, sagt der Abschnitt es in einer Zeile. Schwachstellen, die von den Warnungen ausgeschlossen sind, wie die eines Betriebssystems, dessen genaue Version nicht erfasst ist, werden nicht gezählt: Eine Zeile unter der Tabelle nennt ihre Anzahl, zum Beispiel „12 Schwachstellen von den Warnungen ausgeschlossen“, und öffnet die Seite Schwachstellen mit ihnen. Solange Kadratis ein Produkt zum ersten Mal aus der NVD liest oder den Abgleich einer Technologie ausführt, die gerade auf diesem Asset erfasst wurde, zeigt der Abschnitt „Suche nach Schwachstellen läuft…“ und füllt sich von selbst. Wenn die Suche nicht abgeschlossen werden kann, sagt der Abschnitt das. Bei einem Asset außer Betrieb sagt der Reiter, dass seine Schwachstellen nicht gezählt werden.
+
+Ein Fragezeichen neben einer Version bedeutet, dass die genaue Nummer fehlt und einige Schwachstellen vielleicht schon behoben sind. Klicken Sie auf die Version, um dorthin zu gelangen, wo Sie sie eintragen. Siehe [Genaue Nummer unbekannt](vulnerabilities.md#exact-number-unknown).
 
 Bei einem Linux-Server, dessen Inventar seine Pakete aufführt, folgt **Zu aktualisierende Linux-Pakete**: eine Zeile pro Paket, mit der installierten Version, der zu installierenden Version und den Schwachstellen, die dieses Update behebt. Die ausgenutzten kommen zuerst. Klicken Sie auf ein Paket, um es unter [Was zuerst aktualisieren](vulnerabilities.md#to-update) zu öffnen. Unter der Tabelle nennt eine Zeile, wie viele Pakete untersucht wurden, wie viele nicht erkannt wurden und wie viele bekannte Schwachstellen keine veröffentlichte Korrektur haben oder von der Distribution noch nicht bewertet sind. Red Hat, AlmaLinux, SUSE, Alpine und Debian 11 veröffentlichen nur die Schwachstellen, die sie behoben haben: Dort sagt die Zeile das anstelle dieser Zahl. Wenn die Pakete nicht untersucht werden, nennt die Zeile den Grund, zum Beispiel eine Distribution, die Kadratis nicht liest. Siehe [Linux-Pakete](vulnerabilities.md#linux-packages).
 

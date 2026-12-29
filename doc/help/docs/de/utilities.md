@@ -65,7 +65,10 @@ Die Suche umfasst Name, Hersteller und Referenz.
 
 ## Ein Dienstprogramm anlegen { #create }
 
-Die meisten Dienstprogramme kommen aus dem [Inventarimport](inventory-import.md), mit ihren Versionen und ihren Servern. Um eines von Hand hinzuzufügen, klicken Sie auf **Neues Dienstprogramm** und geben seinen Namen ein, dann seinen Hersteller, wenn Sie ihn kennen.
+Die meisten Dienstprogramme kommen aus dem [Inventarimport](inventory-import.md), mit ihren Versionen und ihren Servern. Um eines von Hand hinzuzufügen, klicken Sie auf **Neues Dienstprogramm** und geben seinen Namen ein.
+
+- **Es ist ein veröffentlichtes Produkt**: **Bekannte Produkte** listet bis zu fünf davon unter dem Namen auf. Klicken Sie auf eines, um das Dienstprogramm mit seinem Hersteller, seinen Kennungen und, bei einem Produkt des Katalogs, seinen Versionen anzulegen. Ein Produkt, das Sie schon haben, zeigt seine Referenz, und ein Klick öffnet es.
+- **Es steht nicht in der Liste**: Geben Sie den Namen ein, dann den Hersteller, wenn Sie ihn kennen.
 
 Ein Name ist unter Ihren Technologien und Dienstprogrammen zusammen eindeutig. Ist der Name vergeben, sagt Kadratis das: Öffnen Sie den vorhandenen Datensatz und ändern Sie bei Bedarf seinen Typ.
 
@@ -78,10 +81,10 @@ Die Seite zeigt dann, von oben nach unten:
 - **Versionen**: jede Version im Einsatz, mit ihren Supportenden und ihrem Schalter für Warnungen. **Versionen vorschlagen** bietet veröffentlichte Versionen zum Anhaken an.
 - **Server**: die Server, die das Dienstprogramm haben, jeweils mit der Version.
 - **Schwachstellen**: die für diese Versionen gefundenen Schwachstellen. Vorhanden, wenn Schwachstellen verfolgt werden.
-- **Schwachstellenkennungen**: die CPE-Produktkennungen und die CVE.org-Namen, mit denen Kadratis nach den Schwachstellen sucht.
+- **Schwachstellenkennungen**: die CPE-Produktkennungen und die CVE.org-Namen, mit denen Kadratis nach den Schwachstellen sucht. Die Gruppe ist eingeklappt, und ihr Titel sagt, was sie enthält.
 - **Notizen**: freier Text.
 
-Diese Abschnitte funktionieren wie bei einer Technologie: siehe [Technologien](technologies.md). Ähnelt der Name einem Produkt des Kadratis-Katalogs, schlägt eine Zeile oben auf der Seite vor, es zu verknüpfen. Das Dienstprogramm übernimmt dann die Kennungen und die Versionen des Katalogs.
+Diese Abschnitte funktionieren wie bei einer Technologie: siehe [Technologien](technologies.md). Ist kein Produkt mit dem Dienstprogramm verknüpft, hilft Ihnen eine Zeile oben auf der Seite, es auszuwählen. Siehe [Eine Technologie mit ihrem Produkt verknüpfen](technologies.md#known-product).
 
 Ein Dienstprogramm hat keine Verantwortlichen, Supportkontakte, Verträge, Budgetzeilen, Projekte, Links oder Dokumente. Braucht eines Ihrer Dienstprogramme sie, ändern Sie es in eine Technologie oder eine Anwendung.
 
@@ -113,7 +116,7 @@ Für ein Dienstprogramm geht keine E-Mail hinaus, auch wenn es in den Warnungen 
 
 Wählen Sie den neuen Typ. Bevor Sie bestätigen, sagt das Fenster, was bleibt, was an den neuen Eintrag geht, was nicht mehr sichtbar ist und was verloren geht. Wenn Sie mehrere Einträge ändern, behalten diejenigen, die sich nicht ändern lassen, ihren Typ, mit dem Grund, und die anderen werden geändert.
 
-In jedem Fall bleiben die Versionen, die Server, die Schwachstellen mit Ihren Entscheidungen und der Verlauf. Der Eintrag erhält eine neue Referenz, und Links zur alten öffnen den neuen Eintrag. Die Änderung steht im Verlauf. Der [Inventarimport](inventory-import.md) folgt dem Eintrag: Der nächste aktualisiert ihn unter seinem neuen Typ.
+Die Versionen, die Server, die Schwachstellen mit Ihren Entscheidungen und der Verlauf bleiben. Der Eintrag erhält eine neue Referenz, und Links zur alten öffnen den neuen Eintrag. Eine [Zusammenführung](#merge) behält weniger: siehe unten. Die Änderung steht im Verlauf. Der [Inventarimport](inventory-import.md) folgt dem Eintrag: Der nächste aktualisiert ihn unter seinem neuen Typ.
 
 ### Zwischen Technologie und Dienstprogramm
 
@@ -124,7 +127,7 @@ Die Nummer bleibt: `TEC-29` wird zu `UTI-29`. Nichts wird gelöscht.
 
 Eine Anwendung, die die Software deklariert, behält ihre Verknüpfung damit.
 
-### Zu einer Anwendung
+### Zu einer Anwendung { #to-application }
 
 Kadratis legt eine Anwendung an, und der Eintrag wird zu ihrer [verfolgten Software](applications.md#tracked-software).
 
@@ -140,6 +143,17 @@ Wenn **eine Anwendung diesen Namen bereits trägt** und keine Software verfolgt,
 - Die Verantwortlichen, die Verträge, die Vorfälle und die anderen Verknüpfungen des Eintrags kommen zu denen der Anwendung hinzu.
 - Server, auf denen sie noch nicht bereitgestellt ist, kommen zur Bereitstellung ihrer Umgebung. Fehlende Bereitstellungen legt Kadratis an.
 - **Diese Änderung lässt sich nicht rückgängig machen.**
+
+#### Dasselbe Produkt zusammenführen { #merge }
+
+Wenn eine Anwendung dasselbe Produkt bereits verfolgt, wird der Eintrag mit ihrer verfolgten Software zusammengeführt. Klicken Sie in der [verfolgten Software](applications.md#tracked-software) der Anwendung auf **Zusammenführen** oder verwenden Sie **Typ ändern** beim Eintrag. Kadratis erkennt dasselbe Produkt an seinem Katalogeintrag, an einer gemeinsamen Kennung oder an seinem Namen.
+
+- **Versionen, Server und Schwachstellen** werden zusammengelegt. Ein Server, der dieselbe Version zweimal hatte, behält eine Zeile, mit seiner genauen Nummer.
+- **Entscheidungen**: Hat die Anwendung zu einer Schwachstelle schon eine, bleibt diese. Sonst wird die Entscheidung des Eintrags behalten.
+- **Die Anwendung** behält ihre eigenen Felder. Die Verantwortlichen, Supportkontakte, Verträge, Budgetzeilen, Projekte, Links, Dokumente und Vorfälle des Eintrags gehen an sie.
+- **Server, auf denen sie noch nicht ist**, kommen in die Bereitstellung ihrer Umgebung. Kadratis legt die fehlenden Bereitstellungen an.
+- **Was verloren geht**: der Verlauf des Eintrags und seine Entscheidungen dort, wo die Anwendung eigene hatte. Hatte die Anwendung schon einen anderen Eintrag übernommen, funktionieren alte Links zu diesem hier nicht mehr: Die Zeile **Referenz** des Fensters sagt es.
+- **Eine Zusammenführung lässt sich nicht rückgängig machen.**
 
 ### Von einer Anwendung
 
@@ -163,8 +177,9 @@ Das Fenster nennt den Grund. Ein Eintrag behält seinen Typ in diesen Fällen:
 
 - **Betriebssystem**: Es bleibt eine Technologie.
 - **Name oder Katalogprodukt bereits vergeben** an einen Eintrag des neuen Typs.
-- **Anwendung dieses Namens, die bereits eine Software verfolgt**, zu einer Anwendung: Klicken Sie in dieser Anwendung zuerst auf **Nicht mehr verfolgen** oder löschen Sie den Eintrag.
+- **Anwendung dieses Namens, die eine andere Software verfolgt**, zu einer Anwendung: Klicken Sie in dieser Anwendung zuerst auf **Nicht mehr verfolgen** oder löschen Sie den Eintrag.
 - **Technologie oder Dienstprogramm, das Anwendungen deklarieren**, zu einer Anwendung: Entfernen Sie zuerst diese Verknüpfungen.
+- **Notizen, die zusammen zu lang sind**, bei einer Zusammenführung: Das Fenster nennt sie. Kürzen Sie eine und versuchen Sie es erneut.
 - **Von Schnittstellen verwendete Anwendung**: Sie ist Quelle, Ziel oder Middleware einer Schnittstelle, oder Schnittstellenflüsse laufen über ihre Bereitstellungen.
 - **Suite**, die Anwendungen enthält.
 - **Vertrag oder Budgetzeile, die Sie nicht sehen**, mit dem Eintrag verknüpft, wenn die Änderung von einer Anwendung ausgeht oder zu ihr führt. Bitten Sie jemanden, der sie sieht, die Änderung vorzunehmen.
@@ -187,7 +202,7 @@ Um ein einzelnes beiseitegelassenes Werkzeug zu behalten, verwenden Sie **Aufheb
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest die Dienstprogramme und legt sie mit Ihrer Genehmigung an, ändert und löscht sie und ändert den Typ eines Eintrags. Fragen Sie zum Beispiel: „Welche Server haben 7-Zip, und in welcher Version?“ oder „Ändere TEC-29 in ein Dienstprogramm.“ Tragen eine Anwendung und eine Technologie denselben Namen, fragt Kad, welche gemeint ist. Wie auf dem Bildschirm lässt sich die Änderung einer Anwendung in eine Technologie oder ein Dienstprogramm nicht rückgängig machen.
+[Kad](ai-assistant.md) liest die Dienstprogramme und legt sie mit Ihrer Genehmigung an, ändert und löscht sie, verknüpft sie mit ihrem Produkt, ändert den Typ eines Eintrags und führt ihn mit der Anwendung zusammen, die dasselbe Produkt verfolgt. Fragen Sie zum Beispiel: „Welche Server haben 7-Zip, und in welcher Version?“ oder „Ändere TEC-29 in ein Dienstprogramm.“ Tragen eine Anwendung und eine Technologie denselben Namen, fragt Kad, welche gemeint ist. Wie auf dem Bildschirm lassen sich eine Zusammenführung und die Änderung einer Anwendung in eine Technologie oder ein Dienstprogramm nicht rückgängig machen.
 
 ## Tipps
 

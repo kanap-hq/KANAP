@@ -32,11 +32,11 @@ Una tecnología abarca un producto en su conjunto. "SQL Server" representa todos
 
 Navegue a **Panorama IT > Tecnologías** y haga clic en **Nueva tecnología**.
 
-La ventana se abre en el **Catálogo**: una lista de productos habituales con una descripción breve, su editor, su familia y su tipo de alojamiento. Busque por nombre o por editor y haga clic en una entrada. Kadratis crea al instante la tecnología con su editor, su familia, su tipo de alojamiento, sus identificadores de producto CPE, sus nombres CVE.org, sus versiones con sus fechas de fin de soporte y la descripción breve en su idioma, y la abre. Una entrada sigue ofreciéndose cuando una tecnología del mismo nombre se ha escrito a mano. Añadirla completa esa tecnología, y la entrada lo indica (Completa TEC-10). Para una tecnología introducida con otro nombre, consulte [Versiones del catálogo](#versiones-del-catalogo). Una búsqueda que coincide con una entrada del catálogo ya adoptada la muestra bajo **Ya en sus tecnologías**, con la referencia de su tecnología, y un clic abre esa tecnología; mientras la búsqueda está vacía, esa sección permanece oculta.
+La ventana se abre en el **Catálogo**: una lista de productos habituales con una descripción breve, su editor, su familia y su tipo de alojamiento. Busque por nombre o por editor y haga clic en una entrada. Kadratis crea al instante la tecnología con su editor, su familia, su tipo de alojamiento, sus identificadores de producto CPE, sus nombres CVE.org, sus versiones con sus fechas de fin de soporte y la descripción breve en su idioma, y la abre. Una entrada sigue ofreciéndose cuando una tecnología del mismo nombre se ha escrito a mano. Añadirla completa esa tecnología, y la entrada lo indica (Completa TEC-10). Para una tecnología introducida con otro nombre, consulte [Vincular una tecnología a su producto](#known-product). Una búsqueda que coincide con una entrada del catálogo ya adoptada la muestra bajo **Ya en sus tecnologías**, con la referencia de su tecnología, y un clic abre esa tecnología; mientras la búsqueda está vacía, esa sección permanece oculta.
 
 Una tecnología adoptada desde el catálogo se mantiene al día: cuando el editor publica una nueva versión o cambia una fecha, Kadratis añade la versión y mueve la fecha (consulte [Versiones del catálogo](#versiones-del-catalogo)).
 
-Cuando Kadratis recibe la lista CVE.org, la búsqueda también muestra **Otros productos publicados en CVE.org**: los productos que no están en el catálogo, cada uno con su editor y su número de vulnerabilidades. Haga clic en uno para crear la tecnología con su nombre, su editor y su nombre CVE.org. Sus vulnerabilidades se siguen al instante, y no tiene versión ni fecha de soporte hasta que usted las añada. Un producto que una de sus tecnologías ya sigue muestra la referencia de esa tecnología, y un clic la abre. Consulte [Identificadores de vulnerabilidad](#identificadores-de-vulnerabilidad).
+Cuando Kadratis recibe la lista CVE.org, la búsqueda también muestra **Otros productos publicados en CVE.org**: los productos que no están en el catálogo, cada uno con su editor y su número de vulnerabilidades. Haga clic en uno para crear la tecnología con su nombre, su editor y su nombre CVE.org. Sus vulnerabilidades se siguen al instante, y no tiene versión ni fecha de soporte hasta que usted las añada. Un producto que una de sus tecnologías ya sigue muestra la referencia de esa tecnología, y un clic la abre. Consulte [Identificadores de vulnerabilidad](#vulnerability-identifiers).
 
 Para cualquier otro producto, haga clic en **Introducir una tecnología que no está en el catálogo**. Complete:
 
@@ -111,7 +111,7 @@ Cuando se siguen las vulnerabilidades, la columna **Editor** también abre la p�
 
 ## El espacio de trabajo de la tecnología
 
-El espacio de trabajo tiene una cabecera, un panel de propiedades a la derecha y siete pestañas: **Vista general**, **Servidores**, **Aplicaciones**, **Operaciones**, **Cumplimiento**, **Relaciones** e **Historial** (los cambios hechos en la tecnología, consulte [Historial de los registros](record-history.md)). Las pestañas **Servidores**, **Aplicaciones** y **Relaciones** muestran su número en una insignia.
+El espacio de trabajo tiene una cabecera, un panel de propiedades a la derecha y ocho pestañas: **Vista general**, **Servidores**, **Aplicaciones**, **Operaciones**, **Vulnerabilidades** (cuando se siguen las vulnerabilidades), **Cumplimiento**, **Relaciones** e **Historial** (los cambios hechos en la tecnología, consulte [Historial de los registros](record-history.md)). Las pestañas **Servidores**, **Aplicaciones** y **Relaciones** muestran su número en una insignia. La de **Vulnerabilidades** indica el número de vulnerabilidades por revisar, en las alertas.
 
 ### Cabecera
 
@@ -166,7 +166,7 @@ Para una tecnología cuyas versiones no proceden del catálogo, **Proponer versi
 
 #### Alertas de vulnerabilidad
 
-Cuando se siguen las vulnerabilidades, la tabla de versiones elige las versiones que cuentan en las alertas de vulnerabilidad. Una versión en las alertas aparece por defecto en la página [Vulnerabilidades](vulnerabilities.md), en los correos y en los contadores. Una versión fuera de las alertas se sigue cotejando con las vulnerabilidades: la sección [Vulnerabilidades](#vulnerabilidades) de la tecnología la sigue mostrando, y la página muestra sus filas con su filtro **Alertas**.
+Cuando se siguen las vulnerabilidades, la tabla de versiones elige las versiones que cuentan en las alertas de vulnerabilidad. Una versión en las alertas aparece por defecto en la página [Vulnerabilidades](vulnerabilities.md), en los correos y en los contadores. Una versión fuera de las alertas se sigue cotejando con las vulnerabilidades: la sección [Vulnerabilidades](#vulnerabilities) de la tecnología la sigue mostrando, y la página muestra sus filas con su filtro **Alertas**.
 
 - **Incluir en las alertas de vulnerabilidad**: el interruptor de la línea de título **Versiones**, junto a **Añadir versión**. Es el ajuste de la tecnología. Pase el ratón por encima para un recordatorio: se aplica a las versiones sin ajuste propio, a las versiones añadidas más tarde, y a los servidores y aplicaciones que no indican ninguna versión. Cambiarlo sustituye las elecciones propias de las versiones; cuando algunas tienen uno, Kadratis pregunta primero e indica cuántas. Aparece incluso cuando la tecnología no tiene ninguna versión.
 - Columna **Alertas**: un interruptor por versión, para una excepción en una versión. Pase el ratón por el icono de información de su cabecera para saber qué hace. Un pequeño punto junto al interruptor marca una versión con ajuste propio. Vuelva a poner el interruptor en el valor de la tecnología y la versión sigue de nuevo a la tecnología.
@@ -194,31 +194,21 @@ Una distribución Linux del catálogo muestra una línea bajo la tabla: «Este d
 
 La comprobación añade las nuevas versiones, identificadores de producto CPE y nombres CVE.org del producto, y actualiza las fechas de fin de soporte, los identificadores y los nombres que el catálogo cambió. Nunca sobrescribe un valor que usted cambió, y nunca vuelve a crear una versión, un identificador o un nombre que usted eliminó. Una versión que registró antes de que el catálogo la conociera se vincula a él cuando las etiquetas coinciden, y se rellenan sus fechas vacías.
 
-Dos líneas de la pestaña **Vista general** conectan con el catálogo lo que usted introdujo a mano. Aparecen con el nivel Miembro en la infraestructura:
+Lo que usted introdujo a mano puede unirse al catálogo, con el nivel Miembro en la infraestructura:
 
-- **Una tecnología que se parece a una entrada del catálogo**: en la parte superior de las pestañas **Vista general** y **Cumplimiento**, por ejemplo «Esta tecnología se parece a VMware vSphere (Broadcom) en el catálogo.» **Vincular** añade los identificadores y las versiones que le faltan, con sus fechas, así como el editor y la descripción cuando están vacíos. La tecnología conserva su nombre, su familia, su tipo de alojamiento y sus vínculos. Cuando varias entradas podrían encajar, no aparece nada.
+- **Una tecnología sin producto**: Kadratis le ayuda a vincularla. Consulte [Vincular una tecnología a su producto](#known-product).
 - **Vínculos en una versión introducida a mano que el catálogo tiene con una etiqueta parecida**: debajo de las versiones, por ejemplo «En 22.04: 3 servidores. El catálogo tiene 22.04 LTS.» **Mover a 22.04 LTS** los mueve con sus notas. Las decisiones y las notas sobre sus vulnerabilidades les siguen. Un servidor o una aplicación que ya está vinculado a la versión del catálogo conserva ese vínculo, y se quita el de la versión introducida a mano. El vínculo conservado reúne entonces las dos notas, una detrás de otra (un mismo texto una sola vez), y recibe la marca de sistema operativo. Un vínculo conserva su versión exacta cuando es un número de la versión del catálogo. El vínculo conservado toma la del otro cuando no tiene ninguna. Cuando las dos difieren, conserva la suya y anota la otra en sus notas. Cuando las dos notas son demasiado largas juntas, no se mueve nada: acorte primero una. La versión introducida a mano se queda en la tabla, y las aplicaciones que usted no puede leer se quedan en ella. El historial muestra el movimiento.
 
-#### Identificadores de vulnerabilidad
+#### Vincular una tecnología a su producto { #known-product }
 
-El grupo **Identificadores de vulnerabilidad**, bajo las versiones, reúne los identificadores de producto CPE y los nombres CVE.org. Kadratis encuentra las vulnerabilidades de una tecnología a través de ellos.
+Kadratis solo busca las vulnerabilidades de una tecnología cuando sabe de qué producto publicado se trata. Para una tecnología introducida a mano, una línea en la parte superior de las pestañas **Vista general** y **Vulnerabilidades** le ayuda a vincularla. Necesita el nivel Miembro en la infraestructura.
 
-- **Plegado**: cuando la tecnología tiene al menos un identificador, el grupo está plegado, con un resumen en su línea de título, por ejemplo `2 identificadores CPE · 3 nombres de CVE.org`. Haga clic en el título para abrirlo.
-- **Abierto**: cuando la tecnología no tiene ninguno, el grupo está abierto, con una advertencia: no se busca ninguna vulnerabilidad para esta tecnología.
+- **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware vSphere, de Broadcom?» **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
+- **Kadratis no lo reconoce**: cuando se siguen las vulnerabilidades, la línea indica «Ningún producto vinculado: no se busca ninguna vulnerabilidad». **Elegir el producto** abre la misma búsqueda.
 
-El cotejo se hace a nivel de la tecnología. Cada versión de la tecnología se compara con las vulnerabilidades de sus identificadores, y una versión que usted añade se coteja de inmediato. Sin identificador, Kadratis no busca ninguna vulnerabilidad para ninguna versión.
+La tecnología conserva su nombre, su familia, su tipo de alojamiento y sus vínculos. Toma los identificadores del producto, y su editor cuando el suyo está vacío. Desde el catálogo, toma también las versiones con sus fechas, y la descripción cuando está vacía. La búsqueda de vulnerabilidades empieza al instante.
 
-**Identificadores de producto CPE**: los nombres que las bases de datos de seguridad dan a este producto, con la forma `part:vendor:product` (por ejemplo `a:microsoft:sql_server`). Kadratis los coteja con las vulnerabilidades publicadas. Un producto puede tener varios (vSphere abarca vCenter y ESXi). Dónde encontrar este valor: busque el producto en el [Diccionario CPE del NIST](https://nvd.nist.gov/products/cpe/search) y conserve su parte, su proveedor y su producto. Cópielos como los escribe la NVD, con la barra invertida delante de un signo: `a:veeam:veeam_backup_\&_replication`. La mayoría de las entradas del catálogo llegan con sus identificadores, incluidos los sistemas operativos.
-
-**Nombres CVE.org**: los nombres de editor y de producto tal como el editor los escribe en sus propias fichas de vulnerabilidad, por ejemplo el editor `SAP_SE` y el producto `SAP HANA Database`. Kadratis los coteja con la lista CVE.org, que también contiene vulnerabilidades que la NVD no ha analizado (consulte [Vulnerabilidades](vulnerabilities.md#como-las-encuentra-kanap)). Los nombres están bajo los identificadores de producto CPE y aparecen cuando Kadratis lee la lista CVE.org. Cada nombre aparece por separado.
-
-- **Añadir un nombre**: escriba parte del nombre del producto en la búsqueda. La lista propone los nombres exactos que los editores escriben en sus fichas, cada uno con su número de vulnerabilidades y la fecha de la última. Elija uno, con una versión opcional. No se puede escribir un nombre que no esté en la lista.
-- **Sugerencias**: los nombres vistos en las vulnerabilidades de sus identificadores CPE. Cada uno muestra su número de vulnerabilidades y la parte de esas vulnerabilidades que lo llevan.
-- **Nombres exactos**: la comparación ignora mayúsculas, minúsculas y puntuación, y por lo demás exige el nombre exacto. Un nombre parecido no coincide: declare cada variante de un producto por separado. Por ejemplo, `Microsoft SQL Server 2008` no coteja nada: las fichas escriben `Microsoft SQL Server 2008 Service Pack 4 (QFE)`. Elija ese nombre, con la versión `2008`.
-- **Versión**: una versión limita el nombre a las versiones de la tecnología cuya etiqueta empieza por ella, por ejemplo `2019` para `Windows Server 2019`. Cuando una etiqueta empieza por varias de ellas, solo cuenta la más larga: `2012 R2` recibe el nombre de `2012 R2` y deja el de `2012`.
-- **Desde el catálogo**: muchas entradas del catálogo llegan con sus nombres (Microsoft, Apache, bases de datos y otras). La comprobación del catálogo los mantiene al día como los identificadores CPE, y un nombre que usted quitó no vuelve.
-
-Dónde encontrar este valor: en [cve.org](https://www.cve.org), abra la ficha de una vulnerabilidad del producto. El nombre debe ser el de su sección **Product status**. Cambiar los nombres requiere el nivel Miembro en la infraestructura, como para los identificadores CPE.
+En la búsqueda, un producto que una de sus fichas ya sigue abre esa ficha. Después de vincularla a un nombre de CVE.org, el aviso ofrece **Deshacer**.
 
 ### Servidores
 
@@ -275,20 +265,9 @@ A quién llamar y cómo obtener ayuda:
 
 La tecnología aparece entonces en la sección **Usado en** de la página de cada contacto.
 
-### Cumplimiento
+### Vulnerabilidades { #vulnerabilities }
 
-La misma clasificación que para las aplicaciones, para las tecnologías que cuentan en sus planes de continuidad:
-
-- **Criticidad**: **Criticidad cibernética**.
-- **Continuidad y recuperación**: **Ola de recuperación**, **Objetivo de tiempo de recuperación (RTO)** y **Objetivo de punto de recuperación (RPO)**.
-
-Los niveles y las olas vienen de **Clasificaciones y continuidad** en la [Configuración del panorama IT](it-ops-settings.md#clasificaciones-y-continuidad). Pase el ratón por el signo de interrogación junto a un campo para ver su significado.
-
-Debajo, cuando se siguen las vulnerabilidades, la sección **Vulnerabilidades** resume las vulnerabilidades conocidas de cada versión. Consulte [Vulnerabilidades](#vulnerabilidades).
-
-#### Vulnerabilidades
-
-Un resumen de las vulnerabilidades, una fila por versión en uso de la tecnología, en el orden de la tabla de versiones. El número junto al título es el número de vulnerabilidades distintas que cuentan estas filas.
+Esta pestaña aparece cuando se siguen las vulnerabilidades. Resume las vulnerabilidades, una fila por versión en uso de la tecnología, en el orden de la tabla de versiones. El número junto al título es el número de vulnerabilidades distintas que cuentan estas filas.
 
 | Columna | Qué muestra |
 |---|---|
@@ -299,23 +278,54 @@ Un resumen de las vulnerabilidades, una fila por versión en uso de la tecnolog�
 
 **Ver** abre la página [Vulnerabilidades](vulnerabilities.md) filtrada en la versión: en las vulnerabilidades que cuenta su fila cuando las tiene, en todos los estados si no. **Ver todo en la página Vulnerabilidades**, debajo de la tabla, abre la página en toda la tecnología, en todos los estados.
 
+Un signo de interrogación junto a una versión indica que su número exacto falta en alguna parte, por ejemplo «3 quizá ya corregidas: indique el número exacto». Haga clic en la versión para ir adonde se introduce. Consulte [Número exacto desconocido](vulnerabilities.md#exact-number-unknown).
+
 En un sistema operativo, una versión puede estar en las alertas solo para los servidores cuya versión exacta se conoce. Su fila cuenta entonces las vulnerabilidades en las alertas. Las que solo afectan a los demás servidores se cuentan encima de la tabla, por ejemplo «24 vulnerabilidades excluidas de las alertas»: el enlace las abre.
 
 Las versiones que ningún servidor ni ninguna aplicación usa aparecen al final, bajo **Versiones sin uso**, con sus vulnerabilidades publicadas por gravedad. Están ahí a título informativo: no generan ninguna alerta, no tienen estado por revisar y no cuentan en ninguna parte, tampoco junto al título. Haga clic en el título para plegarlas: su navegador recuerda la elección, para todas las tecnologías.
 
-Cuando la tecnología o algunas de sus versiones están fuera de las alertas, una línea al principio de la sección lo indica: **Excluida de las alertas**, **Excluida de las alertas, excepto 2 versiones** o **3 versiones excluidas de las alertas**. En un sistema operativo cuyo ajuste nadie ha cambiado, la línea indica **En las alertas para los servidores cuya versión exacta se conoce**. Con el nivel Miembro en la infraestructura, **Cambiar** junto a ella abre la tabla de versiones de la pestaña Resumen, donde están los interruptores. Consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
+Cuando la tecnología o algunas de sus versiones están fuera de las alertas, una línea al principio de la sección lo indica: **Excluida de las alertas**, **Excluida de las alertas, excepto 2 versiones** o **3 versiones excluidas de las alertas**. En un sistema operativo cuyo ajuste nadie ha cambiado, la línea indica **En las alertas para los servidores cuya versión exacta se conoce**. Con el nivel Miembro en la infraestructura, **Cambiar** junto a ella abre la tabla de versiones de la pestaña Vista general, donde están los interruptores. Consulte [Alertas de vulnerabilidad](#alertas-de-vulnerabilidad).
 
 Kadratis vuelve a cotejar la tecnología en cuanto cambian sus identificadores, nombres CVE.org, versiones, servidores o aplicaciones. **Actualizar** (`infrastructure:member`) lanza la comparación a mano.
 
 «Ninguna vulnerabilidad conocida afecta a este software.» solo aparece después de una búsqueda que se completó. En los demás casos, la sección dice lo que falta:
 
-- «No se puede buscar ninguna vulnerabilidad: este software no tiene identificador.» Con el nivel Miembro en la infraestructura, **Añadir uno** abre los [identificadores](#identificadores-de-vulnerabilidad).
+- «No se puede buscar ninguna vulnerabilidad: este software no tiene identificador.» Con el nivel Miembro en la infraestructura, **Añadir uno** abre los [identificadores](#vulnerability-identifiers).
 - «Búsqueda de vulnerabilidades en curso…»: Kadratis está leyendo un nuevo identificador de producto CPE en la NVD.
 - «La búsqueda de vulnerabilidades no se ha podido completar.»
 - «La lista de CVE.org aún no se ha leído.»
 - «Las vulnerabilidades se buscan por versión, y este software aún no tiene ninguna.» Cuando hay vulnerabilidades publicadas que la mencionan, la frase da su número: «7 vulnerabilidades publicadas mencionan este software. Indique una versión para saber cuáles le afectan.» Con el nivel Miembro en infraestructura, **Añadir una versión** abre la tabla de versiones. **Proponer versiones**, al lado, ofrece versiones para marcar.
 - «Ningún servidor ni aplicación usa todavía este software.»
 - «Software retirado: no se buscan vulnerabilidades.»
+
+#### Identificadores de vulnerabilidad { #vulnerability-identifiers }
+
+El grupo **Identificadores de vulnerabilidad**, al final de la pestaña **Vulnerabilidades**, reúne los identificadores de producto CPE y los nombres CVE.org. Kadratis encuentra las vulnerabilidades de una tecnología a través de ellos. Cuando no se siguen las vulnerabilidades, el grupo está en la pestaña **Vista general**, bajo las versiones.
+
+El grupo está plegado. Su título dice lo que contiene, por ejemplo `2 identificadores CPE · 3 nombres de CVE.org`, o `ninguno`. Haga clic en el título para abrirlo. Dentro, un icono junto a cada tipo abre el diccionario CPE del NIST o cve.org.
+
+El cotejo se hace a nivel de la tecnología. Cada versión de la tecnología se compara con las vulnerabilidades de sus identificadores, y una versión que usted añade se coteja de inmediato. Sin identificador, Kadratis no busca ninguna vulnerabilidad para ninguna versión.
+
+**Identificadores de producto CPE**: los nombres que las bases de datos de seguridad dan a este producto, con la forma `part:vendor:product` (por ejemplo `a:microsoft:sql_server`). Kadratis los coteja con las vulnerabilidades publicadas. Un producto puede tener varios (vSphere abarca vCenter y ESXi). Dónde encontrar este valor: busque el producto en el [Diccionario CPE del NIST](https://nvd.nist.gov/products/cpe/search) y conserve su parte, su proveedor y su producto. Cópielos como los escribe la NVD, con la barra invertida delante de un signo: `a:veeam:veeam_backup_\&_replication`. La mayoría de las entradas del catálogo llegan con sus identificadores, incluidos los sistemas operativos.
+
+**Nombres CVE.org**: los nombres de editor y de producto tal como el editor los escribe en sus propias fichas de vulnerabilidad, por ejemplo el editor `SAP_SE` y el producto `SAP HANA Database`. Kadratis los coteja con la lista CVE.org, que también contiene vulnerabilidades que la NVD no ha analizado (consulte [Vulnerabilidades](vulnerabilities.md#como-las-encuentra-kanap)). Los nombres están bajo los identificadores de producto CPE y aparecen cuando Kadratis lee la lista CVE.org. Cada nombre aparece por separado.
+
+- **Añadir un nombre**: escriba parte del nombre del producto en la búsqueda. La lista propone los nombres exactos que los editores escriben en sus fichas, cada uno con su número de vulnerabilidades y la fecha de la última. Elija uno, con una versión opcional. No se puede escribir un nombre que no esté en la lista.
+- **Sugerencias**: los nombres vistos en las vulnerabilidades de sus identificadores CPE. Cada uno muestra su número de vulnerabilidades y la parte de esas vulnerabilidades que lo llevan.
+- **Nombres exactos**: la comparación ignora mayúsculas, minúsculas y puntuación, y por lo demás exige el nombre exacto. Un nombre parecido no coincide: declare cada variante de un producto por separado. Por ejemplo, `Microsoft SQL Server 2008` no coteja nada: las fichas escriben `Microsoft SQL Server 2008 Service Pack 4 (QFE)`. Elija ese nombre, con la versión `2008`.
+- **Versión**: una versión limita el nombre a las versiones de la tecnología cuya etiqueta empieza por ella, por ejemplo `2019` para `Windows Server 2019`. Cuando una etiqueta empieza por varias de ellas, solo cuenta la más larga: `2012 R2` recibe el nombre de `2012 R2` y deja el de `2012`.
+- **Desde el catálogo**: muchas entradas del catálogo llegan con sus nombres (Microsoft, Apache, bases de datos y otras). La comprobación del catálogo los mantiene al día como los identificadores CPE, y un nombre que usted quitó no vuelve.
+
+Dónde encontrar este valor: en [cve.org](https://www.cve.org), abra la ficha de una vulnerabilidad del producto. El nombre debe ser el de su sección **Product status**. Cambiar los nombres requiere el nivel Miembro en la infraestructura, como para los identificadores CPE.
+
+### Cumplimiento
+
+La misma clasificación que para las aplicaciones, para las tecnologías que cuentan en sus planes de continuidad:
+
+- **Criticidad**: **Criticidad cibernética**.
+- **Continuidad y recuperación**: **Ola de recuperación**, **Objetivo de tiempo de recuperación (RTO)** y **Objetivo de punto de recuperación (RPO)**.
+
+Los niveles y las olas vienen de **Clasificaciones y continuidad** en la [Configuración del panorama IT](it-ops-settings.md#clasificaciones-y-continuidad). Pase el ratón por el signo de interrogación junto a un campo para ver su significado.
 
 ### Relaciones
 
@@ -437,11 +447,11 @@ Una ficha creada como aplicación puede ser en realidad una tecnología, por eje
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las tecnologías con los mismos derechos que esta página, incluidos los archivos adjuntos a una de ellas (nombre, tipo, tamaño y fecha en que se añadió). Pregunte, por ejemplo: «¿Quién es responsable de TEC-3?», «¿Qué enlaces web tiene PostgreSQL?», «¿Qué archivos tiene TEC-3?», «¿Están activas las alertas de vulnerabilidad en TEC-3?» o «¿Qué tecnologías están sin soporte?» También lee las dos propuestas de [Versiones del catálogo](#versiones-del-catalogo) y, cuando se siguen las vulnerabilidades, lo que se buscó para una tecnología y las vulnerabilidades publicadas de las versiones sin uso.
+[Kad](ai-assistant.md) lee las tecnologías con los mismos derechos que esta página, incluidos los archivos adjuntos a una de ellas (nombre, tipo, tamaño y fecha en que se añadió). Pregunte, por ejemplo: «¿Quién es responsable de TEC-3?», «¿Qué enlaces web tiene PostgreSQL?», «¿Qué archivos tiene TEC-3?», «¿Están activas las alertas de vulnerabilidad en TEC-3?» o «¿Qué tecnologías están sin soporte?» También lee las dos propuestas de [Versiones del catálogo](#versiones-del-catalogo) y, cuando se siguen las vulnerabilidades, lo que se buscó para una tecnología y las vulnerabilidades publicadas de las versiones sin uso. También lee dónde falta un número exacto y qué vulnerabilidades podría aclarar.
 
 Con el nivel Miembro en la infraestructura, Kad también escribe, y cada cambio llega como una vista previa que usted aprueba:
 
-- Adoptar una entrada del catálogo, completar una tecnología del mismo nombre introducida a mano, vincular una a la entrada que propone su página o crear una tecnología que el catálogo no conoce. Cuando solo CVE.org conoce el producto, Kad encuentra su nombre publicado y crea la tecnología con él, de modo que sus vulnerabilidades se siguen al instante. Para una entrada del catálogo que ya está en sus tecnologías, aunque se haya renombrado, Kad no prepara una segunda tecnología: nombra la suya con su referencia y su nombre actual, y ofrece abrirla o modificarla.
+- Adoptar una entrada del catálogo, completar una tecnología del mismo nombre introducida a mano, vincular una introducida a mano a su producto, del catálogo o de CVE.org, o crear una tecnología que el catálogo no conoce. Cuando solo CVE.org conoce el producto, Kad encuentra su nombre publicado y crea la tecnología con él, de modo que sus vulnerabilidades se siguen al instante. Para una entrada del catálogo que ya está en sus tecnologías, aunque se haya renombrado, Kad no prepara una segunda tecnología: nombra la suya con su referencia y su nombre actual, y ofrece abrirla o modificarla.
 - Cambiar los campos de la tecnología.
 - Vincularla a servidores y aplicaciones, o quitar esos vínculos. Un sistema operativo se registra en la página del servidor.
 - Pasar los vínculos de una versión introducida a mano a la versión del catálogo, como el botón **Mover a** de esta página, también para un sistema operativo. La vista previa nombra las dos versiones y cuenta los servidores y las aplicaciones. Este movimiento no se puede deshacer.
