@@ -1643,13 +1643,48 @@ describe('VulnerabilitiesPage', () => {
       expect(reason(['nvd'], true)).toBe(`To confirm since ${day()}: concerned according to the NVD, another source says it is not`);
     });
 
+    const missing = { match_basis: 'version_in_range', verdict_fixed_version: '9.0.85', may_be_fixed: true };
+    const where = { on: 'assets', names: ['SRV-A', 'SRV-B', 'SRV-C'], total: 5 };
+    const missingHint = 'The exact number is missing on SRV-A, SRV-B, SRV-C and 2 more. The fix (9.0.85) may already be there: enter the number to know.';
+
+    it('marks in the panel a version whose missing exact number may settle it, beside its fix', async () => {
+      expect(await openPanel(verdict({ ...missing, without_number: where }))).toBe(`Concerned according to the NVD, since ${day()}: fixed in 9.0.85`);
+      expect(screen.getByText('Exact number unknown')).toHaveAttribute('aria-description', missingHint);
+      cleanup();
+      // Whoever may not read the records that lack it is told no name.
+      await openPanel(verdict({ ...missing, without_number: null }));
+      expect(screen.getByText('Exact number unknown').getAttribute('aria-description')).toMatch(/^The exact number is missing on some records\./);
+      cleanup();
+      await openPanel(verdict({ ...missing, may_be_fixed: false }));
+      expect(screen.queryByText('Exact number unknown')).toBeNull();
+    });
+
+    it('marks it in the list too, in the Match column and beside the version', () => {
+      renderPage();
+      const show = (cell: React.ReactNode) => render(<ThemeProvider theme={createAppTheme('dark')}>{cell}</ThemeProvider>);
+      const Version = column('version').cellRenderer;
+      const data = (extra: Record<string, unknown>) => ({ ...ROW, version: '9.0', ...verdict({ ...missing, without_number: where, ...extra }), id: 'row-1' });
+      const certain = show(column('match_basis').cellRenderer({ data: data({}) }));
+      expect(certain.container.textContent).toBe('Exact number unknown');
+      expect(certain.container.querySelector('[data-match]')!.getAttribute('aria-description')).toBe(`Concerned according to the NVD, since ${day()}: fixed in 9.0.85\n${missingHint}`);
+      certain.unmount();
+      const beside = show(<Version data={data({})} />);
+      expect(beside.container.querySelector('[data-doubt="may_be_fixed"]')).toHaveAttribute('aria-label', missingHint);
+      beside.unmount();
+      // The sources disagree as well: that is the label, and both reasons show on hover.
+      const both = show(column('match_basis').cellRenderer({ data: data({ match_basis: 'sources_disagree' }) }));
+      expect(both.container.textContent).toBe('Sources disagree');
+      expect(both.container.querySelector('[data-match]')!.getAttribute('aria-description')).toContain(missingHint);
+      expect(filterModelFromSearch('?match=may_be_fixed').match).toEqual({ filterType: 'set', values: ['may_be_fixed'] });
+    });
+
     it('shows the match in the list, filters on it, and mutes a row that no longer matches', async () => {
       renderPage();
       const match = column('match_basis');
       expect(match.colId).toBe('match');
       const values = await match.filterParams.getValues({});
       expect(values.map((option: any) => option.label)).toEqual([
-        'Concerned', 'To confirm: the sources disagree', 'To confirm: version not comparable', 'Potentially concerned', 'Ruled out', 'No longer matches',
+        'Concerned', 'To confirm: the sources disagree', 'To confirm: version not comparable', 'Potentially concerned', 'Exact number unknown', 'Ruled out', 'No longer matches',
       ]);
       const cell = (extra: Record<string, unknown>) => {
         const { container, unmount } = render(<ThemeProvider theme={createAppTheme('light')}>{match.cellRenderer({ data: { ...ROW, ...verdict(extra), id: 'row-1' } })}</ThemeProvider>);

@@ -923,6 +923,13 @@
         "ruledOutByUpdate": "Ruled out on {{date}}. Microsoft fixed it in its update of {{month}}; the installed build is more recent.",
         "noLongerMatches": "No longer matches since {{date}}"
       },
+      "exactNumber": {
+        "unknown": "Exact number unknown",
+        "hint": "The exact number is missing on {{names}}. The fix ({{version}}) may already be there: enter the number to know.",
+        "hintUnnamed": "The exact number is missing on some records. The fix ({{version}}) may already be there: enter the number to know.",
+        "count_one": "{{count}} may already be fixed: enter the exact number",
+        "count_other": "{{count}} may already be fixed: enter the exact number"
+      },
       "updates": {
         "view": "View",
         "listTab": "Vulnerabilities",

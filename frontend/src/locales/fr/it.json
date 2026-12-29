@@ -923,6 +923,13 @@
         "ruledOutByUpdate": "Écartée le {{date}}. Microsoft l'a corrigée dans sa mise à jour mensuelle ({{month}}) ; le build installé est plus récent.",
         "noLongerMatches": "Ne correspond plus depuis le {{date}}"
       },
+      "exactNumber": {
+        "unknown": "Numéro exact inconnu",
+        "hint": "Le numéro exact manque sur {{names}}. Le correctif ({{version}}) y est peut-être déjà : indiquez le numéro pour le savoir.",
+        "hintUnnamed": "Le numéro exact manque sur certaines fiches. Le correctif ({{version}}) y est peut-être déjà : indiquez le numéro pour le savoir.",
+        "count_one": "{{count}} peut-être déjà corrigée : indiquez le numéro exact",
+        "count_other": "{{count}} peut-être déjà corrigées : indiquez le numéro exact"
+      },
       "updates": {
         "view": "Vue",
         "listTab": "Vulnérabilités",

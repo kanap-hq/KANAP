@@ -47,6 +47,7 @@ import {
   SeverityCell,
   formatCvssScore,
   MATCH_VALUES,
+  matchValueKey,
   MatchCell,
   sourceBadgeHint,
   SourceBadges,
@@ -67,6 +68,7 @@ import {
   type VulnerabilityState,
   type VulnerabilityVersion,
 } from './vulnerabilities/vulnerabilityTypes';
+import { ExactNumberMark } from './vulnerabilities/ExactNumberMark';
 import {
   DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
   SoftwareLink,
@@ -497,6 +499,7 @@ function VersionMatches({ version, label }: { version: VulnerabilityVersion; lab
         {verdict && (
           <Typography data-testid="vulnerability-verdict" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{verdict}</Typography>
         )}
+        <ExactNumberMark row={version} />
         {matches.length > 0 && (
           <MLink
             component="button"
@@ -1328,7 +1331,7 @@ export default function VulnerabilitiesPage() {
   ], [kadratisShown, t]);
   const matchValues = useCallback(async () => MATCH_VALUES.map((value) => ({
     value,
-    label: t(`pages.vulnerabilities.verdict.values.${value}`),
+    label: t(matchValueKey(value)),
   })), [t]);
   const stateValues = useCallback(async () => VULNERABILITY_STATES.map((s) => ({ value: s, label: t(`pages.vulnerabilities.states.${s}`) })), [t]);
   const editorValues = useCallback(async () => {
