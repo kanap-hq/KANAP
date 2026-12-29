@@ -12,7 +12,7 @@ import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
-import { searchKnownProducts, type KnownProduct, type KnownProductChoice, type ProductRecord } from '../components/knownProducts';
+import { editorBeside, searchKnownProducts, type KnownProduct, type KnownProductChoice, type ProductRecord } from '../components/knownProducts';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -25,7 +25,7 @@ function ProductPicker({ anchorEl, recordId, onPick, onClose }: { anchorEl: HTML
   const search = async (q: string, signal?: AbortSignal): Promise<RelationOption[]> => (await searchKnownProducts({ q, record: recordId }, signal)).map((choice) => {
     const id = JSON.stringify(choice.target);
     choices.current.set(id, choice);
-    return { id, label: choice.name, ref: choice.record?.reference, hint: choice.editor };
+    return { id, label: choice.name, ref: choice.record?.reference, hint: editorBeside(choice.name, choice.editor) };
   });
   return (
     <RelationAddPicker
@@ -125,7 +125,7 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
           <AutoAwesomeOutlinedIcon aria-hidden sx={{ fontSize: 18, color: 'kanap.text.secondary', flexShrink: 0 }} />
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flex: '1 1 260px', minWidth: 0 }}>
             <Typography sx={{ minWidth: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: 'kanap.text.primary', overflowWrap: 'anywhere' }}>
-              {suggestion.editor
+              {editorBeside(suggestion.name, suggestion.editor)
                 ? t('applicationSoftware.question', { name: suggestion.name, editor: suggestion.editor })
                 : t('applicationSoftware.questionNameOnly', { name: suggestion.name })}
             </Typography>
