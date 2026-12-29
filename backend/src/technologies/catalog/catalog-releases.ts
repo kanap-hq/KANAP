@@ -9,7 +9,10 @@ import type { CatalogProduct, CatalogVersion } from './technology-catalog.servic
  * `cpeVersionOf` gives back the `cpe_version` of every shipped version.
  */
 
-/** Versions kept per product: the newest released ones, at most this many. */
+/**
+ * Versions kept per product: the newest released ones, this many, and past them every version still
+ * maintained. A long-term release outlives the short ones that followed it (Java 17, 11 and 8, MySQL 8.4).
+ */
 export const MAX_VERSIONS = 8;
 /** Versions whose last support ended more than this many years ago are left out. */
 export const ENDED_YEARS_KEPT = 4;
@@ -34,6 +37,7 @@ export type EndoflifeRelease = {
   eolFrom?: unknown;
   eoesFrom?: unknown;
   isLts?: unknown;
+  isMaintained?: unknown;
 };
 
 type CpeVersionRule = {
@@ -320,8 +324,8 @@ const day = realDay;
 
 /**
  * The versions of an entry from its release cycles (`versionsOf` of the script): released by
- * `today`, the newest first, at most `MAX_VERSIONS`, none whose last support ended more than
- * `ENDED_YEARS_KEPT` years ago, one per label and per key. An operating system keeps every version
+ * `today`, the newest first, the first `MAX_VERSIONS` and those still maintained past them, none whose
+ * last support ended more than `ENDED_YEARS_KEPT` years ago, one per label and per key. An operating system keeps every version
  * whose last support ends on `OS_SUPPORT_ENDED_SINCE` or later, with its `OS_RELEASE_RULES`.
  *
  * What a live answer may hold is checked here, before anything reaches the cache: a cycle whose
@@ -373,6 +377,9 @@ export function versionsOfReleases(
     const eoes = day(release.eoesFrom);
     const lastEnd = [eoas, eol, eoes].filter((d): d is string => !!d).sort().at(-1) ?? null;
     if (lastEnd && lastEnd < cutoff) continue;
+    // Without an end date, as endoflife.date says (InfluxDB 2). Not a channel, which has no number (Jenkins Regular).
+    const maintained = lastEnd ? lastEnd >= today : release.isMaintained === true && /\d/.test(String(release.label ?? rawName));
+    if (!os && out.length >= MAX_VERSIONS && !maintained) continue;
     const rawLabel = typeof release.label === 'string' ? release.label.slice(0, RAW_TEXT_MAX) : null;
     const osRelease: OsRelease = { name: rawName, label: rawLabel, isLts: release.isLts === true };
     if (osRules?.keep && !osRules.keep(osRelease)) continue;
@@ -399,7 +406,6 @@ export function versionsOfReleases(
       standard_support_end: standard,
       extended_support_end: extended === standard ? null : extended,
     });
-    if (!os && out.length >= MAX_VERSIONS) break;
   }
   return out;
 }

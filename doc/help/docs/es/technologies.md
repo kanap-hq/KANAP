@@ -182,7 +182,7 @@ Cambiar más tarde la familia o el tipo de alojamiento de una tecnología deja s
 
 #### Versiones del catálogo
 
-Una versión que procede del catálogo muestra **Catálogo** junto a su etiqueta, y una tecnología adoptada desde el catálogo muestra junto a **Versiones** un icono de información que indica que sus versiones y fechas se mantienen al día desde el catálogo. Cuando el catálogo no indica ninguna versión para el producto, la tabla de versiones lo señala, y usted las añade a mano. Kadratis consulta el catálogo cada día en la nube. En una instalación local, cada versión de Kadratis trae su catálogo al arrancar, salvo que su administrador active la comprobación diaria en [Fuentes externas](external-feeds.md).
+Una versión que procede del catálogo muestra **Catálogo** junto a su etiqueta, y una tecnología adoptada desde el catálogo muestra junto a **Versiones** un icono de información que indica que sus versiones y fechas se mantienen al día desde el catálogo. Para un software, el catálogo indica las ocho versiones más recientes y las más antiguas que siguen con mantenimiento, como Java 8, 11 y 17. Cuando el catálogo no indica ninguna versión para el producto, la tabla de versiones lo señala, y usted las añade a mano. Kadratis consulta el catálogo cada día en la nube. En una instalación local, cada versión de Kadratis trae su catálogo al arrancar, salvo que su administrador active la comprobación diaria en [Fuentes externas](external-feeds.md).
 
 Las fechas proceden de dos fuentes. La mayoría de los productos las toman de endoflife.date. Para los productos que endoflife.date no cubre, como Cisco NX-OS, Juniper Junos o Dell PowerStore, Kadratis toma las fechas de las páginas oficiales del editor. Cada versión de Kadratis pone al día estas fechas.
 

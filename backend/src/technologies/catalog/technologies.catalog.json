@@ -378,6 +378,28 @@
           "release_date": "2019-03-05",
           "standard_support_end": "2024-04-09",
           "extended_support_end": "2029-04-10"
+        },
+        {
+          "key": "2018",
+          "label": "TFS 2018",
+          "cpe_version": "2018",
+          "build_prefixes": [
+            "2018"
+          ],
+          "release_date": "2017-11-15",
+          "standard_support_end": "2023-01-10",
+          "extended_support_end": "2028-01-11"
+        },
+        {
+          "key": "2017",
+          "label": "TFS 2017",
+          "cpe_version": "2017",
+          "build_prefixes": [
+            "2017"
+          ],
+          "release_date": "2016-11-16",
+          "standard_support_end": "2022-01-11",
+          "extended_support_end": "2027-01-11"
         }
       ]
     },
@@ -598,6 +620,15 @@
           "build_prefixes": [],
           "release_date": "2025-03-17",
           "standard_support_end": "2027-01-18",
+          "extended_support_end": null
+        },
+        {
+          "key": "9.5",
+          "label": "9.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-01-07",
+          "standard_support_end": "2027-01-07",
           "extended_support_end": null
         }
       ]
@@ -853,6 +884,15 @@
           "build_prefixes": [],
           "release_date": "2025-02-04",
           "standard_support_end": "2027-02-04",
+          "extended_support_end": null
+        },
+        {
+          "key": "9.2",
+          "label": "9.2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-12-09",
+          "standard_support_end": "2027-03-31",
           "extended_support_end": null
         }
       ]
@@ -2005,6 +2045,15 @@
           "release_date": "2025-01-22",
           "standard_support_end": "2027-01-22",
           "extended_support_end": null
+        },
+        {
+          "key": "10.3",
+          "label": "10.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-12-05",
+          "standard_support_end": "2027-03-31",
+          "extended_support_end": null
         }
       ]
     },
@@ -2104,6 +2153,24 @@
           "build_prefixes": [],
           "release_date": "2025-03-12",
           "standard_support_end": "2027-03-12",
+          "extended_support_end": null
+        },
+        {
+          "key": "10.4",
+          "label": "10.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-01-22",
+          "standard_support_end": "2027-01-22",
+          "extended_support_end": null
+        },
+        {
+          "key": "10.3",
+          "label": "10.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-12-05",
+          "standard_support_end": "2027-03-31",
           "extended_support_end": null
         }
       ]
@@ -3192,6 +3259,15 @@
           "release_date": "2025-09-26",
           "standard_support_end": "2025-12-12",
           "extended_support_end": null
+        },
+        {
+          "key": "2025.4",
+          "label": "2025.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-07-30",
+          "standard_support_end": "2026-07-30",
+          "extended_support_end": "2027-01-30"
         }
       ]
     },
@@ -3289,6 +3365,96 @@
           "release_date": "2026-05-07",
           "standard_support_end": "2027-05-07",
           "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "3.91",
+          "label": "3.91",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-04-07",
+          "standard_support_end": "2027-04-07",
+          "extended_support_end": "2027-10-07"
+        },
+        {
+          "key": "3.90",
+          "label": "3.90",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-03-05",
+          "standard_support_end": "2027-03-05",
+          "extended_support_end": "2027-09-05"
+        },
+        {
+          "key": "3.89",
+          "label": "3.89",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-02-03",
+          "standard_support_end": "2027-02-03",
+          "extended_support_end": "2027-08-03"
+        },
+        {
+          "key": "3.88",
+          "label": "3.88",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-01-13",
+          "standard_support_end": "2027-01-13",
+          "extended_support_end": "2027-07-13"
+        },
+        {
+          "key": "3.87",
+          "label": "3.87",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-12-02",
+          "standard_support_end": "2026-12-02",
+          "extended_support_end": "2027-06-02"
+        },
+        {
+          "key": "3.86",
+          "label": "3.86",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-11-05",
+          "standard_support_end": "2026-11-05",
+          "extended_support_end": "2027-05-05"
+        },
+        {
+          "key": "3.85",
+          "label": "3.85",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-10-07",
+          "standard_support_end": "2026-10-07",
+          "extended_support_end": "2027-04-07"
+        },
+        {
+          "key": "3.84",
+          "label": "3.84",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-09-09",
+          "standard_support_end": "2026-09-09",
+          "extended_support_end": "2027-03-09"
+        },
+        {
+          "key": "3.83",
+          "label": "3.83",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-08-12",
+          "standard_support_end": "2026-08-12",
+          "extended_support_end": "2027-02-12"
+        },
+        {
+          "key": "3.82",
+          "label": "3.82",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-07-09",
+          "standard_support_end": "2026-07-09",
+          "extended_support_end": "2027-01-09"
         }
       ]
     },
@@ -4940,6 +5106,15 @@
           "release_date": "2024-01-09",
           "standard_support_end": "2024-06-13",
           "extended_support_end": null
+        },
+        {
+          "key": "4.4",
+          "label": "4.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-06-27",
+          "standard_support_end": "2024-01-09",
+          "extended_support_end": "2026-12-31"
         }
       ]
     },
@@ -9917,6 +10092,105 @@
           "release_date": "2019-05-29",
           "standard_support_end": "2025-11-07",
           "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "6.5",
+          "label": "6.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-04-08",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "6.4",
+          "label": "6.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-01-23",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "6.3",
+          "label": "6.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-08-14",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "5.6",
+          "label": "5.6",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-08-14",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2028-11-07"
+        },
+        {
+          "key": "6.2",
+          "label": "6.2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-03-14",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "6.0",
+          "label": "6.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2017-12-06",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "5.5",
+          "label": "5.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2017-09-07",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "5.3",
+          "label": "5.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2017-06-01",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "5.1",
+          "label": "5.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2017-01-30",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "2.3",
+          "label": "2.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2016-07-27",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "1.5",
+          "label": "1.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2015-10-01",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
         }
       ]
     },
@@ -10001,6 +10275,141 @@
           "build_prefixes": [],
           "release_date": "2025-11-18",
           "standard_support_end": "2027-06-03",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.6.1",
+          "label": "1.4.6.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-09-18",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.6.0",
+          "label": "1.4.6.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-09-02",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.5.1",
+          "label": "1.4.5.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-06-30",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.5.0",
+          "label": "1.4.5.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-04-09",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.4.0",
+          "label": "1.4.4.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-02-24",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.3.0",
+          "label": "1.4.3.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-01-21",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.2.0",
+          "label": "1.4.2.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-12-19",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.1.0",
+          "label": "1.4.1.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-11-21",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.4.0.0",
+          "label": "1.4.0.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-11-06",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.4.0",
+          "label": "1.3.4.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-10-01",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.3.0",
+          "label": "1.3.3.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-08-05",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.2.1",
+          "label": "1.3.2.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-06-20",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.2.0",
+          "label": "1.3.2.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-06-06",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.1.0",
+          "label": "1.3.1.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-03-06",
+          "standard_support_end": "2027-03-06",
+          "extended_support_end": null
+        },
+        {
+          "key": "1.3.0.0",
+          "label": "1.3.0.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-11-15",
+          "standard_support_end": "2027-03-06",
           "extended_support_end": null
         }
       ]
@@ -10099,6 +10508,96 @@
           "release_date": "2024-10-11",
           "standard_support_end": "2027-11-07",
           "extended_support_end": "2028-11-07"
+        },
+        {
+          "key": "2.13",
+          "label": "2.13",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-05-21",
+          "standard_support_end": "2027-11-07",
+          "extended_support_end": "2028-11-07"
+        },
+        {
+          "key": "2.11",
+          "label": "2.11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-11-17",
+          "standard_support_end": "2027-11-07",
+          "extended_support_end": "2028-11-07"
+        },
+        {
+          "key": "2.9",
+          "label": "2.9",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-10-02",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "2.7",
+          "label": "2.7",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-07-10",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "2.5",
+          "label": "2.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-03-13",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "2.3",
+          "label": "2.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-11-15",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "1.3",
+          "label": "1.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-08-16",
+          "standard_support_end": "2027-11-07",
+          "extended_support_end": "2030-11-07"
+        },
+        {
+          "key": "1.2",
+          "label": "1.2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-04-04",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "1.1",
+          "label": "1.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-01-04",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
+        },
+        {
+          "key": "1.0",
+          "label": "1.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-08",
+          "standard_support_end": "2025-11-07",
+          "extended_support_end": "2027-11-07"
         }
       ]
     },
@@ -10284,6 +10783,96 @@
           "release_date": "2025-07-22",
           "standard_support_end": "2026-09-30",
           "extended_support_end": "2032-07-31"
+        },
+        {
+          "key": "8.0.43",
+          "label": "8.0.43",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-07-22",
+          "standard_support_end": "2026-07-31",
+          "extended_support_end": "2029-07-31"
+        },
+        {
+          "key": "8.4.5",
+          "label": "8.4.5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-04-15",
+          "standard_support_end": "2026-09-30",
+          "extended_support_end": "2032-07-31"
+        },
+        {
+          "key": "8.0.42",
+          "label": "8.0.42",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-04-15",
+          "standard_support_end": "2026-07-31",
+          "extended_support_end": "2029-07-31"
+        },
+        {
+          "key": "8.4.4",
+          "label": "8.4.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-01-21",
+          "standard_support_end": "2026-05-31",
+          "extended_support_end": "2032-07-31"
+        },
+        {
+          "key": "8.0.41",
+          "label": "8.0.41",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-01-21",
+          "standard_support_end": "2026-05-31",
+          "extended_support_end": "2029-07-31"
+        },
+        {
+          "key": "8.4",
+          "label": "8.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-11-21",
+          "standard_support_end": "2029-07-31",
+          "extended_support_end": "2032-07-31"
+        },
+        {
+          "key": "8.4.3",
+          "label": "8.4.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-10-15",
+          "standard_support_end": "2026-05-31",
+          "extended_support_end": "2032-07-31"
+        },
+        {
+          "key": "8.0.40",
+          "label": "8.0.40",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-10-15",
+          "standard_support_end": "2026-05-31",
+          "extended_support_end": "2029-07-31"
+        },
+        {
+          "key": "8.0",
+          "label": "8.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-10-23",
+          "standard_support_end": "2026-07-31",
+          "extended_support_end": "2029-07-31"
+        },
+        {
+          "key": "5.7",
+          "label": "5.7",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2016-02-22",
+          "standard_support_end": "2024-02-29",
+          "extended_support_end": "2029-06-30"
         }
       ]
     },
@@ -11229,6 +11818,15 @@
           "release_date": "2026-05-21",
           "standard_support_end": "2026-08-27",
           "extended_support_end": null
+        },
+        {
+          "key": "26.3",
+          "label": "26.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-03-26",
+          "standard_support_end": "2027-03-26",
+          "extended_support_end": null
         }
       ]
     },
@@ -11313,6 +11911,15 @@
           "release_date": "2025-02-18",
           "standard_support_end": "2025-08-18",
           "extended_support_end": null
+        },
+        {
+          "key": "24.3",
+          "label": "24.3",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-11-18",
+          "standard_support_end": "2026-05-05",
+          "extended_support_end": "2027-05-05"
         }
       ]
     },
@@ -11731,6 +12338,24 @@
           "release_date": "2025-09-29",
           "standard_support_end": "2025-11-19",
           "extended_support_end": null
+        },
+        {
+          "key": "2",
+          "label": "2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2020-11-09",
+          "standard_support_end": null,
+          "extended_support_end": null
+        },
+        {
+          "key": "1",
+          "label": "1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2016-09-07",
+          "standard_support_end": null,
+          "extended_support_end": null
         }
       ]
     },
@@ -11838,6 +12463,33 @@
           "release_date": "2025-02-12",
           "standard_support_end": "2025-05-12",
           "extended_support_end": null
+        },
+        {
+          "key": "11.4",
+          "label": "11.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-05-29",
+          "standard_support_end": "2029-05-29",
+          "extended_support_end": "2033-01-16"
+        },
+        {
+          "key": "10.11",
+          "label": "10.11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-02-16",
+          "standard_support_end": "2028-02-16",
+          "extended_support_end": null
+        },
+        {
+          "key": "10.6",
+          "label": "10.6",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-07-06",
+          "standard_support_end": "2026-07-06",
+          "extended_support_end": "2029-08-23"
         }
       ]
     },
@@ -12149,6 +12801,15 @@
           "release_date": "2023-10-31",
           "standard_support_end": "2024-01-23",
           "extended_support_end": null
+        },
+        {
+          "key": "7.0",
+          "label": "7.0",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-08-31",
+          "standard_support_end": "2027-08-31",
+          "extended_support_end": null
         }
       ]
     },
@@ -12242,6 +12903,15 @@
           "release_date": "2025-01-21",
           "standard_support_end": "2025-04-15",
           "extended_support_end": null
+        },
+        {
+          "key": "8.4",
+          "label": "8.4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-04-30",
+          "standard_support_end": "2029-04-30",
+          "extended_support_end": "2032-04-30"
         }
       ]
     },
@@ -12343,6 +13013,15 @@
           "build_prefixes": [],
           "release_date": "2026-04-23",
           "standard_support_end": "2026-05-28",
+          "extended_support_end": null
+        },
+        {
+          "key": "5.26",
+          "label": "5.26",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-12-06",
+          "standard_support_end": "2028-06-06",
           "extended_support_end": null
         }
       ]
@@ -12666,6 +13345,24 @@
           "release_date": "2024-07-29",
           "standard_support_end": "2025-05-02",
           "extended_support_end": "2029-12-01"
+        },
+        {
+          "key": "7.2",
+          "label": "7.2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-08-15",
+          "standard_support_end": "2024-07-29",
+          "extended_support_end": "2029-12-01"
+        },
+        {
+          "key": "6.2",
+          "label": "6.2",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-02-22",
+          "standard_support_end": "2022-04-27",
+          "extended_support_end": "2027-04-01"
         }
       ]
     },
@@ -12762,6 +13459,15 @@
           "build_prefixes": [],
           "release_date": "2024-11-29",
           "standard_support_end": "2026-11-29",
+          "extended_support_end": null
+        },
+        {
+          "key": "2.11",
+          "label": "2.11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-05-24",
+          "standard_support_end": "2027-05-24",
           "extended_support_end": null
         }
       ]
@@ -13525,6 +14231,35 @@
           "release_date": "2024-04-14",
           "standard_support_end": "2029-04-15",
           "extended_support_end": "2034-04-15"
+        },
+        {
+          "key": "2203",
+          "label": "2203",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-03-23",
+          "standard_support_end": "2027-03-23",
+          "extended_support_end": "2032-03-23"
+        },
+        {
+          "key": "1912",
+          "label": "1912",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-12-18",
+          "standard_support_end": "2024-12-18",
+          "extended_support_end": "2029-12-18"
+        },
+        {
+          "key": "7.15",
+          "label": "XenDesktop 7.15",
+          "cpe_version": "7.15",
+          "build_prefixes": [
+            "7.15"
+          ],
+          "release_date": "2017-08-15",
+          "standard_support_end": "2022-08-15",
+          "extended_support_end": "2027-08-15"
         }
       ]
     },
@@ -13792,6 +14527,15 @@
           "build_prefixes": [],
           "release_date": "2024-07-25",
           "standard_support_end": "2027-07-25",
+          "extended_support_end": null
+        },
+        {
+          "key": "8.2312",
+          "label": "8.2312",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-01-23",
+          "standard_support_end": "2027-04-23",
           "extended_support_end": null
         }
       ]
@@ -15116,6 +15860,15 @@
           "release_date": "2024-06-30",
           "standard_support_end": "2024-10-31",
           "extended_support_end": "2025-02-28"
+        },
+        {
+          "key": "4.6-lts",
+          "label": "4.6 LTS",
+          "cpe_version": "4.6",
+          "build_prefixes": [],
+          "release_date": "2024-02-29",
+          "standard_support_end": "2026-08-31",
+          "extended_support_end": "2027-02-28"
         }
       ]
     },
@@ -18982,6 +19735,15 @@
           "release_date": "2023-11-30",
           "standard_support_end": "2024-12-31",
           "extended_support_end": null
+        },
+        {
+          "key": "17.12",
+          "label": "17.12",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2023-07-28",
+          "standard_support_end": "2026-03-30",
+          "extended_support_end": "2027-09-30"
         }
       ]
     },
@@ -19861,6 +20623,17 @@
           ],
           "release_date": "2025-02-24",
           "standard_support_end": "2025-05-22",
+          "extended_support_end": null
+        },
+        {
+          "key": "6.49",
+          "label": "RouterOS 6.49",
+          "cpe_version": "6.49",
+          "build_prefixes": [
+            "6.49"
+          ],
+          "release_date": "2021-10-06",
+          "standard_support_end": null,
           "extended_support_end": null
         }
       ]
@@ -21154,6 +21927,15 @@
           "build_prefixes": [],
           "release_date": "2025-02-02",
           "standard_support_end": "2025-11-23",
+          "extended_support_end": null
+        },
+        {
+          "key": "7.9.103-ce",
+          "label": "7.9.103-ce",
+          "cpe_version": "7.9.103",
+          "build_prefixes": [],
+          "release_date": "2024-11-11",
+          "standard_support_end": "2026-12-31",
           "extended_support_end": null
         }
       ]
@@ -26749,6 +27531,15 @@
           "release_date": "2026-02-12",
           "standard_support_end": "2026-09-01",
           "extended_support_end": null
+        },
+        {
+          "key": "0.58",
+          "label": "0.58",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2025-12-17",
+          "standard_support_end": "2027-02-17",
+          "extended_support_end": null
         }
       ]
     },
@@ -27305,6 +28096,33 @@
           "release_date": "2023-03-21",
           "standard_support_end": "2023-10-17",
           "extended_support_end": null
+        },
+        {
+          "key": "17",
+          "label": "17",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-08-24",
+          "standard_support_end": "2029-10-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-02-18",
+          "standard_support_end": "2032-01-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-01-31",
+          "standard_support_end": "2030-12-31",
+          "extended_support_end": null
         }
       ]
     },
@@ -27585,6 +28403,51 @@
           "release_date": "2023-03-21",
           "standard_support_end": "2023-09-19",
           "extended_support_end": "2024-03-31"
+        },
+        {
+          "key": "17",
+          "label": "17",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-15",
+          "standard_support_end": "2029-09-30",
+          "extended_support_end": "2031-09-30"
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-09-25",
+          "standard_support_end": "2032-01-31",
+          "extended_support_end": "2034-01-31"
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2014-04-08",
+          "standard_support_end": "2030-12-31",
+          "extended_support_end": "2032-12-31"
+        },
+        {
+          "key": "6",
+          "label": "6",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2014-01-21",
+          "standard_support_end": "2018-12-31",
+          "extended_support_end": "2029-12-31"
+        },
+        {
+          "key": "7",
+          "label": "7",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2013-09-25",
+          "standard_support_end": "2022-07-31",
+          "extended_support_end": "2029-12-31"
         }
       ]
     },
@@ -27671,6 +28534,51 @@
           "release_date": "2023-03-22",
           "standard_support_end": "2023-09-19",
           "extended_support_end": null
+        },
+        {
+          "key": "17",
+          "label": "17",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-17",
+          "standard_support_end": "2027-10-31",
+          "extended_support_end": "2030-03-31"
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-10-08",
+          "standard_support_end": "2027-10-31",
+          "extended_support_end": "2032-03-31"
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2014-03-18",
+          "standard_support_end": "2030-12-31",
+          "extended_support_end": "2031-03-31"
+        },
+        {
+          "key": "7",
+          "label": "7",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2011-07-11",
+          "standard_support_end": "2022-07-31",
+          "extended_support_end": "2028-03-31"
+        },
+        {
+          "key": "6",
+          "label": "6",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2006-12-12",
+          "standard_support_end": "2018-12-31",
+          "extended_support_end": "2028-03-31"
         }
       ]
     },
@@ -27764,6 +28672,33 @@
           "build_prefixes": [],
           "release_date": "2023-03-23",
           "standard_support_end": "2023-09-19",
+          "extended_support_end": null
+        },
+        {
+          "key": "17",
+          "label": "17",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-22",
+          "standard_support_end": "2029-01-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-08-01",
+          "standard_support_end": "2032-01-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-07-29",
+          "standard_support_end": "2032-12-31",
           "extended_support_end": null
         }
       ]
@@ -28122,6 +29057,24 @@
           "build_prefixes": [],
           "release_date": "2021-12-09",
           "standard_support_end": "2029-01-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-16",
+          "standard_support_end": "2027-10-31",
+          "extended_support_end": null
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-16",
+          "standard_support_end": "2032-12-31",
           "extended_support_end": null
         }
       ]
@@ -28786,6 +29739,33 @@
           "release_date": "2023-03-21",
           "standard_support_end": "2023-09-19",
           "extended_support_end": null
+        },
+        {
+          "key": "17",
+          "label": "17",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-09-14",
+          "standard_support_end": "2026-09-30",
+          "extended_support_end": "2029-09-30"
+        },
+        {
+          "key": "11",
+          "label": "11",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-09-25",
+          "standard_support_end": "2023-09-30",
+          "extended_support_end": "2032-01-31"
+        },
+        {
+          "key": "8",
+          "label": "8",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2014-03-18",
+          "standard_support_end": "2022-03-31",
+          "extended_support_end": "2030-12-31"
         }
       ]
     },
@@ -29566,6 +30546,15 @@
           "release_date": "2023-05-23",
           "standard_support_end": null,
           "extended_support_end": null
+        },
+        {
+          "key": "2.13",
+          "label": "2.13",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2019-06-07",
+          "standard_support_end": null,
+          "extended_support_end": null
         }
       ]
     },
@@ -29658,6 +30647,15 @@
           "release_date": "2023-05-31",
           "standard_support_end": "2024-06-30",
           "extended_support_end": "2025-06-30"
+        },
+        {
+          "key": "2.7",
+          "label": "2.7",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-05-31",
+          "standard_support_end": "2023-06-30",
+          "extended_support_end": "2029-06-30"
         }
       ]
     },
@@ -32067,6 +33065,15 @@
           "build_prefixes": [],
           "release_date": "2023-05-31",
           "standard_support_end": "2028-04-01",
+          "extended_support_end": null
+        },
+        {
+          "key": "2.6",
+          "label": "2.6",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2022-05-31",
+          "standard_support_end": "2027-04-01",
           "extended_support_end": null
         }
       ]
