@@ -1366,7 +1366,8 @@
       "target_addresses": "Target addresses",
       "jobs": "Jobs",
       "message_name": "Message",
-      "glpi_site_map": "Locations in GLPI"
+      "glpi_site_map": "Locations in GLPI",
+      "deployment_name": "Name of the deployment"
     },
     "history": {
       "numberFilledBy": "{{name}}, filled by an import ({{source}})",
@@ -2363,7 +2364,8 @@
         "serial_number_differs": "Another serial number",
         "address_differs": "Another IP address",
         "rack_differs": "Another rack",
-        "location_differs": "Another location"
+        "location_differs": "Another location",
+        "deployment_proposed": "Deployment proposed for this server"
       },
       "inventoryAnswer": {
         "take": "Take the inventory",

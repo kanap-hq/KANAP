@@ -1321,7 +1321,9 @@
           "several_candidates": "varias propuestas, elija una",
           "no_location": "ninguna ubicación que proponer, cree una primero",
           "settled_on_record": "se resuelve en la ficha",
-          "deployment_missing": "elija un despliegue"
+          "deployment_missing": "elija un despliegue",
+          "deployment_environment_taken": "la aplicación ya tiene este despliegue, en servicio o retirado",
+          "deployment_name_too_long": "el nombre del despliegue es demasiado largo"
         }
       },
       "picker": {
@@ -1497,6 +1499,8 @@
         "deployment": "Despliegue",
         "chooseDeployment": "Elegir un despliegue",
         "newDeployment": "Nuevo despliegue: {{environment}}",
+        "otherDeployment": "Otro despliegue…",
+        "otherTitle": "Otro despliegue de {{name}}",
         "choose": "Confirmar"
       },
       "detail": {

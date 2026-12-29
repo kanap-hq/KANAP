@@ -116,7 +116,7 @@ Quand l'inventaire et une fiche ne disent pas la même chose, c'est une question
 | L'application du logiciel n'a pas de déploiement dans l'environnement du serveur, ou en a plusieurs | Choisissez le **Déploiement**, puis **Valider**. Ou **Ignorer**. |
 | Plusieurs réponses sont possibles, ou la valeur relève d'une autre source comme Netbox | **Ouvrir la fiche** pour régler la question sur place, ou **Garder**. |
 
-**Dans quel déploiement se trouve ce serveur ?** Le menu liste les déploiements en service de l'application, puis un nouveau déploiement pour chaque environnement qui n'en a pas. Kadratis sélectionne le seul déploiement de l'application, ou un nouveau dans l'environnement du serveur. Changez-le si besoin. Quand l'application a exactement un déploiement dans cet environnement, Kadratis ne demande rien. Si le déploiement choisi n'est plus en service au moment de la mise à jour, la question revient.
+**Dans quel déploiement se trouve ce serveur ?** Le menu liste les déploiements en service de l'application, puis un nouveau déploiement pour chaque environnement qui n'en a pas. **Autre déploiement…** en crée un à côté des autres, par exemple un second déploiement de production pour une société : indiquez son environnement, son nom et ses sociétés. Les sociétés proposées sont celles de l'application. Kadratis sélectionne le seul déploiement de l'application, ou un nouveau dans l'environnement du serveur. Changez-le si besoin. Quand l'application a exactement un déploiement dans cet environnement, Kadratis ne demande rien : la ligne du logiciel le montre dans **Ce qui va changer**, et vous pouvez le changer à cet endroit. Si le déploiement choisi n'est plus en service au moment de la mise à jour, la question revient.
 
 Quand vous prenez l'inventaire, la fiche change à la prochaine mise à jour. D'ici là, la ligne est sous **Fiches mises à jour**. Une fois que vous avez pris une version, les prochains imports la tiennent à jour.
 
@@ -148,7 +148,7 @@ Le modèle d'IA reçoit l'éditeur, le nom, les versions et les systèmes d'un l
 - **Nouveaux serveurs** : chacun a un type, un environnement et un site, proposés d'après l'inventaire, vos derniers choix et vos autres serveurs. Un site que vous créez ici est écrit avec le reste, quand vous cliquez sur **Mettre à jour Kadratis**. Changez-les sur la ligne, ou pour tous les nouveaux serveurs sur la ligne **Pour tous**. **Modifier** relie le serveur à une fiche que vous avez déjà. **Ignorer** le laisse de côté, avec ses logiciels.
 - **Serveurs déjà dans Kadratis** : la fiche reconnue pour chaque serveur, et pourquoi.
 - **Fiches mises à jour** : un nouveau système d'exploitation ou un nouveau numéro exact sur un serveur que vous avez déjà, les différences où vous avez pris l'inventaire, et les technologies et utilitaires à compléter.
-- **Applications**, **Technologies** et **Utilitaires** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Voir [Le type de chaque logiciel](#utilities). Une nouvelle application montre aussi les environnements de ses déploiements.
+- **Applications**, **Technologies** et **Utilitaires** : ce que devient chaque logiciel, avec les serveurs où il se trouve. Voir [Le type de chaque logiciel](#utilities). Une nouvelle application montre aussi les environnements de ses déploiements. Une application que vous avez déjà montre le déploiement où vont ses nouveaux serveurs : cliquez dessus pour en choisir un autre. **Autre déploiement…** permet aussi de choisir lesquels de ces serveurs y vont.
 
 Une technologie ou un utilitaire saisi à la main sans identifiant est complété à la prochaine mise à jour, quand Kadratis est certain du produit : le même nom, et aucun autre éditeur. La ligne indique, par exemple, « À compléter : éditeur Grafana Labs, identifiants de Grafana ». Son nom reste, et les identifiants que vous avez retirés ne reviennent pas. La mise à jour automatique de GLPI ne complète pas ces fiches.
 
@@ -246,7 +246,7 @@ Dans GLPI, le compte doit avoir le droit de lire les lieux. Sans lui, les serveu
 
 ### Mise à jour automatique
 
-Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs déjà écrits restent à jour : leur système d'exploitation, et les logiciels déjà écrits sur au moins un serveur. Les nouveaux serveurs, les nouveaux logiciels et les différences vous attendent sur la page, tout comme un système d'exploitation qui n'est pas encore parmi vos technologies.
+Activez **Mettre à jour automatiquement** pour que GLPI soit lu toutes les 6 heures. Cela commence après une première lecture lancée par une personne. Les serveurs déjà écrits restent à jour : leur système d'exploitation, et les logiciels déjà écrits sur au moins un serveur. Quand une application se trouve sur un de ces serveurs de plus, Kadratis met ce serveur dans le seul déploiement de son environnement, ou dans celui que vous avez choisi ici. Les nouveaux serveurs, les nouveaux logiciels et les différences vous attendent sur la page, tout comme un système d'exploitation qui n'est pas encore parmi vos technologies.
 
 ### Quand GLPI change
 

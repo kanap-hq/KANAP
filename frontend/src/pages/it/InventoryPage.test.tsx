@@ -635,9 +635,10 @@ describe('Inventory import', () => {
 
   describe('the deployment of an application', () => {
     const PROD = { id: 'i1', environment: 'prod', name: null, companies: null, shared: false, alone: true };
+    const COMPANIES = [{ id: 'c1', name: 'Armor SA' }, { id: 'c2', name: 'Bretagne SAS' }];
     const asks = (key: string, more: Parameters<typeof aDifference>[1] = {}) => aDifference(key, {
       kind: 'no_deployment', technology: null, application: { kind: 'application', id: 'p1', reference: 'APP-26', name: 'SonarQube', editor: null } as any, recorded: null, read: null,
-      deployments: { in_service: [PROD], new_in: ['test', 'dev'], chosen: { id: 'i1' } }, ...more,
+      deployments: { environment: 'qa', in_service: [PROD], new_in: ['test', 'dev'], companies: COMPANIES, chosen: { id: 'i1' } }, ...more,
     });
     const ASK = 'SonarQube: Which deployment is this server in?';
     const menu = () => screen.findByRole('combobox', { name: 'Deployment: SonarQube' });
@@ -650,7 +651,7 @@ describe('Inventory import', () => {
       await screen.findByRole('group', { name: ASK });
       expect(await menu()).toHaveTextContent('Prod');
       fireEvent.mouseDown(await menu());
-      expect((await screen.findAllByRole('option')).map((node) => node.textContent)).toEqual(['Prod', 'New deployment: Test', 'New deployment: Dev']);
+      expect((await screen.findAllByRole('option')).map((node) => node.textContent)).toEqual(['Prod', 'New deployment: Test', 'New deployment: Dev', 'Other deployment…']);
       fireEvent.click(screen.getByRole('option', { name: 'New deployment: Test' }));
       fireEvent.click(screen.getByRole('button', { name: 'Confirm: SonarQube' }));
       await heading('What will change (1)');
@@ -670,7 +671,7 @@ describe('Inventory import', () => {
     });
 
     it('waits for a choice when several deployments are alike, told apart by their name', async () => {
-      server.differences = [asks('k1', { kind: 'several_deployments', deployments: { in_service: [{ ...PROD, alone: false, companies: [{ name: 'Example SA' }] }, { ...PROD, id: 'i2', alone: false, name: 'Europe' }], new_in: ['test'], chosen: null } })];
+      server.differences = [asks('k1', { kind: 'several_deployments', deployments: { environment: 'prod', in_service: [{ ...PROD, alone: false, companies: [{ id: 'c1', name: 'Example SA' }] }, { ...PROD, id: 'i2', alone: false, name: 'Europe' }], new_in: ['test'], companies: COMPANIES, chosen: null } })];
       show();
       expect(await menu()).toHaveTextContent('Choose a deployment');
       expect(screen.getByRole('button', { name: 'Confirm: SonarQube' })).toBeDisabled();
@@ -679,6 +680,83 @@ describe('Inventory import', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm: SonarQube' }));
       expect(await screen.findByText('Deployment: Prod · Europe')).toBeInTheDocument();
       expect(sent('POST /inventory/differences/answer')[0]).toMatchObject({ deployments: { k1: { id: 'i2' } } });
+    });
+
+    describe('without a question', () => {
+      const APP = { kind: 'application', id: 'p1', reference: 'APP-26', name: 'SonarQube', editor: null } as any;
+      const goes = (key: string, name: string) => asks(key, {
+        kind: 'deployment_proposed', server: { id: key, name, asset: null }, deployments: { environment: 'prod', in_service: [{ ...PROD, companies: [], shared: true }], new_in: ['test'], companies: COMPANIES, chosen: { id: 'i1' } },
+      });
+      const dialog = () => screen.findByRole('dialog', { name: 'Other deployment of SonarQube' });
+      const line = async () => within(await change('sonarqube'));
+      const pick = async (field: RegExp | string, options: string[]) => {
+        fireEvent.mouseDown(within(await dialog()).getByRole('combobox', { name: field }));
+        for (const option of options) fireEvent.click(await screen.findByRole('option', { name: option }));
+        if (options.length > 1 || field === 'Companies' || field === 'Servers') fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      };
+      beforeEach(() => {
+        server.software = new FakeInventory([aSoftware('s1', 'sonarqube', { state: 'ready', target: APP, decided_by: 'person' })]).software;
+        server.differences = [goes('k1', 'SRV-01'), goes('k2', 'SRV-02')];
+      });
+
+      it('says where the servers go, and moves them all at once, with a way back', async () => {
+        show();
+        const place = await (await line()).findByRole('combobox', { name: 'Deployment: SonarQube' });
+        expect(place).toHaveTextContent('Deployment: Prod');
+        expect((await line()).queryByText('SRV-01, SRV-02')).not.toBeInTheDocument();
+        expect(screen.queryByRole('group', { name: ASK })).not.toBeInTheDocument();
+        fireEvent.mouseDown(place);
+        fireEvent.click(await screen.findByRole('option', { name: 'New deployment: Test' }));
+        expect(await screen.findByText('SonarQube: New deployment: Test')).toBeInTheDocument();
+        expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k1', 'k2'], answer: 'take', values: { k1: 'v1', k2: 'v1' }, deployments: { k1: { environment: 'test' }, k2: { environment: 'test' } } }]);
+        await waitFor(async () => expect(await menu()).toHaveTextContent('New deployment: Test'));
+        await writeButton(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        await waitFor(async () => expect(await menu()).toHaveTextContent('Deployment: Prod'));
+        expect(sent('POST /inventory/differences/answer')[1]).toMatchObject({ keys: ['k1', 'k2'], answer: null });
+      });
+
+      it('gives one of them a second deployment in the same environment, for one company', async () => {
+        show();
+        await (await line()).findByRole('combobox', { name: 'Deployment: SonarQube' });
+        await choose('Other deployment…');
+        const save = () => screen.getByRole('button', { name: 'Confirm' });
+        expect(within(await dialog()).getByText(/already has a Prod deployment/)).toBeInTheDocument();
+        expect(save()).toBeDisabled();
+        await pick('Servers', ['SRV-01']);
+        await pick('Companies', ['Bretagne SAS']);
+        fireEvent.change(within(await dialog()).getByRole('textbox', { name: 'Name' }), { target: { value: ' Bretagne ' } });
+        expect(within(await dialog()).queryByText(/already has a Prod deployment/)).not.toBeInTheDocument();
+        fireEvent.click(save());
+        expect(await screen.findByRole('combobox', { name: 'Deployment: SonarQube (SRV-02)' })).toHaveTextContent('New deployment: Prod · Bretagne · Bretagne SAS');
+        expect(screen.getByRole('combobox', { name: 'Deployment: SonarQube (SRV-01)' })).toHaveTextContent('Deployment: Prod');
+        expect(sent('POST /inventory/differences/answer')).toEqual([{ keys: ['k2'], answer: 'take', values: { k2: 'v1' }, deployments: { k2: { environment: 'prod', name: 'Bretagne', company_ids: ['c2'] } } }]);
+      });
+
+      it('keeps the deployment said when the answer is refused', async () => {
+        show();
+        await (await line()).findByRole('combobox', { name: 'Deployment: SonarQube' });
+        server.once.set('POST /inventory/differences/answer', { status: 200, data: { updated: 0, skipped: [{ id: 'k1', reason: 'deployment_environment_taken' }, { id: 'k2', reason: 'deployment_environment_taken' }] } });
+        await choose('New deployment: Test');
+        expect(await screen.findByText('2 left unchanged: the application already has this deployment, in service or retired.')).toBeInTheDocument();
+        await waitFor(async () => expect(await menu()).toHaveTextContent('Deployment: Prod'));
+      });
+    });
+
+    it('answers a question with another deployment, and asks again with it', async () => {
+      server.differences = [asks('k1')];
+      show();
+      await choose('Other deployment…');
+      const window = within(await screen.findByRole('dialog', { name: 'Other deployment of SonarQube' }));
+      expect(window.queryByRole('combobox', { name: 'Servers' })).not.toBeInTheDocument();
+      expect(window.getByRole('combobox', { name: 'Environment' })).toHaveTextContent('QA');
+      fireEvent.click(window.getByRole('button', { name: 'Confirm' }));
+      await heading('What will change (1)');
+      expect(sent('POST /inventory/differences/answer')[0]).toMatchObject({ deployments: { k1: { environment: 'qa', name: null, company_ids: [] } } });
+      expect(group('Records updated (1)').getByText('New deployment: QA · all companies')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo: SonarQube' }));
+      await screen.findByRole('group', { name: ASK });
+      expect(await menu()).toHaveTextContent('New deployment: QA · all companies');
     });
 
     it('says the environments a new application gets', async () => {

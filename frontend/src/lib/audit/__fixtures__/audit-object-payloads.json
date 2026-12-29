@@ -6334,6 +6334,36 @@
         "app_instance_id": null,
         "environment": null
       }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "deployment_proposed",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": null,
+        "app_instance_id": null,
+        "environment": null
+      },
+      "after": {
+        "difference": "deployment_proposed",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "take",
+        "app_instance_id": null,
+        "environment": "prod",
+        "deployment_name": "Bretagne",
+        "company_ids": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
     }
   ],
   "inventory_software": [

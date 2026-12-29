@@ -1,11 +1,14 @@
 import type {
-  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryPlace, InventoryServer, InventorySoftware, InventorySiteAnswer, InventorySoftwareType, InventoryTarget,
+  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryPlace, InventoryPlacement, InventoryServer, InventorySoftware, InventorySiteAnswer, InventorySoftwareType, InventoryTarget,
 } from '../api/endpoints/inventory';
 
 /**
  * The software inventory server, in memory, as `doc/api-reference.md` writes it: enough of it for the
  * tests of its screen and for a look at the page in a browser. Type-only imports: Node runs it as is.
  */
+
+/** Where a server goes without a question: a row the differences leave out. */
+const PLACED = 'deployment_proposed';
 
 type Answer = { status: number; data: unknown };
 type Params = Record<string, unknown>;
@@ -51,6 +54,8 @@ export class FakeInventory {
   software: Ruled<InventorySoftware>[];
   servers: Ruled<InventoryServer>[];
   differences: InventoryDifference[] = [];
+  /** What was chosen for a server before a person answered. */
+  private proposed = new Map<string, NonNullable<InventoryDifference['deployments']>['chosen']>();
   /** The records typed by hand that Apply completes, and the deployments it creates. */
   identified: NonNullable<InventoryApplication['identified']>['items'] = [];
   deployments: NonNullable<InventoryApplication['applications']['deployments']>['items'] = [];
@@ -100,7 +105,8 @@ export class FakeInventory {
     if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => (!params.updates || !!row.updates) && (!params.not_reason || row.reason !== params.not_reason) && (!params.place || row.place === params.place) && (!params.action || row.proposal?.action === params.action)), params));
     if (route === 'GET /inventory/differences') {
       const q = String(params.q ?? '').toLowerCase();
-      const found = this.differences.filter((row) => [row.server.name, row.technology?.name ?? ''].some((name) => name.toLowerCase().includes(q)));
+      // Where the servers go is read when it is asked for, as no question.
+      const found = this.differences.filter((row) => (params.kind ? row.kind === params.kind : row.kind !== PLACED) && (!params.application || (row.application as { id?: string } | null)?.id === params.application) && [row.server.name, row.technology?.name ?? ''].some((name) => name.toLowerCase().includes(q)));
       const of = (answer: unknown) => found.filter((row) => (row.answer ?? 'open') === answer);
       const count = (answer: string) => new Set(of(answer).map(({ key }) => key)).size;
       return ok({ ...this.page(params.answer ? of(params.answer) : found, params), counts: { open: count('open'), take: count('take'), keep: count('keep') } });
@@ -115,7 +121,9 @@ export class FakeInventory {
       this.differences.forEach((row) => {
         if (!known.includes(row.key)) return;
         row.answer = body.answer as InventoryDifference['answer'];
-        if (row.deployments && places[row.key]) row.deployments = { ...row.deployments, chosen: places[row.key] };
+        if (!row.deployments) return;
+        if (!this.proposed.has(row.key)) this.proposed.set(row.key, row.deployments.chosen);
+        row.deployments = { ...row.deployments, chosen: places[row.key] ?? (row.kind === PLACED && !body.answer ? this.proposed.get(row.key)! : row.deployments.chosen) };
       });
       return ok({ updated: known.length, skipped: keys.filter((key) => !known.includes(key)).map((id) => ({ id, reason: changed.includes(id) ? 'changed' : 'settled_on_record' })) });
     }
@@ -262,13 +270,27 @@ export class FakeInventory {
         items: software.slice(0, 100).map(({ target }) => ({ action: 'create' as const, technology: named(target), version: '2.4.58', server: 'SRV-01' })),
       },
       operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })) },
-      applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [], deployments: { created: this.deployments.length, items: this.deployments } },
+      applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [], deployments: { created: this.deployments.length, items: this.deployments }, placements: this.placements() },
       identified: { records: this.identified.length, items: this.identified },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
       differences: 0,
-      updated: { servers: this.differences.filter(({ answer }) => answer === 'take').length, items: [] },
+      updated: { servers: this.differences.filter(({ kind, answer }) => answer === 'take' && kind !== PLACED).length, items: [] },
       refused: { total: 0, items: [] },
     };
+  }
+
+  /** By application, then by deployment. */
+  private placements(): InventoryPlacement[] {
+    const found = new Map<string, InventoryPlacement>();
+    for (const { kind, application, deployments, server } of this.differences) {
+      if (kind !== PLACED) continue;
+      const { chosen, environment: _, ...offer } = deployments!;
+      const placement = found.get(JSON.stringify(application)) ?? { application: application!, ...offer, groups: [] };
+      const same = placement.groups.find((group) => JSON.stringify(group.chosen) === JSON.stringify(chosen));
+      if (same) { same.servers += 1; if (same.items.length < 3) same.items.push(server.name); } else placement.groups.push({ chosen: chosen!, servers: 1, items: [server.name] });
+      found.set(JSON.stringify(application), placement);
+    }
+    return Array.from(found.values());
   }
 
   private apply(body: Params): Answer {

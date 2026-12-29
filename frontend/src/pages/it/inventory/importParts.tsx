@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, Checkbox, IconButton, Link, MenuItem, Select, Typography } from '@mui/material';
+import { Box, Button, Checkbox, IconButton, Link, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CheckIcon from '@mui/icons-material/Check';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -9,7 +9,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import PageHeader from '../../../components/PageHeader';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
-import { drawerMenuItemSx, tealLinkSx } from '../../../theme/formSx';
+import { tealLinkSx } from '../../../theme/formSx';
 import { K } from './inventoryText';
 
 /**
@@ -37,8 +37,6 @@ export type Question = {
   ask: string;
   why?: React.ReactNode;
   /** What the first answer holds, chosen beside it. */
-  choice?: { label: string; placeholder: string; value: string; options: ReadonlyArray<{ value: string; label: string }>; onChange: (value: string) => void };
-  /** The same, for a field of its own. */
   field?: React.ReactNode;
   /** What the answer may cover too. */
   also?: { label: string; checked: boolean; onChange: (checked: boolean) => void };
@@ -174,20 +172,6 @@ export function Questions({ rows, busy = false, children }: { rows: readonly Que
             </Box>
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.75, justifyContent: { md: 'flex-end' }, maxWidth: { md: 520 } }}>
-            {row.choice && (
-              <Select
-                variant="standard"
-                displayEmpty
-                value={row.choice.value}
-                disabled={busy}
-                onChange={(event) => row.choice!.onChange(event.target.value)}
-                renderValue={(value) => row.choice!.options.find((option) => option.value === value)?.label ?? row.choice!.placeholder}
-                SelectDisplayProps={{ 'aria-label': `${row.choice.label}: ${row.name}` } as React.HTMLAttributes<HTMLDivElement>}
-                sx={{ mr: 0.75, fontSize: 13, maxWidth: 300 }}
-              >
-                {row.choice.options.map(({ value, label }) => <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{label}</MenuItem>)}
-              </Select>
-            )}
             {row.field}
             {row.answers.map((answer) => {
               const common = { variant: 'action' as const, size: 'small' as const, 'aria-label': `${answer.label}: ${row.name}`, 'data-answer': '' };

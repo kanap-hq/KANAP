@@ -1321,7 +1321,9 @@
           "several_candidates": "plusieurs propositions, choisissez-en une",
           "no_location": "aucun site à proposer, créez-en un d’abord",
           "settled_on_record": "cela se règle sur la fiche",
-          "deployment_missing": "choisissez un déploiement"
+          "deployment_missing": "choisissez un déploiement",
+          "deployment_environment_taken": "l’application a déjà ce déploiement, en service ou retiré",
+          "deployment_name_too_long": "le nom du déploiement est trop long"
         }
       },
       "picker": {
@@ -1497,6 +1499,8 @@
         "deployment": "Déploiement",
         "chooseDeployment": "Choisir un déploiement",
         "newDeployment": "Nouveau déploiement : {{environment}}",
+        "otherDeployment": "Autre déploiement…",
+        "otherTitle": "Autre déploiement de {{name}}",
         "choose": "Valider"
       },
       "detail": {

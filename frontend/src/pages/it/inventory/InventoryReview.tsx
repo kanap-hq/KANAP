@@ -16,6 +16,7 @@ import {
   type InventoryNewAsset,
   type InventoryPage,
   type InventoryPlace,
+  type InventoryPlacement,
   type InventoryPreview,
   type InventoryServer,
   type InventorySiteAnswer,
@@ -39,8 +40,10 @@ import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMess
 import { compareEnvironments, environmentLabel } from '../../../utils/applicationEnvironments';
 import { softwareListPath } from '../../../utils/softwareKind';
 import ApplicationSummary from './ApplicationSummary';
+import DeploymentDialog from './DeploymentDialog';
+import DeploymentSelect from './DeploymentSelect';
 import DetailDialog, { type DetailOf } from './DetailDialog';
-import { byKey, choiceValue, deploymentOptions, differencePage, differenceWords, type DifferenceRow } from './differenceText';
+import { byKey, choiceValue, deploymentText, differencePage, differenceWords, type DifferenceRow } from './differenceText';
 import FileDrop from './FileDrop';
 import { GlpiOff, GlpiReadButton, GlpiSourceLine } from './GlpiSource';
 import {
@@ -263,7 +266,11 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     else { setAsking(null); onServer(row, { action: 'create' }, 'newServer'); }
   };
   /** The deployment chosen for a question, until it is answered. */
-  const [chosen, setChosen] = React.useState<Readonly<Record<string, string>>>({});
+  const [chosen, setChosen] = React.useState<Readonly<Record<string, InventoryDeploymentChoice>>>({});
+  /** The servers another deployment is asked for, in its window. */
+  const [placing, setPlacing] = React.useState<{ name: string; rows: InventoryDifference[]; onSave: (rows: InventoryDifference[], choice: InventoryDeploymentChoice) => void } | null>(null);
+  /** The deployment just chosen on a line, until what will change is read again. */
+  const [moved, setMoved] = React.useState<{ group: string; to: InventoryDeploymentChoice } | null>(null);
   /** The site chosen for a place, until it is answered, and whether the places beside it have the same. */
   const [sites, setSites] = React.useState<Readonly<Record<string, { site?: InventorySiteAnswer; also?: boolean }>>>({});
   const [placesShown, setPlacesShown] = React.useState(PLACES_SHOWN);
@@ -289,8 +296,36 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     else void forPlace(place, (rows) => [step(rows.map(({ id }) => id))], message);
   };
   const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null, deployment: InventoryDeploymentChoice | null = null) => (
-    send([{ kind: 'differences', rows: deployment ? rows.map((row) => ({ ...row, deployments: row.deployments && { ...row.deployments, chosen: deployment } })) : rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
+    send([{ kind: 'differences', rows, decision: answer, chosen: deployment ?? undefined }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
   );
+  /** The servers of an application that go to one deployment without a question. */
+  const placedIn = async (application: string, deployment: InventoryDeploymentChoice) => (
+    await readAll(({ page: at, limit }) => inventoryApi.differences({ source, kind: 'deployment_proposed', application, page: at, limit }), {})
+  ).filter((row) => choiceValue(row.deployments?.chosen) === choiceValue(deployment));
+  /** They go to another one: all of them, or `rows`. */
+  const place = async (application: { id: string; name: string }, offer: InventoryPlacement, from: InventoryDeploymentChoice, to: InventoryDeploymentChoice, rows?: InventoryDifference[]) => {
+    setResult(null);
+    if (!rows) setMoved({ group: `${application.id}|${choiceValue(from)}`, to });
+    await decide(
+      async () => [{ kind: 'differences', rows: rows ?? await placedIn(application.id, from), decision: 'take', chosen: to }],
+      said('chosen', application.name, { target: deploymentText(t, offer, to) ?? '' }),
+    );
+    // Already read again after the answer: this waits for it.
+    await queryClient.invalidateQueries({ queryKey: PREVIEW_KEY }, { cancelRefetch: false });
+    setMoved(null);
+  };
+  const placeElsewhere = async (application: { id: string; name: string }, offer: InventoryPlacement, from: InventoryDeploymentChoice) => {
+    setWorking(true);
+    try {
+      const rows = await placedIn(application.id, from);
+      if (rows.length > 0) setPlacing({ name: application.name, rows, onSave: (some, to) => { void place(application, offer, from, to, some); } });
+      else await refresh();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
+    } finally {
+      setWorking(false);
+    }
+  };
   /** The questions about a site to answer with all those between the same two sites. */
   const [alike, setAlike] = React.useState<Readonly<Record<string, boolean>>>({});
   const answerAlike = async ({ recorded, read }: InventoryDifference, answer: InventoryDifferenceAnswer) => {
@@ -444,16 +479,27 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       const words = differenceWords(t, locale, item);
       const page = differencePage(item.row);
       const { key, can_take, deployments } = item.row;
-      const options = can_take && deployments ? deploymentOptions(t, deployments) : null;
       const several = item.row.kind === 'location_differs' && askedDifferences.rows.some((row) => row.key !== key && row.kind === item.row.kind && row.recorded?.version === item.row.recorded?.version && row.read?.version === item.row.read?.version);
       const answer = (given: InventoryDifferenceAnswer, deployment?: InventoryDeploymentChoice) => (
         several && alike[key] ? void answerAlike(item.row, given) : answerDifference(item, words.name, given, deployment));
-      const picked = options?.find(({ value }) => value === chosen[key]) ?? options?.find(({ value }) => value === choiceValue(deployments!.chosen));
+      const offer = can_take ? deployments : undefined;
+      // One retired since is no longer a choice.
+      const picked = offer ? [chosen[key], offer.chosen].find((choice) => deploymentText(t, offer, choice)) ?? null : null;
+      const choose = (choice: InventoryDeploymentChoice) => setChosen((current) => ({ ...current, [key]: choice }));
       return {
         key: `differences:${item.row.key}`, name: words.name, on: words.on && t(`${K}review.on`, { servers: words.on }), ask: words.ask, why: words.why,
-        choice: options ? { label: t(`${K}differences.deployment`), placeholder: t(`${K}differences.chooseDeployment`), value: picked?.value ?? '', options, onChange: (value) => setChosen((current) => ({ ...current, [key]: value })) } : undefined,
+        field: offer && (
+          <DeploymentSelect
+            name={words.name}
+            offer={offer}
+            chosen={picked}
+            disabled={working || writing}
+            onChoose={choose}
+            onOther={() => setPlacing({ name: words.name, rows: [item.row], onSave: (_, choice) => { choose(choice); answer('take', choice); } })}
+          />
+        ),
         answers: [
-          ...(words.take ? [{ key: 'take', label: words.take, disabled: !!options && !picked, onClick: () => answer('take', picked?.choice) }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
+          ...(words.take ? [{ key: 'take', label: words.take, disabled: !!offer && !picked, onClick: () => answer('take', picked ?? undefined) }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
           { key: 'keep', label: words.keep, onClick: () => answer('keep') },
         ],
         also: several ? { label: t(`${K}places.alsoServers`), checked: !!alike[key], onChange: (checked) => setAlike((current) => ({ ...current, [key]: checked })) } : undefined,
@@ -518,6 +564,8 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       ? Array.from(new Set((plan?.applications.deployments?.items ?? []).flatMap(({ application, environment }) => (!isWithheld(application) && application.kind === 'new_application' && application.name === target.name ? [environment] : [])))).sort(compareEnvironments)
       : [];
     const reasoned = fresh && row.decided_by === 'kad' && row.decision_note;
+    const application = target?.kind === 'application' && !isWithheld(target) ? target : null;
+    const placement = application && plan?.applications.placements?.find((one) => !isWithheld(one.application) && one.application.id === application.id);
     return {
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), note: unreadableText(t, row) || null,
       to: target && (
@@ -526,6 +574,23 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
             ? <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1 }}><span>{targetName(t, target)}</span>{typeMenu(row, target)}</Box>
             : <>{targetName(t, target)}{'reference' in target && target.reference && <Tag>{target.reference}</Tag>}</>}
           {environments.length > 0 && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t(`${K}proposal.deployments`, { count: environments.length, environments: environments.map((one) => environmentLabel(t, one)).join(', ') })}</Box>}
+          {application && placement && placement.groups.map((group) => {
+            const servers = placement.groups.length > 1 && [group.items.join(', '), group.servers > group.items.length && t(`${K}places.more`, { count: group.servers - group.items.length })].filter(Boolean).join(' · ');
+            return (
+              <Box key={choiceValue(group.chosen)} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, fontSize: 12, color: 'kanap.text.tertiary' }}>
+                <DeploymentSelect
+                  inline
+                  name={servers ? `${application.name} (${servers})` : application.name}
+                  offer={placement}
+                  chosen={moved?.group === `${application.id}|${choiceValue(group.chosen)}` ? moved.to : group.chosen}
+                  disabled={working || writing || !!moved}
+                  onChoose={(to) => { void place(application, placement, group.chosen, to); }}
+                  onOther={() => { void placeElsewhere(application, placement, group.chosen); }}
+                />
+                {servers && <span>{servers}</span>}
+              </Box>
+            );
+          })}
           {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
           {reasoned && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}><KadMark /> {reasoned}</Box>}
         </>
@@ -802,6 +867,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
           onClose={() => setAsking(null)}
           onSave={(asset) => { setAsking(null); onServer(asking.row, { action: 'create', asset }, 'newServer'); }}
         />
+      )}
+      {placing && (
+        <DeploymentDialog name={placing.name} rows={placing.rows} onClose={() => setPlacing(null)} onSave={(rows, choice) => { setPlacing(null); placing.onSave(rows, choice); }} />
       )}
       {detail && <DetailDialog of={detail} onClose={() => setDetail(null)} />}
       {reporting && result && (

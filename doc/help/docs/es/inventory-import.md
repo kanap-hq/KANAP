@@ -116,7 +116,7 @@ Cuando el inventario y una ficha no dicen lo mismo, es una pregunta como las dem
 | La aplicación del software no tiene despliegue en el entorno del servidor, o tiene varios | Elija el **Despliegue** y después **Confirmar**. O **Ignorar**. |
 | Hay varias respuestas posibles, o el valor corresponde a otra fuente como Netbox | **Abrir la ficha** para resolverlo ahí, o **Conservar**. |
 
-**¿En qué despliegue está este servidor?** El menú muestra los despliegues en servicio de la aplicación y después un despliegue nuevo para cada entorno que no tiene ninguno. Kadratis selecciona el único despliegue de la aplicación, o uno nuevo en el entorno del servidor. Cámbielo si hace falta. Cuando la aplicación tiene exactamente un despliegue en ese entorno, Kadratis no pregunta nada. Si el despliegue elegido ya no está en servicio en el momento de la actualización, la pregunta vuelve.
+**¿En qué despliegue está este servidor?** El menú muestra los despliegues en servicio de la aplicación y después un despliegue nuevo para cada entorno que no tiene ninguno. **Otro despliegue…** crea uno junto a los demás, por ejemplo un segundo despliegue de producción para una empresa: indique su entorno, su nombre y sus empresas. Las empresas propuestas son las de la aplicación. Kadratis selecciona el único despliegue de la aplicación, o uno nuevo en el entorno del servidor. Cámbielo si hace falta. Cuando la aplicación tiene exactamente un despliegue en ese entorno, Kadratis no pregunta nada: la línea del software lo muestra en **Lo que va a cambiar**, y puede cambiarlo ahí. Si el despliegue elegido ya no está en servicio en el momento de la actualización, la pregunta vuelve.
 
 Cuando toma el inventario, la ficha cambia en la próxima actualización. Hasta entonces, la fila está en **Fichas actualizadas**. Una vez que ha tomado una versión, las próximas importaciones la mantienen al día.
 
@@ -148,7 +148,7 @@ El modelo de IA recibe el editor, el nombre, las versiones y los sistemas de un 
 - **Servidores nuevos**: cada uno tiene un tipo, un entorno y una ubicación, propuestos según el inventario, sus últimas elecciones y sus demás servidores. Una ubicación que cree aquí se escribe con el resto, cuando haga clic en **Actualizar Kadratis**. Cámbielos en la fila, o para todos los servidores nuevos en la fila **Para todos**. **Modificar** vincula el servidor con una ficha que ya tiene. **Ignorar** lo deja de lado, con su software.
 - **Servidores que ya están en Kadratis**: la ficha reconocida para cada servidor, y por qué.
 - **Fichas actualizadas**: un sistema operativo o un número exacto nuevo en un servidor que ya tiene, las diferencias en las que usted tomó el inventario, y las tecnologías y utilidades por completar.
-- **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities). Una aplicación nueva muestra también los entornos de sus despliegues.
+- **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities). Una aplicación nueva muestra también los entornos de sus despliegues. Una aplicación que ya tiene muestra el despliegue al que van sus servidores nuevos: haga clic en él para elegir otro. **Otro despliegue…** permite también elegir cuáles de esos servidores van ahí.
 
 Una tecnología o una utilidad introducida a mano sin identificador se completa en la próxima actualización, cuando Kadratis está seguro del producto: el mismo nombre, y ningún otro editor. La fila indica, por ejemplo, «Por completar: editor Grafana Labs, identificadores de Grafana». Su nombre se conserva, y los identificadores que usted quitó no vuelven. La actualización automática de GLPI no completa estas fichas.
 
@@ -246,7 +246,7 @@ En GLPI, la cuenta necesita el derecho de leer los lugares. Sin él, los servido
 
 ### Actualización automática
 
-Active **Actualizar automáticamente** para que GLPI se lea cada 6 horas. Empieza después de una primera lectura iniciada por una persona. Los servidores ya escritos se mantienen al día: su sistema operativo y el software ya escrito en al menos un servidor. Los servidores nuevos, el software nuevo y las diferencias le esperan en la página, igual que un sistema operativo que todavía no está entre sus tecnologías.
+Active **Actualizar automáticamente** para que GLPI se lea cada 6 horas. Empieza después de una primera lectura iniciada por una persona. Los servidores ya escritos se mantienen al día: su sistema operativo y el software ya escrito en al menos un servidor. Cuando una aplicación se encuentra en otro de estos servidores, Kadratis pone ese servidor en el único despliegue de su entorno, o en el que usted eligió aquí. Los servidores nuevos, el software nuevo y las diferencias le esperan en la página, igual que un sistema operativo que todavía no está entre sus tecnologías.
 
 ### Cuando GLPI cambia
 
