@@ -34,8 +34,9 @@ function judge(tech: Pick<MatchTechnology, 'products' | 'names'>, { blocks = [],
   return basis && `${basis} ${sources.join('+')}`;
 }
 
-const JAVA_SE: CveName = { vendor: 'Oracle Corporation', product: 'Oracle Java SE' };
-const ORACLE_JDK = { products: ['a:oracle:jdk', 'a:oracle:jre', 'a:oracle:java_se'], names: [JAVA_SE] };
+/** The names of the catalog: Oracle has filed Java under each of them. */
+const JAVA_SE: CveName[] = ['Oracle Java SE', 'Java', 'Java SE JDK and JRE'].map((product) => ({ vendor: 'Oracle Corporation', product }));
+const ORACLE_JDK = { products: ['a:oracle:jdk', 'a:oracle:jre', 'a:oracle:java_se'], names: JAVA_SE };
 /** Temurin, Corretto and the others read the CVE of Java in the NVD only, on the products of Oracle. */
 const TEMURIN = { products: ['a:eclipse:temurin', 'a:oracle:jdk', 'a:oracle:openjdk'], names: [] };
 const october: Published = {
@@ -61,9 +62,57 @@ function testANewerJavaIsNot() {
 
 function testWhatCannotBeReadStaysToConfirm() {
   // A range, or a name that is no Java number: a newer Java 8 is not cleared on what was not read.
-  for (const other of [named('8u100', { lessThanOrEqual: '8u600' }), named('JRockit R28.3.18')]) {
+  for (const other of [named('8u100', { lessThanOrEqual: '8u600' }), named('see the advisory')]) {
     assert.equal(judge(ORACLE_JDK, { blocks: [block('Oracle Java SE', [named('8u503'), other])] }, '8u511'), 'version_not_comparable cve_org', other.version!);
   }
+}
+
+/** The texts of the advisories up to 2024: several versions in one, and the other products of the same name. */
+function testTheFormerTextsAreRead() {
+  const java = (product: string, ...texts: string[]): Published => ({ blocks: [block(product, texts.map((text) => named(text)))] });
+  const texts: Array<[Published, string[], string[]]> = [
+    [java('Java', 'Java SE: 7u231, 8u221, 11.0.4, 13', 'Java SE Embedded: 8u221'), ['8u202', '1.8.0_221-b11', '11.0.2', '7u80'], ['8u402', '11.0.28', '17.0.5', '21.0.13', '13.0.1']],
+    [java('Java', 'Java SE: 6u171', '7u161', '8u152', '9.0.1; Java SE Embedded: 8u151; JRockit: R28.3.16'), ['8u144', '9.0.1'], ['8u402', '10.0.1', '21.0.5']],
+    [java('Java SE JDK and JRE', 'Oracle Java SE:8u391', 'Oracle Java SE:8u391-perf', 'Oracle Java SE:17.0.9', 'Oracle GraalVM for JDK:21.0.1', 'Oracle GraalVM Enterprise Edition:20.3.12'), ['8u202', '17.0.5'], ['8u402', '17.0.12', '21.0.0.1', '21.0.13']],
+    // Other products only, filed under Java.
+    [java('Java', '; Java SE Embedded: 8u181', 'JRockit: R28.3.17', 'Java Advanced Management Console: 2.12'), [], ['8u144', '8u402', '21.0.5']],
+  ];
+  for (const [published, concerned, clear] of texts) {
+    const text = published.blocks![0].versions[0].version;
+    for (const number of concerned) assert.equal(judge(ORACLE_JDK, published, number), 'version_in_range cve_org', `${text} | ${number}`);
+    for (const number of clear) assert.equal(judge(ORACLE_JDK, published, number), null, `${text} | ${number}`);
+  }
+  // A release installed without its number: another release is left out, its own stays to confirm.
+  assert.equal(judge(ORACLE_JDK, texts[0][0], '21'), null);
+  assert.equal(judge(ORACLE_JDK, texts[0][0], '8'), 'version_not_comparable cve_org');
+}
+
+/** GraalVM reads its own versions under the names it shares with Java. */
+function testGraalVmReadsItsOwn() {
+  const graalvm = { products: ['a:oracle:graalvm_for_jdk'], names: [{ vendor: 'Oracle Corporation', product: 'Oracle GraalVM for JDK' }, { vendor: 'Oracle Corporation', product: 'Oracle GraalVM' }] };
+  const shared: Published = { blocks: [block('Oracle GraalVM', [named('Oracle Java SE:21.0.9'), named('Oracle GraalVM for JDK:21.0.4'), named('oracle_graalvm_enterprise_edition_21.3.11')])] };
+  assert.equal(judge(graalvm, shared, '21.0.2'), 'version_in_range cve_org');
+  assert.equal(judge(graalvm, shared, '21.0.7'), null);
+  // A number of its own for a Java release: not read.
+  assert.equal(judge(graalvm, { blocks: [block('Oracle GraalVM for JDK', [named('Oracle GraalVM for JDK 17:23.0.13.1')])] }, '17.0.12'), 'version_not_comparable cve_org');
+}
+
+/** The NVD, on Java 8: the end of a range has its update in the CPE, and the first Java 8 is `8` or `1.8.0`. */
+function testTheRangesOfTheNvdAreRead() {
+  const range = (criteria: string, version_end: string, patch: object = {}) => ({ ...cpe(criteria), version_exact: null, version_end, end_including: true, ...patch });
+  const judged = (criteria: object[], number: string) => {
+    const { basis } = arbitrate(readingsOf(TEMURIN as unknown as MatchTechnology, { criteria, blocks: [], oracle: true } as unknown as Evidence, { label: number, cpe_version: number }));
+    return basis;
+  };
+  const old = [range('cpe:2.3:a:oracle:jdk:*:update144:*:*:*:*:*:*', '1.8.0')];
+  for (const number of ['1.8.0_121-b13', '8u144', '1.7.0_80']) assert.equal(judged(old, number), 'version_in_range', number);
+  for (const number of ['1.8.0_402-b06', '8u152', '11.0.2', '21.0.5']) assert.equal(judged(old, number), null, number);
+  const openjdk = [
+    ...['8:-', '8:milestone2', '8:update101', '8:update312'].map((end) => cpe(`cpe:2.3:a:oracle:openjdk:${end}:*:*:*:*:*:*`)),
+    range('cpe:2.3:a:oracle:openjdk:*:*:*:*:*:*:*:*', '11.0.13', { version_start: '11', start_including: true }),
+  ];
+  for (const number of ['1.8.0_302-b08', '11.0.5']) assert.equal(judged(openjdk, number), 'version_in_range', number);
+  for (const number of ['1.8.0_402-b06', '11.0.28', '17.0.5']) assert.equal(judged(openjdk, number), null, number);
 }
 
 function testAnotherAssignerSaysOnlyWhatItNames() {
@@ -117,7 +166,7 @@ function testFollowsOracle() {
 }
 
 const tests = {
-  testAnOlderJavaIsConcerned, testANewerJavaIsNot, testWhatCannotBeReadStaysToConfirm, testAnotherAssignerSaysOnlyWhatItNames, testTheOtherProductsAreToConfirm,
+  testAnOlderJavaIsConcerned, testANewerJavaIsNot, testWhatCannotBeReadStaysToConfirm, testTheFormerTextsAreRead, testGraalVmReadsItsOwn, testTheRangesOfTheNvdAreRead, testAnotherAssignerSaysOnlyWhatItNames, testTheOtherProductsAreToConfirm,
   testThePerformancePackIsApart, testJavaNumbers, testFollowsOracle,
 };
 const failures: string[] = [];
