@@ -2158,7 +2158,8 @@ export class VulnerabilitiesService {
       item.technology.name,
       item.editor ?? '',
       item.version ?? 'Unknown',
-      item.matching ? basisLabel[item.match_basis] : item.verdict_source ? 'Ruled out' : 'No longer matches',
+      !item.matching ? (item.verdict_source ? 'Ruled out' : 'No longer matches')
+        : item.may_be_fixed && item.match_basis === 'version_in_range' ? 'Exact number unknown' : basisLabel[item.match_basis],
       sourceLabel(item.match_sources),
       stateLabel[item.state],
       item.note ?? '',
