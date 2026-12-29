@@ -478,13 +478,9 @@ export class AppInstancesService {
     if (!payload || typeof payload !== 'object') {
       throw applicationBadRequest('body_required', 'Body is required');
     }
-    const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
-    const name = this.normalizeName(payload.name);
-    const companyIds = this.companiesOf(payload) ?? [];
     const lifecycle = await this.normalizeLifecycle(payload.lifecycle, app.tenant_id, mg, 'active');
     await this.lockApplication(mg, tenantId, app.id);
-    await this.assertCompaniesOfApplication(mg, tenantId, app.id, companyIds);
-    await this.assertDeploymentAvailable(mg, tenantId, app.id, { environment, companyIds, name }, null);
+    const { environment, name, companyIds } = await this.assertCreatable(app.id, payload, { manager: mg, tenantId });
 
     const ssoEnabled = this.normalizeBoolean(payload.sso_enabled, app.sso_enabled);
     const mfaSupported = this.normalizeBoolean(payload.mfa_supported, app.mfa_supported);
@@ -518,6 +514,20 @@ export class AppInstancesService {
     await this.checkKeysNow(mg, { environment, name });
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;
+  }
+
+  /** Refuses, as `create` would, a deployment this application cannot get: its name, a company, or one that is the same. */
+  async assertCreatable(
+    applicationId: string,
+    payload: { environment?: unknown; env?: unknown; environment_id?: unknown; name?: unknown; company_ids?: unknown; shared?: unknown },
+    { manager: mg, tenantId }: { manager: EntityManager; tenantId: string },
+  ): Promise<{ environment: AppInstance['environment']; name: string | null; companyIds: string[] }> {
+    const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
+    const name = this.normalizeName(payload.name);
+    const companyIds = this.companiesOf(payload) ?? [];
+    await this.assertCompaniesOfApplication(mg, tenantId, applicationId, companyIds);
+    await this.assertDeploymentAvailable(mg, tenantId, applicationId, { environment, companyIds, name }, null);
+    return { environment, name, companyIds };
   }
 
   private async findOrFail(instanceId: string, tenantId: string, manager?: EntityManager) {

@@ -16,13 +16,13 @@ import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
-import { DIFFERENCE_ANSWERS, withAnswers } from './difference-answers';
+import { DIFFERENCE_ANSWERS, withAnswers, type DeploymentChoice } from './difference-answers';
 import { newServerDefaults, onSite, type NewServerProposal } from './new-server';
 import { isWithin, placeAndAbove, placeKey, sitesOf, type NewSite, type Site, type SiteAnswer, type SiteFound } from './server-places';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
-import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
+import { InventoryApplyService, PROPOSED_PLACE, type DeploymentChoices, type Difference, type Placement, type ServerUpdate } from './inventory-apply.service';
 import { InventoryKadService } from './inventory-kad.service';
 import { lockInventory } from './inventory-memory';
 import { filledNumbers, isVersionName, LEFT_UTILITY, LET_GO, operatingSystemOf, pendingSql, TRACKED } from './inventory-plan';
@@ -1290,8 +1290,17 @@ const countsOf = ({ servers, completed, identified, updated, retired, technologi
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,
 });
 
-type OfApplication = { application: { kind: 'application'; id: string } | Extract<SoftwareTarget, { kind: 'new_application' }> };
-type Named = { applications: { items: OfApplication[]; deployments?: { items: OfApplication[] } } };
+type OfApplication = { application: { kind: 'application'; id: string } | Extract<SoftwareTarget, { kind: 'new_application' }>; deployment_name?: string | null };
+type Named = { applications: { items: OfApplication[]; deployments?: { items: OfApplication[] }; placements?: Placement[] } };
+
+/** The companies a deployment serves are for those who read the companies: null for the others. */
+const shownChoice = <C extends DeploymentChoice | null>(choice: C, { companies }: ApplicationRights): C => (companies || !choice || !('company_ids' in choice) ? choice : { ...choice, company_ids: [] });
+const shownDeployments = <D extends Pick<DeploymentChoices, 'in_service' | 'companies'> & { chosen?: DeploymentChoice | null }>(deployments: D, rights: ApplicationRights) => ({
+  ...deployments,
+  ...('chosen' in deployments ? { chosen: shownChoice(deployments.chosen ?? null, rights) } : {}),
+  in_service: deployments.in_service.map((row) => (rights.companies ? row : { ...row, companies: null, shared: false })),
+  companies: rights.companies ? deployments.companies : null,
+});
 
 const ANSWER_FILTERS = ['open', ...DIFFERENCE_ANSWERS] as const;
 
@@ -1303,22 +1312,34 @@ export async function showDifferences(all: readonly Difference[], query: Record<
   const { page, limit } = pageOf(query);
   const answer = oneOf(query.answer, ANSWER_FILTERS, 'answer');
   const q = boundedText(query.q, 100)?.toLowerCase();
-  const matching = all.filter((row) => (!query.kind || row.kind === query.kind) && (!query.source || row.source === query.source)
+  // Where the servers go is no question: it is read when it is asked for.
+  const matching = all.filter((row) => (query.kind ? row.kind === query.kind : row.kind !== PROPOSED_PLACE) && (!query.application || row.application_id === query.application) && (!query.source || row.source === query.source)
     && (!q || [row.server.name, row.server.asset?.name, row.technology?.name].some((name) => name?.toLowerCase().includes(q))));
   const answered = (wanted: (typeof ANSWER_FILTERS)[number]) => matching.filter((row) => (row.answer ?? 'open') === wanted);
   const kept = answer ? answered(answer) : matching;
   const rows = kept.slice((page - 1) * limit, page * limit);
   const names = await rights.named(rows.flatMap((row) => row.application_id ?? []));
   return {
-    items: rows.map(({ application_id, ...row }) => ({ ...row, application: application_id ? shownApplication(names.get(application_id)) : null })),
+    items: rows.map(({ application_id, deployments, ...row }) => ({ ...row, ...(deployments ? { deployments: shownDeployments(deployments, rights) } : {}), application: application_id ? shownApplication(names.get(application_id)) : null })),
     total: kept.length, page, limit, counts: Object.fromEntries(ANSWER_FILTERS.map((wanted) => [wanted, new Set(answered(wanted).map(({ key }) => key)).size])) as Record<(typeof ANSWER_FILTERS)[number], number>,
   };
 }
 
 /** A preview or a report as its reader may see it: the applications they do not read are not named. */
 export async function nameApplications<T extends Named>(report: T, rights: ApplicationRights) {
-  const { items, deployments } = report.applications;
-  const names = await rights.named([...items, ...(deployments?.items ?? [])].flatMap(({ application }) => (application.kind === 'application' ? [application.id] : [])));
-  const named = <I extends OfApplication>(rows: readonly I[]) => rows.map((item) => ({ ...item, application: item.application.kind === 'application' ? shownApplication(names.get(item.application.id)) : item.application }));
-  return { ...report, applications: { ...report.applications, items: named(items), ...(deployments ? { deployments: { ...deployments, items: named(deployments.items) } } : {}) } };
+  const { items, deployments, placements } = report.applications;
+  const names = await rights.named([...items, ...(deployments?.items ?? []), ...(placements ?? [])].flatMap(({ application }) => (application.kind === 'application' ? [application.id] : [])));
+  const named = <I extends OfApplication>(rows: readonly I[]) => rows.map((item) => {
+    const application = item.application.kind === 'application' ? shownApplication(names.get(item.application.id)) : item.application;
+    return { ...item, application, ...('withheld' in application && item.deployment_name ? { deployment_name: null } : {}) };
+  });
+  return {
+    ...report,
+    applications: {
+      ...report.applications, items: named(items),
+      ...(deployments ? { deployments: { ...deployments, items: named(deployments.items) } } : {}),
+      // Only those the person may write are placed for them.
+      ...(placements ? { placements: placements.map(({ groups, application, ...offer }) => ({ ...shownDeployments(offer, rights), application: shownApplication(names.get(application.id)), groups: groups.map((group) => ({ ...group, chosen: shownChoice(group.chosen, rights) })) })) } : {}),
+    },
+  };
 }

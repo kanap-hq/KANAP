@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { InventoryDeploymentChoice, InventoryDeployments, InventoryDifference } from '../../../api/endpoints/inventory';
+import type { InventoryDeploymentChoice, InventoryDeploymentOffer, InventoryDeployments, InventoryDifference } from '../../../api/endpoints/inventory';
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { deploymentLabelFull } from '../../../utils/deploymentLabel';
@@ -21,21 +21,30 @@ export function byKey(rows: readonly InventoryDifference[]): DifferenceRow[] {
 }
 
 /** A choice as the value of a menu. */
-export const choiceValue = (choice: InventoryDeploymentChoice | null): string => (!choice ? '' : 'id' in choice ? `id:${choice.id}` : `new:${choice.environment}`);
+export const choiceValue = (choice: InventoryDeploymentChoice | null | undefined): string => {
+  if (!choice) return '';
+  if ('id' in choice) return `id:${choice.id}`;
+  const { environment, name, company_ids } = choice;
+  return `new:${environment}${company_ids ? `:${JSON.stringify([(name ?? '').trim().toLowerCase(), [...company_ids].sort()])}` : ''}`;
+};
 
-/** The deployments a server may go to: those in service, then a new one for each environment without. */
-export function deploymentOptions(t: TFunction, { in_service, new_in }: InventoryDeployments): Array<{ value: string; label: string; choice: InventoryDeploymentChoice }> {
+/** The deployments a server may go to: those in service, a new one for each environment without, and the one `chosen` beside them. */
+export function deploymentOptions(t: TFunction, { in_service, new_in, companies }: InventoryDeploymentOffer, chosen?: InventoryDeploymentChoice | null): Array<{ value: string; label: string; choice: InventoryDeploymentChoice }> {
   const option = (choice: InventoryDeploymentChoice, label: string) => ({ value: choiceValue(choice), label, choice });
+  const created = (choice: InventoryDeploymentChoice, label: string) => option(choice, t(`${D}newDeployment`, { environment: label }));
   return [
     ...in_service.map((one) => option({ id: one.id }, deploymentLabelFull(t, one))),
-    ...new_in.map((environment) => option({ environment }, t(`${D}newDeployment`, { environment: environmentLabel((key) => t(`it:${key}`), environment) }))),
+    ...new_in.map((environment) => created({ environment }, environmentLabel((key) => t(`it:${key}`), environment))),
+    ...(chosen && 'company_ids' in chosen && chosen.company_ids ? [created(chosen, deploymentLabelFull(t, {
+      environment: chosen.environment, name: chosen.name, companies: companies?.filter(({ id }) => chosen.company_ids!.includes(id)), shared: !!companies && chosen.company_ids.length === 0,
+    }))] : []),
   ];
 }
 
-/** The deployment chosen, in words: `Deployment: Production`, `New deployment: Test`. */
-function deploymentText(t: TFunction, deployments: InventoryDeployments | undefined): string | null {
-  const value = choiceValue(deployments?.chosen ?? null);
-  const label = deployments && deploymentOptions(t, deployments).find((option) => option.value === value)?.label;
+/** A deployment chosen, in words: `Deployment: Production`, `New deployment: Test`. Null when it is none of them. */
+export function deploymentText(t: TFunction, offer: InventoryDeploymentOffer | undefined, chosen: InventoryDeploymentChoice | null | undefined): string | null {
+  const value = choiceValue(chosen);
+  const label = offer && deploymentOptions(t, offer, chosen).find((option) => option.value === value)?.label;
   if (!label) return null;
   return value.startsWith('id:') ? t(`${D}change.deployment`, { deployment: label }) : label;
 }
@@ -75,9 +84,9 @@ export function differenceWords(t: TFunction, locale: string, { row, rows }: Dif
     case 'software_missing': case 'link_left':
       return { ...base, why: since, take: takes(t(`${D}remove`)), keep: t(`${D}keep`), change: t(`${D}change.removed`) };
     case 'link_removed': case 'operating_system_removed':
-      return { ...base, why: read ? t(`${D}readAs`, { version: read }) : null, take: takes(t(`${D}putBack`)), keep: t(`${D}leaveOut`), change: [t(`${D}change.putBack`), deploymentText(t, row.deployments)].filter(Boolean).join(' · ') };
+      return { ...base, why: read ? t(`${D}readAs`, { version: read }) : null, take: takes(t(`${D}putBack`)), keep: t(`${D}leaveOut`), change: [t(`${D}change.putBack`), deploymentText(t, row.deployments, row.deployments?.chosen)].filter(Boolean).join(' · ') };
     case 'no_deployment': case 'several_deployments':
-      return { ...base, ask: t(`${D}ask.deployment`), why: null, take: takes(t(`${D}choose`)), keep: t(`${K}actions.ignore`), change: deploymentText(t, row.deployments) ?? '' };
+      return { ...base, ask: t(`${D}ask.deployment`), why: null, take: takes(t(`${D}choose`)), keep: t(`${K}actions.ignore`), change: deploymentText(t, row.deployments, row.deployments?.chosen) ?? '' };
     default:
       return { ...base, why: both, take: null, keep: t(`${D}keep`), change: '' };
   }

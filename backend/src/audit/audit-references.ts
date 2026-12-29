@@ -365,7 +365,7 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
   // What a software and a server of an inventory become.
   inventory_software: { technology_id: 'technology', application_id: 'application' },
   inventory_servers: { asset_id: 'asset', location_id: 'location' },
-  inventory_differences: { asset_id: 'asset', technology_id: 'technology', application_id: 'application' },
+  inventory_differences: { asset_id: 'asset', technology_id: 'technology', application_id: 'application', company_ids: 'company' },
   portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
   // The former tasks of a budget line and a contract (old entries): the record is the table's own.
   spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },

@@ -8737,6 +8737,7 @@
     "inventory_differences.app_instance_id",
     "inventory_differences.application_id",
     "inventory_differences.asset_id",
+    "inventory_differences.company_ids",
     "inventory_differences.technology_id",
     "inventory_servers.asset_id",
     "inventory_servers.location_id",

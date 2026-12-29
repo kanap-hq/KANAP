@@ -266,10 +266,12 @@ export type InventoryApplication = {
   operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
   applications: {
-    assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string }; /** The one of its deployment. */ environment?: string }>;
+    assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string }; /** Those of its deployment. */ environment?: string; deployment_name?: string | null }>;
     /** Absent from the reports kept before, as `deployments`. */
     created?: number; created_names?: string[];
-    deployments?: { created: number; items: Array<{ application: InventoryReportedApplication; environment: string }> };
+    deployments?: { created: number; items: Array<{ application: InventoryReportedApplication; environment: string; deployment_name?: string | null }> };
+    /** Not in the reports. */
+    placements?: InventoryPlacement[];
   };
   waiting: { software: number; servers: number; installations: number };
   differences: number;
@@ -303,15 +305,26 @@ export type InventoryReport = ReportHead & (
   | ({ kind: 'apply' } & InventoryApplication)
 );
 
-/** A deployment of the application, or a new one in this environment. */
-export type InventoryDeploymentChoice = { id: string } | { environment: string };
-/** Where the server may go, when its environment does not say it. */
-export type InventoryDeployments = {
+/** A deployment of the application, or a new one: in an environment without, or beside the others with its name and its companies (none: all). */
+export type InventoryDeploymentChoice = { id: string } | { environment: string; name?: string | null; company_ids?: string[] };
+/** What an application offers a server. */
+export type InventoryDeploymentOffer = {
   in_service: Array<DeploymentLabelPieces & { id: string }>;
   /** The environments where the application has none. */
   new_in: string[];
+  /** Those of the application, which a new deployment may serve; null: the person does not read them. */
+  companies: Array<{ id: string; name: string }> | null;
+};
+export type InventoryDeployments = InventoryDeploymentOffer & {
+  /** The one of the server. */
+  environment: string | null;
   /** The one answered, else the one proposed; null: nothing to propose. */
   chosen: InventoryDeploymentChoice | null;
+};
+/** Where the servers of an application go without a question. `items`: the first ones. */
+export type InventoryPlacement = InventoryDeploymentOffer & {
+  application: InventoryApplicationTarget | InventoryWithheld;
+  groups: Array<{ chosen: InventoryDeploymentChoice; servers: number; items: string[] }>;
 };
 
 export type InventoryDifference = {
@@ -408,7 +421,7 @@ export const inventoryApi = {
 
   undoServers: (ids: string[]): Promise<InventoryDecisionAnswer<InventoryServer>> => api.post('/inventory/servers/undo', { ids }),
 
-  differences: (params: { answer?: 'open' | InventoryDifferenceAnswer; q?: string; kind?: string; source?: string; page?: number; limit?: number }): Promise<InventoryDifferencePage> =>
+  differences: (params: { answer?: 'open' | InventoryDifferenceAnswer; q?: string; kind?: string; application?: string; source?: string; page?: number; limit?: number }): Promise<InventoryDifferencePage> =>
     api.get('/inventory/differences', { params }),
 
   /** `null` takes the answer back. `deployments`: the one chosen, by key. */

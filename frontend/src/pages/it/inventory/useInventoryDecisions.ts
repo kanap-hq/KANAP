@@ -5,6 +5,7 @@ import {
   inventoryApi,
   type InventoryChoices,
   type InventoryDecisionAnswer,
+  type InventoryDeploymentChoice,
   type InventoryDifference,
   type InventoryDifferenceAnswer,
   type InventoryServer,
@@ -26,7 +27,7 @@ const DECIDE_MAX = 500;
 
 export type SoftwareStep = { kind: 'software'; rows: InventorySoftware[]; decision: InventorySoftwareDecision | 'undo'; note?: string };
 export type ServerStep = { kind: 'servers'; rows: InventoryServer[]; decision: InventoryServerDecision | 'undo'; note?: string };
-export type DifferenceStep = { kind: 'differences'; rows: InventoryDifference[]; decision: InventoryDifferenceAnswer | null };
+export type DifferenceStep = { kind: 'differences'; rows: InventoryDifference[]; decision: InventoryDifferenceAnswer | null; /** The deployment taken; without it, the one each row has. */ chosen?: InventoryDeploymentChoice };
 /** The site of a place. `answered`: where the answer is kept, the place itself or the one it stands in. `servers`: those of a file, which keeps no place. */
 export type PlaceRow = { place: string; answered: string; servers?: string[] };
 export type PlaceStep = { kind: 'places'; rows: PlaceRow[]; decision: InventorySiteAnswer | null };
@@ -64,7 +65,7 @@ function send(step: DecisionStep, ids: string[]): Promise<Pick<InventoryDecision
   if (step.kind === 'places') return sendPlaces(step, ids);
   if (step.kind === 'differences') {
     const rows = step.rows.filter(({ key }) => ids.includes(key));
-    const chosen = step.decision === 'take' ? rows.flatMap(({ key, deployments }) => (deployments?.chosen ? [[key, deployments.chosen] as const] : [])) : [];
+    const chosen = step.decision === 'take' ? rows.flatMap(({ key, deployments }) => { const choice = step.chosen ?? deployments?.chosen; return choice ? [[key, choice] as const] : []; }) : [];
     return inventoryApi.answerDifferences(ids, step.decision, Object.fromEntries(rows.map(({ key, value }) => [key, value])), Object.fromEntries(chosen));
   }
   if (step.kind === 'software') {

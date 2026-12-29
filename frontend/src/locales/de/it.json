@@ -1321,7 +1321,9 @@
           "several_candidates": "mehrere Vorschläge, wählen Sie einen",
           "no_location": "kein Standort vorzuschlagen, legen Sie zuerst einen an",
           "settled_on_record": "das wird im Datensatz geregelt",
-          "deployment_missing": "wählen Sie eine Bereitstellung"
+          "deployment_missing": "wählen Sie eine Bereitstellung",
+          "deployment_environment_taken": "die Anwendung hat diese Bereitstellung bereits, in Betrieb oder stillgelegt",
+          "deployment_name_too_long": "der Name der Bereitstellung ist zu lang"
         }
       },
       "picker": {
@@ -1497,6 +1499,8 @@
         "deployment": "Bereitstellung",
         "chooseDeployment": "Bereitstellung wählen",
         "newDeployment": "Neue Bereitstellung: {{environment}}",
+        "otherDeployment": "Andere Bereitstellung…",
+        "otherTitle": "Andere Bereitstellung von {{name}}",
         "choose": "Bestätigen"
       },
       "detail": {

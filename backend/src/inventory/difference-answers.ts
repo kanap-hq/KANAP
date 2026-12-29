@@ -26,19 +26,32 @@ export const ANSWERS_MAX = 500;
 
 export const DIFFERENCE_ANSWERS = ['take', 'keep'] as const;
 export type DifferenceAnswer = (typeof DIFFERENCE_ANSWERS)[number];
-/** Where an application runs on a server, as a person says it: one of its deployments, or a new one in an environment where it has none. */
-export type DeploymentChoice = { id: string } | { environment: string };
+/**
+ * A deployment to create. With `company_ids`, a precise one: its name, and the companies it serves (none: all those of the
+ * application), beside the others of its environment. Without, the one of an environment that has none.
+ */
+export type NewDeployment = { environment: string; name?: string | null; company_ids?: string[] };
+/** Where an application runs on a server, as a person says it: one of its deployments, or a new one. */
+export type DeploymentChoice = { id: string } | NewDeployment;
 /** `value`: what the inventory and the record said (`valueOf`). `deployment`: the one taken, for an application the server has none of. */
 export type KeptAnswer = { answer: DifferenceAnswer; value: string; deployment?: DeploymentChoice };
 
+/** What tells the deployments of an application apart: their environment, their name and their companies. */
+export const deploymentIdentity = ({ environment, name, company_ids }: NewDeployment): string => JSON.stringify([environment, (name ?? '').trim().toLowerCase(), [...(company_ids ?? [])].sort()]);
+
 /**
- * What a choice is with the deployments in service today: one of them, or the environment of the one to create, which is
- * the one somebody created there since. Null when it no longer answers: gone, or several where there was none.
+ * What a choice is with the deployments in service today (`companies`: those of the application): one of them, or the one
+ * to create, which is the one somebody created since. Null when it no longer answers: gone, several where there was none,
+ * or for a company that left the application.
  */
-export function deploymentToday(choice: DeploymentChoice, inService: ReadonlyArray<{ id: string; environment: string }>): DeploymentChoice | null {
-  if ('id' in choice) return inService.some(({ id }) => id === choice.id) ? { id: choice.id } : null;
-  const there = inService.filter(({ environment }) => environment === choice.environment);
-  return there.length === 0 ? { environment: choice.environment } : there.length === 1 ? { id: there[0].id } : null;
+export function deploymentToday(choice: DeploymentChoice, { in_service, companies }: { in_service: ReadonlyArray<{ id: string; environment: string; name: string | null; companies: ReadonlyArray<{ id: string }> }>; companies: ReadonlyArray<{ id: string }> }): DeploymentChoice | null {
+  if ('id' in choice) return in_service.some(({ id }) => id === choice.id) ? { id: choice.id } : null;
+  const { environment, name = null, company_ids } = choice;
+  const there = in_service.filter((one) => one.environment === environment);
+  if (!company_ids) return there.length === 0 ? { environment } : there.length === 1 ? { id: there[0].id } : null;
+  const same = there.find((one) => deploymentIdentity({ environment, name: one.name, company_ids: one.companies.map(({ id }) => id) }) === deploymentIdentity(choice));
+  if (same) return { id: same.id };
+  return company_ids.every((id) => companies.some((company) => company.id === id)) ? { environment, name, company_ids } : null;
 }
 
 /** What the inventory and the record say in the rows of one key, as an answer keeps it. */

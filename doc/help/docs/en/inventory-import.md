@@ -116,7 +116,7 @@ When the inventory and a record disagree, that is a question like the others. Wh
 | The application of the software has no deployment in the environment of the server, or has several | Choose the **Deployment**, then **Confirm**. Or **Ignore**. |
 | Several answers are possible, or the value belongs to another source such as Netbox | **Open the record** to settle it there, or **Keep**. |
 
-**Which deployment is this server in?** The menu lists the deployments in service of the application, then a new deployment for each environment that has none. Kadratis selects the only deployment of the application, or a new one in the environment of the server. Change it if needed. When the application has exactly one deployment in that environment, Kadratis asks nothing. If the deployment you chose is no longer in service at the update, the question comes back.
+**Which deployment is this server in?** The menu lists the deployments in service of the application, then a new deployment for each environment that has none. **Other deployment…** creates one beside the others, for example a second production deployment for one company: give its environment, its name and its companies. The companies offered are those of the application. Kadratis selects the only deployment of the application, or a new one in the environment of the server. Change it if needed. When the application has exactly one deployment in that environment, Kadratis asks nothing: the line of the software shows it under **What will change**, and you can change it there. If the deployment you chose is no longer in service at the update, the question comes back.
 
 When you take the inventory, the record changes at the next update. Until then, the row is under **Records updated**. Once you have taken a version, the next imports keep it up to date.
 
@@ -148,7 +148,7 @@ The AI model receives the publisher, name, versions and systems of a software, a
 - **New servers**: each one has a type, an environment and a location, proposed from the inventory, your last choices and your other servers. A location you create here is written with the rest, when you click **Update Kadratis**. Change them on the row, or for every new server on the line **For all of them**. **Change** links the server to a record you already have. **Ignore** leaves it aside, with its software.
 - **Servers already in Kadratis**: the record each server was recognised as, and why.
 - **Records updated**: a new operating system or exact number on a server you already have, the differences where you took the inventory, and the technologies and utilities to complete.
-- **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities). A new application also shows the environments of its deployments.
+- **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities). A new application also shows the environments of its deployments. An application you already have shows the deployment its new servers go to: click it to choose another one. **Other deployment…** also lets you choose which of these servers go there.
 
 A technology or a utility typed by hand without an identifier is completed at the next update, when Kadratis is certain of the product: the same name, and no other publisher. The row says, for example, "To complete: publisher Grafana Labs, identifiers of Grafana". Its name stays, and the identifiers you removed do not come back. The automatic update of GLPI does not complete these records.
 
@@ -246,7 +246,7 @@ In GLPI, the account needs the right to read the locations. Without it, servers 
 
 ### Automatic update
 
-Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers already written up to date: their operating system, and the software already written on at least one server. New servers, new software and differences wait for you on the page, and so does an operating system that is not among your technologies yet.
+Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers already written up to date: their operating system, and the software already written on at least one server. When it finds an application on one more of these servers, it puts that server in the only deployment of its environment, or in the one you chose here. New servers, new software and differences wait for you on the page, and so does an operating system that is not among your technologies yet.
 
 ### When GLPI changes
 

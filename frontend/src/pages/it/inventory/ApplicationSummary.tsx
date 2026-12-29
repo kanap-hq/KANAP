@@ -84,6 +84,7 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
   const servers = (action: 'create' | 'link') => plan.servers.items.filter((item) => item.action === action).map((item) => (
     item.same_as ? t(`${K}apply.sameAs`, { name: item.name, other: item.same_as.name }) : item.asset?.name ?? item.name
   ));
+  const placeOf = ({ environment, deployment_name }: { environment?: string; deployment_name?: string | null }) => [environment && environmentLabel(t, environment), deployment_name].filter(Boolean).join(' · ');
   const links = (action: 'create' | 'update' | 'remove') => plan.links.items?.filter((item) => item.action === action).map(({ technology, version, server }) => `${[technology, version].filter(Boolean).join(' ')} (${server})`);
   const records = (changed: InventoryApplication['updated']) => changed?.items.map(({ name, asset, fields }) => `${asset?.name ?? name} (${fields.map((field) => t(`${K}fields.${field}`)).join(', ')})`);
   const lines: Line[] = [
@@ -104,9 +105,9 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
     { key: 'apply.applicationsCreated', count: plan.applications.created ?? 0, names: plan.applications.created_names },
     {
       key: 'apply.deployments', count: plan.applications.deployments?.created ?? 0,
-      names: plan.applications.deployments?.items.map((item) => `${targetName(t, item.application)} (${environmentLabel(t, item.environment)})`),
+      names: plan.applications.deployments?.items.map((item) => `${targetName(t, item.application)} (${placeOf(item)})`),
     },
-    { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map(({ application, server, environment }) => `${targetName(t, application)} (${[server.name, environment && environmentLabel(t, environment)].filter(Boolean).join(', ')})`) },
+    { key: 'apply.applications', count: plan.applications.assigned, names: plan.applications.items.map((item) => `${targetName(t, item.application)} (${[item.server.name, placeOf(item)].filter(Boolean).join(', ')})`) },
     { key: 'apply.asked', count: plan.servers.asked },
     { key: 'apply.withheld', count: plan.applications.withheld },
   ].filter((line) => line.count > 0);

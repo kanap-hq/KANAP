@@ -116,7 +116,7 @@ Wenn das Inventar und ein Datensatz nicht übereinstimmen, ist das eine Frage wi
 | Die Anwendung der Software hat keine Bereitstellung in der Umgebung des Servers oder mehrere | Wählen Sie die **Bereitstellung**, dann **Bestätigen**. Oder **Ignorieren**. |
 | Mehrere Antworten sind möglich, oder der Wert gehört zu einer anderen Quelle wie Netbox | **Datensatz öffnen**, um es dort zu klären, oder **Behalten**. |
 
-**In welcher Bereitstellung ist dieser Server?** Das Menü listet die Bereitstellungen der Anwendung in Betrieb auf, dann eine neue Bereitstellung für jede Umgebung, die keine hat. Kadratis wählt die einzige Bereitstellung der Anwendung aus, oder eine neue in der Umgebung des Servers. Ändern Sie sie bei Bedarf. Hat die Anwendung in dieser Umgebung genau eine Bereitstellung, fragt Kadratis nichts. Ist die gewählte Bereitstellung bei der Aktualisierung nicht mehr in Betrieb, kommt die Frage zurück.
+**In welcher Bereitstellung ist dieser Server?** Das Menü listet die Bereitstellungen der Anwendung in Betrieb auf, dann eine neue Bereitstellung für jede Umgebung, die keine hat. **Andere Bereitstellung…** legt eine neben den anderen an, zum Beispiel eine zweite Produktionsbereitstellung für ein Unternehmen: Geben Sie ihre Umgebung, ihren Namen und ihre Unternehmen an. Angeboten werden die Unternehmen der Anwendung. Kadratis wählt die einzige Bereitstellung der Anwendung aus, oder eine neue in der Umgebung des Servers. Ändern Sie sie bei Bedarf. Hat die Anwendung in dieser Umgebung genau eine Bereitstellung, fragt Kadratis nichts: Die Zeile der Software zeigt sie unter **Was sich ändert**, und Sie können sie dort ändern. Ist die gewählte Bereitstellung bei der Aktualisierung nicht mehr in Betrieb, kommt die Frage zurück.
 
 Wenn Sie das Inventar übernehmen, ändert sich der Datensatz bei der nächsten Aktualisierung. Bis dahin steht die Zeile unter **Aktualisierte Datensätze**. Sobald Sie eine Version übernommen haben, halten die nächsten Importe sie aktuell.
 
@@ -148,7 +148,7 @@ Das KI-Modell erhält Hersteller, Name, Versionen und Systeme einer Software sow
 - **Neue Server**: Jeder hat einen Typ, eine Umgebung und einen Standort, vorgeschlagen nach dem Inventar, Ihrer letzten Wahl und Ihren anderen Servern. Ein Standort, den Sie hier anlegen, wird mit dem Rest geschrieben, wenn Sie auf **Kadratis aktualisieren** klicken. Ändern Sie sie in der Zeile, oder für alle neuen Server in der Zeile **Für alle**. **Ändern** verknüpft den Server mit einem vorhandenen Datensatz. **Ignorieren** lässt ihn beiseite, mit seiner Software.
 - **Server, die schon in Kadratis sind**: der Datensatz, als der jeder Server erkannt wurde, und warum.
 - **Aktualisierte Datensätze**: ein neues Betriebssystem oder eine neue genaue Nummer bei einem vorhandenen Server, die Abweichungen, bei denen Sie das Inventar übernommen haben, und die Technologien und Dienstprogramme, die zu ergänzen sind.
-- **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities). Eine neue Anwendung zeigt auch die Umgebungen ihrer Bereitstellungen.
+- **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities). Eine neue Anwendung zeigt auch die Umgebungen ihrer Bereitstellungen. Eine Anwendung, die Sie bereits haben, zeigt die Bereitstellung, in die ihre neuen Server kommen: Klicken Sie darauf, um eine andere zu wählen. Unter **Andere Bereitstellung…** wählen Sie auch, welche dieser Server dorthin kommen.
 
 Eine von Hand ohne Kennung erfasste Technologie oder ein solches Dienstprogramm wird bei der nächsten Aktualisierung ergänzt, wenn Kadratis sich des Produkts sicher ist: derselbe Name und kein anderer Hersteller. Die Zeile zeigt zum Beispiel „Zu ergänzen: Hersteller Grafana Labs, Kennungen von Grafana“. Der Name bleibt, und Kennungen, die Sie entfernt haben, kommen nicht zurück. Die automatische Aktualisierung von GLPI ergänzt diese Datensätze nicht.
 
@@ -246,7 +246,7 @@ In GLPI braucht das Konto das Recht, die Standorte zu lesen. Ohne dieses Recht w
 
 ### Automatische Aktualisierung
 
-Schalten Sie **Automatisch aktualisieren** ein, damit GLPI alle 6 Stunden gelesen wird. Das beginnt, nachdem eine Person zum ersten Mal gelesen hat. Die bereits geschriebenen Server bleiben aktuell: ihr Betriebssystem und die Software, die bereits auf mindestens einem Server geschrieben ist. Neue Server, neue Software und Abweichungen warten auf der Seite auf Sie, ebenso ein Betriebssystem, das noch nicht zu Ihren Technologien gehört.
+Schalten Sie **Automatisch aktualisieren** ein, damit GLPI alle 6 Stunden gelesen wird. Das beginnt, nachdem eine Person zum ersten Mal gelesen hat. Die bereits geschriebenen Server bleiben aktuell: ihr Betriebssystem und die Software, die bereits auf mindestens einem Server geschrieben ist. Findet sich eine Anwendung auf einem weiteren dieser Server, fügt Kadratis ihn der einzigen Bereitstellung seiner Umgebung hinzu, oder der, die Sie hier gewählt haben. Neue Server, neue Software und Abweichungen warten auf der Seite auf Sie, ebenso ein Betriebssystem, das noch nicht zu Ihren Technologien gehört.
 
 ### Wenn sich GLPI ändert
 

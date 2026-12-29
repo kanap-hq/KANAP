@@ -54,15 +54,17 @@ function sourceOf(value: unknown): InventorySource | undefined {
   return value as InventorySource;
 }
 
-/** The deployment chosen for each difference: `{ id }`, one of the application's, or `{ environment }`, a new one. */
+/** The deployment chosen for each difference: `{ id }`, one of the application's, or `{ environment }`, a new one, with `name` and `company_ids` where others are there. */
 function deploymentsOf(value: unknown): Record<string, DeploymentChoice> {
-  const refuse = () => new BadRequestException('deployments must be an object: by the `key` of a difference, `{ "id" }` of a deployment or `{ "environment" }` of a new one.');
+  const refuse = () => new BadRequestException('deployments must be an object: by the `key` of a difference, `{ "id" }` of a deployment, or of a new one `{ "environment" }` or `{ "environment", "name", "company_ids" }`.');
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw refuse();
   return Object.fromEntries(Object.entries(value).map(([key, choice]): [string, DeploymentChoice] => {
-    const { id, environment } = (choice ?? {}) as { id?: unknown; environment?: unknown };
-    if (id !== undefined && environment === undefined && UUID_RE.test(String(id))) return [key, { id: String(id).toLowerCase() }];
-    if (id === undefined && ENVIRONMENTS.some((code) => code === environment)) return [key, { environment: String(environment) }];
-    throw refuse();
+    const { id, environment, name, company_ids } = (choice ?? {}) as { id?: unknown; environment?: unknown; name?: unknown; company_ids?: unknown };
+    if (id !== undefined && [environment, name, company_ids].every((one) => one === undefined) && UUID_RE.test(String(id))) return [key, { id: String(id).toLowerCase() }];
+    if (id !== undefined || !ENVIRONMENTS.some((code) => code === environment)) throw refuse();
+    if (name === undefined && company_ids === undefined) return [key, { environment: String(environment) }];
+    if (!Array.isArray(company_ids) || company_ids.length > 5000 || !company_ids.every((one) => UUID_RE.test(String(one))) || (name != null && typeof name !== 'string')) throw refuse();
+    return [key, { environment: String(environment), name: String(name ?? '').trim() || null, company_ids: Array.from(new Set(company_ids.map((one) => String(one).toLowerCase()))).sort() }];
   }));
 }
 
