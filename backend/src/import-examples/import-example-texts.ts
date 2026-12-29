@@ -3,13 +3,15 @@ import type { CsvLanguage } from '../common/csv-sheet';
 /** What a reference column names, in the notes of an example file. */
 export type ReferenceThing =
   | 'supplier' | 'company' | 'costCenterName' | 'costCenterCode' | 'location' | 'account' | 'project'
-  | 'source' | 'category' | 'stream' | 'department' | 'cluster';
+  | 'source' | 'category' | 'stream' | 'department' | 'cluster' | 'applicationReference';
 
 /** A column whose notes need more than its kind says. */
 export type ColumnHint =
   | 'countries' | 'minutes' | 'manDays' | 'percent' | 'names' | 'ipAddress' | 'subnet' | 'currency' | 'months'
   | 'operatingSystem' | 'erpId' | 'endDay' | 'startDay' | 'hostname' | 'userEmail' | 'contactEmail' | 'version'
-  | 'contractReference' | 'supplierReference';
+  | 'contractReference' | 'supplierReference'
+  | 'interfaceRef' | 'interfaceOfRow' | 'middlewareApplications' | 'interfaceFlow' | 'interfaceInstance' | 'interfaceCompanies'
+  | 'deployment' | 'interfaceJobs' | 'jobPlace' | 'flowJobName' | 'deploymentEnvironment' | 'jobRoles' | 'addresses' | 'connectionReference';
 
 export interface ExampleTexts {
   /** The word of the file name: `applications-example.xlsx`. */
@@ -33,6 +35,10 @@ export interface ExampleTexts {
   firstSheetWithAdvanced: string;
   references: string;
   budgetAmounts: string;
+  /** The types of row that carry a column, before what to write in it. */
+  onRows: (types: string, what: string) => string;
+  /** How the rows of the interface file hold together, one line each. */
+  interfaceRows: string[];
 }
 
 export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
@@ -61,6 +67,7 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       stream: 'The name of a stream of that category',
       department: 'The name of a department of the company',
       cluster: 'The name of the cluster the server belongs to',
+      applicationReference: 'The reference of an application of the workspace, such as APP-4',
     },
     hints: {
       countries: 'Country codes separated by commas, such as FR, NL',
@@ -82,6 +89,20 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'The email of a contact of the workspace',
       version: 'Text, such as 4.2',
       contractReference: 'The reference of a contract to update, such as CTR-12. Empty: a new contract, or the one with the same name and supplier',
+      interfaceRef: 'A label of your choice starting with #, such as #invoices: the other rows name the new record by it. To update a record, its reference (INT-3) or the id an export writes',
+      interfaceOfRow: 'The interface of the row: the # label of its row, or its reference, such as INT-3',
+      middlewareApplications: 'The references of the applications in between, separated by |, such as APP-7|APP-8',
+      interfaceFlow: 'One of: direct (without middleware), extract, transform, load (through middleware)',
+      interfaceInstance: 'The instance of the row: the # label of its row, or the id an export writes',
+      interfaceCompanies: 'The companies the instance serves, by name or reference (COMP-2), separated by |. Empty: all of them',
+      deployment: 'The reference of the application and the environment, such as APP-4 prod. Several deployments in one environment: add the name after / and the companies after :, such as APP-9 prod/East:Armor SA|Brittany',
+      interfaceJobs: 'The jobs of the flow in order: the ref of their rows, separated by |',
+      jobPlace: 'Where the job runs: a deployment, such as APP-4 prod, or a server, such as AST-12',
+      flowJobName: 'The name planned for the job of this flow',
+      deploymentEnvironment: 'The environment of the deployment, as a check. It can stay empty',
+      jobRoles: 'One or more of, separated by |: extract, transform, load',
+      addresses: 'One address per line of the cell',
+      connectionReference: 'The reference of a network connection, such as CONN-4, on a row of type link: it ties the flow of an instance to the connection',
     },
     dimension: (name) => `A value of the ${name} dimension. A value that does not exist is created`,
     amountColumn: (column, year) => `The ${column} amount for ${year}`,
@@ -89,6 +110,12 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
     firstSheetWithAdvanced: 'The import reads the first sheet. To use a column of the Advanced sheet, copy it into the first sheet: the columns can be in any order.',
     references: 'Names, codes and emails must match records of your workspace. The examples use those of the Fromage & Co sample data.',
     budgetAmounts: 'An amount column is named after the column and the year (budget_2027), or the month (budget_2027_03). A file holds the yearly total of a column and year, or its twelve months, never both.',
+    onRows: (types, what) => `On the rows ${types}. ${what}`,
+    interfaceRows: [
+      'Each row describes one element, and row_type says which: interface, leg (a flow of the interface), instance (an environment, for some or all companies), job, usage (a flow set up in an instance) and link (its network connection).',
+      'In the Required column of this sheet: the types of row that need the column to create their record.',
+      'The example describes one interface through middleware for two companies: two flows, one instance per company, and a load job both instances share, written once.',
+    ],
   },
   fr: {
     file: 'exemple',
@@ -115,6 +142,7 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       stream: 'Le nom d’une filière de cette catégorie',
       department: 'Le nom d’un département de la société',
       cluster: 'Le nom du cluster dont le serveur fait partie',
+      applicationReference: 'La référence d’une application de l’espace, par exemple APP-4',
     },
     hints: {
       countries: 'Des codes pays séparés par des virgules, par exemple FR, NL',
@@ -136,6 +164,20 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'L’e-mail d’un contact de l’espace',
       version: 'Texte, par exemple 4.2',
       contractReference: 'La référence d’un contrat à mettre à jour, par exemple CTR-12. Vide : un nouveau contrat, ou celui de même nom et de même fournisseur',
+      interfaceRef: 'Une étiquette de votre choix qui commence par #, par exemple #factures : les autres lignes désignent ainsi l’élément à créer. Pour mettre à jour un élément, sa référence (INT-3) ou l’identifiant écrit par un export',
+      interfaceOfRow: 'L’interface de la ligne : l’étiquette # de sa ligne, ou sa référence, par exemple INT-3',
+      middlewareApplications: 'Les références des applications intermédiaires, séparées par |, par exemple APP-7|APP-8',
+      interfaceFlow: 'Une de ces valeurs : direct (sans middleware), extract, transform, load (via un middleware)',
+      interfaceInstance: 'L’instance de la ligne : l’étiquette # de sa ligne, ou l’identifiant écrit par un export',
+      interfaceCompanies: 'Les sociétés servies par l’instance, par leur nom ou leur référence (COMP-2), séparées par |. Vide : toutes',
+      deployment: 'La référence de l’application et l’environnement, par exemple APP-4 prod. Si l’environnement a plusieurs déploiements : ajoutez le nom après / et les sociétés après :, par exemple APP-9 prod/Est:Armor SA|Bretagne',
+      interfaceJobs: 'Les jobs du flux, dans l’ordre : le ref de leurs lignes, séparés par |',
+      jobPlace: 'L’endroit où s’exécute le job : un déploiement, par exemple APP-4 prod, ou un serveur, par exemple AST-12',
+      flowJobName: 'Le nom prévu pour le job de ce flux',
+      deploymentEnvironment: 'L’environnement du déploiement, pour vérification. Peut rester vide',
+      jobRoles: 'Une ou plusieurs de ces valeurs, séparées par | : extract, transform, load',
+      addresses: 'Une adresse par ligne de la cellule',
+      connectionReference: 'La référence d’une connexion réseau, par exemple CONN-4, sur une ligne de type link : elle rattache le flux d’une instance à la connexion',
     },
     dimension: (name) => `Une valeur de la dimension ${name}. Une valeur qui n’existe pas est créée`,
     amountColumn: (column, year) => `Le montant ${column} de ${year}`,
@@ -143,6 +185,12 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
     firstSheetWithAdvanced: 'L’import lit la première feuille. Pour utiliser une colonne de la feuille Avancé, copiez-la dans la première feuille : les colonnes peuvent être dans n’importe quel ordre.',
     references: 'Les noms, codes et e-mails doivent correspondre à des fiches de votre espace. Les exemples reprennent ceux des données d’exemple de Fromage & Co.',
     budgetAmounts: 'Une colonne de montant porte le nom de la colonne et l’année (budget_2027), ou le mois (budget_2027_03). Un fichier contient le total annuel d’une colonne et d’une année, ou ses douze mois, jamais les deux.',
+    onRows: (types, what) => `Sur les lignes ${types}. ${what}`,
+    interfaceRows: [
+      'Chaque ligne décrit un élément, et row_type dit lequel : interface, leg (un flux de l’interface), instance (un environnement, pour tout ou partie des sociétés), job, usage (un flux configuré dans une instance) et link (sa connexion réseau).',
+      'Dans la colonne Obligatoire de cette feuille : les types de ligne qui ont besoin de la colonne pour créer leur élément.',
+      'L’exemple décrit une interface via un middleware pour deux sociétés : deux flux, une instance par société, et un job de chargement partagé par les deux instances, écrit une seule fois.',
+    ],
   },
   de: {
     file: 'beispiel',
@@ -169,6 +217,7 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       stream: 'Der Name eines Streams dieser Kategorie',
       department: 'Der Name einer Abteilung des Unternehmens',
       cluster: 'Der Name des Clusters, zu dem der Server gehört',
+      applicationReference: 'Die Referenz einer Anwendung des Arbeitsbereichs, zum Beispiel APP-4',
     },
     hints: {
       countries: 'Ländercodes, durch Kommas getrennt, zum Beispiel FR, NL',
@@ -190,6 +239,20 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'Die E-Mail-Adresse eines Kontakts des Arbeitsbereichs',
       version: 'Text, zum Beispiel 4.2',
       contractReference: 'Die Referenz eines zu aktualisierenden Vertrags, zum Beispiel CTR-12. Leer: ein neuer Vertrag oder der mit demselben Namen und Lieferanten',
+      interfaceRef: 'Eine frei gewählte Bezeichnung, die mit # beginnt, zum Beispiel #rechnungen: Die anderen Zeilen benennen damit das neue Element. Zum Aktualisieren eines Elements seine Referenz (INT-3) oder die ID aus einem Export',
+      interfaceOfRow: 'Die Schnittstelle der Zeile: die Bezeichnung mit # ihrer Zeile oder ihre Referenz, zum Beispiel INT-3',
+      middlewareApplications: 'Die Referenzen der zwischengeschalteten Anwendungen, durch | getrennt, zum Beispiel APP-7|APP-8',
+      interfaceFlow: 'Einer dieser Werte: direct (ohne Middleware), extract, transform, load (über Middleware)',
+      interfaceInstance: 'Die Instanz der Zeile: die Bezeichnung mit # ihrer Zeile oder die ID aus einem Export',
+      interfaceCompanies: 'Die Unternehmen der Instanz, mit Namen oder Referenz (COMP-2), durch | getrennt. Leer: alle',
+      deployment: 'Die Referenz der Anwendung und die Umgebung, zum Beispiel APP-4 prod. Bei mehreren Bereitstellungen in einer Umgebung: den Namen nach / und die Unternehmen nach : ergänzen, zum Beispiel APP-9 prod/Ost:Armor SA|Bretagne',
+      interfaceJobs: 'Die Jobs des Flusses in ihrer Reihenfolge: das ref ihrer Zeilen, durch | getrennt',
+      jobPlace: 'Der Ort, an dem der Job läuft: eine Bereitstellung, zum Beispiel APP-4 prod, oder ein Server, zum Beispiel AST-12',
+      flowJobName: 'Der geplante Name des Jobs dieses Flusses',
+      deploymentEnvironment: 'Die Umgebung der Bereitstellung, zur Kontrolle. Kann leer bleiben',
+      jobRoles: 'Einer oder mehrere dieser Werte, durch | getrennt: extract, transform, load',
+      addresses: 'Eine Adresse pro Zeile der Zelle',
+      connectionReference: 'Die Referenz einer Netzwerkverbindung, zum Beispiel CONN-4, in einer Zeile vom Typ link: Sie verknüpft den Fluss einer Instanz mit der Verbindung',
     },
     dimension: (name) => `Ein Wert der Dimension ${name}. Ein Wert, der nicht existiert, wird angelegt`,
     amountColumn: (column, year) => `Der Betrag ${column} für ${year}`,
@@ -197,6 +260,12 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
     firstSheetWithAdvanced: 'Der Import liest das erste Blatt. Um eine Spalte des Blatts Erweitert zu verwenden, kopieren Sie sie in das erste Blatt: Die Spalten können in beliebiger Reihenfolge stehen.',
     references: 'Namen, Codes und E-Mail-Adressen müssen zu Datensätzen Ihres Arbeitsbereichs passen. Die Beispiele verwenden die der Beispieldaten von Fromage & Co.',
     budgetAmounts: 'Eine Betragsspalte trägt den Namen der Spalte und das Jahr (budget_2027) oder den Monat (budget_2027_03). Eine Datei enthält die Jahressumme einer Spalte und eines Jahres oder ihre zwölf Monate, nie beides.',
+    onRows: (types, what) => `In den Zeilen ${types}. ${what}`,
+    interfaceRows: [
+      'Jede Zeile beschreibt ein Element, und row_type sagt welches: interface, leg (ein Fluss der Schnittstelle), instance (eine Umgebung, für einige oder alle Unternehmen), job, usage (ein Fluss, der in einer Instanz eingerichtet ist) und link (seine Netzwerkverbindung).',
+      'In der Spalte Pflicht dieses Blatts: die Zeilentypen, die die Spalte benötigen, um ihr Element anzulegen.',
+      'Das Beispiel beschreibt eine Schnittstelle über Middleware für zwei Unternehmen: zwei Flüsse, eine Instanz pro Unternehmen und einen Ladejob, den beide Instanzen teilen und der einmal geschrieben wird.',
+    ],
   },
   es: {
     file: 'ejemplo',
@@ -223,6 +292,7 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       stream: 'El nombre de una línea de esa categoría',
       department: 'El nombre de un departamento de la empresa',
       cluster: 'El nombre del clúster al que pertenece el servidor',
+      applicationReference: 'La referencia de una aplicación del espacio de trabajo, por ejemplo APP-4',
     },
     hints: {
       countries: 'Códigos de país separados por comas, por ejemplo FR, NL',
@@ -244,6 +314,20 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'El correo de un contacto del espacio de trabajo',
       version: 'Texto, por ejemplo 4.2',
       contractReference: 'La referencia de un contrato que actualizar, por ejemplo CTR-12. Vacía: un contrato nuevo, o el del mismo nombre y proveedor',
+      interfaceRef: 'Una etiqueta de su elección que empieza por #, por ejemplo #facturas: las demás filas nombran así el elemento que se crea. Para actualizar un elemento, su referencia (INT-3) o el identificador que escribe una exportación',
+      interfaceOfRow: 'La interfaz de la fila: la etiqueta # de su fila o su referencia, por ejemplo INT-3',
+      middlewareApplications: 'Las referencias de las aplicaciones intermedias, separadas por |, por ejemplo APP-7|APP-8',
+      interfaceFlow: 'Uno de estos valores: direct (sin middleware), extract, transform, load (a través de un middleware)',
+      interfaceInstance: 'La instancia de la fila: la etiqueta # de su fila o el identificador que escribe una exportación',
+      interfaceCompanies: 'Las empresas a las que sirve la instancia, por su nombre o su referencia (COMP-2), separadas por |. Vacía: todas',
+      deployment: 'La referencia de la aplicación y el entorno, por ejemplo APP-4 prod. Si el entorno tiene varios despliegues: añada el nombre después de / y las empresas después de :, por ejemplo APP-9 prod/Este:Armor SA|Bretaña',
+      interfaceJobs: 'Los trabajos del flujo, en orden: el ref de sus filas, separados por |',
+      jobPlace: 'El lugar donde se ejecuta el trabajo: un despliegue, por ejemplo APP-4 prod, o un servidor, por ejemplo AST-12',
+      flowJobName: 'El nombre previsto para el trabajo de este flujo',
+      deploymentEnvironment: 'El entorno del despliegue, como comprobación. Puede quedar vacía',
+      jobRoles: 'Uno o varios de estos valores, separados por |: extract, transform, load',
+      addresses: 'Una dirección por línea de la celda',
+      connectionReference: 'La referencia de una conexión de red, por ejemplo CONN-4, en una fila de tipo link: asocia el flujo de una instancia a la conexión',
     },
     dimension: (name) => `Un valor de la dimensión ${name}. Un valor que no existe se crea`,
     amountColumn: (column, year) => `El importe ${column} de ${year}`,
@@ -251,5 +335,11 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
     firstSheetWithAdvanced: 'La importación lee la primera hoja. Para usar una columna de la hoja Avanzado, cópiela en la primera hoja: las columnas pueden estar en cualquier orden.',
     references: 'Los nombres, códigos y correos deben corresponder a registros de su espacio de trabajo. Los ejemplos usan los de los datos de ejemplo de Fromage & Co.',
     budgetAmounts: 'Una columna de importe lleva el nombre de la columna y el año (budget_2027), o el mes (budget_2027_03). Un archivo contiene el total anual de una columna y un año, o sus doce meses, nunca ambos.',
+    onRows: (types, what) => `En las filas ${types}. ${what}`,
+    interfaceRows: [
+      'Cada fila describe un elemento, y row_type dice cuál: interface, leg (un flujo de la interfaz), instance (un entorno, para todas las empresas o algunas), job, usage (un flujo configurado en una instancia) y link (su conexión de red).',
+      'En la columna Obligatoria de esta hoja: los tipos de fila que necesitan la columna para crear su elemento.',
+      'El ejemplo describe una interfaz a través de un middleware para dos empresas: dos flujos, una instancia por empresa y un trabajo de carga que comparten las dos instancias, escrito una sola vez.',
+    ],
   },
 };

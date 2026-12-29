@@ -115,7 +115,7 @@ With Member access to Applications, click **Import** and choose a file or drop i
 
 Import up to 100 interfaces per file. One rejected row prevents the entire import. Loading the same data twice creates no duplicates. Records omitted from the file stay in place. If the data changes after the check, review the updated report before loading again. A file exported before jobs had their own rows is refused: export the interfaces again.
 
-To create a template, export a few simple interfaces.
+The import dialog offers two files to start from. **Download template** gives the columns alone. **Download an example** gives an Excel workbook with a complete interface: two flows through middleware, one instance for each of two companies and a job they share. Its **Notes** sheet says what each column takes and on which types of row. The references, such as `APP-11`, are those of the Fromage & Co sample data: replace them with yours. You can also export a few of your own interfaces.
 
 ---
 

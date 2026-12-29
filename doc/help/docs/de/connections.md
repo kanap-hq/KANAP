@@ -110,7 +110,7 @@ Mit **Löschen** (Papierkorbsymbol in der Kopfzeile) löschen Sie die Verbindung
 - **Endpunkte**: Quelle und Ziel oder die Server einer Multi-Server-Verbindung. Siehe [Verbindungstypen](#connection-types)
 - **Protokolle**: Ein oder mehrere Netzwerkprotokolle aus Ihren Verbindungstyp-Einstellungen, mit ihren typischen Ports
 - **Risikoableitung**: Im abgeleiteten Risikomodus die Schnittstellen, aus denen das Risiko stammt, mit ihrer Kritikalität, Datenklasse und PII
-- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Fluss die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Fluss nach Instanz und Umgebung hinzu. Zum Lösen eines Flusses benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
+- **Verknüpfte Schnittstellen** zeigt für jeden verknüpften Fluss die Schnittstelle, die Instanz, die Umgebung und beide Bereitstellungen. Bereitstellungen außerhalb der Instanzumgebung sind gekennzeichnet. Mit der Stufe Mitglied für Infrastruktur fügen Sie über **Vorhandene verknüpfen** einen Fluss hinzu. Jeder Fluss zeigt seine Instanz sowie die Anwendungen und Bereitstellungen an beiden Enden, und Sie können nach einer Anwendung suchen. Zum Lösen eines Flusses benötigen Sie hier zusätzlich die Stufe Mitglied für Anwendungen. Für diese Details benötigen Sie Leserechte für Anwendungen.
 
 ### Pfad
 

@@ -60,6 +60,13 @@ export class ImportExamplesController {
     return this.send('budget-lines', language, req, res);
   }
 
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get('interfaces')
+  interfaces(@Query('language') language: string | undefined, @Req() req: any, @Res() res: Response) {
+    return this.send('interfaces', language, req, res);
+  }
+
   private async send(key: ImportExampleKey, languageRaw: string | undefined, req: any, res: Response) {
     const manager = req?.queryRunner?.manager;
     const tenantId = req.tenant.id;

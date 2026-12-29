@@ -19,6 +19,8 @@ import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS, CONTRACT_CSV_KEYS } from '.
 import { detailColumns, FILE_COLUMNS } from '../../spend/budget-file/columns';
 import { BUDGET_AMOUNT_COLUMNS } from '../../common/csv-sheet/types';
 import { DEFAULT_CLASSIFICATION_CATALOG } from '../../it-ops-settings/classification-catalog';
+import { classifyInterfaceFile, type InterfaceFileState } from '../../interface-files/interface-file-classify';
+import { INTERFACE_FILE_HEADERS } from '../../interface-files/interface-file-columns';
 import { buildImportExample, ImportExampleWorkspace, readImportExampleFixture, withYears } from '../import-example';
 import { IMPORT_EXAMPLE_KEYS, IMPORT_EXAMPLES, ImportExampleKey } from '../import-example-definitions';
 import { EXAMPLE_TEXTS } from '../import-example-texts';
@@ -112,6 +114,19 @@ function testTitlesAreUnique() {
   }
 }
 
+/** What the interfaces example names of the Fromage & Co data: the applications by their rank in its files, and their deployments. */
+function sampleInterfaceState(): InterfaceFileState {
+  const rows = (name: string) => fs.readFileSync(backendPath('fixtures', 'fromage-co', name), 'utf8').trim().split('\n').slice(1).map((line) => line.split(';'));
+  const applications = rows('12-applications.csv').map(([name], index) => ({ id: name, reference: `APP-${index + 1}` }));
+  const companies = rows('01-companies.csv').map(([name], index) => ({ id: name, item_number: index + 1, name }));
+  const deployments = rows('20-app-instances.csv').map(([application, environment, name, owners], index) => ({
+    id: `deployment-${index}`, application_id: application, environment, name: name || null, company_ids: owners ? owners.split('|') : [],
+  }));
+  return {
+    applications, companies, deployments, connections: [], interfaces: [], legs: [], instances: [], jobs: [], jobUses: [], servers: [], usages: [], links: [], linksReadable: false,
+  };
+}
+
 /** The headers of the first sheet resolve to columns the import reads; the master-data readers take the rows. */
 async function testFirstSheetImports() {
   for (const key of IMPORT_EXAMPLE_KEYS) {
@@ -156,6 +171,18 @@ async function testFirstSheetImports() {
         assert.deepEqual(read.ignoredColumns, []);
         continue;
       }
+      if (key === 'interfaces') {
+        const read = await readMasterDataFile({ file: file.content, fields: INTERFACE_FILE_HEADERS, keys: [['row_type']], language });
+        assert.equal(read.headerError, null, `${key} ${language}: ${JSON.stringify(read.headerError)}`);
+        assert.deepEqual(read.ignoredColumns, []);
+        // In the sample data, every row creates its record.
+        const results = classifyInterfaceFile(read.rows, sampleInterfaceState());
+        assert.deepEqual(results.flatMap((result) => (result.error ? [result.error] : [])), [], `${key} ${language}`);
+        assert.deepEqual([...new Set(results.map((result) => result.outcome))], ['create']);
+        assert.equal(results.flatMap((result) => (result.warning ? [result.warning] : [])).length, 0);
+        assert.deepEqual([...fixture.essential, ...fixture.advanced].sort(), [...INTERFACE_FILE_HEADERS].sort(), 'every column of the file is explained');
+        continue;
+      }
       // The budget file: its own columns, the amount columns of the year, in any language.
       const read = await readSheet(file.content, {
         fields: detailColumns(workspace.dimensions.map((dimension) => dimension.code)).concat('kanap_token'),
@@ -184,7 +211,7 @@ function testNotesAndCatalogNames() {
       const notesIndex = fixture.advanced.length > 0 || key === 'budget-lines' ? 3 : 2;
       const notes: string = zip.readAsText(`xl/worksheets/sheet${notesIndex}.xml`);
       const rows = (notes.match(/<row /g) ?? []).length;
-      const footer = key === 'budget-lines' ? 3 : 2;
+      const footer = key === 'budget-lines' ? 3 : key === 'interfaces' ? 5 : 2;
       assert.equal(rows, 1 + fixture.essential.length + fixture.advanced.length + extra + footer, `${key} ${language}: notes rows`);
     }
   }

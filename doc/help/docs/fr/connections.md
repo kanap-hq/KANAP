@@ -110,7 +110,7 @@ L'icône de corbeille **Supprimer** dans l'en-tête supprime la connexion après
 - **Points de terminaison** : La source et la destination, ou les serveurs d'une connexion multi-serveur. Voir [Types de connexion](#connection-types)
 - **Protocoles** : Un ou plusieurs protocoles réseau, issus de vos paramètres de types de connexion, avec leurs ports usuels
 - **Dérivation du risque** : En mode de risque dérivé, les interfaces dont vient le risque, avec leur criticité, leur classification des données et leurs PII
-- **Interfaces associées** indique pour chaque flux associé l'interface, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de l'instance. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter un flux par instance et environnement. Pour dissocier ici un flux, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.
+- **Interfaces associées** indique pour chaque flux associé l'interface, l'instance, l'environnement et les deux déploiements. La section signale les déploiements hors de l'environnement de l'instance. Avec le niveau Membre sur l’infrastructure, cliquez sur **Associer une existante** pour ajouter un flux. Chaque flux affiche son instance ainsi que les applications et les déploiements de ses deux extrémités, et la recherche accepte le nom d'une application. Pour dissocier ici un flux, il faut aussi le niveau Membre sur les applications. La consultation de ces détails demande un accès en lecture aux applications.
 
 ### Chemin
 

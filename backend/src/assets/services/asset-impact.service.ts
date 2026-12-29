@@ -2,12 +2,14 @@ import { deploymentRefs, readDeploymentDesignations, type DeploymentRef } from '
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
+import { effectiveConnectionAssetsSql } from '../../connections/effective-connection-assets';
+import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { inServiceSql, MAX_DEPTH } from '../../technologies/technology-reach.service';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Each list of the answer keeps at most this many rows (the nearest first); `totals` gives the full counts. */
 export const IMPACT_ROW_LIMIT = 200;
-/** Each `via` of a cluster, application, technology or process keeps at most this many names; `via_total` counts them all. */
+/** Each `via` of a cluster, application, connection, technology or process keeps at most this many names; `via_total` counts them all. */
 export const IMPACT_VIA_LIMIT = 20;
 /** The order of the environments of an application row. */
 const ENVIRONMENT_ORDER = ['prod', 'pre_prod', 'qa', 'test', 'dev', 'sandbox'];
@@ -81,8 +83,20 @@ export type ImpactTechnology = {
 /** A business process of an affected application. */
 export type ImpactProcess = { id: string; name: string; via: ImpactRef[]; via_total: number };
 
+/** A network connection written on a fallen asset: an endpoint, one of its servers or the equipment of a hop. */
+export type ImpactConnection = {
+  id: string;
+  reference: string | null;
+  name: string;
+  /** The interfaces whose flows are linked to the connection, by name; null when the caller cannot read all the interfaces. */
+  interfaces: Array<{ id: string; reference: string | null; name: string }> | null;
+  /** The fallen assets the connection names. */
+  via: ImpactRef[];
+  via_total: number;
+};
+
 /** The full counts behind the capped lists; `assets` leaves out the server itself. */
-export type ImpactTotals = { assets: number; applications: number; clusters: number; technologies: number; processes: number };
+export type ImpactTotals = { assets: number; applications: number; clusters: number; connections: number; technologies: number; processes: number };
 
 export type AssetImpact = {
   asset: { id: string; reference: string | null; name: string };
@@ -91,6 +105,7 @@ export type AssetImpact = {
   clusters: ImpactCluster[];
   /** Null when the caller cannot read applications. */
   applications: ImpactApplication[] | null;
+  connections: ImpactConnection[];
   technologies: ImpactTechnology[];
   /** Null when the caller cannot read business processes or applications. */
   processes: ImpactProcess[] | null;
@@ -129,7 +144,8 @@ const stateKey = (state: WalkState) => `${state.asset}|${state.contains}|${state
  * them again. The server's own row is the cluster when the server is one; `clusters` lists the
  * others. Applications and instances out of service are left out (`inServiceSql`). A retired asset is never
  * crossed: it does not fall, takes nothing with it, and counts for no cluster; a retired server is
- * listed alone at depth 0. Every statement is static
+ * listed alone at depth 0. The connections are those that name a fallen asset themselves (`connectionsOf`):
+ * a member lost under a cluster that stands leaves the connections of the cluster up. Every statement is static
  * SQL with `tenant_id` on each table besides RLS, over a batch of ids. Each list keeps its first `IMPACT_ROW_LIMIT` rows
  * (the nearest assets first); `totals` counts them all.
  */
@@ -149,6 +165,7 @@ export class AssetImpactService {
     const rank = new Map(fallen.map((id, index) => [id, index]));
 
     const applications = ctx.applications ? await this.applicationsOf(mg, tenantId, fallen, ctx.applications.scope, ref, rank) : null;
+    const connections = await this.connectionsOf(mg, tenantId, fallen, !!ctx.applications && !ctx.applications.scope, ref, rank);
     const technologies = await this.technologiesOf(mg, tenantId, fallen, ref);
     const processes = ctx.processes && applications ? await this.processesOf(mg, tenantId, applications) : null;
     // What a cluster carries itself, so a member's page can say the applications stay up while it is degraded.
@@ -164,12 +181,14 @@ export class AssetImpactService {
       assets: [server, ...assets.filter((row) => row !== server).slice(0, IMPACT_ROW_LIMIT)],
       clusters: cap(clusters),
       applications: applications && cap(applications),
+      connections: cap(connections),
       technologies: cap(technologies),
       processes: processes && cap(processes),
       totals: {
         assets: assets.length - 1,
         applications: applications?.length ?? 0,
         clusters: clusters.length,
+        connections: connections.length,
         technologies: technologies.length,
         processes: processes?.length ?? 0,
       },
@@ -356,6 +375,49 @@ export class AssetImpactService {
       item.deployments = deploymentRefs(designations, instancesOf.get(item.id) ?? []);
     }
     return items.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * The connections in service that name a fallen asset in service, each with its interfaces. Only the places a
+   * connection names itself count, not those a member inherits from its cluster: the cluster is in `fallenIds`
+   * when it is down, and carries its connections while it stands. The interfaces are read for the rows the answer
+   * keeps, and only for a caller who reads them all (the rule of the connection's own page).
+   */
+  private async connectionsOf(
+    mg: EntityManager, tenantId: string, fallenIds: string[], readsInterfaces: boolean, ref: (id: string) => ImpactRef, rank: Map<string, number>,
+  ): Promise<ImpactConnection[]> {
+    const rows: Array<{ id: string; reference: string | null; name: string; asset_id: string }> = await mg.query(
+      `SELECT DISTINCT c.id, c.connection_reference AS reference, c.name, e.asset_id
+         FROM (${effectiveConnectionAssetsSql({ tenant: '$1', assets: '$2' })}) e
+         JOIN connections c ON c.tenant_id = $1 AND c.id = e.connection_id AND c.lifecycle IS DISTINCT FROM 'retired'
+         JOIN assets s ON s.tenant_id = $1 AND s.id = e.asset_id AND ${assetInService('s')}
+        WHERE NOT e.inherited`,
+      [tenantId, fallenIds],
+    );
+    const byId = new Map<string, ImpactConnection>();
+    for (const row of rows) {
+      const item = byId.get(row.id) ?? { id: row.id, reference: row.reference ?? null, name: row.name, interfaces: readsInterfaces ? [] : null, via: [], via_total: 0 };
+      item.via.push(ref(row.asset_id));
+      byId.set(row.id, item);
+    }
+    const items = Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    for (const item of items) item.via.sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+    if (!readsInterfaces || items.length === 0) return items;
+
+    const usages = await readConnectionLinkUsages(mg, tenantId, { connectionIds: items.slice(0, IMPACT_ROW_LIMIT).map((item) => item.id) });
+    const interfaces: Array<{ id: string; reference: string | null; name: string }> = usages.length === 0 ? [] : await mg.query(
+      `SELECT i.id, i.interface_reference AS reference, i.name FROM interfaces i
+        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.lifecycle IS DISTINCT FROM 'retired'`,
+      [tenantId, Array.from(new Set(usages.map((usage) => usage.interface_id)))],
+    );
+    const interfaceById = new Map(interfaces.map((row) => [row.id, row]));
+    for (const usage of usages) {
+      const used = interfaceById.get(usage.interface_id);
+      const linked = byId.get(usage.connection_id)?.interfaces;
+      if (used && linked && !linked.includes(used)) linked.push(used);
+    }
+    for (const item of items) item.interfaces?.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    return items;
   }
 
   /** Technologies installed on a fallen asset in service, each with its known versions and the assets it is installed on. */

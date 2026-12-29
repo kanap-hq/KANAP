@@ -128,12 +128,12 @@ export type TargetInterfaceLinks = Withheld | {
 };
 export type HistoricalInterfaceLinks = Awaited<ReturnType<ConnectionsListService['historicalInterfaceLinks']>>;
 export type HistoricalLinkOptions = { items: Array<LinkOption> };
-export type TargetLinkOptions = Withheld | { items: Array<LinkOption & OptionOwner>; withheld: null };
+export type TargetLinkOptions = Withheld | { items: Array<LinkOption<NamedDeployment> & OptionOwner>; withheld: null };
 type OptionOwner = {
   interface_instance_id: string | null;
   interface_instance_name: string | null;
 };
-type LinkOption = ReturnType<typeof linkOption>;
+type LinkOption<D extends DeploymentDesignation = DeploymentDesignation> = ReturnType<typeof linkOption<D>>;
 
 /** One row per link of a connection (connectionLinkUsagesSql), with the usage's effective values. */
 export type LinkRow = {
@@ -250,7 +250,7 @@ type OptionRow = {
   target_instance_id: string;
 } & Omit<OptionOwner, 'owner'>;
 
-function linkOption(r: OptionRow, designations: Map<string, DeploymentDesignation>) {
+function linkOption<D extends DeploymentDesignation>(r: OptionRow, designations: Map<string, D>) {
   return {
     binding_id: r.binding_id,
     interface_id: r.interface_id,
@@ -772,6 +772,9 @@ export class ConnectionsListService extends ConnectionsBaseService {
         OR i.interface_id ILIKE $${params.length}
         OR COALESCE(b.environment, '') ILIKE $${params.length}
         OR COALESCE(l.leg_type, '') ILIKE $${params.length}
+        OR EXISTS (SELECT 1 FROM app_instances d JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
+                    WHERE d.tenant_id = $2 AND d.id IN (b.source_instance_id, b.target_instance_id)
+                      AND (a.name ILIKE $${params.length} OR a.sequential_id ILIKE $${params.length}))
         OR b.id IN (SELECT c.binding_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
                      WHERE j.tenant_id = $2 AND (j.source_addresses ILIKE $${params.length} OR j.target_addresses ILIKE $${params.length}))
       )`;
@@ -814,9 +817,10 @@ export class ConnectionsListService extends ConnectionsBaseService {
 
     const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));
     if (applications === null) return { items: rows.map((r) => linkOption(r, designations)) };
+    const named = await withApplicationNames(mg, tenant, designations);
     const result: TargetLinkOptions = {
       items: rows.map((r) => ({
-        ...linkOption(r, designations), interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
+        ...linkOption(r, named), interface_instance_id: r.interface_instance_id, interface_instance_name: r.interface_instance_name,
       })),
       withheld: null,
     };

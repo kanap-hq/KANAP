@@ -66,7 +66,7 @@ Die Importe durch Kad folgen denselben Regeln und zeigen die Zuordnungen in ihre
 
 ## Beispieldateien { #example-files }
 
-Der Importdialog für Anwendungen, Assets, Projekte, Lieferanten, Verträge und die Budgetdatei bietet **Beispiel herunterladen** an: eine Excel-Arbeitsmappe in der Sprache Ihrer Oberfläche.
+Der Importdialog für Anwendungen, Assets, Projekte, Lieferanten, Verträge, Schnittstellen und die Budgetdatei bietet **Beispiel herunterladen** an: eine Excel-Arbeitsmappe in der Sprache Ihrer Oberfläche.
 
 - Das erste Blatt enthält einige Beispiele von Fromage & Co für die meistgenutzten Spalten. Dieses Blatt liest der Import.
 - **Erweitert** zeigt die übrigen Spalten für dieselben Zeilen, wenn der Import mehr Spalten kennt, als das erste Blatt enthält. Um eine davon zu verwenden, kopieren Sie sie in das erste Blatt.

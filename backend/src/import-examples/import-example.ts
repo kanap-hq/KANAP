@@ -88,7 +88,7 @@ function exampleCell(
   if (isTranslated(value)) return value[language] ?? value.en ?? null;
   if (Array.isArray(value)) {
     if (value.length === 0) return null;
-    const names = spec?.kind === 'catalog' ? value.map((code) => catalogName(spec.list, code, workspace, language)) : value;
+    const names = spec?.kind === 'catalog' && !spec.asCode ? value.map((code) => catalogName(spec.list, code, workspace, language)) : value;
     return names.join(', ');
   }
   const amount = AMOUNT_COLUMN.test(column) || spec?.kind === 'amount';
@@ -96,7 +96,7 @@ function exampleCell(
   if (typeof value === 'boolean') return formatCsvBoolean(value, language);
   const textValue = withYears(value, workspace.year);
   if (spec?.kind === 'date') return { kind: 'date', iso: textValue };
-  if (spec?.kind === 'catalog') return catalogName(spec.list, textValue, workspace, language);
+  if (spec?.kind === 'catalog' && !spec.asCode) return catalogName(spec.list, textValue, workspace, language);
   if (spec?.kind === 'environment') return assetEnvironmentLabel(textValue, language);
   return textValue;
 }
@@ -116,7 +116,7 @@ function whatToWrite(column: string, spec: ExampleColumn | undefined, workspace:
     case 'catalog': {
       const names = (workspace.catalogs[spec.list] ?? [])
         .filter((option) => !option.deprecated)
-        .map((option) => catalogName(spec.list, option.code, workspace, language))
+        .map((option) => (spec.asCode ? option.code : catalogName(spec.list, option.code, workspace, language)))
         .join(', ');
       return spec.multi ? texts.someOf(names) : texts.oneOf(names);
     }
@@ -133,7 +133,7 @@ function whatToWrite(column: string, spec: ExampleColumn | undefined, workspace:
 
 /**
  * The example workbook of an import, in `language`: the first sheet holds the essential columns and
- * imports as it is; the Advanced sheet the other columns, after the name of each row; the Notes sheet
+ * imports as it is; the Advanced sheet the other columns, after the name of each row (`rowLabel`); the Notes sheet
  * what each column holds, with the values the workspace accepts.
  */
 export function buildImportExample(
@@ -158,22 +158,29 @@ export function buildImportExample(
     { name: texts.sheets.examples, headers: essential.map(header), rows: fixture.rows.map((values) => row(essential, values)) },
   ];
   if (advanced.length > 0) {
-    // The name first, so each row reads against the first sheet.
-    const columns = ['name', ...advanced];
+    // The name first (what the definition says), so each row reads against the first sheet.
+    const columns = [...(definition.rowLabel ?? ['name']), ...advanced];
     sheets.push({ name: texts.sheets.advanced, headers: columns.map(header), rows: fixture.rows.map((values) => row(columns, values)) });
   }
 
-  const notes = (columns: string[], sheet: string): XlsxCell[][] => columns.map((name) => [
-    header(name),
-    sheet,
-    definition.columns[name]?.required ? texts.required : null,
-    whatToWrite(columnOf(name), definition.columns[name], workspace, language),
-  ]);
+  const notes = (columns: string[], sheet: string): XlsxCell[][] => columns.map((name) => {
+    const spec = definition.columns[name];
+    const what = whatToWrite(columnOf(name), spec, workspace, language);
+    // Rows of several types: which ones need the column, which ones carry it.
+    const types = spec?.required ? undefined : definition.rowTypes?.(name);
+    return [
+      header(name),
+      sheet,
+      spec?.required ? texts.required : types?.required.join(', ') || null,
+      types ? texts.onRows(types.carried.join(', '), what) : what,
+    ];
+  });
   const footer: XlsxCell[][] = [
     [advanced.length > 0 ? texts.firstSheetWithAdvanced : texts.firstSheet, null, null, null],
     [texts.references, null, null, null],
   ];
   if (key === 'budget-lines') footer.push([texts.budgetAmounts, null, null, null]);
+  if (key === 'interfaces') footer.push(...texts.interfaceRows.map((line): XlsxCell[] => [line, null, null, null]));
   sheets.push({
     name: texts.sheets.notes,
     headers: texts.notesHeaders,

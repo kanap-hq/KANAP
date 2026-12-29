@@ -62,6 +62,12 @@ export class InterfaceFileExportService {
     maxRows = INTERFACE_FILE_MAX_ROWS,
   ): Promise<ListExportFile & { warnings: string[] }> {
     const { tenantId } = reader;
+    const sheet = 'Interfaces';
+    const write = (filename: string, headers: readonly string[], rows: Parameters<typeof writeListExport>[0]['rows']) => writeListExport({
+      format, language, filename, sheetNames: { en: sheet, fr: sheet, de: sheet, es: sheet }, headers: [...headers], rows,
+    });
+    // The empty file of the import dialog: the columns, no row.
+    if (query.scope === 'template') return { ...write('interfaces_template.csv', INTERFACE_FILE_HEADERS, []), warnings: [] };
     const version = fileVersion(query.file_version);
     const selection = instanceSelection(query);
     const listed = await this.interfaces.listIds({ ...query, limit: MAX_INTERFACES },
@@ -72,10 +78,7 @@ export class InterfaceFileExportService {
     const { rows, headers, warnings } = await readInterfaceTable(mg, reader, {
       ids: listed.ids, kept, version, maxRows,
     });
-    const sheet = 'Interfaces';
-    const file = writeListExport({ format, language, filename: 'interfaces.csv', sheetNames: { en: sheet, fr: sheet, de: sheet, es: sheet },
-      headers, rows });
-    return { ...file, warnings };
+    return { ...write('interfaces.csv', headers, rows), warnings };
   }
 }
 

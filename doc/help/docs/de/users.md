@@ -91,7 +91,7 @@ Nur `email` ist Pflicht, und eine Spalte, die die Datei weglässt, wird nie gesc
 
 Wenn sich Ihr Arbeitsbereich mit Microsoft Entra ID anmeldet, schreibt das Verzeichnis die Namen seiner Konten. Eine Zeile, die einem dieser Konten einen anderen Vor- oder Nachnamen gibt, wird abgelehnt, und die Datei lädt nichts, bis Sie sie korrigieren. Eine Zeile, die die Namen beibehält, übernimmt den Rest.
 
-Eine Rolle, die die Datei nennt und die Ihr Arbeitsbereich nicht hat, wird beim Laden angelegt, mit einer Standardbeschreibung. Die Prüfung listet sie auf und legt nichts an: Eine Datei, die Sie nur prüfen, ändert keine Rolle. Ein Name, der zweimal in der Datei steht, wird einmal behalten, die erste Zeile gewinnt. Ein Name, den die Seite für eine System- oder integrierte Rolle anzeigt, in einer ihrer Sprachen, wird für diese Zeile abgelehnt.
+Eine Rolle, die die Datei nennt und die Ihr Arbeitsbereich nicht hat, wird beim Laden angelegt, mit einer Standardbeschreibung. Die Prüfung listet sie auf und legt nichts an: Eine Datei, die Sie nur prüfen, ändert keine Rolle. Ein Name, der zweimal in der Datei steht, wird einmal behalten, die erste Zeile gewinnt. Schreiben Sie eine System- oder integrierte Rolle mit dem Namen, den die Seite anzeigt, in einer ihrer Sprachen: `IT-Landschaft-Leser` und `IT Landscape Reader` bezeichnen dieselbe Rolle. Hat Ihr Arbeitsbereich diese integrierte Rolle nicht mehr, wird die Zeile abgelehnt.
 
 Die Datei enthält kein Datum und keinen Betrag. Ein Import setzt kein Passwort: Ein neuer Benutzer meldet sich nach einer Einladung oder einer Passwort-Zurücksetzung an.
 

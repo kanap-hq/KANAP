@@ -2571,6 +2571,8 @@
           "clustersDown_other": "{{count}} clusters down",
           "clustersDegraded_one": "{{count}} cluster degraded",
           "clustersDegraded_other": "{{count}} clusters degraded",
+          "connections_one": "{{count}} connection",
+          "connections_other": "{{count}} connections",
           "processes_one": "{{count}} business process",
           "processes_other": "{{count}} business processes"
         },
@@ -2578,6 +2580,7 @@
           "applications": "Applications",
           "assets": "Assets",
           "clusters": "Clusters",
+          "connections": "Connections",
           "processes": "Business processes"
         },
         "columns": {
@@ -2587,6 +2590,7 @@
           "criticality": "Criticality",
           "type": "Type",
           "state": "State",
+          "interfaces": "Interfaces",
           "via": "Via"
         },
         "via": {
@@ -3050,7 +3054,7 @@
         "linkFailed": "Failed to link interface flows",
         "title": "Link interface flows",
         "linkCount": "Link {{count}}",
-        "searchPlaceholder": "Search by interface, environment or endpoint…",
+        "searchPlaceholder": "Search by interface, application, environment or endpoint…",
         "noMatch": "No interface flow matches your search.",
         "allLinked": "All interface flows are already linked to this connection.",
         "selected_one": "{{count}} flow selected",

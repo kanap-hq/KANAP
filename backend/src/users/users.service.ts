@@ -4,7 +4,7 @@ import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typ
 import { User } from './user.entity';
 import { Role } from '../roles/role.entity';
 import { RolesService } from '../roles/roles.service';
-import { isReservedRoleName, isSystemRoleName } from '../roles/system-roles';
+import { isReservedRoleName, isSystemRoleName, storedRoleName } from '../roles/system-roles';
 import { UserRole } from './user-role.entity';
 import { accountOfAddress, addressKey } from './account-address';
 import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, withMainRole, writePersonRoles } from './person-roles';
@@ -1317,9 +1317,19 @@ export class UsersService {
       const key = name.toLowerCase();
       const known = roleByName.get(key);
       if (known) return known;
-      const existing = await this.rolesService.findByNameOrSystemName(name, { manager: opts?.manager });
-      const role: FileRole = { name, id: existing ? existing.id : null };
-      if (!existing) rolesToCreate.push(name);
+      // The workspace's own role of that name first, then the system or built-in role the screen shows
+      // under it in one of its languages ("Lecteur Cartographie").
+      const shipped = storedRoleName(name);
+      const existing = await this.rolesService.findByNameOrSystemName(name, { manager: opts?.manager })
+        ?? (shipped ? await this.rolesService.findByNameOrSystemName(shipped, { manager: opts?.manager }) : null);
+      const roleName = existing?.role_name ?? (shipped && isSystemRoleName(shipped) ? shipped : name);
+      // Two spellings of one role ("Kontakt", "Contact") are one role of the file.
+      let role = roleByName.get(roleName.toLowerCase());
+      if (!role) {
+        role = { name: roleName, id: existing ? existing.id : null };
+        if (!existing) rolesToCreate.push(roleName);
+        roleByName.set(roleName.toLowerCase(), role);
+      }
       roleByName.set(key, role);
       return role;
     };
@@ -1452,7 +1462,7 @@ export class UsersService {
       const role: FileRole | null = roleName ? await resolveRole(roleName) : null;
       // A role the file would create keeps clear of the names of the system and built-in roles (a
       // system role the workspace lacks is created as that role).
-      if (role && !role.id && isReservedRoleName(roleName) && !isSystemRoleName(roleName)) {
+      if (role && !role.id && isReservedRoleName(role.name) && !isSystemRoleName(role.name)) {
         errors.push(rowError(line, 'role', 'ROLE_NAME_RESERVED', 'This name belongs to a system or built-in role.', { value: roleName }));
       }
 

@@ -117,7 +117,7 @@ Mit der Stufe Mitglied für Anwendungen klicken Sie auf **Importieren** und wäh
 
 Sie können bis zu 100 Schnittstellen pro Datei importieren. Schon eine abgelehnte Zeile verhindert den gesamten Import. Beim erneuten Laden derselben Daten entstehen keine Duplikate. Datensätze, die in der Datei fehlen, bleiben erhalten. Ändern sich die Daten nach der Prüfung, prüfen Sie vor dem erneuten Laden den aktualisierten Bericht. Eine Datei, die exportiert wurde, bevor Jobs eigene Zeilen hatten, wird abgelehnt: Exportieren Sie die Schnittstellen erneut.
 
-Exportieren Sie einige einfache Schnittstellen, um die Datei als Vorlage zu verwenden.
+Der Importdialog bietet zwei Dateien für den Einstieg. **Vorlage herunterladen** liefert nur die Spalten. **Beispiel herunterladen** liefert eine Excel-Arbeitsmappe mit einer vollständigen Schnittstelle: zwei Flüsse über Middleware, eine Instanz für jedes der beiden Unternehmen und ein Job, den sie teilen. Das Blatt **Hinweise** sagt, was jede Spalte aufnimmt und in welchen Zeilentypen. Die Referenzen, etwa `APP-11`, sind die der Beispieldaten von Fromage & Co: Ersetzen Sie sie durch Ihre eigenen. Sie können auch einige Ihrer eigenen Schnittstellen exportieren.
 
 ---
 

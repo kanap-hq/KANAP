@@ -169,6 +169,9 @@ async function testCsvImport(h: Harness, runner: QueryRunner, s: Seed) {
   for (const dryRun of ['true', 'false']) {
     await refused(() => h.users.import(csv([[`csv-a-${s.tenantId.slice(0, 8)}@example.test`, 'Administrator']]), dryRun, 'en', undefined, undefined, ua),
       'administrator_required', `import (dryRun ${dryRun}): new person as Administrator`);
+    // The name the screen shows finds the same role, under the same ceiling.
+    await refused(() => h.users.import(csv([[`csv-a-${s.tenantId.slice(0, 8)}@example.test`, 'Administrateur']]), dryRun, 'en', undefined, undefined, ua),
+      'administrator_required', `import (dryRun ${dryRun}): new person as "Administrateur"`);
     await refused(() => h.users.import(csv([[targetEmail, 'Budget administrator']]), dryRun, 'en', undefined, undefined, ua),
       'MODULE_RIGHT_REQUIRED', `import (dryRun ${dryRun}): main role above own`);
   }

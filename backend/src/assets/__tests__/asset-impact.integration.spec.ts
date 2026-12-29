@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { application, asset, assign, contains, installed, member, one, technology, version } from '../../technologies/__tests__/technologies.fixtures';
+import { seedApps, seedConnection, seedConnectionLink, seedInterface } from '../../interfaces/__tests__/interface-seed-helpers';
 import { AssetImpactService, IMPACT_ROW_LIMIT, IMPACT_VIA_LIMIT, type ImpactContext } from '../services/asset-impact.service';
 import type { QueryRunner } from 'typeorm';
 
@@ -92,7 +93,7 @@ async function testHostVmsAndDependency() {
       ['Backup|prod|SOLO-CL', 'CRM|dev|VM-02', 'ERP|prod|VM-01,VM-02', 'Portal|prod|WEB-VM'],
       'one row per application; the application of a degraded cluster stands',
     );
-    assert.deepEqual(impact.totals, { assets: 4, applications: 4, clusters: 2, technologies: 2, processes: 1 });
+    assert.deepEqual(impact.totals, { assets: 4, applications: 4, clusters: 2, connections: 0, technologies: 2, processes: 1 });
     assert.deepEqual(
       impact.technologies.map((row) => `${row.reference}|${row.name}|${row.versions.join(',')}|${row.via.map((v) => v.name).join(',')}`),
       ['TEC-2|SQL Server||VM-01', 'TEC-1|vSphere|8.0|ESX-01'],
@@ -230,14 +231,68 @@ async function testRetiredAssets() {
     );
     assert.deepEqual(impact.applications!.map((row) => `${row.name}|${row.via.map((v) => v.name).join(',')}`), ['Live|LIVE-VM']);
     assert.deepEqual([impact.technologies, impact.processes], [[], []], 'nothing is read from the retired VM');
-    assert.deepEqual(impact.totals, { assets: 1, applications: 1, clusters: 1, technologies: 0, processes: 0 });
+    assert.deepEqual(impact.totals, { assets: 1, applications: 1, clusters: 1, connections: 0, technologies: 0, processes: 0 });
 
     // A retired server: listed alone at depth 0, nothing falls with it.
     const retired = await service().impactOf(ids.old, ctxOf(runner, g.tenantId));
     assert.deepEqual(retired.assets.map((row) => `${row.name}|${row.depth}`), ['OLD-VM|0']);
     assert.equal(retired.asset.id, ids.old);
     assert.deepEqual([retired.clusters, retired.applications, retired.technologies, retired.processes], [[], [], [], []]);
-    assert.deepEqual(retired.totals, { assets: 0, applications: 0, clusters: 0, technologies: 0, processes: 0 });
+    assert.deepEqual(retired.totals, { assets: 0, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 });
+  });
+}
+
+/**
+ * A firewall that nothing contains and nothing depends on: the connections that cross it are its impact, with
+ * their interfaces. A member lost under a cluster that stands keeps the cluster's connections up.
+ */
+async function testConnections() {
+  await inRolledBackTransaction(async (runner) => {
+    const g = await seed(runner, 'impact-connections');
+    const firewall = await asset(runner, g.tenantId, 'FW-01');
+    const connection = async (name: string, over: { source?: string; hop?: string; server?: string; lifecycle?: string } = {}) => {
+      const id = await seedConnection(runner, g.tenantId, name);
+      await runner.query('UPDATE connections SET source_asset_id = $3, lifecycle = $4 WHERE tenant_id = $1 AND id = $2', [g.tenantId, id, over.source ?? null, over.lifecycle ?? 'active']);
+      if (over.hop) {
+        await runner.query(`INSERT INTO connection_legs (tenant_id, connection_id, order_index, equipment_asset_id, protocol_codes) VALUES ($1, $2, 1, $3, '{}')`,
+          [g.tenantId, id, over.hop]);
+      }
+      if (over.server) await runner.query('INSERT INTO connection_servers (tenant_id, connection_id, asset_id) VALUES ($1, $2, $3)', [g.tenantId, id, over.server]);
+      return id;
+    };
+    const ehr = await connection('EHR to EAI', { hop: firewall });
+    const lab = await connection('Lab to EAI', { hop: firewall, source: firewall });
+    await connection('Old line', { hop: firewall, lifecycle: 'retired' });
+    await connection('Elsewhere', { source: g.ids.rack });
+    const ends = await seedApps(runner, g.tenantId);
+    for (const [name, on, lifecycle] of [['Results', lab, 'active'], ['Admissions', lab, 'active'], ['Stopped', ehr, 'retired']]) {
+      await seedConnectionLink(runner, g.tenantId, on, { interface_binding_id: (await seedInterface(runner, g.tenantId, ends, { name, lifecycle })).bindingId });
+    }
+    const line = (row: { name: string; interfaces: Array<{ name: string }> | null; via: Array<{ name: string }> }) =>
+      `${row.name}|${row.interfaces ? row.interfaces.map((i) => i.name).join(',') : 'not read'}|${row.via.map((v) => v.name).join(',')}`;
+    const impact = await service().impactOf(firewall, ctxOf(runner, g.tenantId));
+    assert.deepEqual(impact.connections.map(line), ['EHR to EAI||FW-01', 'Lab to EAI|Admissions,Results|FW-01'], 'in service only, an asset named twice counts once');
+    assert.ok(impact.connections.every((row) => row.reference), 'connections carry their reference');
+    assert.deepEqual(impact.totals, { assets: 0, applications: 0, clusters: 0, connections: 2, technologies: 0, processes: 0 });
+
+    // The interfaces follow the rule of the connection's page: every application, or none of them.
+    for (const applications of [null, { scope: { userId: '00000000-0000-4000-8000-000000000000' } }]) {
+      const restricted = await service().impactOf(firewall, ctxOf(runner, g.tenantId, { applications }));
+      assert.deepEqual(restricted.connections.map(line), ['EHR to EAI|not read|FW-01', 'Lab to EAI|not read|FW-01']);
+    }
+
+    // On clusters: the degraded one keeps its connection, the one that goes down loses it.
+    await connection('Bus on vSphere', { source: g.ids.vsphereCl });
+    await connection('Bus on solo', { server: g.ids.solo });
+    await connection('Direct', { source: g.ids.vm1 });
+    const host = await service().impactOf(g.ids.host, ctxOf(runner, g.tenantId));
+    assert.deepEqual(host.connections.map(line), ['Bus on solo||SOLO-CL', 'Direct||VM-01']);
+    const cluster = await service().impactOf(g.ids.vsphereCl, ctxOf(runner, g.tenantId));
+    assert.ok(cluster.connections.some((row) => line(row) === 'Bus on vSphere||VSPHERE-CL'), 'the cluster itself');
+
+    const other = await seed(runner, 'impact-connections-other');
+    await setTenant(runner, other.tenantId);
+    assert.deepEqual((await service().impactOf(other.ids.host, ctxOf(runner, other.tenantId))).connections, []);
   });
 }
 
@@ -313,6 +368,7 @@ runSpecs('asset-impact.integration.spec', [
   ['cycle and depth', testCycleAndDepth],
   ['applications out of service', testOutOfService],
   ['retired assets', testRetiredAssets],
+  ['connections of the fallen assets', testConnections],
   ['read rights', testRights],
   ['row cap', testRowCap],
   ['tenant isolation', testTenantIsolation],

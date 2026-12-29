@@ -66,7 +66,7 @@ Kad's imports follow the same rules and show the matches on their preview. See [
 
 ## Example files { #example-files }
 
-The import dialog of applications, assets, projects, suppliers, contracts and the budget file offers **Download an example**: an Excel workbook in the language of your screen.
+The import dialog of applications, assets, projects, suppliers, contracts, interfaces and the budget file offers **Download an example**: an Excel workbook in the language of your screen.
 
 - The first sheet holds a few Fromage & Co examples of the columns most used. It is the sheet the import reads.
 - **Advanced** shows the other columns for the same rows, when the import has more than the first sheet holds. To use one, copy it into the first sheet.

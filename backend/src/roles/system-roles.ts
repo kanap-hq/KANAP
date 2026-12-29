@@ -186,6 +186,20 @@ export function isReservedRoleName(name: string | null | undefined): boolean {
   return RESERVED_ROLE_NAME_KEYS.has(roleNameKey(name));
 }
 
+const STORED_ROLE_NAMES = new Map(
+  Object.values(SHIPPED_ROLE_NAMES).flatMap((names) => Object.entries(names)
+    .map(([slug, name]): [string, string] => [roleNameKey(name), SHIPPED_ROLE_NAMES.en[slug]])),
+);
+
+/**
+ * The stored name of the system or built-in role that `name` shows in one of the four languages of the
+ * screen ("Lecteur Cartographie" is `IT Landscape Reader`), whatever its case or surrounding spaces; null
+ * for any other name. No name stands for two roles (`roles/__tests__/shipped-role-names.spec.ts`).
+ */
+export function storedRoleName(name: string | null | undefined): string | null {
+  return STORED_ROLE_NAMES.get(roleNameKey(name)) ?? null;
+}
+
 /** A role name refused because a system or built-in role has it (400). */
 export function roleNameReserved(): BadRequestException {
   return new BadRequestException({ code: 'ROLE_NAME_RESERVED', message: 'This name belongs to a system or built-in role.' });

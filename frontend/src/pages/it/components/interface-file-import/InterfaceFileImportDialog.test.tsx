@@ -26,6 +26,10 @@ vi.mock('react-i18next', () => ({
 }));
 const post = vi.hoisted(() => vi.fn());
 vi.mock('../../../../api/client', () => ({ api: { post } }));
+const get = vi.hoisted(() => vi.fn());
+vi.mock('../../../../api', () => ({ default: { get } }));
+const downloadBlob = vi.hoisted(() => vi.fn());
+vi.mock('../../../../utils/downloadBlob', async (original) => ({ ...(await original<object>()), downloadBlob }));
 
 import InterfaceFileImportDialog from './InterfaceFileImportDialog';
 
@@ -87,6 +91,25 @@ describe('InterfaceFileImportDialog', () => {
     onClose.mockReset();
     onImported.mockReset();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    get.mockReset();
+    downloadBlob.mockReset();
+  });
+
+  it('offers the template and the example, and says a failed download in the dialog', async () => {
+    open();
+    const blob = new Blob(['x']);
+    get.mockResolvedValueOnce({ data: blob, headers: { 'content-disposition': 'attachment; filename="interfaces_template.csv"' } });
+    fireEvent.click(screen.getByRole('button', { name: frCommon.csv.downloadTemplate }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, 'interfaces_template.csv'));
+    expect(get).toHaveBeenLastCalledWith('/interface-files/export', { params: { scope: 'template', language: 'fr' }, responseType: 'blob' });
+    get.mockResolvedValueOnce({ data: blob, headers: { 'content-disposition': 'attachment; filename="interfaces-exemple.xlsx"' } });
+    fireEvent.click(screen.getByRole('button', { name: frCommon.csv.downloadExample }));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, 'interfaces-exemple.xlsx'));
+    expect(get).toHaveBeenLastCalledWith('/import-examples/interfaces', { params: { language: 'fr' }, responseType: 'blob' });
+    get.mockRejectedValueOnce(new Error('network'));
+    fireEvent.click(screen.getByRole('button', { name: frCommon.csv.downloadTemplate }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
   });
   afterEach(() => vi.restoreAllMocks());
 
