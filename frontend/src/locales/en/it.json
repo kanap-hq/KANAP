@@ -879,14 +879,14 @@
         }
       },
       "severeBadge": {
-        "label_one": "{{count}} severe",
-        "label_other": "{{count}} severe",
-        "hint_one": "{{count}} critical or high vulnerability to review",
-        "hint_other": "{{count}} critical or high vulnerabilities to review",
-        "hintMembers_one": "{{count}} critical or high vulnerability to review, members included",
-        "hintMembers_other": "{{count}} critical or high vulnerabilities to review, members included",
-        "exploited_one": "{{count}} known as exploited",
-        "exploited_other": "{{count}} known as exploited"
+        "label_one": "{{count, count}} severe",
+        "label_other": "{{count, count}} severe",
+        "hint_one": "{{count, count}} critical or high vulnerability to review",
+        "hint_other": "{{count, count}} critical or high vulnerabilities to review",
+        "hintMembers_one": "{{count, count}} critical or high vulnerability to review, members included",
+        "hintMembers_other": "{{count, count}} critical or high vulnerabilities to review, members included",
+        "exploited_one": "{{count, count}} known as exploited",
+        "exploited_other": "{{count, count}} known as exploited"
       },
       "subjectFilter": {
         "remove": "remove"

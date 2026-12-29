@@ -879,14 +879,14 @@
         }
       },
       "severeBadge": {
-        "label_one": "{{count}} grave",
-        "label_other": "{{count}} graves",
-        "hint_one": "{{count}} vulnerabilidad crítica o alta por revisar",
-        "hint_other": "{{count}} vulnerabilidades críticas o altas por revisar",
-        "hintMembers_one": "{{count}} vulnerabilidad crítica o alta por revisar, miembros incluidos",
-        "hintMembers_other": "{{count}} vulnerabilidades críticas o altas por revisar, miembros incluidos",
-        "exploited_one": "{{count}} conocida como explotada",
-        "exploited_other": "{{count}} conocidas como explotadas"
+        "label_one": "{{count, count}} grave",
+        "label_other": "{{count, count}} graves",
+        "hint_one": "{{count, count}} vulnerabilidad crítica o alta por revisar",
+        "hint_other": "{{count, count}} vulnerabilidades críticas o altas por revisar",
+        "hintMembers_one": "{{count, count}} vulnerabilidad crítica o alta por revisar, miembros incluidos",
+        "hintMembers_other": "{{count, count}} vulnerabilidades críticas o altas por revisar, miembros incluidos",
+        "exploited_one": "{{count, count}} conocida como explotada",
+        "exploited_other": "{{count, count}} conocidas como explotadas"
       },
       "subjectFilter": {
         "remove": "quitar"

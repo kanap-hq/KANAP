@@ -78,7 +78,7 @@ function textOf(node: React.ReactNode): string | null {
 }
 const cell = (id: string, row: unknown = UPDATE) => {
   const { cellRenderer: Renderer, valueGetter, valueFormatter = ({ value }: any) => value } = column(id);
-  return textOf(Renderer ? <Renderer data={row} /> : valueFormatter({ value: valueGetter({ data: row }) }));
+  return textOf(Renderer ? <Renderer data={row} value={valueGetter?.({ data: row })} /> : valueFormatter({ value: valueGetter({ data: row }) }));
 };
 const listed = (filters: object, total = 1) => act(() => grid.props!.onListRequestChange({
   params: { page: 1, limit: 50, sort: 'exploited:DESC', filters: JSON.stringify(filters), alerts: 'included' }, total,
@@ -122,6 +122,13 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect((grid.props!.columns as any[]).every((col) => col.sortable === false)).toBe(true);
     expect(['technology', 'version', 'target', 'closed', 'exploited', 'severity', 'to_confirm', 'left', 'asset', 'application'].map((id) => cell(id)))
       .toEqual(['Tomcat', '9.0.80', '9.0.121', '3', '1', '2', '1', '2', '2', '1 (+1)']);
+    // Orange, as on a record: exploited, critical and high.
+    for (const [id, orange] of [['exploited', true], ['severity', true], ['to_confirm', false]] as const) {
+      const { cellRenderer: Renderer, valueGetter } = column(id);
+      const drawn = render(themed(<Renderer data={UPDATE} value={valueGetter({ data: UPDATE })} />));
+      expect(!!drawn.container.querySelector('[data-attention]'), id).toBe(orange);
+      drawn.unmount();
+    }
     const build = { ...UPDATE, version: '2022', installed_version: '10.0.20348.2000', target: { ...UPDATE.target, version: '2022', number: '10.0.20348.6019' } };
     expect([cell('version', build), cell('target', build)]).toEqual(['10.0.20348.2000 (2022)', '10.0.20348.6019']);
     const other = { ...UPDATE, installed_version: null, target: { ...UPDATE.target, version: '10.1', number: '10.1.57', same_version: false } };

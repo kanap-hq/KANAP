@@ -1,4 +1,5 @@
 import { Box, Tab, Tabs } from '@mui/material';
+import { useLocale } from '../../../i18n/useLocale';
 
 export type WorkspaceTab = {
   key: string;
@@ -11,7 +12,7 @@ export type WorkspaceTab = {
 };
 
 /** Room for a count of three digits or more: the badge grows to the right, off the label. */
-const badgeOverflow = (badge?: number) => Math.max(0, String(badge ?? '').length - 2) * 6;
+const badgeOverflow = (badge: string) => Math.max(0, badge.length - 2) * 6;
 
 /** The tabs, each click told to `onTabClick`: what a record page remembers (`useRecordTab`). */
 export function withTabClick(tabs: WorkspaceTab[], onTabClick?: (tab: string) => void): WorkspaceTab[] {
@@ -28,6 +29,8 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
   onTabChange: (nextTab: string) => void;
   ariaLabel?: string;
 }) {
+  const locale = useLocale();
+  const badgeText = (badge?: number) => badge?.toLocaleString(locale) ?? '';
   return (
     <Tabs
       value={activeTab}
@@ -58,7 +61,7 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
                   sx={(theme) => ({
                     position: 'absolute',
                     top: '-9px',
-                    right: `${-16 - badgeOverflow(tab.badge)}px`,
+                    right: `${-16 - badgeOverflow(badgeText(tab.badge))}px`,
                     minWidth: 15,
                     height: 15,
                     px: '4px',
@@ -75,7 +78,7 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
                     pointerEvents: 'none',
                   })}
                 >
-                  {tab.badge}
+                  {badgeText(tab.badge)}
                 </Box>
               )}
             </Box>
@@ -91,8 +94,8 @@ export default function WorkspaceTabs({ tabs, activeTab, onTabChange, ariaLabel 
             px: 0,
             pb: '9px',
             // Keep space for the count badge when the properties panel narrows the tab row.
-            mr: `${(tab.badge != null ? 22 : 16) + badgeOverflow(tab.badge)}px`,
-            [theme.breakpoints.up('xl')]: { mr: `${(tab.badge != null ? 30 : 24) + badgeOverflow(tab.badge)}px` },
+            mr: `${(tab.badge != null ? 22 : 16) + badgeOverflow(badgeText(tab.badge))}px`,
+            [theme.breakpoints.up('xl')]: { mr: `${(tab.badge != null ? 30 : 24) + badgeOverflow(badgeText(tab.badge))}px` },
             textTransform: 'none',
             minWidth: 'auto',
             fontSize: '14px',

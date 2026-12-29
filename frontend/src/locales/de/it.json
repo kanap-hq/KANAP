@@ -879,14 +879,14 @@
         }
       },
       "severeBadge": {
-        "label_one": "{{count}} schwerwiegend",
-        "label_other": "{{count}} schwerwiegend",
-        "hint_one": "{{count}} kritische oder hohe Schwachstelle zu prüfen",
-        "hint_other": "{{count}} kritische oder hohe Schwachstellen zu prüfen",
-        "hintMembers_one": "{{count}} kritische oder hohe Schwachstelle zu prüfen, Mitglieder eingeschlossen",
-        "hintMembers_other": "{{count}} kritische oder hohe Schwachstellen zu prüfen, Mitglieder eingeschlossen",
-        "exploited_one": "{{count}} als ausgenutzt bekannt",
-        "exploited_other": "{{count}} als ausgenutzt bekannt"
+        "label_one": "{{count, count}} schwerwiegend",
+        "label_other": "{{count, count}} schwerwiegend",
+        "hint_one": "{{count, count}} kritische oder hohe Schwachstelle zu prüfen",
+        "hint_other": "{{count, count}} kritische oder hohe Schwachstellen zu prüfen",
+        "hintMembers_one": "{{count, count}} kritische oder hohe Schwachstelle zu prüfen, Mitglieder eingeschlossen",
+        "hintMembers_other": "{{count, count}} kritische oder hohe Schwachstellen zu prüfen, Mitglieder eingeschlossen",
+        "exploited_one": "{{count, count}} als ausgenutzt bekannt",
+        "exploited_other": "{{count, count}} als ausgenutzt bekannt"
       },
       "subjectFilter": {
         "remove": "entfernen"
