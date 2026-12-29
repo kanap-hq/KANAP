@@ -1196,7 +1196,11 @@
         "new_application": "Nouvelle application",
         "utility": "Utilitaire existant",
         "new_utility": "Nouvel utilitaire",
-        "typeOf": "Type de {{name}}"
+        "typeOf": "Type de {{name}}",
+        "identifies": "À compléter : identifiants de {{product}}",
+        "identifiesWithEditor": "À compléter : éditeur {{editor}}, identifiants de {{product}}",
+        "deployments_one": "Déploiement : {{environments}}",
+        "deployments_other": "Déploiements : {{environments}}"
       },
       "reasons": {
         "several_candidates": "Plusieurs réponses sont possibles.",
@@ -1298,7 +1302,8 @@
           "set_aside_by_rule": "écarté par une règle, choisissez ce qu’est chacun",
           "several_candidates": "plusieurs propositions, choisissez-en une",
           "no_location": "aucun site à proposer, créez-en un d’abord",
-          "settled_on_record": "cela se règle sur la fiche"
+          "settled_on_record": "cela se règle sur la fiche",
+          "deployment_missing": "choisissez un déploiement"
         }
       },
       "picker": {
@@ -1384,7 +1389,9 @@
         "retired_one": "fiche retirée",
         "retired_other": "fiches retirées",
         "utilities_one": "utilitaire créé",
-        "utilities_other": "utilitaires créés"
+        "utilities_other": "utilitaires créés",
+        "identified_one": "technologie ou utilitaire complété",
+        "identified_other": "technologies ou utilitaires complétés"
       },
       "reports": {
         "read": "Lecture de {{source}}",
@@ -1441,13 +1448,12 @@
         "remove": "Retirer",
         "putBack": "Remettre",
         "leaveOut": "Laisser retiré",
-        "deploy": "Créer le déploiement",
         "open": "Ouvrir la fiche",
         "change": {
           "retired": "fiche retirée",
           "removed": "retiré de son serveur",
           "putBack": "remis sur la fiche",
-          "deployed": "déploiement créé"
+          "deployment": "Déploiement : {{deployment}}"
         },
         "ask": {
           "version_differs": "Quelle version est la bonne ?",
@@ -1461,12 +1467,15 @@
           "link_removed": "Quelqu’un l’a retiré de la fiche, et l’inventaire le lit encore. Le remettre ?",
           "operating_system_removed": "Quelqu’un a retiré le système d’exploitation de la fiche, et l’inventaire le lit encore. Le remettre ?",
           "server_missing": "L’inventaire ne lit plus ce serveur. Retirer sa fiche ?",
-          "no_deployment": "Cette application n’a pas de déploiement pour ce serveur. Le créer ?",
-          "several_deployments": "Plusieurs déploiements sont possibles : choisissez le bon sur l’application.",
           "operating_system_netbox": "Netbox donne un autre système d’exploitation : corrigez-le sur la fiche ou dans Netbox.",
           "numbers_differ": "L’inventaire lit plusieurs numéros exacts : choisissez le bon sur la fiche.",
-          "other": "La fiche et l’inventaire diffèrent."
-        }
+          "other": "La fiche et l’inventaire diffèrent.",
+          "deployment": "Dans quel déploiement se trouve ce serveur ?"
+        },
+        "deployment": "Déploiement",
+        "chooseDeployment": "Choisir un déploiement",
+        "newDeployment": "Nouveau déploiement : {{environment}}",
+        "choose": "Valider"
       },
       "detail": {
         "installations": "Serveurs",

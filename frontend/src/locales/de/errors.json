@@ -909,6 +909,7 @@
   "glpi_inventory_unsupported": "Dieses GLPI stellt sein Inventar nicht bereit.",
   "glpi_inventory_off": "Das Inventar von GLPI wird nicht gelesen. Schalten Sie das Lesen in den Einstellungen der Integration ein.",
   "glpi_inventory_running": "Ein Inventar wird bereits gelesen. Warten Sie, bis es fertig ist.",
+  "inventory_application_named": "Eine Anwendung hat bereits diesen Namen.",
   "glpi_inventory_interrupted": "Das Lesen wurde unterbrochen. Starten Sie es neu.",
   "glpi_inventory_too_large": "Das Inventar von GLPI ist größer, als ein Lesevorgang aufnimmt (300.000 Zeilen pro Tabelle, 200 MB). Es wurde nichts geschrieben. Schränken Sie ein, was das GLPI-Konto sieht.",
   "glpi_inventory_too_long": "GLPI hat mehr als 20 Minuten gebraucht, um sein Inventar zu liefern. Es wurde nichts geschrieben. Versuchen Sie es später erneut.",

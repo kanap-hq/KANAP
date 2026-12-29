@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   inventoryApi,
   type InventoryApplied,
+  type InventoryDeploymentChoice,
   type InventoryDifference,
   type InventoryDifferenceAnswer,
   type InventoryDifferencePage,
@@ -32,10 +33,11 @@ import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDateTime } from '../../../lib/dateFormat';
 import { drawerMenuItemSx, inlineControlSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorCode, getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { compareEnvironments, environmentLabel } from '../../../utils/applicationEnvironments';
 import { softwareListPath } from '../../../utils/softwareKind';
 import ApplicationSummary from './ApplicationSummary';
 import DetailDialog, { type DetailOf } from './DetailDialog';
-import { byKey, differencePage, differenceWords, type DifferenceRow } from './differenceText';
+import { byKey, choiceValue, deploymentOptions, differencePage, differenceWords, type DifferenceRow } from './differenceText';
 import FileDrop from './FileDrop';
 import { GlpiOff, GlpiReadButton, GlpiSourceLine } from './GlpiSource';
 import {
@@ -146,6 +148,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const read = summary?.sources.find((one) => one.source === source);
   const started = !!read;
   const toUpdate = summary?.servers_to_update ?? 0;
+  const toComplete = summary?.records_to_complete ?? 0;
   const common: InventoryListParams = { source, ...(q ? { q } : {}) };
   const bySoftware = { ...common, sort: config.features.cveNames ? 'vulnerabilities' as const : 'servers' as const, direction: 'desc' as const };
   const byName = { ...common, sort: 'name' as const, direction: 'asc' as const };
@@ -176,11 +179,11 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const takenDifferences = useRows(...listOf('taken', common, differencesOf('take')), differenceId, some(differs.take));
   const keptDifferences = useRows(...listOf('kept', common, differencesOf('keep')), differenceId, asideOpen && reason === KEPT && some(differs.keep));
 
-  const toWrite = (summary ? summary.software.ready + summary.servers.ready : 0) + toUpdate + differs.take;
+  const toWrite = (summary ? summary.software.ready + summary.servers.ready : 0) + toUpdate + toComplete + differs.take;
   const previewKey = [...PREVIEW_KEY, source];
   const readPreview = () => inventoryApi.preview({ source });
   // Read with the lists: the button writes what they show, and nothing that came since.
-  useQuery({ queryKey: previewKey, queryFn: readPreview, enabled: started && toWrite > 0 });
+  const { data: plan } = useQuery({ queryKey: previewKey, queryFn: readPreview, enabled: started && toWrite > 0 });
 
   // The end of a reading of GLPI: the lists have changed.
   const glpiRuns = glpi?.last.status === 'running';
@@ -251,8 +254,10 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     if (locations.data?.length === 0) setAsking({ ask: 'create', row });
     else { setAsking(null); onServer(row, { action: 'create' }, 'newServer'); }
   };
-  const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null) => (
-    send([{ kind: 'differences', rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
+  /** The deployment chosen for a question, until it is answered. */
+  const [chosen, setChosen] = React.useState<Readonly<Record<string, string>>>({});
+  const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null, deployment: InventoryDeploymentChoice | null = null) => (
+    send([{ kind: 'differences', rows: deployment ? rows.map((row) => ({ ...row, deployments: row.deployments && { ...row.deployments, chosen: deployment } })) : rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
   );
   const acceptSuggested = async () => {
     setWorking(true);
@@ -321,7 +326,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       const taken = queryClient.getQueryData<InventoryDifferencePage>(countsKey)?.counts.take ?? 0;
       const report = await inventoryApi.apply(digest, { source });
       forget();
-      setResult({ software: ready?.software.ready ?? 0, updates: (ready?.servers_to_update ?? 0) + taken, report });
+      setResult({ software: ready?.software.ready ?? 0, updates: (ready?.servers_to_update ?? 0) + (ready?.records_to_complete ?? 0) + taken, report });
       await refresh();
       // The records and what is read from them.
       void queryClient.invalidateQueries({ predicate: ({ queryKey }) => /^(asset|technolog|vulnerabilit|application)/.test(String(queryKey[0])) });
@@ -362,10 +367,14 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     ...differenceRows(askedDifferences.rows).map((item): Question => {
       const words = differenceWords(t, locale, item);
       const page = differencePage(item.row);
+      const { key, can_take, deployments } = item.row;
+      const options = can_take && deployments ? deploymentOptions(t, deployments) : null;
+      const picked = options?.find(({ value }) => value === chosen[key]) ?? options?.find(({ value }) => value === choiceValue(deployments!.chosen));
       return {
         key: `differences:${item.row.key}`, name: words.name, on: words.on && t(`${K}review.on`, { servers: words.on }), ask: words.ask, why: words.why,
+        choice: options ? { label: t(`${K}differences.deployment`), placeholder: t(`${K}differences.chooseDeployment`), value: picked?.value ?? '', options, onChange: (value) => setChosen((current) => ({ ...current, [key]: value })) } : undefined,
         answers: [
-          ...(words.take ? [{ key: 'take', label: words.take, onClick: () => answerDifference(item, words.name, 'take') }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
+          ...(words.take ? [{ key: 'take', label: words.take, disabled: !!options && !picked, onClick: () => answerDifference(item, words.name, 'take', picked?.choice) }] : page ? [{ key: 'open', label: t(`${K}differences.open`), to: page }] : []),
           { key: 'keep', label: words.keep, onClick: () => answerDifference(item, words.name, 'keep') },
         ],
       };
@@ -391,6 +400,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     actions: [correct(row)],
   });
   const linkedRows = linked.rows.filter(stays('servers')).map(serverChange);
+  const identified = (plan?.identified?.items ?? []).filter(({ name, product }) => [name, product].some((one) => one.toLowerCase().includes(q.toLowerCase())));
   const updatedRows = [
     ...updated.rows.filter(stays('servers')).map(serverChange),
     ...differenceRows(takenDifferences.rows).map((item): Change => {
@@ -400,6 +410,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
         actions: [cancel(() => answerDifference(item, words.name, null))],
       };
     }),
+    ...identified.map(({ id, reference, name, product, editor }): Change => ({
+      key: `records:${id}`, name, to: t(`${K}proposal.${editor ? 'identifiesWithEditor' : 'identifies'}`, { product, editor }), side: reference, actions: [],
+    })),
   ];
   /** The type of a record to create, changed on the line. */
   const typeMenu = (row: InventorySoftware, target: NewTarget) => {
@@ -421,6 +434,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     const fresh = isNewTarget(target);
     const filled = fills?.total ? [t(`${K}proposal.number`, { numbers: fills.items.map(({ number }) => number).join(', ') }), fills.total > fills.items.length && t(`${K}versions.more`, { count: fills.total - fills.items.length })].filter(Boolean).join(' · ') : null;
     // On a new record his reason is read at once: it says the type too.
+    const environments = target?.kind === 'new_application'
+      ? Array.from(new Set((plan?.applications.deployments?.items ?? []).flatMap(({ application, environment }) => (!isWithheld(application) && application.kind === 'new_application' && application.name === target.name ? [environment] : [])))).sort(compareEnvironments)
+      : [];
     const reasoned = fresh && row.decided_by === 'kad' && row.decision_note;
     return {
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), note: unreadableText(t, row) || null,
@@ -428,6 +444,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
         <>
           {targetName(t, target)}
           {fresh ? typeMenu(row, target) : 'reference' in target && target.reference && <Tag>{target.reference}</Tag>}
+          {environments.length > 0 && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t(`${K}proposal.deployments`, { count: environments.length, environments: environments.map((one) => environmentLabel(t, one)).join(', ') })}</Box>}
           {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
           {reasoned && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}><KadMark /> {reasoned}</Box>}
         </>
@@ -468,7 +485,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const loaded = started && (allRead || shown);
   const asked = (summary ? summary.software.to_decide + summary.servers.to_decide : 0) + differs.open;
   const askedFound = q ? askedServers.total + askedSoftware.total + askedDifferences.total : asked;
-  const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total : toWrite;
+  const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total + identified.length : toWrite;
   const left = (summary ? summary.software.set_aside + summary.servers.set_aside : 0) + differs.keep;
   const suggested = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
   const waitsForKad = kadRuns && !peeking;
@@ -526,7 +543,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     const groups = [
       { key: 'created', count: created.total, rows: newRows.length },
       { key: 'linked', count: linked.total, rows: linkedRows.length },
-      { key: 'updated', count: updated.total + takenDifferences.total, rows: updatedRows.length },
+      { key: 'updated', count: updated.total + takenDifferences.total + (q ? identified.length : toComplete), rows: updatedRows.length },
       ...TYPES.map((type) => ({ key: type as string, count: software[type].total, rows: softwareRows[type].length })),
     ].filter(({ rows }) => rows > 0);
     const title = (key: string) => t(`${K}groupsOfChanges.${key}`, { count: groups.find((group) => group.key === key)?.count ?? 0 });

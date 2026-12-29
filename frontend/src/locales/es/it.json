@@ -1196,7 +1196,11 @@
         "new_application": "Aplicación nueva",
         "utility": "Utilidad existente",
         "new_utility": "Utilidad nueva",
-        "typeOf": "Tipo de {{name}}"
+        "typeOf": "Tipo de {{name}}",
+        "identifies": "Por completar: identificadores de {{product}}",
+        "identifiesWithEditor": "Por completar: editor {{editor}}, identificadores de {{product}}",
+        "deployments_one": "Despliegue: {{environments}}",
+        "deployments_other": "Despliegues: {{environments}}"
       },
       "reasons": {
         "several_candidates": "Hay varias respuestas posibles.",
@@ -1298,7 +1302,8 @@
           "set_aside_by_rule": "descartado por una regla, elija qué es cada uno",
           "several_candidates": "varias propuestas, elija una",
           "no_location": "ninguna ubicación que proponer, cree una primero",
-          "settled_on_record": "se resuelve en la ficha"
+          "settled_on_record": "se resuelve en la ficha",
+          "deployment_missing": "elija un despliegue"
         }
       },
       "picker": {
@@ -1384,7 +1389,9 @@
         "retired_one": "ficha retirada",
         "retired_other": "fichas retiradas",
         "utilities_one": "utilidad creada",
-        "utilities_other": "utilidades creadas"
+        "utilities_other": "utilidades creadas",
+        "identified_one": "tecnología o utilidad completada",
+        "identified_other": "tecnologías o utilidades completadas"
       },
       "reports": {
         "read": "Lectura de {{source}}",
@@ -1441,13 +1448,12 @@
         "remove": "Quitar",
         "putBack": "Volver a poner",
         "leaveOut": "Dejar quitado",
-        "deploy": "Crear el despliegue",
         "open": "Abrir la ficha",
         "change": {
           "retired": "ficha retirada",
           "removed": "quitado de su servidor",
           "putBack": "de nuevo en la ficha",
-          "deployed": "despliegue creado"
+          "deployment": "Despliegue: {{deployment}}"
         },
         "ask": {
           "version_differs": "¿Qué versión es la correcta?",
@@ -1461,12 +1467,15 @@
           "link_removed": "Alguien lo quitó de la ficha y el inventario todavía lo lee. ¿Volver a ponerlo?",
           "operating_system_removed": "Alguien quitó el sistema operativo de la ficha y el inventario todavía lo lee. ¿Volver a ponerlo?",
           "server_missing": "El inventario ya no lee este servidor. ¿Retirar su ficha?",
-          "no_deployment": "Esta aplicación no tiene despliegue para este servidor. ¿Crearlo?",
-          "several_deployments": "Hay varios despliegues posibles: elija el correcto en la aplicación.",
           "operating_system_netbox": "Netbox indica otro sistema operativo: corríjalo en la ficha o en Netbox.",
           "numbers_differ": "El inventario lee varios números exactos: elija el correcto en la ficha.",
-          "other": "La ficha y el inventario difieren."
-        }
+          "other": "La ficha y el inventario difieren.",
+          "deployment": "¿En qué despliegue está este servidor?"
+        },
+        "deployment": "Despliegue",
+        "chooseDeployment": "Elegir un despliegue",
+        "newDeployment": "Nuevo despliegue: {{environment}}",
+        "choose": "Confirmar"
       },
       "detail": {
         "installations": "Servidores",
