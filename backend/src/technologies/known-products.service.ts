@@ -10,7 +10,7 @@ import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
 import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
-import { suggestCatalogEntry } from './catalog/catalog-suggestion';
+import { entryOfShortName, suggestCatalogEntry } from './catalog/catalog-suggestion';
 import { matchesSearch, TechnologyCatalogService, type CatalogProduct } from './catalog/technology-catalog.service';
 import { kindAnd, RECORD_KINDS, softwareReference, type RecordKind } from './software-kind';
 import { TechnologiesService } from './technologies.service';
@@ -69,7 +69,7 @@ export class KnownProductsService {
   }
 
   /**
-   * The product a name and a publisher say, when it is clear: the catalog's (`suggestCatalogEntry`), then,
+   * The product a name and a publisher say, when it is clear: the catalog's (`suggestCatalogEntry`, or its short name), then,
    * for a record nothing identifies, a published one. None when several answer, or when another record has it.
    */
   async proposal(typed: { id?: string; kind: RecordKind; name: string; editor: string | null; cpe_products?: string[]; cve_names?: TechnologyRow['cve_names'] }, { manager: mg, tenantId }: Opts): Promise<KnownProduct | null> {
@@ -81,7 +81,7 @@ export class KnownProductsService {
       names: new Set(others.map((row) => accentFreeKey(row.name))),
     };
     const offered = this.catalog.all().filter((entry) => fits(entry, typed.kind));
-    const entry = suggestCatalogEntry(typed, offered, taken);
+    const entry = suggestCatalogEntry(typed, offered, taken) ?? entryOfShortName(typed, offered, taken);
     if (entry) return ofEntry(entry);
     if (hasIdentifiers({ catalog_key: null, cpe_products: typed.cpe_products ?? [], cve_names: typed.cve_names ?? [] })) return null;
 

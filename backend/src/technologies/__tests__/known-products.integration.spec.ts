@@ -107,6 +107,14 @@ async function testInDoubt() {
     const named = await technologies.create({ name: 'notepad++', cpe_products: ['a:notepad-plus-plus:notepad\\+\\+'] } as any, opts);
     assert.equal((await products.suggestion(named.id, opts)).suggestion, null, 'it is followed already');
 
+    // The short name of an entry is asked too, unless the publisher is another one or a record has the entry.
+    const prtg = await technologies.create({ name: 'PRTG' }, opts);
+    assert.deepEqual((await products.suggestion(prtg.id, opts)).suggestion, { target: { kind: 'catalog', key: 'prtg' }, name: 'PRTG Network Monitor', editor: 'Paessler' });
+    const rhel = await technologies.create({ name: 'RHEL', editor: 'Another' }, opts);
+    assert.equal((await products.suggestion(rhel.id, opts)).suggestion, null);
+    await technologies.create({ name: 'PRTG Network Monitor' }, opts);
+    assert.equal((await products.suggestion(prtg.id, opts)).suggestion, null);
+
     // An operating system is no utility.
     const debian = await technologies.create({ name: 'Debian' }, { ...opts, kind: 'utility' });
     assert.equal((await products.suggestion(debian.id, opts)).suggestion, null);

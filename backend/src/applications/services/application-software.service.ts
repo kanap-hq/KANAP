@@ -9,6 +9,7 @@ import { branchOf, type PlanVersion } from '../../inventory/inventory-plan';
 import type { SoftwareTarget } from '../../inventory/inventory.types';
 import { softwareIdentity } from '../../inventory/software-name';
 import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
+import { entryOfShortName } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../technologies/installed-version';
 import { findProducts } from '../../technologies/known-products.service';
@@ -415,7 +416,9 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     const { reason, target, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software])), technologies: nobody, applications: nobody, followers: () => [], application: () => null });
     const named = (found: SoftwareTarget) => 'name' in found && found.name.toLowerCase() === software.name.toLowerCase();
     const found = target ?? (['publisher_missing', 'publisher_differs', 'several_candidates'].includes(reason) ? candidates[0] : reason === 'name_close' ? candidates.find(named) : undefined);
-    return found ? this.asked(found, mg, tenantId) : null;
+    if (found) return this.asked(found, mg, tenantId);
+    const entry = entryOfShortName({ name: app.name, editor: app.editor }, this.catalog.all());
+    return entry ? this.asked({ kind: 'catalog', key: entry.key, name: entry.name, editor: entry.editor }, mg, tenantId) : null;
   }
 
   private async asked(found: SoftwareTarget, mg: EntityManager, tenantId: string): Promise<ApplicationSoftware['suggestion']> {
