@@ -25,7 +25,7 @@ An application you cannot read shows as "An application you cannot see". Someone
 - **GLPI**: the computers of a connected GLPI and their software, read directly. See [GLPI](#glpi) below.
 - **Netbox**: the devices and virtual machines of a connected Netbox. See [Netbox](#netbox) below.
 
-When GLPI or Netbox is connected, a choice at the top of the page switches between the sources. Each one has its own questions and changes, and **Update Kadratis** writes those of the source shown. The line under the title gives the date of the last reading, with the number of servers and programs.
+When GLPI or Netbox is connected, a choice at the top of the page switches between the sources. The page opens on the source you chose last, in the same browser. Each one has its own questions and changes, and **Update Kadratis** writes those of the source shown. The line under the title gives the date of the last reading, with the number of servers and programs.
 
 ## Load a file
 

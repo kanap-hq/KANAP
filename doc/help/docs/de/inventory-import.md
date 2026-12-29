@@ -25,7 +25,7 @@ Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, di
 - **GLPI**: die Computer eines verbundenen GLPI und ihre Software, direkt gelesen. Siehe [GLPI](#glpi) weiter unten.
 - **Netbox**: die Geräte und virtuellen Maschinen eines verbundenen Netbox. Siehe [Netbox](#netbox) weiter unten.
 
-Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Jede hat ihre eigenen Fragen und Änderungen, und **Kadratis aktualisieren** schreibt die der angezeigten Quelle. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Programme.
+Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Die Seite öffnet sich mit der Quelle, die Sie in diesem Browser zuletzt gewählt haben. Jede hat ihre eigenen Fragen und Änderungen, und **Kadratis aktualisieren** schreibt die der angezeigten Quelle. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Programme.
 
 ## Eine Datei laden
 

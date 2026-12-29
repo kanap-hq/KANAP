@@ -25,6 +25,7 @@ vi.mock('../../../api/client', () => {
     },
   };
 });
+vi.mock('../../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true }) }));
 vi.mock('../../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: true, importXlsx: true } } }) }));
 const enums = vi.hoisted(() => ({ settings: null, byField: {}, labelFor: (_field: string, code: string) => code, entityName: () => '' }));
@@ -186,6 +187,16 @@ describe('Netbox in the inventory import', () => {
       expect(screen.getByTestId('where')).toHaveTextContent('/it/inventory?source=netbox');
       fireEvent.click(screen.getByRole('tab', { name: 'File' }));
       expect(await screen.findByText(/^inventory\.csv, read on/)).toBeInTheDocument();
+    });
+
+    it('is the one the page opens on again once chosen, and the address then names it', async () => {
+      const first = show('/it/inventory');
+      fireEvent.click(await screen.findByRole('tab', { name: 'Netbox' }));
+      await question('par-esx-03');
+      first.unmount();
+      show('/it/inventory');
+      await question('par-esx-03');
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/inventory?source=netbox'));
     });
 
     it('is the one the page opens on when no file was ever loaded', async () => {

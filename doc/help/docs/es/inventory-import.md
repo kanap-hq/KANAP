@@ -25,7 +25,7 @@ Una aplicación que no puede leer aparece como «Una aplicación que no puede ve
 - **GLPI**: los ordenadores de un GLPI conectado y su software, leídos directamente. Vea [GLPI](#glpi) más abajo.
 - **Netbox**: los equipos y las máquinas virtuales de un Netbox conectado. Vea [Netbox](#netbox) más abajo.
 
-Cuando GLPI o Netbox está conectado, una opción en la parte superior de la página permite pasar de una fuente a otra. Cada una tiene sus propias preguntas y sus propios cambios, y **Actualizar Kadratis** escribe los de la fuente mostrada. La línea bajo el título da la fecha de la última lectura, con el número de servidores y de programas.
+Cuando GLPI o Netbox está conectado, una opción en la parte superior de la página permite pasar de una fuente a otra. La página se abre en la última fuente que eligió, en el mismo navegador. Cada una tiene sus propias preguntas y sus propios cambios, y **Actualizar Kadratis** escribe los de la fuente mostrada. La línea bajo el título da la fecha de la última lectura, con el número de servidores y de programas.
 
 ## Cargar un archivo
 

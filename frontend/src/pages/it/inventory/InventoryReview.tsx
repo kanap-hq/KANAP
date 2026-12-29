@@ -503,7 +503,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
         value={type}
         onChange={(event) => linkTo(row, asType(target, event.target.value as InventorySoftwareType))}
         SelectDisplayProps={{ 'aria-label': t(`${K}proposal.typeOf`, { name: row.name }) } as React.HTMLAttributes<HTMLDivElement>}
-        sx={{ ...inlineControlSx, ml: 1, fontSize: 12 }}
+        sx={{ ...inlineControlSx, '& .MuiSelect-select': { fontSize: '12px !important', color: 'kanap.text.secondary' } }}
       >
         {TYPES.filter((one) => one !== 'application' || applications || type === one).map((one) => <MenuItem key={one} value={one} sx={drawerMenuItemSx}>{t(`${K}proposal.${NEW_AS[one]}`)}</MenuItem>)}
       </Select>
@@ -522,8 +522,9 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       key: `software:${row.id}`, name: row.name, onOpen: open('software', row), version: versionsText(t, row), note: unreadableText(t, row) || null,
       to: target && (
         <>
-          {targetName(t, target)}
-          {fresh ? typeMenu(row, target) : 'reference' in target && target.reference && <Tag>{target.reference}</Tag>}
+          {fresh
+            ? <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1 }}><span>{targetName(t, target)}</span>{typeMenu(row, target)}</Box>
+            : <>{targetName(t, target)}{'reference' in target && target.reference && <Tag>{target.reference}</Tag>}</>}
           {environments.length > 0 && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t(`${K}proposal.deployments`, { count: environments.length, environments: environments.map((one) => environmentLabel(t, one)).join(', ') })}</Box>}
           {filled && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{filled}</Box>}
           {reasoned && <Box sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}><KadMark /> {reasoned}</Box>}

@@ -34,6 +34,7 @@ vi.mock('../../api', () => ({ default: web, api: web }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: (resource: string, level: string) => (resource === 'applications' ? access.applications : resource === 'settings' ? access.settings : resource !== 'infrastructure' || level !== 'admin' || access.infrastructure === 'admin') }),
 }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features: { cveNames: access.cveNames, vulnerabilityFeed: true, importXlsx: true, aiSettings: true } } }) }));
 vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: { surfaces: { settings: { available: access.aiSettings } } } }) }));
 const enums = vi.hoisted(() => ({
@@ -87,6 +88,8 @@ const CANDIDATE = { choice: 'asset:a1', id: 'a1', reference: 'AST-7', name: 'LYO
 const LYO = () => aServer('h2', 'SRV-LYO-01', { reason: 'short_name', candidates: [CANDIDATE] });
 const NEW = (id = 'h1', name = 'SRV-PAR-01', asset = PROPOSED) => aServer(id, name, { state: 'ready', proposal: { action: 'create', asset } });
 const REDIS = (more: Parameters<typeof aSoftware>[2] = {}) => aSoftware('r1', 'redis-server', { state: 'ready', reason: 'rule', target: { kind: 'technology', id: 't9', reference: 'TEC-26', name: 'Redis', editor: null }, versions: [{ version: '7.2.4', servers: 1 }], ...more });
+
+const LAST_SOURCE = 'kanap-record-tab:acme:anon:inventory-import';
 
 describe('Inventory import', () => {
   beforeEach(async () => {
@@ -941,6 +944,38 @@ describe('Inventory import', () => {
       await waitFor(() => expect(sent('POST /inventory/apply')).toEqual([{ digest: 'v1', source: 'glpi' }]));
       expect(sent('POST /inventory/preview').every((body) => body.source === 'glpi')).toBe(true);
       expect(sent('GET /inventory/software').every((params) => params.source === 'glpi')).toBe(true);
+    });
+
+    it('opens on the source chosen last, whatever the workspace would open on', async () => {
+      const first = show();
+      await question('SRV-LYO-01');
+      fireEvent.click(source('GLPI'));
+      await question('SRV-GLPI');
+      first.unmount();
+      const second = show();
+      await question('SRV-GLPI');
+      expect(source('GLPI')).toHaveAttribute('aria-selected', 'true');
+      fireEvent.click(source('File'));
+      await question('SRV-LYO-01');
+      second.unmount();
+      // An address that names a source wins, and is not a choice.
+      const third = show('/it/inventory?source=glpi');
+      await question('SRV-GLPI');
+      third.unmount();
+      show();
+      await question('SRV-LYO-01');
+    });
+
+    it('leaves a remembered source that is no longer connected', async () => {
+      localStorage.setItem(LAST_SOURCE, 'glpi');
+      server = new FakeInventory([GRAFANA()], [LYO()]);
+      const first = show();
+      await question('SRV-LYO-01');
+      first.unmount();
+      localStorage.setItem(LAST_SOURCE, 'netbox');
+      show();
+      await question('SRV-LYO-01');
+      expect(screen.queryByText(/not connected/)).not.toBeInTheDocument();
     });
 
     it('keeps the files on their view', async () => {
