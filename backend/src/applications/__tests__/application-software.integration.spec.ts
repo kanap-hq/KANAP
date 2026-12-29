@@ -15,7 +15,7 @@ import { ApplicationsService } from '../services/applications.service';
 
 const optsOf = (runner: QueryRunner, { tenantId, userId }: Space) => ({ manager: runner.manager, tenantId, userId });
 /** What the versions count: nothing where the vulnerability feed is off (on premises, by default). */
-const counted = (n: number) => (vulnerabilityCountsEnabled() ? { open: n, severe: n } : null);
+const counted = (n: number) => (vulnerabilityCountsEnabled() ? { open: n, severe: n, may_be_fixed: 0 } : null);
 const refused = (message: RegExp) => (error: any) => message.test(error?.message ?? '');
 const rowsOf = async (runner: QueryRunner, tenantId: string) =>
   (await runner.query(`SELECT name FROM technologies WHERE tenant_id = $1 AND kind = 'application' ORDER BY name`, [tenantId])).map((row: any) => row.name);

@@ -21,6 +21,7 @@ import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
 import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion } from './vulnerability-match.service';
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
+import { mayBeFixedRowSql, numbersInUse, withoutNumber, type WithoutNumber } from './exact-number';
 import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
@@ -222,6 +223,8 @@ type Row = {
   verdict_source: MatchSource | null;
   verdict_at: Date | null;
   verdict_fixed_version: string | null;
+  /** A link without an exact number may already have that fix (`exact-number.ts`). */
+  may_be_fixed: boolean;
   /** Set aside by the cumulative updates of Windows: the month of the update that fixed it, `2020-08`. */
   verdict_update_month: string | null;
 };
@@ -336,6 +339,9 @@ const SOURCE_SQL: Record<SourceChoice, string> = {
   both: `tv.match_sources @> ARRAY['cve_org', 'nvd']::text[]`,
 };
 
+/** The value of the `match` filter for the rows whose exact number may settle them (`exact-number.ts`). */
+const MAY_BE_FIXED = 'may_be_fixed';
+
 /**
  * The values of the `match` filter for the rows that no longer match: a source ruled the row out, or
  * none did (its version is no longer in use, for example).
@@ -404,6 +410,7 @@ function presentRow(r: Row) {
     alerts: r.alerts,
     match_sources: sortedSources(r.match_sources),
     ...presentVerdict(r),
+    may_be_fixed: r.may_be_fixed,
   };
 }
 
@@ -420,8 +427,8 @@ function vendorMatches(row: Row, vendor: TechnologyMatches['vendor']): FeedMatch
 }
 
 /** Rows of one CVE grouped per technology, versions by label (unknown version last). */
-function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, TechnologyMatches>, softwareOf: Map<string, SoftwareApplication[]>) {
-  const byTech = new Map<string, { technology_id: string; kind: SoftwareKind; software_of: SoftwareApplication[]; reference: string | null; name: string; editor: string | null; versions: Array<ReturnType<typeof presentRow> & { matches: FeedMatch[] }> }>();
+function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, TechnologyMatches>, softwareOf: Map<string, SoftwareApplication[]>, unnumbered: Map<string, WithoutNumber>) {
+  const byTech = new Map<string, { technology_id: string; kind: SoftwareKind; software_of: SoftwareApplication[]; reference: string | null; name: string; editor: string | null; versions: Array<ReturnType<typeof presentRow> & { without_number: WithoutNumber | null; matches: FeedMatch[] }> }>();
   for (const r of rows) {
     const entry = byTech.get(r.technology_id) ?? {
       technology_id: r.technology_id,
@@ -438,7 +445,7 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Technol
     const everyReading = !r.matching || r.match_basis === 'sources_disagree';
     const matches = (everyReading ? MATCH_SOURCES : sortedSources(r.match_sources))
       .flatMap((source) => (source === 'kadratis' ? vendorMatches(r, prepared.vendor) : prepared[source]));
-    entry.versions.push({ ...presentRow(r), matches });
+    entry.versions.push({ ...presentRow(r), without_number: withoutNumberOf(r, unnumbered), matches });
     for (const one of softwareOf.get(rowKey(r.technology_id, r.technology_version_id)) ?? []) if (!entry.software_of.some(({ id }) => id === one.id)) entry.software_of.push(one);
     byTech.set(r.technology_id, entry);
   }
@@ -477,6 +484,10 @@ function gridModelOf(raw: unknown): Record<string, any> {
 }
 
 const rowKey = (technologyId: string, versionId: string | null) => `${technologyId}|${versionId ?? ''}`;
+
+/** The records without an exact number of a row it may settle; null for another row. */
+const withoutNumberOf = (row: { technology_id: string; technology_version_id: string | null; may_be_fixed: boolean | number }, unnumbered: Map<string, WithoutNumber>): WithoutNumber | null => (
+  row.may_be_fixed ? unnumbered.get(rowKey(row.technology_id, row.technology_version_id)) ?? null : null);
 
 /** The links that name each row key (`rowKey`): the server or application, and the exact number. */
 type LinksByKey = Map<string, Array<{ id: string; number: string | null }>>;
@@ -1046,6 +1057,7 @@ export class VulnerabilitiesService {
     const bases = setValues('match');
     if (bases) {
       const parts = [`(tv.matching AND tv.match_basis = ANY(${push(bases)}::text[]))`];
+      if (bases.includes(MAY_BE_FIXED)) parts.push(mayBeFixedRowSql());
       parts.push(...Object.keys(UNMATCHED_SQL).filter((value) => bases.includes(value)).map((value) => UNMATCHED_SQL[value]));
       out.push(`(${parts.join(' OR ')})`);
     }
@@ -1104,7 +1116,7 @@ export class VulnerabilitiesService {
     t.name AS technology_name, t.kind AS technology_kind, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
     v.cpe_version AS version_cpe, v.catalog_key AS version_catalog_key,
     ${ROW_ALERTS} AS alerts, tv.cleared_versions, ${countedNumbersSql()} AS counted_versions, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version,
-    ${cumulativeMonthSql('tv')} AS verdict_update_month`;
+    ${mayBeFixedRowSql()} AS may_be_fixed, ${cumulativeMonthSql('tv')} AS verdict_update_month`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
 
@@ -1194,6 +1206,12 @@ export class VulnerabilitiesService {
     const ids = (links: LinksByKey | null, key: string) => (links?.get(key) ?? []).map(({ id }) => id);
     const named = await applicationsOfSoftware(mg, tenantId, Array.from(software, ([key, id]) => ({ software: id, servers: ids(reach.installed, key), applications: ids(reach.apps, key) })), applications);
     return new Map(Array.from(software.keys(), (key, at) => [key, named[at]]));
+  }
+
+  /** Where the exact number is missing, for the rows it may settle, by `rowKey`. */
+  private async unnumbered(mg: EntityManager, tenantId: string, rows: Array<{ technology_id: string; may_be_fixed: boolean | number }>, applications: ApplicationsAccess): Promise<Map<string, WithoutNumber>> {
+    const marked = rows.filter((row) => row.may_be_fixed).map((row) => row.technology_id);
+    return new Map((await numbersInUse(mg, tenantId, marked, applications, true)).map((one) => [rowKey(one.technology_id, one.technology_version_id), withoutNumber(one)]));
   }
 
   /** Those of these applications the user reads. */
@@ -1381,6 +1399,8 @@ export class VulnerabilitiesService {
     if (rows.length === 0) return { items: [], total, cves, limit, offset, rows: [] as GridRow[] };
     const reach = await this.reachOf(mg, tenantId, rows, applications);
     const softwareOf = await this.softwareOf(mg, tenantId, rows, reach, applications);
+    // The files name nobody.
+    const unnumbered = paging ? await this.unnumbered(mg, tenantId, rows, applications) : new Map<string, WithoutNumber>();
     const items = rows.map((r) => ({
       id: r.id,
       ...presentCve(r),
@@ -1403,6 +1423,9 @@ export class VulnerabilitiesService {
       alerts: r.alerts,
       match_sources: sortedSources(r.match_sources),
       ...presentVerdict(r),
+      /** Open, and maybe fixed already where the exact number is missing: `without_number` says where. */
+      may_be_fixed: r.may_be_fixed,
+      without_number: withoutNumberOf(r, unnumbered),
       // The servers and applications of this version, by direct links: those that alert when it does.
       ...this.counts([r], reach, countsLink),
     }));
@@ -1535,7 +1558,7 @@ export class VulnerabilitiesService {
     };
     // A package takes the place of the technology and its version: the server has it installed.
     const packageLink = (line: (typeof packages)[number]) => ({
-      technology_id: null, technology_name: line.name, version_label: line.installed_version, match_basis: line.outcome === 'to_confirm' ? 'version_not_comparable' : null, via_asset_name: null, direct: true, alerts: true,
+      technology_id: null, technology_name: line.name, version_label: line.installed_version, installed_version: line.installed_version, match_basis: line.outcome === 'to_confirm' ? 'version_not_comparable' : null, via_asset_name: null, direct: true, alerts: true,
     });
     const servers = [...reachedAssets.map((a) => {
       const row = versionOf.get(rowKey(a.technology_id, a.technology_version_id))!;
@@ -1544,6 +1567,8 @@ export class VulnerabilitiesService {
         technology_id: a.technology_id,
         technology_name: row.technology_name,
         version_label: row.version_label,
+        /** Its exact number; null when nobody recorded it. */
+        installed_version: a.installed_version,
         /** The row's, except on a server whose version is a distribution's package: to confirm there, whatever the others say. */
         match_basis: packagedNumber(a.installed_version) ? 'version_not_comparable' : row.match_basis,
         via_asset_name: a.via_asset_id ? assetsById.get(a.via_asset_id)?.name ?? null : null,
@@ -1580,6 +1605,7 @@ export class VulnerabilitiesService {
           technology_id: a.technology_id,
           technology_name: row.technology_name,
           version_label: row.version_label,
+          installed_version: a.installed_version,
           /** Declared, or hosted on a server with a direct link (counted); else listed only. */
           direct: a.kind === 'declared'
             ? declaredBy.get(rowKey(a.technology_id, a.technology_version_id))?.has(a.application_id) === true
@@ -1608,7 +1634,7 @@ export class VulnerabilitiesService {
       reference_urls: cve.reference_urls ?? [],
       /** The CVE.org record, or null when this installation has not read it. */
       record: presentRecord(cve),
-      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds), await this.softwareOf(mg, tenantId, rows, direct, applications)),
+      technologies: groupByTechnology(rows, await this.sourceMatches(mg, tenantId, cveId, technologyIds), await this.softwareOf(mg, tenantId, rows, direct, applications), await this.unnumbered(mg, tenantId, rows, applications)),
       /** The packages to update that have it, of the Linux servers and of the containers of the applications the user reads. */
       packages: packages.map(({ asset_ids, sbom_ids, ...line }) => ({ ...line, servers: asset_ids.length, containers: applications ? sbom_ids.filter((id) => packaged.containers.has(id)).length : null })),
       ...this.counts(concerned, direct, concerns, packaged),
@@ -1656,9 +1682,10 @@ export class VulnerabilitiesService {
    * `versions_excluded` and `versions_included` count every version. `alerts`: the setting of the
    * version, or one of its rows alerts for the exact number of a server (`rowAlertsSql`).
    * `search`: what was looked up (`vulnerability-search-state.ts`), so that the screen never reads an
-   * empty list as "none".
+   * empty list as "none". `may_be_fixed`: of `total`, the CVE the missing exact number may settle
+   * (`exact-number.ts`), with the first records without one (`without_number`).
    */
-  async summary(idOrRef: string, opts: VulnOpts) {
+  async summary(idOrRef: string, opts: VulnOpts, applications: ApplicationsAccess = null) {
     const { manager: mg, tenantId } = opts;
     const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
@@ -1684,6 +1711,7 @@ export class VulnerabilitiesService {
       none: number | null;
       unknown: number | null;
       total: number | null;
+      may_be_fixed: number | null;
       version_cves: number | null;
       cves: number;
       to_review: number;
@@ -1704,7 +1732,7 @@ export class VulnerabilitiesService {
        matches AS MATERIALIZED (
          SELECT o.*, o.open AND (o.alerts OR NOT bool_or(o.alerts) OVER (PARTITION BY o.technology_version_id)) AS counted
            FROM (
-             SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts
+             SELECT tv.technology_version_id, tv.cve_id, ${EFFECTIVE_SEVERITY} AS severity, ${openRowSql('tv')} AS open, ${openRowSql('tv')} AND ${ROW_ALERTS} AS alerts, ${mayBeFixedRowSql()} AS may_be_fixed
                FROM technology_vulnerabilities tv
                JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id${everyKind('the software read above')}
                LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
@@ -1722,6 +1750,7 @@ export class VulnerabilitiesService {
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity = 'none')::int AS none,
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.severity IS NULL)::int AS unknown,
                 count(DISTINCT x.cve_id) FILTER (WHERE x.counted)::int AS total,
+                count(DISTINCT x.cve_id) FILTER (WHERE x.counted AND x.may_be_fixed)::int AS may_be_fixed,
                 count(DISTINCT x.cve_id)::int AS cves,
                 bool_or(x.alerts) AS alerts
            FROM matches x
@@ -1757,6 +1786,7 @@ export class VulnerabilitiesService {
                 COALESCE(a.none, 0)::int AS none,
                 COALESCE(a.unknown, 0)::int AS unknown,
                 COALESCE(a.total, 0)::int AS total,
+                COALESCE(a.may_be_fixed, 0)::int AS may_be_fixed,
                 COALESCE(a.cves, 0)::int AS cves
            FROM versions v
            LEFT JOIN servers s ON s.technology_version_id = v.technology_version_id
@@ -1771,6 +1801,7 @@ export class VulnerabilitiesService {
                 COALESCE(a.none, 0)::int,
                 COALESCE(a.unknown, 0)::int,
                 COALESCE(a.total, 0)::int,
+                COALESCE(a.may_be_fixed, 0)::int,
                 COALESCE(a.cves, 0)::int
            FROM unknown u
            LEFT JOIN servers s ON s.technology_version_id IS NULL
@@ -1792,6 +1823,7 @@ export class VulnerabilitiesService {
               (CASE WHEN l.installed THEN l.none ELSE 0 END)::int AS none,
               (CASE WHEN l.installed THEN l.unknown ELSE 0 END)::int AS unknown,
               (CASE WHEN l.installed THEN l.total ELSE 0 END)::int AS total,
+              (CASE WHEN l.installed THEN l.may_be_fixed ELSE 0 END)::int AS may_be_fixed,
               (CASE WHEN l.installed THEN l.cves ELSE 0 END)::int AS version_cves,
               t.cves, t.to_review, t.excluded
          FROM totals t
@@ -1799,6 +1831,8 @@ export class VulnerabilitiesService {
         ORDER BY ${versionOrderSql('l.label')}`,
       [tenantId, [tech.id], tech.id],
     );
+    const lines = rows.map((row) => ({ technology_id: tech.id, technology_version_id: row.technology_version_id, may_be_fixed: Number(row.may_be_fixed ?? 0) }));
+    const unnumbered = await this.unnumbered(mg, tenantId, lines, applications);
     const openOf = (row: (typeof rows)[number]) => ({
       critical: Number(row.critical),
       high: Number(row.high),
@@ -1828,6 +1862,8 @@ export class VulnerabilitiesService {
         servers: Number(row.servers ?? 0),
         open: openOf(row),
         total: Number(row.total),
+        may_be_fixed: Number(row.may_be_fixed),
+        without_number: withoutNumberOf({ technology_id: tech.id, technology_version_id: row.technology_version_id, may_be_fixed: Number(row.may_be_fixed) }, unnumbered),
         cves: Number(row.version_cves),
       })),
     };
