@@ -399,6 +399,40 @@ async function joinsAnApplication(harness: Harness) {
   });
 }
 
+/** The application follows the product already, under another name: Kad reads the duplicate, and the card says the merge. */
+async function mergesTheDuplicate(harness: Harness) {
+  const { run, done } = assistant(harness);
+  await harness.inSpace(async (runner, space) => {
+    await openAi(runner, space);
+    const ctx = await person(runner, space, ALL);
+    const first = await server(runner, space.tenantId, 'srv-mon-1');
+    const app = await application(runner, space.tenantId, 'Watch', { sequential_id: 'APP-26' });
+    const own = await software(runner, space.tenantId, 'PRTG', { kind: 'application', catalog_key: 'prtg' });
+    await track(runner, space.tenantId, app, own);
+    await deploy(runner, space.tenantId, app, 'prod', [first]);
+    await install(runner, space.tenantId, first, own, await version(runner, space.tenantId, own, '24.1'));
+    const twin = await software(runner, space.tenantId, 'PRTG Network Monitor', { item_number: 43, catalog_key: 'prtg' });
+    await install(runner, space.tenantId, await server(runner, space.tenantId, 'srv-mon-2'), twin, await version(runner, space.tenantId, twin, '25.2'));
+
+    const read = async (who: any) => run(who, 'get_entity_detail', { entity_type: 'applications', entity_id: 'APP-26' });
+    assert.deepEqual((await read(ctx)).data.software.same_product, { type: 'technology', reference: 'TEC-43', name: 'PRTG Network Monitor', servers: 1 });
+    // Who does not read the infrastructure is told it is not read, never that there is none.
+    const apart = await read(await person(runner, space, { ai_chat: 'member', applications: 'admin' }));
+    assert.equal(apart.data.software.same_product, null);
+    assert.ok(apart.fields_withheld.some(({ field }: any) => field === 'software.same_product'));
+
+    const card = await run(ctx, 'change_software_type', { records: [{ ref: 'TEC-43' }], to: 'application', application: 'APP-26' });
+    assert.match(text(card), /APP-26 - Watch, which already tracks this software and keeps its own fields/);
+    assert.match(text(card), /1 version, 1 server/);
+    assert.match(text(card), /this change cannot be undone/);
+    await assertCardLanguages(harness, runner, card, /already tracks|already there|Joins|Added/);
+    await done(ctx, card);
+    assert.equal((await runner.query(`SELECT 1 FROM technologies WHERE tenant_id = $1`, [space.tenantId])).length, 1);
+    const { data } = await read(ctx);
+    assert.deepEqual([data.software.same_product, data.software.versions.length], [null, 2]);
+  });
+}
+
 void runOn('ai-software-kinds.integration.spec', [
   ['a technology, a utility and a tracked software of one name are told apart', sameNamesAreToldApart],
   ['a utility is created, changed, tracked, linked and deleted', utilityWrites],
@@ -407,4 +441,5 @@ void runOn('ai-software-kinds.integration.spec', [
   ['the software of an application', applicationSoftware],
   ['one software for two applications', oneSoftwareForTwo],
   ['a technology joins the application of its name', joinsAnApplication],
+  ['a technology is merged into the application that is the same product', mergesTheDuplicate],
 ]);

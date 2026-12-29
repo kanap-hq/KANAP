@@ -235,9 +235,9 @@ async function testRefusalsInABatch(harness: Harness) {
     const toUtility = await svc.change({ to: 'utility', items: items.slice(1) }, opts);
     assert.deepEqual(toUtility.changed.map(({ name }: any) => name), ['Grafana', 'Zabbix server']);
     assert.equal((await svc.change({ to: 'utility', items: items.slice(1, 2) }, opts)).refused.length, 1);
-    // An application of this name follows a software already: which of the two is not for this change to say.
-    await track(runner, tenantId, await application(runner, tenantId, 'Jira'), await software(runner, tenantId, 'Jira', { kind: 'application' }));
-    const jira = await software(runner, tenantId, 'jira');
+    // The application of this name follows another product: which of the two is not for this change to say.
+    await track(runner, tenantId, await application(runner, tenantId, 'Jira'), await software(runner, tenantId, 'Jira', { kind: 'application', catalog_key: 'jira-software' }));
+    const jira = await software(runner, tenantId, 'jira', { catalog_key: 'jira-service-management' });
     assert.deepEqual((await svc.change({ to: 'application', items: [{ kind: 'technology', id: jira }] }, opts)).refused[0].refusals, [{ reason: 'application_follows', count: 1 }]);
     // Two applications of this name: neither is chosen.
     await application(runner, tenantId, 'Mattermost');

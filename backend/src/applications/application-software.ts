@@ -25,8 +25,13 @@ export type SoftwareWrite = { audit: Pick<AuditService, 'log' | 'logMany'>; user
  * an application one stops does not change version. `tenant`, `application`: a placeholder or a column.
  */
 export function applicationSoftwareServersSql(tenant: string, application: string): string {
+  return softwareServersSql(tenant, `ARRAY[${application}]`);
+}
+
+/** The same, for several applications: `applications` is an array. */
+export function softwareServersSql(tenant: string, applications: string): string {
   return `SELECT DISTINCT sw_x.asset_id
-            FROM (${effectiveAssignmentsSql({ tenant, applications: `ARRAY[${application}]` })}) sw_x
+            FROM (${effectiveAssignmentsSql({ tenant, applications })}) sw_x
             JOIN app_instances sw_i ON sw_i.tenant_id = ${tenant} AND sw_i.id = sw_x.app_instance_id
              AND sw_i.status = 'enabled' AND (sw_i.disabled_at IS NULL OR sw_i.disabled_at > now())
             JOIN assets sw_s ON sw_s.tenant_id = ${tenant} AND sw_s.id = sw_x.asset_id AND ${assetInServiceSql('sw_s')}`;

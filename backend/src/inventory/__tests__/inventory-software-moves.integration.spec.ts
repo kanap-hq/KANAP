@@ -88,6 +88,35 @@ async function testATechnologyBecomesAnApplication(world: World) {
   assert.deepEqual([await records(world), await questions(world), await differences(world)], [[`technology ${NAME}`], [], []]);
 }
 
+/** The technology the import writes is the product an application follows already: the two become one, and the import goes on with it. */
+async function testATechnologyJoinsTheSoftwareOfAnApplication(world: World) {
+  const [one, two, three] = [await asset(world, 'riec-mon'), await asset(world, 'riec-mon2'), await asset(world, 'riec-mon3')];
+  await technology(world, NAME, 'Paessler');
+  await readAndApply(world, { 'riec-mon': '26.2.1', 'riec-mon2': '26.2.1', 'riec-mon3': '26.2.1' });
+  await removeLink(world, three, NAME);
+  const tech = await idOf(world, NAME);
+  const removed = await differences(world);
+  assert.deepEqual(removed, ['link_removed']);
+  // The application was made afterwards, and says a version by hand on a server the technology is on too.
+  const app = await application(world, NAME);
+  const [instance] = await world.mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2`, [world.tenantId, app]);
+  await world.mg.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) VALUES ($1, $2, $3, 'app')`, [world.tenantId, instance.id, one]);
+  await softwareOf(world).set(app, { target: { kind: 'new', name: NAME, editor: 'Paessler' } }, optsOf(world));
+  await softwareOf(world).addVersion(app, { asset_id: one, version: '26.2.1' }, optsOf(world));
+
+  await change(world, { to: 'application', items: [{ kind: 'technology', id: tech }] });
+  assert.deepEqual([await records(world), await followed(world), await deployed(world)], [[`application ${NAME}`], [`${NAME} > ${NAME}`], [`${NAME} on riec-mon`, `${NAME} on riec-mon2`]]);
+  assert.deepEqual([await on(world, one), await on(world, two), await on(world, three)], [[[NAME, '26.2.1']], [[NAME, '26.2.1']], []]);
+  const { state, type } = await softwareNamed(world, NAME);
+  assert.deepEqual([state, type], ['applied', 'application']);
+
+  for (const number of ['26.2.1', '26.3.0']) {
+    await readAndApply(world, { 'riec-mon': number, 'riec-mon2': number, 'riec-mon3': number });
+    assert.deepEqual([await on(world, one), await on(world, two), await on(world, three)], [[[NAME, number]], [[NAME, number]], []], `${number}: one link a server, and what a person removed stays so`);
+    assert.deepEqual([await records(world), await questions(world), await differences(world)], [[`application ${NAME}`], [], removed], number);
+  }
+}
+
 /** What a person took off a server stays off, whatever the software becomes. */
 async function testWhatAPersonRemovedStaysRemoved(world: World) {
   const [one, two] = [await asset(world, 'riec-mon'), await asset(world, 'riec-mon2')];
@@ -161,6 +190,6 @@ async function testAServerTheApplicationLeaves(world: World) {
 }
 
 void runInventorySpec('inventory software moves', [
-  testAnotherSoftwareForTheApplication, testAnApplicationThatFollowsNothing, testATechnologyBecomesAnApplication, testWhatAPersonRemovedStaysRemoved, testAnApplicationBecomesATechnology,
+  testAnotherSoftwareForTheApplication, testAnApplicationThatFollowsNothing, testATechnologyBecomesAnApplication, testATechnologyJoinsTheSoftwareOfAnApplication, testWhatAPersonRemovedStaysRemoved, testAnApplicationBecomesATechnology,
   testALineAPersonDecided, testAUtilityThereAndBack, testAServerTheApplicationLeaves,
 ]);

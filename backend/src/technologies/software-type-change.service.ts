@@ -4,7 +4,7 @@ import { AppAssetAssignmentsService } from '../app-asset-assignments/app-asset-a
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import { AppInstancesService } from '../app-instances/app-instances.service';
 import { applicationDescriptionSql } from '../applications/application-description';
-import { applicationSoftwareServersSql, applicationSoftwareStateSql } from '../applications/application-software';
+import { softwareServersSql, trackedSoftware } from '../applications/application-software';
 import { ApplicationsDeleteService } from '../applications/applications-delete.service';
 import { ApplicationsService } from '../applications/services/applications.service';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
@@ -26,8 +26,10 @@ import { readVulnerabilitySettings } from '../vulnerabilities/vulnerability-sett
 import { openRowSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
 import { isActiveHostingType, isCloudHostingType, resolveHostingType } from './hosting-type';
 import { everyKind, isSoftwareKind, kindAnd, namespaceOf, RECORD_KINDS, SOFTWARE_KINDS, softwareReference, type RecordKind, type SoftwareKind } from './software-kind';
+import { sameProduct } from './same-product';
+import { mergeSoftware, planMerge, takeRecord, takesAddress } from './software-merge';
 import { TechnologiesService } from './technologies.service';
-import { TechnologyCpeEvents } from './technology-cpe-events';
+import { lockTechnologyMatching, TechnologyCpeEvents } from './technology-cpe-events';
 import { assetInServiceSql } from './technology-reach.service';
 import { readSoftware, resolveVersionLabel, UUID_RE, type TechnologyRow } from './technology-rows';
 
@@ -47,7 +49,9 @@ export type TypeChangeOpts = {
 
 /** A record to change: a technology or a utility by its id or reference, an application by its id or `APP-n`. */
 export type TypeChangeItem = { kind: SoftwareKind; id: string };
-export type TypeChangeBody = { to?: unknown; items?: unknown; family?: unknown };
+/** `application`: the one a record alone joins, which follows the same product already, whatever its name (the duplicate its page shows). */
+export type TypeChangeBody = { to?: unknown; items?: unknown; family?: unknown; application?: unknown };
+type Asked = { to: SoftwareKind; items: TypeChangeItem[]; family: string | null; application: string | null };
 
 /** Why a record keeps its type. */
 export type TypeChangeRefusalReason =
@@ -78,8 +82,10 @@ export type TypeChangePreview = TypeChangeItem & {
   name: string | null;
   /** The name of the new record, when it is another one: that of the software the application follows. */
   new_name: string | null;
-  /** The application that has this name already and follows no software: the record becomes its software, instead of a new application. */
+  /** The application that is there already: the record becomes its software, or one with it, instead of a new application. */
   joins: { id: string; reference: string | null; name: string } | null;
+  /** What the record adds to the software `joins` follows already, the same product; null when it follows none. */
+  adds: { versions: number; servers: number } | null;
   /** The other applications of the selection that are the same software: they become one record together. */
   joined_with: Array<{ id: string; reference: string | null; name: string }>;
   /** Stays on the software, whatever its type. `applications`: the others that go on naming it. */
@@ -88,7 +94,11 @@ export type TypeChangePreview = TypeChangeItem & {
   hidden: Counts;
   /** Goes to the new record. */
   moved: Counts;
-  /** Goes with the application. Of a technology that becomes one: `replacement_of`, the technologies it was to replace. */
+  /**
+   * Goes with the application. Of a technology that becomes one: `replacement_of`, the technologies it was to replace. Of one that
+   * becomes one with the software of an application, too: `history`, `decisions` (the application had taken others) and `former_reference`
+   * (its address leads nowhere any more, with what only the record said).
+   */
   lost: Counts;
   /** Stays, without its application: its managed documents, released unfiled. */
   unlinked: { managed_documents: number };
@@ -193,8 +203,8 @@ const SOFTWARE_SERVERS = `SELECT DISTINCT sa.id, sa.environment, sa.is_cluster
  * - To an application: the application is created by its own service, the row becomes the software it
  *   follows with its versions, its servers, its vulnerabilities and their decisions, and the rest of
  *   the record moves to the application. One deployment per environment of its servers. An application
- *   that has its name already and follows nothing takes it instead: it keeps its own fields, and gains
- *   the deployments it lacks.
+ *   that has its name already takes it instead: it keeps its own fields, and gains the deployments it
+ *   lacks. When it follows the same product already, the two software become one (`software-merge.ts`).
  * - From an application (the former conversion): its tracked software becomes the record, or one is
  *   created; the links are copied to it, the servers of its enabled instances receive it, the
  *   application is deleted by its own service and its managed documents are released unfiled. Several
@@ -226,12 +236,13 @@ export class SoftwareTypeChangeService {
 
   /** What the change does to each record: nothing is written. */
   async preview(body: TypeChangeBody, opts: TypeChangeOpts): Promise<{ to: SoftwareKind; items: TypeChangePreview[] }> {
-    const { to, items, family } = this.bodyOf(body);
+    const asked = this.bodyOf(body);
+    const { to, items } = asked;
     const previews: TypeChangePreview[] = [];
     const sharing = new Map<string, TypeChangePreview[]>();
     for (const item of items) {
       const subject = await this.subjectOf(item, opts, false);
-      const preview = subject ? await this.previewOf(subject, to, family, opts) : this.notFound(item);
+      const preview = subject ? await this.previewOf(subject, asked, opts) : this.notFound(item);
       previews.push(preview);
       if (subject?.kind !== 'application' || !subject.software || preview.refusals.length > 0) continue;
       sharing.set(subject.software.id, [...(sharing.get(subject.software.id) ?? []), preview]);
@@ -247,13 +258,14 @@ export class SoftwareTypeChangeService {
 
   /** Changes the records that can be, and says why the others cannot. */
   async change(body: TypeChangeBody, opts: TypeChangeOpts): Promise<TypeChangeResult & { files: TypeChangeFiles }> {
-    const { to, items, family } = this.bodyOf(body);
+    const asked = this.bodyOf(body);
+    const { to, items, family } = asked;
     const { manager: mg, tenantId } = opts;
     // What the import holds changes too: no reading runs meanwhile.
     await lockInventory(mg, tenantId);
     // The lock the creation of an application takes on the workspace: taken first, never raised later.
     await mg.query('SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE', [tenantId]);
-    const shared = await this.lock(items, to, opts);
+    const shared = await this.lock(asked, opts);
     /** The records the software of this change have become. */
     const become = new Set<string>();
     const files: TypeChangeFiles = { copies: [], originals: [] };
@@ -268,13 +280,13 @@ export class SoftwareTypeChangeService {
           const record = subject.kind === 'application' ? shared.get(subject.app.id) : undefined;
           if (subject.kind === 'application' && record && become.has(record)) subject = { ...subject, software: await this.readRow(record, [to], opts, true), joins: true };
           // Every count, whatever the caller reads: what moves is the whole set.
-          const preview = await this.previewOf(subject, to, family, { ...opts, access: FULL_ACCESS, incidentViewer: { userId: null, isAdmin: true } });
+          const preview = await this.previewOf(subject, asked, { ...opts, access: FULL_ACCESS, incidentViewer: { userId: null, isAdmin: true } });
           if (preview.to_complete.includes('family')) preview.refusals.push({ reason: 'family_required', count: 1 });
           if (preview.refusals.length) throw new TypeChangeRefused(preview.refusals);
           const changed = subject.kind === 'application'
             ? await this.fromApplication(subject, to as RecordKind, family, preview, own, opts)
             : to === 'application'
-              ? await this.toApplication(subject.row, preview.joins, own, opts)
+              ? await this.toApplication(subject.row, preview, own, opts)
               : await this.withinRecords(subject.row, to, family, opts);
           if (subject.kind === 'application') become.add(changed.id);
           result.changed.push(changed);
@@ -311,8 +323,8 @@ export class SoftwareTypeChangeService {
     return this.changedRecord({ kind: row.kind, id: row.id, reference: softwareReference(row.kind, row.item_number) }, after);
   }
 
-  /** `joins`: the application of this name, which is there already. */
-  private async toApplication(row: SoftwareRow, joins: TypeChangePreview['joins'], files: TypeChangeFiles, opts: TypeChangeOpts): Promise<ChangedRecord> {
+  /** `joins`: the application that is there already; `adds`: it follows the same product, and the two become one. */
+  private async toApplication(row: SoftwareRow, { joins, adds }: Pick<TypeChangePreview, 'joins' | 'adds'>, files: TypeChangeFiles, opts: TypeChangeOpts): Promise<ChangedRecord> {
     const { manager: mg, tenantId, userId = null, audit } = opts;
     const context = { manager: mg, tenantId, ...(audit ? { audit: { source: String(audit.source), sourceRef: audit.sourceRef ?? null } } : {}) };
     const reference = softwareReference(row.kind, row.item_number);
@@ -321,11 +333,15 @@ export class SoftwareTypeChangeService {
       lifecycle: row.lifecycle, cyber_criticality: row.cyber_criticality, recovery_wave: row.recovery_wave,
       rto_minutes: row.rto_minutes, rpo_minutes: row.rpo_minutes,
     } as Parameters<ApplicationsService['create']>[0], userId, context as Parameters<ApplicationsService['create']>[2]);
+    const merge = { manager: mg, tenantId, userId, audit: this.audit, source: audit, cpeEvents: this.cpeEvents };
+    const own = adds ? await this.readRow((await trackedSoftware(mg, tenantId, app.id))!.id, ['application'], opts, true) : null;
     // Its reference leads to the application from now on; one it had as an application before still does.
-    const software = await this.rewrite(row, 'application', { former_reference: row.former_reference ?? reference }, opts);
-    if (joins) await this.followedBy(app as ApplicationRow, row.id, opts);
+    if (!own) await this.rewrite(row, 'application', { former_reference: row.former_reference ?? reference }, opts);
+    if (own) for (const id of [row.id, own.id].sort()) await lockTechnologyMatching(mg, tenantId, id);
+    else if (joins) await this.followedBy(app as ApplicationRow, row.id, opts);
     else await mg.query(`INSERT INTO application_technologies (tenant_id, application_id, technology_id, source) VALUES ($1, $2, $3, 'manual')`, [tenantId, app.id, row.id]);
-    await this.deploy(app.id, row.id, opts);
+    await this.deploy(app.id, row.id, own?.id ?? null, opts);
+    const catalogued = own ? await mergeSoftware(await planMerge(row, own, merge, true), row, own, app.id, merge) : false;
     await carryToApplication(mg, tenantId, row, app.id);
     await this.replacesNothing(row.id, opts);
     const params = [tenantId, app.id, row.id];
@@ -356,15 +372,16 @@ export class SoftwareTypeChangeService {
       await mg.query(`DELETE FROM technology_${table} WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, row.id]);
     }
     await mg.query(`DELETE FROM incident_technologies WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, row.id]);
+    if (own) await takeRecord(row, own, catalogued, merge);
     const created = { kind: 'application' as const, id: app.id, reference: app.sequential_id ?? null, name: app.name };
     await this.incidents.journalSoftwareTypeChange(
       incidentIds.map(({ id }) => id), { kind: row.kind, label: labelText(reference, row.name) }, { kind: 'application', label: labelText(created.reference, created.name) }, userId, { manager: mg, tenantId },
     );
     await this.audit.log(
-      { table: 'applications', recordId: app.id, action: 'update', before: { kind: row.kind, reference }, after: { kind: 'application', reference: created.reference, moved: counts }, userId, ...audit },
+      { table: 'applications', recordId: app.id, action: 'update', before: { kind: row.kind, reference }, after: { kind: 'application', reference: created.reference, moved: { ...counts, ...adds } }, userId, ...audit },
       { manager: mg },
     );
-    return this.changedRecord({ kind: row.kind, id: row.id, reference }, { ...software, ...created });
+    return this.changedRecord({ kind: row.kind, id: row.id, reference }, { item_number: row.item_number, ...created });
   }
 
   /**
@@ -541,22 +558,26 @@ export class SoftwareTypeChangeService {
       { table: 'technologies', recordId: id, action: 'update', before: { replaced_by_id: technologyId }, after: { replaced_by_id: null }, userId, ...audit })), { manager: mg });
   }
 
-  /** The servers that carry the software and that the application is not on yet, the clusters first: their members in service come with them. */
-  private missingServers(applicationId: string | null, softwareId: string, { manager: mg, tenantId }: TypeChangeOpts): Promise<Array<{ id: string; environment: string; is_cluster: boolean | null; instance_id: string | null }>> {
+  /**
+   * The servers that carry the software and that the application is not on yet, the clusters first: their members in service come with
+   * them. `followed`: the software it follows already; where another application that follows it too is, that one is meant.
+   */
+  private missingServers(applicationId: string | null, softwareId: string, followed: string | null, { manager: mg, tenantId }: TypeChangeOpts): Promise<Array<{ id: string; environment: string; is_cluster: boolean | null; instance_id: string | null }>> {
     return mg.query(
       `SELECT s.*, (SELECT i.id FROM app_instances i WHERE i.tenant_id = $1 AND i.application_id = $3::uuid AND i.environment = s.environment AND ${ACTIVE_INSTANCE}
                      ORDER BY i.created_at, i.id LIMIT 1) AS instance_id
-         FROM (${SOFTWARE_SERVERS}) s WHERE s.id NOT IN (${applicationSoftwareServersSql('$1', '$3::uuid')})
-        ORDER BY s.is_cluster DESC NULLS LAST, s.id`, [tenantId, softwareId, applicationId]);
+         FROM (${SOFTWARE_SERVERS}) s WHERE s.id NOT IN (${softwareServersSql('$1',
+           `ARRAY(SELECT $3::uuid UNION SELECT f.application_id FROM application_technologies f WHERE f.tenant_id = $1 AND f.technology_id = $4::uuid)`)})
+        ORDER BY s.is_cluster DESC NULLS LAST, s.id`, [tenantId, softwareId, applicationId, followed]);
   }
 
   /**
    * One deployment per environment of the servers that carry the software, each on its servers, as the import writes them.
    * An application that was there keeps those it has: a server it is not on joins the one of its environment.
    */
-  private async deploy(applicationId: string, softwareId: string, opts: TypeChangeOpts): Promise<void> {
+  private async deploy(applicationId: string, softwareId: string, followed: string | null, opts: TypeChangeOpts): Promise<void> {
     const { manager: mg, tenantId, userId = null } = opts;
-    const servers = await this.missingServers(applicationId, softwareId, opts);
+    const servers = await this.missingServers(applicationId, softwareId, followed, opts);
     if (servers.length === 0) return;
     const { serverRoles } = await this.itOps.getSettings(tenantId, { manager: mg });
     const role = (serverRoles.find(({ code }) => code === 'app') ?? serverRoles[0])?.code;
@@ -647,7 +668,7 @@ export class SoftwareTypeChangeService {
 
   // ==================== READS ====================
 
-  private bodyOf(body: TypeChangeBody): { to: SoftwareKind; items: TypeChangeItem[]; family: string | null } {
+  private bodyOf(body: TypeChangeBody): Asked {
     if (!isSoftwareKind(body?.to)) throw new BadRequestException(`to must be one of ${SOFTWARE_KINDS.join(', ')}.`);
     const items = Array.isArray(body.items) ? body.items : [];
     if (items.length === 0) throw new BadRequestException('Choose at least one record.');
@@ -658,11 +679,13 @@ export class SoftwareTypeChangeService {
       seen.set(`${item.kind}|${item.id.trim().toLowerCase()}`, { kind: item.kind, id: item.id.trim() });
     }
     const family = typeof body.family === 'string' && body.family.trim() ? body.family.trim().toLowerCase() : null;
-    return { to: body.to, items: Array.from(seen.values()), family };
+    const application = typeof body.application === 'string' && body.application.trim() ? body.application.trim() : null;
+    if (application && (body.to !== 'application' || seen.size !== 1)) throw new BadRequestException('Name an application for one record that becomes an application.');
+    return { to: body.to, items: Array.from(seen.values()), family, application };
   }
 
   /** Every row the change writes, in one order: the applications, their instances, then the software. Returns the software each application follows. */
-  private async lock(items: readonly TypeChangeItem[], to: SoftwareKind, opts: TypeChangeOpts): Promise<Map<string, string>> {
+  private async lock({ items, to, application }: Asked, opts: TypeChangeOpts): Promise<Map<string, string>> {
     const { manager: mg, tenantId } = opts;
     const followed = new Map<string, string>();
     const applications: string[] = [];
@@ -671,14 +694,17 @@ export class SoftwareTypeChangeService {
       const subject = await this.subjectOf(item, opts, false);
       if (subject?.kind === 'application') applications.push(subject.app.id);
       if (subject?.kind === 'application' && subject.software) followed.set(subject.app.id, subject.software.id);
-      if (subject && subject.kind !== 'application' && to === 'application') applications.push(...(await this.applicationsNamed(subject.row, opts)).map(({ id }) => id));
+      if (subject && subject.kind !== 'application' && to === 'application') applications.push(...(await this.applicationsOf(subject.row, application, opts)).map(({ id }) => id));
       if (subject) software.push(...(subject.kind === 'application' ? (subject.software ? [subject.software.id] : []) : [subject.row.id]));
     }
     await mg.query(`SELECT id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, applications]);
     // Their instances too: an assignment or a binding written meanwhile waits, then fails on its key,
     // instead of going with the cascade unseen.
     await mg.query(`SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [tenantId, applications]);
-    await mg.query(`SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, SOFTWARE_KINDS)} AND id = ANY($2::uuid[]) ORDER BY id FOR NO KEY UPDATE`, [tenantId, software]);
+    // The software these applications follow is written too when a record becomes one with it: read now that they are held.
+    await mg.query(
+      `SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, SOFTWARE_KINDS)} AND (id = ANY($2::uuid[]) OR kind = 'application' AND id IN (
+         SELECT l.technology_id FROM application_technologies l WHERE l.tenant_id = $1 AND l.application_id = ANY($3::uuid[]))) ORDER BY id FOR NO KEY UPDATE`, [tenantId, software, applications]);
     return followed;
   }
 
@@ -724,15 +750,15 @@ export class SoftwareTypeChangeService {
     return { ...emptyPreview(item), refusals: [{ reason: 'not_found', count: 1 }] };
   }
 
-  private async previewOf(subject: Subject, to: SoftwareKind, family: string | null, opts: TypeChangeOpts): Promise<TypeChangePreview> {
+  private async previewOf(subject: Subject, { to, family, application }: Asked, opts: TypeChangeOpts): Promise<TypeChangePreview> {
     if (subject.kind === to) return { ...emptyPreview({ kind: subject.kind, id: idOf(subject) }), ...labelOf(subject), refusals: [{ reason: 'same_type', count: 1 }] };
     return subject.kind === 'application'
       ? this.previewOfApplication(subject, to as RecordKind, family, opts)
-      : this.previewOfRecord(subject.row, to, family, opts);
+      : this.previewOfRecord(subject.row, to, family, application, opts);
   }
 
   /** A technology or a utility: every count in one statement. */
-  private async previewOfRecord(row: SoftwareRow, to: SoftwareKind, family: string | null, opts: TypeChangeOpts): Promise<TypeChangePreview> {
+  private async previewOfRecord(row: SoftwareRow, to: SoftwareKind, family: string | null, application: string | null, opts: TypeChangeOpts): Promise<TypeChangePreview> {
     const { manager: mg, tenantId, access = FULL_ACCESS, incidentViewer = { userId: null, isAdmin: true } } = opts;
     const params: unknown[] = [tenantId, row.id];
     const visible = incidentVisibilitySql('inc', incidentViewer, params);
@@ -747,26 +773,43 @@ export class SoftwareTypeChangeService {
       params,
     );
     const n = (key: string) => Number(found?.[key] ?? 0);
-    const kept = await this.keptOf(row.id, null, opts);
+    let kept = await this.keptOf(row.id, null, opts);
     const readable = this.readable(access, n);
-    const own: Counts = Object.fromEntries(GOVERNANCE.map((key) => [key, readable(key)]));
+    const links: Counts = Object.fromEntries(GOVERNANCE.map((key) => [key, readable(key)]));
     const refusals = await this.refusalsOfRow(row, to, row.name, opts);
     let joins: TypeChangePreview['joins'] = null;
+    let adds: TypeChangePreview['adds'] = null;
+    let own: SoftwareRow | null = null;
+    const lost: Counts = to === 'application' && n('replacement_of') > 0 ? { replacement_of: n('replacement_of') } : {};
     let deployments = 0;
     if (to === 'application') {
-      const [named, ...others] = await this.applicationsNamed(row, opts);
-      if (named && others.length > 0) {
+      const [named, ...others] = await this.applicationsOf(row, application, opts);
+      if (application && !named) {
+        // Gone, or following nothing any more: the rest says nothing of it.
+        refusals.splice(0, refusals.length, { reason: 'not_found', count: 1 });
+      } else if (named && others.length > 0) {
         if (!refusals.some(({ reason }) => reason === 'name_taken')) refusals.push({ reason: 'name_taken', count: others.length + 1 });
       } else if (named?.follows) {
-        // Another software of this name is the one it follows: the same thing, said once.
-        refusals.splice(0, refusals.length, ...refusals.filter(({ reason }) => reason !== 'name_taken' && reason !== 'catalog_taken'), { reason: 'application_follows', count: 1 });
+        // Said once: the name and the entry of the catalog are those of the software this application follows.
+        refusals.splice(0, refusals.length, ...refusals.filter(({ reason }) => reason !== 'name_taken' && reason !== 'catalog_taken'));
+        own = await this.readRow(named.follows, ['application'], opts);
+        if (!sameProduct(row, own)) refusals.push({ reason: 'application_follows', count: 1 });
+        else joins = { id: named.id, reference: named.reference, name: named.name };
       } else if (named) {
         joins = { id: named.id, reference: named.reference, name: named.name };
-        // It declared it: that line says which software it is from now on.
-        if (named.declares) kept.applications -= 1;
       }
-      if (kept.applications > 0) refusals.push({ reason: 'declared_by', count: kept.applications });
-      const servers = await this.missingServers(joins?.id ?? null, row.id, opts);
+      // It declared it: that line says which software it is from now on.
+      if (joins && named.declares) kept.applications -= 1;
+      if (kept.applications > 0 && (named || !application)) refusals.push({ reason: 'declared_by', count: kept.applications });
+      if (joins && own) {
+        const plan = await planMerge(row, own, { manager: mg, tenantId, userId: opts.userId ?? null });
+        kept = { ...plan.kept, vulnerabilities: kept.vulnerabilities === null ? null : plan.kept.vulnerabilities, applications: kept.applications };
+        adds = plan.added;
+        Object.assign(lost, { history: 1, ...(plan.decisionsLost > 0 ? { decisions: plan.decisionsLost } : {}) },
+          takesAddress(own) ? {} : { former_reference: 1, ...detailsOf(row), ...(row.notes?.trim() ? { notes: 1 } : {}) });
+        if (plan.tooLong.length > 0) refusals.push({ reason: 'other', count: plan.tooLong.length, message: `The two notes of ${plan.tooLong.join(', ')} are too long together. Shorten one of them, then try again.` });
+      }
+      const servers = await this.missingServers(joins?.id ?? null, row.id, adds ? own!.id : null, opts);
       deployments = new Set(servers.filter(({ instance_id }) => !instance_id).map(({ environment }) => environment)).size;
       const hiddenLinks = await hiddenLineCount(mg, 'technology', row.id) + ((await hiddenContractCounts(mg, 'technology', [row.id])).get(row.id) ?? 0);
       if (hiddenLinks > 0) refusals.push({ reason: 'hidden_links', count: hiddenLinks });
@@ -778,12 +821,13 @@ export class SoftwareTypeChangeService {
       reference: softwareReference(row.kind, row.item_number),
       name: row.name,
       joins,
+      adds,
       kept,
       hidden: to === 'utility'
-        ? { ...detailsOf(row), family: 1, hosting_type: 1, ...own }
-        : to === 'application' ? { ...(joins ? { ...detailsOf(row), ...(row.notes?.trim() ? { notes: 1 } : {}) } : {}), family: 1, hosting_type: 1, ...(row.replaced_by_id ? { replaced_by: 1 } : {}) } : {},
-      moved: to === 'application' ? { ...own, incidents: readable('incidents') } : {},
-      lost: to === 'application' && n('replacement_of') > 0 ? { replacement_of: n('replacement_of') } : {},
+        ? { ...detailsOf(row), family: 1, hosting_type: 1, ...links }
+        : to === 'application' && !lost.former_reference ? { ...(joins ? { ...detailsOf(row), ...(row.notes?.trim() ? { notes: 1 } : {}) } : {}), family: 1, hosting_type: 1, ...(row.replaced_by_id ? { replaced_by: 1 } : {}) } : {},
+      moved: to === 'application' ? { ...links, incidents: readable('incidents') } : {},
+      lost,
       deployments,
       to_complete: to === 'application' && !joins ? ['criticality', ...(n('owners') ? [] : ['owners']), 'companies'] : [],
       family: to === 'technology' ? family ?? row.family : null,
@@ -948,12 +992,27 @@ export class SoftwareTypeChangeService {
     return marked.length > 0;
   }
 
-  /** The applications that have the name of this record. `follows`: a software of its own; `declares`: this record, among its technologies. */
-  private applicationsNamed(row: SoftwareRow, opts: TypeChangeOpts): Promise<Array<{ id: string; reference: string | null; name: string; follows: boolean; declares: boolean }>> {
+  /**
+   * The applications this record may join: `asked`, else those that have its name, else the only one that follows the software whose name
+   * or entry of the catalog it has. `follows`: the software it follows; `declares`: this record, among its technologies.
+   */
+  private applicationsOf(row: SoftwareRow, asked: string | null, opts: TypeChangeOpts): Promise<Array<{ id: string; reference: string | null; name: string; follows: string | null; declares: boolean }>> {
     return opts.manager.query(
-      `SELECT a.id, a.sequential_id AS reference, a.name, ${applicationSoftwareStateSql('a')} = 'tracked' AS follows,
-              EXISTS (SELECT 1 FROM application_technologies l WHERE l.tenant_id = $1 AND l.application_id = a.id AND l.technology_id = $3) AS declares
-         FROM applications a WHERE a.tenant_id = $1 AND lower(btrim(a.name)) = lower(btrim($2)) ORDER BY a.id`, [opts.tenantId, row.name, row.id]);
+      `WITH known AS (
+         SELECT a.id, a.sequential_id AS reference, a.name, lower(btrim(a.name)) = lower(btrim($2)) AS named, f.id AS follows,
+                (lower(btrim(f.name)) = lower(btrim($2)) OR f.catalog_key = $4::text) IS TRUE AS same,
+                EXISTS (SELECT 1 FROM application_technologies l WHERE l.tenant_id = $1 AND l.application_id = a.id AND l.technology_id = $3) AS declares
+           FROM applications a
+           LEFT JOIN LATERAL (SELECT t.id, t.name, t.catalog_key FROM application_technologies l
+                                JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['application'])}
+                               WHERE l.tenant_id = $1 AND l.application_id = a.id ORDER BY l.created_at, l.id LIMIT 1) f ON true
+          WHERE a.tenant_id = $1 AND (lower(btrim(a.name)) = lower(btrim($2)) OR a.id::text = lower($5::text) OR a.id IN (
+                SELECT l.application_id FROM application_technologies l JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', ['application'])}
+                 WHERE l.tenant_id = $1 AND (lower(btrim(t.name)) = lower(btrim($2)) OR t.catalog_key = $4::text))))
+       SELECT id, reference, name, follows, declares FROM known k
+        WHERE CASE WHEN $5::text IS NOT NULL THEN k.id::text = lower($5::text) AND k.follows IS NOT NULL
+                   ELSE k.named OR k.same AND NOT EXISTS (SELECT 1 FROM known o WHERE o.id <> k.id AND (o.named OR o.same)) END
+        ORDER BY id`, [opts.tenantId, row.name, row.id, row.catalog_key, asked]);
   }
 
   private async assertFamily(family: string, opts: TypeChangeOpts): Promise<void> {
@@ -1080,7 +1139,7 @@ function detailsOf(row: Pick<ApplicationRow, 'description' | 'cyber_criticality'
 
 function emptyPreview(item: TypeChangeItem): TypeChangePreview {
   return {
-    ...item, reference: null, name: null, new_name: null, joins: null, joined_with: [], kept: { versions: 0, servers: 0, vulnerabilities: null, applications: 0 }, hidden: {}, moved: {}, lost: {},
+    ...item, reference: null, name: null, new_name: null, joins: null, adds: null, joined_with: [], kept: { versions: 0, servers: 0, vulnerabilities: null, applications: 0 }, hidden: {}, moved: {}, lost: {},
     unlinked: { managed_documents: 0 }, deployments: 0, to_complete: [], family: null, hosting_type: null, new_reference: null, refusals: [], undoable: false,
   };
 }

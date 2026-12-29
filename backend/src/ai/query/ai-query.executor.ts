@@ -4319,7 +4319,7 @@ export class AiQueryExecutor {
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
       }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }))(
         await this.detailMeasure(context, 'applications')));
-      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
+      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld, software?.withheld);
       return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
 
@@ -4618,8 +4618,9 @@ export class AiQueryExecutor {
    */
   private async applicationSoftwareBlock(context: AiExecutionContextWithManager, applicationId: string, accessScope?: ParticipationAccessScope) {
     if (!this.applicationSoftware) return null;
-    const { state, software, suggestion, versions } = await this.applicationSoftware.get(applicationId, {
-      manager: context.manager, tenantId: context.tenantId, userId: context.userId, accessScope,
+    const readsInfrastructure = await this.readProbe(context)('technologies');
+    const { state, software, suggestion, versions, same_product } = await this.applicationSoftware.get(applicationId, {
+      manager: context.manager, tenantId: context.tenantId, userId: context.userId, accessScope, readsInfrastructure,
     });
     const block = {
       name: software?.name ?? null,
@@ -4628,6 +4629,8 @@ export class AiQueryExecutor {
         cve_names: software.cve_names,
         vulnerability_alerts: software.vulnerability_alerts,
         shared_with: software.shared_with.map(({ reference, name }) => ({ reference, name })),
+        // The same product recorded twice: `change_software_type` makes them one.
+        same_product: same_product && { type: same_product.kind, reference: same_product.reference, name: same_product.name, servers: same_product.servers },
         // A version of the application itself has no server.
         versions: versions.map((version) => ({
           server: version.asset ? { reference: version.asset.reference, name: version.asset.name } : null,
@@ -4641,7 +4644,10 @@ export class AiQueryExecutor {
       } : {}),
       ...(suggestion ? { suggestion: { name: suggestion.name, publisher: suggestion.editor } } : {}),
     };
-    return { state: state === 'tracked' || state === 'in_house' ? state : 'none', block };
+    const withheld: AiWithheldField[] = software && !readsInfrastructure
+      ? [{ field: 'software.same_product', reason: 'Whether a technology or a utility is the same product is read with the right on the infrastructure, which this person does not have. Never say there is none.' }]
+      : [];
+    return { state: state === 'tracked' || state === 'in_house' ? state : 'none', block, withheld };
   }
 
   /** What the workspace does with its utilities: recorded when an inventory is read, and in the vulnerability alerts. */
