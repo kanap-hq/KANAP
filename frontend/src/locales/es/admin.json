@@ -1365,7 +1365,8 @@
       "source_addresses": "Direcciones de origen",
       "target_addresses": "Direcciones de destino",
       "jobs": "Trabajos",
-      "message_name": "Mensaje"
+      "message_name": "Mensaje",
+      "glpi_site_map": "Lugares de GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, valor completado por una importación ({{source}})",
@@ -2361,7 +2362,8 @@
         "name_differs": "Otro nombre",
         "serial_number_differs": "Otro número de serie",
         "address_differs": "Otra dirección IP",
-        "rack_differs": "Otro rack"
+        "rack_differs": "Otro rack",
+        "location_differs": "Otra ubicación"
       },
       "inventoryAnswer": {
         "take": "Tomar el inventario",

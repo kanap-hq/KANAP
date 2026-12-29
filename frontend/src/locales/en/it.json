@@ -1250,7 +1250,8 @@
         "workstation": "A workstation.",
         "same_name": "Two machines of the inventory have this name.",
         "application_name": "Same name as your application.",
-        "utility": "A utility, and you do not record them."
+        "utility": "A utility, and you do not record them.",
+        "site_unknown": "Its place is not a known location."
       },
       "groups": {
         "person": "Ignored by a person",
@@ -1292,7 +1293,13 @@
         "utilitiesLeft": "Utilities will no longer be recorded. You can change this in the settings.",
         "utilitiesListed": "Utilities are recorded again.",
         "workstations_one": "{{count, count}} workstation taken back",
-        "workstations_other": "{{count, count}} workstations taken back"
+        "workstations_other": "{{count, count}} workstations taken back",
+        "placed": "{{name}}: location chosen",
+        "takenAll_one": "{{count, count}} record will follow the inventory",
+        "takenAll_other": "{{count, count}} records will follow the inventory",
+        "keptAll_one": "{{count, count}} record stays as it is",
+        "keptAll_other": "{{count, count}} records stay as they are",
+        "placeIgnored": "{{name}}: its servers are ignored"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",
@@ -1350,7 +1357,8 @@
         "environment": "Environment",
         "location": "Location",
         "save": "Confirm",
-        "title": "New server: {{name}}"
+        "title": "New server: {{name}}",
+        "noPlace": "No location in GLPI"
       },
       "apply": {
         "reportTitle": "Import report",
@@ -1402,7 +1410,9 @@
         "utilities_one": "utility created",
         "utilities_other": "utilities created",
         "identified_one": "technology or utility completed",
-        "identified_other": "technologies or utilities completed"
+        "identified_other": "technologies or utilities completed",
+        "locations_one": "location created",
+        "locations_other": "locations created"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1481,7 +1491,8 @@
           "operating_system_netbox": "Netbox gives another operating system: correct it on the record or in Netbox.",
           "numbers_differ": "The inventory reads several exact numbers: choose the right one on the record.",
           "other": "The record and the inventory differ.",
-          "deployment": "Which deployment is this server in?"
+          "deployment": "Which deployment is this server in?",
+          "location_differs": "Which location is the right one?"
         },
         "deployment": "Deployment",
         "chooseDeployment": "Choose a deployment",
@@ -1516,7 +1527,8 @@
           "set_aside": "Left aside",
           "missing": "Missing"
         },
-        "server": "Server"
+        "server": "Server",
+        "place": "Place in the source"
       },
       "glpi": {
         "read": "Read now",
@@ -1549,7 +1561,8 @@
         "rack": "rack",
         "rack_location": "rack",
         "rack_unit": "rack unit",
-        "operating_system": "operating system"
+        "operating_system": "operating system",
+        "location": "location"
       },
       "asset": {
         "label": "What the inventories say otherwise",
@@ -1627,7 +1640,20 @@
         "technologies_other": "{{count, count}} new technologies",
         "utilities_one": "{{count, count}} new utility",
         "utilities_other": "{{count, count}} new utilities",
-        "seeUtilities": "See the utilities"
+        "seeUtilities": "See the utilities",
+        "locations_one": "{{count, count}} location created",
+        "locations_other": "{{count, count}} locations created"
+      },
+      "places": {
+        "ask": "Which location is it?",
+        "choose": "Choose a location",
+        "more_one": "{{count, count}} other",
+        "more_other": "{{count, count}} others",
+        "alsoServers": "Also for the other servers in this case",
+        "also_one": "Also for the other place in {{place}}",
+        "also_other": "Also for the {{count, count}} other places in {{place}}",
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers"
       }
     },
     "interfaces": {
@@ -1962,7 +1988,8 @@
       "title": "IT landscape settings",
       "tabs": {
         "lists": "Lists",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "The vulnerability settings could not be loaded.",
@@ -2219,6 +2246,18 @@
         "zoneRequired": "Choose a network zone",
         "durationInvalid": "A whole number of minutes, 1 or more",
         "tooManyLevels": "{{max}} levels at most"
+      },
+      "glpi": {
+        "lastReading": "Last reading",
+        "places": "Locations in GLPI",
+        "placesHint": "A place in GLPI with the same name as a location is matched on its own. For a place without a match, the inventory import asks you, and your answer is kept here. A choice made here applies to the next servers. For a record that already exists, the import asks you.",
+        "notRead": "Matches appear here after the first reading of GLPI.",
+        "noPlace": "GLPI gives no location for your servers. Set the location of the computers in GLPI, then read it again.",
+        "place": "Place in GLPI",
+        "servers": "Servers",
+        "sameName": "Same name",
+        "nameOf": "From {{place}}",
+        "above": "As {{place}}"
       }
     },
     "netbox": {
@@ -4436,7 +4475,8 @@
       },
       "createOption": "+ Create location \"{{name}}\"",
       "createNew": "+ New location",
-      "creationRecord": "The location"
+      "creationRecord": "The location",
+      "toCreate": "{{name}} (new)"
     }
   },
   "components": {

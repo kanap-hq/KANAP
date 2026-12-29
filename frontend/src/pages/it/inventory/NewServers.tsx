@@ -22,7 +22,10 @@ export function useServerKinds(): Array<{ code: string; label: string }> {
     .sort((a, b) => a.label.localeCompare(b.label, locale)), [byField.serverKind, locale, t]);
 }
 
-type Fields = { [field in keyof InventoryNewAsset]: string | null };
+/** Whose site is not said by the source: the one shown is only proposed. */
+const withoutPlace = (row: InventoryServer) => row.source === 'glpi' && !row.place && row.decided_by === 'rule';
+
+type Fields = { [field in (typeof FIELDS)[number]]: string | null } & Pick<InventoryNewAsset, 'new_location'>;
 const FIELDS = ['kind', 'environment', 'location_id'] as const;
 
 const rowSx = {
@@ -32,7 +35,7 @@ const rowSx = {
 } as const;
 
 /** The type, the environment and the site of a server, or of all of them: `null` where they differ. */
-function Lists({ value, of, kinds, kindLabel, several, onChange }: {
+function Lists({ value, of, kinds, kindLabel, several, siteNote, onChange }: {
   value: Fields;
   /** Whose they are, for a reader of the screen. */
   of: string;
@@ -40,6 +43,8 @@ function Lists({ value, of, kinds, kindLabel, several, onChange }: {
   kindLabel: (code: string) => string;
   /** What is shown where the values differ. */
   several?: string;
+  /** Under the site. */
+  siteNote?: string;
   onChange: (patch: Partial<InventoryNewAsset>) => void;
 }) {
   const { t } = useTranslation('it');
@@ -62,8 +67,11 @@ function Lists({ value, of, kinds, kindLabel, several, onChange }: {
         label={`${t(`${K}create.location`)}: ${of}`}
         value={value.location_id}
         placeholder={several}
+        helperText={siteNote}
+        pending={value.new_location}
+        onNew={(site) => onChange({ location_id: null, new_location: site })}
         // A server always has a site: emptying the field changes nothing.
-        onChange={(location) => { if (location) onChange({ location_id: location }); }}
+        onChange={(location) => { if (location) onChange({ location_id: location, new_location: undefined }); }}
       />
     </>
   );
@@ -87,14 +95,19 @@ export default function NewServers({ rows, total, assetOf, onChange, onOpen, onC
   const kindLabel = (code: string) => labelFor('serverKind', code);
   const assets = rows.map(assetOf);
   const known = rows.length >= total;
-  const shared = Object.fromEntries(FIELDS.map((field) => [field, known && assets.every((asset) => asset[field] === assets[0][field]) ? assets[0][field] : null])) as Fields;
+  // Said once when no server has a place.
+  const nowhere = rows.length > 1 && known && rows.every(withoutPlace);
+  const siteNote = t(`${K}create.noPlace`);
+  const same = (field: (typeof FIELDS)[number]) => (known && assets.every((asset) => asset[field] === assets[0][field]) ? assets[0][field] : null);
+  const shared: Fields = { kind: same('kind'), environment: same('environment'), location_id: same('location_id') };
+  if (known && assets.every((asset) => asset.new_location?.name === assets[0].new_location?.name)) shared.new_location = assets[0]?.new_location;
   return (
     <>
       {total > 1 && (
         <Box sx={{ ...rowSx, bgcolor: 'kanap.bg.drawer' }}>
           <Box sx={{ color: 'kanap.text.secondary' }}>{t(`${K}review.forAll`)}</Box>
           <Arrow />
-          <Lists value={shared} of={t(`${K}review.forAll`)} kinds={kinds} kindLabel={kindLabel} several={t(`${K}review.${known ? 'several' : 'choose'}`)} onChange={(patch) => onChange(null, patch)} />
+          <Lists value={shared} of={t(`${K}review.forAll`)} kinds={kinds} kindLabel={kindLabel} several={t(`${K}review.${known ? 'several' : 'choose'}`)} siteNote={nowhere ? siteNote : undefined} onChange={(patch) => onChange(null, patch)} />
           <span />
         </Box>
       )}
@@ -113,7 +126,7 @@ export default function NewServers({ rows, total, assetOf, onChange, onOpen, onC
             {osText(row.os) && <Box component="span" sx={{ ml: 0.75, fontFamily: MONO_FONT_FAMILY, fontSize: 12, color: 'kanap.text.secondary' }}>{osText(row.os)}</Box>}
           </Box>
           <Arrow />
-          <Lists value={assets[index]} of={row.name} kinds={kinds} kindLabel={kindLabel} onChange={(patch) => onChange(row, patch)} />
+          <Lists value={assets[index]} of={row.name} kinds={kinds} kindLabel={kindLabel} siteNote={!nowhere && withoutPlace(row) ? siteNote : undefined} onChange={(patch) => onChange(row, patch)} />
           <RowActions
             name={row.name}
             actions={[

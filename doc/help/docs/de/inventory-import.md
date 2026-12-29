@@ -25,7 +25,7 @@ Eine Anwendung, die Sie nicht lesen dürfen, erscheint als „Eine Anwendung, di
 - **GLPI**: die Computer eines verbundenen GLPI und ihre Software, direkt gelesen. Siehe [GLPI](#glpi) weiter unten.
 - **Netbox**: die Geräte und virtuellen Maschinen eines verbundenen Netbox. Siehe [Netbox](#netbox) weiter unten.
 
-Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Jede hat ihre eigenen Fragen und Änderungen, und **Kadratis aktualisieren** schreibt die der angezeigten Quelle. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Programme.
+Wenn GLPI oder Netbox verbunden ist, wechseln Sie oben auf der Seite zwischen den Quellen. Die Seite öffnet sich mit der Quelle, die Sie in diesem Browser zuletzt gewählt haben. Jede hat ihre eigenen Fragen und Änderungen, und **Kadratis aktualisieren** schreibt die der angezeigten Quelle. Die Zeile unter dem Titel nennt das Datum des letzten Lesens und die Anzahl der Server und Programme.
 
 ## Eine Datei laden
 
@@ -50,6 +50,7 @@ Schreiben Sie eine Zeile pro Software und Server. Nur die Spalte **Server** ist 
 | **Vollständiger Name (FQDN)** | Zum Beispiel `srv-app-01.example.com`. An ihm wird der Server erkannt, wenn es keine Kennung gibt. |
 | **Seriennummer** | Der sicherste Weg, den Server unter Ihren Assets zu finden. |
 | **Maschinentyp** | Zum Beispiel `Server` oder `Laptop`. Er unterscheidet die Arbeitsplatzrechner. Maschinen mit Windows 10 und 11 sind Arbeitsplatzrechner, unabhängig von dieser Spalte. |
+| **Standort** | Wo der Server steht. Der Name eines Ihrer Standorte wird erkannt. Bei einem anderen Namen fragt Kadratis Sie einmal, welcher Standort es ist. |
 | **Betriebssystem**, **Systemversion**, **System-Build** | Das Betriebssystem des Servers mit seiner genauen Nummer. Bei Linux ist der Build der laufende Kernel, wie `uname -r` ihn ausgibt. |
 | **Hersteller**, **Software-Name**, **Version** | Was installiert ist, so wie Ihr Werkzeug es schreibt. Geben Sie die vollständige Versionsnummer an: Mit ihr werden die Schwachstellen verglichen. Ein Text wie `latest` oder `installed` ist keine Versionsnummer: siehe [Versionen ohne Nummer](#versionen-ohne-nummer). |
 | **Paketformat** | Bei einem Linux-Paket: `deb`, `rpm` oder `apk`. Ist es angegeben und enthält die Datei alle Pakete des Servers, werden die [Linux-Pakete](vulnerabilities.md#linux-packages) einzeln untersucht. |
@@ -144,7 +145,7 @@ Das KI-Modell erhält Hersteller, Name, Versionen und Systeme einer Software sow
 
 **Was sich ändert** enthält alles, was die nächste Aktualisierung schreibt. Korrigieren Sie bei Bedarf eine Zeile:
 
-- **Neue Server**: Jeder hat einen Typ, eine Umgebung und einen Standort, vorgeschlagen nach dem Inventar, Ihrer letzten Wahl und Ihren anderen Servern. Ändern Sie sie in der Zeile, oder für alle neuen Server in der Zeile **Für alle**. **Ändern** verknüpft den Server mit einem vorhandenen Datensatz. **Ignorieren** lässt ihn beiseite, mit seiner Software.
+- **Neue Server**: Jeder hat einen Typ, eine Umgebung und einen Standort, vorgeschlagen nach dem Inventar, Ihrer letzten Wahl und Ihren anderen Servern. Ein Standort, den Sie hier anlegen, wird mit dem Rest geschrieben, wenn Sie auf **Kadratis aktualisieren** klicken. Ändern Sie sie in der Zeile, oder für alle neuen Server in der Zeile **Für alle**. **Ändern** verknüpft den Server mit einem vorhandenen Datensatz. **Ignorieren** lässt ihn beiseite, mit seiner Software.
 - **Server, die schon in Kadratis sind**: der Datensatz, als der jeder Server erkannt wurde, und warum.
 - **Aktualisierte Datensätze**: ein neues Betriebssystem oder eine neue genaue Nummer bei einem vorhandenen Server, die Abweichungen, bei denen Sie das Inventar übernommen haben, und die Technologien und Dienstprogramme, die zu ergänzen sind.
 - **Anwendungen**, **Technologien** und **Dienstprogramme**: was aus jeder Software wird, mit den Servern, auf denen sie läuft. Siehe [Der Typ jeder Software](#utilities). Eine neue Anwendung zeigt auch die Umgebungen ihrer Bereitstellungen.
@@ -229,6 +230,20 @@ In Kadratis verlangt die GLPI-Karte die Berechtigung `ai_settings:admin`, und ih
 
 In GLPI braucht das Konto das Recht, Computer und Software zu lesen, in allen Entitäten. Wenn es nicht alle Computer sieht, sagt die Seite es, und die Server, die es nicht sieht, werden nicht als verschwunden gemeldet.
 
+### Standorte
+
+GLPI nennt für jeden Computer einen Ort, zum Beispiel `Frankreich > Lyon > Raum 2`. Kadratis sucht einen Ihrer Standorte mit demselben Namen und beginnt mit dem genauesten: `Raum 2`, dann `Lyon`, dann `Frankreich`.
+
+- **Der Name wird gefunden**: Der neue Server erhält diesen Standort.
+- **Der Name wird nicht gefunden**: Kadratis fragt Sie einmal, unabhängig von der Zahl der Server an diesem Ort. Wählen Sie einen Standort oder legen Sie einen an: Er wird mit dem Rest geschrieben, wenn Sie auf **Kadratis aktualisieren** klicken. Ein Kontrollkästchen gibt dieselbe Antwort für die anderen Orte daneben, zum Beispiel für alle Räume eines Gebäudes.
+- **GLPI nennt keinen Ort**: Der neue Server erhält den üblichen Vorschlag, mit dem Hinweis **Kein Ort in GLPI**.
+
+Bei einem Server, der bereits einen Datensatz hat, ist ein anderer Standort eine Abweichung: Beide Werte werden angezeigt, und ohne Ihre Antwort ändert sich nichts. Ein Kontrollkästchen gibt dieselbe Antwort für alle Server im gleichen Fall.
+
+Ihre Antworten bleiben unter **IT-Landschaft > Einstellungen** auf dem Tab **GLPI** gespeichert, neben **Netbox**. Die Schaltfläche **Zuordnungen** der Ansicht **GLPI** öffnet ihn. Die Tabelle zeigt die Orte von GLPI, die Zahl der Server und den Standort zu jedem Ort. Sie können eine Zeile jederzeit ändern: Die neuen Server folgen sofort, und bei vorhandenen Datensätzen entstehen Abweichungen im Import. Vor dem ersten Lesen bietet der Tab **Jetzt lesen** an.
+
+In GLPI braucht das Konto das Recht, die Standorte zu lesen. Ohne dieses Recht werden die Server ohne Ort gelesen.
+
 ### Automatische Aktualisierung
 
 Schalten Sie **Automatisch aktualisieren** ein, damit GLPI alle 6 Stunden gelesen wird. Das beginnt, nachdem eine Person zum ersten Mal gelesen hat. Die bereits geschriebenen Server bleiben aktuell: ihr Betriebssystem und die Software, die bereits auf mindestens einem Server geschrieben ist. Neue Server, neue Software und Abweichungen warten auf der Seite auf Sie, ebenso ein Betriebssystem, das noch nicht zu Ihren Technologien gehört.
@@ -245,7 +260,7 @@ Jedes liefert, was es am besten kennt:
 
 | Information | Netbox und GLPI kennen beide den Server | Nur GLPI kennt ihn |
 |-------------|--------------------------------------|---------------------|
-| Name, Typ, Standort, Rack, Seriennummer, IP-Adresse | Netbox | GLPI füllt, was leer ist (Hostname, Seriennummer, IP-Adresse, Rack) |
+| Name, Typ, Standort, Rack, Seriennummer, IP-Adresse | Netbox | GLPI füllt, was leer ist (Hostname, Seriennummer, IP-Adresse, Rack). Ein anderer Standort ist eine Abweichung. |
 | Betriebssystem und seine Version | GLPI | GLPI |
 | Software | GLPI | GLPI |
 | Was eine Person eingegeben hat | Bleibt erhalten (die Aktualisierung trägt eine leere genaue Nummer ein) | Bleibt erhalten (die Aktualisierung trägt eine leere genaue Nummer ein) |

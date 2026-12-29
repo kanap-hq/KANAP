@@ -11,6 +11,7 @@ import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { AuditService, writeAuditLog, writeAuditLogs, type AuditEntry } from '../audit/audit.service';
 import { numberFromInventory, numberFromInventorySql } from '../common/link-provenance';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { LocationsService } from '../locations/locations.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { operatingSystemLabel } from '../technologies/operating-system-codes';
 import { OperatingSystemService } from '../technologies/operating-system.service';
@@ -21,11 +22,13 @@ import { applicationsBearing, applicationsNamed, type ApplicationRights } from '
 import { followingNothing, forgetLinks, lockInventory } from './inventory-memory';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
 import { appliedTo, connectionsFirst, filledNumber, filledNumbers, FOLLOWED, FOLLOWS_NOTHING, LEFT_UTILITY, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, TRACKED, VERSION_WRITTEN, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
+import { onSite } from './new-server';
 import { auditedServer, auditedSoftware, decidedProducts, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type ApplicationTarget, type InventoryOpts, type InventorySource, type SoftwareProduct, type SoftwareTarget } from './inventory.types';
 import { withoutNestedLoops } from './inventory-statement';
 import { mapPrimaryIp, replacePrimaryIpAddress } from '../netbox/netbox-mapper';
 import { glpiReadSql, netboxReadSql, personAppliedGlpi, seenByGlpiSql, systemsHeldByGlpi } from './glpi/glpi-hold';
+import { placesCreated, sitesOf, type NewSite, type SiteAnswer } from './server-places';
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField, type ServerRecord } from './server-fields';
 import { besideRecord, readSystem, sameSystem, type SystemRead } from './operating-system-reading';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
@@ -164,6 +167,7 @@ export class InventoryApplyService {
     private readonly cpeEvents: TechnologyCpeEvents,
     private readonly applications: ApplicationsService,
     private readonly deployments: AppInstancesService,
+    private readonly locations: LocationsService,
   ) {}
 
   async preview(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights) {
@@ -219,6 +223,8 @@ export class InventoryApplyService {
   private async write(planned: State, scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, but: { unmarked: ReadonlySet<string>; taken: Taken }): Promise<Refusal[]> {
     const { manager: mg, tenantId } = opts;
     const refused: Refusal[] = [];
+    await this.createSites(planned, opts, refused);
+    if (refused.length > 0) return refused;
     await this.materialize(planned, opts, refused);
     await this.linkServers(planned, opts, refused);
     if (refused.length > 0) return refused;
@@ -328,6 +334,12 @@ export class InventoryApplyService {
   private async state(scope: ApplyScope, opts: InventoryOpts, rights: ApplicationRights, { unmarked = new Set(), taken, complete = false }: { unmarked?: ReadonlySet<string>; taken?: Taken; complete?: boolean } = {}): Promise<State> {
     const { manager: mg, tenantId } = opts;
     const hosts = await this.hosts(mg, tenantId, scope);
+    // A site to create that somebody has created since is that one.
+    const named = hosts.some(({ proposal }) => proposal.asset?.new_location) ? (await sitesOf(mg, tenantId, 'file')).named : null;
+    for (const { proposal } of hosts) {
+      const site = proposal.asset?.new_location && named!(proposal.asset.new_location.name);
+      if (site) proposal.asset = onSite(proposal.asset!, { location_id: site.id });
+    }
     const byId = new Map(hosts.map((host) => [host.id, host]));
     const rows = await withoutNestedLoops<InstallationRow[]>(mg,
       `SELECT i.id, i.host_id, i.software_id, i.version, i.link_id, i.assignment_id, i.applied_version, ${leftLinkSql('i')} AS left_link, s.name AS software_name, s.package_format, s.target
@@ -616,10 +628,11 @@ export class InventoryApplyService {
   private async fields(mg: EntityManager, tenantId: string, hosts: readonly HostRow[], taken?: Taken): Promise<Fields[]> {
     const known = hosts.filter((host) => host.source === 'glpi' && host.asset_id && !host.is_cluster && !host.same_as);
     const records = await serverRecords(mg, tenantId, known.map((host) => host.asset_id!));
+    const sites = known.length > 0 ? await sitesOf(mg, tenantId, 'glpi') : null;
     return known.map((host) => {
       const record = records.get(host.asset_id!)!;
       const filled = new Set<string>(host.proposal.filled ?? []);
-      const differs = fieldDifferences(host.observed, record);
+      const differs = fieldDifferences(host.observed, record, sites!.of);
       const fills = record.in_netbox ? {} : Object.fromEntries(Object.entries(emptyFields(host.observed, record)).filter(([field]) => !filled.has(field)));
       return { host, asset_id: record.id, fills, differs, record, taken: record.in_netbox ? [] : differs.filter(({ field }) => taken?.has(fieldKey(field, host.id))) };
     });
@@ -832,12 +845,14 @@ export class InventoryApplyService {
          FROM held`,
       [tenantId, scope.source ?? null],
     );
+    const sites = Array.from(sitesToCreate(state).values(), ({ site }) => site);
     const createdOf = (rows: (typeof created)[RecordKind]) => ({ created: rows.size, items: Array.from(rows.values()).slice(0, ITEMS).map(({ target, servers }) => ({ target, servers: servers.size })) });
     const whole = !scope.software_ids && !scope.server_ids;
     const left = [...this.differencesOf(state), ...(whole ? await this.otherDifferences(mg, tenantId, rights, scope.source) : [])];
     const open = this.answered(left, await keptAnswers(mg, tenantId)).filter(({ answer }) => !answer);
     return {
       digest,
+      locations: { created: sites.length, items: sites.slice(0, ITEMS).map(({ name }) => ({ name })) },
       servers: {
         created: linked.filter((host) => host.proposal.action === 'create').length,
         linked: linked.filter((host) => host.proposal.action === 'link').length,
@@ -967,6 +982,24 @@ export class InventoryApplyService {
       [tenantId, Array.from(new Set(rows.map((row) => row.software_id)))],
     );
     return found.map(({ publisher }) => publisher);
+  }
+
+  /** Creates the sites a person gave to a place nobody had one for, before the servers that stand there. */
+  private async createSites(state: State, opts: InventoryOpts, refused: Refusal[]): Promise<void> {
+    const { manager: mg, tenantId, userId = null, audit } = opts;
+    const wanted = sitesToCreate(state);
+    if (wanted.size === 0) return;
+    const created = new Map<string, string>();
+    for (const [key, { site, about }] of wanted) {
+      const id = await this.attempt(mg, refused, about, async () => (await this.locations.create(site, tenantId, userId, { manager: mg, audit })).id);
+      if (id) created.set(key, id);
+    }
+    if (refused.length > 0) return;
+    for (const { proposal } of state.hosts) {
+      const site = proposal.asset?.new_location;
+      if (site) proposal.asset = onSite(proposal.asset!, { location_id: created.get(siteKey(site))! });
+    }
+    await placesCreated(mg, tenantId, created);
   }
 
   /** Gives each machine its record, creating those a person asked for. */
@@ -1193,9 +1226,10 @@ export class InventoryApplyService {
       if (Object.keys(hardware).length > 0) {
         await this.attempt(mg, [], [], () => this.assets.upsertHardwareInfo(asset_id, hardware, tenantId, userId, { manager: mg, tenantId, ...audit } as Parameters<AssetsService['upsertHardwareInfo']>[4]));
       }
-      for (const { field, read } of taken) {
+      for (const { field, read, site } of taken) {
         await this.attempt(mg, refused, [{ kind: 'difference', id: fieldKey(field, host.id), name: assetOf(host)?.name ?? host.name }], async () => {
           if (field === 'name') return update({ name: read })();
+          if (field === 'location') return update({ location_id: (site as { location_id: string }).location_id })();
           if (field === 'address') {
             const [mapped] = mapPrimaryIp(read, { ipAddressTypes, subnets }, []) ?? [];
             if (!mapped) throw new BadRequestException('Add a type of IP address in the settings first.');
@@ -1465,6 +1499,23 @@ function pending({ hosts, fields, doubts, groups, systems, assignments, identifi
       const held = plan.held.find((item) => item.installation_id === row.id);
       return (held || plan.removed.includes(row.id)) && !isSettled(row, held?.link_id ?? null);
     }));
+}
+
+const siteKey = ({ name }: NewSite): string => name.trim().toLowerCase();
+/** The sites an application creates, once each, with the servers and the differences that ask for them. */
+function sitesToCreate({ hosts, fields }: Pick<State, 'hosts' | 'fields'>): Map<string, { site: NewSite; about: Array<Pick<Refusal, 'kind' | 'id' | 'name'>> }> {
+  const found = new Map<string, { site: NewSite; about: Array<Pick<Refusal, 'kind' | 'id' | 'name'>> }>();
+  const ask = (answer: SiteAnswer | undefined, about: Pick<Refusal, 'kind' | 'id' | 'name'>) => {
+    if (!answer || !('new_location' in answer)) return;
+    const site = answer.new_location;
+    found.set(siteKey(site), { site: found.get(siteKey(site))?.site ?? site, about: [...(found.get(siteKey(site))?.about ?? []), about] });
+  };
+  for (const host of hosts) {
+    const site = fresh(host) && !host.asset_id && !host.same_as ? host.proposal.asset?.new_location : undefined;
+    ask(site && { new_location: site }, { kind: 'server', id: host.id, name: host.name });
+  }
+  for (const { host, taken } of fields) for (const { field, site } of taken) ask(site, { kind: 'difference', id: fieldKey(field, host.id), name: host.asset_name ?? host.name });
+  return found;
 }
 
 /** Whether a row already holds what was found for it: the link of somebody else, or none any more. */

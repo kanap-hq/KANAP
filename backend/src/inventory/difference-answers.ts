@@ -20,7 +20,7 @@ export const numbersKey = (linkId: string): string => `numbers:${linkId}`;
 export const netboxSystemKey = (assetId: string): string => `netbox_system:${assetId}`;
 
 const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
-export const DIFFERENCE_KEY = new RegExp(`^(?:software:${UUID}:${UUID}|(?:system|link|missing|numbers|netbox_system|name|serial_number|address|rack):${UUID})$`);
+export const DIFFERENCE_KEY = new RegExp(`^(?:software:${UUID}:${UUID}|(?:system|link|missing|numbers|netbox_system|name|serial_number|address|rack|location):${UUID})$`);
 /** As many as one request takes. */
 export const ANSWERS_MAX = 500;
 

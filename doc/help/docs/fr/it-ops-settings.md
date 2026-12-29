@@ -11,17 +11,18 @@ Pour la lisibilité des cartes, les **Entités** et les **Rôles de serveur** in
 - Autorisations :
   - Vous avez besoin au minimum de `settings:reader` pour consulter les onglets **Listes** et **Vulnérabilités**.
   - Vous avez besoin de `settings:admin` pour modifier les valeurs.
-  - Vous avez besoin de `infrastructure:admin` pour voir l'onglet **Netbox**.
+  - Vous avez besoin de `infrastructure:admin` pour voir les onglets **Netbox** et **GLPI**.
 
 Vous ne voyez que les onglets que vos autorisations permettent. Si vous ne voyez pas l'entrée **Paramètres** dans le tiroir de la Cartographie, demandez à votre administrateur de vous accorder les autorisations appropriées. D'autres écrans appellent cette page les paramètres de l'IT.
 
 ## Organisation de la page
 
-La page compte trois onglets. Chacun a sa propre adresse : un lien ou un favori ouvre le bon onglet.
+La page compte quatre onglets. Chacun a sa propre adresse : un lien ou un favori ouvre le bon onglet.
 
 - **Listes** (`/it/settings/lists`) contient les valeurs des listes déroulantes décrites sur cette page.
 - **Vulnérabilités** (`/it/settings/vulnerabilities`) dit quels systèmes d'exploitation comptent et quels e-mails partent. Il s'affiche quand les vulnérabilités sont suivies. Voir [Vulnérabilités](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) montre la dernière synchronisation et dit quels rôles, sites, systèmes d'exploitation et clusters Netbox correspondent aux vôtres. Vous vérifiez les objets et mettez à jour Kadratis dans [Import de l'inventaire](inventory-import.md#netbox). Voir [Synchronisation Netbox](netbox.md).
+- **GLPI** (`/it/settings/glpi`) montre la dernière lecture de GLPI et dit quel site correspond à chaque lieu de GLPI. Voir [Sites](inventory-import.md#sites).
 
 `/it/settings` ouvre le premier onglet que vous pouvez voir. L'ancienne adresse `/it/settings?tab=netbox` ouvre l'onglet **Netbox**. `/it/netbox` ouvre la vérification, dans **Import de l'inventaire**.
 

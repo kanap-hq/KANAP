@@ -1365,7 +1365,8 @@
       "source_addresses": "Quelladressen",
       "target_addresses": "Zieladressen",
       "jobs": "Jobs",
-      "message_name": "Nachricht"
+      "message_name": "Nachricht",
+      "glpi_site_map": "Orte in GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, durch einen Import ausgefüllt ({{source}})",
@@ -2361,7 +2362,8 @@
         "name_differs": "Anderer Name",
         "serial_number_differs": "Andere Seriennummer",
         "address_differs": "Andere IP-Adresse",
-        "rack_differs": "Anderes Rack"
+        "rack_differs": "Anderes Rack",
+        "location_differs": "Anderer Standort"
       },
       "inventoryAnswer": {
         "take": "Inventar übernehmen",

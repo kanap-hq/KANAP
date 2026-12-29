@@ -140,7 +140,19 @@ export class InventoryController {
 
   @Post('servers/decide')
   decideServers(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
-    return this.lists.decideServers(body, optsOf(ctx));
+    return this.lists.decideServers(body, optsOf(ctx), hasLevel(ctx, 'locations', 'member'));
+  }
+
+  /** Where a source says its servers are, and the site each place is. */
+  @Get('places')
+  places(@Query('source') source: string | undefined, @Tenant() ctx: TenantRequest) {
+    return this.lists.places(source, optsOf(ctx));
+  }
+
+  /** The site a place of GLPI is: `{ location_id }`, `{ new_location: { name, hosting_type } }`, created by the next Apply, or null. */
+  @Put('glpi/places')
+  answerPlace(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    return this.lists.answerPlace(body ?? {}, optsOf(ctx), hasLevel(ctx, 'locations', 'member'));
   }
 
   @Post('servers/undo')

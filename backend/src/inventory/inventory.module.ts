@@ -6,6 +6,7 @@ import { AppAssetAssignmentsModule } from '../app-asset-assignments/app-asset-as
 import { AssetsModule } from '../assets/assets.module';
 import { AuditModule } from '../audit/audit.module';
 import { ItOpsSettingsModule } from '../it-ops-settings/it-ops-settings.module';
+import { LocationsModule } from '../locations/locations.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
 import { UsersModule } from '../users/users.module';
@@ -27,7 +28,7 @@ import { SoftwareRecords } from './software-records';
  * a source calls (a file, or GLPI in `glpi/`); the lists and the application serve every source.
  */
 @Module({
-  imports: [AppAssetAssignmentsModule, AppInstancesModule, ApplicationsModule, AssetsModule, AuditModule, ItOpsSettingsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
+  imports: [AppAssetAssignmentsModule, AppInstancesModule, ApplicationsModule, AssetsModule, AuditModule, ItOpsSettingsModule, LocationsModule, PermissionsModule, ScheduledTasksModule, TechnologiesModule, forwardRef(() => UsersModule)],
   controllers: [InventoryController],
   providers: [InventoryKadService, InventoryNamesService, InventoryReadingService, InventoryListsService, InventoryApplyService, InventoryFileService, SoftwareRecords, GlpiInventoryConfigService, GlpiInventoryService, GlpiScheduledReadService],
   exports: [InventoryKadService, InventoryReadingService, InventoryListsService, InventoryApplyService],

@@ -6,6 +6,7 @@ import { writeAuditLog } from '../../audit/audit.service';
 import { INVENTORY_RUN, isTenantRunning } from '../../common/tenant-run-lock';
 import { sameSecretDestination } from '../../common/secret-destination';
 import type { ReadingCounts } from '../inventory-reading.service';
+import { placeKey, type SiteAnswer, type SiteMap } from '../server-places';
 
 /** What a reading says besides its counts. `partial_account`: nothing is taken for gone. `apply_first`: GLPI is at a new address, and a person applies before the scheduled run does. */
 export type GlpiReadingNotice = { code: 'partial_account' | 'hidden_software' | 'no_software' | 'no_computer' | 'apply_first'; count?: number };
@@ -41,6 +42,8 @@ type Metadata = {
   read_from?: string;
   /** That address is new, and nobody has applied what it says. */
   apply_first?: boolean;
+  /** The site of each place, as a person said it (`server-places.ts`). */
+  site_map?: SiteMap;
 };
 
 /**
@@ -90,6 +93,20 @@ export class GlpiInventoryConfigService {
       await writeAuditLog(mg, { table: 'ai_adapter_configs', recordId: saved.id, action: existing ? 'update' : 'create', before: existing ? said(existing.enabled, metadata.auto_sync === true) : null, after: said(enabled, autoSync), userId });
     }
     return this.view(mg, tenantId);
+  }
+
+  /** Keeps the site of a place, or forgets it. By its name: a place answers the same at another address. */
+  async savePlace(mg: EntityManager, tenantId: string, place: string, answer: SiteAnswer | null, userId: string | null): Promise<void> {
+    const row = await this.row(mg, tenantId, true);
+    if (!row) throw glpiBadRequest('glpi_inventory_off', 'The inventory of GLPI is not read. Turn it on in the integration settings.');
+    const before = metadataOf(row).site_map ?? {};
+    const others = Object.entries(before).filter(([known]) => placeKey(known) !== placeKey(place));
+    const after: SiteMap = Object.fromEntries([...others, ...(answer ? [[place, 'location_id' in answer ? answer.location_id : answer.new_location] as const] : [])]);
+    // A site to create has no record to name yet: its name says it.
+    const said = (map: SiteMap) => ({ ...KEYS, glpi_site_map: Object.fromEntries(Object.entries(map).map(([key, site]) => [key, typeof site === 'string' ? site : site.name])) });
+    if (JSON.stringify(said(before)) === JSON.stringify(said(after)) && JSON.stringify(before) === JSON.stringify(after)) return;
+    await this.keep(mg, tenantId, () => ({ site_map: after }));
+    await writeAuditLog(mg, { table: 'ai_adapter_configs', recordId: row.id, action: 'update', before: said(before), after: said(after), userId });
   }
 
   /** Keeps the state of a reading. */

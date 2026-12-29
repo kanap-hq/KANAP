@@ -1,7 +1,7 @@
 import React from 'react';
 import { MenuItem, Select } from '@mui/material';
 import { useTranslation } from 'react-i18next';
-import type { InventoryNewAsset } from '../../../api/endpoints/inventory';
+import type { InventoryNewAsset, InventorySiteAnswer } from '../../../api/endpoints/inventory';
 import { KanapDialog, PropertyRow } from '../../../components/design';
 import LocationSelect from '../../../components/fields/LocationSelect';
 import { drawerMenuItemSx } from '../../../theme/formSx';
@@ -19,14 +19,14 @@ export default function NewServersDialog({ name, onSave, onClose }: {
   const kinds = useServerKinds();
   const [kind, setKind] = React.useState('');
   const [environment, setEnvironment] = React.useState('prod');
-  const [location, setLocation] = React.useState<string | null>(null);
+  const [location, setLocation] = React.useState<InventorySiteAnswer | null>(null);
   const label = (key: string) => ({ 'aria-label': t(`${K}create.${key}`) }) as React.HTMLAttributes<HTMLDivElement>;
   return (
     <KanapDialog
       open
       title={t(`${K}create.title`, { name })}
       onClose={onClose}
-      onSave={() => { if (kind && location) onSave({ kind, environment, location_id: location }); }}
+      onSave={() => { if (kind && location) onSave({ kind, environment, location_id: null, ...location }); }}
       saveLabel={t(`${K}create.save`)}
       saveDisabled={!kind || !location}
     >
@@ -41,7 +41,7 @@ export default function NewServersDialog({ name, onSave, onClose }: {
         </Select>
       </PropertyRow>
       <PropertyRow label={t(`${K}create.location`)} required>
-        <LocationSelect hideLabel required label={t(`${K}create.location`)} value={location} onChange={setLocation} />
+        <LocationSelect hideLabel required label={t(`${K}create.location`)} value={location && 'location_id' in location ? location.location_id : null} pending={location && 'new_location' in location ? location.new_location : undefined} onChange={(id) => setLocation(id ? { location_id: id } : null)} onNew={(site) => setLocation({ new_location: site })} />
       </PropertyRow>
     </KanapDialog>
   );

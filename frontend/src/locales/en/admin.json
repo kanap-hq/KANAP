@@ -1365,7 +1365,8 @@
       "source_addresses": "Source addresses",
       "target_addresses": "Target addresses",
       "jobs": "Jobs",
-      "message_name": "Message"
+      "message_name": "Message",
+      "glpi_site_map": "Locations in GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, filled by an import ({{source}})",
@@ -2361,7 +2362,8 @@
         "name_differs": "Another name",
         "serial_number_differs": "Another serial number",
         "address_differs": "Another IP address",
-        "rack_differs": "Another rack"
+        "rack_differs": "Another rack",
+        "location_differs": "Another location"
       },
       "inventoryAnswer": {
         "take": "Take the inventory",

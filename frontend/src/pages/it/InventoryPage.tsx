@@ -1,10 +1,12 @@
 import { Button, Tab as MuiTab, Tabs } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { inventoryApi } from '../../api/endpoints/inventory';
 import { useAuth } from '../../auth/AuthContext';
 import PageHeader from '../../components/PageHeader';
+import { useRecordTabMemory } from '../../hooks/useRecordTab';
 import { viewTabsSx } from '../../theme/formSx';
 import ForbiddenPage from '../ForbiddenPage';
 import { useGlpiInventory } from './inventory/GlpiSource';
@@ -29,19 +31,28 @@ export default function InventoryPage() {
 function Sources() {
   const { t } = useTranslation('it');
   const [searchParams, setSearchParams] = useSearchParams();
-  const asked = searchParams.get('source');
+  const { recall, remember } = useRecordTabMemory('inventory-import');
+  const named = searchParams.get('source');
+  const last = named ? null : recall();
   const netbox = useNetboxStatus();
   const glpi = useGlpiInventory();
-  const summaryQuery = useQuery({ queryKey: [...INVENTORY_KEY, 'summary'], queryFn: () => inventoryApi.summary(), enabled: asked !== 'netbox' });
+  const summaryQuery = useQuery({ queryKey: [...INVENTORY_KEY, 'summary'], queryFn: () => inventoryApi.summary(), enabled: named !== 'netbox' });
   const summary = summaryQuery.data;
   const status = netbox.data;
   const holds = (source: string) => !!summary?.sources.some((read) => read.source === source);
   const hasGlpi = !!glpi.data && (glpi.data.connected || holds('glpi'));
+  // The last source chosen here, as long as it is still offered.
+  const kept = last === 'files' || (last === 'glpi' && hasGlpi) || (last === 'netbox' && !!status?.configured) ? last : null;
+  const asked = named ?? kept;
   // A workspace that only has GLPI, or only has Netbox, opens on it.
   const onGlpi = hasGlpi && (asked === 'glpi' || (!asked && !holds('file') && (glpi.data!.enabled || holds('glpi'))));
   const onNetbox = !onGlpi && (asked === 'netbox' || (!asked && !!status?.configured && summary?.sources.length === 0));
   // Once: a later reading of a failed summary keeps the review in place.
-  const awaited = [glpi, summaryQuery].some((query) => !query.isFetched && query.failureCount === 0);
+  const awaited = (last === 'netbox' ? [glpi, summaryQuery, netbox] : [glpi, summaryQuery]).some((query) => !query.isFetched && query.failureCount === 0);
+  // The address then names it: reload, Back and the help find the same source.
+  useEffect(() => {
+    if (kept) setSearchParams((params) => { const next = new URLSearchParams(params); next.set('source', kept); return next; }, { replace: true });
+  }, [kept, setSearchParams]);
   if (awaited && asked !== 'netbox') return null;
 
   if (onNetbox && !status?.configured) {
@@ -63,7 +74,7 @@ function Sources() {
   const choice = views.length > 1 ? (
     <Tabs
       value={onNetbox ? 'netbox' : onGlpi ? 'glpi' : 'files'}
-      onChange={(_event, next: string) => setSearchParams({ source: next }, { replace: true })}
+      onChange={(_event, next: string) => { remember(next); setSearchParams({ source: next }, { replace: true }); }}
       aria-label={t('pages.netbox.review.sources')}
       sx={{ ...viewTabsSx, width: 'fit-content', mt: -1, mb: 2.5 }}
     >

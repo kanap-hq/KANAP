@@ -3,94 +3,30 @@ import { Alert, Box, Button, Link, MenuItem, Stack, TextField, Typography } from
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, Navigate, useSearchParams } from 'react-router-dom';
-import { useTheme, type Theme } from '@mui/material/styles';
 import ForbiddenPage from '../ForbiddenPage';
 import { useAuth } from '../../auth/AuthContext';
-import { StatusDot } from '../../components/design';
 import { drawerMenuItemSx, pageSelectSx } from '../../theme/formSx';
-import { metricStripSx } from '../../theme/stripSx';
-import { formatShortDateTime } from '../../lib/dateFormat';
-import { useLocale } from '../../i18n/useLocale';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import InfoHint from '../../components/workspace/InfoHint';
 import { netboxReviewPath } from './netbox/netboxReviewPath';
-import { netboxErrorText, syncFailureText, syncResultColor, useNoticeText, useRelativeLabel } from './netbox/netboxText';
+import { netboxErrorText, syncFailureText, useNoticeText } from './netbox/netboxText';
 import { useNetboxStatus } from './netbox/useNetboxStatus';
+import { LastRunStrip, sourceSettingsSx } from './settings/sourceSettings';
 import type { SettingsAutosave } from '../../components/settings';
 import { autosaveErrorMessage, isTransientSaveFailure } from '../../hooks/useAutosave';
 import { netboxApi, type NetboxMappingEntry, type NetboxStatus } from '../../api/endpoints/netbox';
 
-const pageSx = (theme: Theme) => ({
-  ...metricStripSx(theme),
-  '& .kanap-table': { width: '100%', borderCollapse: 'collapse' },
-  '& .kanap-table th': {
-    fontSize: 12, fontWeight: 500, color: theme.palette.kanap.text.tertiary,
-    textAlign: 'left', p: '6px 8px',
-    borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
-  },
-  '& .kanap-table td': {
-    fontSize: 13, fontWeight: 400, color: theme.palette.kanap.text.primary,
-    p: '8px 8px', borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
-    verticalAlign: 'middle',
-  },
-  '& .kanap-table tr:hover td': { bgcolor: theme.palette.action.hover },
-  // Charter: no teal on table cell text. Links stay neutral at rest, underline on hover.
-  '& .kanap-table td a': { color: 'inherit', textDecoration: 'none' },
-  '& .kanap-table td a:hover': { textDecoration: 'underline' },
-  '& .kanap-muted': { color: theme.palette.kanap.text.tertiary },
-  '& .kanap-subhead': { fontSize: 12, fontWeight: 500, color: theme.palette.kanap.text.tertiary, mb: 0.5 },
-  // Both mapping tables get the same column geometry so roles and sites line up.
-  '& .kanap-map-table': { maxWidth: 860 },
-  '& .kanap-map-table col.name': { width: '42%' },
-  '& .kanap-map-table col.count': { width: '22%' },
-  '& .kanap-map-table col.target': { width: '36%' },
-});
-
-/** Single full-width strip: when the last run happened, how it was started, how long it took, its result, and the record counts. */
+/** What the last synchronisation did, and the counts of the records. */
 function SyncStrip({ status }: { status: NetboxStatus }) {
   const { t } = useTranslation(['it', 'errors']);
   const noticeText = useNoticeText();
-  const theme = useTheme();
-  const locale = useLocale();
-  const relative = useRelativeLabel();
-  const lastAt = status.sync.finished_at || status.sync.started_at;
   const counts = status.sync.counts;
-  const failureText = syncFailureText(status.sync, t);
-
   return (
-    <Box className="kanap-strip">
-      <Box className="kanap-strip-group">
-        <Box component="span" className="kanap-strip-label">{t('pages.netbox.strip.lastSync')}</Box>
-        <Box component="span" className="kanap-strip-val">
-          {lastAt ? (relative(lastAt) || formatShortDateTime(lastAt, locale)) : t('pages.netbox.strip.never')}
-        </Box>
-        {lastAt ? <Box component="span" className="kanap-strip-sub">{formatShortDateTime(lastAt, locale)}</Box> : null}
-      </Box>
-      <Box className="kanap-strip-group">
-        <Box component="span" className="kanap-strip-label">{t('pages.netbox.strip.trigger')}</Box>
-        <Box component="span" className="kanap-strip-val">
-          {status.sync.trigger ? t(`pages.netbox.trigger.${status.sync.trigger}`) : '—'}
-        </Box>
-      </Box>
-      <Box className="kanap-strip-group">
-        <Box component="span" className="kanap-strip-label">{t('pages.netbox.strip.duration')}</Box>
-        <Box component="span" className="kanap-strip-val">
-          {status.sync.duration_ms != null
-            ? t('pages.netbox.strip.seconds', { count: Math.max(1, Math.round(status.sync.duration_ms / 1000)) })
-            : '—'}
-        </Box>
-      </Box>
-      <Box className="kanap-strip-group">
-        <Box component="span" className="kanap-strip-label">{t('pages.netbox.strip.result')}</Box>
-        <Box component="span" className="kanap-strip-val">
-          <StatusDot color={syncResultColor(status.sync.status, theme.palette.mode)} />
-          {t(`pages.netbox.syncStatus.${status.sync.status}`)}
-        </Box>
-        {failureText ? <Box component="span" className="kanap-strip-sub">{failureText}</Box> : null}
-        {(status.sync.warnings ?? []).map((warning) => (
-          <Box key={warning.code} component="span" className="kanap-strip-sub">{noticeText(warning)}</Box>
-        ))}
-      </Box>
+    <LastRunStrip
+      label={t('pages.netbox.strip.lastSync')}
+      run={status.sync}
+      notes={[syncFailureText(status.sync, t), ...(status.sync.warnings ?? []).map((warning) => noticeText(warning))]}
+    >
       <Box className="kanap-strip-group">
         <Box component="span" className="kanap-strip-label">{t('pages.netbox.strip.records')}</Box>
         <Box component="span" className="kanap-strip-val">
@@ -110,10 +46,9 @@ function SyncStrip({ status }: { status: NetboxStatus }) {
           </Box>
         ) : null}
       </Box>
-    </Box>
+    </LastRunStrip>
   );
 }
-
 
 /** Reserved mapping rows the backend synthesises; their label is ours to translate. */
 const RESERVED_ROLE_LABEL_KEYS: Record<string, string> = {
@@ -590,7 +525,7 @@ export function NetboxSyncPanel({ autosave }: { autosave: SettingsAutosave }) {
   }
   const running = status.sync.status === 'running';
   return (
-    <Box sx={pageSx}>
+    <Box sx={sourceSettingsSx}>
       <Stack spacing={2.5}>
         <SyncStrip status={status} />
         {(status.review_pending ?? 0) > 0 && !running ? (

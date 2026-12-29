@@ -69,6 +69,7 @@ export default function DetailDialog({ of, onClose }: { of: DetailOf; onClose: (
           {fact('fqdn', server.data.fqdn)}
           {fact('serial', server.data.serial)}
           {fact('kind', server.data.kind)}
+          {fact('place', server.data.place)}
         </Box>
       )}
       {server.data && server.data.installed.total > 0 && (

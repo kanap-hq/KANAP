@@ -123,16 +123,19 @@ export class GlpiInventoryService {
     const counts = noReading();
     // An answer without a computer says nothing of the ones that were read, at this address or another.
     if (found.read.length > 0) counts.servers_missing = await inTenant(async (opts) => {
+      const missing = await this.reading.follow('glpi', found.hosts, opts, { complete, read: found.read, moved });
+      // After the lock of the inventory, here and below, as an application takes them.
       if (moved) await this.config.leaveAddress(opts.manager, tenantId);
-      return this.reading.follow('glpi', found.hosts, opts, { complete, read: found.read, moved });
+      return missing;
     });
     for (let start = 0; start < found.hosts.length; start += HOSTS_PER_BATCH) {
       const batch = await inTenant((opts) => this.reading.readHosts('glpi', found.hosts.slice(start, start + HOSTS_PER_BATCH), opts));
       for (const key of Object.keys(counts) as Array<keyof ReadingCounts>) counts[key] += batch[key];
     }
     const total = await inTenant(async (opts) => {
+      const ended = await this.reading.finish('glpi', opts, { complete, read: found.read, counts });
       await this.config.readToItsEnd(opts.manager, tenantId, trigger === 'manual' && found.read.length > 0 ? connection.baseUrl : null);
-      return this.reading.finish('glpi', opts, { complete, read: found.read, counts });
+      return ended;
     });
     if (total.added + total.updated + total.missing >= ANALYZE_AFTER_IMPORT_ROWS) await analyzeTables(this.dataSource, INVENTORY_TABLES);
     return { counts: total, notices };

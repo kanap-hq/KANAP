@@ -1250,7 +1250,8 @@
         "workstation": "Un poste de travail.",
         "same_name": "Deux machines de l’inventaire portent ce nom.",
         "application_name": "Même nom que votre application.",
-        "utility": "Un utilitaire, et vous ne les recensez pas."
+        "utility": "Un utilitaire, et vous ne les recensez pas.",
+        "site_unknown": "Son lieu n'est pas un site connu."
       },
       "groups": {
         "person": "Ignorés par une personne",
@@ -1292,7 +1293,13 @@
         "utilitiesLeft": "Les utilitaires ne seront plus recensés. Le choix se retrouve dans les paramètres.",
         "utilitiesListed": "Les utilitaires sont de nouveau recensés.",
         "workstations_one": "{{count, count}} poste repris",
-        "workstations_other": "{{count, count}} postes repris"
+        "workstations_other": "{{count, count}} postes repris",
+        "placed": "{{name}} : site choisi",
+        "takenAll_one": "{{count, count}} fiche suivra l’inventaire",
+        "takenAll_other": "{{count, count}} fiches suivront l’inventaire",
+        "keptAll_one": "{{count, count}} fiche reste telle quelle",
+        "keptAll_other": "{{count, count}} fiches restent telles quelles",
+        "placeIgnored": "{{name}} : ses serveurs sont ignorés"
       },
       "refusal": {
         "title_one": "{{count, count}} laissé tel quel : {{reasons}}.",
@@ -1350,7 +1357,8 @@
         "environment": "Environnement",
         "location": "Site",
         "save": "Confirmer",
-        "title": "Nouveau serveur : {{name}}"
+        "title": "Nouveau serveur : {{name}}",
+        "noPlace": "Lieu absent de GLPI"
       },
       "apply": {
         "reportTitle": "Bilan de l’import",
@@ -1402,7 +1410,9 @@
         "utilities_one": "utilitaire créé",
         "utilities_other": "utilitaires créés",
         "identified_one": "technologie ou utilitaire complété",
-        "identified_other": "technologies ou utilitaires complétés"
+        "identified_other": "technologies ou utilitaires complétés",
+        "locations_one": "site créé",
+        "locations_other": "sites créés"
       },
       "reports": {
         "read": "Lecture de {{source}}",
@@ -1481,7 +1491,8 @@
           "operating_system_netbox": "Netbox donne un autre système d’exploitation : corrigez-le sur la fiche ou dans Netbox.",
           "numbers_differ": "L’inventaire lit plusieurs numéros exacts : choisissez le bon sur la fiche.",
           "other": "La fiche et l’inventaire diffèrent.",
-          "deployment": "Dans quel déploiement se trouve ce serveur ?"
+          "deployment": "Dans quel déploiement se trouve ce serveur ?",
+          "location_differs": "Quel site est le bon ?"
         },
         "deployment": "Déploiement",
         "chooseDeployment": "Choisir un déploiement",
@@ -1516,7 +1527,8 @@
           "set_aside": "Laissé de côté",
           "missing": "Absent"
         },
-        "server": "Serveur"
+        "server": "Serveur",
+        "place": "Lieu dans la source"
       },
       "glpi": {
         "read": "Lire maintenant",
@@ -1549,7 +1561,8 @@
         "rack": "baie",
         "rack_location": "baie",
         "rack_unit": "unité de baie",
-        "operating_system": "système d’exploitation"
+        "operating_system": "système d’exploitation",
+        "location": "site"
       },
       "asset": {
         "label": "Ce que les inventaires disent d’autre",
@@ -1627,7 +1640,20 @@
         "technologies_other": "{{count, count}} nouvelles technologies",
         "utilities_one": "{{count, count}} nouvel utilitaire",
         "utilities_other": "{{count, count}} nouveaux utilitaires",
-        "seeUtilities": "Voir les utilitaires"
+        "seeUtilities": "Voir les utilitaires",
+        "locations_one": "{{count, count}} site créé",
+        "locations_other": "{{count, count}} sites créés"
+      },
+      "places": {
+        "ask": "Quel est ce site ?",
+        "choose": "Choisir un site",
+        "more_one": "{{count, count}} autre",
+        "more_other": "{{count, count}} autres",
+        "alsoServers": "Aussi pour les autres serveurs dans ce cas",
+        "also_one": "Aussi pour l'autre lieu de {{place}}",
+        "also_other": "Aussi pour les {{count, count}} autres lieux de {{place}}",
+        "servers_one": "{{count, count}} serveur",
+        "servers_other": "{{count, count}} serveurs"
       }
     },
     "interfaces": {
@@ -1962,7 +1988,8 @@
       "title": "Paramètres de la cartographie",
       "tabs": {
         "lists": "Listes",
-        "netbox": "Netbox"
+        "netbox": "Netbox",
+        "glpi": "GLPI"
       },
       "vulnerabilities": {
         "loadFailed": "Les paramètres des vulnérabilités n'ont pas pu être chargés.",
@@ -2219,6 +2246,18 @@
         "zoneRequired": "Choisissez une zone réseau",
         "durationInvalid": "Un nombre entier de minutes, 1 ou plus",
         "tooManyLevels": "{{max}} niveaux au plus"
+      },
+      "glpi": {
+        "lastReading": "Dernière lecture",
+        "places": "Lieux de GLPI",
+        "placesHint": "Un lieu de GLPI qui porte le nom d'un site est associé tout seul. Pour un lieu sans correspondance, l'import de l'inventaire vous pose la question, et votre réponse est gardée ici. Un choix fait ici vaut pour les prochains serveurs. Pour une fiche déjà créée, l'import vous pose la question.",
+        "notRead": "Les correspondances s'affichent ici après la première lecture de GLPI.",
+        "noPlace": "GLPI ne donne aucun lieu pour vos serveurs. Renseignez le lieu des ordinateurs dans GLPI, puis relancez la lecture.",
+        "place": "Lieu dans GLPI",
+        "servers": "Serveurs",
+        "sameName": "Même nom",
+        "nameOf": "D'après {{place}}",
+        "above": "Comme {{place}}"
       }
     },
     "netbox": {
@@ -4436,7 +4475,8 @@
       },
       "createOption": "+ Créer le site « {{name}} »",
       "createNew": "+ Nouveau site",
-      "creationRecord": "Le site"
+      "creationRecord": "Le site",
+      "toCreate": "{{name}} (nouveau)"
     }
   },
   "components": {

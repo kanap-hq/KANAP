@@ -19,6 +19,8 @@ export type InventoryHost = {
     address?: string | null;
     rack?: string | null;
     rack_unit?: string | null;
+    /** Where it is, with the places that one stands in (`France > Lyon > Room 2`): its site is read from it (`server-places.ts`). */
+    place?: string | null;
   };
   /** Some of its software could not be read: what it does not list is not gone. */
   partial?: boolean;
@@ -88,6 +90,8 @@ export const SOFTWARE_REASONS = [
 export type SoftwareReason = (typeof SOFTWARE_REASONS)[number];
 
 export const SERVER_REASONS = [
+  /** A new server, whose place is no site anybody named yet. */
+  'site_unknown',
   'unknown_server', 'same_name', 'short_name', 'several_candidates', 'record_taken', 'record_differs', 'record_retired', 'asset_deleted', 'refused',
   'serial', 'fqdn', 'name', 'kad', 'person', 'workstation',
 ] as const;
@@ -101,7 +105,7 @@ export type InventoryDecider = (typeof INVENTORY_DECIDERS)[number];
 export type InventoryOpts = { manager: EntityManager; tenantId: string; userId?: string | null; audit?: AuditSourceOptions };
 
 /** `version`: under the 100 characters of a link, with room for the format of a package (`packageVersion`). */
-export const INVENTORY_LIMITS = { publisher: 200, name: 300, version: 90, host: 255, kind: 100, externalId: 200, note: 500 } as const;
+export const INVENTORY_LIMITS = { publisher: 200, name: 300, version: 90, host: 255, kind: 100, externalId: 200, note: 500, place: 500 } as const;
 
 /** A text from outside: control characters out, spaces folded, bounded; null when nothing is left. */
 export function boundedText(value: unknown, max: number): string | null {

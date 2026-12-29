@@ -9,6 +9,7 @@ import {
   type InventoryDifferenceAnswer,
   type InventoryServer,
   type InventoryServerDecision,
+  type InventorySiteAnswer,
   type InventorySkipped,
   type InventorySoftware,
   type InventorySoftwareDecision,
@@ -26,10 +27,16 @@ const DECIDE_MAX = 500;
 export type SoftwareStep = { kind: 'software'; rows: InventorySoftware[]; decision: InventorySoftwareDecision | 'undo'; note?: string };
 export type ServerStep = { kind: 'servers'; rows: InventoryServer[]; decision: InventoryServerDecision | 'undo'; note?: string };
 export type DifferenceStep = { kind: 'differences'; rows: InventoryDifference[]; decision: InventoryDifferenceAnswer | null };
-export type DecisionStep = SoftwareStep | ServerStep | DifferenceStep;
+/** The site of a place. `answered`: where the answer is kept, the place itself or the one it stands in. `servers`: those of a file, which keeps no place. */
+export type PlaceRow = { place: string; answered: string; servers?: string[] };
+export type PlaceStep = { kind: 'places'; rows: PlaceRow[]; decision: InventorySiteAnswer | null };
+export type DecisionStep = SoftwareStep | ServerStep | DifferenceStep | PlaceStep;
 
 export const rowKeyOf = (kind: DecisionStep['kind'], id: string) => `${kind}:${id}`;
-const idsOf = (step: DecisionStep): string[] => (step.kind === 'differences' ? Array.from(new Set(step.rows.map(({ key }) => key))) : step.rows.map(({ id }) => id));
+const idsOf = (step: DecisionStep): string[] => {
+  if (step.kind === 'differences') return Array.from(new Set(step.rows.map(({ key }) => key)));
+  return step.kind === 'places' ? step.rows.map(({ place }) => place) : step.rows.map(({ id }) => id);
+};
 
 type Done = { steps: DecisionStep[]; /** Takes its notice away. */ dismiss?: () => void };
 
@@ -40,7 +47,21 @@ function acceptedOf(step: SoftwareStep | ServerStep, ids: string[]): InventoryCh
   return Object.fromEntries(rows.flatMap((row) => { const choice = proposedChoice(row); return choice && ids.includes(row.id) ? [[row.id, choice]] : []; }));
 }
 
+/** Kept with the place for GLPI, on each server for a file. */
+async function sendPlaces({ rows, decision }: PlaceStep, places: string[]): Promise<{ skipped: InventorySkipped[] }> {
+  const skipped: InventorySkipped[] = [];
+  for (const { answered, servers } of rows.filter(({ place }) => places.includes(place))) {
+    if (!servers) await inventoryApi.answerPlace(answered, decision);
+    for (let from = 0; from < (servers?.length ?? 0); from += DECIDE_MAX) {
+      const ids = servers!.slice(from, from + DECIDE_MAX);
+      skipped.push(...(await (decision ? inventoryApi.decideServers(ids, { action: 'create', site: decision }) : inventoryApi.undoServers(ids))).skipped);
+    }
+  }
+  return { skipped };
+}
+
 function send(step: DecisionStep, ids: string[]): Promise<Pick<InventoryDecisionAnswer<unknown>, 'skipped' | 'left_links'>> {
+  if (step.kind === 'places') return sendPlaces(step, ids);
   if (step.kind === 'differences') {
     const rows = step.rows.filter(({ key }) => ids.includes(key));
     const chosen = step.decision === 'take' ? rows.flatMap(({ key, deployments }) => (deployments?.chosen ? [[key, deployments.chosen] as const] : [])) : [];
@@ -72,6 +93,8 @@ export function grouped<R, D>(rows: readonly R[], of: (row: R) => { decision: D;
 export function stepsBack(before: readonly DecisionStep[]): DecisionStep[] {
   return before.flatMap((step): DecisionStep[] => {
     if (step.kind === 'differences') return grouped(step.rows, (row) => ({ decision: row.answer })).map((group) => ({ kind: 'differences', ...group }));
+    // It had no answer: that is why it was asked.
+    if (step.kind === 'places') return [{ ...step, decision: null }];
     if (step.kind === 'software') {
       return grouped<InventorySoftware, SoftwareStep['decision']>(step.rows, (row) => {
         const note = row.decision_note ?? undefined;
@@ -133,6 +156,7 @@ export function useInventoryDecisions() {
           changed += written.size;
           // Only the rows of this call that changed.
           if (step.kind === 'differences') done.push({ ...step, rows: step.rows.filter(({ key }) => written.has(key)) });
+          else if (step.kind === 'places') done.push({ ...step, rows: step.rows.filter(({ place }) => written.has(place)) });
           else if (step.kind === 'software') done.push({ ...step, rows: step.rows.filter(({ id }) => written.has(id)) });
           else done.push({ ...step, rows: step.rows.filter(({ id }) => written.has(id)) });
         }

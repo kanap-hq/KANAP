@@ -1138,9 +1138,10 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'installation_entra_settings.client_id': { key: 'admin:auth.application.clientId', fallback: 'Application (client) ID' },
   'installation_entra_settings.authority': { key: 'admin:auth.application.authority', fallback: 'Authority' },
   'installation_entra_settings.redirect_uri': { key: 'admin:auth.application.redirectUri', fallback: 'Redirect URI' },
-  // The Netbox matches, named as the Netbox page names its sections.
+  // The Netbox matches, named as the Netbox page names its sections, and the places of GLPI as its card does.
   'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
   'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },
+  'ai_adapter_configs.glpi_site_map': { key: 'it:pages.settings.glpi.places', fallback: 'Locations in GLPI' },
   'ai_adapter_configs.os_map': { key: 'it:pages.netbox.mappings.operatingSystems', fallback: 'Operating systems' },
   'ai_adapter_configs.cluster_map': { key: 'it:pages.netbox.mappings.clusters', fallback: 'Clusters' },
   'ai_adapter_configs.cluster_names': { key: 'it:pages.netbox.mappings.columns.netboxCluster', fallback: 'Netbox cluster' },
@@ -1158,7 +1159,7 @@ const TABLE_KEYED_FIELDS = new Set(['tenants_admin.purged_tables']);
  * names Netbox gives its roles, sites, platforms and clusters. A line keeps that name for label,
  * and its value reads as the map's field (an asset type for a role).
  */
-const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
+const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'glpi_site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
 
 /** The map that names the keys of a map keyed by data: the Netbox name of each matched cluster. */
 const DATA_KEY_NAMES: Readonly<Record<string, string>> = { 'ai_adapter_configs.cluster_map': 'cluster_names' };

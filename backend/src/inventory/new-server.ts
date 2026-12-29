@@ -1,8 +1,15 @@
 import type { EntityManager } from 'typeorm';
+import { INVENTORY_SOURCES } from './inventory.types';
+import { sitesOf, type NewSite, type SiteAnswer, type Sites } from './server-places';
 import type { ObservedHost } from './server-recognition';
 
-/** What a new record needs, and no inventory says. */
-export type NewAsset = { kind: string; environment: string; location_id: string };
+/** What a new record needs. `new_location`: its site is created with it, and `location_id` is null until then. */
+export type NewAsset = { kind: string; environment: string; location_id: string | null; new_location?: NewSite };
+/** `site_unknown`: nobody has said which site its place is. `no_location`: no place is said, and the workspace has no site. */
+export type NewServerProposal = { asset: NewAsset; missing?: undefined } | { asset?: undefined; missing: 'site_unknown' | 'no_location' };
+
+/** The same server on this site. */
+export const onSite = ({ kind, environment }: Pick<NewAsset, 'kind' | 'environment'>, answer: SiteAnswer): NewAsset => ({ kind, environment, location_id: null, ...answer });
 
 const VIRTUAL = /\b(?:virtual|virtuell\w*|virtuel\w*|vm|vmware|qemu|kvm|xen|hyper-?v|virtualbox|proxmox|openstack|ec2)\b/i;
 const PHYSICAL = /\b(?:physical|physique|physisch\w*|f[ií]sic[oa]|bare ?metal|rack ?mount|blade|tower|chassis)\b/i;
@@ -18,11 +25,12 @@ function kindOf(observed: ObservedHost, kinds: ReadonlyArray<{ code: string; lab
 }
 
 /**
- * What a new server is proposed with, for the person to read and change: its type as the inventory says it,
- * and for the rest what they chose last, else what most servers of the workspace have. Null for a workspace
- * without a location: a record needs one, and the server is a question.
+ * What a new server is proposed with, for the person to read and change: its type as the inventory says it, its
+ * site by the place the inventory gives (`server-places.ts`), and for the rest what they chose last, else what
+ * most servers of the workspace have. A place without a site is a question, and so is a server without a place
+ * in a workspace without a site. `before`: what it was already proposed with. `answer`: the site a person says.
  */
-export async function newServerDefaults(mg: Pick<EntityManager, 'query'>, tenantId: string, kinds: ReadonlyArray<{ code: string; label: string }>): Promise<(observed: ObservedHost) => NewAsset | null> {
+export async function newServerDefaults(mg: Pick<EntityManager, 'query'>, tenantId: string, kinds: ReadonlyArray<{ code: string; label: string }>): Promise<(source: string, observed: ObservedHost, given?: { before?: NewAsset; answer?: SiteAnswer }) => NewServerProposal> {
   const [last]: Array<Partial<NewAsset>> = await mg.query(
     `SELECT h.proposal->'asset'->>'kind' AS kind, h.proposal->'asset'->>'environment' AS environment, l.id AS location_id
        FROM asset_external_links h LEFT JOIN locations l ON l.tenant_id = h.tenant_id AND l.id::text = h.proposal->'asset'->>'location_id'
@@ -39,5 +47,14 @@ export async function newServerDefaults(mg: Pick<EntityManager, 'query'>, tenant
   const known = (code: string | null | undefined) => kinds.find((kind) => kind.code === code)?.code;
   const kind = known(last?.kind) ?? known(common?.kind) ?? known(MACHINE) ?? kinds[0]?.code;
   const location_id = last?.location_id ?? location?.id;
-  return (observed) => (kind && location_id ? { kind: kindOf(observed, kinds) ?? kind, environment: last?.environment ?? 'prod', location_id } : null);
+  const sites = new Map<string, Sites>();
+  for (const source of INVENTORY_SOURCES) sites.set(source, await sitesOf(mg, tenantId, source));
+  return (source, observed, { before, answer } = {}) => {
+    if (!kind) return { missing: 'no_location' };
+    const base = before ?? { kind: kindOf(observed, kinds) ?? kind, environment: last?.environment ?? 'prod', location_id: location_id ?? null };
+    const said = answer ?? (observed.place ? sites.get(source)!.of(observed.place)?.answer : null);
+    if (said) return { asset: onSite(base, said) };
+    if (observed.place) return { missing: 'site_unknown' };
+    return base.location_id || base.new_location ? { asset: base } : { missing: 'no_location' };
+  };
 }

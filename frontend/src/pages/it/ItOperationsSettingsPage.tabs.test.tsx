@@ -43,6 +43,7 @@ vi.mock('../../hooks/useLocationOptions', () => ({
   useLocationOptions: () => ({ data: [] }),
 }));
 
+vi.mock('./GlpiMatchesPanel', () => ({ GlpiMatchesPanel: () => <div>glpi panel</div> }));
 vi.mock('./NetboxSyncPage', () => ({
   NetboxSyncPanel: () => <div>netbox panel</div>,
 }));
@@ -109,6 +110,17 @@ describe('IT settings tabs', () => {
     await waitFor(() => expect(path()).toBe('/it/settings/netbox'));
     expect(params().get('state')).toBe('missing');
     expect(params().has('tab')).toBe(false);
+  });
+
+  it.each([true, false])('has GLPI beside Netbox for an infrastructure administrator (with the lists: %s)', async (lists) => {
+    rights.settings = lists;
+    rights.infrastructureAdmin = true;
+    renderPage('/it/settings/netbox');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent).slice(-2)).toEqual(['Netbox', 'GLPI']);
+    fireEvent.click(screen.getByRole('tab', { name: 'GLPI' }));
+    expect(screen.getByText('glpi panel')).toBeInTheDocument();
+    expect(screen.queryByText('netbox panel')).not.toBeInTheDocument();
+    await waitFor(() => expect(path()).toBe('/it/settings/glpi'));
   });
 
   it('replaces the former ?tab=netbox, shows both tabs and keeps the Netbox record filter when switching', async () => {

@@ -29,7 +29,14 @@ type Props = {
   placeholder?: string;
   size?: 'small' | 'medium';
   textFieldSx?: SxProps<Theme>;
+  /** A site to create later, by whoever holds the field: the creation gives its two values and writes nothing. */
+  onNew?: (site: NewLocation) => void;
+  /** The one given to `onNew`, shown while there is no `value`. */
+  pending?: NewLocation;
 };
+
+export type NewLocation = { name: string; hosting_type: string };
+const PENDING_ID = '__location_pending__';
 
 /**
  * The name and the hosting type of a site created from the picker, the two fields a site needs.
@@ -39,10 +46,12 @@ function CreateLocationDialog({
   typed,
   onClose,
   onCreated,
+  onNew,
 }: {
   typed: string | null;
   onClose: () => void;
   onCreated: (location: LocationOption) => void;
+  onNew?: (site: NewLocation) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const queryClient = useQueryClient();
@@ -81,6 +90,10 @@ function CreateLocationDialog({
     }
     if (!hostingType) {
       setServerError(t('it:messages.hostingTypeRequired'));
+      return;
+    }
+    if (onNew) {
+      onNew({ name: trimmed, hosting_type: hostingType });
       return;
     }
     setSubmitting(true);
@@ -160,6 +173,8 @@ export default function LocationSelect({
   placeholder,
   size = 'medium',
   textFieldSx,
+  onNew,
+  pending,
 }: Props) {
   const { t } = useTranslation(['common', 'it']);
   const { hasLevel } = useAuth();
@@ -201,7 +216,8 @@ export default function LocationSelect({
     return list;
   }, [sorted, selectedById]);
 
-  const selectedOption = options.find((opt) => opt.id === value) || null;
+  const selectedOption = options.find((opt) => opt.id === value)
+    || (pending && !value ? { id: PENDING_ID, location_reference: '', name: t('it:workspace.location.toCreate', { name: pending.name }) } : null);
 
   const control = (
     <Box sx={{ position: 'relative' }}>
@@ -216,7 +232,7 @@ export default function LocationSelect({
           onChange(option?.id ?? null);
         }}
         getOptionLabel={(opt) =>
-          opt ? `${opt.location_reference}${opt.name ? ` · ${opt.name}` : ''}` : ''
+          opt ? [opt.location_reference, opt.name].filter(Boolean).join(' · ') : ''
         }
         renderOption={(props, option) => option.id === CREATE_ID ? (
           <li {...props} key={CREATE_ID}>
@@ -291,6 +307,7 @@ export default function LocationSelect({
           setCreating(null);
           onChange(location.id);
         }}
+        onNew={onNew && ((site) => { setCreating(null); onNew(site); })}
       />
     </Box>
   );

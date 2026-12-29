@@ -136,6 +136,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   { page: 'it.settings-lists', sources: [{ label: 'tenants', keys: IT_LANDSCAPE_LISTS }] },
   { page: 'it.settings-vulnerabilities', sources: [{ label: 'tenants', keys: ['vulnerabilities'] }] },
   { page: 'it.settings-netbox', sources: [{ label: 'ai_adapter_configs', keys: NETBOX_MAPPINGS }] },
+  { page: 'it.settings-glpi', sources: [{ label: 'ai_adapter_configs', keys: ['glpi_site_map'] }] },
   { page: 'portfolio.settings-criteria', sources: [{ label: 'portfolio_criteria', keys: ['name', 'enabled', 'inverted', 'weight', 'display_order', 'values'], names: NAME }] },
   { page: 'portfolio.settings-skills', sources: [{ label: 'portfolio_skills', keys: ['category', 'name', 'enabled', 'display_order'], names: ['category', 'name'] }] },
   { page: 'portfolio.settings-phase-templates', sources: [{ label: 'portfolio_phase_templates', keys: ['name', 'sequence', 'items'], names: NAME }] },

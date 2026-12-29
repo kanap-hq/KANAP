@@ -1,5 +1,5 @@
 import type {
-  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryServer, InventorySoftware, InventorySoftwareType, InventoryTarget,
+  InventoryApplication, InventoryDifference, InventoryGlpi, InventoryKad, InventoryNewAsset, InventoryPlace, InventoryServer, InventorySoftware, InventorySiteAnswer, InventorySoftwareType, InventoryTarget,
 } from '../api/endpoints/inventory';
 
 /**
@@ -85,9 +85,19 @@ export class FakeInventory {
     const ok = (data: unknown): Answer => ({ status: 200, data });
     if (route === 'GET /inventory/glpi') return ok(this.glpi);
     if (route === 'POST /inventory/glpi/read') { this.glpi = { ...this.glpi, last: { ...this.glpi.last, status: 'running', trigger: 'manual' } }; return ok(this.glpi); }
+    if (route === 'GET /inventory/places') return ok({ items: this.places(params.source) });
+    if (route === 'PUT /inventory/glpi/places') {
+      const { place, site } = body as { place: string; site: InventorySiteAnswer | null };
+      this.version += 1;
+      this.servers.filter((row) => row.place === place || row.place?.startsWith(`${place} > `)).forEach((row) => {
+        if (site) Object.assign(row, { state: 'ready', reason: 'unknown_server', proposal: { action: 'create', asset: { ...PROPOSED, location_id: null, ...site } } });
+        else Object.assign(row, row.ruled);
+      });
+      return ok({ items: this.places('glpi') });
+    }
     if (route === 'GET /inventory/summary') return ok(this.summary(params));
     if (route === 'GET /inventory/software') return ok(this.page(this.filtered(this.listed(), params, this.softwareOrder(params)).filter((row) => !params.type || row.type === params.type), params));
-    if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => (!params.updates || !!row.updates) && (!params.action || row.proposal?.action === params.action)), params));
+    if (route === 'GET /inventory/servers') return ok(this.page(this.filtered(this.servers, params, (a, b) => a.name.localeCompare(b.name)).filter((row) => (!params.updates || !!row.updates) && (!params.not_reason || row.reason !== params.not_reason) && (!params.place || row.place === params.place) && (!params.action || row.proposal?.action === params.action)), params));
     if (route === 'GET /inventory/differences') {
       const q = String(params.q ?? '').toLowerCase();
       const found = this.differences.filter((row) => [row.server.name, row.technology?.name ?? ''].some((name) => name.toLowerCase().includes(q)));
@@ -154,6 +164,7 @@ export class FakeInventory {
     return {
       servers_to_update: servers.filter((row) => row.state === 'applied' && row.updates).length,
       records_to_complete: this.identified.length,
+      places_to_decide: ((unplaced) => ({ places: new Set(unplaced.map(({ place }) => place)).size, servers: unplaced.length }))(servers.filter(({ state, reason }) => state === 'to_decide' && reason === 'site_unknown')),
       waiting_for_server: this.software.filter(isWaiting).length,
       sources: this.read ? (held.length > 0 ? held : ['file']).map((source) => ({ source, last_read_at: '2026-12-26T10:43:00Z', filename: source === 'file' ? 'inventory.csv' : null, servers: of(source), installations: 973 })) : [],
       software: count(software, states),
@@ -166,6 +177,18 @@ export class FakeInventory {
       set_aside_reasons: { software: { ...zero, ...reasons(software) }, servers: reasons(servers) },
       ...(this.kad ? { kad: this.kad } : {}),
     };
+  }
+
+  /** The places of the servers that wait for a site; the others need no question. */
+  private places(source: unknown): InventoryPlace[] {
+    const waiting = this.servers.filter((row) => row.source === source && row.state === 'to_decide' && row.reason === 'site_unknown');
+    const all = Array.from(new Set(waiting.map(({ place }) => place!))).sort();
+    return all.map((place) => {
+      const names = waiting.filter((row) => row.place === place).map(({ name }) => name);
+      const above = place.split(' > ').slice(0, -1).join(' > ');
+      const beside = all.filter((other) => above && other !== place && other.startsWith(`${above} > `)).length;
+      return { place, servers: names.length, asked: names.length, asked_names: names.slice(0, 3), site: null, beside: beside > 0 ? { place: above, places: beside } : null };
+    });
   }
 
   private softwareOrder(params: Params) {
@@ -190,7 +213,7 @@ export class FakeInventory {
 
   private decide(kind: 'software' | 'servers', undo: boolean, body: Params) {
     const ids = body.ids as string[];
-    const decision = (body.decision ?? {}) as { action: string; target?: { kind: string; id?: string; name?: string }; asset_id?: string; asset?: InventoryNewAsset };
+    const decision = (body.decision ?? {}) as { action: string; target?: { kind: string; id?: string; name?: string }; asset_id?: string; asset?: InventoryNewAsset; site?: InventorySiteAnswer };
     const skipped: Array<{ id: string; reason: string }> = [];
     const items: unknown[] = [];
     this.version += 1;
@@ -209,7 +232,7 @@ export class FakeInventory {
       }
       const by = { decided_by: 'person', decided_by_name: 'Ada Example', reason: 'person', decision_note: body.note ?? null, suggested: null };
       if (decision.action === 'set_aside') Object.assign(row, by, { state: 'set_aside', target: null, proposal: null, asset: null });
-      else if (decision.action === 'create') Object.assign(row, by, { state: 'ready', proposal: { action: 'create', asset: decision.asset ?? PROPOSED } });
+      else if (decision.action === 'create') Object.assign(row, by, { state: 'ready', proposal: { action: 'create', asset: decision.asset ?? (decision.site ? { ...PROPOSED, location_id: null, ...decision.site } : PROPOSED) } });
       else {
         const [first] = row.candidates;
         if (decision.action === 'accept' && !first) { skipped.push({ id, reason: 'no_candidate' }); return; }

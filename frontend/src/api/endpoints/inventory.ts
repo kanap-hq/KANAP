@@ -90,7 +90,25 @@ export type InventorySoftware = {
 };
 
 export type InventoryAssetRef = { id: string; reference: string | null; name: string };
-export type InventoryNewAsset = { kind: string; environment: string; location_id: string };
+/** A site to create with the rest, by the next Apply. */
+export type InventoryNewSite = { name: string; hosting_type: string };
+export type InventorySiteAnswer = { location_id: string } | { new_location: InventoryNewSite };
+/** `new_location`: its site is created with it, and `location_id` is null until then. */
+export type InventoryNewAsset = { kind: string; environment: string; location_id: string | null; new_location?: InventoryNewSite };
+/** Where a source says its servers are, and the site of the workspace that is. */
+export type InventoryPlace = {
+  /** With the places it stands in: `France > Lyon > Room 2`. */
+  place: string;
+  /** In it or below it. */
+  servers: number;
+  /** The new servers that wait for its site, and the first of their names. */
+  asked: number;
+  asked_names: string[];
+  /** `from`: answered on this place, on the one above it (`at`), or a site that has its name. */
+  site: { id?: string; reference?: string | null; new_location?: InventoryNewSite; name: string; from: 'place' | 'above' | 'name'; at: string } | null;
+  /** The other places that wait in the same one, which may be answered with this one. */
+  beside: { place: string; places: number } | null;
+};
 
 export type InventoryServerCandidate = InventoryAssetRef & {
   choice: string;
@@ -122,6 +140,8 @@ export type InventoryServer = {
   suggested?: string | null;
   asset: InventoryAssetRef | null;
   proposal: { action: 'link' | 'create'; asset?: InventoryNewAsset } | null;
+  /** Where the source says it is; null when it does not. */
+  place?: string | null;
   candidates: InventoryServerCandidate[];
   software: number;
   pending: number;
@@ -148,6 +168,8 @@ export type InventorySummary = {
   sources: Array<{ source: string; last_read_at: string | null; filename?: string | null; last_read?: { servers: number; software: number } | null; servers: number; installations: number }>;
   software: Record<InventoryState, number>;
   servers: Record<InventoryServerState, number>;
+  /** The places without a site, and the servers of `to_decide` that wait for one: one question a place. */
+  places_to_decide?: { places: number; servers: number };
   /** The software of `ready`, by what it becomes. */
   ready_types: Record<InventorySoftwareType, number>;
   /** Whether a new utility is recorded; otherwise it is left aside. */
@@ -184,6 +206,9 @@ export type InventoryListParams = {
   /** Servers alone: those that become a new record, or take one. */
   action?: 'create' | 'link';
   reason?: string;
+  /** Servers alone: all but those of this reason, and those of a place. */
+  not_reason?: string;
+  place?: string;
   q?: string;
   sort?: InventorySort;
   direction?: 'asc' | 'desc';
@@ -211,7 +236,7 @@ export type InventorySoftwareDecision = { action: 'link'; target: InventoryTarge
 export type InventoryServerDecision =
   | { action: 'link'; asset_id: string }
   /** Without `asset`: the type, the environment and the location the server proposes. */
-  | { action: 'create'; asset?: InventoryNewAsset }
+  | { action: 'create'; asset?: InventoryNewAsset; /** Its site alone, the rest as proposed. */ site?: InventorySiteAnswer }
   | { action: 'accept' }
   | { action: 'set_aside' };
 
@@ -222,6 +247,8 @@ type InventoryReportedApplication = InventoryApplicationTarget | InventoryWithhe
 
 /** What Apply does, or did. Each `items` holds the first hundred. */
 export type InventoryApplication = {
+  /** Absent from the reports kept before. */
+  locations?: { created: number; items: Array<{ name: string }> };
   servers: {
     created: number;
     linked: number;
@@ -395,6 +422,11 @@ export const inventoryApi = {
   reports: (params: { page?: number; limit?: number }): Promise<InventoryPage<InventoryReportRow>> => api.get('/inventory/reports', { params }),
 
   report: (id: string): Promise<InventoryReport> => api.get(`/inventory/reports/${id}`),
+
+  places: (source: string): Promise<{ items: InventoryPlace[] }> => api.get('/inventory/places', { params: { source } }),
+
+  /** The site a place of GLPI is; null forgets the answer. */
+  answerPlace: (place: string, site: InventorySiteAnswer | null): Promise<{ items: InventoryPlace[] }> => api.put('/inventory/glpi/places', { place, site }),
 
   glpi: (): Promise<InventoryGlpi> => api.get('/inventory/glpi'),
 

@@ -11,17 +11,18 @@ Für eine bessere Lesbarkeit der Karte enthalten **Entitäten** und **Serverroll
 - Berechtigungen:
   - Sie benötigen mindestens `settings:reader`, um die Tabs **Listen** und **Schwachstellen** anzuzeigen.
   - Sie benötigen `settings:admin`, um Werte zu ändern.
-  - Sie benötigen `infrastructure:admin`, um den Tab **Netbox** zu sehen.
+  - Sie benötigen `infrastructure:admin`, um die Tabs **Netbox** und **GLPI** zu sehen.
 
 Sie sehen nur die Tabs, die Ihre Berechtigungen erlauben. Wenn Sie den Eintrag **Einstellungen** im Menü der IT-Landschaft nicht sehen, bitten Sie Ihren Administrator, Ihnen die passenden Berechtigungen zu erteilen. Andere Bildschirme nennen diese Seite die IT-Einstellungen.
 
 ## Wie die Seite organisiert ist
 
-Die Seite hat drei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
+Die Seite hat vier Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
 
 - **Listen** (`/it/settings/lists`) enthält die Dropdown-Werte, die auf dieser Seite beschrieben sind.
 - **Schwachstellen** (`/it/settings/vulnerabilities`) legt fest, welche Betriebssysteme zählen und welche E-Mails hinausgehen. Der Tab erscheint, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#vulnerabilities).
 - **Netbox** (`/it/settings/netbox`) zeigt die letzte Synchronisierung und legt fest, welche Rollen, Standorte, Betriebssysteme und Cluster aus Netbox Ihren entsprechen. Im [Inventarimport](inventory-import.md#netbox) prüfen Sie die Objekte und aktualisieren Kadratis. Siehe [Netbox-Synchronisierung](netbox.md).
+- **GLPI** (`/it/settings/glpi`) zeigt, wann GLPI zuletzt gelesen wurde, und legt fest, welcher Ihrer Standorte jeder Ort von GLPI ist. Siehe [Standorte](inventory-import.md#standorte).
 
 `/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die frühere Adresse `/it/settings?tab=netbox` öffnet den Tab **Netbox**. `/it/netbox` öffnet die Prüfung im **Inventarimport**.
 

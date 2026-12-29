@@ -25,7 +25,7 @@ Una aplicación que no puede leer aparece como «Una aplicación que no puede ve
 - **GLPI**: los ordenadores de un GLPI conectado y su software, leídos directamente. Vea [GLPI](#glpi) más abajo.
 - **Netbox**: los equipos y las máquinas virtuales de un Netbox conectado. Vea [Netbox](#netbox) más abajo.
 
-Cuando GLPI o Netbox está conectado, una opción en la parte superior de la página permite pasar de una fuente a otra. Cada una tiene sus propias preguntas y sus propios cambios, y **Actualizar Kadratis** escribe los de la fuente mostrada. La línea bajo el título da la fecha de la última lectura, con el número de servidores y de programas.
+Cuando GLPI o Netbox está conectado, una opción en la parte superior de la página permite pasar de una fuente a otra. La página se abre en la última fuente que eligió, en el mismo navegador. Cada una tiene sus propias preguntas y sus propios cambios, y **Actualizar Kadratis** escribe los de la fuente mostrada. La línea bajo el título da la fecha de la última lectura, con el número de servidores y de programas.
 
 ## Cargar un archivo
 
@@ -50,6 +50,7 @@ Escriba una fila por software y servidor. Solo la columna **Servidor** es obliga
 | **Nombre completo (FQDN)** | Por ejemplo, `srv-app-01.example.com`. Permite reconocer el servidor cuando no hay identificador. |
 | **Número de serie** | La forma más segura de encontrar el servidor entre sus activos. |
 | **Tipo de máquina** | Por ejemplo, `servidor` o `portátil`. Distingue los equipos de usuario. Las máquinas con Windows 10 y 11 son equipos de usuario, diga lo que diga esta columna. |
+| **Ubicación** | Dónde está el servidor. Se reconoce el nombre de una de sus ubicaciones. Para otro nombre, Kadratis le pregunta una sola vez qué ubicación es. |
 | **Sistema operativo**, **Versión del sistema**, **Compilación del sistema** | El sistema operativo del servidor, con su número exacto. En Linux, la compilación es el kernel en ejecución, tal como lo da `uname -r`. |
 | **Editor**, **Software (nombre)**, **Versión** | Lo que está instalado, tal como lo escribe su herramienta. Indique el número de versión completo: con él se comparan las vulnerabilidades. Un texto como `latest` o `installed` no es un número de versión: vea [Versiones sin número](#versiones-sin-numero). |
 | **Formato del paquete** | Para un paquete de Linux: `deb`, `rpm` o `apk`. Con él, y si el archivo contiene todos los paquetes del servidor, los [paquetes Linux](vulnerabilities.md#linux-packages) se examinan uno por uno. |
@@ -144,7 +145,7 @@ El modelo de IA recibe el editor, el nombre, las versiones y los sistemas de un 
 
 **Lo que va a cambiar** contiene todo lo que escribe la próxima actualización. Corrija una fila si hace falta:
 
-- **Servidores nuevos**: cada uno tiene un tipo, un entorno y una ubicación, propuestos según el inventario, sus últimas elecciones y sus demás servidores. Cámbielos en la fila, o para todos los servidores nuevos en la fila **Para todos**. **Modificar** vincula el servidor con una ficha que ya tiene. **Ignorar** lo deja de lado, con su software.
+- **Servidores nuevos**: cada uno tiene un tipo, un entorno y una ubicación, propuestos según el inventario, sus últimas elecciones y sus demás servidores. Una ubicación que cree aquí se escribe con el resto, cuando haga clic en **Actualizar Kadratis**. Cámbielos en la fila, o para todos los servidores nuevos en la fila **Para todos**. **Modificar** vincula el servidor con una ficha que ya tiene. **Ignorar** lo deja de lado, con su software.
 - **Servidores que ya están en Kadratis**: la ficha reconocida para cada servidor, y por qué.
 - **Fichas actualizadas**: un sistema operativo o un número exacto nuevo en un servidor que ya tiene, las diferencias en las que usted tomó el inventario, y las tecnologías y utilidades por completar.
 - **Aplicaciones**, **Tecnologías** y **Utilidades**: en qué se convierte cada software, con los servidores donde está. Consulte [El tipo de cada software](#utilities). Una aplicación nueva muestra también los entornos de sus despliegues.
@@ -229,6 +230,20 @@ En Kadratis, la tarjeta de GLPI requiere el permiso `ai_settings:admin`, y sus d
 
 En GLPI, la cuenta necesita el derecho de leer los ordenadores y el software, en todas las entidades. Cuando no ve todos los ordenadores, la página lo indica, y los servidores que no ve no se señalan como desaparecidos.
 
+### Ubicaciones
+
+GLPI da un lugar a cada ordenador, por ejemplo `Francia > Lyon > Sala 2`. Kadratis busca una de sus ubicaciones con el mismo nombre, empezando por el más preciso: `Sala 2`, luego `Lyon`, luego `Francia`.
+
+- **El nombre se encuentra**: el servidor nuevo recibe esa ubicación.
+- **El nombre no se encuentra**: Kadratis le hace una sola pregunta, sea cual sea el número de servidores en ese lugar. Elija una ubicación o cree una: se escribe con el resto cuando haga clic en **Actualizar Kadratis**. Una casilla da la misma respuesta a los demás lugares vecinos, por ejemplo a todas las salas de un edificio.
+- **GLPI no da ningún lugar**: el servidor nuevo recibe la propuesta habitual, con la indicación **Sin lugar en GLPI**.
+
+Para un servidor que ya tiene ficha, otra ubicación es una diferencia: se muestran los dos valores y nada cambia sin su respuesta. Una casilla da la misma respuesta a todos los servidores en el mismo caso.
+
+Sus respuestas se guardan en **Panorama IT > Configuración**, en la pestaña **GLPI**, junto a **Netbox**. El botón **Correspondencias** de la vista **GLPI** la abre. La tabla muestra los lugares de GLPI, el número de servidores y la ubicación de cada uno. Cambie una fila cuando quiera: los servidores nuevos la siguen de inmediato, y las fichas que ya existen pasan a ser diferencias en la importación. Antes de la primera lectura, la pestaña ofrece **Leer ahora**.
+
+En GLPI, la cuenta necesita el derecho de leer los lugares. Sin él, los servidores se leen sin lugar.
+
 ### Actualización automática
 
 Active **Actualizar automáticamente** para que GLPI se lea cada 6 horas. Empieza después de una primera lectura iniciada por una persona. Los servidores ya escritos se mantienen al día: su sistema operativo y el software ya escrito en al menos un servidor. Los servidores nuevos, el software nuevo y las diferencias le esperan en la página, igual que un sistema operativo que todavía no está entre sus tecnologías.
@@ -245,7 +260,7 @@ Cada uno aporta lo que mejor conoce:
 
 | Información | Netbox y GLPI conocen el servidor | Solo GLPI lo conoce |
 |-------------|--------------------------------------|---------------------|
-| Nombre, tipo, ubicación, rack, número de serie, dirección IP | Netbox | GLPI rellena lo que está vacío (nombre de host, número de serie, dirección IP, rack) |
+| Nombre, tipo, ubicación, rack, número de serie, dirección IP | Netbox | GLPI rellena lo que está vacío (nombre de host, número de serie, dirección IP, rack). Otra ubicación es una diferencia. |
 | Sistema operativo y su versión | GLPI | GLPI |
 | Software | GLPI | GLPI |
 | Lo que ha introducido una persona | Se conserva (la actualización completa un número exacto vacío) | Se conserva (la actualización completa un número exacto vacío) |
