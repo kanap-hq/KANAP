@@ -176,7 +176,7 @@ Une cellule sans valeur affiche un tiret.
 
 Cliquez sur n'importe quelle ligne pour ouvrir l'espace de travail. L'espace de travail comporte un **en-tête** avec des métadonnées rapides, un **panneau Propriétés** sur la droite (la carte d'identité de l'application, toujours visible) et une **zone de contenu** au centre qui change selon l'onglet.
 
-Les onglets sont **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Conformité**, **Relations** et **Historique** (les modifications de l'application, voir [Historique des fiches](record-history.md)).
+Les onglets sont **Vue d'ensemble**, **Déploiements**, **Interfaces**, **Exploitation**, **Vulnérabilités** (quand les vulnérabilités sont suivies), **Conformité**, **Relations** et **Historique** (les modifications de l'application, voir [Historique des fiches](record-history.md)).
 
 **Valeurs qui ne sont plus proposées** : la catégorie, le cycle de vie, les méthodes d'accès et le cycle de vie d'un déploiement listent les valeurs encore proposées dans les [Paramètres de la cartographie](it-ops-settings.md). Une valeur dont la case **Ne plus proposer** est cochée reste sur les applications qui l'ont déjà, et elles la gardent quand elles sont enregistrées. Les autres applications ne peuvent pas la prendre, sur cette page, en masse, dans un import CSV ou par Kad.
 
@@ -206,7 +206,7 @@ Le panneau est la carte d'identité de l'application. Il est affiché sur chaque
 - **Incluse dans** : les suites auxquelles appartient cette application. Choisissez-en une dans **Ajouter une suite** : la liste propose les applications où **Peut contenir des applications enfants** est coché. Chaque nom ouvre la suite. Pour en retirer une, survolez son nom et cliquez sur la croix en fin de ligne. Une suite peut appartenir à une autre suite, mais un lien qui créerait une boucle est refusé (une suite placée dans l'un de ses propres composants, par exemple)
 
 **Version et dates du cycle de vie** :
-- **Version**. Quand le [logiciel suivi](#tracked-software) a des versions, elles s'affichent ici et se modifient dans l'onglet Exploitation. En dessous, **Version précédente** ouvre l'application à partir de laquelle celle-ci a été créée avec **Nouvelle version**, et **Version suivante** ouvre les applications créées à partir d'elle. Ces liens n'apparaissent que si de telles applications existent
+- **Version**. Quand le [logiciel suivi](#tracked-software) a des versions, elles s'affichent ici et se modifient dans cette section. En dessous, **Version précédente** ouvre l'application à partir de laquelle celle-ci a été créée avec **Nouvelle version**, et **Version suivante** ouvre les applications créées à partir d'elle. Ces liens n'apparaissent que si de telles applications existent
 - **Mise en production**, **Fin de support**, **Date de retrait**. La **Fin de support** et la **Date de retrait** ne peuvent pas précéder la **Mise en production**. Tant que la **Fin de support** est vide, elle affiche la plus proche du logiciel suivi. Une date que vous saisissez la remplace
 
 **Processus métier et responsables** :
@@ -339,56 +339,13 @@ Gérez les interfaces depuis la page Interfaces. Cet onglet en lecture seule off
 
 ### Exploitation { #operations }
 
-L'onglet Exploitation regroupe, dans cet ordre, la façon dont les utilisateurs accèdent à l'application (**Technique**), le logiciel qu'elle est (**Logiciel suivi**), ses vulnérabilités et les technologies dont elle dépend.
+L'onglet Exploitation montre la façon dont les utilisateurs accèdent à l'application (**Technique**), puis les technologies dont elle dépend (**Technologies**). Quand les vulnérabilités ne sont pas suivies, le [logiciel suivi](#tracked-software) se trouve entre les deux.
 
 **Technique** :
 - **Méthodes d'accès** (multi-sélection) : comment les utilisateurs accèdent à cette application. Les options sont configurables dans les [Paramètres de la cartographie](it-ops-settings.md). Les options par défaut incluent Web, Application installée localement, Application mobile, IHM propriétaire (interface industrielle), Terminal / CLI, VDI / Bureau distant, Borne.
 - **Exposition externe** : si l'application est accessible depuis Internet
 - **Intégration de données / ETL** : si l'application participe à des pipelines d'intégration de données (bascule également cette app en mode « middleware » pour les vues Interfaces et Connexions). Cochez cette option avant d'utiliser l'application comme middleware. Pour la décocher, retirez d'abord l'application des routes qui l'utilisent comme middleware
 - **Peut avoir des apps enfants** : transformer cette application en Suite qui regroupe d'autres applications. Vous ne pouvez pas décocher la case tant que des applications sont incluses dans la suite : retirez-les d'abord de la suite
-
-#### Logiciel suivi { #tracked-software }
-
-Une application peut être un logiciel publié, comme WordPress ou Grafana. Quand vous suivez ce logiciel, ses versions, ses fins de support et ses vulnérabilités s'affichent sur l'application. Il faut `applications:member` pour modifier cette section.
-
-**Choisir le logiciel** : quand le nom de l'application ressemble à un logiciel connu, Kadratis pose la question, par exemple « Est-ce WordPress, de WordPress Foundation ? »
-
-- **Oui, le suivre** confirme.
-- **Autre logiciel**, ou **Choisir un logiciel** quand il n'y a pas de proposition, ouvre une recherche dans les logiciels que suivent vos autres applications, le catalogue Kadratis et les noms de CVE.org. Vous pouvez aussi suivre le nom que vous tapez.
-- **Développée en interne** dit que l'application est la vôtre : aucune vulnérabilité n'est publiée à son nom. **Ne l'est plus** revient en arrière.
-
-Quand vous confirmez, la version saisie sur l'application est renseignée sur chacun de ses serveurs en service qui n'a pas encore le logiciel, ou sur l'application elle-même quand elle n'a pas de serveur.
-
-**Ce que montre la section** : le nom et l'éditeur du logiciel, les autres applications qui le suivent (**Suivi aussi par**), et une ligne par version, avec son serveur, le jour où elle a été relevée (**À la main** pour une version que vous avez saisie), sa fin de support et ses vulnérabilités. Un [import de l'inventaire](inventory-import.md) tient les versions à jour.
-
-- **Ajouter une version** renseigne une version sur un serveur, ou sans serveur. La croix au bout d'une ligne la retire. Quand l'application quitte un serveur, son logiciel le quitte aussi, sauf si une autre application qui suit le même logiciel y est déployée. Un serveur hors service garde le sien.
-- **Modifier** remplace le logiciel, et **Ne plus suivre** le retire. Les deux vous demandent de confirmer, car les versions renseignées pour cette application partent aussi. Un serveur partagé avec une autre application qui suit le même logiciel garde sa version. Après **Ne plus suivre**, l'[import de l'inventaire](inventory-import.md) continue de tenir les déploiements à jour et ne suit de nouveau un logiciel qu'une fois que quelqu'un en a choisi un. Après **Modifier**, l'import suivant écrit les versions sur le nouveau logiciel.
-- **Inclure dans les alertes de vulnérabilité** est activé par défaut. Désactivez-le pour laisser ce logiciel hors des compteurs et des e-mails. Voir [Alertes](vulnerabilities.md#alertes). Ce choix vaut pour toutes les applications qui suivent le logiciel. Quand vous ne voyez pas certaines d'entre elles, leur nombre s'affiche sous l'interrupteur.
-
-Les versions s'affichent alors dans la liste, dans l'en-tête, dans le panneau des propriétés et dans l'export. Quand vous importez un fichier que vous avez exporté, ces versions restent telles quelles.
-
-#### Vulnérabilités { #application-vulnerabilities }
-
-**Vulnérabilités** (quand les vulnérabilités sont suivies) liste les vulnérabilités encore à traiter sur l'application, dans les alertes. Le nombre à côté du titre est celui des vulnérabilités distinctes à traiter : cliquez dessus pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'application. Une ligne par logiciel et version :
-
-| Colonne | Ce qu'elle affiche |
-|---|---|
-| **Logiciel**, **Version** | Le logiciel et sa version. **Version non renseignée (potentiellement concernée)** quand aucune version n'est nommée |
-| **Serveurs** | Les serveurs de déploiement qui ont cette technologie et cette version renseignées sur eux-mêmes. **Déclarée** quand l'application la déclare et qu'aucun serveur ne l'a. **Renseigner sur un serveur** propose alors ses serveurs de déploiement, comme dans **Technologies** |
-| **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
-| **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
-
-Quand l'application a un logiciel suivi, ou qu'elle est développée en interne, les lignes se rangent en deux groupes : **De l'application** et **De ses technologies**. Choisissez **Toutes** ou **L'application seule** à côté du titre.
-
-**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'application et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme celles d'un système d'exploitation dont la version exacte n'est pas renseignée, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cette application ou sur un de ses serveurs de déploiement, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Une application désactivée n'a pas de section.
-
-**Paquets Linux à mettre à jour** suit quand l'application tourne sur des serveurs Linux dont les paquets sont examinés, ou qu'elle a des conteneurs : une ligne par paquet, avec les serveurs et les conteneurs qui le portent, la version installée et la version vers laquelle aller. Voir [Paquets Linux](vulnerabilities.md#linux-packages).
-
-**Conteneurs** liste les images de conteneur de l'application. **Ajouter un fichier CycloneDX** (`applications:member`) ajoute une image à partir de la liste de ses composants. Pour une image déjà présente, vous choisissez de la remplacer ou de garder les deux. Chaque ligne donne l'image et son étiquette, sa distribution Linux, le nombre de paquets examinés, ce qui ne l'a pas été et le jour du fichier. La corbeille en fin de ligne supprime le conteneur et ce qui y a été trouvé. Voir [Conteneurs](vulnerabilities.md#containers).
-
-La section ne compte que les liens directs. Une technologie que la section **Technologies** montre par l'hôte d'une machine virtuelle ne compte pas ici : elle compte sur l'hôte. Voir [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts). Les utilitaires installés sur ses serveurs comptent sur le serveur.
-
-Un utilisateur qui lit les applications sans lire l'infrastructure voit quand même cette section, le badge de l'en-tête et la colonne de la liste, pour les applications qu'il peut lire.
 
 #### Technologies { #application-technologies }
 
@@ -404,6 +361,65 @@ Une technologie peut être les deux. Un tiret dans la colonne des versions signi
 **Modifier une technologie déclarée** : cliquez sur sa version pour en choisir une autre, ou pour taper sa **Version exacte** au-dessus de la liste. Quand aucun serveur de l'application ne porte une technologie déclarée, l'icône de serveur en fin de ligne (**Renseigner sur un serveur**) propose la même liste de serveurs. Une technologie hébergée se modifie sur le serveur : cliquez sur le serveur dans **Via** pour ouvrir sa fiche.
 
 Pour ajouter, modifier ou retirer une technologie déclarée, et pour la renseigner sur des serveurs, il faut `applications:member` et `infrastructure:member`. Une technologie hébergée n'a pas de croix : retirez-la du serveur.
+
+### Vulnérabilités { #application-vulnerabilities }
+
+Cet onglet s'affiche quand les vulnérabilités sont suivies. Sa pastille donne le nombre de vulnérabilités distinctes à traiter, dans les alertes. L'onglet réunit le logiciel qu'est l'application (**Logiciel suivi**), ses vulnérabilités, puis les identifiants de vulnérabilité du logiciel.
+
+#### Logiciel suivi { #tracked-software }
+
+Une application peut être un logiciel publié, comme WordPress ou Grafana. Quand vous suivez ce logiciel, ses versions, ses fins de support et ses vulnérabilités s'affichent sur l'application. Il faut `applications:member` pour modifier cette section.
+
+**Choisir le logiciel** : quand le nom de l'application ressemble à un logiciel connu, Kadratis pose la question, par exemple « Est-ce WordPress, de WordPress Foundation ? »
+
+- **Oui, le suivre** confirme.
+- **Autre logiciel**, ou **Choisir un logiciel** quand il n'y a pas de proposition, ouvre une recherche dans les logiciels que suivent vos autres applications, le catalogue Kadratis et les noms de CVE.org. Vous pouvez aussi suivre le nom que vous tapez.
+- **Développée en interne** dit que l'application est la vôtre : aucune vulnérabilité n'est publiée à son nom. **Ne l'est plus** revient en arrière.
+
+Quand vous confirmez, la version saisie sur l'application est renseignée sur chacun de ses serveurs en service qui n'a pas encore le logiciel, ou sur l'application elle-même quand elle n'a pas de serveur.
+
+**Ce que montre la section** : le nom et l'éditeur du logiciel, les autres applications qui le suivent (**Suivi aussi par**), et une ligne par version, avec son serveur, le jour où elle a été relevée (**À la main** pour une version que vous avez saisie), sa fin de support et ses vulnérabilités. Un [import de l'inventaire](inventory-import.md) tient les versions à jour.
+
+- **Ajouter une version** renseigne une version sur un serveur, ou sans serveur. La liste propose les versions connues, la plus récente d'abord. Vous pouvez aussi taper un autre numéro. La croix au bout d'une ligne la retire. Quand l'application quitte un serveur, son logiciel le quitte aussi, sauf si une autre application qui suit le même logiciel y est déployée. Un serveur hors service garde le sien.
+- **Modifier** remplace le logiciel, et **Ne plus suivre** le retire. Les deux vous demandent de confirmer, car les versions renseignées pour cette application partent aussi. Un serveur partagé avec une autre application qui suit le même logiciel garde sa version. Après **Ne plus suivre**, l'[import de l'inventaire](inventory-import.md) continue de tenir les déploiements à jour et ne suit de nouveau un logiciel qu'une fois que quelqu'un en a choisi un. Après **Modifier**, l'import suivant écrit les versions sur le nouveau logiciel.
+- **Inclure dans les alertes de vulnérabilité** est activé par défaut. Désactivez-le pour laisser ce logiciel hors des compteurs et des e-mails. Voir [Alertes](vulnerabilities.md#alertes). Ce choix vaut pour toutes les applications qui suivent le logiciel. Quand vous ne voyez pas certaines d'entre elles, leur nombre s'affiche sous l'interrupteur.
+
+Les versions s'affichent alors dans la liste, dans l'en-tête, dans le panneau des propriétés et dans l'export. Quand vous importez un fichier que vous avez exporté, ces versions restent telles quelles.
+
+#### Réunir le même produit { #merge }
+
+Quand une technologie ou un utilitaire est le même produit que le logiciel suivi, une ligne le dit, par exemple « UTI-12 Grafana est le même produit, sur 3 serveurs. » **Réunir** le fait entrer dans l'application. Il faut `infrastructure:member` et `applications:member`.
+
+Avant que vous confirmiez, la fenêtre montre ce que l'application reçoit, ce qu'elle garde et ce qui est perdu. L'application garde ses propres champs, et les versions, les serveurs et les vulnérabilités sont mis en commun. **Une réunion ne s'annule pas.** Voir [Réunir le même produit](utilities.md#merge) pour le détail.
+
+#### Vulnérabilités à traiter { #vulnerabilities-to-review }
+
+La section **Vulnérabilités** liste les vulnérabilités encore à traiter sur l'application, dans les alertes. Le nombre à côté du titre est celui des vulnérabilités distinctes à traiter : cliquez dessus pour ouvrir la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'application. Une ligne par logiciel et version :
+
+| Colonne | Ce qu'elle affiche |
+|---|---|
+| **Logiciel**, **Version** | Le logiciel et sa version. **Version non renseignée (potentiellement concernée)** quand aucune version n'est nommée |
+| **Serveurs** | Les serveurs de déploiement qui ont cette technologie et cette version renseignées sur eux-mêmes. **Déclarée** quand l'application la déclare et qu'aucun serveur ne l'a. **Renseigner sur un serveur** propose alors ses serveurs de déploiement, comme dans **Technologies** |
+| **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
+| **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
+
+Quand l'application a un logiciel suivi, ou qu'elle est développée en interne, les lignes se rangent en deux groupes : **De l'application** et **De ses technologies**. Choisissez **Toutes** ou **L'application seule** à côté du titre.
+
+**Voir** ouvre la page [Vulnérabilités](vulnerabilities.md) filtrée sur l'application et la technologie. Quand il ne reste rien à traiter, la section le dit en une ligne. Les vulnérabilités exclues des alertes, comme celles d'un système d'exploitation dont la version exacte n'est pas renseignée, ne sont pas comptées : une ligne sous le tableau en donne le nombre, par exemple « 12 vulnérabilités exclues des alertes », et ouvre la page Vulnérabilités sur elles. Tant que la première lecture d'un produit dans la NVD, ou le rapprochement d'une technologie qui vient d'être renseignée sur cette application ou sur un de ses serveurs de déploiement, est en cours, la section affiche « Recherche des vulnérabilités en cours… » et se complète d'elle-même. Quand la recherche ne peut pas aboutir, la section le dit. Pour une application hors service, l'onglet dit que ses vulnérabilités ne sont pas comptées.
+
+Un point d'interrogation à côté d'une version signale que le numéro exact manque et que des vulnérabilités sont peut-être déjà corrigées. Cliquez sur la version pour aller là où il se saisit. Voir [Numéro exact inconnu](vulnerabilities.md#exact-number-unknown).
+
+**Paquets Linux à mettre à jour** suit quand l'application tourne sur des serveurs Linux dont les paquets sont examinés, ou qu'elle a des conteneurs : une ligne par paquet, avec les serveurs et les conteneurs qui le portent, la version installée et la version vers laquelle aller. Voir [Paquets Linux](vulnerabilities.md#linux-packages).
+
+**Conteneurs** liste les images de conteneur de l'application. **Ajouter un fichier CycloneDX** (`applications:member`) ajoute une image à partir de la liste de ses composants. Pour une image déjà présente, vous choisissez de la remplacer ou de garder les deux. Chaque ligne donne l'image et son étiquette, sa distribution Linux, le nombre de paquets examinés, ce qui ne l'a pas été et le jour du fichier. La corbeille en fin de ligne supprime le conteneur et ce qui y a été trouvé. Voir [Conteneurs](vulnerabilities.md#containers).
+
+La section ne compte que les liens directs. Une technologie que la section **Technologies** montre par l'hôte d'une machine virtuelle ne compte pas ici : elle compte sur l'hôte. Voir [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts). Les utilitaires installés sur ses serveurs comptent sur le serveur.
+
+Un utilisateur qui lit les applications sans lire l'infrastructure voit quand même cet onglet, le badge de l'en-tête et la colonne de la liste, pour les applications qu'il peut lire.
+
+#### Identifiants de vulnérabilité { #application-identifiers }
+
+Quand l'application suit un logiciel, le groupe **Identifiants de vulnérabilité** réunit les identifiants CPE et les noms CVE.org de ce logiciel. Il est replié, et son titre dit ce qu'il contient. Sans identifiant, aucune vulnérabilité ne peut être recherchée : **En ajouter un** ouvre le groupe. Il faut `applications:member` pour le modifier. Le logiciel est partagé : un changement vaut pour toutes les applications qui le suivent. Voir [Identifiants de vulnérabilité](technologies.md#vulnerability-identifiers).
 
 ---
 
@@ -907,7 +923,7 @@ Custom ERP;lob;;Moderate;Active;2018-03-20;false
 
 [Kad](ai-assistant.md) lit la version, la date de mise en service, la date de fin de support et la date de retrait de chaque application. Il filtre, trie et regroupe les applications selon ces dates. Sa liste garde les applications retirées, alors que le rapport [Fins de support](end-of-support.md) ne garde que celles en service.
 
-Kad lit le [logiciel suivi](#tracked-software) d'une application, avec ses versions et ses vulnérabilités. Dans un aperçu que vous approuvez, il choisit ce logiciel, cesse de le suivre, indique que l'application est développée en interne, ou change ses versions et ses alertes. Remplacer le logiciel ou cesser de le suivre ne s'annule pas, car ses versions sont retirées.
+Kad lit le [logiciel suivi](#tracked-software) d'une application, avec ses versions et ses vulnérabilités. Dans un aperçu que vous approuvez, il choisit ce logiciel, cesse de le suivre, indique que l'application est développée en interne, ou change ses versions et ses alertes. Remplacer le logiciel ou cesser de le suivre ne s'annule pas, car ses versions sont retirées. Avec votre approbation, il réunit aussi à l'application une technologie ou un utilitaire qui est le même produit. Cela ne s'annule pas non plus.
 
 Kad déclare aussi une technologie sur une application, ou la retire, avec sa version, sa version exacte et, si vous le demandez, sur les serveurs de déploiement de l'application. Il faut pour cela le droit de lire les applications et le niveau Membre sur l'infrastructure. Un Business Contributor ne le fait que sur les applications auxquelles il participe. Kad ne lie pas un système d'exploitation : renseignez-le sur la page du serveur. Chaque modification arrive sous forme d'aperçu que vous approuvez. Quand vous demandez à Kad de l'annuler, il remet exactement ce qu'il a changé. Une version créée au passage reste sur la technologie.
 

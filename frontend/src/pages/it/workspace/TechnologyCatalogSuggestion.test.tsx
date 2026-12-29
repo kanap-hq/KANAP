@@ -75,6 +75,8 @@ describe('TechnologyCatalogSuggestion', () => {
     postMock.mockResolvedValue(linked('utility'));
     patchMock.mockResolvedValue({ data: {} } as any);
     const { onAttached } = renderLine({ name: 'notepad++', cpe_products: [], cve_names: [] });
+    // The publisher has the name of the product: written once.
+    expect(await screen.findByText('Is it Notepad++?')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(notify).toHaveBeenCalled());
     await act(async () => { await notify.mock.calls[0][0].undo(); });

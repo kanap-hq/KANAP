@@ -65,7 +65,10 @@ The search covers the name, the publisher and the reference.
 
 ## Creating a utility { #create }
 
-Most utilities come from the [inventory import](inventory-import.md), with their versions and their servers. To add one by hand, click **New utility** and give its name, then its publisher if you know it.
+Most utilities come from the [inventory import](inventory-import.md), with their versions and their servers. To add one by hand, click **New utility** and type its name.
+
+- **It is a published product**: **Known products** lists up to five of them under the name. Click one to create the utility with its publisher, its identifiers and, for a product of the catalog, its versions. A product you already have shows its reference, and a click opens it.
+- **It is not in the list**: fill in the name, then the publisher if you know it.
 
 A name is unique among your technologies and your utilities together. When the name is taken, Kadratis says so: open the existing record and change its type if needed.
 
@@ -78,10 +81,10 @@ The page then shows, from top to bottom:
 - **Versions**: each version in service, with its ends of support and its alert switch. **Suggest versions** proposes published versions to tick.
 - **Servers**: the servers that have the utility, with the version of each one.
 - **Vulnerabilities**: the vulnerabilities found for these versions. Shown when vulnerabilities are followed.
-- **Vulnerability identifiers**: the CPE product identifiers and the CVE.org names that Kadratis uses to look up the vulnerabilities.
+- **Vulnerability identifiers**: the CPE product identifiers and the CVE.org names that Kadratis uses to look up the vulnerabilities. The group is folded, and its title says what it holds.
 - **Notes**: free text.
 
-These sections work as they do on a technology: see [Technologies](technologies.md). When the name looks like a product of the Kadratis catalog, a line at the top proposes to attach it. The utility then takes the identifiers and the versions of the catalog.
+These sections work as they do on a technology: see [Technologies](technologies.md). When no product is linked to the utility, a line at the top of the page helps you choose it. See [Linking a technology to its product](technologies.md#known-product).
 
 A utility has no owner, support contact, contract, budget line, project, link or document. If one of your utilities needs them, change it to a technology or an application.
 
@@ -113,7 +116,7 @@ No email goes out for a utility, even in the alerts: the emails go to the IT own
 
 Choose the new type. Before you confirm, the window says what stays, what moves, what no longer shows and what is lost. When you change several records, those that cannot change keep their type, with the reason, and the others go through.
 
-In every case, the versions, the servers, the vulnerabilities with your decisions, and the history stay. The record takes a new reference, and links to the old one open the new record. The change is written in the history. The [inventory import](inventory-import.md) follows the record: the next one updates it under its new type.
+The versions, the servers, the vulnerabilities with your decisions, and the history stay. The record takes a new reference, and links to the old one open the new record. A [merge](#merge) keeps less: see below. The change is written in the history. The [inventory import](inventory-import.md) follows the record: the next one updates it under its new type.
 
 ### Between technology and utility
 
@@ -124,7 +127,7 @@ The number stays: `TEC-29` becomes `UTI-29`. Nothing is erased.
 
 An application that declares the software keeps its link to it.
 
-### To an application
+### To an application { #to-application }
 
 Kadratis creates an application, and the record becomes its [tracked software](applications.md#tracked-software).
 
@@ -140,6 +143,17 @@ When **an application already has this name** and tracks no software, Kadratis c
 - The owners, contracts, incidents and other links of the record are added to those of the application.
 - The servers it is not on yet join the deployment of their environment. Kadratis creates the deployments that are missing.
 - **This change cannot be undone.**
+
+#### Merging the same product { #merge }
+
+When an application already tracks the same product, the record is merged into its tracked software. Click **Merge** in the [tracked software](applications.md#tracked-software) of the application, or use **Change type** on the record. Kadratis recognises the same product by its catalog entry, by a common identifier, or by its name.
+
+- **Versions, servers and vulnerabilities** are put together. A server that had the same version twice keeps one line, with its exact number.
+- **Decisions**: where the application already has one on a vulnerability, it stays. Elsewhere, the decision of the record is kept.
+- **The application** keeps its own fields. The owners, support contacts, contracts, budget lines, projects, links, documents and incidents of the record move to it.
+- **Servers it is not on yet** join the deployment of their environment. Kadratis creates the deployments that are missing.
+- **What is lost**: the history of the record, and its decisions where the application had its own. When the application had already taken over another record, old links to this one no longer work: the **Reference** line of the window says so.
+- **A merge cannot be undone.**
 
 ### From an application
 
@@ -163,8 +177,9 @@ The window gives the reason. A record keeps its type in these cases:
 
 - **Operating system**: it stays a technology.
 - **Name or catalog product already taken** by a record of the new type.
-- **Application of this name that already tracks a software**, to an application: click **Stop tracking** in that application first, or delete the record.
+- **Application of this name that tracks another software**, to an application: click **Stop tracking** in that application first, or delete the record.
 - **Technology or utility declared by applications**, to an application: remove these links first.
+- **Notes too long to be joined**, in a merge: the window names them. Shorten one, then try again.
 - **Application used by interfaces**: it is the source, the target or the middleware of an interface, or interface flows go through its deployments.
 - **Suite** that holds applications.
 - **Contract or budget line you cannot see**, linked to the record, when the change is to or from an application. Ask someone who can see it to make the change.
@@ -187,7 +202,7 @@ To keep a single tool that was left aside, use **Take back** in the import. To r
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the utilities and, with your approval, creates, changes and deletes them and changes the type of a record. Ask, for example: "Which servers have 7-Zip, and in which version?" or "Change TEC-29 to a utility." When an application and a technology have the same name, Kad asks which one you mean. Like on the screen, turning an application into a technology or a utility cannot be undone.
+[Kad](ai-assistant.md) reads the utilities and, with your approval, creates, changes and deletes them, links them to their product, changes the type of a record, and merges one into the application that tracks the same product. Ask, for example: "Which servers have 7-Zip, and in which version?" or "Change TEC-29 to a utility." When an application and a technology have the same name, Kad asks which one you mean. Like on the screen, a merge cannot be undone, nor can turning an application into a technology or a utility.
 
 ## Tips
 

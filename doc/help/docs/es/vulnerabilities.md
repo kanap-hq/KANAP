@@ -6,7 +6,7 @@ La página Vulnerabilidades lista las vulnerabilidades publicadas (CVE) que afec
 
 ## Disponibilidad
 
-Las vulnerabilidades se siguen por defecto en la nube. En una instalación local están desactivadas hasta que su administrador las activa en [Fuentes externas](external-feeds.md), y el servidor debe entonces alcanzar la NVD (la base de datos nacional de vulnerabilidades de Estados Unidos) y la lista CVE.org, o una réplica de cada una. El mismo interruptor lee también tres fuentes de explotación, o una réplica de cada una: el catálogo de la CISA, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Mientras están desactivadas, Kadratis no muestra nada de ello: ni página, ni columna en las listas de tecnologías, activos y aplicaciones, ni sección o insignia en una ficha, ni mosaico en el panel de control, ni ajuste de notificación, ni correo. Kad tampoco responde sobre vulnerabilidades.
+Las vulnerabilidades se siguen por defecto en la nube. En una instalación local están desactivadas hasta que su administrador las activa en [Fuentes externas](external-feeds.md), y el servidor debe entonces alcanzar la NVD (la base de datos nacional de vulnerabilidades de Estados Unidos) y la lista CVE.org, o una réplica de cada una. El mismo interruptor lee también tres fuentes de explotación, o una réplica de cada una: el catálogo de la CISA, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Mientras están desactivadas, Kadratis no muestra nada de ello: ni página, ni columna en las listas de tecnologías, activos y aplicaciones, ni pestaña, sección o insignia en una ficha, ni mosaico en el panel de control, ni ajuste de notificación, ni correo. Kad tampoco responde sobre vulnerabilidades.
 
 ## Cómo las encuentra Kadratis { #como-las-encuentra-kanap }
 
@@ -19,9 +19,9 @@ Las fichas de CVE.org se utilizan según las [condiciones de uso del programa CV
 
 Cada tecnología se compara así:
 
-- **Productos**: una tecnología se compara por sus identificadores de producto CPE y sus nombres CVE.org (consulte [Tecnologías](technologies.md#identificadores-de-vulnerabilidad)). Los identificadores CPE también sirven para las fichas CVE.org que los llevan, como las de Red Hat. Para una tecnología sin ninguno de los dos no se busca nada: la lista de tecnologías muestra **Sin identificador**. Los sistemas operativos del catálogo también tienen identificadores CPE. Red Hat Enterprise Linux recibe también las vulnerabilidades que Red Hat clasifica bajo sus flujos de aplicaciones (AppStream). Las tecnologías retiradas quedan fuera.
+- **Productos**: una tecnología se compara por sus identificadores de producto CPE y sus nombres CVE.org (consulte [Tecnologías](technologies.md#vulnerability-identifiers)). Los identificadores CPE también sirven para las fichas CVE.org que los llevan, como las de Red Hat. Para una tecnología sin ninguno de los dos no se busca nada: la lista de tecnologías muestra **Sin identificador**. Los sistemas operativos del catálogo también tienen identificadores CPE. Red Hat Enterprise Linux recibe también las vulnerabilidades que Red Hat clasifica bajo sus flujos de aplicaciones (AppStream). Las tecnologías retiradas quedan fuera.
 - **Nombres CVE.org**: los nombres de editor y de producto tal como el editor los escribe en sus fichas, por ejemplo el editor `SAP_SE` y el producto `SAP HANA Database`. La comparación ignora mayúsculas, minúsculas y puntuación, y por lo demás exige el nombre exacto. Un nombre parecido no coincide, así que cada variante de un producto se declara por separado. Un nombre puede llevar una versión: entonces solo vale para las versiones de la tecnología cuya etiqueta empieza por esa versión, por ejemplo `2019` para `Windows Server 2019`. Cuando una etiqueta empieza por varias de ellas, solo cuenta la más larga: `2012 R2` lleva `2012` y `2012 R2`, y solo recibe el nombre de `2012 R2`.
-- **Versiones**: solo cuentan las versiones en uso: instaladas en un servidor en servicio, o usadas por una aplicación en servicio. Las vulnerabilidades publicadas de las demás versiones aparecen solo en la tecnología, a título informativo (consulte [Tecnologías](technologies.md#vulnerabilidades)).
+- **Versiones**: solo cuentan las versiones en uso: instaladas en un servidor en servicio, o usadas por una aplicación en servicio. Las vulnerabilidades publicadas de las demás versiones aparecen solo en la tecnología, a título informativo (consulte [Tecnologías](technologies.md#vulnerabilities)).
 - **Números de versión**: las versiones se comparan por sus números, parte por parte. `2016 SP3` cuenta como 2016 y `19c` como 19. Una versión de menos de tres números vale por toda su rama: `9.0` abarca todas las `9.0.x`. Una versión que Kadratis no puede comparar, como una etiqueta sin número, cuenta como afectada.
 - **Versiones de las fichas del editor**: las mismas reglas se aplican a las versiones que lista una ficha CVE.org. Una versión que Kadratis no puede comparar con las del editor cuenta como afectada, y su columna **Coincidencia** indica **Por confirmar**. Ocurre cuando su versión lleva el nombre de un año y el editor numera sus componentes, por ejemplo `2021` frente a `106`. Compruebe entonces en la ficha del editor si su versión está afectada.
 - **Sistemas operativos**: Red Hat Enterprise Linux, Debian, Oracle Linux, AlmaLinux, Rocky Linux, SUSE Linux Enterprise Server y CentOS se comparan por su versión principal, y Ubuntu por su año y mes, tal como los publica la NVD: `9.4` recibe las vulnerabilidades de `9`, y `22.04.3 LTS` las de `22.04`. IBM AIX, IBM i y Oracle Solaris se comparan por sus dos primeros números: `7.3.2` recibe las vulnerabilidades de `7.3`. Sin [versión exacta](#exact-version), Windows Server se compara solo por su año: una versión `2019` está afectada por todas las vulnerabilidades de Windows Server 2019, incluidas las que una actualización ya corrigió. Con ella, por ejemplo `10.0.17763.5329`, Kadratis tiene en cuenta las actualizaciones instaladas. 2012 y 2012 R2 se distinguen por su etiqueta, igual que 2008 y 2008 R2.
@@ -61,7 +61,7 @@ Una distribución corrige sus paquetes sin cambiar el número del editor: `opens
 
 ### Contenedores { #containers }
 
-Los contenedores de una aplicación se examinan de la misma manera, a partir de la lista de sus componentes. En la pestaña **Operaciones** de la aplicación, en **Vulnerabilidades**, **Añadir un archivo CycloneDX** acepta el archivo de una o varias imágenes, en formato CycloneDX (JSON). La mayoría de los escáneres de imágenes lo generan, por ejemplo:
+Los contenedores de una aplicación se examinan de la misma manera, a partir de la lista de sus componentes. En la pestaña **Vulnerabilidades** de la aplicación, en **Contenedores**, **Añadir un archivo CycloneDX** acepta el archivo de una o varias imágenes, en formato CycloneDX (JSON). La mayoría de los escáneres de imágenes lo generan, por ejemplo:
 
 ```bash
 syft nginx:1.27-alpine -o cyclonedx-json=nginx.cdx.json
@@ -88,6 +88,17 @@ Un servidor o una aplicación puede llevar la versión exacta instalada, por eje
 - **La fila**: se queda mientras un servidor o una aplicación esté afectado. Sus recuentos, sus filtros y su panel lateral dejan fuera a los demás. Cuando ya no queda ningún servidor ni ninguna aplicación afectados, la fila indica **Descartada** o **Ya no coincide**.
 - **Casos dudosos**: la NVD nombra a veces de otra manera las actualizaciones de una versión, como la Update 3c de ESXi 8.0. Cuando ninguna fuente muestra una corrección para su número, la fila se queda e indica «Por confirmar: versión no comparable».
 - **Distribuciones Linux, IBM AIX, IBM i y Oracle Solaris**: una versión exacta no cambia nada, porque sus editores entregan correcciones sin cambiar ese número.
+
+### Número exacto desconocido { #exact-number-unknown }
+
+Una versión como 23.4 puede ocultar varios números exactos. Cuando una vulnerabilidad está corregida en la 23.4.88 y un servidor solo indica 23.4, la corrección quizá ya está instalada. La fila indica entonces **Número exacto desconocido** en la columna **Coincidencia**. Un signo de interrogación junto a la versión nombra los servidores y las aplicaciones que hay que comprobar.
+
+- **Qué hacer**: introduzca el número exacto en el servidor o en la aplicación. Kadratis sabe entonces si la vulnerabilidad todavía le afecta.
+- **Hasta entonces**: la fila sigue abierta y contada.
+- **En las fichas**: un signo de interrogación junto a la versión dice cuántas vulnerabilidades quizá ya están corregidas. Haga clic en la versión para ir adonde se introduce su número.
+- **Dos fichas de la misma versión con números diferentes**: a menudo, una tiene su número exacto y la otra no.
+
+Esta marca no aparece cuando no hay ninguna versión registrada, cuando la corrección está en otra rama, ni para las distribuciones Linux, IBM AIX, IBM i y Oracle Solaris.
 
 ## Alertas
 
@@ -137,7 +148,7 @@ En un servidor Linux cuyos paquetes se examinan, las vulnerabilidades de sus paq
 
 Una máquina virtual o un invitado no cuenta las vulnerabilidades de su host. Una vulnerabilidad de VMware ESXi solo cuenta en los hosts ESXi. Contar a través de los hosts pondría una sola vulnerabilidad de un hipervisor en casi todos los servidores y aplicaciones de un parque virtualizado.
 
-El alcance a través de otro activo sigue visible, sin contarse: en el panel lateral de una vulnerabilidad, bajo **A través de otro activo**, y en la ficha de un activo, bajo una línea cerrada **Plataforma subyacente (n)** de su sección **Vulnerabilidades**. Esa línea agrupa lo que solo viene de un host, como el ESXi del host en el que se ejecuta una máquina virtual. Consulte [Activos](assets.md#operations).
+El alcance a través de otro activo sigue visible, sin contarse: en el panel lateral de una vulnerabilidad, bajo **A través de otro activo**, y en la ficha de un activo, bajo una línea cerrada **Plataforma subyacente (n)** de su sección **Vulnerabilidades**. Esa línea agrupa lo que solo viene de un host, como el ESXi del host en el que se ejecuta una máquina virtual. Consulte [Activos](assets.md#asset-vulnerabilities).
 
 ## La lista
 
@@ -171,7 +182,7 @@ El icono de información junto al título de la página indica cuándo leyó Kad
 | **Estado** | **Por revisar**, **Tratada** o **No afectada** |
 | **Nota** | La nota de la fila. Oculta por defecto |
 | **Publicación** | La fecha de publicación |
-| **Coincidencia** | Lo que no es seguro en la fila: **Fuentes discrepan**, **Por confirmar** (versión no comparable) o **Potencial** (ninguna versión registrada). La casilla queda vacía cuando la versión está en el intervalo publicado. Una fila que ya no coincide aparece en gris e indica **Descartada** cuando lo decidió una fuente, o **Ya no coincide** en los demás casos, por ejemplo cuando la versión ya no está en uso. Mientras una fuente deja una duda, un signo de interrogación junto a la **Versión** indica el motivo al pasar el cursor. Pase el cursor sobre el valor para leer el motivo completo, quién decidió y cuándo. El filtro de la columna nombra cada caso por completo, **Afectada** incluido |
+| **Coincidencia** | Lo que no es seguro en la fila: **Fuentes discrepan**, **Por confirmar** (versión no comparable), **Potencial** (ninguna versión registrada) o **Número exacto desconocido** (consulte [Número exacto desconocido](#exact-number-unknown)). En los demás casos, la casilla queda vacía cuando la versión está en el intervalo publicado. Una fila que ya no coincide aparece en gris e indica **Descartada** cuando lo decidió una fuente, o **Ya no coincide** en los demás casos, por ejemplo cuando la versión ya no está en uso. Mientras una fuente deja una duda, un signo de interrogación junto a la **Versión** indica el motivo al pasar el cursor. Pase el cursor sobre el valor para leer el motivo completo, quién decidió y cuándo. El filtro de la columna nombra cada caso por completo, **Afectada** incluido |
 
 **Filtros**: cada columna tiene su propio filtro bajo su encabezado. **Servidores** y **Aplicaciones** listan los servidores y las aplicaciones que una vulnerabilidad alcanza por vínculos directos: busque uno por nombre o referencia y marque uno o varios. Varios valores conservan las filas de cualquiera de ellos, y un filtro en las dos columnas conserva las filas que cumplen ambos. El filtro **Aplicaciones** requiere el derecho de leer las aplicaciones. **Gravedad**, **Software**, **Tipo**, **Versión**, **Editor**, **Fuente**, **Coincidencia**, **Estado** y **Explotada** ofrecen casillas (**Versión** ofrece también **Sin registrar**, **Explotada** ofrece **Sí** y **No**), **Puntuación** un número, **EPSS (%)** un porcentaje mínimo de 0 a 100, **Publicación** una fecha, **CVE** y **Resumen** un texto. **Fuente** ofrece **NVD**, **Editor** y **Ambas**: una fila que cotejaron ambas fuentes queda bajo cada una de ellas, y **Ambas** solo conserva esas filas. Las filas aún **Por revisar** que ya no coinciden solo aparecen si marca **Descartada** o **Ya no coincide** en **Coincidencia**. La exportación y el cambio de estado en bloque lo siguen, como siguen los demás filtros de columna. El cuadro de búsqueda sobre la cuadrícula busca en el identificador CVE, el resumen y el nombre del software.
 
@@ -264,7 +275,7 @@ Por ejemplo, para marcar todas las versiones sin registrar de PostgreSQL como no
 
 Haga clic en una fila para abrir su vulnerabilidad en un panel lateral. Su encabezado queda visible, con el identificador CVE, la gravedad, el icono de información cuando la puntuación viene del editor, y el icono de alerta cuando la vulnerabilidad está explotada activamente. **Cerrar** (la cruz) o Esc cierra el panel. El panel abarca todas las tecnologías y versiones a las que afecta la vulnerabilidad. Verá, en este orden:
 
-- **Software y versiones**: cada versión afectada, con su **Estado** y una nota. Bajo cada versión, las insignias de las fuentes que la cotejaron, y una línea que dice qué fuente decidió, desde cuándo, y la versión que corrige la vulnerabilidad cuando la fuente la nombra. Por ejemplo: «Descartada por CVE.org el 27 dic 26: corregida en 13.2.9». **Por qué esta fila** abre los criterios de cada fuente en lenguaje claro, cada línea empieza por su fuente, por ejemplo «NVD: Identificador CPE a:apache:tomcat: versiones anteriores a 9.0.99» o «CVE.org: Apache Software Foundation · Apache Tomcat: versiones 9.0.0 a 9.0.98 afectadas». Cuando dos fuentes discrepan, la línea bajo la versión nombra ambas. **Por qué esta fila** ya está entonces abierto, y muestra la lectura de cada una.
+- **Software y versiones**: cada versión afectada, con su **Estado** y una nota. Bajo cada versión, las insignias de las fuentes que la cotejaron, y una línea que dice qué fuente decidió, desde cuándo, y la versión que corrige la vulnerabilidad cuando la fuente la nombra. Por ejemplo: «Descartada por CVE.org el 27 dic 26: corregida en 13.2.9». **Por qué esta fila** abre los criterios de cada fuente en lenguaje claro, cada línea empieza por su fuente, por ejemplo «NVD: Identificador CPE a:apache:tomcat: versiones anteriores a 9.0.99» o «CVE.org: Apache Software Foundation · Apache Tomcat: versiones 9.0.0 a 9.0.98 afectadas». Cuando dos fuentes discrepan, la línea bajo la versión nombra ambas. **Por qué esta fila** ya está entonces abierto, y muestra la lectura de cada una. Cuando falta un número exacto, la versión indica **Número exacto desconocido**: pase el cursor por encima para ver en qué servidores o aplicaciones.
 - La descripción, cortada a tres líneas (**Ver más** muestra el resto), el vector CVSS y los enlaces de referencia (avisos del editor, parches).
 - **Fuentes**: el estado de la vulnerabilidad en la NVD (**analizada**, **pendiente de análisis**, **no analizada**, **rechazada** o **aún no vinculada a este producto**), con un enlace a su ficha de la NVD. Cuando Kadratis ha leído la ficha del editor, una segunda línea indica quién la publicó y cuándo, su última actualización, y **Ver en CVE.org**.
 - **Explotación**, cuando se conoce un catálogo, una puntuación EPSS o un identificador europeo. Consulte [Explotación](#exploitation).
@@ -309,7 +320,7 @@ El correo a los responsables de TI anuncia una vulnerabilidad explotada de cualq
 
 ## Exportación
 
-**Exportar** descarga las vulnerabilidades que cumplen los filtros como archivo CSV o Excel, una fila por fila de la cuadrícula, en su orden. El separador del archivo CSV y el nombre de la hoja siguen el idioma de su pantalla. Los títulos de las columnas y los valores fijos están en inglés en todos los idiomas. En el archivo Excel, las puntuaciones, el EPSS y las fechas son valores que Excel puede ordenar y filtrar. Su columna **Match** da `Version in range` (vacío en pantalla), `To confirm: the sources disagree` (**Fuentes discrepan**), `Version not comparable` (**Por confirmar**), `Version unknown` (**Potencial**), `Ruled out` (**Descartada**) o `No longer matches` (**Ya no coincide**). Su columna **State** da `To review` (**Por revisar**), `Handled` (**Tratada**) o `Not affected` (**No afectada**). La columna **Source** da `NVD`, `CVE.org` o `Kadratis`, separados por comas cuando varias fuentes cotejaron la fila. Las dos últimas columnas son `Type` y `Software of`, que nombra las aplicaciones que siguen el software. Por encima de 10 000 vulnerabilidades, acote primero los filtros.
+**Exportar** descarga las vulnerabilidades que cumplen los filtros como archivo CSV o Excel, una fila por fila de la cuadrícula, en su orden. El separador del archivo CSV y el nombre de la hoja siguen el idioma de su pantalla. Los títulos de las columnas y los valores fijos están en inglés en todos los idiomas. En el archivo Excel, las puntuaciones, el EPSS y las fechas son valores que Excel puede ordenar y filtrar. Su columna **Match** da `Version in range` (en pantalla, vacío), `Exact number unknown` (**Número exacto desconocido**), `To confirm: the sources disagree` (**Fuentes discrepan**), `Version not comparable` (**Por confirmar**), `Version unknown` (**Potencial**), `Ruled out` (**Descartada**) o `No longer matches` (**Ya no coincide**). Su columna **State** da `To review` (**Por revisar**), `Handled` (**Tratada**) o `Not affected` (**No afectada**). La columna **Source** da `NVD`, `CVE.org` o `Kadratis`, separados por comas cuando varias fuentes cotejaron la fila. Las dos últimas columnas son `Type` y `Software of`, que nombra las aplicaciones que siguen el software. Por encima de 10 000 vulnerabilidades, acote primero los filtros.
 
 ## Notificaciones por correo electrónico
 
@@ -325,16 +336,16 @@ Los destinatarios son los responsables de TI de la tecnología cuya cuenta está
 ## Dónde aparecen también las vulnerabilidades
 
 - **Lista de tecnologías**: la columna **Vulnerabilidades por revisar**, en naranja cuando algunas son críticas o altas. Consulte [Tecnologías](technologies.md#trabajar-con-la-lista).
-- **Espacio de trabajo de la tecnología**: la sección **Vulnerabilidades** de la pestaña Cumplimiento. Consulte [Tecnologías](technologies.md#vulnerabilidades).
+- **Espacio de trabajo de la tecnología**: la pestaña **Vulnerabilidades**. Consulte [Tecnologías](technologies.md#vulnerabilities).
 - **Ficha de utilidad**: la sección **Vulnerabilidades**. Consulte [Utilidades](utilities.md#record).
 - **Listas de activos y aplicaciones**: la columna **Vulnerabilidades por revisar**. Consulte [Activos](assets.md#working-with-the-list) y [Aplicaciones](applications.md#working-with-the-list).
-- **Fichas de activo y aplicación**: la sección **Vulnerabilidades** y la insignia de vulnerabilidades graves en el encabezado. Consulte [Activos](assets.md#operations) y [Aplicaciones](applications.md#operations).
+- **Fichas de activo y aplicación**: la pestaña **Vulnerabilidades** y la insignia de vulnerabilidades graves en el encabezado. Consulte [Activos](assets.md#asset-vulnerabilities) y [Aplicaciones](applications.md#application-vulnerabilities).
 - **Panel de control**: el mosaico **Vulnerabilidades del parque**. Consulte [Mi panel de control](my-dashboard.md#vulnerabilities).
 - **Kad**: el asistente responde a preguntas sobre vulnerabilidades y cambia su estado. Consulte [Preguntar al asistente](#preguntar-al-asistente).
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las vulnerabilidades con los mismos derechos que esta página. Cuenta las filas y las CVE distintas, como la página, conserva las tecnologías en uso en el parque cuando usted lo pide, y dice cuándo leyó Kadratis cada fuente por última vez. Para una tecnología, solo dice que no hay ninguna vulnerabilidad conocida después de una búsqueda que se completó, y si no, da el motivo. Pregunte, por ejemplo: «¿Cuántas vulnerabilidades críticas quedan por revisar en PostgreSQL, por versión?» o «¿Qué CVE explotadas alcanzan APP-4?»
+[Kad](ai-assistant.md) lee las vulnerabilidades con los mismos derechos que esta página. Cuenta las filas y las CVE distintas, como la página, conserva las tecnologías en uso en el parque cuando usted lo pide, y dice cuándo leyó Kadratis cada fuente por última vez. Para una tecnología, solo dice que no hay ninguna vulnerabilidad conocida después de una búsqueda que se completó, y si no, da el motivo. También dice dónde falta un número exacto y qué vulnerabilidades podría aclarar, y compara dos fichas de la misma versión, CVE por CVE. Pregunte, por ejemplo: «¿Cuántas vulnerabilidades críticas quedan por revisar en PostgreSQL, por versión?» o «¿Qué CVE explotadas alcanzan APP-4?»
 
 Kad también responde a partir de la vista **Por actualizar**, con las mismas filas en el mismo orden. Pregunte, por ejemplo: «¿Qué deberíamos actualizar primero?» o «¿Qué actualizaciones necesita AST-12?» Indica la versión a la que pasar, lo que corrige, lo que queda por confirmar o abierto, y los servidores y las aplicaciones afectados.
 
@@ -348,7 +359,7 @@ Un cambio abarca 5000 filas como máximo, como **Cambiar el estado**. La vista p
 
 Pregunte, por ejemplo: «Marca CVE-2024-3094 como no afectada en TEC-3 versión 5.6, el paquete no está instalado» o «Pasa las filas críticas de PostgreSQL 14 a tratada con la nota "parcheado en marzo"».
 
-El nuevo cotejo (**Actualizar**) se queda en la sección **Vulnerabilidades** de la tecnología. Consulte [Tecnologías](technologies.md#vulnerabilidades).
+El nuevo cotejo (**Actualizar**) se queda en la sección **Vulnerabilidades** de la tecnología. Consulte [Tecnologías](technologies.md#vulnerabilities).
 
 ## Consejos
 

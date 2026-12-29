@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import useDebouncedValue from '../../../hooks/useDebouncedValue';
 import { LOOKUP_DEBOUNCE_MS } from '../../../hooks/useLookupPicker';
-import { PRODUCT_SEARCH_MIN, searchKnownProducts, type KnownProductChoice } from './knownProducts';
+import { editorBeside, PRODUCT_SEARCH_MIN, searchKnownProducts, type KnownProductChoice } from './knownProducts';
 
 const cutSx = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 
@@ -50,7 +50,7 @@ export default function KnownProductMatches({ text, disabled, onPick }: {
               }}
             >
               <Box component="span" sx={cutSx}>{choice.name}</Box>
-              {choice.editor && <Box component="span" sx={{ ...cutSx, flex: '1 1 0', fontSize: 12, color: 'kanap.text.tertiary' }}>{choice.editor}</Box>}
+              {editorBeside(choice.name, choice.editor) && <Box component="span" sx={{ ...cutSx, flex: '1 1 0', fontSize: 12, color: 'kanap.text.tertiary' }}>{choice.editor}</Box>}
               {choice.record && <Box component="span" sx={{ ml: 'auto', flexShrink: 0, fontSize: 12, fontFamily: MONO_FONT_FAMILY, color: 'kanap.text.tertiary' }}>{choice.record.reference}</Box>}
             </Box>
           </Box>

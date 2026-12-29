@@ -94,7 +94,7 @@ The software of a server that waits for an answer waits with it.
 
 ### Software
 
-Kadratis gives each software one of the [three types](utilities.md#three-types): application, technology or utility. A product of the catalog is a technology. Agents, browsers, office and administration tools are utilities. Software with the name of one of your applications joins that application.
+Kadratis gives each software one of the [three types](utilities.md#three-types): application, technology or utility. A product of the catalog is a technology. Agents, browsers, office and administration tools are utilities. Software with the name of one of your applications joins that application. The import creates no technology or utility with the name of one of your applications, unless you choose it.
 
 Kadratis asks you only about the software it cannot place:
 
@@ -113,8 +113,10 @@ When the inventory and a record disagree, that is a question like the others. Wh
 | Software the inventory no longer reads on a server, or no longer follows | **Remove** takes it off the server in Kadratis. It comes back if an import reads it again. **Keep** leaves it. |
 | Software or an operating system someone removed from the record, and the inventory still reads | **Put back** or **Leave it out**. |
 | A server the inventory no longer reads | **Retire the record** gives it the Retired lifecycle and deletes nothing. **Keep** leaves the record as it is. |
-| One of your applications has no deployment for the server | **Create the deployment** or **Ignore**. |
+| The application of the software has no deployment in the environment of the server, or has several | Choose the **Deployment**, then **Confirm**. Or **Ignore**. |
 | Several answers are possible, or the value belongs to another source such as Netbox | **Open the record** to settle it there, or **Keep**. |
+
+**Which deployment is this server in?** The menu lists the deployments in service of the application, then a new deployment for each environment that has none. Kadratis selects the only deployment of the application, or a new one in the environment of the server. Change it if needed. When the application has exactly one deployment in that environment, Kadratis asks nothing. If the deployment you chose is no longer in service at the update, the question comes back.
 
 When you take the inventory, the record changes at the next update. Until then, the row is under **Records updated**. Once you have taken a version, the next imports keep it up to date.
 
@@ -145,8 +147,10 @@ The AI model receives the publisher, name, versions and systems of a software, a
 
 - **New servers**: each one has a type, an environment and a location, proposed from the inventory, your last choices and your other servers. A location you create here is written with the rest, when you click **Update Kadratis**. Change them on the row, or for every new server on the line **For all of them**. **Change** links the server to a record you already have. **Ignore** leaves it aside, with its software.
 - **Servers already in Kadratis**: the record each server was recognised as, and why.
-- **Records updated**: a new operating system or exact number on a server you already have, and the differences where you took the inventory.
-- **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities).
+- **Records updated**: a new operating system or exact number on a server you already have, the differences where you took the inventory, and the technologies and utilities to complete.
+- **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities). A new application also shows the environments of its deployments.
+
+A technology or a utility typed by hand without an identifier is completed at the next update, when Kadratis is certain of the product: the same name, and no other publisher. The row says, for example, "To complete: publisher Grafana Labs, identifiers of Grafana". Its name stays, and the identifiers you removed do not come back. The automatic update of GLPI does not complete these records.
 
 **Change** corrects what Kadratis or Kad found. **Undo** cancels your own answer.
 
