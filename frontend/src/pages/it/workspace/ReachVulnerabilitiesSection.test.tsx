@@ -149,7 +149,8 @@ describe('ReachVulnerabilitiesSection', () => {
 
   it('shows "Declared" alone without the record action', () => {
     renderSection({ kind: 'application', subjectReference: 'APP-3', data: { rows: [row({ servers: [], declared: true })], totals: { open: 6, severe: 3, exploited_severe: 1 } } });
-    expect(screen.getByText('Declared')).toBeTruthy();
+    // It leads to the technologies of the application, where the link is taken off.
+    expect(screen.getByRole('link', { name: 'Declared' }).getAttribute('href')).toBe('/it/applications/APP-3/operations');
     expect(screen.queryByRole('button', { name: 'Record on a server' })).toBeNull();
   });
 

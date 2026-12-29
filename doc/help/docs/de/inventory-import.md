@@ -162,7 +162,7 @@ Eine Software, die die Aktualisierung anlegt, hat ein Menü für ihren Typ: **Ne
 
 Eine Software, die einer Ihrer Anwendungen zugeordnet wird, wird zu deren [verfolgter Software](applications.md#tracked-software). Die Aktualisierung verknüpft den Server mit der Anwendung und erfasst die Version. Sie brauchen die Berechtigung `applications:member`.
 
-Nach **Nicht mehr verfolgen** bei einer Anwendung führt der Import ihre Bereitstellungen weiter und verfolgt für sie keine Software, bis jemand eine wählt. Nach einem Wechsel der Software schreibt der nächste Import die Versionen zur neuen.
+Nach **Entfernen** bei der verfolgten Software einer Anwendung führt der Import ihre Bereitstellungen weiter und verfolgt für sie keine Software, bis jemand eine wählt. Nach einem Wechsel der Software schreibt der nächste Import die Versionen zur neuen.
 
 Wenn Sie keine Dienstprogramme erfassen möchten, klicken Sie auf **Dienstprogramme nicht mehr erfassen** in der Gruppe **Dienstprogramme**. Sie brauchen das Recht, die Einstellungen der IT-Landschaft zu verwalten (`settings:admin`), und die Schaltfläche erscheint, wenn Schwachstellen verfolgt werden. Neue Dienstprogramme werden dann beiseitegelassen, unter **Dienstprogramme, die Sie nicht erfassen**. Die vorhandenen bleiben aktuell. **Aufheben** erfasst ein einzelnes, und **Dienstprogramme wieder erfassen** holt alle zurück.
 

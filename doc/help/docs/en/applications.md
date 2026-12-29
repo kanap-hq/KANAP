@@ -381,7 +381,7 @@ When you confirm, the version typed on the application is recorded on each of it
 **What the section shows**: the name and the publisher of the software, the other applications that track it (**Also tracked by**), and one line per version, with its server, the day it was read (**By hand** for a version you typed), its end of support and its vulnerabilities. An [inventory import](inventory-import.md) keeps the versions up to date.
 
 - **Add a version** records a version on a server, or without a server. The list offers the known versions, newest first. You can also type another number. The cross at the end of a line removes it. When the application leaves a server, its software leaves it too, unless another application deployed there tracks the same software. A server out of service keeps its software.
-- **Change** replaces the software, and **Stop tracking** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version. After **Stop tracking**, the [inventory import](inventory-import.md) keeps the deployments up to date and tracks software again only once someone chooses it. After **Change**, the next import records the versions on the new software.
+- **Change** replaces the software, and **Remove** removes it. Both ask you to confirm, because the versions recorded for this application go too. A server shared with another application that tracks the same software keeps its version. After **Remove**, the [inventory import](inventory-import.md) keeps the deployments up to date and tracks software again only once someone chooses it. After **Change**, the next import records the versions on the new software.
 - **Include in vulnerability alerts** is on by default. Turn it off to leave this software out of the counts and the emails. See [Alerts](vulnerabilities.md#alerts). This setting applies to every application that tracks the software. When some of them are not visible to you, their number shows under the switch.
 
 The versions then show in the list, in the header, in the properties panel and in the export. When you import a file you exported, these versions stay as they are.
@@ -399,7 +399,7 @@ The **Vulnerabilities** section lists the vulnerabilities still to review on the
 | Column | What it shows |
 |---|---|
 | **Software**, **Version** | The software and its version. **Version not recorded (potentially concerned)** when no version is named |
-| **Servers** | The deployment servers that have this technology and version recorded on themselves. **Declared** when the application declares it and no server has it. **Record on a server** then offers its deployment servers, as in **Technologies** |
+| **Servers** | The deployment servers that have this technology and version recorded on themselves. **Declared** when the application declares it and no server has it: click it to open **Technologies**, where you can remove it. **Record on a server** then offers its deployment servers, as in **Technologies** |
 | **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
 | **Total** | The distinct vulnerabilities still to review on this line |
 

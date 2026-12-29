@@ -2982,7 +2982,8 @@
         "technologyLink": {
           "declared": "Declared",
           "hosted": "Hosted",
-          "both": "Declared and hosted"
+          "both": "Declared and hosted",
+          "declaredHint": "Linked to the application in the Operations tab, where you can remove it."
         },
         "versionUnknown": "Unknown version",
         "endsWithinMonths_one": "Ends within {{count}} month",
@@ -5276,7 +5277,7 @@
       "declared_by_one": "{{count}} application declares it: remove this link first.",
       "declared_by_other": "{{count}} applications declare it: remove these links first.",
       "name_taken": "{{space}} already has this name.",
-      "application_follows": "The application of this name tracks another software. Click “Stop tracking” in that application first, or delete this record.",
+      "application_follows": "The application of this name tracks another software. Click “Remove” beside its tracked software first, or delete this record.",
       "catalog_taken": "{{space}} already follows this catalog product.",
       "interfaces_one": "It is the source or target of {{count}} interface.",
       "interfaces_other": "It is the source or target of {{count}} interfaces.",
@@ -5372,10 +5373,10 @@
     "inHouseSaved": "Application developed in house.",
     "notInHouse": "No longer in house",
     "modify": "Change",
-    "stop": "Stop tracking",
+    "stop": "Remove",
     "addVersion": "Add a version",
     "followed": "{{name}} is tracked.",
-    "stopTitle": "Stop tracking {{name}}?",
+    "stopTitle": "Remove {{name}}?",
     "replaceTitle": "Track {{name}} instead?",
     "replace": "Replace",
     "leave_one": "The version of {{name}} is removed from this application.",

@@ -177,7 +177,7 @@ La ventana da el motivo. Una ficha conserva su tipo en estos casos:
 
 - **Sistema operativo**: sigue siendo una tecnología.
 - **Nombre o producto del catálogo ya usado** por una ficha del nuevo tipo.
-- **Aplicación con este nombre que sigue otro software**, hacia una aplicación: haga clic primero en **Dejar de seguir** en esa aplicación, o elimine la ficha.
+- **Aplicación con este nombre que sigue otro software**, hacia una aplicación: haga clic primero en **Quitar** junto a su software seguido, o elimine la ficha.
 - **Tecnología o utilidad que declaran aplicaciones**, hacia una aplicación: quite primero esos vínculos.
 - **Notas demasiado largas para juntarlas**, en una unión: la ventana las nombra. Acorte una y vuelva a intentarlo.
 - **Aplicación usada por interfaces**: es origen, destino o middleware de una interfaz, o hay flujos de interfaz que pasan por sus despliegues.

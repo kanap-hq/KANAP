@@ -177,7 +177,7 @@ La fenêtre donne la raison. Une fiche garde son type dans ces cas :
 
 - **Système d'exploitation** : il reste une technologie.
 - **Nom ou produit du catalogue déjà pris** par une fiche du nouveau type.
-- **Application de ce nom qui suit un autre logiciel**, vers une application : cliquez d'abord sur **Ne plus suivre** dans cette application, ou supprimez la fiche.
+- **Application de ce nom qui suit un autre logiciel**, vers une application : cliquez d'abord sur **Retirer** à côté de son logiciel suivi, ou supprimez la fiche.
 - **Technologie ou utilitaire que des applications déclarent**, vers une application : retirez d'abord ces liens.
 - **Notes trop longues pour être réunies**, dans une réunion : la fenêtre les nomme. Raccourcissez-en une, puis réessayez.
 - **Application utilisée par des interfaces** : elle est source, cible ou middleware d'une interface, ou des flux d'interface passent par ses déploiements.

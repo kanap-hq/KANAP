@@ -2982,7 +2982,8 @@
         "technologyLink": {
           "declared": "Déclarée",
           "hosted": "Hébergée",
-          "both": "Déclarée et hébergée"
+          "both": "Déclarée et hébergée",
+          "declaredHint": "Liée à l'application dans l'onglet Exploitation, où vous pouvez la retirer."
         },
         "versionUnknown": "Version inconnue",
         "endsWithinMonths_one": "Fin dans {{count}} mois",
@@ -5276,7 +5277,7 @@
       "declared_by_one": "{{count}} application la déclare : retirez d'abord ce lien.",
       "declared_by_other": "{{count}} applications la déclarent : retirez d'abord ces liens.",
       "name_taken": "{{space}} porte déjà ce nom.",
-      "application_follows": "L'application de ce nom suit un autre logiciel. Cliquez d'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.",
+      "application_follows": "L'application de ce nom suit un autre logiciel. Cliquez d'abord sur « Retirer » à côté de son logiciel suivi, ou supprimez cette fiche.",
       "catalog_taken": "{{space}} suit déjà ce produit du catalogue.",
       "interfaces_one": "Elle est source ou cible de {{count}} interface.",
       "interfaces_other": "Elle est source ou cible de {{count}} interfaces.",
@@ -5372,10 +5373,10 @@
     "inHouseSaved": "Application développée en interne.",
     "notInHouse": "Ne l'est plus",
     "modify": "Modifier",
-    "stop": "Ne plus suivre",
+    "stop": "Retirer",
     "addVersion": "Ajouter une version",
     "followed": "{{name}} est suivi.",
-    "stopTitle": "Ne plus suivre {{name}} ?",
+    "stopTitle": "Retirer {{name}} ?",
     "replaceTitle": "Suivre {{name}} à la place ?",
     "replace": "Remplacer",
     "leave_one": "La version de {{name}} est retirée de cette application.",
