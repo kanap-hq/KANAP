@@ -4625,6 +4625,7 @@ export class AiQueryExecutor {
       name: software?.name ?? null,
       ...(software ? {
         publisher: software.editor,
+        cpe_products: software.cpe_products,
         cve_names: software.cve_names,
         vulnerability_alerts: software.vulnerability_alerts,
         shared_with: software.shared_with.map(({ reference, name }) => ({ reference, name })),

@@ -263,14 +263,11 @@ describe('Asset workspace: section placement', () => {
     expect(await screen.findByRole('checkbox', { name: 'workspace.asset.meta.cluster', hidden: true })).not.toBeChecked();
   });
 
-  it('lists hosted applications, technologies, then vulnerabilities in the operations tab', async () => {
-    features.vulnerabilityFeed = true;
+  it('lists hosted applications, then technologies in the operations tab', async () => {
     renderAt('/it/assets/asset-1/operations');
-    const vulnerabilities = await screen.findByText('pages.vulnerabilities.section.title');
+    const technologies = await screen.findByText('technologies-section');
     const hosted = screen.getByText('workspace.asset.operations.hostedApplications');
-    const technologies = screen.getByText('technologies-section');
     expect(follows(hosted, technologies)).toBe(true);
-    expect(follows(technologies, vulnerabilities)).toBe(true);
     expect(screen.queryByText('workspace.asset.technical.ipAddresses')).toBeNull();
     expect(screen.queryByText('workspace.asset.technical.identity')).toBeNull();
   });
@@ -1039,20 +1036,20 @@ describe('Asset workspace: section placement', () => {
       features.vulnerabilityFeed = true;
     });
 
-    it('shows the section last in the operations tab, after technologies', async () => {
-      renderAt('/it/assets/asset-1/operations');
-      const section = await screen.findByText('pages.vulnerabilities.section.title');
-      const technologies = screen.getByText('technologies-section');
-      expect(follows(technologies, section)).toBe(true);
+    it('shows them in their own tab, which counts them', async () => {
+      renderAt('/it/assets/asset-1/vulnerabilities');
+      await screen.findByText('pages.vulnerabilities.section.title');
+      expect(screen.queryByText('technologies-section')).toBeNull();
+      expect(screen.getByRole('tab', { name: /workspace\.asset\.tabs\.vulnerabilities/ })).toHaveTextContent('3');
       expect(screen.getByText('OpenSSL')).toBeInTheDocument();
       expect(document.getElementById('vulnerabilities')).not.toBeNull();
     });
 
     it('asks nothing and shows nothing while the vulnerability feed is off', async () => {
       features.vulnerabilityFeed = false;
-      renderAt('/it/assets/asset-1/operations');
-      await screen.findByText('technologies-section');
-      expect(screen.queryByText('pages.vulnerabilities.section.title')).toBeNull();
+      renderAt('/it/assets/asset-1/vulnerabilities');
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'workspace.asset.tabs.overview' })).toHaveAttribute('aria-selected', 'true'));
+      expect(screen.queryByRole('tab', { name: /tabs\.vulnerabilities/ })).toBeNull();
       expect(screen.queryByTestId('vulnerability-severe-badge')).toBeNull();
       expect(vulnerabilityCalls()).toBe(0);
     });
@@ -1064,11 +1061,9 @@ describe('Asset workspace: section placement', () => {
       expect(vulnerabilityCalls()).toBe(0);
     });
 
-    it('shows neither section nor badge for a retired asset', async () => {
-      renderAt('/it/assets/asset-1/operations', { rows: [], indirect: [], totals: null });
-      await screen.findByText('technologies-section');
-      await waitFor(() => expect(vulnerabilityCalls()).toBe(1));
-      expect(screen.queryByText('pages.vulnerabilities.section.title')).toBeNull();
+    it('says why a retired asset has none, without a badge', async () => {
+      renderAt('/it/assets/asset-1/vulnerabilities', { rows: [], indirect: [], totals: null });
+      expect(await screen.findByText('pages.vulnerabilities.reach.outOfService.asset')).toBeInTheDocument();
       expect(screen.queryByTestId('vulnerability-severe-badge')).toBeNull();
     });
 
@@ -1083,7 +1078,7 @@ describe('Asset workspace: section placement', () => {
     });
 
     it('counts a cluster on its members: the badge and the section follow member_totals, and say so', async () => {
-      renderAt('/it/assets/asset-1/operations', {
+      renderAt('/it/assets/asset-1/vulnerabilities', {
         ...REACH,
         // Its own links count nothing: only the members' CVE raise the badge.
         totals: { open: 0, severe: 0, exploited_severe: 0 },
@@ -1099,7 +1094,7 @@ describe('Asset workspace: section placement', () => {
 
     it('colours a cluster badge by the critical CVE its count holds, not by the carried lines', async () => {
       // A critical CVE carried by a host of a member VM is listed, not counted: the badge stays high.
-      renderAt('/it/assets/asset-1/operations', {
+      renderAt('/it/assets/asset-1/vulnerabilities', {
         ...REACH,
         rows: [],
         indirect: [{ ...REACH.rows[0], open: { ...OPEN, critical: 1 } }],
@@ -1112,7 +1107,7 @@ describe('Asset workspace: section placement', () => {
     });
 
     it('colours a cluster badge critical when its count holds a critical CVE', async () => {
-      renderAt('/it/assets/asset-1/operations', {
+      renderAt('/it/assets/asset-1/vulnerabilities', {
         ...REACH,
         rows: [],
         indirect: [],
@@ -1124,14 +1119,14 @@ describe('Asset workspace: section placement', () => {
     });
 
     it('links the section count to the Vulnerabilities page filtered on the asset', async () => {
-      renderAt('/it/assets/asset-1/operations');
+      renderAt('/it/assets/asset-1/vulnerabilities');
       const count = await screen.findByTestId('reach-vulnerabilities-count');
       expect(count.textContent).toBe('3');
       expect(count.getAttribute('href')).toBe('/it/vulnerabilities?asset=AST-1');
     });
 
     it('shows no badge without severe vulnerabilities', async () => {
-      renderAt('/it/assets/asset-1/operations', {
+      renderAt('/it/assets/asset-1/vulnerabilities', {
         rows: [{ ...REACH.rows[0], open: { ...OPEN, critical: 0, high: 0, medium: 2 }, severe: 0, exploited_severe: 0 }],
         indirect: [],
         totals: { open: 2, severe: 0, exploited_severe: 0 },
@@ -1168,7 +1163,7 @@ describe('Asset workspace: section placement', () => {
     });
 
     it('reads the vulnerabilities again after a change of technology links', async () => {
-      const queryClient = renderAt('/it/assets/asset-1/operations');
+      const queryClient = renderAt('/it/assets/asset-1/vulnerabilities');
       await screen.findByText('pages.vulnerabilities.section.title');
       expect(vulnerabilityCalls()).toBe(1);
       await invalidateTechnologyLinks(queryClient);

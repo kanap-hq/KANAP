@@ -16,9 +16,9 @@ import { TechnologiesService } from '../../technologies/technologies.service';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { TechnologyLinksService, type LinkOpts } from '../../technologies/technology-links.service';
 import { optionalText, readSoftware, UUID_RE } from '../../technologies/technology-rows';
-import { versionOrderSql } from '../../technologies/version-order';
+import { compareVersionLabels, versionOrderSql } from '../../technologies/version-order';
 import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
-import { CveNamesService } from '../../vulnerabilities/cve-names.service';
+import { CveNamesService, type CveNameDirectoryItem, type CveNameSuggestion } from '../../vulnerabilities/cve-names.service';
 import { countColumnsSql, countingLinkSql, linkNamesRowSql, rowJoinsSql, vulnerabilityCountsEnabled } from '../../vulnerabilities/vulnerability-reach-counts';
 import { Application } from '../application.entity';
 import { applicationSoftwareServersSql, deployedServers, dropUnusedSoftware, leaveServers, trackedSoftware, type TrackedSoftware } from '../application-software';
@@ -52,7 +52,7 @@ export type ApplicationSoftwareVersion = {
 export type ApplicationSoftware = {
   state: 'tracked' | 'suggested' | 'untracked' | 'in_house';
   /** `shared_with`: the other applications that are this software and that the person sees; `shared_with_hidden`: how many more there are. */
-  software: Pick<TrackedSoftware, 'id' | 'name' | 'editor' | 'catalog_key' | 'cve_names' | 'vulnerability_alerts'> & { shared_with: ApplicationName[]; shared_with_hidden: number } | null;
+  software: Pick<TrackedSoftware, 'id' | 'name' | 'editor' | 'catalog_key' | 'cpe_products' | 'cve_names' | 'vulnerability_alerts'> & { shared_with: ApplicationName[]; shared_with_hidden: number } | null;
   suggestion: { target: ApplicationSoftwareTarget; name: string; editor: string | null } | null;
   versions: ApplicationSoftwareVersion[];
   /** Its deployment servers, where a version is added; empty without a tracked software. */
@@ -127,6 +127,40 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     const { id } = await this.requireSoftware(app.id, opts);
     await this.technologies.setVulnerabilityAlerts(id, enabled, this.linkOpts(opts));
     return this.read(app, opts);
+  }
+
+  /** What its vulnerabilities are searched on: the CPE products and the CVE.org names, each list whole. The software is one for every application that follows it. */
+  async setIdentifiers(idOrRef: string, body: { cpe_products?: unknown; cve_names?: unknown }, opts: ApplicationSoftwareOpts): Promise<ApplicationSoftware> {
+    const { cpe_products, cve_names } = body ?? {};
+    if (cpe_products === undefined && cve_names === undefined) throw new BadRequestException('Give cpe_products or cve_names.');
+    const app = await this.lock(idOrRef, opts);
+    const { id } = await this.requireSoftware(app.id, opts);
+    await this.technologies.update(id, { ...(cpe_products === undefined ? {} : { cpe_products }), ...(cve_names === undefined ? {} : { cve_names }) }, this.linkOpts(opts));
+    return this.read(app, opts);
+  }
+
+  /** The names published on CVE.org for these words, whichever publisher writes them. */
+  async cveNameDirectory(idOrRef: string, q: unknown, opts: ApplicationSoftwareOpts): Promise<{ items: CveNameDirectoryItem[] }> {
+    await this.ensureApp(idOrRef, opts.manager, opts.accessScope);
+    return this.cveNames.directory(opts.manager, q, undefined);
+  }
+
+  /** The CVE.org names seen on the vulnerabilities of its CPE products. */
+  async cveNameSuggestions(idOrRef: string, opts: ApplicationSoftwareOpts): Promise<{ items: CveNameSuggestion[] }> {
+    const app = await this.ensureApp(idOrRef, opts.manager, opts.accessScope);
+    return this.cveNames.suggestions(opts.manager, opts.tenantId, (await this.requireSoftware(app.id, opts)).id);
+  }
+
+  /** The versions known of it, newest first: those it has (its catalog entry gives them), and those the published vulnerabilities cite. */
+  async knownVersions(idOrRef: string, opts: ApplicationSoftwareOpts): Promise<{ versions: Array<{ label: string }> }> {
+    const { manager: mg, tenantId } = opts;
+    const app = await this.ensureApp(idOrRef, mg, opts.accessScope);
+    const software = await this.requireSoftware(app.id, opts);
+    const recorded: Array<{ label: string }> = await mg.query(
+      `SELECT label FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, software.id],
+    );
+    const { versions: cited } = await this.technologies.citedVersions(software.id, this.linkOpts(opts));
+    return { versions: [...recorded, ...cited].sort((a, b) => compareVersionLabels(a.label, b.label)) };
   }
 
   /** A version on a server of the application, or on the application itself without `asset_id`: one, which takes the place of the former. */
@@ -315,14 +349,14 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
       const suggestion = in_house ? null : await this.suggestion(app, opts);
       return { state: in_house ? 'in_house' : suggestion ? 'suggested' : 'untracked', software: null, suggestion, versions: [], servers: [] };
     }
-    const { id, name, editor, catalog_key, cve_names, vulnerability_alerts } = software;
+    const { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts } = software;
     const shared_with = ((await this.applicationsOf([id], opts)).get(id) ?? []).filter((other) => other.id !== app.id);
     // The alerts are the software's: whoever turns them off knows how many other applications they are for.
     const [{ others }]: Array<{ others: number }> = await mg.query(
       `SELECT count(DISTINCT application_id)::int AS others FROM application_technologies WHERE tenant_id = $1 AND technology_id = $2 AND application_id <> $3`, [tenantId, id, app.id],
     );
     const servers = (await this.links.deploymentServersOfApplication(app.id, this.linkOpts(opts))).map(({ asset_id, name: server, asset_reference }) => ({ id: asset_id, reference: asset_reference, name: server }));
-    return { state: 'tracked', software: { id, name, editor, catalog_key, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers };
+    return { state: 'tracked', software: { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers };
   }
 
   /** The applications that follow each of these software, among those the person sees. */

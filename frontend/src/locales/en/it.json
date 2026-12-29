@@ -872,7 +872,11 @@
         "countLink_other": "See the {{count}} vulnerabilities to review on the Vulnerabilities page",
         "excluded_one": "{{count, count}} vulnerability excluded from alerts",
         "excluded_other": "{{count, count}} vulnerabilities excluded from alerts",
-        "seeOf": "See the vulnerabilities of {{name}}"
+        "seeOf": "See the vulnerabilities of {{name}}",
+        "outOfService": {
+          "asset": "Asset out of service: its vulnerabilities are not counted.",
+          "application": "Application out of service: its vulnerabilities are not counted."
+        }
       },
       "severeBadge": {
         "label_one": "{{count}} severe",
@@ -2676,6 +2680,7 @@
         "compliance": "Compliance",
         "deployments": "Deployments",
         "operations": "Operations",
+        "vulnerabilities": "Vulnerabilities",
         "history": "History"
       },
       "createNewVersion": "New version",
@@ -3066,6 +3071,7 @@
       "tabs": {
         "overview": "Overview",
         "operations": "Operations",
+        "vulnerabilities": "Vulnerabilities",
         "network": "Network",
         "hardware": "Hardware",
         "dependencies": "Dependencies",
@@ -3380,6 +3386,7 @@
         "servers": "Servers",
         "applications": "Applications",
         "operations": "Operations",
+        "vulnerabilities": "Vulnerabilities",
         "compliance": "Compliance",
         "relations": "Relations",
         "history": "History"
@@ -3410,8 +3417,9 @@
         "cpeCount_other": "{{count, count}} CPE identifiers",
         "cveNameCount_one": "{{count, count}} CVE.org name",
         "cveNameCount_other": "{{count, count}} CVE.org names",
-        "missing": "Without a CPE identifier or a CVE.org name, no vulnerability is looked up for this software.",
-        "missingCpe": "Without a CPE identifier, no vulnerability is looked up for this software."
+        "none": "none",
+        "hint": "What vulnerabilities are searched on: the product as the NVD and CVE.org write it.",
+        "hintCpe": "What vulnerabilities are searched on: the product as the NVD writes it."
       },
       "cpe": {
         "title": "CPE product identifiers",
@@ -3419,8 +3427,8 @@
         "add": "Add a CPE product identifier",
         "remove": "Remove {{value}}",
         "invalid": "Use the form part:vendor:product, e.g., a:microsoft:sql_server. Copy the identifier as the NVD writes it, backslash included before a sign: veeam_backup_\\&_replication.",
-        "hint": "Where to find this value: search the product in the NIST CPE dictionary and keep its part, vendor and product.",
-        "dictionary": "NIST CPE dictionary"
+        "hint": "The part, publisher and product of the software in the NIST CPE dictionary.",
+        "dictionary": "Open the NIST CPE dictionary"
       },
       "cveNames": {
         "title": "CVE.org names",
@@ -3446,8 +3454,8 @@
         "seeMore_one": "See the other one",
         "seeMore_other": "See the {{count}} others",
         "suggestionsFailed": "The suggestions could not be loaded.",
-        "hint": "Type part of the product name: the list offers the exact names publishers write on their records, with their number of vulnerabilities. A name must match the one on the record, in its Product status section on",
-        "site": "cve.org",
+        "hint": "The exact name the publisher writes in its records on cve.org, under Product status. Type part of it: the list offers the exact names, with their number of vulnerabilities.",
+        "site": "Open cve.org",
         "versionHint": "A version limits the name to the versions of the software whose label starts with it, e.g., 2019."
       },
       "versions": {
@@ -5283,13 +5291,11 @@
     "hint": "The software this application is. Its versions, ends of support and vulnerabilities are shown here.",
     "question": "Is it {{name}}, by {{editor}}?",
     "questionNameOnly": "Is it {{name}}?",
-    "questionHelp": "Once confirmed, its vulnerabilities and ends of support are shown here.",
     "confirm": "Yes, track it",
     "other": "Other software",
     "choose": "Choose a software",
     "markInHouse": "Developed in house",
     "untracked": "No tracked software.",
-    "untrackedHelp": "Choose it to see its vulnerabilities and ends of support.",
     "inHouse": "Developed in house: no vulnerability is published under its name.",
     "inHouseSaved": "Application developed in house.",
     "notInHouse": "No longer in house",

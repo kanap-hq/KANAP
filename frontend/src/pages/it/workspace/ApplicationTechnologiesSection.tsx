@@ -43,7 +43,7 @@ type Flow =
  * a declaration changes from the version; a declaration no server of the application carries can
  * be recorded on one. One read of `GET /applications/:id/relations`; each write is one call.
  */
-/** What the section lends to the content rendered before it. */
+/** What the section lends to another one that lists the same technologies. */
 export type ApplicationTechnologyTools = {
   /**
    * Opens "Record on a server" for a declared technology and version, the flow of the section's own
@@ -57,11 +57,11 @@ export type ApplicationTechnologyTools = {
 
 export default function ApplicationTechnologiesSection({
   id,
-  before,
+  render,
 }: {
   id: string;
-  /** Rendered before the section, even when the user may not see the technologies. */
-  before?: (tools: ApplicationTechnologyTools) => React.ReactNode;
+  /** Another content, with the tools of the section and in its place: shown even when the user may not see the technologies. */
+  render?: (tools: ApplicationTechnologyTools) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
@@ -150,7 +150,7 @@ export default function ApplicationTechnologiesSection({
     return (res.data?.items || []).map((row) => ({ id: row.id, label: row.name, ref: row.reference, hint: row.editor }));
   }, []);
 
-  if (data && data.technologies === null) return before ? <>{before({})}</> : null;
+  if (data && data.technologies === null) return render ? <>{render({})}</> : null;
 
   const rows = data?.technologies ?? [];
   const servers = data?.deployment_servers ?? [];
@@ -294,11 +294,29 @@ export default function ApplicationTechnologiesSection({
     },
   ];
   const searchLabel = t('workspace.application.relations.search.technologies');
+  const failure = !!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>;
+  const serversChoice = flow?.step === 'servers' && (
+    <TechnologyServersProposal
+      anchorEl={flow.anchor}
+      align={flow.mode === 'record' ? 'right' : 'left'}
+      technology={flow.technology.label}
+      version={flow.version}
+      servers={servers}
+      carrying={carryingOf(flow.technology.id)}
+      mode={flow.mode}
+      onConfirm={async (assetIds) => {
+        const { technology, choice } = flow;
+        setFlow(null);
+        await link(technology.id, choice, assetIds);
+      }}
+      onClose={() => setFlow(null)}
+    />
+  );
+  if (render) return <>{failure}{render({ recordOnServer })}{serversChoice}</>;
 
   return (
     <>
-      {before?.({ recordOnServer })}
-      {!!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+      {failure}
       <RelationsSection
         title={title}
         heading={(
@@ -332,23 +350,7 @@ export default function ApplicationTechnologiesSection({
             onClose={() => setFlow(null)}
           />
         )}
-        {flow?.step === 'servers' && (
-          <TechnologyServersProposal
-            anchorEl={flow.anchor}
-            align={flow.mode === 'record' ? 'right' : 'left'}
-            technology={flow.technology.label}
-            version={flow.version}
-            servers={servers}
-            carrying={carryingOf(flow.technology.id)}
-            mode={flow.mode}
-            onConfirm={async (assetIds) => {
-              const { technology, choice } = flow;
-              setFlow(null);
-              await link(technology.id, choice, assetIds);
-            }}
-            onClose={() => setFlow(null)}
-          />
-        )}
+        {serversChoice}
         {versionEdit && (
           <TechnologyVersionPicker
             anchorEl={versionEdit.anchor}

@@ -3,7 +3,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Chip,
   CircularProgress,
   IconButton,
   Link,
@@ -23,10 +22,7 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -48,7 +44,8 @@ import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDi
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
-import TechnologyCveNames, { type TechnologyCveName } from './TechnologyCveNames';
+import SoftwareIdentifiers from './SoftwareIdentifiers';
+import type { TechnologyCveName } from './TechnologyCveNames';
 import InfoHint from '../../../components/workspace/InfoHint';
 
 /** Where KANAP read the dates of a maintained version, while the stored dates still match the catalog. */
@@ -131,10 +128,6 @@ export type TechnologyPatch = Partial<Pick<TechnologyDetail,
   | 'cyber_criticality' | 'recovery_wave' | 'rto_minutes' | 'rpo_minutes' | 'support_notes'>>;
 
 /** `part:vendor:product`, the product part of a CPE name (`a:microsoft:sql_server`). */
-// The server's rule (`CPE_PRODUCT_RE` in backend/src/technologies/technology-rows.ts), on the lower-cased value.
-export const CPE_PRODUCT_PATTERN = /^[aoh]:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}$/;
-export const CPE_DICTIONARY_URL = 'https://nvd.nist.gov/products/cpe/search';
-
 export function SectionLabel({ children, action, hint }: { children: React.ReactNode; action?: React.ReactNode; hint?: string }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
@@ -385,60 +378,6 @@ export function TechnologyProperties({ technology, canManage, onPatch, onOwnersC
         </PropertyRow>
       </PropertyGroup>
     </>
-  );
-}
-
-function CpeProducts({ values, canManage, onChange }: { values: string[]; canManage: boolean; onChange: (values: string[]) => void }) {
-  const { t } = useTranslation(['it', 'common']);
-  const [draft, setDraft] = React.useState('');
-  const [invalid, setInvalid] = React.useState(false);
-  const add = () => {
-    const value = draft.trim().toLowerCase();
-    if (!value) return;
-    if (!CPE_PRODUCT_PATTERN.test(value)) { setInvalid(true); return; }
-    setInvalid(false);
-    setDraft('');
-    if (!values.includes(value)) onChange([...values, value]);
-  };
-  return (
-    <Stack spacing={1}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {values.length === 0 && (
-          <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>{t('workspace.technology.cpe.empty')}</Typography>
-        )}
-        {values.map((value) => (
-          <Chip
-            key={value}
-            size="small"
-            variant="outlined"
-            label={value}
-            sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}
-            onDelete={canManage ? () => onChange(values.filter((item) => item !== value)) : undefined}
-            deleteIcon={canManage ? <DeleteIcon aria-label={t('workspace.technology.cpe.remove', { value })} /> : undefined}
-          />
-        ))}
-      </Box>
-      {canManage && (
-        <Box sx={{ maxWidth: 360 }}>
-          <TextField
-            variant="standard"
-            value={draft}
-            fullWidth
-            placeholder={t('workspace.technology.placeholders.cpe')}
-            error={invalid}
-            helperText={invalid ? t('workspace.technology.cpe.invalid') : undefined}
-            inputProps={{ 'aria-label': t('workspace.technology.cpe.add') }}
-            onChange={(event) => { setDraft(event.target.value); setInvalid(false); }}
-            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } }}
-            onBlur={() => { if (draft.trim()) add(); }}
-          />
-        </Box>
-      )}
-      <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
-        {t('workspace.technology.cpe.hint')}{' '}
-        <Link href={CPE_DICTIONARY_URL} target="_blank" rel="noreferrer">{t('workspace.technology.cpe.dictionary')}</Link>
-      </Typography>
-    </Stack>
   );
 }
 
@@ -1039,143 +978,7 @@ export function VersionsTable({ technology, canManage, onChanged, onError }: {
   );
 }
 
-/** The group of the CPE product identifiers and the CVE.org names. */
-export const TECHNOLOGY_IDENTIFIERS_ANCHOR = 'technology-vulnerability-identifiers';
-
-/**
- * The identifiers vulnerabilities are matched on, in one group. Folded by default when the technology
- * has one; its title then says what it holds. Open with a warning when it has none.
- */
-function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveNamesShown, warn, children }: {
-  open: boolean;
-  onToggle: () => void;
-  cpeCount: number;
-  cveNameCount: number;
-  cveNamesShown: boolean;
-  /** The vulnerability feed is on: a missing identifier is worth a warning. */
-  warn: boolean;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation('it');
-  const contentId = React.useId();
-  const none = cpeCount + cveNameCount === 0;
-  const summary = [
-    t('workspace.technology.identifiers.cpeCount', { count: cpeCount }),
-    ...(cveNamesShown ? [t('workspace.technology.identifiers.cveNameCount', { count: cveNameCount })] : []),
-  ].join(' · ');
-  // A link from the Compliance tab ("Add one") lands here.
-  React.useEffect(() => {
-    if (window.location.hash !== `#${TECHNOLOGY_IDENTIFIERS_ANCHOR}`) return;
-    document.getElementById(TECHNOLOGY_IDENTIFIERS_ANCHOR)?.scrollIntoView({ block: 'start' });
-  }, []);
-
-  return (
-    <Box id={TECHNOLOGY_IDENTIFIERS_ANCHOR} sx={{ scrollMarginTop: 16 }}>
-      <Typography component="h2" sx={{ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>
-        <Box
-          component="button"
-          type="button"
-          aria-expanded={open}
-          aria-controls={contentId}
-          onClick={onToggle}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            width: '100%',
-            p: 0,
-            border: 0,
-            background: 'none',
-            font: 'inherit',
-            textAlign: 'left',
-            color: 'kanap.text.primary',
-            cursor: 'pointer',
-            '&:hover .identifiers-chevron': { color: 'kanap.text.primary' },
-          }}
-        >
-          <Box component="span" sx={{ minWidth: 0 }}>
-            {t('workspace.technology.identifiers.title')}
-            {!none && (
-              <Box component="span" sx={{ fontSize: 13, fontWeight: 400, color: 'kanap.text.tertiary' }}>{` · ${summary}`}</Box>
-            )}
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          {open
-            ? <ExpandLessIcon className="identifiers-chevron" aria-hidden sx={{ fontSize: 16, color: 'kanap.text.tertiary' }} />
-            : <ExpandMoreIcon className="identifiers-chevron" aria-hidden sx={{ fontSize: 16, color: 'kanap.text.tertiary' }} />}
-        </Box>
-      </Typography>
-      {warn && none && (
-        <Typography
-          sx={(theme) => ({
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            mt: 0.5,
-            fontSize: 12,
-            lineHeight: 1.4,
-            color: theme.palette.kanap.orangeText,
-          })}
-        >
-          <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flex: '0 0 auto' }} />
-          {cveNamesShown ? t('workspace.technology.identifiers.missing') : t('workspace.technology.identifiers.missingCpe')}
-        </Typography>
-      )}
-      {open && (
-        <Stack id={contentId} spacing={3} sx={{ mt: 1.5 }}>
-          {children}
-        </Stack>
-      )}
-    </Box>
-  );
-}
-
-/** What the vulnerabilities of a technology or a utility are matched on: CPE identifiers and CVE.org names. */
-export function TechnologyIdentifiers({ technology, canManage, onPatch }: {
-  technology: SoftwareRecord;
-  canManage: boolean;
-  onPatch: (patch: Pick<TechnologyPatch, 'cpe_products' | 'cve_names'>) => void | Promise<void>;
-}) {
-  const { t } = useTranslation('it');
-  const { config } = useFeatures();
-  const cveNamesShown = config.features.cveNames === true;
-  const vulnerabilityFeed = config.features.vulnerabilityFeed === true;
-  const cpeCount = (technology.cpe_products ?? []).length;
-  // Without the CVE.org list, its names match nothing: they do not count as identifiers.
-  const cveNameCount = cveNamesShown ? (technology.cve_names ?? []).length : 0;
-  const hasIdentifiers = cpeCount + cveNameCount > 0;
-  // Folded when the technology has an identifier, open when it has none. The choice is made once per
-  // technology: the group stays open while its first identifier is added.
-  const [openState, setOpenState] = React.useState(() => ({ id: technology.id, open: !hasIdentifiers }));
-  if (openState.id !== technology.id) setOpenState({ id: technology.id, open: !hasIdentifiers });
-  const identifiersOpen = openState.id === technology.id ? openState.open : !hasIdentifiers;
-  return (
-    <VulnerabilityIdentifiers
-      open={identifiersOpen}
-      onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}
-      cpeCount={cpeCount}
-      cveNameCount={cveNameCount}
-      cveNamesShown={cveNamesShown}
-      warn={vulnerabilityFeed}
-    >
-      <Box>
-        <SectionLabel>{t('workspace.technology.cpe.title')}</SectionLabel>
-        <CpeProducts values={technology.cpe_products || []} canManage={canManage} onChange={(cpe_products) => onPatch({ cpe_products })} />
-      </Box>
-      {cveNamesShown && (
-        <TechnologyCveNames
-          technologyId={technology.id}
-          names={technology.cve_names ?? []}
-          cpeProducts={technology.cpe_products ?? []}
-          canManage={canManage}
-          onChange={(cve_names) => onPatch({ cve_names })}
-        />
-      )}
-    </VulnerabilityIdentifiers>
-  );
-}
-
-/** The Overview tab: description, notes, CPE product identifiers, CVE.org names and versions. */
+/** The Overview tab: description, versions and notes. Without the vulnerability feed, which has its own tab, what identifies the technology too. */
 export default function TechnologyOverviewTab({ technology, canManage, onPatch, onVersionsChanged, onError }: {
   technology: TechnologyDetail;
   canManage: boolean;
@@ -1184,6 +987,7 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
   onError: (message: string) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  const vulnerabilityFeed = useFeatures().config.features.vulnerabilityFeed === true;
   return (
     <Stack spacing={3.5}>
       <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
@@ -1213,7 +1017,7 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
           onError={onError}
         />
       )}
-      <TechnologyIdentifiers technology={technology} canManage={canManage} onPatch={onPatch} />
+      {!vulnerabilityFeed && <SoftwareIdentifiers software={technology} canManage={canManage} onChange={onPatch} />}
       <Box>
         <SectionLabel>{t('workspace.technology.fields.notes')}</SectionLabel>
         <AutosaveText

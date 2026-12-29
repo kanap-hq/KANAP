@@ -21,7 +21,8 @@ import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetai
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { EditorField } from './components/TechnologyCreateDialog';
 import TechnologyCatalogSuggestion from './workspace/TechnologyCatalogSuggestion';
-import { AutosaveText, SectionLabel, TechnologyIdentifiers, VersionsTable, type SoftwareRecord } from './workspace/TechnologyOverviewTab';
+import SoftwareIdentifiers from './workspace/SoftwareIdentifiers';
+import { AutosaveText, SectionLabel, VersionsTable, type SoftwareRecord } from './workspace/TechnologyOverviewTab';
 import TechnologyServersTab, { countServers, technologyServersKey, type TechnologyServerRow } from './workspace/TechnologyServersTab';
 import TechnologyVersionMoves from './workspace/TechnologyVersionMoves';
 import TechnologyVulnerabilitiesSection from './workspace/TechnologyVulnerabilitiesSection';
@@ -292,7 +293,7 @@ export default function UtilityWorkspacePage() {
             )}
             <TechnologyServersTab technologyId={utility.id} versions={utility.versions} canManage={canManage} />
             <TechnologyVulnerabilitiesSection technologyId={utility.id} canEdit={canManage} recordPath={softwarePath('utility', reference)} />
-            <TechnologyIdentifiers technology={utility} canManage={canManage} onPatch={patchUtility} />
+            <SoftwareIdentifiers software={utility} canManage={canManage} onChange={patchUtility} />
             <UtilityNotes value={utility.notes} disabled={!canManage} onSave={(notes) => { patchUtility({ notes }).catch(ignore); }} />
           </Stack>
         ) : (

@@ -1,6 +1,6 @@
 import React from 'react';
-import { Box, Button, FormControlLabel, Link, MenuItem, Select, Switch, TextField, Typography } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
+import { Autocomplete, Box, Button, FormControlLabel, Link, MenuItem, Select, Switch, TextField, Typography } from '@mui/material';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import api from '../../../api';
@@ -13,10 +13,11 @@ import TextTooltip from '../../../components/workspace/TextTooltip';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDate } from '../../../lib/dateFormat';
-import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
+import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../../utils/supportState';
+import SoftwareIdentifiers from './SoftwareIdentifiers';
 import { applicationSoftwareKey, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
 
 /** The version an application says without a server, in the list of the servers. */
@@ -25,8 +26,9 @@ const actionSx = { fontSize: 12, minWidth: 0, px: 1 } as const;
 
 type VersionDraft = { linkId: string | null; server: string; version: string };
 
-/** One version of the application's software: on one of its servers, or on the application itself. */
-function VersionDialog({ data, draft, onChange, onClose, onSave }: {
+/** One version of the application's software: on one of its servers, or on the application itself. It is chosen among the known ones, or typed. */
+function VersionDialog({ applicationId, data, draft, onChange, onClose, onSave }: {
+  applicationId: string;
   data: ApplicationSoftware;
   draft: VersionDraft | null;
   onChange: (draft: VersionDraft) => void;
@@ -44,6 +46,12 @@ function VersionDialog({ data, draft, onChange, onClose, onSave }: {
   if (draft && draft !== shown) setShown(draft);
   const open = !!draft;
   React.useEffect(() => { if (open) setError(null); }, [open]);
+  const softwareId = data.software?.id;
+  const known = useQuery({
+    queryKey: [...applicationSoftwareKey(applicationId), 'known-versions', softwareId],
+    queryFn: async () => (await api.get<{ versions: Array<{ label: string }> }>(`/applications/${applicationId}/software/known-versions`)).data.versions.map(({ label }) => label),
+    enabled: open && !!softwareId,
+  }).data ?? [];
   const servers = [...data.servers, ...data.versions.flatMap(({ asset }) => (asset && !data.servers.some(({ id }) => id === asset.id) ? [asset] : []))];
   return (
     <KanapDialog
@@ -76,17 +84,57 @@ function VersionDialog({ data, draft, onChange, onClose, onSave }: {
         </Select>
       </PropertyRow>
       <PropertyRow label={t('it:applicationSoftware.columns.version')} required>
-        <TextField
-          variant="standard"
-          fullWidth
-          inputRef={versionRef}
-          value={shown?.version ?? ''}
-          onChange={(event) => { if (draft) onChange({ ...draft, version: event.target.value }); }}
-          placeholder={t('it:applicationSoftware.version.placeholder')}
-          inputProps={{ 'aria-label': t('it:applicationSoftware.columns.version'), maxLength: 100 }}
+        <Autocomplete
+          freeSolo
+          forcePopupIcon={known.length > 0}
+          options={known}
+          // The version already there names one line: the others stay in reach until something is typed.
+          filterOptions={(options, { inputValue }) => (inputValue === '' || options.includes(inputValue) ? options : options.filter((label) => label.toLowerCase().includes(inputValue.trim().toLowerCase())))}
+          inputValue={shown?.version ?? ''}
+          value={null}
+          onInputChange={(_event, version, reason) => { if (draft && reason !== 'reset') onChange({ ...draft, version }); }}
+          onChange={(_event, version) => { if (draft && version) onChange({ ...draft, version }); }}
+          ListboxProps={{ sx: drawerAutocompleteListboxSx }}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              variant="standard"
+              inputRef={versionRef}
+              placeholder={t('it:applicationSoftware.version.placeholder')}
+              inputProps={{ ...params.inputProps, 'aria-label': t('it:applicationSoftware.columns.version'), maxLength: 100 }}
+            />
+          )}
         />
       </PropertyRow>
     </KanapDialog>
+  );
+}
+
+/** What its vulnerabilities are searched on, under the rights of the application, for every application that follows it. */
+export function ApplicationSoftwareIdentifiers({ applicationId, data, canManage, onError }: {
+  applicationId: string;
+  data: ApplicationSoftware;
+  canManage: boolean;
+  onError: (message: string) => void;
+}) {
+  const { t } = useTranslation('it');
+  const queryClient = useQueryClient();
+  const base = `/applications/${applicationId}/software`;
+  if (!data.software) return null;
+  return (
+    <SoftwareIdentifiers
+      software={data.software}
+      canManage={canManage}
+      cveNamePaths={{ directory: `${base}/cve-names`, suggestions: `${base}/cve-names/suggestions` }}
+      onChange={async (patch) => {
+        try {
+          queryClient.setQueryData(applicationSoftwareKey(applicationId), (await api.put<ApplicationSoftware>(`${base}/identifiers`, patch)).data);
+          await invalidateSoftware(queryClient, 'active');
+        } catch (err) {
+          onError(getApiErrorMessage(err, t, t('applicationSoftware.saveFailed')));
+        }
+      }}
+    />
   );
 }
 
@@ -269,7 +317,6 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
                   ? t('it:applicationSoftware.question', { name: suggestion.name, editor: suggestion.editor })
                   : t('it:applicationSoftware.questionNameOnly', { name: suggestion.name })}
             </Typography>
-            <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>{t(suggestion ? 'it:applicationSoftware.questionHelp' : 'it:applicationSoftware.untrackedHelp')}</Typography>
           </Box>
           {canManage && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -345,6 +392,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
         />
       )}
       <VersionDialog
+        applicationId={applicationId}
         data={data}
         draft={draft}
         onChange={setDraft}

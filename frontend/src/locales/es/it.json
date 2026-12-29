@@ -872,7 +872,11 @@
         "countLink_other": "Ver las {{count}} vulnerabilidades por revisar en la página Vulnerabilidades",
         "excluded_one": "{{count, count}} vulnerabilidad excluida de las alertas",
         "excluded_other": "{{count, count}} vulnerabilidades excluidas de las alertas",
-        "seeOf": "Ver las vulnerabilidades de {{name}}"
+        "seeOf": "Ver las vulnerabilidades de {{name}}",
+        "outOfService": {
+          "asset": "Activo fuera de servicio: sus vulnerabilidades no se cuentan.",
+          "application": "Aplicación fuera de servicio: sus vulnerabilidades no se cuentan."
+        }
       },
       "severeBadge": {
         "label_one": "{{count}} grave",
@@ -2676,6 +2680,7 @@
         "compliance": "Conformidad",
         "deployments": "Despliegues",
         "operations": "Operaciones",
+        "vulnerabilities": "Vulnerabilidades",
         "history": "Historial"
       },
       "createNewVersion": "Nueva versión",
@@ -3066,6 +3071,7 @@
       "tabs": {
         "overview": "Vista general",
         "operations": "Operaciones",
+        "vulnerabilities": "Vulnerabilidades",
         "network": "Red",
         "hardware": "Hardware",
         "dependencies": "Dependencias",
@@ -3380,6 +3386,7 @@
         "servers": "Servidores",
         "applications": "Aplicaciones",
         "operations": "Operaciones",
+        "vulnerabilities": "Vulnerabilidades",
         "compliance": "Cumplimiento",
         "relations": "Relaciones",
         "history": "Historial"
@@ -3410,8 +3417,9 @@
         "cpeCount_other": "{{count, count}} identificadores CPE",
         "cveNameCount_one": "{{count, count}} nombre de CVE.org",
         "cveNameCount_other": "{{count, count}} nombres de CVE.org",
-        "missing": "Sin identificador CPE ni nombre de CVE.org, no se busca ninguna vulnerabilidad para este software.",
-        "missingCpe": "Sin identificador CPE, no se busca ninguna vulnerabilidad para este software."
+        "none": "ninguno",
+        "hint": "Con qué se buscan las vulnerabilidades: el producto, tal como lo escriben la NVD y CVE.org.",
+        "hintCpe": "Con qué se buscan las vulnerabilidades: el producto, tal como lo escribe la NVD."
       },
       "cpe": {
         "title": "Identificadores de producto CPE",
@@ -3419,8 +3427,8 @@
         "add": "Añadir un identificador de producto CPE",
         "remove": "Quitar {{value}}",
         "invalid": "Use la forma parte:proveedor:producto, p. ej., a:microsoft:sql_server. Copie el identificador como lo escribe la NVD, con la barra invertida delante de un signo: veeam_backup_\\&_replication.",
-        "hint": "Dónde encontrar este valor: busque el producto en el diccionario CPE del NIST y conserve su parte, proveedor y producto.",
-        "dictionary": "Diccionario CPE del NIST"
+        "hint": "La parte, el editor y el producto del software en el diccionario CPE del NIST.",
+        "dictionary": "Abrir el diccionario CPE del NIST"
       },
       "cveNames": {
         "title": "Nombres de CVE.org",
@@ -3446,8 +3454,8 @@
         "seeMore_one": "Ver el otro",
         "seeMore_other": "Ver los {{count}} otros",
         "suggestionsFailed": "No se pudieron cargar las sugerencias.",
-        "hint": "Escriba parte del nombre del producto: la lista propone los nombres exactos que los editores escriben en sus fichas, con su número de vulnerabilidades. Un nombre debe ser idéntico al de la ficha, en su sección Product status en",
-        "site": "cve.org",
+        "hint": "El nombre exacto que el editor escribe en sus fichas de cve.org, en Product status. Escriba una parte: la lista propone los nombres exactos, con su número de vulnerabilidades.",
+        "site": "Abrir cve.org",
         "versionHint": "Una versión limita el nombre a las versiones del software cuya etiqueta empieza por ella, p. ej., 2019."
       },
       "versions": {
@@ -5283,13 +5291,11 @@
     "hint": "El software que es esta aplicación. Sus versiones, fines de soporte y vulnerabilidades aparecen aquí.",
     "question": "¿Es {{name}}, de {{editor}}?",
     "questionNameOnly": "¿Es {{name}}?",
-    "questionHelp": "Una vez confirmado, sus vulnerabilidades y sus fines de soporte aparecen aquí.",
     "confirm": "Sí, seguirlo",
     "other": "Otro software",
     "choose": "Elegir un software",
     "markInHouse": "Desarrollada internamente",
     "untracked": "Ningún software seguido.",
-    "untrackedHelp": "Elíjalo para ver sus vulnerabilidades y sus fines de soporte.",
     "inHouse": "Desarrollada internamente: ninguna vulnerabilidad publicada a su nombre.",
     "inHouseSaved": "Aplicación desarrollada internamente.",
     "notInHouse": "Ya no lo es",

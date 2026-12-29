@@ -142,6 +142,16 @@ type Props = {
   software?: Pick<ApplicationSoftware, 'state' | 'software'> | null;
 };
 
+/** The tab of a record without a list: its read failed, or it is out of service. */
+export function ReachVulnerabilitiesNone({ kind, failed }: { kind: Props['kind']; failed: boolean }) {
+  const { t } = useTranslation('it');
+  return (
+    <RelationsSection title={t('pages.vulnerabilities.section.title')}>
+      <RelationsEmpty>{t(failed ? 'pages.vulnerabilities.section.loadFailed' : `pages.vulnerabilities.reach.outOfService.${kind}`)}</RelationsEmpty>
+    </RelationsSection>
+  );
+}
+
 /** Wraps on the spaces only: a word is never cut in two. */
 const wordWrapSx = { overflowWrap: 'normal', wordBreak: 'normal' } as const;
 
