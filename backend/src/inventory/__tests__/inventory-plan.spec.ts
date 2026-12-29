@@ -16,6 +16,9 @@ assert.deepEqual(branchOf([version('10.11')], '1:10.11.13-0ubuntu0.24.04.1', 'ma
 assert.deepEqual(branchOf([version('10.0'), version('9.5')], '11.0.7', 'GLPI'), { label: '11.0', id: null }, 'a branch nobody has takes the shape of the others');
 assert.deepEqual(branchOf([version('139'), version('138')], '140.0.3485.54', 'Browser'), { label: '140', id: null });
 assert.deepEqual(branchOf([], '26.218.1108', 'Tool'), { label: '26.218', id: null });
+const java8 = '1.8.0.502.b08-1.el9';
+assert.deepEqual([[version('21'), version('8')], [version('21'), version('17')], [version('8'), version('1.8')], []].map((versions) => branchOf(versions, java8, 'java-1.8.0-openjdk')),
+  [{ label: '8', id: '8' }, { label: '8', id: null }, { label: '1.8', id: '1.8' }, { label: '1.8', id: null }], 'the number of Java 8, among the releases of Java');
 assert.deepEqual(branchOf([version('2019'), version('2022')], '15.0.2000.5', 'Microsoft SQL Server 2019'), { label: '2019', id: '2019' }, 'the release of the name, when no number begins with it');
 assert.deepEqual(branchOf([version('11'), version('9')], '10.1.4', 'Reader 11'), { label: '10', id: null }, 'a number of another version than the name says counts more than the name');
 assert.equal(branchOf([version('1.0')], null, 'Tool'), null);

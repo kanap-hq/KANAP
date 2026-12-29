@@ -1,4 +1,4 @@
-import { installedVersionFollows, type VersionPrefixes } from '../technologies/installed-version';
+import { installedVersionFollows, javaReleaseFirst, type VersionPrefixes } from '../technologies/installed-version';
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
@@ -357,7 +357,9 @@ export function branchOf(versions: readonly PlanVersion[], number: string | null
   }
   const shapes = versions.filter((version) => !version.build_prefixes?.length).map((version) => /^\d+(?:\.\d+)*$/.exec(version.label.trim())?.[0].split('.').length).filter((length): length is number => !!length);
   const depth = shapes.length > 0 ? mostFrequent(shapes) : 2;
-  return named((/^\d+(?:\.\d+)*/.exec(plain)?.[0] ?? versionSegments(plain)!.join('.')).split('.').slice(0, depth).join('.'));
+  // Beside `21` and `17`, the number `1.8.0_402` of Java is one of `8`.
+  const read = depth === 1 ? javaReleaseFirst(plain) : plain;
+  return named((/^\d+(?:\.\d+)*/.exec(read)?.[0] ?? versionSegments(read)!.join('.')).split('.').slice(0, depth).join('.'));
 }
 
 function mostFrequent(values: readonly number[]): number {

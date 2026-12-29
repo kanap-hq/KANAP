@@ -31,6 +31,9 @@ function continues(number: string, prefix: string): boolean {
   return start !== '' && number.startsWith(start) && !/^[0-9]/.test(number.slice(start.length));
 }
 
+/** Java up to 8 also gives its number as `1.8.0_402` (`1.8.0.402.b06` in a package): `8.0_402`, its release first. */
+export const javaReleaseFirst = (number: string): string => number.replace(/^1\.([5-8])\.0(?=[._]\d{2})/, '$1.0');
+
 /**
  * Whether the number is one of this version's: it starts with a build prefix of the version when it
  * has some (`15.0` for SQL Server 2019, `15.5` for SP5 of 15), else with its CPE version or the first
@@ -41,7 +44,7 @@ export function installedVersionFits(installed: string, version: VersionPrefixes
   const prefixes = version.build_prefixes?.length
     ? version.build_prefixes
     : [version.cpe_version ?? '', version.label.trim().split(/\s+/)[0]];
-  return prefixes.some((prefix) => continues(number, prefix));
+  return prefixes.some((prefix) => continues(number, prefix) || continues(javaReleaseFirst(number), prefix));
 }
 
 /**
