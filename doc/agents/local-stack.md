@@ -41,7 +41,7 @@ browser, or call the local API or database from a script.
 - `bash infra/keycloak/start.sh` starts it on the network of the dev stack:
   `https://keycloak.lvh.me:8449`, the same address for the browser and the api container, with a
   certificate of a development authority made on the first run (`infra/keycloak/certs/`, gitignored).
-  `KEYCLOAK_VERSION` picks another version.
+  To try another version, change the tag and the digest in `infra/keycloak/compose.yml`.
 - The realms and their accounts are in `infra/keycloak/realms/` (every password is `keycloak`, the
   client `kadratis` has the secret `kadratis-dev-secret`). They are imported again at each start.
 - The api container needs three things, in the local files: `./keycloak/certs:/etc/kadratis-dev-ca:ro`

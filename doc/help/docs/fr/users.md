@@ -91,7 +91,7 @@ Seul `email` est obligatoire, et une colonne absente du fichier n'est jamais éc
 
 Quand votre espace de travail se connecte avec Microsoft Entra ID, l'annuaire écrit les noms de ses comptes. Une ligne qui donne à l'un d'eux un autre prénom ou un autre nom est refusée, et le fichier ne charge rien tant que vous ne l'avez pas corrigée. Une ligne qui garde les noms applique le reste.
 
-Un rôle nommé par le fichier et absent de votre espace de travail est créé par le chargement, avec une description par défaut. La vérification le liste et ne crée rien : un fichier que vous vous contentez de vérifier ne change aucun rôle. Un nom présent deux fois dans le fichier n'est gardé qu'une fois, la première ligne l'emportant. Un nom que la page affiche pour un rôle système ou intégré, dans l'une de ses langues, est refusé pour cette ligne.
+Un rôle nommé par le fichier et absent de votre espace de travail est créé par le chargement, avec une description par défaut. La vérification le liste et ne crée rien : un fichier que vous vous contentez de vérifier ne change aucun rôle. Un nom présent deux fois dans le fichier n'est gardé qu'une fois, la première ligne l'emportant. Écrivez un rôle système ou intégré par le nom que la page affiche, dans l'une de ses langues : `Lecteur Cartographie` et `IT Landscape Reader` désignent le même rôle. Si votre espace de travail n'a plus ce rôle intégré, la ligne est refusée.
 
 Le fichier ne contient ni date ni montant. Un import ne définit aucun mot de passe : un nouvel utilisateur se connecte après une invitation ou une réinitialisation de mot de passe.
 

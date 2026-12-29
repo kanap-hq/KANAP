@@ -7,7 +7,7 @@ import { csvRequestErrorMessage } from './csvRequestError';
 import { screenLanguage } from './readings';
 
 /** The imports that have an example file (`GET /import-examples/<key>`). */
-export type ImportExampleKey = 'applications' | 'assets' | 'portfolio-projects' | 'suppliers' | 'contracts' | 'budget-lines';
+export type ImportExampleKey = 'applications' | 'assets' | 'portfolio-projects' | 'suppliers' | 'contracts' | 'budget-lines' | 'interfaces';
 
 /**
  * Downloads the example workbook of an import, in the screen language: sample rows on the first

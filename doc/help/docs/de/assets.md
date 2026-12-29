@@ -357,14 +357,15 @@ Verfolgt physische Hardware-Details. Speichert automatisch beim Tippen.
 
 Der Reiter Abhängigkeiten zeigt, wie das Asset zu den anderen Assets steht: was mit ihm ausfällt und seine Beziehungen zu anderen Assets. Er öffnet sich, sobald das Asset erstellt ist. Das Reiter-Badge zählt die Beziehungen zwischen Assets. Die Mitglieder eines Clusters stehen im Reiter [Betrieb](#operations).
 
-**Wenn dieser Server ausfällt**: Der Reiter beginnt mit dem, was mit diesem Asset ausfällt. Eine Übersichtszeile zählt die betroffenen Anwendungen, Assets, Cluster und Geschäftsprozesse, danach folgt eine Tabelle pro Art:
+**Wenn dieser Server ausfällt**: Der Reiter beginnt mit dem, was mit diesem Asset ausfällt. Eine Übersichtszeile zählt die betroffenen Anwendungen, Assets, Cluster, Verbindungen und Geschäftsprozesse, danach folgt eine Tabelle pro Art:
 
 - **Anwendungen**: solche mit einer Bereitstellung in Betrieb auf einem ausgefallenen Asset, mit ihren Umgebungen, ihrer Kritikalität und den Assets, auf denen sie laufen (**Über**).
 - **Assets**: die Assets, die es enthält, bis zu drei Ebenen tief, und die Assets, die von ihm abhängen. Ein Cluster, der ausfällt, nimmt alle seine Mitglieder in Betrieb mit, und was von ihnen abhängt. **Über** zeigt den Pfad.
 - **Cluster**: Cluster mit einem ausgefallenen Mitglied. **Beeinträchtigt**, solange ein Mitglied steht, mit der Zahl der ausgefallenen Mitglieder: Seine Anwendungen laufen weiter. **Ausgefallen**, wenn kein Mitglied mehr steht: Seine Anwendungen und die Assets, die er enthält, etwa seine virtuellen Maschinen, fallen mit ihm aus.
+- **Verbindungen**: die Netzwerkverbindungen, bei denen ein ausgefallenes Asset ein Endpunkt, einer der Server oder das Gerät eines Hops ist, mit den Schnittstellen, deren Flüsse sie tragen. Die Seite einer Firewall listet so den Datenaustausch auf, der über sie läuft. Die Verbindungen eines Clusters bestehen weiter, solange er **Beeinträchtigt** ist.
 - **Geschäftsprozesse**: die Prozesse der betroffenen Anwendungen.
 
-Ausgemusterte Assets unterbrechen die Kette: Durch sie fällt nichts aus. Jede Tabelle zeigt ihre ersten 50 Zeilen und zählt den Rest. Anwendungen und Prozesse erfordern das Recht, sie zu lesen. Der Abschnitt aktualisiert sich, sobald Sie eine Beziehung zwischen Assets hinzufügen oder entfernen, die Mitglieder eines Clusters ändern oder den Schalter **Cluster** ein- oder ausschalten.
+Ausgemusterte Assets unterbrechen die Kette: Durch sie fällt nichts aus. Jede Tabelle zeigt ihre ersten 50 Zeilen und zählt den Rest. Anwendungen, Prozesse und Schnittstellen erfordern das Recht, sie zu lesen. Der Abschnitt aktualisiert sich, sobald Sie eine Beziehung zwischen Assets hinzufügen oder entfernen, die Mitglieder eines Clusters ändern oder den Schalter **Cluster** ein- oder ausschalten.
 
 **Beziehungen zwischen Assets**, eine Tabelle pro Richtung:
 

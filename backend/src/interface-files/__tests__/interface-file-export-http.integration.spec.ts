@@ -300,6 +300,9 @@ async function contents() {
   const french = (await file('/interface-files/export?language=fr', w.member)).text;
   assert.ok(french.startsWith('row_type;ref;interface;') && french.includes(';"sftp://records;in\nsftp://spare";'));
   // The workbook holds the same cells, the formula triggers behind the same apostrophe.
+  // The template of the import dialog: the columns alone, whatever the workspace holds.
+  const template = await file('/interface-files/export?scope=template&language=en', w.member);
+  assert.equal(template.text, csv([]));
   const workbook = await file('/interface-files/export?format=xlsx', w.member);
   assert.equal(workbook.type, XLSX_CONTENT_TYPE);
   const [book] = await exportEntries({ format: 'xlsx' }, 1);

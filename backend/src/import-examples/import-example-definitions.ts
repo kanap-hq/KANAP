@@ -4,26 +4,30 @@ import { assetCsvConfig } from '../assets/asset-csv.config';
 import { portfolioProjectCsvConfig } from '../portfolio/portfolio-project-csv.config';
 import { SUPPLIER_CSV_HEADERS } from '../suppliers/supplier-csv-headers';
 import { CONTRACT_CSV_HEADERS } from '../contracts/contract-csv-headers';
+import { INTERFACE_FILE_COLUMNS, INTERFACE_FILE_ROW_TYPES } from '../interface-files/interface-file-columns';
+import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import type { ColumnHint, ReferenceThing } from './import-example-texts';
 
 /** The IT catalogs an example cell is written from, by their name in the tenant's settings. */
 export type CatalogList =
   | 'applicationCategories' | 'lifecycleStates' | 'businessCriticalityLevels' | 'cyberCriticalityLevels' | 'dataClasses'
-  | 'recoveryWaves' | 'accessMethods' | 'serverKinds' | 'adminZones' | 'domains' | 'ipAddressTypes';
+  | 'recoveryWaves' | 'accessMethods' | 'serverKinds' | 'adminZones' | 'domains' | 'ipAddressTypes'
+  | 'interfaceTypes' | 'interfaceDataCategories' | 'interfaceTriggerTypes' | 'interfacePatterns' | 'interfaceFormats' | 'interfaceAuthModes';
 
 /**
  * How a column of an example is written and explained. A catalog cell is written as the name the
- * export writes (the tenant's catalog, in the file's language), and its notes list the names.
+ * export writes (the tenant's catalog, in the file's language), and its notes list the names. `asCode`: the
+ * file holds the codes of the catalog, and its notes list them.
  */
 export type ExampleColumn = { required?: boolean } & (
   | { kind: 'text' | 'date' | 'number' | 'amount' | 'bool'; hint?: ColumnHint }
-  | { kind: 'catalog'; list: CatalogList; multi?: boolean }
+  | { kind: 'catalog'; list: CatalogList; multi?: boolean; asCode?: boolean }
   | { kind: 'codes'; codes: readonly string[] }
   | { kind: 'environment' }
   | { kind: 'reference'; thing: ReferenceThing }
 );
 
-export const IMPORT_EXAMPLE_KEYS = ['applications', 'assets', 'portfolio-projects', 'suppliers', 'contracts', 'budget-lines'] as const;
+export const IMPORT_EXAMPLE_KEYS = ['applications', 'assets', 'portfolio-projects', 'suppliers', 'contracts', 'budget-lines', 'interfaces'] as const;
 export type ImportExampleKey = (typeof IMPORT_EXAMPLE_KEYS)[number];
 
 export interface ImportExampleDefinition {
@@ -33,6 +37,10 @@ export interface ImportExampleDefinition {
   header: (column: string, language: CsvLanguage) => string;
   /** Every column the fixture names, budget amount columns aside (`budget_{Y}`: read from their name). */
   columns: Record<string, ExampleColumn>;
+  /** The columns the Advanced sheet repeats first, so each row reads against the first sheet; the name by default. */
+  rowLabel?: string[];
+  /** A file whose rows are of several types: the types that carry a column, and those that need it. */
+  rowTypes?: (column: string) => { carried: string[]; required: string[] };
 }
 
 const fromLabels = (labels: Record<string, Partial<Record<CsvLanguage, string>>> | undefined) =>
@@ -44,6 +52,7 @@ const number = (hint?: ColumnHint): ExampleColumn => ({ kind: 'number', hint });
 const bool: ExampleColumn = { kind: 'bool' };
 const catalog = (list: CatalogList, multi = false): ExampleColumn => ({ kind: 'catalog', list, multi });
 const reference = (thing: ReferenceThing, required = false): ExampleColumn => ({ kind: 'reference', thing, required });
+const code = (list: CatalogList): ExampleColumn => ({ kind: 'catalog', list, asCode: true });
 const userEmail = text('userEmail');
 
 export const IMPORT_EXAMPLES: Record<ImportExampleKey, ImportExampleDefinition> = {
@@ -186,6 +195,57 @@ export const IMPORT_EXAMPLES: Record<ImportExampleKey, ImportExampleDefinition> 
       project: reference('project'),
       effective_start: date('startDay'),
       end_of_validity: date('endDay'),
+      notes: text(),
+    },
+  },
+  interfaces: {
+    fileNames: { en: 'interfaces', fr: 'interfaces', de: 'schnittstellen', es: 'interfaces' },
+    // The interface file keeps its technical headers, whatever the language: its notes explain them.
+    header: (column) => column,
+    rowLabel: ['row_type', 'ref', 'interface'],
+    rowTypes: (column) => {
+      const uses: Partial<Record<string, string>> = INTERFACE_FILE_COLUMNS[column as keyof typeof INTERFACE_FILE_COLUMNS];
+      return {
+        carried: INTERFACE_FILE_ROW_TYPES.filter((type) => uses[type]),
+        required: INTERFACE_FILE_ROW_TYPES.filter((type) => uses[type] === 'required'),
+      };
+    },
+    columns: {
+      row_type: { kind: 'codes', codes: INTERFACE_FILE_ROW_TYPES, required: true },
+      ref: text('interfaceRef'),
+      interface: text('interfaceOfRow'),
+      name: text(),
+      business_purpose: text(),
+      source_application: reference('applicationReference'),
+      target_application: reference('applicationReference'),
+      route_type: { kind: 'codes', codes: ['direct', 'via_middleware'] },
+      middleware_applications: text('middlewareApplications'),
+      lifecycle: code('lifecycleStates'),
+      leg_type: text('interfaceFlow'),
+      instance: text('interfaceInstance'),
+      environment: { kind: 'codes', codes: ENVIRONMENTS },
+      companies: text('interfaceCompanies'),
+      source_deployment: text('deployment'),
+      target_deployment: text('deployment'),
+      jobs: text('interfaceJobs'),
+      runs_on: text('jobPlace'),
+      trigger_type: code('interfaceTriggerTypes'),
+      data_format: code('interfaceFormats'),
+      business_code: text(),
+      interface_type: code('interfaceTypes'),
+      data_category: code('interfaceDataCategories'),
+      integration_pattern: code('interfacePatterns'),
+      job_name: text('flowJobName'),
+      source_environment: text('deploymentEnvironment'),
+      target_environment: text('deploymentEnvironment'),
+      status: code('lifecycleStates'),
+      roles: text('jobRoles'),
+      trigger_details: text(),
+      authentication_mode: code('interfaceAuthModes'),
+      monitoring_url: text(),
+      source_addresses: text('addresses'),
+      target_addresses: text('addresses'),
+      connection: text('connectionReference'),
       notes: text(),
     },
   },

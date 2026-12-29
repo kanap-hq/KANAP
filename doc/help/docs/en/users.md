@@ -91,7 +91,7 @@ Only `email` is required, and a column the file leaves out is never written. On 
 
 When your workspace signs in with Microsoft Entra ID, the directory writes the names of its accounts. A row that gives one of them another first or last name is refused, and the file loads nothing until you correct it. A row that keeps the names applies the rest.
 
-A role the file names and your workspace does not have is created by the load, with a default description. The check lists it and creates nothing, so a file you only check changes no role. A name that appears twice in the file is kept once, the first row winning. A name the page shows for a system or built-in role, in any of its languages, is refused for that row.
+A role the file names and your workspace does not have is created by the load, with a default description. The check lists it and creates nothing, so a file you only check changes no role. A name that appears twice in the file is kept once, the first row winning. Write a system or built-in role by the name the page shows, in any of its languages: `IT Landscape Reader` and `Lecteur Cartographie` name the same role. If your workspace no longer has that built-in role, the row is refused.
 
 The file holds no date and no amount. An import sets no password: a new user signs in after an invitation or a password reset.
 

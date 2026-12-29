@@ -1,8 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Box, CircularProgress, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
+import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import api from '../../../../api';
+import { downloadBlob, extractFilenameFromDisposition } from '../../../../utils/downloadBlob';
 import KanapDialog from '../../../../components/design/KanapDialog';
+import ImportExampleButton from '../../../../components/csv/ImportExampleButton';
 import { CsvValidationResults } from '../../../../components/csv/CsvValidationResults';
 import { csvRequestErrorMessage } from '../../../../components/csv/csvRequestError';
 import { useImportFiles } from '../../../../components/csv/importFiles';
@@ -133,6 +137,17 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
     setError(heavy());
   };
 
+  const template = async () => {
+    setError(null);
+    try {
+      const res = await api.get('/interface-files/export', { params: { scope: 'template', language }, responseType: 'blob' });
+      const disposition = (res.headers?.['content-disposition'] ?? res.headers?.['Content-Disposition']) as string | undefined;
+      downloadBlob(res.data as Blob, extractFilenameFromDisposition(disposition) ?? 'interfaces_template.csv');
+    } catch (failure) {
+      setError(await csvRequestErrorMessage(failure, t, t('common:messages.exportFailed')));
+    }
+  };
+
   const reset = () => {
     call.current += 1;
     setFile(null);
@@ -179,6 +194,12 @@ export default function InterfaceFileImportDialog({ open, onClose, onImported }:
       sx={{ maxWidth: 600 }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {!done && (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+            <Button variant="text" size="small" startIcon={<DownloadIcon />} onClick={template}>{t('common:csv.downloadTemplate')}</Button>
+            <ImportExampleButton example="interfaces" onError={setError} />
+          </Box>
+        )}
         {!done && (
           <Box
             role="button"

@@ -357,14 +357,15 @@ Suit les détails du matériel physique. Sauvegarde automatique au fur et à mes
 
 L'onglet Dépendances montre la place de l'actif parmi les autres actifs : ce qui s'arrête avec lui et ses relations avec d'autres actifs. Il s'ouvre une fois l'actif créé. Le badge de l'onglet compte les relations entre actifs. Les membres d'un cluster sont dans l'onglet [Exploitation](#operations).
 
-**Si ce serveur tombe** : l'onglet s'ouvre sur ce qui s'arrête avec cet actif. Une ligne de synthèse compte les applications, actifs, clusters et processus métier touchés, puis un tableau par type :
+**Si ce serveur tombe** : l'onglet s'ouvre sur ce qui s'arrête avec cet actif. Une ligne de synthèse compte les applications, actifs, clusters, connexions et processus métier touchés, puis un tableau par type :
 
 - **Applications** : celles qui ont un déploiement en service sur un actif tombé, avec leurs environnements, leur criticité et les actifs sur lesquels elles tournent (**Via**).
 - **Actifs** : les actifs qu'il contient, jusqu'à trois niveaux, et les actifs qui dépendent de lui. Un cluster qui tombe entraîne tous ses membres en service, et ce qui dépend d'eux. **Via** montre le chemin.
 - **Clusters** : les clusters dont un membre tombe. **Dégradé** tant qu'un membre tient, avec le nombre de membres tombés : ses applications continuent de tourner. **Tombé** quand plus aucun membre ne tient : ses applications et les actifs qu'il contient, comme ses machines virtuelles, tombent avec lui.
+- **Connexions** : les connexions réseau dont un actif tombé est une extrémité, un des serveurs ou l'équipement d'une étape, avec les interfaces dont elles transportent les flux. La fiche d'un pare-feu liste ainsi les échanges qui le traversent. Les connexions d'un cluster tiennent tant que le cluster est **Dégradé**.
 - **Processus métier** : les processus des applications touchées.
 
-Les actifs retirés arrêtent la chaîne : rien ne tombe à travers eux. Chaque tableau montre ses 50 premières lignes et compte le reste. Les applications et les processus demandent le droit de les lire. La section se met à jour dès que vous ajoutez ou retirez une relation entre actifs, changez les membres d'un cluster ou activez ou désactivez l'interrupteur **Cluster**.
+Les actifs retirés arrêtent la chaîne : rien ne tombe à travers eux. Chaque tableau montre ses 50 premières lignes et compte le reste. Les applications, les processus et les interfaces demandent le droit de les lire. La section se met à jour dès que vous ajoutez ou retirez une relation entre actifs, changez les membres d'un cluster ou activez ou désactivez l'interrupteur **Cluster**.
 
 **Relations entre actifs**, un tableau par sens :
 

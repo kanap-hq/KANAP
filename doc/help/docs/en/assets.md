@@ -357,14 +357,15 @@ Tracks physical hardware details. Saves automatically as you type.
 
 The Dependencies tab shows how the asset stands among the other assets: what stops with it and its relations with other assets. It opens once the asset is created. The tab badge counts the relations between assets. The members of a cluster are on the [Operations](#operations) tab.
 
-**If this server goes down**: the tab opens on what stops with this asset. A summary line counts the applications, assets, clusters and business processes affected, then one table per kind:
+**If this server goes down**: the tab opens on what stops with this asset. A summary line counts the applications, assets, clusters, connections and business processes affected, then one table per kind:
 
 - **Applications**: those with a deployment in service on a fallen asset, with their environments, criticality and the assets they run on (**Via**).
 - **Assets**: the assets it contains, down to three levels, and the assets that depend on it. A cluster that goes down takes all its members in service, and what depends on them. **Via** shows the path.
 - **Clusters**: clusters with a fallen member. **Degraded** while a member stands, with the number of members down: its applications keep running. **Down** when no member stands: its applications and the assets it contains, such as its virtual machines, fall with it.
+- **Connections**: the network connections that have a fallen asset at one end, among their servers or as the equipment of a hop, with the interfaces whose flows they carry. The page of a firewall therefore lists the exchanges that cross it. The connections of a cluster stay up while the cluster is **Degraded**.
 - **Business processes**: the processes of the affected applications.
 
-Retired assets stop the chain: nothing falls through them. Each table shows its first 50 rows and counts the rest. The applications and the processes need the right to read them. The section updates as soon as you add or remove a relation between assets, change the members of a cluster or turn the **Cluster** switch on or off.
+Retired assets stop the chain: nothing falls through them. Each table shows its first 50 rows and counts the rest. The applications, the processes and the interfaces need the right to read them. The section updates as soon as you add or remove a relation between assets, change the members of a cluster or turn the **Cluster** switch on or off.
 
 **Relations between assets**, one table per direction:
 

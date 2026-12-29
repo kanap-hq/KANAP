@@ -115,7 +115,7 @@ Avec le niveau Membre sur les applications, cliquez sur **Importer** et choisiss
 
 Vous pouvez importer jusqu'à 100 interfaces par fichier. Une seule ligne rejetée bloque tout l'import. Charger deux fois les mêmes données ne crée aucun doublon. Les enregistrements absents du fichier sont conservés. Si les données changent après la vérification, consultez le rapport actualisé avant de relancer le chargement. Un fichier exporté avant que les jobs aient leurs propres lignes est refusé : exportez de nouveau les interfaces.
 
-Pour obtenir un modèle, exportez quelques interfaces simples.
+La fenêtre d’import propose deux fichiers pour démarrer. **Télécharger le modèle** donne les colonnes seules. **Télécharger un exemple** donne un classeur Excel avec une interface complète : deux flux via un middleware, une instance pour chacune des deux sociétés et un job qu’elles partagent. Sa feuille **Notes** dit ce que chaque colonne accepte, et sur quels types de ligne. Les références, comme `APP-11`, sont celles des données d’exemple Fromage & Co : remplacez-les par les vôtres. Vous pouvez aussi exporter quelques-unes de vos interfaces.
 
 ---
 

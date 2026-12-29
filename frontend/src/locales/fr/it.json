@@ -3330,6 +3330,8 @@
           "clustersDown_other": "{{count}} clusters tombés",
           "clustersDegraded_one": "{{count}} cluster dégradé",
           "clustersDegraded_other": "{{count}} clusters dégradés",
+          "connections_one": "{{count}} connexion",
+          "connections_other": "{{count}} connexions",
           "processes_one": "{{count}} processus métier",
           "processes_other": "{{count}} processus métier"
         },
@@ -3337,6 +3339,7 @@
           "applications": "Applications",
           "assets": "Actifs",
           "clusters": "Clusters",
+          "connections": "Connexions",
           "processes": "Processus métier"
         },
         "columns": {
@@ -3346,6 +3349,7 @@
           "criticality": "Criticité",
           "type": "Type",
           "state": "État",
+          "interfaces": "Interfaces",
           "via": "Via"
         },
         "via": {
@@ -3853,7 +3857,7 @@
         "linkFailed": "Échec de l'association des flux d'interface",
         "title": "Associer des flux d'interface",
         "linkCount": "Associer {{count}}",
-        "searchPlaceholder": "Rechercher par interface, environnement ou point de terminaison…",
+        "searchPlaceholder": "Rechercher par interface, application, environnement ou point de terminaison…",
         "noMatch": "Aucun flux d'interface ne correspond à votre recherche.",
         "allLinked": "Tous les flux d'interface sont déjà associés à cette connexion.",
         "selected_one": "{{count}} flux sélectionné",

@@ -66,7 +66,7 @@ Las importaciones de Kad siguen las mismas reglas y muestran las asociaciones en
 
 ## Archivos de ejemplo { #example-files }
 
-El diálogo de importación de aplicaciones, activos, proyectos, proveedores, contratos y el archivo de presupuesto ofrece **Descargar un ejemplo**: un libro de Excel en el idioma de su pantalla.
+El diálogo de importación de aplicaciones, activos, proyectos, proveedores, contratos, interfaces y el archivo de presupuesto ofrece **Descargar un ejemplo**: un libro de Excel en el idioma de su pantalla.
 
 - La primera hoja contiene algunos ejemplos de Fromage & Co con las columnas más usadas. Es la hoja que lee la importación.
 - **Avanzado** muestra las demás columnas para las mismas filas, cuando la importación admite más de las que caben en la primera hoja. Para usar una, cópiela en la primera hoja.

@@ -91,7 +91,7 @@ Solo `email` es obligatoria, y una columna que el archivo omite nunca se escribe
 
 Cuando su espacio de trabajo inicia sesión con Microsoft Entra ID, el directorio escribe los nombres de sus cuentas. Una fila que da a una de ellas otro nombre o apellido se rechaza, y el archivo no carga nada hasta que usted la corrija. Una fila que conserva los nombres aplica el resto.
 
-La carga crea un rol que el archivo nombra y que su espacio de trabajo no tiene, con una descripción por defecto. La verificación lo lista y no crea nada: un archivo que solo comprueba no cambia ningún rol. Un nombre que aparece dos veces en el archivo se conserva una vez, gana la primera fila. Un nombre que la página muestra para un rol del sistema o integrado, en cualquiera de sus idiomas, se rechaza para esa fila.
+La carga crea un rol que el archivo nombra y que su espacio de trabajo no tiene, con una descripción por defecto. La verificación lo lista y no crea nada: un archivo que solo comprueba no cambia ningún rol. Un nombre que aparece dos veces en el archivo se conserva una vez, gana la primera fila. Escriba un rol del sistema o integrado con el nombre que muestra la página, en cualquiera de sus idiomas: `Lector de panorama IT` e `IT Landscape Reader` nombran el mismo rol. Si su espacio de trabajo ya no tiene ese rol integrado, la fila se rechaza.
 
 El archivo no contiene ninguna fecha ni ningún importe. Una importación no define ninguna contraseña: un usuario nuevo inicia sesión tras una invitación o un restablecimiento de contraseña.
 

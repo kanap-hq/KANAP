@@ -357,14 +357,15 @@ Hace seguimiento de los detalles físicos del hardware. Se guarda automáticamen
 
 La pestaña Dependencias muestra la posición del activo entre los demás activos: lo que se detiene con él y sus relaciones con otros activos. Se abre una vez creado el activo. La insignia de la pestaña cuenta las relaciones entre activos. Los miembros de un clúster están en la pestaña [Operaciones](#operations).
 
-**Si este servidor cae**: la pestaña empieza por lo que se detiene con este activo. Una línea de resumen cuenta las aplicaciones, activos, clústeres y procesos de negocio afectados, y después una tabla por tipo:
+**Si este servidor cae**: la pestaña empieza por lo que se detiene con este activo. Una línea de resumen cuenta las aplicaciones, activos, clústeres, conexiones y procesos de negocio afectados, y después una tabla por tipo:
 
 - **Aplicaciones**: las que tienen un despliegue en servicio en un activo caído, con sus entornos, su criticidad y los activos en los que se ejecutan (**Vía**).
 - **Activos**: los activos que contiene, hasta tres niveles, y los activos que dependen de él. Un clúster que cae arrastra a todos sus miembros en servicio, y lo que depende de ellos. **Vía** muestra el camino.
 - **Clústeres**: los clústeres con un miembro caído. **Degradado** mientras un miembro sigue en pie, con el número de miembros caídos: sus aplicaciones siguen funcionando. **Caído** cuando ningún miembro sigue en pie: sus aplicaciones y los activos que contiene, como sus máquinas virtuales, caen con él.
+- **Conexiones**: las conexiones de red que tienen un activo caído en un extremo, entre sus servidores o como equipo de un salto, con las interfaces cuyos flujos transportan. La página de un cortafuegos muestra así los intercambios que lo atraviesan. Las conexiones de un clúster siguen en pie mientras está **Degradado**.
 - **Procesos de negocio**: los procesos de las aplicaciones afectadas.
 
-Los activos retirados cortan la cadena: nada cae a través de ellos. Cada tabla muestra sus 50 primeras filas y cuenta el resto. Las aplicaciones y los procesos requieren el derecho de leerlos. La sección se actualiza en cuanto añade o quita una relación entre activos, cambia los miembros de un clúster o activa o desactiva el conmutador **Clúster**.
+Los activos retirados cortan la cadena: nada cae a través de ellos. Cada tabla muestra sus 50 primeras filas y cuenta el resto. Las aplicaciones, los procesos y las interfaces requieren el derecho de leerlos. La sección se actualiza en cuanto añade o quita una relación entre activos, cambia los miembros de un clúster o activa o desactiva el conmutador **Clúster**.
 
 **Relaciones entre activos**, una tabla por sentido:
 

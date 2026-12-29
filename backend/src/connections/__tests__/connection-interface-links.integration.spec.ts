@@ -123,6 +123,18 @@ async function linkOptions(runner: QueryRunner) {
   assert.ok(options.withheld === null);
   const own = options.items.find((o) => o.binding_id === a.pharmacyQa.extract)!;
   assert.equal(own.interface_instance_id, a.pharmacyQa.id);
+  // Each end names its application, and an application's name finds the flows it takes part in.
+  const applicationNames = new Map<string, string>((await runner.query('SELECT id, name FROM applications WHERE tenant_id = $1', [a.tenantId]))
+    .map((row: { id: string; name: string }) => [row.id, row.name]));
+  for (const option of options.items) {
+    for (const end of [option.source_deployment!, option.target_deployment!]) {
+      assert.equal(end.application_name, applicationNames.get(end.application_id));
+      assert.ok(end.application_name);
+    }
+  }
+  const searched = own.source_deployment!;
+  const bySource = await list.listInterfaceLinkOptions(spare, a.tenantId, { q: searched.application_name!.toUpperCase() }, { ...opts, usageReader: reader(a.tenantId) });
+  assert.ok(bySource.items.some((o) => o.binding_id === own.binding_id));
   const bIds = [b.labProd.extract, b.labQa.extract, b.pharmacyQa.extract, b.inventory];
   assert.ok(options.items.every((o) => !bIds.includes(o.binding_id)));
   await assert.rejects(list.listInterfaceLinkOptions(b.links[0].connection, a.tenantId, {}, opts), NotFoundException);

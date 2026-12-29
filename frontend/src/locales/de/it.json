@@ -3330,6 +3330,8 @@
           "clustersDown_other": "{{count}} Cluster ausgefallen",
           "clustersDegraded_one": "{{count}} Cluster beeinträchtigt",
           "clustersDegraded_other": "{{count}} Cluster beeinträchtigt",
+          "connections_one": "{{count}} Verbindung",
+          "connections_other": "{{count}} Verbindungen",
           "processes_one": "{{count}} Geschäftsprozess",
           "processes_other": "{{count}} Geschäftsprozesse"
         },
@@ -3337,6 +3339,7 @@
           "applications": "Anwendungen",
           "assets": "Assets",
           "clusters": "Cluster",
+          "connections": "Verbindungen",
           "processes": "Geschäftsprozesse"
         },
         "columns": {
@@ -3346,6 +3349,7 @@
           "criticality": "Kritikalität",
           "type": "Typ",
           "state": "Zustand",
+          "interfaces": "Schnittstellen",
           "via": "Über"
         },
         "via": {
@@ -3853,7 +3857,7 @@
         "linkFailed": "Schnittstellenflüsse konnten nicht verknüpft werden",
         "title": "Schnittstellenflüsse verknüpfen",
         "linkCount": "{{count}} verknüpfen",
-        "searchPlaceholder": "Nach Schnittstelle, Umgebung oder Endpunkt suchen…",
+        "searchPlaceholder": "Nach Schnittstelle, Anwendung, Umgebung oder Endpunkt suchen…",
         "noMatch": "Kein Schnittstellenfluss entspricht Ihrer Suche.",
         "allLinked": "Alle Schnittstellenflüsse sind bereits mit dieser Verbindung verknüpft.",
         "selected_one": "{{count}} Fluss ausgewählt",

@@ -177,6 +177,50 @@ async function testKnownRolesAreNotListed() {
   });
 }
 
+/** A file written with the role names of the screen, in its language, finds the built-in roles. */
+async function testDisplayedNamesFindTheRoles() {
+  await withTenant('displayed', async (runner, tenantId) => {
+    for (const name of ['Administrator', 'Contact', 'IT Landscape Reader', 'Budget Member']) await seedRole(runner, tenantId, name);
+    // A role of the workspace under a displayed name keeps it.
+    await seedRole(runner, tenantId, 'Membre budget');
+    const users = usersService(runner.manager);
+    const rows: Array<[string, string, string]> = [
+      ['fr@example.test', 'Lecteur Cartographie', 'IT Landscape Reader'],
+      ['de@example.test', 'it-landschaft-leser', 'IT Landscape Reader'],
+      ['es@example.test', 'Administrador', 'Administrator'],
+      ['kontakt@example.test', 'Kontakt', 'Contact'],
+      ['own@example.test', 'Membre budget', 'Membre budget'],
+    ];
+    const lines = () => file(rows.map(([email, role]) => line(email, role)));
+    const before = await roleNames(runner, tenantId);
+    const dry: Result = await users.importCsv({ file: lines(), dryRun: true, userId: null }, { manager: runner.manager });
+    assert.equal(dry.ok, true, JSON.stringify(dry.errors));
+    assert.deepEqual(dry.rolesToCreate, []);
+    const loaded: Result = await users.importCsv({ file: lines(), dryRun: false, userId: null }, { manager: runner.manager });
+    assert.equal(loaded.ok, true, JSON.stringify(loaded.errors));
+    assert.deepEqual(await roleNames(runner, tenantId), before, 'no role is created');
+    const stored: Array<{ email: string; role_name: string }> = await runner.query(
+      'SELECT u.email, r.role_name FROM users u JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id WHERE u.tenant_id = $1', [tenantId]);
+    assert.deepEqual(Object.fromEntries(stored.map((row) => [row.email, row.role_name])), Object.fromEntries(rows.map(([email, , role]) => [email, role])));
+
+    // The same file again changes nothing.
+    const again: Result = await users.importCsv({ file: lines(), dryRun: true, userId: null }, { manager: runner.manager });
+    assert.equal(again.unchanged, rows.length, JSON.stringify(again));
+  });
+  await withTenant('displayed-missing', async (runner, tenantId) => {
+    const users = usersService(runner.manager);
+    // Two spellings of a missing system role create it once; a missing built-in role is refused.
+    const contacts: Result = await users.importCsv(
+      { file: file([line('one@example.test', 'Kontakt'), line('two@example.test', 'Contacto')]), dryRun: false, userId: null }, { manager: runner.manager });
+    assert.equal(contacts.ok, true, JSON.stringify(contacts.errors));
+    assert.deepEqual(await roleNames(runner, tenantId), ['Contact']);
+    const refused: Result = await users.importCsv(
+      { file: file([line('three@example.test', 'Lecteur budget')]), dryRun: true, userId: null }, { manager: runner.manager });
+    assert.equal(refused.ok, false);
+    assert.equal((refused.errors[0] as { code?: string }).code, 'ROLE_NAME_RESERVED');
+  });
+}
+
 async function testBlankRoleAsksForTheDefault() {
   await withTenant('default', async (runner, tenantId) => {
     const users = usersService(runner.manager);
@@ -262,6 +306,7 @@ async function main() {
     ['testTheLoadCreatesIt', testTheLoadCreatesIt],
     ['testRefusedFileCreatesNothing', testRefusedFileCreatesNothing],
     ['testKnownRolesAreNotListed', testKnownRolesAreNotListed],
+    ['testDisplayedNamesFindTheRoles', testDisplayedNamesFindTheRoles],
     ['testBlankRoleAsksForTheDefault', testBlankRoleAsksForTheDefault],
     ['testIdenticalRowsUnchanged', testIdenticalRowsUnchanged],
   ];
