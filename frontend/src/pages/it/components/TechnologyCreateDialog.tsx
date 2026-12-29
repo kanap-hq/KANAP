@@ -14,9 +14,12 @@ import type { ItOpsEnumOption } from '../../../services/itOpsSettings';
 import { drawerAutocompleteListboxSx, drawerMenuItemSx } from '../../../theme/formSx';
 import { getApiErrorMessage, isDuplicateError } from '../../../utils/apiErrorMessage';
 import { isHeldUnknown, offeredCatalogOptions } from '../../../utils/catalogOffered';
+import type { SoftwareKind } from '../../../utils/softwareKind';
 
 type CatalogEntry = {
   key: string;
+  /** What adopting it creates: a browser or a common tool is a utility. */
+  kind?: SoftwareKind;
   name: string;
   editor: string | null;
   family: string | null;
@@ -37,6 +40,8 @@ type AdoptedCatalogEntry = {
   editor: string | null;
   family: string | null;
   family_label: string;
+  /** A technology or a utility: the reference says it too. */
+  kind: SoftwareKind;
   reference: string;
   id: string;
 };
@@ -56,8 +61,8 @@ type CveNameOffer = {
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** Called with the reference (`TEC-n`) of the technology adopted or created. */
-  onCreated: (reference: string) => void;
+  /** Called with the reference of what was adopted or created: a technology (`TEC-n`), or a utility (`UTI-n`). */
+  onCreated: (reference: string, kind: SoftwareKind) => void;
 };
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -326,17 +331,17 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
     placeholderData: keepPreviousData,
   });
 
-  const finish = async (reference: string) => {
+  const finish = async (reference: string, kind: SoftwareKind = 'technology') => {
     await queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('technolog') });
-    onCreated(reference);
+    onCreated(reference, kind);
   };
 
   const adopt = async (entry: CatalogEntry) => {
     setBusy(true);
     setError(null);
     try {
-      const res = await api.post<{ technology: { reference: string } }>('/technologies/adopt', { catalog_key: entry.key, language });
-      await finish(res.data.technology.reference);
+      const res = await api.post<{ technology: { reference: string; kind?: SoftwareKind } }>('/technologies/adopt', { catalog_key: entry.key, language });
+      await finish(res.data.technology.reference, res.data.technology.kind);
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('workspace.technology.messages.createFailed')));
     } finally {
@@ -466,7 +471,7 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                     <CatalogRow
                       key={entry.key}
                       entry={entry}
-                      familyLabel={labelFor('technologyFamily', entry.family)}
+                      familyLabel={entry.kind === 'utility' ? t('pages.vulnerabilities.kinds.utility') : labelFor('technologyFamily', entry.family)}
                       busy={busy}
                       onAdopt={(item) => { void adopt(item); }}
                     />
@@ -496,10 +501,10 @@ export default function TechnologyCreateDialog({ open, onClose, onCreated }: Pro
                           latest_version: null,
                           completes: null,
                         }}
-                        familyLabel={labelFor('technologyFamily', entry.family) || entry.family_label}
+                        familyLabel={entry.kind === 'utility' ? t('pages.vulnerabilities.kinds.utility') : labelFor('technologyFamily', entry.family) || entry.family_label}
                         busy={busy}
                         adoptedReference={entry.reference}
-                        onOpen={(reference) => { void finish(reference); }}
+                        onOpen={(reference) => { void finish(reference, entry.kind); }}
                       />
                     ))}
                   </Box>

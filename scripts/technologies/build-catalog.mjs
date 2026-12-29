@@ -31,8 +31,8 @@
 // Usage: node scripts/technologies/build-catalog.mjs [--out <file>] [--today YYYY-MM-DD]
 //        node scripts/technologies/build-catalog.mjs --refresh-cpe-versions [--out <file>]
 //        (recomputes `cpe_version` in the existing file with `cpeVersionOf`, adds the `cpe`
-//        identifiers of PRODUCTS to `cpe_products`, copies their `cve_names` and their
-//        `hosting_type`, without the network)
+//        identifiers of PRODUCTS to `cpe_products`, copies their `cve_names`, their
+//        `hosting_type` and their `kind`, without the network)
 //        node scripts/technologies/build-catalog.mjs --check-cpe [--nvd [--only k1,k2] [--latest]
 //                                                     [--report <file>]]
 //        (checks the CPE identifiers of the file against PRODUCTS: syntax, and an entry without
@@ -111,6 +111,7 @@ const OPENJDK_CPE = ['a:oracle:jdk', 'a:oracle:openjdk'];
  * receives a numeric alias only (`7.3` on the label `7.3 LTS`): the same role as a release name
  * that differs from its label, a build an observed version can start with.
  * `mode`: `subscribed` for a service.
+ * `kind`: `utility` for an everyday tool: adopted as a utility unless another type is asked for.
  * `hosting_type`: a code of the default hosting types (`on_prem`, `colocation`, `public_cloud`,
  * `private_cloud`, `saas`) when `mode` says too little (a managed cloud service is `public_cloud`,
  * where `subscribed` alone gives `saas`); the adoption writes it in place of the one of `mode`.
@@ -218,6 +219,8 @@ function freebsdLabel(release) {
 function metabaseLabel(release) {
   return String(release.name);
 }
+
+const ACRONIS_PANELS = 'Verified on 2026-12-29: the NVD files the cPanel, Plesk and DirectAdmin modules under one product (a:acronis:acronis_backup), and each has its own version numbers. The CVE.org name tells them apart.';
 
 const PRODUCTS = [
   // Operating systems (lot T3). CPE identifiers checked at the NVD (lot V3). Windows Server is one
@@ -607,7 +610,7 @@ const PRODUCTS = [
   { key: 'oracle-agile-plm', slug: null, name: 'Oracle Agile PLM', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:agile_product_lifecycle_management', 'a:oracle:agile_plm'] },
   { key: 'oracle-e-business-suite', slug: null, name: 'Oracle E-Business Suite', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:e-business_suite', 'a:oracle:concurrent_processing', 'a:oracle:configurator'] },
   { key: 'peoplesoft-peopletools', slug: null, name: 'PeopleSoft PeopleTools', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:peoplesoft_enterprise_peopletools'] },
-  { key: 'sap-netweaver', slug: null, name: 'SAP NetWeaver', editor: 'SAP', family: 'application_server', cpe: ['a:sap:netweaver', 'a:sap:netweaver_application_server_java', 'a:sap:netweaver_application_server_abap'] },
+  { key: 'sap-netweaver', slug: null, name: 'SAP NetWeaver', editor: 'SAP', family: 'application_server', cpe: ['a:sap:netweaver', 'a:sap:netweaver_application_server_java', 'a:sap:netweaver_application_server_abap', 'a:sap:netweaver_enterprise_portal'] },
   { key: 'sap-commerce-cloud', slug: null, name: 'SAP Commerce Cloud', editor: 'SAP', family: 'application_server', cpe: ['a:sap:commerce_cloud'] },
   { key: 'ptc-windchill', slug: null, name: 'PTC Windchill', editor: 'PTC', family: 'application_server', cpe: ['a:ptc:windchill_pdmlink'] },
   { key: 'cityworks', slug: null, name: 'Trimble Cityworks', editor: 'Trimble', family: 'application_server', cpe: ['a:trimble:cityworks'] },
@@ -722,6 +725,64 @@ const PRODUCTS = [
   { key: 'telerik-report-server', slug: null, name: 'Telerik Report Server', editor: 'Progress', family: 'other', cpe: ['a:telerik:report_server_2024', 'a:progress:telerik_report_server'] },
   { key: 'onlyoffice-docs', slug: null, name: 'ONLYOFFICE Docs', editor: 'Ascensio System', family: 'other', cpe: ['a:onlyoffice:document_server', 'a:onlyoffice:onlyoffice'] },
   { key: 'xwiki', slug: null, name: 'XWiki', editor: 'XWiki', family: 'other', cpe: ['a:xwiki:xwiki'] },
+  // December 2026, the rest of the KEV catalog: server software, rare as some of it is. A module whose
+  // vendor numbers it apart from its sibling is an entry of its own (Acronis, LiteSpeed, Collabora).
+  { key: 'acronis-backup-cpanel', slug: null, name: 'Acronis Backup plugin for cPanel & WHM', editor: 'Acronis', family: 'backup', noCpe: ACRONIS_PANELS },
+  { key: 'acronis-backup-plesk', slug: null, name: 'Acronis Backup extension for Plesk', editor: 'Acronis', family: 'backup', noCpe: ACRONIS_PANELS },
+  { key: 'acronis-backup-directadmin', slug: null, name: 'Acronis Backup plugin for DirectAdmin', editor: 'Acronis', family: 'backup', noCpe: ACRONIS_PANELS },
+  { key: 'citrix-session-recording', slug: null, name: 'Citrix Session Recording', editor: 'Citrix', family: 'administration', cpe: ['a:citrix:session_recording'] },
+  { key: 'litespeed-cpanel-plugin', slug: null, name: 'LiteSpeed plugin for cPanel', editor: 'LiteSpeed Technologies', family: 'administration', cpe: ['a:litespeedtech:litespeed_cpanel_plugin'] },
+  { key: 'litespeed-whm-plugin', slug: null, name: 'LiteSpeed plugin for WHM', editor: 'LiteSpeed Technologies', family: 'administration', cpe: ['a:litespeedtech:litespeed_whm_plugin'] },
+  { key: 'scadabr', slug: null, name: 'ScadaBR', editor: 'ScadaBR', family: 'monitoring', cpe: ['a:scadabr:scadabr'] },
+  { key: 'usaherds', slug: null, name: 'USAHERDS', editor: 'Acclaim Systems', family: 'other', cpe: ['a:acclaimsystems:usaherds'] },
+  { key: 'apache-axis', slug: null, name: 'Apache Axis', editor: 'Apache Software Foundation', family: 'integration', cpe: ['a:apache:axis'] },
+  { key: 'apache-roller', slug: null, name: 'Apache Roller', editor: 'Apache Software Foundation', family: 'application_server', cpe: ['a:apache:roller'] },
+  { key: 'balbooa-forms', slug: null, name: 'Balbooa Forms for Joomla', editor: 'Balbooa', family: 'application_server', cpe: ['a:balbooa:forms'] },
+  { key: 'cisco-smart-license-utility', slug: null, name: 'Cisco Smart License Utility', editor: 'Cisco', family: 'administration', cpe: ['a:cisco:smart_license_utility'] },
+  { key: 'collabora-online', slug: null, name: 'Collabora Online', editor: 'Collabora', family: 'other', cpe: ['a:collabora:online', 'a:collaboraoffice:online'] },
+  { key: 'collabora-code-server', slug: null, name: 'Collabora Online built-in CODE Server', editor: 'Collabora', family: 'other', cpe: ['a:collabora:collabora_online_-_built-in_code_server'] },
+  { key: 'control-web-panel', slug: null, name: 'Control Web Panel (CentOS Web Panel)', editor: 'Control Web Panel', family: 'administration', cpe: ['a:control-webpanel:webpanel', 'a:centos-webpanel:centos_web_panel'] },
+  { key: 'siteguard', slug: null, name: 'SiteGuard Server Edition', editor: 'EG Secure Solutions', family: 'network_security', cpe: ['a:e-guardian:siteguard'] },
+  { key: 'f5-ai-guardrails', slug: null, name: 'F5 AI Guardrails and AI Red Team', editor: 'F5', family: 'network_security', cpe: ['a:f5:ai_guardrails', 'a:f5:ai_red_team'] },
+  { key: 'gpustack', slug: null, name: 'GPUStack', editor: 'GPUStack', family: 'application_server', cpe: ['a:gpustack:gpustack'] },
+  { key: 'icagenda', slug: null, name: 'iCagenda for Joomla', editor: 'iCagenda', family: 'application_server', cpe: ['a:joomlic:icagenda'] },
+  { key: 'page-builder-ck', slug: null, name: 'Page Builder CK for Joomla', editor: 'JoomlaCK', family: 'application_server', cpe: ['a:joomlack:page_builder_ck'] },
+  { key: 'sp-page-builder', slug: null, name: 'SP Page Builder for Joomla', editor: 'JoomShaper', family: 'application_server', cpe: ['a:ollyo:sp_page_builder'] },
+  { key: 'mrlg', slug: null, name: 'Multi-Router Looking Glass (MRLG)', editor: 'MRLG', family: 'network', cpe: ['a:multi-router_looking_glass_project:multi-router_looking_glass'] },
+  { key: 'marimo', slug: null, name: 'marimo', editor: 'marimo', family: 'application_server', cpe: ['a:coreweave:marimo'] },
+  { key: 'mirasvit-cache-warmer', slug: null, name: 'Mirasvit Full Page Cache Warmer', editor: 'Mirasvit', family: 'application_server', cpe: ['a:mirasvit:full_page_cache_warmer'] },
+  { key: 'mail-assure', slug: null, name: 'N-able Mail Assure (SpamExperts)', editor: 'N-able', family: 'network_security', cpe: ['a:n-able:mail_assure'] },
+  { key: 'nostromo', slug: null, name: 'nostromo (nhttpd)', editor: 'Nazgul', family: 'web_server', cpe: ['a:nazgul:nostromo_nhttpd'] },
+  { key: 'webtop-media-transcoder', slug: null, name: 'Openwave Webtop Media Transcoder', editor: 'Openwave Messaging', family: 'messaging', cpe: ['a:openwave:webtop_media_transcoder'] },
+  { key: 'oracle-adf', slug: null, name: 'Oracle Application Development Framework (ADF)', editor: 'Oracle', family: 'application_server', cpe: ['a:oracle:application_development_framework'] },
+  { key: 'jai-ext', slug: null, name: 'JAI-EXT', editor: 'GeoSolutions', family: 'other', cpe: ['a:geosolutionsgroup:jai-ext'] },
+  { key: 'monai-label', slug: null, name: 'MONAI Label', editor: 'Project MONAI', family: 'application_server', cpe: ['a:monai:monai_label'] },
+  { key: 'projectsend', slug: null, name: 'ProjectSend', editor: 'ProjectSend', family: 'storage', cpe: ['a:projectsend:projectsend'] },
+  { key: 'active-mail', slug: null, name: 'Active! mail', editor: 'QUALITIA', family: 'messaging', cpe: ['a:qualitia:active\\!_mail'] },
+  { key: 'ray', slug: null, name: 'Ray', editor: 'Anyscale', family: 'application_server', cpe: ['a:anyscale:ray'] },
+  { key: 'rocket-terminal-emulator-web', slug: null, name: 'Rocket Terminal Emulator Web Edition', editor: 'Rocket Software', family: 'integration', cpe: ['a:rocketsoftware:rocket_terminal_emulator'] },
+  { key: 'skysea-client-view', slug: null, name: 'SKYSEA Client View', editor: 'Sky', family: 'administration', cpe: ['a:skygroup:skysea_client_view'] },
+  { key: 'filezen', slug: null, name: 'FileZen', editor: 'Soliton Systems', family: 'integration', cpe: ['a:soliton:filezen'] },
+  { key: 'output-messenger', slug: null, name: 'Output Messenger', editor: 'Srimax', family: 'messaging', cpe: ['a:srimax:output_messenger'] },
+  { key: 'strapi', slug: 'strapi', name: 'Strapi', editor: 'Strapi', family: 'application_server', cpe: ['a:strapi:strapi'] },
+  { key: 'unrealircd', slug: null, name: 'UnrealIRCd', editor: 'UnrealIRCd', family: 'messaging', cpe: ['a:unrealircd:unrealircd'] },
+  { key: 'joomla-content-editor', slug: null, name: 'Joomla Content Editor (JCE)', editor: 'Widget Factory', family: 'application_server', cpe: ['a:widgetfactorylimited:jce'] },
+  { key: 'zkteco-biotime', slug: null, name: 'ZKTeco BioTime', editor: 'ZKTeco', family: 'other', cpe: ['a:zkteco:biotime'] },
+  // Everyday tools of the KEV catalog. `kind: 'utility'`: adopted as a utility unless another type is asked for.
+  // Edge: the NVD product `edge` also holds the Edge retired in 2021, most of it without a version.
+  { key: 'google-chrome', slug: null, name: 'Google Chrome', editor: 'Google', family: 'other', kind: 'utility', cpe: ['a:google:chrome'] },
+  { key: 'microsoft-edge', slug: null, name: 'Microsoft Edge', editor: 'Microsoft', family: 'other', kind: 'utility', cpe: ['a:microsoft:edge_chromium'] },
+  { key: 'mozilla-firefox', slug: null, name: 'Mozilla Firefox', editor: 'Mozilla', family: 'other', kind: 'utility', cpe: ['a:mozilla:firefox', 'a:mozilla:firefox_esr'] },
+  { key: 'internet-explorer', slug: null, name: 'Microsoft Internet Explorer', editor: 'Microsoft', family: 'other', kind: 'utility', cpe: ['a:microsoft:internet_explorer'] },
+  { key: 'microsoft-office', slug: 'office', name: 'Microsoft Office', editor: 'Microsoft', family: 'other', kind: 'utility', cpe: ['a:microsoft:office'], builds: { '2013 SP1': '15.0' } },
+  { key: 'microsoft-365-apps', slug: null, name: 'Microsoft 365 Apps', editor: 'Microsoft', family: 'other', kind: 'utility', cpe: ['a:microsoft:365_apps'] },
+  { key: 'adobe-acrobat', slug: null, name: 'Adobe Acrobat', editor: 'Adobe', family: 'other', kind: 'utility', cpe: ['a:adobe:acrobat', 'a:adobe:acrobat_dc'] },
+  // Its own numbers (24.001.3xxxx), below those of the Acrobat of the year: one entry for both would accuse it for ever.
+  { key: 'adobe-acrobat-2024', slug: null, name: 'Adobe Acrobat 2024', editor: 'Adobe', family: 'other', kind: 'utility', noCpe: 'Verified on 2026-12-29: the NVD files Acrobat 2024 and the Acrobat of the year under one product (a:adobe:acrobat). The CVE.org name tells them apart.' },
+  { key: 'adobe-acrobat-reader', slug: null, name: 'Adobe Acrobat Reader', editor: 'Adobe', family: 'other', kind: 'utility', cpe: ['a:adobe:acrobat_reader', 'a:adobe:acrobat_reader_dc'] },
+  { key: 'winrar', slug: null, name: 'WinRAR', editor: 'RARLAB', family: 'other', kind: 'utility', cpe: ['a:rarlab:winrar'] },
+  { key: '7-zip', slug: null, name: '7-Zip', editor: 'Igor Pavlov', family: 'other', kind: 'utility', cpe: ['a:7-zip:7-zip'] },
+  { key: 'notepad-plus-plus', slug: null, name: 'Notepad++', editor: 'Don Ho', family: 'other', kind: 'utility', cpe: ['a:notepad-plus-plus:notepad\\+\\+'] },
 ];
 
 /**
@@ -1899,6 +1960,8 @@ const CVE_NAMES = {
     { vendor: "PaperCut", product: "PaperCut NG/MF" },
     { vendor: "PaperCut", product: "PaperCut NG, PaperCut MF" },
     { vendor: "PaperCut", product: "NG" },
+    { vendor: "PaperCut", product: "NG, MF" },
+    { vendor: "PaperCut", product: "PaperCut MF/NG" },
     { vendor: "papercut", product: "papercut_ng" },
     { vendor: "papercut", product: "papercut_mf" },
   ],
@@ -2129,6 +2192,7 @@ const CVE_NAMES = {
     { vendor: "SAP SE", product: "SAP NetWeaver AS JAVA" },
     { vendor: "SAP SE", product: "SAP NetWeaver AS ABAP" },
     { vendor: "sap", product: "netweaver" },
+    { vendor: "SAP_SE", product: "SAP NetWeaver Enterprise Portal" },
   ],
   "sap-commerce-cloud": [
     { vendor: "sap", product: "commerce_cloud" },
@@ -2309,6 +2373,225 @@ const CVE_NAMES = {
   ],
   "apache-hugegraph": [
     { vendor: "Apache Software Foundation", product: "Apache HugeGraph-Server" },
+  ],
+  "acronis-backup-cpanel": [
+    { vendor: "Acronis", product: "Acronis Backup plugin for cPanel & WHM" },
+  ],
+  "acronis-backup-plesk": [
+    { vendor: "Acronis", product: "Acronis Backup extension for Plesk" },
+  ],
+  "acronis-backup-directadmin": [
+    { vendor: "Acronis", product: "Acronis Backup plugin for DirectAdmin" },
+  ],
+  "citrix-session-recording": [
+    { vendor: "Citrix", product: "Citrix Session Recording" },
+    { vendor: "Cloud Software Group", product: "Citrix Session Recording" },
+    { vendor: "Citrix Session Recording", product: "Citrix Session Recording" },
+  ],
+  "litespeed-cpanel-plugin": [
+    { vendor: "LiteSpeed Technologies", product: "cPanel Plugin" },
+  ],
+  "litespeed-whm-plugin": [
+    { vendor: "LiteSpeed Technologies", product: "WHM Plugin" },
+  ],
+  scadabr: [
+    { vendor: "ScadaBR", product: "ScadaBR" },
+    { vendor: "n/a", product: "ScadaBR" },
+  ],
+  "apache-axis": [
+    { vendor: "Apache Software Foundation", product: "Apache Axis" },
+    { vendor: "Apache Software Foundation", product: "Apache Axis 1.x (EOL)" },
+    { vendor: "Apache", product: "Apache Axis 1.4" },
+    { vendor: "apache", product: "axis" },
+  ],
+  "apache-roller": [
+    { vendor: "Apache Software Foundation", product: "Apache Roller" },
+    { vendor: "Apache", product: "Apache Roller" },
+  ],
+  "balbooa-forms": [
+    { vendor: "balbooa.com", product: "Balbooa Forms extension for Joomla" },
+    { vendor: "balbooa.com", product: "Balbooa Forms component for Joomla" },
+    { vendor: "balbooa.com", product: "balbooa.com Balbooa Forms extension for Joomla" },
+    { vendor: "Balbooa", product: "Balbooa Joomla Forms Builder" },
+  ],
+  "cisco-smart-license-utility": [
+    { vendor: "Cisco", product: "Cisco Smart License Utility" },
+  ],
+  "collabora-online": [
+    { vendor: "CollaboraOnline", product: "online" },
+  ],
+  "collabora-code-server": [
+    { vendor: "Collabora", product: "Collabora Online - Built-in CODE Server" },
+  ],
+  "control-web-panel": [
+    { vendor: "Control Web Panel", product: "Control Web Panel" },
+    { vendor: "CentOS Web Panel", product: "CentOS Web Panel" },
+    { vendor: "centos-webpanel", product: "CentOS Web Panel" },
+  ],
+  siteguard: [
+    { vendor: "EG Secure Solutions Inc.", product: "SiteGuard Server Edition for IIS" },
+    { vendor: "EG Secure Solutions Inc.", product: "SiteGuard Server Edition for Apache httpd" },
+    { vendor: "EG Secure Solutions Inc.", product: "SiteGuard Server Edition for Apache httpd on FreeBSD" },
+    { vendor: "EG Secure Solutions Inc.", product: "SiteGuard Server Edition for Nginx" },
+    { vendor: "EG Secure Solutions Inc.", product: "SiteGuard Server Edition for Nginx on FreeBSD" },
+  ],
+  "f5-ai-guardrails": [
+    { vendor: "F5", product: "F5 AI Guardrails and Red Team" },
+  ],
+  gpustack: [
+    { vendor: "gpustack", product: "gpustack" },
+  ],
+  icagenda: [
+    { vendor: "icagenda.com", product: "iCagenda extension for Joomla" },
+  ],
+  "page-builder-ck": [
+    { vendor: "joomlack.fr", product: "Page Builder CK extension for Joomla" },
+    { vendor: "joomlack.fr", product: "JoomlaCK.fr Page Builder CK extension for Joomla" },
+  ],
+  "sp-page-builder": [
+    { vendor: "joomshaper.com", product: "SP Page Builder extension for Joomla" },
+    { vendor: "joomshaper.com", product: "SP Page Builder (Free and Pro) extension for Joomla" },
+    { vendor: "joomshaper.com", product: "SP Page Builder (Pro) extension for Joomla" },
+    { vendor: "joomshaper.net", product: "SP Page Builder extension for Joomla" },
+  ],
+  marimo: [
+    { vendor: "marimo-team", product: "marimo" },
+  ],
+  "mirasvit-cache-warmer": [
+    { vendor: "Mirasvit", product: "Full Page Cache Warmer for Magento 2" },
+  ],
+  "mail-assure": [
+    { vendor: "N-able", product: "MailAssure" },
+    { vendor: "N-able", product: "Mail Assure" },
+  ],
+  nostromo: [
+    { vendor: "nazgul", product: "nostromo_nhttpd" },
+  ],
+  "webtop-media-transcoder": [
+    { vendor: "Openwave Messaging (Ireland) Limited", product: "Webtop Media Transcoder" },
+  ],
+  "oracle-adf": [
+    { vendor: "Oracle Corporation", product: "Oracle Application Development Framework (ADF)" },
+    { vendor: "Oracle Corporation", product: "Application Development Framework (ADF)" },
+  ],
+  "jai-ext": [
+    { vendor: "geosolutions-it", product: "jai-ext" },
+    { vendor: "geosolutionsgroup", product: "jai-ext" },
+  ],
+  "monai-label": [
+    { vendor: "Project-MONIA", product: "MONAI Label" },
+  ],
+  projectsend: [
+    { vendor: "ProjectSend", product: "ProjectSend" },
+    { vendor: "n/a", product: "ProjectSend" },
+    { vendor: "projectsend", product: "projectsend/projectsend" },
+  ],
+  "active-mail": [
+    { vendor: "QUALITIA CO., LTD.", product: "Active! mail 6" },
+  ],
+  ray: [
+    { vendor: "ray-project", product: "ray" },
+    { vendor: "ray-project", product: "ray-project/ray" },
+    { vendor: "Anyscale, Inc", product: "Ray" },
+    { vendor: "anyscale", product: "ray" },
+  ],
+  "rocket-terminal-emulator-web": [
+    { vendor: "Rocket Software", product: "Rocket Terminal Emulator Web Edition (RTE Web)" },
+    { vendor: "Rocket Software", product: "Rocket Web Deployment Manager (WDM)" },
+  ],
+  "skysea-client-view": [
+    { vendor: "Sky Co., LTD.", product: "SKYSEA Client View" },
+  ],
+  filezen: [
+    { vendor: "Soliton Systems K.K.", product: "FileZen" },
+  ],
+  "output-messenger": [
+    { vendor: "Srimax", product: "Output Messenger" },
+  ],
+  strapi: [
+    { vendor: "strapi", product: "strapi" },
+    { vendor: "Strapi", product: "Strapi Open Source and Enterprise Headless CMS" },
+    { vendor: "n/a", product: "Strapi" },
+    { vendor: "strapi", product: "strapi/strapi" },
+  ],
+  unrealircd: [
+    { vendor: "UnrealIRCd", product: "UnrealIRCd" },
+  ],
+  "joomla-content-editor": [
+    { vendor: "joomlacontenteditor.net", product: "Joomla Content Editor (JCE) extension for Joomla" },
+  ],
+  "zkteco-biotime": [
+    { vendor: "ZKTeco", product: "BioTime" },
+  ],
+  "google-chrome": [
+    { vendor: "Google", product: "Chrome" },
+  ],
+  "microsoft-edge": [
+    { vendor: "Microsoft", product: "Microsoft Edge (Chromium-based)" },
+    { vendor: "Microsoft", product: "Microsoft Edge (Chromium-based) Extended Stable" },
+    { vendor: "Microsoft", product: "Microsoft Edge for Windows" },
+  ],
+  "mozilla-firefox": [
+    { vendor: "Mozilla", product: "Firefox" },
+    { vendor: "Mozilla", product: "Firefox ESR" },
+    { vendor: "n/a", product: "Firefox" },
+    { vendor: "n/a", product: "Mozilla Firefox" },
+  ],
+  "internet-explorer": [
+    { vendor: "Microsoft", product: "Internet Explorer 11", version: "11" },
+    { vendor: "Microsoft", product: "Internet Explorer 10", version: "10" },
+    { vendor: "Microsoft", product: "Internet Explorer 9", version: "9" },
+    { vendor: "Microsoft Corporation", product: "Internet Explorer" },
+  ],
+  "microsoft-office": [
+    { vendor: "Microsoft", product: "Microsoft Office LTSC 2024", version: "2024" },
+    { vendor: "Microsoft", product: "Microsoft Office LTSC 2021", version: "2021" },
+    { vendor: "Microsoft", product: "Microsoft Office 2019", version: "2019" },
+    { vendor: "Microsoft", product: "Microsoft Office 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Excel 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Word 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft PowerPoint 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Outlook 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Access 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Publisher 2016", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Access 2016 (32-bit edition)", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Access 2016 (64-bit edition)", version: "2016" },
+    { vendor: "Microsoft", product: "Microsoft Office 2013 Service Pack 1", version: "2013" },
+    { vendor: "Microsoft", product: "Microsoft Excel 2013 Service Pack 1", version: "2013" },
+    { vendor: "Microsoft", product: "Microsoft Word 2013 Service Pack 1", version: "2013" },
+    { vendor: "Microsoft", product: "Microsoft Outlook 2013 Service Pack 1", version: "2013" },
+    { vendor: "Microsoft", product: "Microsoft Publisher 2013 Service Pack 1", version: "2013" },
+    { vendor: "Microsoft", product: "Microsoft Office 2013 Click-to-Run (C2R)", version: "2013" },
+  ],
+  "microsoft-365-apps": [
+    { vendor: "Microsoft", product: "Microsoft 365 Apps for Enterprise" },
+    { vendor: "Microsoft", product: "Microsoft 365 Apps for Enterprise for 32-bit Systems" },
+    { vendor: "Microsoft", product: "Microsoft 365 Apps for Enterprise for 64-bit Systems" },
+  ],
+  "adobe-acrobat": [
+    { vendor: "Adobe", product: "Adobe Acrobat" },
+    { vendor: "Adobe", product: "Acrobat" },
+    { vendor: "Adobe", product: "Acrobat DC" },
+  ],
+  "adobe-acrobat-2024": [{ vendor: "Adobe", product: "Acrobat 2024" }],
+  "adobe-acrobat-reader": [
+    { vendor: "Adobe", product: "Acrobat Reader" },
+    { vendor: "Adobe", product: "Acrobat Reader DC" },
+  ],
+  winrar: [
+    { vendor: "RARLAB", product: "WinRAR" },
+    { vendor: "win.rar GmbH", product: "WinRAR" },
+  ],
+  "7-zip": [
+    { vendor: "7-Zip", product: "7-Zip" },
+    { vendor: "mcmilk", product: "7-Zip" },
+    { vendor: "ipavlov", product: "7-Zip" },
+    { vendor: "7-zip", product: "7zip" },
+  ],
+  "notepad-plus-plus": [
+    { vendor: "notepad-plus-plus", product: "notepad-plus-plus" },
+    { vendor: "Notepad++", product: "Notepad++" },
+    { vendor: "Notepad++ Project", product: "Notepad++" },
   ],
 };
 for (const entry of PRODUCTS) if (CVE_NAMES[entry.key]) entry.cve_names = CVE_NAMES[entry.key];
@@ -2501,7 +2784,7 @@ async function fetchProduct(slug) {
 /**
  * `--refresh-cpe-versions`: the existing file with `cpe_version` recomputed, the `cpe` of PRODUCTS
  * added to `cpe_products` and its `cpeExclude` removed (the endoflife.date identifiers already in
- * the file are kept otherwise), the `cve_names`, the `hosting_type` and the `builds` of PRODUCTS copied,
+ * the file are kept otherwise), the `cve_names`, the `hosting_type`, the `kind` and the `builds` of PRODUCTS copied,
  * nothing fetched.
  */
 
@@ -2556,13 +2839,14 @@ function cveNamesOf(entry) {
     || (a.version ?? '').localeCompare(b.version ?? '', 'en', { sensitivity: 'base' }));
   return names;
 }
-/** The product with `hosting_type` set from its PRODUCTS entry (or removed), right after `mode`. */
+/** The product with `hosting_type` and `kind` set from its PRODUCTS entry (or removed), right after `mode`. */
 function withHostingType(product, entry) {
-  const { hosting_type: _previous, ...rest } = product;
+  const { hosting_type: _previous, kind: _kind, ...rest } = product;
   const out = {};
   for (const [name, value] of Object.entries(rest)) {
     out[name] = value;
     if (name === 'mode' && entry?.hosting_type) out.hosting_type = entry.hosting_type;
+    if (name === 'mode' && entry?.kind) out.kind = entry.kind;
   }
   return out;
 }
@@ -2932,6 +3216,7 @@ async function main() {
       family: entry.family,
       mode: entry.mode ?? 'installed',
       ...(entry.hosting_type ? { hosting_type: entry.hosting_type } : {}),
+      ...(entry.kind ? { kind: entry.kind } : {}),
       cpe_products: cpe,
       ...(entry.noCpe ? { noCpe: entry.noCpe } : {}),
       ...(names ? { cve_names: names } : {}),

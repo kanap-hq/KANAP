@@ -23,6 +23,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { refusalCounts } from '../../utils/deleteRefusal';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../utils/supportState';
+import { softwarePath } from '../../utils/softwareKind';
 import ForbiddenPage from '../ForbiddenPage';
 import TechnologyCreateDialog from './components/TechnologyCreateDialog';
 import VulnerabilityCountCell from '../../components/vulnerabilities/VulnerabilityCountCell';
@@ -439,9 +440,9 @@ export default function TechnologiesPage() {
       <TechnologyCreateDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={(reference) => {
+        onCreated={(reference, kind) => {
           setCreateOpen(false);
-          navigate(`/it/technologies/${reference}/overview?${buildWorkspaceSearch().toString()}`);
+          navigate(kind === 'technology' ? `/it/technologies/${reference}/overview?${buildWorkspaceSearch().toString()}` : softwarePath(kind, reference));
         }}
       />
     </>

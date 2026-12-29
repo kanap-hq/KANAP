@@ -10,6 +10,7 @@ import { PRODUCT_NAME } from '../config/product';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import type { RecordKind } from '../technologies/software-kind';
 import { InventoryApplyService } from '../inventory/inventory-apply.service';
 import { InventoryListsService } from '../inventory/inventory-lists.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
@@ -861,7 +862,7 @@ export class AiToolRegistry {
           name: 'search_cve_names',
           category: 'discovery',
           description: `Finds the products published on CVE.org whose name or publisher holds every word of the query, with their number of CVE (\`items\`, at most 20, the most CVE first): the way to follow the vulnerabilities of a product the ${PRODUCT_NAME} technology catalog does not have. `
-            + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null. '
+            + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null; `kind` is what the entry is, a technology or a utility (a browser, an office suite, a common tool), and the entity type to create it as unless the person says otherwise. '
             + 'A name that belongs to a catalog entry, or is another spelling of one that matches, is left out of `items`, and two spellings of one product are one item. In `items`, `name` is what the created technology is called and `publisher` its publisher, null when the records name none (`vendor` is then a placeholder such as n/a); `technology` is the technology of the workspace that already carries the name or is that product; the creation of a second one is refused, and one typed by hand without any identifier is linked to the name instead (its `name` with `cve_name`). '
             + 'create_business_record takes the `vendor` and `product` of one item as `cve_name`: the vulnerabilities of the technology it creates are followed at once, without support dates. '
             + '`enabled` false: this installation does not receive the CVE.org list, so nothing was searched there, which does not mean that no name exists.',
@@ -874,8 +875,8 @@ export class AiToolRegistry {
             const { manager, tenantId, userId } = context;
             const catalog = await this.technologyCatalog!.notAdopted({ q: input.query }, { manager, tenantId, userId });
             const catalogEntries = [
-              ...catalog.items.map((item) => ({ name: item.name, publisher: item.editor, technology: null as string | null })),
-              ...catalog.adopted.map((item) => ({ name: item.name, publisher: item.editor, technology: item.reference as string | null })),
+              ...catalog.items.map((item) => ({ name: item.name, publisher: item.editor, kind: item.kind as RecordKind, technology: null as string | null })),
+              ...catalog.adopted.map((item) => ({ name: item.name, publisher: item.editor, kind: item.kind, technology: item.reference as string | null })),
             ];
             const enabled = cveListEnabled();
             const offers = enabled

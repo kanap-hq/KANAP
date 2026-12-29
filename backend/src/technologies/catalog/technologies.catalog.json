@@ -4,7 +4,7 @@
     "url": "https://endoflife.date",
     "license": "MIT",
     "copyright": "Copyright 2020 endoflife.date contributors",
-    "retrieved_on": "2026-12-26",
+    "retrieved_on": "2026-12-29",
     "script": "scripts/technologies/build-catalog.mjs"
   },
   "products": [
@@ -790,6 +790,54 @@
       ]
     },
     {
+      "key": "cisco-smart-license-utility",
+      "name": "Cisco Smart License Utility",
+      "editor": "Cisco",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:cisco:smart_license_utility"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Cisco",
+          "product": "Cisco Smart License Utility",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "citrix-session-recording",
+      "name": "Citrix Session Recording",
+      "editor": "Citrix",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:citrix:session_recording"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Citrix",
+          "product": "Citrix Session Recording",
+          "version": null
+        },
+        {
+          "vendor": "Citrix Session Recording",
+          "product": "Citrix Session Recording",
+          "version": null
+        },
+        {
+          "vendor": "Cloud Software Group",
+          "product": "Citrix Session Recording",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "confluence",
       "name": "Confluence",
       "editor": "Atlassian",
@@ -910,6 +958,36 @@
         {
           "vendor": "ConnectWise",
           "product": "ScreenConnect",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "control-web-panel",
+      "name": "Control Web Panel (CentOS Web Panel)",
+      "editor": "Control Web Panel",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:centos-webpanel:centos_web_panel",
+        "a:control-webpanel:webpanel"
+      ],
+      "cve_names": [
+        {
+          "vendor": "CentOS Web Panel",
+          "product": "CentOS Web Panel",
+          "version": null
+        },
+        {
+          "vendor": "centos-webpanel",
+          "product": "CentOS Web Panel",
+          "version": null
+        },
+        {
+          "vendor": "Control Web Panel",
+          "product": "Control Web Panel",
           "version": null
         }
       ],
@@ -2200,6 +2278,44 @@
       "versions": []
     },
     {
+      "key": "litespeed-cpanel-plugin",
+      "name": "LiteSpeed plugin for cPanel",
+      "editor": "LiteSpeed Technologies",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:litespeedtech:litespeed_cpanel_plugin"
+      ],
+      "cve_names": [
+        {
+          "vendor": "LiteSpeed Technologies",
+          "product": "cPanel Plugin",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "litespeed-whm-plugin",
+      "name": "LiteSpeed plugin for WHM",
+      "editor": "LiteSpeed Technologies",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:litespeedtech:litespeed_whm_plugin"
+      ],
+      "cve_names": [
+        {
+          "vendor": "LiteSpeed Technologies",
+          "product": "WHM Plugin",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "microsoft-configuration-manager",
       "name": "Microsoft Configuration Manager",
       "editor": "Microsoft",
@@ -2418,6 +2534,16 @@
         {
           "vendor": "PaperCut",
           "product": "NG",
+          "version": null
+        },
+        {
+          "vendor": "PaperCut",
+          "product": "NG, MF",
+          "version": null
+        },
+        {
+          "vendor": "PaperCut",
+          "product": "PaperCut MF/NG",
           "version": null
         },
         {
@@ -3056,6 +3182,25 @@
         {
           "vendor": "Simplehelp",
           "product": "Simplehelp",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "skysea-client-view",
+      "name": "SKYSEA Client View",
+      "editor": "Sky",
+      "family": "administration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:skygroup:skysea_client_view"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Sky Co., LTD.",
+          "product": "SKYSEA Client View",
           "version": null
         }
       ],
@@ -4130,6 +4275,30 @@
       "versions": []
     },
     {
+      "key": "apache-roller",
+      "name": "Apache Roller",
+      "editor": "Apache Software Foundation",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:apache:roller"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Apache",
+          "product": "Apache Roller",
+          "version": null
+        },
+        {
+          "vendor": "Apache Software Foundation",
+          "product": "Apache Roller",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "tomcat",
       "name": "Apache Tomcat",
       "editor": "Apache Software Foundation",
@@ -4184,6 +4353,40 @@
           "extended_support_end": null
         }
       ]
+    },
+    {
+      "key": "balbooa-forms",
+      "name": "Balbooa Forms for Joomla",
+      "editor": "Balbooa",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:balbooa:forms"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Balbooa",
+          "product": "Balbooa Joomla Forms Builder",
+          "version": null
+        },
+        {
+          "vendor": "balbooa.com",
+          "product": "Balbooa Forms component for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "balbooa.com",
+          "product": "Balbooa Forms extension for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "balbooa.com",
+          "product": "balbooa.com Balbooa Forms extension for Joomla",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "filemaker",
@@ -4767,6 +4970,25 @@
       ]
     },
     {
+      "key": "gpustack",
+      "name": "GPUStack",
+      "editor": "GPUStack",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:gpustack:gpustack"
+      ],
+      "cve_names": [
+        {
+          "vendor": "gpustack",
+          "product": "gpustack",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "ibm-websphere",
       "name": "IBM WebSphere Application Server",
       "editor": "IBM",
@@ -4810,6 +5032,44 @@
           "no_planned_end": true
         }
       ]
+    },
+    {
+      "key": "icagenda",
+      "name": "iCagenda for Joomla",
+      "editor": "iCagenda",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:joomlic:icagenda"
+      ],
+      "cve_names": [
+        {
+          "vendor": "icagenda.com",
+          "product": "iCagenda extension for Joomla",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "joomla-content-editor",
+      "name": "Joomla Content Editor (JCE)",
+      "editor": "Widget Factory",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:widgetfactorylimited:jce"
+      ],
+      "cve_names": [
+        {
+          "vendor": "joomlacontenteditor.net",
+          "product": "Joomla Content Editor (JCE) extension for Joomla",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "joomla",
@@ -4972,6 +5232,25 @@
       "versions": []
     },
     {
+      "key": "marimo",
+      "name": "marimo",
+      "editor": "marimo",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:coreweave:marimo"
+      ],
+      "cve_names": [
+        {
+          "vendor": "marimo-team",
+          "product": "marimo",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "matomo",
       "name": "Matomo",
       "editor": "InnoCraft",
@@ -5119,6 +5398,25 @@
       ]
     },
     {
+      "key": "mirasvit-cache-warmer",
+      "name": "Mirasvit Full Page Cache Warmer",
+      "editor": "Mirasvit",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:mirasvit:full_page_cache_warmer"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Mirasvit",
+          "product": "Full Page Cache Warmer for Magento 2",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "mlflow",
       "name": "MLflow",
       "editor": "Linux Foundation",
@@ -5146,6 +5444,25 @@
         {
           "vendor": "n/a",
           "product": "MLflow",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "monai-label",
+      "name": "MONAI Label",
+      "editor": "Project MONAI",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:monai:monai_label"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Project-MONIA",
+          "product": "MONAI Label",
           "version": null
         }
       ],
@@ -5205,6 +5522,30 @@
         {
           "vendor": "Oracle Corporation",
           "product": "Oracle Agile PLM Framework",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "oracle-adf",
+      "name": "Oracle Application Development Framework (ADF)",
+      "editor": "Oracle",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:oracle:application_development_framework"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Application Development Framework (ADF)",
+          "version": null
+        },
+        {
+          "vendor": "Oracle Corporation",
+          "product": "Oracle Application Development Framework (ADF)",
           "version": null
         }
       ],
@@ -5344,6 +5685,30 @@
       ]
     },
     {
+      "key": "page-builder-ck",
+      "name": "Page Builder CK for Joomla",
+      "editor": "JoomlaCK",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:joomlack:page_builder_ck"
+      ],
+      "cve_names": [
+        {
+          "vendor": "joomlack.fr",
+          "product": "JoomlaCK.fr Page Builder CK extension for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "joomlack.fr",
+          "product": "Page Builder CK extension for Joomla",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "peoplesoft-peopletools",
       "name": "PeopleSoft PeopleTools",
       "editor": "Oracle",
@@ -5434,6 +5799,40 @@
         {
           "vendor": "PTC",
           "product": "Windchill PDMLink",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "ray",
+      "name": "Ray",
+      "editor": "Anyscale",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:anyscale:ray"
+      ],
+      "cve_names": [
+        {
+          "vendor": "anyscale",
+          "product": "ray",
+          "version": null
+        },
+        {
+          "vendor": "Anyscale, Inc",
+          "product": "Ray",
+          "version": null
+        },
+        {
+          "vendor": "ray-project",
+          "product": "ray",
+          "version": null
+        },
+        {
+          "vendor": "ray-project",
+          "product": "ray-project/ray",
           "version": null
         }
       ],
@@ -5557,7 +5956,8 @@
       "cpe_products": [
         "a:sap:netweaver",
         "a:sap:netweaver_application_server_abap",
-        "a:sap:netweaver_application_server_java"
+        "a:sap:netweaver_application_server_java",
+        "a:sap:netweaver_enterprise_portal"
       ],
       "cve_names": [
         {
@@ -5633,6 +6033,11 @@
         {
           "vendor": "SAP_SE",
           "product": "SAP NetWeaver AS ABAP and ABAP Platform",
+          "version": null
+        },
+        {
+          "vendor": "SAP_SE",
+          "product": "SAP NetWeaver Enterprise Portal",
           "version": null
         }
       ],
@@ -5754,6 +6159,93 @@
       ],
       "source_url": null,
       "versions": []
+    },
+    {
+      "key": "sp-page-builder",
+      "name": "SP Page Builder for Joomla",
+      "editor": "JoomShaper",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:ollyo:sp_page_builder"
+      ],
+      "cve_names": [
+        {
+          "vendor": "joomshaper.com",
+          "product": "SP Page Builder (Free and Pro) extension for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "joomshaper.com",
+          "product": "SP Page Builder (Pro) extension for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "joomshaper.com",
+          "product": "SP Page Builder extension for Joomla",
+          "version": null
+        },
+        {
+          "vendor": "joomshaper.net",
+          "product": "SP Page Builder extension for Joomla",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "strapi",
+      "name": "Strapi",
+      "editor": "Strapi",
+      "family": "application_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:strapi:strapi"
+      ],
+      "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "Strapi",
+          "version": null
+        },
+        {
+          "vendor": "strapi",
+          "product": "strapi",
+          "version": null
+        },
+        {
+          "vendor": "Strapi",
+          "product": "Strapi Open Source and Enterprise Headless CMS",
+          "version": null
+        },
+        {
+          "vendor": "strapi",
+          "product": "strapi/strapi",
+          "version": null
+        }
+      ],
+      "source_url": "https://endoflife.date/strapi",
+      "versions": [
+        {
+          "key": "5",
+          "label": "5",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-09-18",
+          "standard_support_end": null,
+          "extended_support_end": null
+        },
+        {
+          "key": "4",
+          "label": "4",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-11-30",
+          "standard_support_end": "2025-10-01",
+          "extended_support_end": "2026-06-09"
+        }
+      ]
     },
     {
       "key": "cityworks",
@@ -6079,6 +6571,60 @@
           "extended_support_end": null
         }
       ]
+    },
+    {
+      "key": "acronis-backup-plesk",
+      "name": "Acronis Backup extension for Plesk",
+      "editor": "Acronis",
+      "family": "backup",
+      "mode": "installed",
+      "cpe_products": [],
+      "noCpe": "Verified on 2026-12-29: the NVD files the cPanel, Plesk and DirectAdmin modules under one product (a:acronis:acronis_backup), and each has its own version numbers. The CVE.org name tells them apart.",
+      "cve_names": [
+        {
+          "vendor": "Acronis",
+          "product": "Acronis Backup extension for Plesk",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "acronis-backup-cpanel",
+      "name": "Acronis Backup plugin for cPanel & WHM",
+      "editor": "Acronis",
+      "family": "backup",
+      "mode": "installed",
+      "cpe_products": [],
+      "noCpe": "Verified on 2026-12-29: the NVD files the cPanel, Plesk and DirectAdmin modules under one product (a:acronis:acronis_backup), and each has its own version numbers. The CVE.org name tells them apart.",
+      "cve_names": [
+        {
+          "vendor": "Acronis",
+          "product": "Acronis Backup plugin for cPanel & WHM",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "acronis-backup-directadmin",
+      "name": "Acronis Backup plugin for DirectAdmin",
+      "editor": "Acronis",
+      "family": "backup",
+      "mode": "installed",
+      "cpe_products": [],
+      "noCpe": "Verified on 2026-12-29: the NVD files the cPanel, Plesk and DirectAdmin modules under one product (a:acronis:acronis_backup), and each has its own version numbers. The CVE.org name tells them apart.",
+      "cve_names": [
+        {
+          "vendor": "Acronis",
+          "product": "Acronis Backup plugin for DirectAdmin",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "ahsaycbs",
@@ -11079,15 +11625,6 @@
           "release_date": "2021-10-08",
           "standard_support_end": "2024-09-20",
           "extended_support_end": null
-        },
-        {
-          "key": "3.1",
-          "label": "3.1",
-          "cpe_version": null,
-          "build_prefixes": [],
-          "release_date": "2020-05-04",
-          "standard_support_end": "2022-12-28",
-          "extended_support_end": null
         }
       ]
     },
@@ -15152,6 +15689,40 @@
       ]
     },
     {
+      "key": "apache-axis",
+      "name": "Apache Axis",
+      "editor": "Apache Software Foundation",
+      "family": "integration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:apache:axis"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Apache",
+          "product": "Apache Axis 1.4",
+          "version": null
+        },
+        {
+          "vendor": "apache",
+          "product": "axis",
+          "version": null
+        },
+        {
+          "vendor": "Apache Software Foundation",
+          "product": "Apache Axis",
+          "version": null
+        },
+        {
+          "vendor": "Apache Software Foundation",
+          "product": "Apache Axis 1.x (EOL)",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "apache-hop",
       "name": "Apache Hop",
       "editor": "Apache Software Foundation",
@@ -15550,6 +16121,25 @@
       "versions": []
     },
     {
+      "key": "filezen",
+      "name": "FileZen",
+      "editor": "Soliton Systems",
+      "family": "integration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:soliton:filezen"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Soliton Systems K.K.",
+          "product": "FileZen",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "goanywhere-mft",
       "name": "GoAnywhere MFT",
       "editor": "Fortra",
@@ -15897,6 +16487,30 @@
       "versions": []
     },
     {
+      "key": "rocket-terminal-emulator-web",
+      "name": "Rocket Terminal Emulator Web Edition",
+      "editor": "Rocket Software",
+      "family": "integration",
+      "mode": "installed",
+      "cpe_products": [
+        "a:rocketsoftware:rocket_terminal_emulator"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Rocket Software",
+          "product": "Rocket Terminal Emulator Web Edition (RTE Web)",
+          "version": null
+        },
+        {
+          "vendor": "Rocket Software",
+          "product": "Rocket Web Deployment Manager (WDM)",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "serv-u",
       "name": "SolarWinds Serv-U",
       "editor": "SolarWinds",
@@ -15967,6 +16581,25 @@
         {
           "vendor": "WSO2",
           "product": "WSO2 API Manager",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "active-mail",
+      "name": "Active! mail",
+      "editor": "QUALITIA",
+      "family": "messaging",
+      "mode": "installed",
+      "cpe_products": [
+        "a:qualitia:active\\!_mail"
+      ],
+      "cve_names": [
+        {
+          "vendor": "QUALITIA CO., LTD.",
+          "product": "Active! mail 6",
           "version": null
         }
       ],
@@ -17195,6 +17828,44 @@
       "versions": []
     },
     {
+      "key": "webtop-media-transcoder",
+      "name": "Openwave Webtop Media Transcoder",
+      "editor": "Openwave Messaging",
+      "family": "messaging",
+      "mode": "installed",
+      "cpe_products": [
+        "a:openwave:webtop_media_transcoder"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Openwave Messaging (Ireland) Limited",
+          "product": "Webtop Media Transcoder",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "output-messenger",
+      "name": "Output Messenger",
+      "editor": "Srimax",
+      "family": "messaging",
+      "mode": "installed",
+      "cpe_products": [
+        "a:srimax:output_messenger"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Srimax",
+          "product": "Output Messenger",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "postfix",
       "name": "Postfix",
       "editor": "Postfix",
@@ -17669,6 +18340,25 @@
         {
           "vendor": "TrueConf",
           "product": "TrueConf Server",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "unrealircd",
+      "name": "UnrealIRCd",
+      "editor": "UnrealIRCd",
+      "family": "messaging",
+      "mode": "installed",
+      "cpe_products": [
+        "a:unrealircd:unrealircd"
+      ],
+      "cve_names": [
+        {
+          "vendor": "UnrealIRCd",
+          "product": "UnrealIRCd",
           "version": null
         }
       ],
@@ -18881,6 +19571,30 @@
         {
           "vendor": "Paessler GmbH",
           "product": "PRTG Network Monitor",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "scadabr",
+      "name": "ScadaBR",
+      "editor": "ScadaBR",
+      "family": "monitoring",
+      "mode": "installed",
+      "cpe_products": [
+        "a:scadabr:scadabr"
+      ],
+      "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "ScadaBR",
+          "version": null
+        },
+        {
+          "vendor": "ScadaBR",
+          "product": "ScadaBR",
           "version": null
         }
       ],
@@ -20639,6 +21353,18 @@
       ]
     },
     {
+      "key": "mrlg",
+      "name": "Multi-Router Looking Glass (MRLG)",
+      "editor": "MRLG",
+      "family": "network",
+      "mode": "installed",
+      "cpe_products": [
+        "a:multi-router_looking_glass_project:multi-router_looking_glass"
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "netscaler-adc",
       "name": "NetScaler ADC",
       "editor": "Cloud Software Group",
@@ -22038,6 +22764,26 @@
       ]
     },
     {
+      "key": "f5-ai-guardrails",
+      "name": "F5 AI Guardrails and AI Red Team",
+      "editor": "F5",
+      "family": "network_security",
+      "mode": "installed",
+      "cpe_products": [
+        "a:f5:ai_guardrails",
+        "a:f5:ai_red_team"
+      ],
+      "cve_names": [
+        {
+          "vendor": "F5",
+          "product": "F5 AI Guardrails and Red Team",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "fortianalyzer",
       "name": "FortiAnalyzer",
       "editor": "Fortinet",
@@ -22814,6 +23560,30 @@
       "versions": []
     },
     {
+      "key": "mail-assure",
+      "name": "N-able Mail Assure (SpamExperts)",
+      "editor": "N-able",
+      "family": "network_security",
+      "mode": "installed",
+      "cpe_products": [
+        "a:n-able:mail_assure"
+      ],
+      "cve_names": [
+        {
+          "vendor": "N-able",
+          "product": "Mail Assure",
+          "version": null
+        },
+        {
+          "vendor": "N-able",
+          "product": "MailAssure",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "openbao",
       "name": "OpenBao",
       "editor": "Linux Foundation",
@@ -23239,6 +24009,45 @@
           "extended_support_end": null
         }
       ]
+    },
+    {
+      "key": "siteguard",
+      "name": "SiteGuard Server Edition",
+      "editor": "EG Secure Solutions",
+      "family": "network_security",
+      "mode": "installed",
+      "cpe_products": [
+        "a:e-guardian:siteguard"
+      ],
+      "cve_names": [
+        {
+          "vendor": "EG Secure Solutions Inc.",
+          "product": "SiteGuard Server Edition for Apache httpd",
+          "version": null
+        },
+        {
+          "vendor": "EG Secure Solutions Inc.",
+          "product": "SiteGuard Server Edition for Apache httpd on FreeBSD",
+          "version": null
+        },
+        {
+          "vendor": "EG Secure Solutions Inc.",
+          "product": "SiteGuard Server Edition for IIS",
+          "version": null
+        },
+        {
+          "vendor": "EG Secure Solutions Inc.",
+          "product": "SiteGuard Server Edition for Nginx",
+          "version": null
+        },
+        {
+          "vendor": "EG Secure Solutions Inc.",
+          "product": "SiteGuard Server Edition for Nginx on FreeBSD",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "sonicwall-sma100",
@@ -27128,6 +27937,117 @@
       ]
     },
     {
+      "key": "7-zip",
+      "name": "7-Zip",
+      "editor": "Igor Pavlov",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:7-zip:7-zip"
+      ],
+      "cve_names": [
+        {
+          "vendor": "7-Zip",
+          "product": "7-Zip",
+          "version": null
+        },
+        {
+          "vendor": "7-zip",
+          "product": "7zip",
+          "version": null
+        },
+        {
+          "vendor": "ipavlov",
+          "product": "7-Zip",
+          "version": null
+        },
+        {
+          "vendor": "mcmilk",
+          "product": "7-Zip",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "adobe-acrobat",
+      "name": "Adobe Acrobat",
+      "editor": "Adobe",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:adobe:acrobat",
+        "a:adobe:acrobat_dc"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Adobe",
+          "product": "Acrobat",
+          "version": null
+        },
+        {
+          "vendor": "Adobe",
+          "product": "Acrobat DC",
+          "version": null
+        },
+        {
+          "vendor": "Adobe",
+          "product": "Adobe Acrobat",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "adobe-acrobat-2024",
+      "name": "Adobe Acrobat 2024",
+      "editor": "Adobe",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [],
+      "noCpe": "Verified on 2026-12-29: the NVD files Acrobat 2024 and the Acrobat of the year under one product (a:adobe:acrobat). The CVE.org name tells them apart.",
+      "cve_names": [
+        {
+          "vendor": "Adobe",
+          "product": "Acrobat 2024",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "adobe-acrobat-reader",
+      "name": "Adobe Acrobat Reader",
+      "editor": "Adobe",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:adobe:acrobat_reader",
+        "a:adobe:acrobat_reader_dc"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Adobe",
+          "product": "Acrobat Reader",
+          "version": null
+        },
+        {
+          "vendor": "Adobe",
+          "product": "Acrobat Reader DC",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "apache-superset",
       "name": "Apache Superset",
       "editor": "Apache Software Foundation",
@@ -27140,6 +28060,45 @@
         {
           "vendor": "Apache Software Foundation",
           "product": "Apache Superset",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "collabora-online",
+      "name": "Collabora Online",
+      "editor": "Collabora",
+      "family": "other",
+      "mode": "installed",
+      "cpe_products": [
+        "a:collabora:online",
+        "a:collaboraoffice:online"
+      ],
+      "cve_names": [
+        {
+          "vendor": "CollaboraOnline",
+          "product": "online",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "collabora-code-server",
+      "name": "Collabora Online built-in CODE Server",
+      "editor": "Collabora",
+      "family": "other",
+      "mode": "installed",
+      "cpe_products": [
+        "a:collabora:collabora_online_-_built-in_code_server"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Collabora",
+          "product": "Collabora Online - Built-in CODE Server",
           "version": null
         }
       ],
@@ -27242,6 +28201,50 @@
           "extended_support_end": null
         }
       ]
+    },
+    {
+      "key": "google-chrome",
+      "name": "Google Chrome",
+      "editor": "Google",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:google:chrome"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Google",
+          "product": "Chrome",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "jai-ext",
+      "name": "JAI-EXT",
+      "editor": "GeoSolutions",
+      "family": "other",
+      "mode": "installed",
+      "cpe_products": [
+        "a:geosolutionsgroup:jai-ext"
+      ],
+      "cve_names": [
+        {
+          "vendor": "geosolutions-it",
+          "product": "jai-ext",
+          "version": null
+        },
+        {
+          "vendor": "geosolutionsgroup",
+          "product": "jai-ext",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "looker",
@@ -27544,6 +28547,263 @@
       ]
     },
     {
+      "key": "microsoft-365-apps",
+      "name": "Microsoft 365 Apps",
+      "editor": "Microsoft",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:microsoft:365_apps"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft 365 Apps for Enterprise",
+          "version": null
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft 365 Apps for Enterprise for 32-bit Systems",
+          "version": null
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft 365 Apps for Enterprise for 64-bit Systems",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "microsoft-edge",
+      "name": "Microsoft Edge",
+      "editor": "Microsoft",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:microsoft:edge_chromium"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Edge (Chromium-based)",
+          "version": null
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Edge (Chromium-based) Extended Stable",
+          "version": null
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Edge for Windows",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "internet-explorer",
+      "name": "Microsoft Internet Explorer",
+      "editor": "Microsoft",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:microsoft:internet_explorer"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Microsoft",
+          "product": "Internet Explorer 10",
+          "version": "10"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Internet Explorer 11",
+          "version": "11"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Internet Explorer 9",
+          "version": "9"
+        },
+        {
+          "vendor": "Microsoft Corporation",
+          "product": "Internet Explorer",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "microsoft-office",
+      "name": "Microsoft Office",
+      "editor": "Microsoft",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:microsoft:office"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Access 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Access 2016 (32-bit edition)",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Access 2016 (64-bit edition)",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Excel 2013 Service Pack 1",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Excel 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office 2013 Click-to-Run (C2R)",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office 2013 Service Pack 1",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office 2019",
+          "version": "2019"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office LTSC 2021",
+          "version": "2021"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Office LTSC 2024",
+          "version": "2024"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Outlook 2013 Service Pack 1",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Outlook 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft PowerPoint 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Publisher 2013 Service Pack 1",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Publisher 2016",
+          "version": "2016"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Word 2013 Service Pack 1",
+          "version": "2013"
+        },
+        {
+          "vendor": "Microsoft",
+          "product": "Microsoft Word 2016",
+          "version": "2016"
+        }
+      ],
+      "source_url": "https://endoflife.date/office",
+      "versions": [
+        {
+          "key": "2024",
+          "label": "2024",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2024-10-01",
+          "standard_support_end": "2029-10-09",
+          "extended_support_end": null
+        },
+        {
+          "key": "2024-ltsc",
+          "label": "2024 LTSC",
+          "cpe_version": "2024",
+          "build_prefixes": [],
+          "release_date": "2024-09-18",
+          "standard_support_end": "2029-10-09",
+          "extended_support_end": null
+        },
+        {
+          "key": "2021",
+          "label": "2021",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2021-10-05",
+          "standard_support_end": "2026-10-13",
+          "extended_support_end": null
+        },
+        {
+          "key": "2019",
+          "label": "2019",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2018-09-24",
+          "standard_support_end": "2023-10-10",
+          "extended_support_end": "2025-10-14"
+        },
+        {
+          "key": "2016",
+          "label": "2016",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2015-09-22",
+          "standard_support_end": "2020-10-13",
+          "extended_support_end": "2025-10-14"
+        },
+        {
+          "key": "2013",
+          "label": "2013 SP1",
+          "cpe_version": "2013",
+          "build_prefixes": [
+            "15.0"
+          ],
+          "release_date": "2013-01-09",
+          "standard_support_end": "2018-04-10",
+          "extended_support_end": "2023-04-11"
+        }
+      ]
+    },
+    {
       "key": "moodle",
       "name": "Moodle",
       "editor": "Moodle",
@@ -27644,6 +28904,72 @@
           "extended_support_end": "2024-10-07"
         }
       ]
+    },
+    {
+      "key": "mozilla-firefox",
+      "name": "Mozilla Firefox",
+      "editor": "Mozilla",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:mozilla:firefox",
+        "a:mozilla:firefox_esr"
+      ],
+      "cve_names": [
+        {
+          "vendor": "Mozilla",
+          "product": "Firefox",
+          "version": null
+        },
+        {
+          "vendor": "Mozilla",
+          "product": "Firefox ESR",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Firefox",
+          "version": null
+        },
+        {
+          "vendor": "n/a",
+          "product": "Mozilla Firefox",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "notepad-plus-plus",
+      "name": "Notepad++",
+      "editor": "Don Ho",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:notepad-plus-plus:notepad\\+\\+"
+      ],
+      "cve_names": [
+        {
+          "vendor": "notepad-plus-plus",
+          "product": "notepad-plus-plus",
+          "version": null
+        },
+        {
+          "vendor": "Notepad++",
+          "product": "Notepad++",
+          "version": null
+        },
+        {
+          "vendor": "Notepad++ Project",
+          "product": "Notepad++",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "onlyoffice-docs",
@@ -27818,6 +29144,43 @@
       "versions": []
     },
     {
+      "key": "usaherds",
+      "name": "USAHERDS",
+      "editor": "Acclaim Systems",
+      "family": "other",
+      "mode": "installed",
+      "cpe_products": [
+        "a:acclaimsystems:usaherds"
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "winrar",
+      "name": "WinRAR",
+      "editor": "RARLAB",
+      "family": "other",
+      "mode": "installed",
+      "kind": "utility",
+      "cpe_products": [
+        "a:rarlab:winrar"
+      ],
+      "cve_names": [
+        {
+          "vendor": "RARLAB",
+          "product": "WinRAR",
+          "version": null
+        },
+        {
+          "vendor": "win.rar GmbH",
+          "product": "WinRAR",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "xwiki",
       "name": "XWiki",
       "editor": "XWiki",
@@ -27835,6 +29198,25 @@
         {
           "vendor": "xwiki",
           "product": "xwiki-platform",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
+      "key": "zkteco-biotime",
+      "name": "ZKTeco BioTime",
+      "editor": "ZKTeco",
+      "family": "other",
+      "mode": "installed",
+      "cpe_products": [
+        "a:zkteco:biotime"
+      ],
+      "cve_names": [
+        {
+          "vendor": "ZKTeco",
+          "product": "BioTime",
           "version": null
         }
       ],
@@ -30222,6 +31604,15 @@
       "source_url": "https://endoflife.date/ruby",
       "versions": [
         {
+          "key": "4.1",
+          "label": "4.1",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-12-25",
+          "standard_support_end": "2030-03-31",
+          "extended_support_end": null
+        },
+        {
           "key": "4.0",
           "label": "4.0",
           "cpe_version": null,
@@ -32541,6 +33932,35 @@
       "versions": []
     },
     {
+      "key": "projectsend",
+      "name": "ProjectSend",
+      "editor": "ProjectSend",
+      "family": "storage",
+      "mode": "installed",
+      "cpe_products": [
+        "a:projectsend:projectsend"
+      ],
+      "cve_names": [
+        {
+          "vendor": "n/a",
+          "product": "ProjectSend",
+          "version": null
+        },
+        {
+          "vendor": "ProjectSend",
+          "product": "ProjectSend",
+          "version": null
+        },
+        {
+          "vendor": "projectsend",
+          "product": "projectsend/projectsend",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
+    },
+    {
       "key": "proself",
       "name": "Proself",
       "editor": "North Grid",
@@ -33179,6 +34599,25 @@
           "extended_support_end": null
         }
       ]
+    },
+    {
+      "key": "nostromo",
+      "name": "nostromo (nhttpd)",
+      "editor": "Nazgul",
+      "family": "web_server",
+      "mode": "installed",
+      "cpe_products": [
+        "a:nazgul:nostromo_nhttpd"
+      ],
+      "cve_names": [
+        {
+          "vendor": "nazgul",
+          "product": "nostromo_nhttpd",
+          "version": null
+        }
+      ],
+      "source_url": null,
+      "versions": []
     },
     {
       "key": "oracle-http-server",

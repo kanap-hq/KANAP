@@ -2604,6 +2604,324 @@
       "fr": "Base de données graphe pour de très grands volumes de données.",
       "de": "Graphdatenbank für sehr große Datenmengen.",
       "es": "Base de datos de grafos para volúmenes de datos muy grandes."
+    },
+    "acronis-backup-cpanel": {
+      "en": "Backs up and restores the accounts of a cPanel & WHM hosting server.",
+      "fr": "Sauvegarde et restaure les comptes d’un serveur d’hébergement cPanel & WHM.",
+      "de": "Sichert die Konten eines Hosting-Servers mit cPanel & WHM und stellt sie wieder her.",
+      "es": "Copia y restaura las cuentas de un servidor de alojamiento cPanel & WHM."
+    },
+    "acronis-backup-plesk": {
+      "en": "Backs up and restores the sites of a Plesk hosting server.",
+      "fr": "Sauvegarde et restaure les sites d’un serveur d’hébergement Plesk.",
+      "de": "Sichert die Websites eines Hosting-Servers mit Plesk und stellt sie wieder her.",
+      "es": "Copia y restaura los sitios de un servidor de alojamiento Plesk."
+    },
+    "acronis-backup-directadmin": {
+      "en": "Backs up and restores the accounts of a DirectAdmin hosting server.",
+      "fr": "Sauvegarde et restaure les comptes d’un serveur d’hébergement DirectAdmin.",
+      "de": "Sichert die Konten eines Hosting-Servers mit DirectAdmin und stellt sie wieder her.",
+      "es": "Copia y restaura las cuentas de un servidor de alojamiento DirectAdmin."
+    },
+    "citrix-session-recording": {
+      "en": "Records and replays the sessions of Citrix virtual desktops and applications.",
+      "fr": "Enregistre et rejoue les sessions des bureaux et applications virtuels Citrix.",
+      "de": "Zeichnet Sitzungen virtueller Desktops und Anwendungen von Citrix auf und gibt sie wieder.",
+      "es": "Graba y reproduce las sesiones de los escritorios y aplicaciones virtuales de Citrix."
+    },
+    "litespeed-cpanel-plugin": {
+      "en": "Lets each cPanel account manage the LiteSpeed cache of its sites.",
+      "fr": "Permet à chaque compte cPanel de gérer le cache LiteSpeed de ses sites.",
+      "de": "Damit verwaltet jedes cPanel-Konto den LiteSpeed-Cache seiner Websites.",
+      "es": "Permite que cada cuenta de cPanel gestione la caché LiteSpeed de sus sitios."
+    },
+    "litespeed-whm-plugin": {
+      "en": "Manages the LiteSpeed web server from the WHM console.",
+      "fr": "Gère le serveur web LiteSpeed depuis la console WHM.",
+      "de": "Verwaltet den LiteSpeed-Webserver in der WHM-Konsole.",
+      "es": "Gestiona el servidor web LiteSpeed desde la consola WHM."
+    },
+    "scadabr": {
+      "en": "Open-source supervision of industrial equipment (SCADA).",
+      "fr": "Supervision open source d’équipements industriels (SCADA).",
+      "de": "Quelloffene Überwachung industrieller Anlagen (SCADA).",
+      "es": "Supervisión de código abierto de equipos industriales (SCADA)."
+    },
+    "usaherds": {
+      "en": "Animal health and livestock tracking for public agencies in the United States.",
+      "fr": "Suivi de la santé animale et des élevages pour les administrations américaines.",
+      "de": "Verfolgung von Tiergesundheit und Viehbeständen für Behörden in den USA.",
+      "es": "Seguimiento de la sanidad animal y del ganado para organismos públicos de Estados Unidos."
+    },
+    "apache-axis": {
+      "en": "First generation of the Java engine for SOAP web services.",
+      "fr": "Première génération du moteur Java de services web SOAP.",
+      "de": "Erste Generation der Java-Engine für SOAP-Webservices.",
+      "es": "Primera generación del motor Java de servicios web SOAP."
+    },
+    "apache-roller": {
+      "en": "Open-source Java server that hosts blogs.",
+      "fr": "Serveur Java open source qui héberge des blogs.",
+      "de": "Quelloffener Java-Server für Blogs.",
+      "es": "Servidor Java de código abierto que aloja blogs."
+    },
+    "balbooa-forms": {
+      "en": "Joomla extension that builds forms.",
+      "fr": "Extension Joomla qui crée des formulaires.",
+      "de": "Joomla-Erweiterung zum Erstellen von Formularen.",
+      "es": "Extensión de Joomla que crea formularios."
+    },
+    "cisco-smart-license-utility": {
+      "en": "Manages the licences of Cisco equipment from the local network.",
+      "fr": "Gère les licences des équipements Cisco depuis le réseau local.",
+      "de": "Verwaltet die Lizenzen von Cisco-Geräten im lokalen Netzwerk.",
+      "es": "Gestiona las licencias de los equipos Cisco desde la red local."
+    },
+    "collabora-online": {
+      "en": "Online office suite built on LibreOffice, on its own server.",
+      "fr": "Suite bureautique en ligne fondée sur LibreOffice, sur son propre serveur.",
+      "de": "Online-Office-Paket auf Basis von LibreOffice, auf einem eigenen Server.",
+      "es": "Suite ofimática en línea basada en LibreOffice, en su propio servidor."
+    },
+    "collabora-code-server": {
+      "en": "Nextcloud app that runs Collabora Online inside Nextcloud.",
+      "fr": "Application Nextcloud qui exécute Collabora Online dans Nextcloud.",
+      "de": "Nextcloud-App, die Collabora Online in Nextcloud ausführt.",
+      "es": "Aplicación de Nextcloud que ejecuta Collabora Online dentro de Nextcloud."
+    },
+    "control-web-panel": {
+      "en": "Hosting control panel for Linux servers.",
+      "fr": "Panneau de gestion d’hébergement pour serveurs Linux.",
+      "de": "Hosting-Verwaltungsoberfläche für Linux-Server.",
+      "es": "Panel de gestión de alojamiento para servidores Linux."
+    },
+    "siteguard": {
+      "en": "Web application firewall installed on the web server, widely used in Japan.",
+      "fr": "Pare-feu applicatif installé sur le serveur web, répandu au Japon.",
+      "de": "Auf dem Webserver installierte Web Application Firewall, in Japan verbreitet.",
+      "es": "Cortafuegos de aplicaciones instalado en el servidor web, extendido en Japón."
+    },
+    "f5-ai-guardrails": {
+      "en": "Filters the exchanges with AI models and tests how they resist attacks.",
+      "fr": "Filtre les échanges avec les modèles d’IA et teste leur résistance aux attaques.",
+      "de": "Filtert den Austausch mit KI-Modellen und testet ihre Widerstandsfähigkeit gegen Angriffe.",
+      "es": "Filtra los intercambios con los modelos de IA y prueba su resistencia a los ataques."
+    },
+    "gpustack": {
+      "en": "Runs AI models on a cluster of GPU servers.",
+      "fr": "Exécute des modèles d’IA sur un ensemble de serveurs GPU.",
+      "de": "Führt KI-Modelle auf einem Verbund von GPU-Servern aus.",
+      "es": "Ejecuta modelos de IA en un clúster de servidores GPU."
+    },
+    "icagenda": {
+      "en": "Joomla extension that publishes a calendar of events.",
+      "fr": "Extension Joomla qui publie un calendrier d’événements.",
+      "de": "Joomla-Erweiterung für Veranstaltungskalender.",
+      "es": "Extensión de Joomla que publica un calendario de eventos."
+    },
+    "page-builder-ck": {
+      "en": "Joomla extension that lays out pages by drag and drop.",
+      "fr": "Extension Joomla qui met les pages en forme par glisser-déposer.",
+      "de": "Joomla-Erweiterung zum Gestalten von Seiten per Drag-and-drop.",
+      "es": "Extensión de Joomla que compone páginas arrastrando y soltando."
+    },
+    "sp-page-builder": {
+      "en": "Joomla extension that builds pages from ready-made blocks.",
+      "fr": "Extension Joomla qui compose les pages à partir de blocs prêts à l’emploi.",
+      "de": "Joomla-Erweiterung, die Seiten aus fertigen Blöcken zusammensetzt.",
+      "es": "Extensión de Joomla que compone páginas con bloques listos para usar."
+    },
+    "mrlg": {
+      "en": "Web page that queries the routes known to a set of routers.",
+      "fr": "Page web qui interroge les routes connues d’un ensemble de routeurs.",
+      "de": "Webseite, die die bekannten Routen mehrerer Router abfragt.",
+      "es": "Página web que consulta las rutas que conoce un conjunto de routers."
+    },
+    "marimo": {
+      "en": "Interactive Python notebooks that also run as applications.",
+      "fr": "Carnets Python interactifs qui s’exécutent aussi comme applications.",
+      "de": "Interaktive Python-Notebooks, die auch als Anwendungen laufen.",
+      "es": "Cuadernos interactivos de Python que también funcionan como aplicaciones."
+    },
+    "mirasvit-cache-warmer": {
+      "en": "Magento 2 extension that prepares the page cache of the shop in advance.",
+      "fr": "Extension Magento 2 qui prépare à l’avance le cache des pages de la boutique.",
+      "de": "Magento-2-Erweiterung, die den Seiten-Cache des Shops im Voraus füllt.",
+      "es": "Extensión de Magento 2 que prepara por adelantado la caché de páginas de la tienda."
+    },
+    "mail-assure": {
+      "en": "Email filtering and archiving for hosting providers, installed on their servers or hosted.",
+      "fr": "Filtrage et archivage des e-mails pour les hébergeurs, installé sur leurs serveurs ou hébergé.",
+      "de": "E-Mail-Filterung und -Archivierung für Hosting-Anbieter, auf eigenen Servern oder gehostet.",
+      "es": "Filtrado y archivo de correo para proveedores de alojamiento, en sus servidores o alojado."
+    },
+    "nostromo": {
+      "en": "Small open-source web server.",
+      "fr": "Petit serveur web open source.",
+      "de": "Kleiner quelloffener Webserver.",
+      "es": "Pequeño servidor web de código abierto."
+    },
+    "webtop-media-transcoder": {
+      "en": "Converts the media files opened in the Openwave webmail.",
+      "fr": "Convertit les fichiers multimédias ouverts dans la messagerie web d’Openwave.",
+      "de": "Konvertiert die im Openwave-Webmail geöffneten Mediendateien.",
+      "es": "Convierte los archivos multimedia abiertos en el correo web de Openwave."
+    },
+    "oracle-adf": {
+      "en": "Java framework on which Oracle and in-house applications are built.",
+      "fr": "Cadre Java sur lequel reposent des applications d’Oracle et des développements internes.",
+      "de": "Java-Framework als Grundlage für Anwendungen von Oracle und eigene Entwicklungen.",
+      "es": "Marco de desarrollo Java en el que se basan aplicaciones de Oracle y desarrollos internos."
+    },
+    "jai-ext": {
+      "en": "Java image processing library, used by GeoServer among others.",
+      "fr": "Bibliothèque Java de traitement d’images, utilisée entre autres par GeoServer.",
+      "de": "Java-Bibliothek zur Bildverarbeitung, unter anderem von GeoServer genutzt.",
+      "es": "Biblioteca Java de tratamiento de imágenes, usada entre otros por GeoServer."
+    },
+    "monai-label": {
+      "en": "Server that helps annotate medical images with AI.",
+      "fr": "Serveur d’aide à l’annotation d’images médicales par IA.",
+      "de": "Server zur KI-gestützten Annotation medizinischer Bilder.",
+      "es": "Servidor que ayuda a anotar imágenes médicas con IA."
+    },
+    "projectsend": {
+      "en": "Self-hosted file sharing with clients.",
+      "fr": "Partage de fichiers avec les clients, en auto-hébergement.",
+      "de": "Selbst gehostete Dateifreigabe für Kunden.",
+      "es": "Archivos compartidos con los clientes, en servidor propio."
+    },
+    "active-mail": {
+      "en": "Webmail server for organisations, widely used in Japan.",
+      "fr": "Serveur de messagerie web pour organisations, répandu au Japon.",
+      "de": "Webmail-Server für Organisationen, in Japan verbreitet.",
+      "es": "Servidor de correo web para organizaciones, extendido en Japón."
+    },
+    "ray": {
+      "en": "Distributes Python and AI computations over several servers.",
+      "fr": "Répartit les calculs Python et d’IA sur plusieurs serveurs.",
+      "de": "Verteilt Python- und KI-Berechnungen auf mehrere Server.",
+      "es": "Reparte los cálculos de Python y de IA entre varios servidores."
+    },
+    "rocket-terminal-emulator-web": {
+      "en": "Opens mainframe and IBM i terminal sessions in a browser.",
+      "fr": "Ouvre dans un navigateur les sessions de terminal des mainframes et d’IBM i.",
+      "de": "Öffnet Terminalsitzungen von Mainframes und IBM i im Browser.",
+      "es": "Abre en un navegador las sesiones de terminal de mainframes e IBM i."
+    },
+    "skysea-client-view": {
+      "en": "Inventory and monitoring of workstations from management servers, widely used in Japan.",
+      "fr": "Inventaire et surveillance des postes depuis des serveurs de gestion, répandu au Japon.",
+      "de": "Inventar und Überwachung von Arbeitsplätzen über Verwaltungsserver, in Japan verbreitet.",
+      "es": "Inventario y vigilancia de los puestos desde servidores de gestión, extendido en Japón."
+    },
+    "filezen": {
+      "en": "Secure file transfer appliance, widely used in Japan.",
+      "fr": "Serveur dédié au transfert sécurisé de fichiers, répandu au Japon.",
+      "de": "Appliance für die sichere Dateiübertragung, in Japan verbreitet.",
+      "es": "Servidor dedicado a la transferencia segura de archivos, extendido en Japón."
+    },
+    "output-messenger": {
+      "en": "Instant messaging for organisations, on their own server.",
+      "fr": "Messagerie instantanée pour organisations, sur leur propre serveur.",
+      "de": "Instant Messaging für Organisationen auf dem eigenen Server.",
+      "es": "Mensajería instantánea para organizaciones, en su propio servidor."
+    },
+    "strapi": {
+      "en": "Open-source content management system that serves content through an API.",
+      "fr": "Système de gestion de contenu open source qui diffuse le contenu par API.",
+      "de": "Quelloffenes Content-Management-System, das Inhalte über eine API bereitstellt.",
+      "es": "Sistema de gestión de contenidos de código abierto que sirve el contenido por API."
+    },
+    "unrealircd": {
+      "en": "Open-source IRC chat server.",
+      "fr": "Serveur de discussion IRC open source.",
+      "de": "Quelloffener IRC-Chatserver.",
+      "es": "Servidor de chat IRC de código abierto."
+    },
+    "joomla-content-editor": {
+      "en": "Joomla extension that replaces the text editor.",
+      "fr": "Extension Joomla qui remplace l’éditeur de texte.",
+      "de": "Joomla-Erweiterung, die den Texteditor ersetzt.",
+      "es": "Extensión de Joomla que sustituye el editor de texto."
+    },
+    "zkteco-biotime": {
+      "en": "Time and attendance server for ZKTeco badge and fingerprint readers.",
+      "fr": "Serveur de gestion des temps pour les lecteurs de badges et d’empreintes ZKTeco.",
+      "de": "Zeiterfassungsserver für Ausweis- und Fingerabdruckleser von ZKTeco.",
+      "es": "Servidor de control horario para los lectores de tarjetas y huellas de ZKTeco."
+    },
+    "google-chrome": {
+      "en": "Web browser by Google.",
+      "fr": "Navigateur web de Google.",
+      "de": "Webbrowser von Google.",
+      "es": "Navegador web de Google."
+    },
+    "microsoft-edge": {
+      "en": "Web browser by Microsoft, built on Chromium.",
+      "fr": "Navigateur web de Microsoft, fondé sur Chromium.",
+      "de": "Webbrowser von Microsoft auf Basis von Chromium.",
+      "es": "Navegador web de Microsoft, basado en Chromium."
+    },
+    "mozilla-firefox": {
+      "en": "Open-source web browser by Mozilla.",
+      "fr": "Navigateur web open source de Mozilla.",
+      "de": "Quelloffener Webbrowser von Mozilla.",
+      "es": "Navegador web de código abierto de Mozilla."
+    },
+    "internet-explorer": {
+      "en": "Former web browser of Windows, retired by Microsoft in 2022.",
+      "fr": "Ancien navigateur web de Windows, retiré par Microsoft en 2022.",
+      "de": "Früherer Webbrowser von Windows, von Microsoft 2022 eingestellt.",
+      "es": "Antiguo navegador web de Windows, retirado por Microsoft en 2022."
+    },
+    "microsoft-office": {
+      "en": "Office suite: Word, Excel, PowerPoint and Outlook, under a perpetual licence.",
+      "fr": "Suite bureautique : Word, Excel, PowerPoint et Outlook, en licence perpétuelle.",
+      "de": "Office-Paket mit Word, Excel, PowerPoint und Outlook als Dauerlizenz.",
+      "es": "Suite ofimática: Word, Excel, PowerPoint y Outlook, con licencia perpetua."
+    },
+    "microsoft-365-apps": {
+      "en": "Office applications of a Microsoft 365 subscription, installed on the workstation.",
+      "fr": "Applications Office d’un abonnement Microsoft 365, installées sur le poste.",
+      "de": "Office-Anwendungen eines Microsoft-365-Abonnements, auf dem Arbeitsplatz installiert.",
+      "es": "Aplicaciones de Office de una suscripción a Microsoft 365, instaladas en el equipo."
+    },
+    "adobe-acrobat": {
+      "en": "Creates, edits and signs PDF documents.",
+      "fr": "Crée, modifie et signe des documents PDF.",
+      "de": "Erstellt, bearbeitet und signiert PDF-Dokumente.",
+      "es": "Crea, edita y firma documentos PDF."
+    },
+    "adobe-acrobat-2024": {
+      "en": "Creates, edits and signs PDF documents, in a release with its own updates.",
+      "fr": "Crée, modifie et signe des documents PDF, dans une version qui a ses propres mises à jour.",
+      "de": "Erstellt, bearbeitet und signiert PDF-Dokumente, in einer Version mit eigenen Updates.",
+      "es": "Crea, edita y firma documentos PDF, en una versión con sus propias actualizaciones."
+    },
+    "adobe-acrobat-reader": {
+      "en": "Opens, prints and annotates PDF documents.",
+      "fr": "Ouvre, imprime et annote des documents PDF.",
+      "de": "Öffnet, druckt und kommentiert PDF-Dokumente.",
+      "es": "Abre, imprime y anota documentos PDF."
+    },
+    "winrar": {
+      "en": "Creates and opens RAR and ZIP archives.",
+      "fr": "Crée et ouvre des archives RAR et ZIP.",
+      "de": "Erstellt und öffnet RAR- und ZIP-Archive.",
+      "es": "Crea y abre archivos comprimidos RAR y ZIP."
+    },
+    "7-zip": {
+      "en": "Open-source tool that creates and opens compressed archives.",
+      "fr": "Outil open source qui crée et ouvre des archives compressées.",
+      "de": "Quelloffenes Programm zum Erstellen und Öffnen komprimierter Archive.",
+      "es": "Herramienta de código abierto que crea y abre archivos comprimidos."
+    },
+    "notepad-plus-plus": {
+      "en": "Open-source text and code editor for Windows.",
+      "fr": "Éditeur de texte et de code open source pour Windows.",
+      "de": "Quelloffener Text- und Quelltexteditor für Windows.",
+      "es": "Editor de texto y de código de código abierto para Windows."
     }
   }
 }
