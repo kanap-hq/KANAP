@@ -197,7 +197,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'match_basis',
       grid: 'match_basis',
       type: 'set',
-      description: 'Why the row matches. version_in_range: the version is in the affected range. sources_disagree: the sources contradict each other on this version, one of them says it is fixed or not concerned; the row is kept, to confirm. version_not_comparable: the version cannot be compared with what is published, to confirm too. version_unknown: no version recorded. ruled_out: a source ruled the version out since. no_longer_matches: the row no longer matches and no source ruled it out, for example its version is no longer in use. Asking for either of these two lists such rows, those still to_review included.',
+      description: 'Why the row matches. version_in_range: the version is in the affected range. sources_disagree: the sources contradict each other on this version, one of them says it is fixed or not concerned; the row is kept, to confirm. version_not_comparable: what is published does not settle this version (it cannot be compared, or Oracle names only the last version of its branch), to confirm too. version_unknown: no version recorded. ruled_out: a source ruled the version out since. no_longer_matches: the row no longer matches and no source ruled it out, for example its version is no longer in use. Asking for either of these two lists such rows, those still to_review included.',
       values: [...MATCH_BASES, ...VULNERABILITY_UNMATCHED_BASES],
       discoverable: true,
       sortable: false,

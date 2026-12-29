@@ -33,8 +33,10 @@ export function ofAnotherVersion(installed: string, version: VersionPrefixes): b
  * pack whose builds are not known.
  */
 export function versionOfNumber<T extends VersionPrefixes>(typed: string, versions: readonly T[]): T | undefined {
-  const number = /^v?(\d{1,3}(?:\.\d+)+)(?![\d\s])/i.exec(typed.trim())?.[1].split('.').map(Number);
-  if (!number) return undefined;
+  // Java up to 8 also gives its number as `1.8.0_402`: a number of 8.
+  const numbers = [typed.trim(), typed.trim().replace(/^1\.([5-8])\.0(?=[._]\d{2})/, '$1.0')]
+    .flatMap((text) => /^v?(\d{1,3}(?:\.\d+)+)(?![\d\s])/i.exec(text)?.[1] ?? []).map((text) => text.split('.').map(Number));
+  if (numbers.length === 0) return undefined;
   let best: { version: T; length: number } | undefined;
   let tie = false;
   for (const version of versions) {
@@ -42,7 +44,7 @@ export function versionOfNumber<T extends VersionPrefixes>(typed: string, versio
     const starts = [...(version.build_prefixes ?? []), ...(/\d/.test(pack) ? [] : [version.cpe_version ?? '', name])]
       .filter((start) => /^\d{1,3}(\.\d+)*$/.test(start))
       .map((start) => start.split('.').map(Number))
-      .filter((start) => start.length < number.length && start.every((part, index) => part === number[index]));
+      .filter((start) => numbers.some((number) => start.length < number.length && start.every((part, index) => part === number[index])));
     const length = Math.max(0, ...starts.map((start) => start.length));
     if (length === 0) continue;
     if (!best || length > best.length) { best = { version, length }; tie = false; }

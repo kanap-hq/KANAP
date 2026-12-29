@@ -918,7 +918,7 @@
         "concernedFixed": "Concernée selon {{source}}, depuis le {{date}} : corrigée dans {{version}}",
         "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, {{other}} dit que non",
         "disagreeOther": "À confirmer depuis le {{date}} : concernée selon {{source}}, une autre source dit que non",
-        "notComparable": "À confirmer depuis le {{date}} : cette version ne peut pas être comparée à ce que publie {{source}}",
+        "notComparable": "À confirmer depuis le {{date}} : ce que publie {{source}} ne permet pas de trancher pour cette version",
         "vendorOlder": "À confirmer depuis le {{date}} : corrigée à partir de {{version}}, et cette version est plus ancienne",
         "vendorSilent": "À confirmer depuis le {{date}} : les annonces de l'éditeur ne disent pas si cette version a le correctif",
         "versionUnknown": "Potentiellement concernée selon {{source}}, depuis le {{date}} : aucune version renseignée",

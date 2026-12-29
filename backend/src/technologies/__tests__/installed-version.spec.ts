@@ -24,6 +24,13 @@ const cases: Array<[string, ReturnType<typeof version>, boolean]> = [
   ['22.04.3', version('22.04 LTS'), true],
   ['r81.20 take 45', version('Quantum R81.20', 'R81.20'), true],
   ['8u412', version('8'), true],
+  // Java up to 8 also gives its number as 1.8.0: the release is the second number.
+  ['1.8.0_412-b08', version('8'), true],
+  ['1.8.0.412.b08-1.el9', version('8'), true],
+  ['1.8.0_412', version('1.8'), true],
+  ['1.8.0_412', version('1'), true],
+  ['1.8.0', version('8'), false],
+  ['1.8.1', version('8'), false],
   // The number of a Debian or RPM package, with its epoch.
   ['1:2.4.57-2', version('2.4'), true],
   ['1:2.4.57-2', version('1'), false],

@@ -46,8 +46,16 @@ function testVersionsOfReleases() {
     { key: '18', label: '18', cpe_version: null, build_prefixes: [], release_date: '2025-09-25', standard_support_end: '2030-11-14', extended_support_end: '2032-11-14' },
     { key: '17.4', label: '17', cpe_version: null, build_prefixes: ['17.4'], release_date: '2024-09-26', standard_support_end: '2029-11-08', extended_support_end: null },
   ]);
-  const many = Array.from({ length: 12 }, (_, i) => ({ name: `${i + 1}`, label: `${i + 1}`, releaseDate: `20${10 + i}-01-01`, eolFrom: '2030-01-01' }));
-  assert.equal(versionsOfReleases(many, '2026-10-17', 'x').length, 8, 'at most eight versions');
+  // The eight newest, and the older ones still maintained: Java 17, 11 and 8 under the short releases that followed.
+  const many = Array.from({ length: 12 }, (_, i) => ({ name: `${i + 1}`, label: `${i + 1}`, releaseDate: `20${10 + i}-01-01`, eolFrom: '2026-10-16' }));
+  const kept = (patch: Record<string, unknown>) => versionsOfReleases([{ ...many[0], ...patch }, ...many.slice(1)], '2026-10-17', 'x').map((v) => v.label);
+  assert.deepEqual(kept({}), ['12', '11', '10', '9', '8', '7', '6', '5'], 'the eight newest');
+  for (const patch of [{ eolFrom: '2026-10-17' }, { eoesFrom: '2030-01-01' }, { eolFrom: null, isMaintained: true }]) {
+    assert.deepEqual(kept(patch).slice(8), ['1'], `still maintained: ${JSON.stringify(patch)}`);
+  }
+  for (const patch of [{ eolFrom: null }, { eolFrom: null, isMaintained: false }, { eolFrom: null, isMaintained: true, label: 'Regular' }]) {
+    assert.equal(kept(patch).length, 8, `not known as maintained: ${JSON.stringify(patch)}`);
+  }
 }
 
 /** What endoflife.date may send that the cache must never hold (C4 review, finding 1 and 5). */

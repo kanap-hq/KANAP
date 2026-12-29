@@ -918,7 +918,7 @@
         "concernedFixed": "Laut {{source}} betroffen, seit {{date}}: behoben in {{version}}",
         "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut {{other}} nicht",
         "disagreeOther": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
-        "notComparable": "Zu bestätigen seit {{date}}: Diese Version lässt sich nicht mit den Angaben von {{source}} vergleichen",
+        "notComparable": "Zu bestätigen seit {{date}}: Die Angaben von {{source}} geben für diese Version keine klare Antwort",
         "vendorOlder": "Zu bestätigen seit {{date}}: behoben ab {{version}}, und diese Version ist älter",
         "vendorSilent": "Zu bestätigen seit {{date}}: Die Ankündigungen des Herstellers sagen nicht, ob diese Version die Korrektur enthält",
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",

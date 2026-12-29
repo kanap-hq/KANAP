@@ -67,7 +67,10 @@ const DEFAULT_OUT = resolve(ROOT, 'backend/src/technologies/catalog/technologies
 const DESCRIPTIONS = resolve(ROOT, 'backend/src/technologies/catalog/technologies.descriptions.json');
 const API = 'https://endoflife.date/api/v1/products';
 
-/** Versions kept per product: the newest released ones, at most this many. */
+/**
+ * Versions kept per product: the newest released ones, this many, and past them every version still
+ * maintained (Java 17, 11 and 8, MySQL 8.4). Twin of `MAX_VERSIONS` in catalog-releases.ts.
+ */
 const MAX_VERSIONS = 8;
 /** Versions whose last support ended more than this many years ago are left out. */
 const ENDED_YEARS_KEPT = 4;
@@ -2466,8 +2469,10 @@ function versionsOf(releases, today, entry) {
     if (lastEnd && lastEnd < cutoff) continue;
     if (entry.keepRelease && !entry.keepRelease(release)) continue;
     const name = String(release.name);
-    // The eight newest; every one in the window for an operating system.
-    if (!os && out.length >= MAX_VERSIONS) break;
+    // Without an end date, as endoflife.date says (InfluxDB 2). Not a channel, which has no number (Jenkins Regular).
+    const maintained = lastEnd ? lastEnd >= today : release.isMaintained === true && /\d/.test(String(release.label ?? name));
+    // The eight newest and those still maintained; every one in the window for an operating system.
+    if (!os && out.length >= MAX_VERSIONS && !maintained) continue;
     const label = entry.versionLabel ? entry.versionLabel(release) : cleanLabel(release.label, release.name);
     if (!label || seen.has(label.toLowerCase())) continue;
     seen.add(label.toLowerCase());

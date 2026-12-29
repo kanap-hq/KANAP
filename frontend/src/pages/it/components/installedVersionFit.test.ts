@@ -13,6 +13,13 @@ describe('versionOfNumber', () => {
     expect(of('10.0.17763.5329', [{ label: '2022', build_prefixes: ['10.0.20348'] }, { label: '2019', build_prefixes: ['10.0.17763'] }])).toBe('2019');
   });
 
+  it('reads the two numbers of Java 8', () => {
+    expect(of('1.8.0_402', ['21', '17', '8'])).toBe('8');
+    expect(of('1.8.0_402-b06', ['21', '1.8'])).toBe('1.8');
+    expect(of('1.8.0_402', ['8', '1.8'])).toBe('1.8');
+    expect(of('1.8.0', ['8'])).toBeUndefined();
+  });
+
   it('finds nothing for a version, a word, or a number that says less', () => {
     expect(of('13.2', ['13.2', '13.2.9'])).toBeUndefined();
     expect(of('2022', ['2022'])).toBeUndefined();
