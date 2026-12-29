@@ -267,6 +267,7 @@ const EXAMPLE_FILE_ROUTES = [
   'GET /import-examples/assets',
   'GET /import-examples/budget-lines',
   'GET /import-examples/contracts',
+  'GET /import-examples/interfaces',
   'GET /import-examples/portfolio-projects',
   'GET /import-examples/suppliers',
 ];

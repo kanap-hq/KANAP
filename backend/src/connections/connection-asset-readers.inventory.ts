@@ -24,6 +24,10 @@ export const CONNECTION_ASSET_READERS: Readonly<Record<string, ConnectionAssetRe
     status: 'effective',
     reason: 'The Network tab of an asset reads the effective lines; the connection map reads the stored lines and draws the members of the clusters (lot C1y).',
   },
+  'src/assets/services/asset-impact.service.ts': {
+    status: 'effective',
+    reason: 'The connections of the fallen assets, without the inherited rows: a cluster that stands keeps its connections up when a member falls.',
+  },
   'src/interfaces/services/interface-bindings.service.ts': { status: 'effective', reason: 'The servers of a connection linked to an interface.' },
 
   'src/connections/services/connections-crud.service.ts': { status: 'direct', reason: 'Writes the stored endpoints and servers.' },

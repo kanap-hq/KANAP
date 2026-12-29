@@ -41,9 +41,10 @@ function impact(overrides: Partial<AssetImpact> = {}): AssetImpact {
     applications: [
       { id: 'erp', reference: 'APP-4', name: 'ERP', criticality: 'business_critical', environments: ['prod', 'pre_prod'], via: [vm1, host], via_total: 2 },
     ],
+    connections: [],
     technologies: [{ id: 'tec', reference: 'TEC-1', name: 'vSphere', versions: ['8.0'], via: [host], via_total: 1 }],
     processes: [{ id: 'bp', name: 'Finance', via: [{ id: 'erp', name: 'ERP' }], via_total: 1 }],
-    totals: { assets: 2, applications: 1, clusters: 2, technologies: 1, processes: 1 },
+    totals: { assets: 2, applications: 1, clusters: 2, connections: 0, technologies: 1, processes: 1 },
     ...overrides,
   };
 }
@@ -131,7 +132,7 @@ describe('AssetImpactSection', () => {
         { id: 'm1', reference: 'AST-2', name: 'SQL-01', kind: 'server', depth: 1, relation: 'member', via: [cluster] },
         { id: 'vm', reference: 'AST-3', name: 'VM-01', kind: 'vm', depth: 2, relation: 'contains', via: [cluster, member] },
       ],
-      clusters: [], applications: [], processes: [], totals: { assets: 2, applications: 0, clusters: 0, technologies: 0, processes: 0 },
+      clusters: [], applications: [], processes: [], totals: { assets: 2, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 },
     }));
     const assets = await screen.findByRole('table', { name: `${P}.sections.assets` });
     expect(within(assets).getByText(`${P}.via.memberThisServer`)).toBeInTheDocument();
@@ -146,7 +147,7 @@ describe('AssetImpactSection', () => {
         impact().assets[0],
         { id: 'm1', reference: 'AST-2', name: 'SQL-01', kind: 'server', depth: 2, relation: 'member', via: [{ id: 'host', name: 'ESX-01' }, other] },
       ],
-      clusters: [], applications: [], processes: [], totals: { assets: 1, applications: 0, clusters: 0, technologies: 0, processes: 0 },
+      clusters: [], applications: [], processes: [], totals: { assets: 1, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 },
     }));
     const assets = await screen.findByRole('table', { name: `${P}.sections.assets` });
     expect(within(assets).getByText(`${P}.via.member(name=ESX-02)`)).toBeInTheDocument();
@@ -167,7 +168,7 @@ describe('AssetImpactSection', () => {
       clusters: [
         { id: 'cl', reference: 'AST-9', name: 'VSPHERE-CL', state: 'degraded', members: 2, fallen_members: 1, applications: 0, via: [{ id: 'host', name: 'ESX-01' }], via_total: 1 },
       ],
-      totals: { assets: 2, applications: 1, clusters: 1, technologies: 1, processes: 1 },
+      totals: { assets: 2, applications: 1, clusters: 1, connections: 0, technologies: 1, processes: 1 },
     }));
     await screen.findByText(`${P}.title`);
     expect(screen.queryByRole('table', { name: `${P}.sections.clusters` })).not.toBeInTheDocument();
@@ -176,7 +177,7 @@ describe('AssetImpactSection', () => {
 
   it('keeps the cluster of the only fallen member when the cluster carries applications', async () => {
     const own = { id: 'cl', reference: 'AST-9', name: 'VSPHERE-CL', state: 'degraded' as const, members: 2, fallen_members: 1, via: [{ id: 'host', name: 'ESX-01' }], via_total: 1 };
-    renderSection(impact({ clusters: [{ ...own, applications: 2 }], totals: { assets: 2, applications: 1, clusters: 1, technologies: 1, processes: 1 } }));
+    renderSection(impact({ clusters: [{ ...own, applications: 2 }], totals: { assets: 2, applications: 1, clusters: 1, connections: 0, technologies: 1, processes: 1 } }));
     const clusters = await screen.findByRole('table', { name: `${P}.sections.clusters` });
     expect(within(clusters).getByText(`${P}.state.degraded(count=1,members=2)`)).toHaveAttribute('aria-description', `${P}.state.degradedHint(count=1,members=2)`);
   });
@@ -187,7 +188,7 @@ describe('AssetImpactSection', () => {
         { id: 'solo', reference: 'AST-8', name: 'SOLO-CL', state: 'down', members: 1, fallen_members: 1, applications: 0, via: [{ id: 'host', name: 'ESX-01' }], via_total: 1 },
         { id: 'cl', reference: 'AST-9', name: 'VSPHERE-CL', state: 'degraded', members: 3, fallen_members: 2, applications: 0, via: [{ id: 'host', name: 'ESX-01' }, { id: 'esx2', name: 'ESX-02' }], via_total: 2 },
       ],
-      totals: { assets: 2, applications: 1, clusters: 2, technologies: 1, processes: 1 },
+      totals: { assets: 2, applications: 1, clusters: 2, connections: 0, technologies: 1, processes: 1 },
     }));
     const clusters = await screen.findByRole('table', { name: `${P}.sections.clusters` });
     expect(within(clusters).getAllByRole('row')).toHaveLength(3);
@@ -223,7 +224,7 @@ describe('AssetImpactSection', () => {
   });
 
   it('leaves out empty sections and those the caller cannot read', async () => {
-    renderSection(impact({ clusters: [], technologies: [], applications: null, processes: null, totals: { assets: 2, applications: 0, clusters: 0, technologies: 0, processes: 0 } }));
+    renderSection(impact({ clusters: [], technologies: [], applications: null, processes: null, totals: { assets: 2, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 } }));
     expect(await screen.findByText(`${P}.summary.assets(count=2)`)).toBeInTheDocument();
     expect(screen.getByRole('table', { name: `${P}.sections.assets` })).toBeInTheDocument();
     for (const section of ['applications', 'clusters', 'technologies', 'processes']) {
@@ -239,22 +240,49 @@ describe('AssetImpactSection', () => {
       applications: [],
       processes: [],
       technologies: [{ id: 'tec', reference: 'TEC-1', name: 'vSphere', versions: ['8.0'], via: [{ id: 'host', name: 'ESX-01' }], via_total: 1 }],
-      totals: { assets: 0, applications: 0, clusters: 0, technologies: 1, processes: 0 },
+      totals: { assets: 0, applications: 0, clusters: 0, connections: 0, technologies: 1, processes: 0 },
     }));
     expect(await screen.findByText(`${P}.empty`)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText('TEC-1')).not.toBeInTheDocument();
   });
 
+  it('lists the connections that cross a firewall, with their interfaces', async () => {
+    const connection = {
+      id: 'con', reference: 'CONN-4', name: 'Lab to EAI', via: [{ id: 'host', name: 'FW-01' }], via_total: 1,
+      interfaces: [{ id: 'i1', reference: 'INT-1', name: 'Admissions' }, { id: 'i2', reference: 'INT-2', name: 'Results' }],
+    };
+    const alone = { assets: impact().assets.slice(0, 1), clusters: [], technologies: [], totals: { assets: 0, applications: 0, clusters: 0, connections: 1, technologies: 0, processes: 0 } };
+    renderSection(impact({ ...alone, applications: [], processes: [], connections: [connection] }), false);
+    expect(await screen.findByText(`${P}.summary.connections(count=1)`)).toBeInTheDocument();
+    expect(screen.queryByText(`${P}.emptyAsset`)).not.toBeInTheDocument();
+    const table = screen.getByRole('table', { name: `${P}.sections.connections` });
+    expect(within(table).getByText('Admissions, Results')).toBeInTheDocument();
+    expect(within(table).getByText(`${P}.via.thisAsset`)).toBeInTheDocument();
+    fireEvent.click(within(table).getByText('Lab to EAI'));
+    expect(screen.getByTestId('location').textContent).toBe('/it/connections/CONN-4');
+  });
+
+  it('leaves the interfaces column out when the caller cannot read them', async () => {
+    renderSection(impact({
+      applications: null, processes: null,
+      connections: [{ id: 'con', reference: 'CONN-4', name: 'Lab to EAI', interfaces: null, via: [{ id: 'host', name: 'FW-01' }], via_total: 1 }],
+      totals: { ...impact().totals, applications: 0, processes: 0, connections: 1 },
+    }));
+    const table = await screen.findByRole('table', { name: `${P}.sections.connections` });
+    expect(within(table).getByText('CONN-4')).toBeInTheDocument();
+    expect(within(table).queryByText(`${P}.columns.interfaces`)).not.toBeInTheDocument();
+  });
+
   it('says so in one line when nothing else falls', async () => {
-    const none = { assets: 0, applications: 0, clusters: 0, technologies: 0, processes: 0 };
+    const none = { assets: 0, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 };
     renderSection(impact({ assets: impact().assets.slice(0, 1), clusters: [], applications: [], technologies: [], processes: [], totals: none }));
     expect(await screen.findByText(`${P}.empty`)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
   it('speaks of infrastructure only when the caller cannot read applications', async () => {
-    const none = { assets: 0, applications: 0, clusters: 0, technologies: 0, processes: 0 };
+    const none = { assets: 0, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 };
     renderSection(impact({ assets: impact().assets.slice(0, 1), clusters: [], applications: null, technologies: [], processes: null, totals: none }));
     expect(await screen.findByText(`${P}.emptyInfrastructure`)).toBeInTheDocument();
     expect(screen.queryByText(`${P}.empty`)).not.toBeInTheDocument();
@@ -280,7 +308,7 @@ describe('AssetImpactSection', () => {
   });
 
   it('says nothing else depends on an asset that is not a server', async () => {
-    const none = { assets: 0, applications: 0, clusters: 0, technologies: 0, processes: 0 };
+    const none = { assets: 0, applications: 0, clusters: 0, connections: 0, technologies: 0, processes: 0 };
     renderSection(impact({
       assets: impact().assets.slice(0, 1),
       clusters: [],

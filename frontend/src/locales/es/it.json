@@ -2571,6 +2571,8 @@
           "clustersDown_other": "{{count}} clústeres caídos",
           "clustersDegraded_one": "{{count}} clúster degradado",
           "clustersDegraded_other": "{{count}} clústeres degradados",
+          "connections_one": "{{count}} conexión",
+          "connections_other": "{{count}} conexiones",
           "processes_one": "{{count}} proceso de negocio",
           "processes_other": "{{count}} procesos de negocio"
         },
@@ -2578,6 +2580,7 @@
           "applications": "Aplicaciones",
           "assets": "Activos",
           "clusters": "Clústeres",
+          "connections": "Conexiones",
           "processes": "Procesos de negocio"
         },
         "columns": {
@@ -2587,6 +2590,7 @@
           "criticality": "Criticidad",
           "type": "Tipo",
           "state": "Estado",
+          "interfaces": "Interfaces",
           "via": "Vía"
         },
         "via": {
@@ -3050,7 +3054,7 @@
         "linkFailed": "No se pudieron asociar los flujos de interfaz",
         "title": "Asociar flujos de interfaz",
         "linkCount": "Asociar {{count}}",
-        "searchPlaceholder": "Buscar por interfaz, entorno o punto de conexión…",
+        "searchPlaceholder": "Buscar por interfaz, aplicación, entorno o punto de conexión…",
         "noMatch": "Ningún flujo de interfaz coincide con su búsqueda.",
         "allLinked": "Todos los flujos de interfaz ya están asociados a esta conexión.",
         "selected_one": "{{count}} flujo seleccionado",

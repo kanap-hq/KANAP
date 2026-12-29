@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next';
 import { environmentLabel } from '../../../../utils/applicationEnvironments';
-import { deploymentLabelFull, type DeploymentLabelPieces } from '../../../../utils/deploymentLabel';
+import { namedDeploymentLabel, outsideAttachment, type NamedDeployment } from './connectionInterfaceLinks';
 
 /** An option of `GET /connections/:id/interface-link-options?view=usages`: always a private binding. */
 export type TargetLinkOption = {
@@ -11,23 +11,21 @@ export type TargetLinkOption = {
   /** Absent without `view=usages`. */
   interface_instance_id?: string | null;
   interface_instance_name?: string | null;
-  source_deployment?: DeploymentLabelPieces | null;
-  target_deployment?: DeploymentLabelPieces | null;
+  source_deployment?: NamedDeployment | null;
+  target_deployment?: NamedDeployment | null;
 };
 
 /**
- * How each option names its instance, by binding: its name and attachment ("North · Production"), else its
- * attachment. Two options of one interface and one leg that would still read the same also name their two deployments,
- * in brackets ("Prod (Prod · Europe → Prod)"): the options carry no application name, only the deployments' labels.
+ * How each option names its instance, by binding: the instance's name when it has one, else its attachment, then the
+ * two ends of the flow with their applications, as the links of the connection show them once made
+ * ("North · DPI · Prod → EAI · Prod"). The attachment is left to the ends, unless one runs outside it.
  */
 export function linkOptionInstanceLines(t: TFunction, options: TargetLinkOption[]): Map<string, string> {
-  const env = (value: string) => environmentLabel((key) => t(`it:${key}`), value);
-  const label = (opt: TargetLinkOption) => [opt.interface_instance_name?.trim(), env(opt.environment)].filter(Boolean).join(' · ');
-  const sameAs = (opt: TargetLinkOption) => `${opt.interface_id}|${opt.leg_type}|${label(opt)}`;
-  const seen = new Map<string, number>();
-  for (const opt of options) seen.set(sameAs(opt), (seen.get(sameAs(opt)) ?? 0) + 1);
-  const deployment = (value: DeploymentLabelPieces | null | undefined) => (value ? deploymentLabelFull(t, value) : '—');
-  return new Map(options.map((opt) => [opt.binding_id, (seen.get(sameAs(opt)) ?? 0) > 1
-    ? `${label(opt)} (${deployment(opt.source_deployment)} → ${deployment(opt.target_deployment)})`
-    : label(opt)]));
+  return new Map(options.map((opt) => {
+    const ends = opt.source_deployment || opt.target_deployment
+      ? `${namedDeploymentLabel(t, opt.source_deployment ?? null)} → ${namedDeploymentLabel(t, opt.target_deployment ?? null)}` : null;
+    const outside = [opt.source_deployment, opt.target_deployment].some((end) => outsideAttachment(end ?? null, opt.environment));
+    const attachment = !ends || outside ? environmentLabel((key) => t(`it:${key}`), opt.environment) : null;
+    return [opt.binding_id, [opt.interface_instance_name?.trim(), attachment, ends].filter(Boolean).join(' · ')];
+  }));
 }

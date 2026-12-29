@@ -21,6 +21,12 @@ type ImpactApplication = {
   deployments?: Array<DeploymentLabelPieces & { id: string }>;
   via: Ref[]; via_total: number;
 };
+type ImpactConnection = {
+  id: string; reference: string | null; name: string;
+  /** Null without the read of every interface. */
+  interfaces: Array<Ref & { reference: string | null }> | null;
+  via: Ref[]; via_total: number;
+};
 type ImpactTechnology = { id: string; reference: string; name: string; versions: string[]; via: Ref[]; via_total: number };
 type ImpactProcess = { id: string; name: string; via: Ref[]; via_total: number };
 
@@ -30,10 +36,12 @@ export type AssetImpact = {
   assets: ImpactAsset[];
   clusters: ImpactCluster[];
   applications: ImpactApplication[] | null;
+  /** The network connections written on a fallen asset. */
+  connections: ImpactConnection[];
   technologies: ImpactTechnology[];
   processes: ImpactProcess[] | null;
   /** Full counts behind the lists, which the server caps; `assets` leaves out the server. */
-  totals: { assets: number; applications: number; clusters: number; technologies: number; processes: number };
+  totals: { assets: number; applications: number; clusters: number; connections: number; technologies: number; processes: number };
 };
 
 /** Rows shown per table; the rest is counted on one line under it. */
@@ -104,6 +112,7 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
   const clusters = data.clusters.filter((row) => !(row.state === 'degraded' && row.via_total === 1 && row.via[0]?.id === assetId && !(row.applications && row.applications > 0)));
   const leftOut = data.clusters.length - clusters.length;
   const applications = data.applications ?? [];
+  const { connections } = data;
   const processes = data.processes ?? [];
   const { totals } = data;
   // Clusters past the server's cap (over 200) count as degraded: the split is read from the list.
@@ -115,6 +124,7 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
     totals.assets > 0 && t(k('summary.assets'), { count: totals.assets }),
     down > 0 && t(k('summary.clustersDown'), { count: down }),
     degraded > 0 && t(k('summary.clustersDegraded'), { count: degraded }),
+    totals.connections > 0 && t(k('summary.connections'), { count: totals.connections }),
     totals.processes > 0 && t(k('summary.processes'), { count: totals.processes }),
   ].filter(Boolean) as string[];
   const shown = <T,>(rows: T[]) => rows.slice(0, IMPACT_ROWS_SHOWN);
@@ -163,6 +173,17 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
       ),
     },
     { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => viaNames(row) },
+  ];
+  const interfaceNames = (row: ImpactConnection) => (row.interfaces ?? []).map((item) => item.name).join(', ');
+  const connectionColumns: Array<RelationsColumn<ImpactConnection>> = [
+    { key: 'ref', header: t(k('columns.reference')), width: 72, render: (row) => <RelationRef>{row.reference}</RelationRef> },
+    { key: 'name', header: t(k('columns.name')), render: (row) => row.name },
+    // Without the read of the interfaces the column leaves: an empty cell would read as none.
+    ...(connections.some((row) => row.interfaces === null) ? [] : [{
+      key: 'interfaces', header: t(k('columns.interfaces')), width: 280, wrap: true,
+      render: (row: ImpactConnection) => <TextTooltip title={interfaceNames(row)}>{interfaceNames(row)}</TextTooltip>,
+    }]),
+    { key: 'via', header: t(k('columns.via')), width: 200, hideOrder: 1, wrap: true, render: (row) => <TextTooltip title={viaNames(row)}>{viaNames(row)}</TextTooltip> },
   ];
   const processColumns: Array<RelationsColumn<ImpactProcess>> = [
     { key: 'name', header: t(k('columns.name')), render: (row) => row.name },
@@ -213,6 +234,18 @@ export default function AssetImpactSection({ assetId, isServer = true }: Props) 
                 rowHref={(row) => `/it/assets/${row.reference || row.id}`}
               />
               {more(clusterTotal)}
+            </RelationsSection>
+          )}
+          {connections.length > 0 && (
+            <RelationsSection title={t(k('sections.connections'))} count={totals.connections}>
+              <RelationsTable
+                ariaLabel={t(k('sections.connections'))}
+                columns={connectionColumns}
+                rows={shown(connections)}
+                rowKey={(row) => row.id}
+                rowHref={(row) => `/it/connections/${row.reference || row.id}`}
+              />
+              {more(totals.connections)}
             </RelationsSection>
           )}
           {processes.length > 0 && (

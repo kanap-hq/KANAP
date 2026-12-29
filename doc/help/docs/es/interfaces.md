@@ -115,7 +115,7 @@ Con el nivel Miembro en Aplicaciones, haga clic en **Importar** y seleccione un 
 
 Puede importar hasta 100 interfaces por archivo. Una sola fila rechazada impide importar todo el archivo. Cargar dos veces los mismos datos no genera duplicados. Los registros que se omiten del archivo se conservan. Si los datos cambian tras la comprobación, revise el informe actualizado antes de volver a cargarlos. Se rechaza un archivo exportado antes de que los trabajos tuvieran sus propias filas: exporte de nuevo las interfaces.
 
-Exporte algunas interfaces sencillas para usarlas como plantilla.
+El diálogo de importación ofrece dos archivos para empezar. **Descargar plantilla** da solo las columnas. **Descargar un ejemplo** da un libro de Excel con una interfaz completa: dos flujos a través de un middleware, una instancia para cada una de las dos empresas y un trabajo que comparten. Su hoja **Notas** indica qué admite cada columna y en qué tipos de fila. Las referencias, como `APP-11`, son las de los datos de ejemplo de Fromage & Co: sustitúyalas por las suyas. También puede exportar algunas de sus propias interfaces.
 
 ---
 

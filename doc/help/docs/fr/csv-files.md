@@ -66,7 +66,7 @@ Les imports de Kad suivent les mêmes règles et montrent les rapprochements sur
 
 ## Fichiers d'exemple { #example-files }
 
-La fenêtre d'import des applications, des actifs, des projets, des fournisseurs, des contrats et du fichier budgétaire propose **Télécharger un exemple** : un classeur Excel dans la langue de votre écran.
+La fenêtre d'import des applications, des actifs, des projets, des fournisseurs, des contrats, des interfaces et du fichier budgétaire propose **Télécharger un exemple** : un classeur Excel dans la langue de votre écran.
 
 - La première feuille contient quelques exemples Fromage & Co des colonnes les plus utilisées. C'est la feuille que l'import lit.
 - **Avancé** montre les autres colonnes pour les mêmes lignes, quand l'import en accepte plus que la première feuille n'en contient. Pour en utiliser une, copiez-la dans la première feuille.
