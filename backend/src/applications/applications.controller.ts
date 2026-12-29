@@ -8,7 +8,7 @@ import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
 import { ApplicationsService, ApplicationsRelationsService, ApplicationSoftwareService } from './services';
 import type { ApplicationSoftwareOpts } from './services/application-software.service';
 import { incidentViewerFromContext } from '../incidents/incident-visibility';
-import { buildRelationsAccess } from '../common/relations/relations-access';
+import { buildRelationsAccess, hasLevel } from '../common/relations/relations-access';
 import { RELATION_READ_RESOURCES, relationKindOrThrow, type RelationsContext } from './services/applications-relations.service';
 import { ApplicationsDeleteService } from './applications-delete.service';
 import { ApplicationsCsvService } from './applications-csv.service';
@@ -985,7 +985,8 @@ export class ApplicationsController {
 
   // The software the application is (`application-software.service.ts`), under the application's rights.
   private async softwareOpts(ctx: TenantRequest): Promise<ApplicationSoftwareOpts> {
-    return { manager: this.requireManager(ctx), tenantId: ctx.tenantId, userId: ctx.userId ?? null, accessScope: await this.participationScope(ctx, 'applications') };
+    return { manager: this.requireManager(ctx), tenantId: ctx.tenantId, userId: ctx.userId ?? null, accessScope: await this.participationScope(ctx, 'applications'),
+      readsInfrastructure: hasLevel(ctx, 'infrastructure', 'reader') };
   }
 
   @UseGuards(PermissionGuard)

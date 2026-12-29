@@ -100,9 +100,9 @@ export type RemovedDeclaration = {
 /** At most this many servers in one declaration (the deployments of one application). */
 const SERVERS_MAX = 200;
 
-const NOTES_MAX = 2000;
+export const NOTES_MAX = 2000;
 /** The note of a vulnerability row (`VulnerabilitiesService`). */
-const FINDING_NOTE_MAX = 4000;
+export const FINDING_NOTE_MAX = 4000;
 
 type ApplicationsCsvCopy = {
   headers: string[];
@@ -174,13 +174,13 @@ function notesOf(value: unknown): string | null {
  * The notes of two links that become one: the kept link's, then the moved one's, the same text once.
  * The separator is one a one-line field keeps.
  */
-function mergedNotes(kept: string | null, moved: string | null): string | null {
+export function mergedNotes(kept: string | null, moved: string | null): string | null {
   const texts = [kept, moved].map((text) => text?.trim()).filter((text): text is string => !!text);
   return Array.from(new Set(texts)).join(' · ') || null;
 }
 
 /** Introduces, in the notes, the exact number the kept link of two does not take. */
-const OTHER_EXACT_VERSION: Record<CsvLanguage, string> = {
+export const OTHER_EXACT_VERSION: Record<CsvLanguage, string> = {
   en: 'Other exact version:', fr: 'Autre version exacte :', de: 'Weitere genaue Version:', es: 'Otra versión exacta:',
 };
 
@@ -190,7 +190,7 @@ type MergedSide = { notes: string | null; installed_version: string | null };
  * The notes of the link kept of two: both notes, then, when the two say different exact numbers, the
  * one that leaves with its link (`said` introduces it): the field of the link holds one.
  */
-function notesKept(kept: MergedSide, moved: MergedSide, said: string): string | null {
+export function notesKept(kept: MergedSide, moved: MergedSide, said: string): string | null {
   const other = kept.installed_version && moved.installed_version && kept.installed_version !== moved.installed_version
     ? `${said} ${moved.installed_version}`
     : null;

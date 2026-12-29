@@ -21,7 +21,7 @@ const ZIP: TypeChangeItem = { kind: 'technology', id: 't-5', reference: 'TEC-5',
 const ERP: TypeChangeItem = { kind: 'application', id: 'a-1', reference: 'APP-1', name: 'ERP' };
 
 const preview = (item: TypeChangeItem, over: Partial<TypeChangePreview> = {}): TypeChangePreview => ({
-  ...item, new_name: null, joins: null, joined_with: [], kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
+  ...item, new_name: null, joins: null, adds: null, joined_with: [], kept: { versions: 2, servers: 3, vulnerabilities: 1, applications: 0 }, hidden: {}, moved: {}, lost: {}, unlinked: { managed_documents: 0 },
   deployments: 0, to_complete: [], new_reference: 'UTI-4', refusals: [], undoable: true, ...over,
 });
 const changed = (item: TypeChangeItem, to: TypeChangeItem): TypeChangeResult['changed'][number] => ({ ...to, from: item });

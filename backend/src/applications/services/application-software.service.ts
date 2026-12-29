@@ -11,6 +11,7 @@ import { softwareIdentity } from '../../inventory/software-name';
 import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../technologies/installed-version';
+import { sameProductRecord, type SameProductRecord } from '../../technologies/same-product';
 import { everyKind, kindAnd } from '../../technologies/software-kind';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
@@ -59,11 +60,13 @@ export type ApplicationSoftware = {
   versions: ApplicationSoftwareVersion[];
   /** Its deployment servers, where a version is added; empty without a tracked software. */
   servers: Array<{ id: string; reference: string | null; name: string }>;
+  /** The technology or the utility that is the same product: the two can become one (`/software-types`). Null without one, and for who does not read them. */
+  same_product: SameProductRecord | null;
 };
 
 export type ApplicationSoftwareChoice = { target: ApplicationSoftwareTarget; name: string; editor: string | null; applications: ApplicationName[] };
 
-export type ApplicationSoftwareOpts = { manager: EntityManager; tenantId: string; userId?: string | null; accessScope?: ParticipationAccessScope; /** The source an import names; the screen leaves it out. */ audit?: AuditSourceOptions };
+export type ApplicationSoftwareOpts = { manager: EntityManager; tenantId: string; userId?: string | null; accessScope?: ParticipationAccessScope; /** The person reads the technologies and the utilities. */ readsInfrastructure?: boolean; /** The source an import names; the screen leaves it out. */ audit?: AuditSourceOptions };
 
 /** Of each kind, in one answer. */
 const CHOICES = 10;
@@ -349,7 +352,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     if (!software) {
       const [{ in_house }]: Array<{ in_house: boolean }> = await mg.query(`SELECT in_house FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, app.id]);
       const suggestion = in_house ? null : await this.suggestion(app, opts);
-      return { state: in_house ? 'in_house' : suggestion ? 'suggested' : 'untracked', software: null, suggestion, versions: [], servers: [] };
+      return { state: in_house ? 'in_house' : suggestion ? 'suggested' : 'untracked', software: null, suggestion, versions: [], servers: [], same_product: null };
     }
     const { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts } = software;
     const shared_with = ((await this.applicationsOf([id], opts)).get(id) ?? []).filter((other) => other.id !== app.id);
@@ -358,7 +361,8 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
       `SELECT count(DISTINCT application_id)::int AS others FROM application_technologies WHERE tenant_id = $1 AND technology_id = $2 AND application_id <> $3`, [tenantId, id, app.id],
     );
     const servers = (await this.links.deploymentServersOfApplication(app.id, this.linkOpts(opts))).map(({ asset_id, name: server, asset_reference }) => ({ id: asset_id, reference: asset_reference, name: server }));
-    return { state: 'tracked', software: { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers };
+    return { state: 'tracked', software: { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers,
+      same_product: opts.readsInfrastructure ? await sameProductRecord(mg, tenantId, software, app.id) : null };
   }
 
   /** The applications that follow each of these software, among those the person sees. */

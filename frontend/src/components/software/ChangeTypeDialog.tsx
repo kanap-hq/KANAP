@@ -19,7 +19,7 @@ import {
 const KINDS: readonly SoftwareKind[] = ['application', 'technology', 'utility'];
 
 /** Values of the record itself: there is one of each, so no count is said. */
-const FIELDS = new Set(['description', 'criticality', 'recovery', 'support_notes', 'notes', 'family', 'hosting_type', 'replaced_by', 'predecessor']);
+const FIELDS = new Set(['description', 'criticality', 'recovery', 'support_notes', 'notes', 'family', 'hosting_type', 'replaced_by', 'predecessor', 'history', 'former_reference']);
 
 /** The counts of several records in one; `hiddenFromReader` when a module the person cannot read holds some. */
 function sum(counts: TypeChangeCounts[]) {
@@ -84,7 +84,7 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
     t('it:softwareType.kept.servers', { count: onRecords((k) => k.servers) }),
     ...(previews.every(({ kept: k }) => k.vulnerabilities === null) ? [] : [t('it:softwareType.kept.vulnerabilities', { count: onRecords((k) => k.vulnerabilities) })]),
     ...(onRecords((k) => k.applications) > 0 ? [t('it:softwareType.kept.applications', { count: onRecords((k) => k.applications) })] : []),
-    ...(leavesApplication ? [] : [t('it:softwareType.kept.history')]),
+    ...(leavesApplication || previews.some(({ adds }) => adds) ? [] : [t('it:softwareType.kept.history')]),
   ];
   const hidden = named(sum(previews.map((preview) => preview.hidden)), t);
   const moved = named(sum(previews.map((preview) => preview.moved)), t);
@@ -96,7 +96,12 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
   const documents = total((preview) => preview.unlinked.managed_documents);
   const together = records.filter(({ joined_with }) => joined_with.length > 0);
   const renamed = previews.filter(({ new_name }) => new_name);
-  const joined = previews.flatMap(({ joins }) => (joins ? [[joins.reference, joins.name].filter(Boolean).join(' ')] : []));
+  const joined = (same: boolean) => previews.flatMap(({ joins, adds }) => (joins && !!adds === same ? [[joins.reference, joins.name].filter(Boolean).join(' ')] : []));
+  const [ofItsName, ofItsProduct] = [joined(false), joined(true)];
+  const added = (['versions', 'servers'] as const).flatMap((key) => {
+    const count = total(({ adds }) => adds?.[key] ?? 0);
+    return count > 0 ? [t(`it:softwareType.kept.${key}`, { count })] : [];
+  });
   const toComplete = Array.from(new Set(previews.flatMap((preview) => preview.to_complete))).filter((key) => key !== 'family');
   const rows: Array<[string, React.ReactNode]> = [
     ...(together.length ? [['together', together.map(({ name, joined_with, new_reference }) => (
@@ -104,7 +109,11 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
     ...(renamed.length ? [['name', previews.length === 1
       ? t('it:softwareType.newName.one', { name: renamed[0].new_name })
       : renamed.map(({ name, new_name }) => t('it:softwareType.newName.several', { from: name, to: new_name })).join(', ')] as [string, string]] : []),
-    ...(joined.length ? [['joins', t('it:softwareType.joins', { count: joined.length, names: joined.join(', ') })] as [string, string]] : []),
+    ...(ofItsName.length + ofItsProduct.length ? [['joins', [
+      ...(ofItsName.length ? [t('it:softwareType.joins', { count: ofItsName.length, names: ofItsName.join(', ') })] : []),
+      ...(ofItsProduct.length ? [t('it:softwareType.joinsSame', { count: ofItsProduct.length, names: ofItsProduct.join(', ') })] : []),
+    ].join(' · ')] as [string, string]] : []),
+    ...(added.length ? [['adds', added.join(', ')] as [string, string]] : []),
     ['kept', kept.join(', ')],
     ...(moved.length ? [[to === 'application' ? 'movedToApplication' : 'movedToRecord', moved.join(', ')] as [string, string]] : []),
     ...(deployments > 0 ? [['created', t('it:softwareType.deployments', { count: deployments })] as [string, string]] : []),
@@ -117,7 +126,7 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
   const reference = previews.length > 1
     ? t('it:softwareType.reference.several')
     : only.new_reference
-      ? t('it:softwareType.reference.one', { from: only.reference, to: only.new_reference })
+      ? t(`it:softwareType.reference.${only.lost.former_reference ? 'gone' : 'one'}`, { from: only.reference, to: only.new_reference })
       : t('it:softwareType.reference.new', { from: only.reference });
   return (
     <Box
@@ -140,6 +149,10 @@ function Effects({ previews, to, t }: { previews: TypeChangePreview[]; to: Softw
 export type ChangeTypeDialogProps = {
   /** One or several records. They may be of several types: one that has the type chosen already is left as it is. */
   items: TypeChangeItem[];
+  /** The type chosen when the window opens; none by default. */
+  initialType?: SoftwareKind;
+  /** The application the record joins (« Réunir » on its page), when it alone becomes an application. */
+  application?: string;
   open: boolean;
   onClose: () => void;
   /** Once changed, before the notice that offers Undo. */
@@ -153,7 +166,7 @@ export type ChangeTypeDialogProps = {
  * person may give, what the change keeps, hides, moves and loses, and what refuses it. The change is
  * undone from its notice, except when it deletes an application or joins one: the window says it first.
  */
-export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUndone }: ChangeTypeDialogProps) {
+export default function ChangeTypeDialog({ items, initialType, application, open, onClose, onChanged, onUndone }: ChangeTypeDialogProps) {
   const { t } = useTranslation(['it', 'common']);
   const queryClient = useQueryClient();
   const notify = useNotify();
@@ -166,18 +179,19 @@ export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUn
   const familyId = React.useId();
   React.useEffect(() => {
     if (!open) return;
-    setTo(null);
+    setTo(initialType ?? null);
     setFamily('');
     setError(null);
-  }, [open]);
+  }, [open, initialType]);
 
   const single = items.length === 1;
   const current = items.length > 0 && items.every(({ kind }) => kind === items[0].kind) ? items[0].kind : null;
   const offered = KINDS.filter((kind) => kind === current || kind !== 'application' || hasLevel('applications', 'member'));
 
+  const joining = to === 'application' && application ? { application } : {};
   const query = useQuery({
-    queryKey: ['software-type-preview', to, items.map(({ kind, id }) => `${kind}:${id}`)],
-    queryFn: () => previewTypeChange(to!, items),
+    queryKey: ['software-type-preview', to, application, items.map(({ kind, id }) => `${kind}:${id}`)],
+    queryFn: () => previewTypeChange(to!, items, joining),
     enabled: open && to !== null,
     staleTime: 0,
     gcTime: 0,
@@ -207,7 +221,7 @@ export default function ChangeTypeDialog({ items, open, onClose, onChanged, onUn
     setError(null);
     try {
       // The ones refused in the preview are not sent: they would only be refused again.
-      const result = await changeType(to, accepted, needsFamily ? family : undefined);
+      const result = await changeType(to, accepted, { ...joining, ...(needsFamily ? { family } : {}) });
       if (result.changed.length === 0) {
         setError(result.refused[0]?.refusals[0] ? refusalText(result.refused[0].refusals[0], to, t) : t('it:softwareType.failed'));
         void query.refetch();

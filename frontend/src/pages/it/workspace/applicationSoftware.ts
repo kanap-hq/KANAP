@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../api';
+import type { SameProduct } from '../../../components/software/SameProductLine';
 import type { TechnologyCveName } from './TechnologyCveNames';
 
 type RecordName = { id: string; reference: string | null; name: string };
@@ -31,6 +32,8 @@ export type ApplicationSoftware = {
   versions: ApplicationSoftwareVersion[];
   /** The deployment servers a version can be added on. */
   servers: RecordName[];
+  /** The technology or the utility that is the same product, which can become one with it. */
+  same_product?: SameProduct | null;
 };
 
 export type SoftwareChoice = { target: SoftwareTarget; name: string; editor: string | null; applications: RecordName[] };

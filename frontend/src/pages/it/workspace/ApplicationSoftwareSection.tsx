@@ -7,6 +7,7 @@ import api from '../../../api';
 import { KanapDialog, PropertyRow, useKanapDialogs } from '../../../components/design';
 import { useNotify } from '../../../components/notify/NotifyProvider';
 import { invalidateSoftware } from '../../../components/software/changeType';
+import SameProductLine from '../../../components/software/SameProductLine';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import TextTooltip from '../../../components/workspace/TextTooltip';
@@ -343,6 +344,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
               ))}
             </Typography>
           )}
+          {data.same_product && <SameProductLine record={data.same_product} applicationId={applicationId} />}
           {versions.length === 0 ? <RelationsEmpty>{t('it:applicationSoftware.empty')}</RelationsEmpty> : (
             <RelationsTable
               columns={columns}

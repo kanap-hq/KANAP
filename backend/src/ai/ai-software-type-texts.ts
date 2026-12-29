@@ -12,6 +12,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
     softwareType: {
       joins_one: '{{names}}, which has this name and keeps its own fields',
       joins_other: '{{names}}, which have these names and keep their own fields',
+      joinsSame_one: '{{names}}, which already tracks this software and keeps its own fields',
+      joinsSame_other: '{{names}}, which already track this software and keep their own fields',
       rows: {
         kept: 'Kept',
         movedToApplication: 'Moves to the application',
@@ -25,6 +27,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         together: 'One record',
         name: 'Name',
         joins: 'Joins',
+        adds: 'Added',
       },
       together: '{{names}} are the same software and become one record: {{reference}}.',
       newName: {
@@ -56,6 +59,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       },
       reference: {
         one: '{{from}} becomes {{to}}. Old links lead to it.',
+        gone: '{{from}} disappears into {{to}}. Old links no longer lead anywhere.',
         new: '{{from}} gets a new reference. Old links lead to it.',
         several: 'Each takes the one of its new type. Old links lead to it.',
       },
@@ -78,7 +82,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} application declares it: remove this link first.',
         declared_by_other: '{{count}} applications declare it: remove these links first.',
         name_taken: '{{space}} already has this name.',
-        application_follows: 'The application of this name already tracks a software. Click “Stop tracking” in that application first, or delete this record.',
+        application_follows: 'The application of this name tracks another software. Click “Stop tracking” in that application first, or delete this record.',
         catalog_taken: '{{space}} already follows this catalog product.',
         interfaces_one: 'It is the source or target of {{count}} interface.',
         interfaces_other: 'It is the source or target of {{count}} interfaces.',
@@ -119,6 +123,9 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         hosting_type: 'hosting type',
         replaced_by: 'replacement',
         replacement_of: 'role as the replacement of other technologies',
+        history: 'history',
+        former_reference: 'reference',
+        decisions: 'decisions on vulnerabilities, where the application has others',
         owners: 'owners',
         support_contacts: 'support contacts',
         contracts: 'contracts',
@@ -160,6 +167,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
     softwareType: {
       joins_one: '{{names}}, qui porte ce nom et garde ses propres champs',
       joins_other: '{{names}}, qui portent ces noms et gardent leurs propres champs',
+      joinsSame_one: '{{names}}, qui suit déjà ce logiciel et garde ses propres champs',
+      joinsSame_other: '{{names}}, qui suivent déjà ce logiciel et gardent leurs propres champs',
       rows: {
         kept: 'Gardé',
         movedToApplication: "Passe à l'application",
@@ -173,6 +182,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         together: 'Une seule fiche',
         name: 'Nom',
         joins: 'Rejoint',
+        adds: 'Ajouté',
       },
       together: '{{names}} sont le même logiciel et deviennent une seule fiche : {{reference}}.',
       newName: {
@@ -204,6 +214,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       },
       reference: {
         one: '{{from}} devient {{to}}. Les anciens liens y mènent.',
+        gone: '{{from}} disparaît au profit de {{to}}. Les anciens liens ne mènent plus nulle part.',
         new: '{{from}} change de référence. Les anciens liens mènent à la nouvelle.',
         several: 'Chacune prend celle de son nouveau type. Les anciens liens y mènent.',
       },
@@ -226,7 +237,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: "{{count}} application la déclare : retirez d'abord ce lien.",
         declared_by_other: "{{count}} applications la déclarent : retirez d'abord ces liens.",
         name_taken: '{{space}} porte déjà ce nom.',
-        application_follows: 'L\'application de ce nom suit déjà un logiciel. Cliquez d\'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.',
+        application_follows: 'L\'application de ce nom suit un autre logiciel. Cliquez d\'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.',
         catalog_taken: '{{space}} suit déjà ce produit du catalogue.',
         interfaces_one: 'Elle est source ou cible de {{count}} interface.',
         interfaces_other: 'Elle est source ou cible de {{count}} interfaces.',
@@ -267,6 +278,9 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         hosting_type: "type d'hébergement",
         replaced_by: 'remplaçante',
         replacement_of: 'rôle de remplaçante d\'autres technologies',
+        history: 'historique',
+        former_reference: 'référence',
+        decisions: 'décisions sur les vulnérabilités, là où l\'application en a d\'autres',
         owners: 'responsables',
         support_contacts: 'contacts de support',
         contracts: 'contrats',
@@ -308,6 +322,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
     softwareType: {
       joins_one: '{{names}}: gleicher Name, die Anwendung behält ihre eigenen Felder',
       joins_other: '{{names}}: gleiche Namen, die Anwendungen behalten ihre eigenen Felder',
+      joinsSame_one: '{{names}}: verfolgt diese Software bereits und behält ihre eigenen Felder',
+      joinsSame_other: '{{names}}: verfolgen diese Software bereits und behalten ihre eigenen Felder',
       rows: {
         kept: 'Bleibt',
         movedToApplication: 'Geht an die Anwendung',
@@ -321,6 +337,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         together: 'Ein Eintrag',
         name: 'Name',
         joins: 'Kommt zu',
+        adds: 'Hinzugefügt',
       },
       together: '{{names}} sind dieselbe Software und werden zu einem Eintrag: {{reference}}.',
       newName: {
@@ -352,6 +369,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       },
       reference: {
         one: '{{from}} wird zu {{to}}. Alte Links führen dorthin.',
+        gone: '{{from}} geht in {{to}} auf. Alte Links führen nirgendwohin mehr.',
         new: '{{from}} erhält eine neue Referenz. Alte Links führen dorthin.',
         several: 'Jeder Eintrag erhält die seines neuen Typs. Alte Links führen dorthin.',
       },
@@ -374,7 +392,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} Anwendung deklariert diesen Eintrag: Entfernen Sie zuerst diese Verknüpfung.',
         declared_by_other: '{{count}} Anwendungen deklarieren diesen Eintrag: Entfernen Sie zuerst diese Verknüpfungen.',
         name_taken: '{{space}} trägt bereits diesen Namen.',
-        application_follows: 'Die Anwendung mit diesem Namen verfolgt bereits eine Software. Klicken Sie in dieser Anwendung zuerst auf „Nicht mehr verfolgen“ oder löschen Sie diesen Eintrag.',
+        application_follows: 'Die Anwendung mit diesem Namen verfolgt eine andere Software. Klicken Sie in dieser Anwendung zuerst auf „Nicht mehr verfolgen“ oder löschen Sie diesen Eintrag.',
         catalog_taken: '{{space}} verfolgt dieses Katalogprodukt bereits.',
         interfaces_one: 'Sie ist Quelle oder Ziel von {{count}} Schnittstelle.',
         interfaces_other: 'Sie ist Quelle oder Ziel von {{count}} Schnittstellen.',
@@ -415,6 +433,9 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         hosting_type: 'Hosting-Typ',
         replaced_by: 'Nachfolgetechnologie',
         replacement_of: 'Rolle als Nachfolge anderer Technologien',
+        history: 'Verlauf',
+        former_reference: 'Referenz',
+        decisions: 'Entscheidungen zu Schwachstellen, zu denen die Anwendung andere hat',
         owners: 'Verantwortliche',
         support_contacts: 'Supportkontakte',
         contracts: 'Verträge',
@@ -456,6 +477,8 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
     softwareType: {
       joins_one: '{{names}}, que tiene este nombre y conserva sus propios campos',
       joins_other: '{{names}}, que tienen estos nombres y conservan sus propios campos',
+      joinsSame_one: '{{names}}, que ya sigue este software y conserva sus propios campos',
+      joinsSame_other: '{{names}}, que ya siguen este software y conservan sus propios campos',
       rows: {
         kept: 'Se conserva',
         movedToApplication: 'Pasa a la aplicación',
@@ -469,6 +492,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         together: 'Una sola ficha',
         name: 'Nombre',
         joins: 'Se une a',
+        adds: 'Se añade',
       },
       together: '{{names}} son el mismo software y pasan a ser una sola ficha: {{reference}}.',
       newName: {
@@ -500,6 +524,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
       },
       reference: {
         one: '{{from}} pasa a ser {{to}}. Los enlaces antiguos llevan a ella.',
+        gone: '{{from}} desaparece en favor de {{to}}. Los enlaces antiguos ya no llevan a ningún sitio.',
         new: '{{from}} cambia de referencia. Los enlaces antiguos llevan a la nueva.',
         several: 'Cada una toma la de su nuevo tipo. Los enlaces antiguos llevan a ella.',
       },
@@ -522,7 +547,7 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         declared_by_one: '{{count}} aplicación la declara: quite primero este vínculo.',
         declared_by_other: '{{count}} aplicaciones la declaran: quite primero estos vínculos.',
         name_taken: '{{space}} ya tiene este nombre.',
-        application_follows: 'La aplicación con este nombre ya sigue un software. Haga clic primero en «Dejar de seguir» en esa aplicación, o elimine esta ficha.',
+        application_follows: 'La aplicación con este nombre sigue otro software. Haga clic primero en «Dejar de seguir» en esa aplicación, o elimine esta ficha.',
         catalog_taken: '{{space}} ya sigue este producto del catálogo.',
         interfaces_one: 'Es origen o destino de {{count}} interfaz.',
         interfaces_other: 'Es origen o destino de {{count}} interfaces.',
@@ -563,6 +588,9 @@ export const SOFTWARE_CARD_TEXTS: Record<AiWriteLanguage, Texts> = {
         hosting_type: 'tipo de alojamiento',
         replaced_by: 'reemplazo',
         replacement_of: 'función de reemplazo de otras tecnologías',
+        history: 'historial',
+        former_reference: 'referencia',
+        decisions: 'decisiones sobre vulnerabilidades, donde la aplicación tiene otras',
         owners: 'responsables',
         support_contacts: 'contactos de soporte',
         contracts: 'contratos',
