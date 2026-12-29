@@ -1498,6 +1498,16 @@ async function testKnownProducts(harness: Harness) {
       assert.equal(lamp.target.entity_id, late.target.entity_id);
       await runner.query(`UPDATE technologies SET cpe_products = '{a:lampspec:lampspec}' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, late.target.entity_id]);
       assert.match((await approveFailingPreview(harness, ctx, lamp)).error_message, /no longer applies/);
+
+      // An entry a record is already, under another name: the card completes that record, and never makes a second one.
+      const reader = (await approvePreview(harness, ctx, await create({ name: 'Acrobat Reader', from_catalog: false }))).target;
+      await runner.query(`UPDATE technologies SET cve_names = '[{"vendor":"Adobe","product":"Acrobat Reader","version":null}]' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, reader.entity_id]);
+      await expectRejects(() => harness.previews.createPreview(ctx, 'create_business_record', { entity_type: 'technologies', fields: { name: 'Adobe Acrobat Reader' } }), new RegExp(`already in the workspace: ${reader.ref}`));
+      const completion = await create({ name: 'Adobe Acrobat Reader', notes: 'From Plaid' });
+      assert.deepEqual([completion.target.entity_id, completion.target.ref], [reader.entity_id, reader.ref]);
+      await approvePreview(harness, ctx, completion);
+      const completed = await recordOf(reader.entity_id);
+      assert.deepEqual([completed.name, completed.catalog_key], ['Acrobat Reader', 'adobe-acrobat-reader']);
       await approvePreview(harness, ctx, await create({ name: 'Our dashboards', catalog_entry: 'Grafana' }));
       assert.equal((await recordOf(other.target.entity_id)).catalog_key, 'grafana');
     });

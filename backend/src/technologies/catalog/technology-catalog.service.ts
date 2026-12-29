@@ -14,6 +14,7 @@ import { hostingTypeOfMode, isCloudHostingType, resolveHostingType } from '../ho
 import { everyKind, kindAnd, namespaceOf, RECORD_KINDS, softwareReference, type RecordKind, type SoftwareKind } from '../software-kind';
 import { readSoftware, recordReference, VERSION_COLUMNS, type TechnologyVersionRow } from '../technology-rows';
 import { catalogFamilyForTenant, completeTypedVersion, lowerSorted, mergeProduct, offeredState, validCatalogVersion, valuesOf } from './catalog-releases';
+import { entryBearers } from './entry-bearer';
 // The JSON file has its own name: under ts-node, Node resolves `./x` to `x.json` before `x.ts`.
 import * as shipped from './technologies.catalog.json';
 // Written for KANAP and kept apart from the catalog, which the script rebuilds from endoflife.date.
@@ -80,6 +81,9 @@ type Opts = {
   /** What the record adopted is; what the entry says when left out. */
   kind?: SoftwareKind;
 };
+
+/** A record without an entry that an adoption would complete, with the labels of its versions. */
+type Completion = { ref: string; id: string; kind: RecordKind; labels: Set<string>; description: string | null };
 
 /**
  * What an assistant adoption announced, checked again under the advisory lock before anything is
@@ -262,8 +266,8 @@ export class TechnologyCatalogService {
    */
   async notAdopted(filters: { q?: string; family?: string; language?: unknown; attach?: { key: string; technologyId: string } }, opts: Opts) {
     const language = await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, filters.language);
-    const rows: Array<{ id: string; kind: RecordKind; catalog_key: string | null; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
-      `SELECT id, kind, catalog_key, name, item_number, description FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`,
+    const rows: Array<{ id: string; kind: RecordKind; catalog_key: string | null; cve_names: unknown; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
+      `SELECT id, kind, catalog_key, cve_names, name, item_number, description FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`,
       [opts.tenantId],
     );
     const versionRows: Array<{ technology_id: string; label: string }> = await opts.manager.query(
@@ -285,9 +289,11 @@ export class TechnologyCatalogService {
       if (!reference) continue;
       adoptedByKey.set(row.catalog_key, { id: row.id, kind: row.kind, reference });
     }
-    const completesByName = new Map<string, { ref: string; id: string; kind: RecordKind; labels: Set<string>; description: string | null }>();
+    const bearerOf = entryBearers(rows);
+    const completesById = new Map<string, Completion>();
+    const completesByName = new Map<string, Completion>();
     // `attach`: the hand-typed technology that entry would complete whatever its name (the proposal).
-    let attached: { ref: string; id: string; kind: RecordKind; labels: Set<string>; description: string | null } | null = null;
+    let attached: Completion | null = null;
     for (const row of rows) {
       if (row.catalog_key) continue;
       const completion = {
@@ -298,6 +304,7 @@ export class TechnologyCatalogService {
         description: row.description,
       };
       completesByName.set(row.name.trim().toLowerCase(), completion);
+      completesById.set(row.id, completion);
       if (row.id === filters.attach?.technologyId) attached = completion;
     }
     const needle = String(filters.q ?? '').trim().toLowerCase();
@@ -313,7 +320,7 @@ export class TechnologyCatalogService {
       .map(({ product, family: resolved }) => {
         const completes = attached && product.key === filters.attach!.key
           ? attached
-          : completesByName.get(product.name.trim().toLowerCase()) ?? null;
+          : completesByName.get(product.name.trim().toLowerCase()) ?? completesById.get(bearerOf(product)?.id ?? '') ?? null;
         // What adopting under an existing hand-typed record adds: the missing catalog versions and,
         // when the record has none, the description. The card lists them beside the key.
         const missingVersions = completes
@@ -387,7 +394,7 @@ export class TechnologyCatalogService {
    * language of the description this adoption writes). The description is in `opts.language`, failing that the user's
    * stored language, failing that English. Idempotent: an entry already adopted returns its
    * technology and adds nothing (a version the tenant deleted stays deleted); a technology of the
-   * same name (typed before) receives the key, the identifiers it lacks, the CVE.org names it lacks
+   * same name (typed before), else the one that bears a published name of the entry (`entryBearers`), receives the key, the identifiers it lacks, the CVE.org names it lacks
    * (a name already held, by normalized vendor, product and version, stays, including its text),
    * the missing versions, and the description when it has none. A new technology takes the default alert setting
    * (`defaultVulnerabilityAlerts`: an operating system or a cloud service, an entry of mode
@@ -442,6 +449,11 @@ export class TechnologyCatalogService {
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, opts.into ?? product.name],
     );
+    // A record of another name that bears a published name of the entry is that product.
+    const bearer = opts.into || existing[0] ? null : entryBearers(await mg.query(
+      `SELECT id, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND catalog_key IS NULL${kindAnd(null, kinds)}`, [tenantId],
+    ) as Array<{ id: string; catalog_key: string | null; cve_names: unknown }>)(product);
+    if (bearer) existing.push(bearer);
     if (opts.into && (existing[0]?.id !== opts.into || existing[0].catalog_key)) {
       throw new ConflictException(`"${product.name}" can no longer be attached to this technology. Reload the page.`);
     }
@@ -462,7 +474,7 @@ export class TechnologyCatalogService {
       const row = target[0];
       if (!row
         || row.catalog_key != null
-        || (!opts.into && row.name.trim().toLowerCase() !== product.name.trim().toLowerCase())
+        || (!opts.into && !bearer && row.name.trim().toLowerCase() !== product.name.trim().toLowerCase())
         || existing[0]?.id !== row.id) {
         throw new ConflictException(`Technology "${product.name}" changed after the preview was created.`);
       }

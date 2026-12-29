@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { nameWords } from '../common/name-matching';
 import { suggestCatalogEntry } from '../technologies/catalog/catalog-suggestion';
+import { entryBearers } from '../technologies/catalog/entry-bearer';
 import { TechnologyCatalogService, type CatalogProduct } from '../technologies/catalog/technology-catalog.service';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
@@ -44,17 +45,7 @@ export class InventoryNamesService {
     const products = Array.from((await this.catalog.effectiveProducts(mg)).values()).filter((product) => product.mode !== 'subscribed');
 
     const ofTechnology = (row: TechnologyRow): SoftwareTarget => ({ kind: 'technology', id: row.id });
-    // A record without an entry that bears a published name of one is that product, whatever it is called:
-    // `Acrobat Reader` for Adobe Acrobat Reader. Two of them, as Firefox and its ESR, do not say which.
-    const nameKey = ({ vendor, product }: { vendor: string; product: string }) => `${cveNameKey(vendor)}|${cveNameKey(product)}`;
-    const bearers = new Map<string, TechnologyRow[]>();
-    for (const row of technologies) {
-      if (!row.catalog_key) for (const key of new Set(pairs(row.cve_names).map(nameKey))) bearers.set(key, [...(bearers.get(key) ?? []), row]);
-    }
-    const bearerOf = (product: CatalogProduct): TechnologyRow | null => {
-      const rows = new Set(pairs(product.cve_names).flatMap((name) => bearers.get(nameKey(name)) ?? []));
-      return rows.size === 1 ? Array.from(rows)[0] : null;
-    };
+    const bearerOf = entryBearers(technologies);
     const ofCatalog: RecognitionNames['ofCatalog'] = (key) => {
       const technology = adopted.get(key);
       const product = products.find((entry) => entry.key === key);
@@ -120,12 +111,13 @@ export class InventoryNamesService {
   /**
    * What a target is in the workspace of now: the technology or the utility that answers for it (an entry adopted, a name
    * typed since), or the name a new one takes. `completes`: a technology typed by hand under the name of a
-   * catalog entry, which adopting the entry fills in.
+   * catalog entry, or that bears a published name of it, which adopting the entry fills in.
    */
   async resolver(mg: EntityManager, tenantId: string): Promise<(target: SoftwareTarget) => { technology: string | null; completes: boolean; name: string }> {
-    const rows: Array<Pick<TechnologyRow, 'id' | 'name' | 'catalog_key'>> = await mg.query(`SELECT id, name, catalog_key FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`, [tenantId]);
+    const rows: Array<Pick<TechnologyRow, 'id' | 'name' | 'catalog_key' | 'cve_names'>> = await mg.query(`SELECT id, name, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`, [tenantId]);
     const byKey = new Map(rows.map((row) => [row.catalog_key, row]));
     const byName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
+    const bearerOf = entryBearers(rows);
     const published = await this.cveNames.resolver(mg, tenantId);
     return (target) => {
       if (target.kind === 'technology' || target.kind === 'application' || target.kind === 'new_application') return { technology: target.kind === 'technology' ? target.id : null, completes: false, name: '' };
@@ -134,7 +126,8 @@ export class InventoryNamesService {
         return { technology: technology?.id ?? null, completes: false, name: byName.has(target.name.trim().toLowerCase()) ? name : target.name };
       }
       const adopted = target.kind === 'catalog' ? byKey.get(target.key) : undefined;
-      const row = adopted ?? byName.get(target.name.trim().toLowerCase());
+      const entry = target.kind === 'catalog' ? this.catalog.shippedProduct(target.key) : null;
+      const row = adopted ?? byName.get(target.name.trim().toLowerCase()) ?? (entry ? bearerOf(entry) : null);
       return { technology: row?.id ?? null, completes: target.kind === 'catalog' && !adopted && !!row, name: target.name };
     };
   }

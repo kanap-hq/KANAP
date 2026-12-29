@@ -2142,7 +2142,14 @@ export class AiBusinessRecordMutationSupportService {
         throw new BadRequestException(adoptedCatalogTechnologyMessage(adopted.name, adopted.reference, currentName));
       }
       const exact = catalog.items.find((item) => (attach ? item.key === attach.key : item.name.trim().toLowerCase() === wanted));
-      const existing = sameName[0] ?? null;
+      // A record of another name that is this product already is the one completed (`entryBearers`).
+      const borne: typeof sameName = !sameName[0] && exact?.completes_id ? await context.manager.query(
+        `SELECT id, kind, item_number, catalog_key FROM technologies WHERE tenant_id = $1 AND id = $2${kindAnd(null, RECORD_KINDS)}`, [context.tenantId, exact.completes_id],
+      ) : [];
+      if (exact && borne[0] && borne[0].kind !== kind) {
+        throw new BadRequestException(`"${exact.name}" is already in the workspace: ${exact.completes}. One software has one record: change_software_type makes it a ${kind}, when the person asks.`);
+      }
+      const existing = sameName[0] ?? borne[0] ?? null;
       if (exact && (!existing || (existing.kind === kind && !existing.catalog_key && exact.completes_id === existing.id))) {
         // The adoption writes the record, or completes the hand-typed one the card names; the other
         // given fields are an update in the same transaction. The card lists them apart.

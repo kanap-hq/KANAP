@@ -162,6 +162,21 @@ async function testUtilityEntry() {
     assert.deepEqual((await offered('google chrome')).map(({ kind, completes }) => [kind, completes]), [['technology', 'TEC-90']]);
     const completed = await catalog.adopt('google-chrome', opts);
     assert.deepEqual([completed.created, completed.technology.id, completed.technology.kind], [false, chrome, 'technology']);
+    // One that bears a published name of the entry is that product, whatever it is called: completed, never doubled.
+    const reader = await technology(runner, tenantId, 91, 'Acrobat Reader', 'other');
+    const names = (list: Array<{ vendor: string; product: string }>, id: string) => runner.query(`UPDATE technologies SET cve_names = $3::jsonb WHERE tenant_id = $1 AND id = $2`, [tenantId, id, JSON.stringify(list.map((name) => ({ ...name, version: null })))]);
+    await names([{ vendor: 'Adobe', product: 'Acrobat Reader' }], reader);
+    const readerEntry = async () => (await offered('acrobat reader')).find(({ key }) => key === 'adobe-acrobat-reader');
+    assert.equal((await readerEntry())?.completes, 'TEC-91');
+    await assert.rejects(catalog.adopt('adobe-acrobat-reader', { ...opts, expect: { mode: 'create' } }), /appeared after the preview/);
+    const taken = await catalog.adopt('adobe-acrobat-reader', { ...opts, expect: { mode: 'complete', technologyId: reader } });
+    assert.deepEqual([taken.created, taken.technology.id, taken.technology.name], [false, reader, 'Acrobat Reader']);
+    // Two of them do not say which: the entry is a record of its own. A name that says one release is not the product.
+    const [firefox, esr, office] = [await technology(runner, tenantId, 92, 'Browser', 'other'), await technology(runner, tenantId, 93, 'Browser ESR', 'other'), await technology(runner, tenantId, 94, 'Office of 2019', 'other')];
+    await names([{ vendor: 'Mozilla', product: 'Firefox' }], firefox);
+    await names([{ vendor: 'Mozilla', product: 'Firefox ESR' }], esr);
+    await names([{ vendor: 'Microsoft', product: 'Microsoft Office 2019' }], office);
+    for (const key of ['mozilla-firefox', 'microsoft-office']) assert.equal((await catalog.adopt(key, opts)).created, true, key);
     // Who says the type is heard: an application may be made of one.
     assert.equal((await catalog.adopt('winrar', { ...opts, kind: 'technology' })).technology.kind, 'technology');
   });

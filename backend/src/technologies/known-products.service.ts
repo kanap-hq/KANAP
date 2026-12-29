@@ -11,6 +11,7 @@ import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names
 import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { entryOfShortName, suggestCatalogEntry } from './catalog/catalog-suggestion';
+import { entryBearers } from './catalog/entry-bearer';
 import { matchesSearch, TechnologyCatalogService, type CatalogProduct } from './catalog/technology-catalog.service';
 import { kindAnd, RECORD_KINDS, softwareReference, type RecordKind } from './software-kind';
 import { TechnologiesService } from './technologies.service';
@@ -100,13 +101,14 @@ export class KnownProductsService {
     const own = options.record ? await readSoftware(mg, tenantId, options.record, RECORD_KINDS) : null;
     const kind = own ? own.kind as RecordKind : options.kind;
     const { entries, published } = await findProducts(this.catalog, this.cveNames, mg, tenantId, q);
-    const records: Array<{ id: string; kind: RecordKind; item_number: number; name: string; catalog_key: string | null }> = entries.length === 0 ? [] : await mg.query(
-      `SELECT id, kind, item_number, name, catalog_key FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND (catalog_key = ANY($2::text[]) OR lower(btrim(name)) = ANY($3::text[]))`,
-      [tenantId, entries.map(({ key }) => key), entries.map(({ name }) => name.toLowerCase())],
+    const records: Array<{ id: string; kind: RecordKind; item_number: number; name: string; catalog_key: string | null; cve_names: unknown }> = entries.length === 0 ? [] : await mg.query(
+      `SELECT id, kind, item_number, name, catalog_key, cve_names FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`, [tenantId],
     );
+    const bearerOf = entryBearers(records.filter((record) => record.id !== own?.id));
     const holder = (entry: CatalogProduct): ProductRecord | null => {
       const row = records.find((record) => record.catalog_key === entry.key)
-        ?? records.find((record) => record.id !== own?.id && record.name.trim().toLowerCase() === entry.name.toLowerCase());
+        ?? records.find((record) => record.id !== own?.id && record.name.trim().toLowerCase() === entry.name.toLowerCase())
+        ?? bearerOf(entry);
       return row ? { id: row.id, kind: row.kind, reference: softwareReference(row.kind, row.item_number), name: row.name } : null;
     };
     const items = [
@@ -155,6 +157,7 @@ export class KnownProductsService {
         [tenantId, entry.key, entry.name],
       );
       if (there) return { created: false, technology: recordOf(there) };
+      // Another record that is this product already is completed, not doubled (`entryBearers`).
       const { created, technology } = await this.catalog.adopt(entry.key, opts);
       return { created, technology: technology as ProductRecord };
     }
