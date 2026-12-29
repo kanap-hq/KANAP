@@ -350,7 +350,8 @@ on the technology and read through `EXISTS`, never a column of `technologies`:
 whether in use, servers in service per version, and its CVE to review: `open_vulnerabilities`
 in the alerts, `excluded_vulnerabilities` out of them, the figures of the technology page, null
 while the vulnerability feed is off, and instead of a zero when nothing was looked up, as for a
-version nothing uses), the owners by name, the attachments
+version nothing uses; `may_be_fixed_vulnerabilities`, and the exact numbers in place, `installed_versions`:
+number, null where nobody recorded one, servers and applications, three names each, 20 numbers at most), the owners by name, the attachments
 (file name, type, size and upload date, never a storage path) and the number of contracts (null for
 a user who cannot read contracts, as on the technology page). `get_entity_context` lists the servers the technology
 is installed on (version, operating system or not), and, for a user who reads
@@ -671,7 +672,7 @@ no record of its own (`technologies.kind`, `software-kind.ts`). The assistant an
 - `utilities` is a family (search, filters, aggregates, detail, context, history) under `infrastructure`, with the
   fields its page shows. Its list carries `settings`: whether an inventory import records the utilities, and whether
   they are in the vulnerability alerts by default. A contract gives its `linked_utilities`.
-- An application gives its `software` (versions per server, ends of support, vulnerabilities, or a `suggestion`) and
+- An application gives its `software` (versions per server with their `installed_version`, ends of support, vulnerabilities, or a `suggestion`) and
   its `software_state` (`tracked`, `in_house`, `none`); its list filters on `tracked_software` and `software_state`.
 - A vulnerability has a `software_type`, and `software_of` names the applications the software is, among those the
   person reads (null when they read none).
@@ -1112,6 +1113,12 @@ neither field.
 - `matching`: false when the matching no longer finds the row and keeps it for
   its review state (never `to_review`, so it needs a `state` filter). It filters
   and is in the item, the detail and each of the detail's `rows`.
+- `may_be_fixed`: an open row that a missing exact number may settle
+  (`backend/src/vulnerabilities/exact-number.ts`): the fix (`fixed_version`) is inside the version the row
+  gives, and at least one link has no exact number. It filters, groups, and is in the item, the detail and each of
+  the detail's `rows`, which also give `installed_versions` (each exact number in place or null, its servers and
+  applications, and `concerned`). The system prompt asks for a comparison CVE by CVE on these fields when two
+  records of the same version have different counts.
 - `version` groups by technology and version (`PostgreSQL 14`), and
   `PostgreSQL (no version recorded)` for a row without a version (the page's
   `version=none`).
