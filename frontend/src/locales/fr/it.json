@@ -5116,6 +5116,8 @@
     },
     "joins_one": "{{names}}, qui porte ce nom et garde ses propres champs",
     "joins_other": "{{names}}, qui portent ces noms et gardent leurs propres champs",
+    "joinsSame_one": "{{names}}, qui suit déjà ce logiciel et garde ses propres champs",
+    "joinsSame_other": "{{names}}, qui suivent déjà ce logiciel et gardent leurs propres champs",
     "action": "Changer de type",
     "actionSeveral": "Changer de type ({{count}})",
     "title": "Changer {{name}} de type",
@@ -5142,6 +5144,7 @@
       "together": "Une seule fiche",
       "name": "Nom",
       "joins": "Rejoint",
+      "adds": "Ajouté",
       "kept": "Gardé",
       "movedToApplication": "Passe à l'application",
       "movedToRecord": "Passe à la nouvelle fiche",
@@ -5177,6 +5180,7 @@
     },
     "reference": {
       "one": "{{from}} devient {{to}}. Les anciens liens y mènent.",
+      "gone": "{{from}} disparaît au profit de {{to}}. Les anciens liens ne mènent plus nulle part.",
       "new": "{{from}} change de référence. Les anciens liens mènent à la nouvelle.",
       "several": "Chacune prend celle de son nouveau type. Les anciens liens y mènent."
     },
@@ -5199,7 +5203,7 @@
       "declared_by_one": "{{count}} application la déclare : retirez d'abord ce lien.",
       "declared_by_other": "{{count}} applications la déclarent : retirez d'abord ces liens.",
       "name_taken": "{{space}} porte déjà ce nom.",
-      "application_follows": "L'application de ce nom suit déjà un logiciel. Cliquez d'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.",
+      "application_follows": "L'application de ce nom suit un autre logiciel. Cliquez d'abord sur « Ne plus suivre » dans cette application, ou supprimez cette fiche.",
       "catalog_taken": "{{space}} suit déjà ce produit du catalogue.",
       "interfaces_one": "Elle est source ou cible de {{count}} interface.",
       "interfaces_other": "Elle est source ou cible de {{count}} interfaces.",
@@ -5240,6 +5244,9 @@
       "hosting_type": "type d'hébergement",
       "replaced_by": "remplaçante",
       "replacement_of": "rôle de remplaçante d'autres technologies",
+      "history": "historique",
+      "former_reference": "référence",
+      "decisions": "décisions sur les vulnérabilités, là où l'application en a d'autres",
       "owners": "responsables",
       "support_contacts": "contacts de support",
       "contracts": "contrats",
@@ -5339,6 +5346,10 @@
       "inHouse": "Aucune à suivre.",
       "ownNone": "Aucune vulnérabilité connue pour les versions en service.",
       "technologiesNone": "Aucune à traiter."
-    }
+    },
+    "sameProduct_zero": "est le même produit.",
+    "sameProduct_one": "est le même produit, sur {{count}} serveur.",
+    "sameProduct_other": "est le même produit, sur {{count}} serveurs.",
+    "merge": "Réunir"
   }
 }

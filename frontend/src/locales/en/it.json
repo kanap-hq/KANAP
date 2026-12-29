@@ -5116,6 +5116,8 @@
     },
     "joins_one": "{{names}}, which has this name and keeps its own fields",
     "joins_other": "{{names}}, which have these names and keep their own fields",
+    "joinsSame_one": "{{names}}, which already tracks this software and keeps its own fields",
+    "joinsSame_other": "{{names}}, which already track this software and keep their own fields",
     "action": "Change type",
     "actionSeveral": "Change type ({{count}})",
     "title": "Change the type of {{name}}",
@@ -5142,6 +5144,7 @@
       "together": "One record",
       "name": "Name",
       "joins": "Joins",
+      "adds": "Added",
       "kept": "Kept",
       "movedToApplication": "Moves to the application",
       "movedToRecord": "Moves to the new record",
@@ -5177,6 +5180,7 @@
     },
     "reference": {
       "one": "{{from}} becomes {{to}}. Old links lead to it.",
+      "gone": "{{from}} disappears into {{to}}. Old links no longer lead anywhere.",
       "new": "{{from}} gets a new reference. Old links lead to it.",
       "several": "Each takes the one of its new type. Old links lead to it."
     },
@@ -5199,7 +5203,7 @@
       "declared_by_one": "{{count}} application declares it: remove this link first.",
       "declared_by_other": "{{count}} applications declare it: remove these links first.",
       "name_taken": "{{space}} already has this name.",
-      "application_follows": "The application of this name already tracks a software. Click “Stop tracking” in that application first, or delete this record.",
+      "application_follows": "The application of this name tracks another software. Click “Stop tracking” in that application first, or delete this record.",
       "catalog_taken": "{{space}} already follows this catalog product.",
       "interfaces_one": "It is the source or target of {{count}} interface.",
       "interfaces_other": "It is the source or target of {{count}} interfaces.",
@@ -5240,6 +5244,9 @@
       "hosting_type": "hosting type",
       "replaced_by": "replacement",
       "replacement_of": "role as the replacement of other technologies",
+      "history": "history",
+      "former_reference": "reference",
+      "decisions": "decisions on vulnerabilities, where the application has others",
       "owners": "owners",
       "support_contacts": "support contacts",
       "contracts": "contracts",
@@ -5339,6 +5346,10 @@
       "inHouse": "None to track.",
       "ownNone": "No known vulnerability for the versions in service.",
       "technologiesNone": "None to review."
-    }
+    },
+    "sameProduct_zero": "is the same product.",
+    "sameProduct_one": "is the same product, on {{count}} server.",
+    "sameProduct_other": "is the same product, on {{count}} servers.",
+    "merge": "Merge"
   }
 }

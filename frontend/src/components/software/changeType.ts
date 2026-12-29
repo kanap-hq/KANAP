@@ -17,8 +17,10 @@ export type TypeChangePreview = {
   name: string | null;
   /** The name the record will bear, when it is another one: that of the software the application follows. */
   new_name: string | null;
-  /** The application that has this name already: the record becomes its software, instead of a new application. */
+  /** The application that is there already: the record becomes its software, instead of a new application. */
   joins: { id: string; reference: string | null; name: string } | null;
+  /** What the record adds to that software, when the application follows the same product already: the two become one. */
+  adds: { versions: number; servers: number } | null;
   /** The others of the selection that are the same software: one record for all. */
   joined_with: Array<{ id: string; reference: string | null; name: string }>;
   kept: { versions: number; servers: number; vulnerabilities: number | null; applications: number };
@@ -42,12 +44,15 @@ export type TypeChangeResult = {
 
 const itemsOf = (items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>) => items.map(({ kind, id }) => ({ kind, id }));
 
-export const previewTypeChange = async (to: SoftwareKind, items: TypeChangeItem[]) => (
-  await api.post<{ items: TypeChangePreview[] }>('/software-types/preview', { to, items: itemsOf(items) })
+/** `application`: the one the record joins, the same product already, whatever its name. */
+export type TypeChangeChoice = { family?: string; application?: string };
+
+export const previewTypeChange = async (to: SoftwareKind, items: TypeChangeItem[], choice: Pick<TypeChangeChoice, 'application'> = {}) => (
+  await api.post<{ items: TypeChangePreview[] }>('/software-types/preview', { to, items: itemsOf(items), ...choice })
 ).data.items;
 
-export const changeType = async (to: SoftwareKind, items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>, family?: string) => (
-  await api.post<TypeChangeResult>('/software-types/change', { to, items: itemsOf(items), ...(family ? { family } : {}) })
+export const changeType = async (to: SoftwareKind, items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>, choice: TypeChangeChoice = {}) => (
+  await api.post<TypeChangeResult>('/software-types/change', { to, items: itemsOf(items), ...choice })
 ).data;
 
 const HEADS = ['application', 'app-filter-values', 'technolog', 'utilities', 'asset-technologies', 'asset-impact', 'vulnerabilities', 'grid-filter-values'];
