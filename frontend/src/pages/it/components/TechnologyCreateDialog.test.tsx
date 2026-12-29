@@ -85,7 +85,7 @@ describe('TechnologyCreateDialog', () => {
     fireEvent.mouseOver(row);
     expect(await screen.findByRole('tooltip', {}, { timeout: 2000 })).toHaveTextContent('Microsoft relational database.');
     fireEvent.click(name);
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-4'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-4', 'technology'));
     expect(post).toHaveBeenCalledWith('/technologies/adopt', { catalog_key: 'mssqlserver', language: 'en' });
   });
 
@@ -154,7 +154,7 @@ describe('TechnologyCreateDialog', () => {
     expect(screen.queryByRole('option', { name: 'Old datacenter' })).toBeNull();
     fireEvent.click(await screen.findByRole('option', { name: 'SaaS' }));
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.create' }));
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-5'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-5', 'technology'));
     expect(post).toHaveBeenCalledWith('/technologies', { name: 'In-house broker', family: undefined, editor: undefined, hosting_type: 'saas' });
   });
 
@@ -164,6 +164,32 @@ describe('TechnologyCreateDialog', () => {
     fireEvent.mouseDown(screen.getByLabelText('workspace.technology.fields.family'));
     expect(await screen.findByRole('option', { name: 'Database' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Mainframe OS' })).toBeNull();
+  });
+
+  it('says that an entry is a utility, and opens the utility it creates', async () => {
+    get.mockImplementation(async (url: string) => {
+      if (url !== '/technologies/catalog') return { data: { items: [] } };
+      return {
+        data: {
+          items: [{ key: '7-zip', kind: 'utility', name: '7-Zip', editor: 'Igor Pavlov', family: 'database', hosting_type: 'on_premise', versions: 0, latest_version: null, description: null, completes: null }],
+          adopted: [{ key: 'winrar', kind: 'utility', name: 'WinRAR', editor: 'win.rar', family: 'database', family_label: 'Database', reference: 'UTI-8', id: 'rar' }],
+        },
+      };
+    });
+    post.mockResolvedValue({ data: { technology: { reference: 'UTI-7', kind: 'utility' } } });
+    const onCreated = renderDialog();
+    await screen.findByText('7-Zip');
+    fireEvent.change(screen.getByLabelText('pages.technologies.create.searchLabel'), { target: { value: 'r' } });
+    await screen.findByText('WinRAR');
+    const [offered, held] = screen.getAllByRole('listitem');
+    for (const row of [offered, held]) {
+      expect(within(row).getByText('pages.vulnerabilities.kinds.utility')).toBeTruthy();
+      expect(within(row).queryByText('Database')).toBeNull();
+    }
+    fireEvent.click(held);
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('UTI-8', 'utility'));
+    fireEvent.click(offered);
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('UTI-7', 'utility'));
   });
 
   it('lists an already adopted entry with its reference, and opens it instead of adopting it', async () => {
@@ -217,7 +243,7 @@ describe('TechnologyCreateDialog', () => {
     expect(within(pg).getByText('PostgreSQL Global Development Group')).toBeTruthy();
     expect(pg.childElementCount).toBe(2);
     fireEvent.click(pg);
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-3'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-3', 'technology'));
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -278,7 +304,7 @@ describe('TechnologyCreateDialog', () => {
     expect(within(row).getByText('Acme')).toBeTruthy();
     expect(screen.queryByText('n/a')).toBeNull();
     fireEvent.click(row);
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-9'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-9', 'technology'));
     expect(post).toHaveBeenCalledWith('/technologies/from-product', { target: { kind: 'cve_name', vendor: 'Acme', product: 'Edge Gate' } });
   });
 
@@ -320,7 +346,7 @@ describe('TechnologyCreateDialog', () => {
     const onCreated = renderDialog();
     searchFor('edge');
     fireEvent.click(await screen.findByText('TEC-7'));
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-7'));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith('TEC-7', 'technology'));
     expect(post).not.toHaveBeenCalled();
   });
 

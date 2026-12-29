@@ -139,10 +139,39 @@ async function testNoPlannedEnd() {
   });
 }
 
+/** A browser or an office suite of the catalog is a utility: found by a search, adopted as one, its alerts off. */
+async function testUtilityEntry() {
+  await inRolledBackTransaction(async (runner) => {
+    const { catalog } = services();
+    const tenantId = await seedTenant(runner, 'cat-screen-utility');
+    const opts = { manager: runner.manager, tenantId };
+    const offered = async (q?: string) => (await catalog.notAdopted({ q }, opts)).items;
+    assert.equal((await offered()).some((item) => item.kind === 'utility'), false, 'the list without a search holds the technologies');
+    assert.deepEqual((await offered('7-zip')).map(({ key, kind }) => [key, kind]), [['7-zip', 'utility']]);
+    assert.equal((await offered('postgresql')).find(({ key }) => key === 'postgresql')?.kind, 'technology');
+
+    const adopted = await catalog.adopt('7-zip', opts);
+    assert.deepEqual([adopted.created, adopted.technology.kind], [true, 'utility']);
+    assert.match(String(adopted.technology.reference), /^UTI-/);
+    const alerts = async (id: string) => (await runner.query(`SELECT vulnerability_alerts FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, id]))[0].vulnerability_alerts;
+    assert.equal(await alerts(adopted.technology.id), false, 'the alerts of a utility start off');
+    assert.deepEqual((await catalog.notAdopted({ q: '7-zip' }, opts)).adopted.map(({ kind, reference }) => [kind, reference]), [['utility', adopted.technology.reference]]);
+
+    // A record typed by hand receives the entry and keeps its type and its alerts.
+    const chrome = await technology(runner, tenantId, 90, 'Google Chrome', 'other');
+    assert.deepEqual((await offered('google chrome')).map(({ kind, completes }) => [kind, completes]), [['technology', 'TEC-90']]);
+    const completed = await catalog.adopt('google-chrome', opts);
+    assert.deepEqual([completed.created, completed.technology.id, completed.technology.kind], [false, chrome, 'technology']);
+    // Who says the type is heard: an application may be made of one.
+    assert.equal((await catalog.adopt('winrar', { ...opts, kind: 'technology' })).technology.kind, 'technology');
+  });
+}
+
 runSpecs('technology-catalog-screen.integration.spec', [
   ['catalog date source', testCatalogScreen],
   ['distribution tracker and a hand-typed technology', testDistributionTrackerAndHandTyped],
   ['no planned end', testNoPlannedEnd],
+  ['an entry that is a utility', testUtilityEntry],
 ]).catch((err) => {
   console.error(err);
   process.exit(1);

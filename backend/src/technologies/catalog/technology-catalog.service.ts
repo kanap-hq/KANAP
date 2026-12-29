@@ -40,6 +40,8 @@ export type CatalogProduct = {
   name: string;
   editor: string;
   family: string;
+  /** What an adoption creates when nobody says it: a common tool of the servers. Absent: a technology. */
+  kind?: 'utility';
   /** Installed or subscribed: the adoption writes the hosting type it stands for (`hosting-type.ts`). */
   mode: 'installed' | 'subscribed';
   /** A code of the default hosting types, when the entry names one: it wins over `mode`. */
@@ -75,7 +77,7 @@ type Opts = {
   userId?: string | null;
   /** The audit row's source: the screen leaves it out (`user`), Plaid names its preview. */
   audit?: AuditSourceOptions;
-  /** What the record adopted is; a technology when left out. */
+  /** What the record adopted is; what the entry says when left out. */
   kind?: SoftwareKind;
 };
 
@@ -250,7 +252,8 @@ export class TechnologyCatalogService {
    * case, or null. Filtered by `q` (name, editor, or a CVE.org name of
    * the entry) and `family`, sorted by name. `family` is the family
    * an adoption would write (`catalogFamilyForTenant`), so a catalog family the tenant does not list
-   * is offered under the code the tenant would actually receive.
+   * is offered under the code the tenant would actually receive. An entry that is a utility (`kind`) is
+   * left out until a search finds it: the list without a search is what applications may depend on.
    *
    * `adopted` is the same search over the entries the tenant already holds by catalog key
    * (`{ key, name, editor, family, family_label, reference, id }`, sorted by name). `reference` and
@@ -282,14 +285,15 @@ export class TechnologyCatalogService {
       if (!reference) continue;
       adoptedByKey.set(row.catalog_key, { id: row.id, kind: row.kind, reference });
     }
-    const completesByName = new Map<string, { ref: string; id: string; labels: Set<string>; description: string | null }>();
+    const completesByName = new Map<string, { ref: string; id: string; kind: RecordKind; labels: Set<string>; description: string | null }>();
     // `attach`: the hand-typed technology that entry would complete whatever its name (the proposal).
-    let attached: { ref: string; id: string; labels: Set<string>; description: string | null } | null = null;
+    let attached: { ref: string; id: string; kind: RecordKind; labels: Set<string>; description: string | null } | null = null;
     for (const row of rows) {
       if (row.catalog_key) continue;
       const completion = {
         ref: softwareReference(row.kind, row.item_number)!,
         id: row.id,
+        kind: row.kind,
         labels: new Set((labelsByTechnology.get(row.id) ?? []).map((label) => label.trim().toLowerCase())),
         description: row.description,
       };
@@ -301,7 +305,7 @@ export class TechnologyCatalogService {
     const { hostingTypes, technologyFamilies } = await this.itOps.getSettings(opts.tenantId, { manager: opts.manager });
     const living = await this.effectiveProducts(opts.manager);
     const items = Array.from(living.values())
-      .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()))
+      .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()) && (!!needle || product.kind !== 'utility' || product.key === filters.attach?.key))
       .map((product) => ({ product, family: catalogFamilyForTenant(product.family, technologyFamilies) }))
       .filter((row) => !family || row.family === family)
       .filter((row) => !needle || matchesSearch(row.product, needle))
@@ -321,6 +325,8 @@ export class TechnologyCatalogService {
           : [];
         return {
           key: product.key,
+          // What the adoption gives: the record it completes keeps its type.
+          kind: completes?.kind ?? product.kind ?? 'technology',
           name: product.name,
           editor: product.editor,
           family: resolved,
@@ -395,12 +401,13 @@ export class TechnologyCatalogService {
    * record, `catalog-suggestion.ts`). It has no catalog key and no other technology holds this one.
    */
   async adopt(key: string, opts: Opts & { language?: unknown; expect?: AdoptExpectation; into?: string }) {
-    const { manager: mg, tenantId, kind = 'technology' } = opts;
+    const { manager: mg, tenantId } = opts;
+    const shippedEntry = this.byKey.get(String(key || '').trim());
+    if (!shippedEntry) throw new NotFoundException('Catalog entry not found');
+    const kind = opts.kind ?? shippedEntry.kind ?? 'technology';
     // A record that is a technology or a utility is completed as what it is.
     const kinds = namespaceOf(kind);
     const read = (id: string, lock = false) => readSoftware(mg, tenantId, id, kinds, lock);
-    const shippedEntry = this.byKey.get(String(key || '').trim());
-    if (!shippedEntry) throw new NotFoundException('Catalog entry not found');
     const product = (await this.effectiveProducts(mg, [shippedEntry.key])).get(shippedEntry.key)!;
     const descriptionLanguage = await languageOf(mg, tenantId, opts.userId ?? null, opts.language);
     const description = this.description(product.key, descriptionLanguage);

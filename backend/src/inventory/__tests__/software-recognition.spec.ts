@@ -1,10 +1,13 @@
 import * as assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
+import type { EntityManager } from 'typeorm';
+import { Features } from '../../config/features';
 import { packageFormatOf, packagedNumber, packageVersion } from '../../technologies/package-version';
 import { suggestCatalogEntry } from '../../technologies/catalog/catalog-suggestion';
 import { catalogEntryName, TechnologyCatalogService, type CatalogProduct } from '../../technologies/catalog/technology-catalog.service';
 import { readProductName } from '../../vulnerabilities/cve-product-name';
-import { catalogSuggester } from '../inventory-names.service';
+import { catalogSuggester, InventoryNamesService } from '../inventory-names.service';
+import { branchOf } from '../inventory-plan';
 import type { InventorySoftware, SoftwareTarget } from '../inventory.types';
 import { boundedText } from '../inventory.types';
 import { nameWithoutVariant, shownPublisher, softwareIdentity, softwareVersion } from '../software-name';
@@ -140,7 +143,7 @@ assert.deepEqual(summary(read({ publisher: 'Martin Prikryl', name: 'WinSCP 6.1.2
 assert.deepEqual(summary(read({ publisher: 'Contoso', name: 'Weighing client', version: '2.1' })), ['to_decide', 'unknown', 0], 'one word of a name does not say the product is known');
 const zip = { publisher: 'Igor Pavlov', name: '7-Zip 23.01 (x64)', version: '23.01' };
 const forks = [cve('mcmilk', '7-Zip', 8), cve('7-Zip', '7-Zip', 20)];
-assert.deepEqual(read(zip, names({ cve: forks })).target, { kind: 'cve_name', vendor: '7-Zip', product: '7-Zip', name: '7-Zip', editor: '7-Zip', as: 'utility' }, 'its author is not a doubt');
+assert.deepEqual(read(zip, names({ catalog: [catalog('7-zip', '7-Zip', '7-Zip')], cve: forks })).target, { kind: 'catalog', key: '7-zip', name: '7-Zip', editor: '7-Zip', as: 'utility' }, 'its author is not a doubt');
 assert.deepEqual(summary(read({ ...zip, publisher: 'Contoso' }, names({ cve: forks }))), ['to_decide', 'publisher_differs', 2]);
 assert.deepEqual((read({ publisher: 'Veeam Software Group GmbH', name: 'Veeam Agent for Microsoft Windows' }, names({ cve: [cve('Veeam', 'Agent for Microsoft Windows', 3)] })).target as { name?: string }).name, 'Veeam Agent for Microsoft Windows', 'named as the servers write it');
 assert.deepEqual(summary(read({ publisher: 'Google LLC', name: 'Google Chrome Beta', version: '1' })), ['to_decide', 'name_close', 1]);
@@ -231,8 +234,71 @@ assert.deepEqual(read(nextcloud, names({ technologies: [technology('t1', 'Nextcl
 
 // The type: the shipped rules, then the catalog, else a utility. Only a utility says so.
 for (const { name, type, examples } of TYPE_RULES) for (const example of examples) assert.equal(typeRuleFor(example)?.type, type, `${example}: ${name}`);
-for (const { name } of new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)().all()) {
-  assert.ok(!typeRuleFor(name) || /\bagent\b|^pgAdmin$|^Microsoft Defender Antivirus$|^Chef Infra Client$/i.test(name), `${name} is a technology`);
+for (const { name, kind } of all) {
+  if (kind === 'utility') assert.equal(typeRuleFor(name)?.type, 'utility', `${name} is a utility`);
+  else assert.ok(!typeRuleFor(name) || /\bagent\b|^pgAdmin$|^Microsoft Defender Antivirus$|^Chef Infra Client$/i.test(name), `${name} is a technology`);
+}
+const tools = all.filter(({ kind }) => kind === 'utility');
+/**
+ * The common tools of the servers, under the names Windows lists them by, in the version their number or their year says.
+ * Read by the service itself, on a workspace that has none of them yet, with and without the names of CVE.org.
+ */
+async function testCommonTools() {
+  const service = new InventoryNamesService(new (TechnologyCatalogService as unknown as new () => TechnologyCatalogService)(), {} as never);
+  const names = tools.flatMap(({ cve_names }) => (cve_names ?? []).map(({ vendor, product: name }) => ({ vendor, product: name, cves: 5 })));
+  const seen = [
+    ['Google LLC', 'Google Chrome', '158.0.7801.61', 'google-chrome', '158.0'],
+    ['Microsoft Corporation', 'Microsoft Edge', '158.0.4123.50', 'microsoft-edge', '158.0'],
+    ['Mozilla', 'Mozilla Firefox (x64 fr)', '162.0.1', 'mozilla-firefox', '162.0'],
+    ['Mozilla', 'Mozilla Firefox ESR (x64 fr)', '153.9.0', 'mozilla-firefox', '153.9'],
+    ['Microsoft Corporation', 'Microsoft Office LTSC Standard 2021 - fr-fr', '16.0.14332.20763', 'microsoft-office', '2021'],
+    ['Microsoft Corporation', 'Microsoft Office Standard 2019 - en-us', '16.0.10417.20207', 'microsoft-office', '2019'],
+    ['Microsoft Corporation', 'Microsoft Office Professional Plus 2016', '16.0.4266.1001', 'microsoft-office', '2016'],
+    ['Microsoft Corporation', 'Microsoft Office Professional Plus 2013', '15.0.4569.1506', 'microsoft-office', '2013 SP1'],
+    ['Microsoft Corporation', 'Microsoft 365 Apps for enterprise - fr-fr', '16.0.19929.20062', 'microsoft-365-apps', '16.0'],
+    ['Adobe', 'Adobe Acrobat (64-bit)', '26.001.21651', 'adobe-acrobat', '26.001'],
+    ['Adobe', 'Adobe Acrobat 2024', '24.001.30529', 'adobe-acrobat-2024', '24.001'],
+    ['Adobe Systems Incorporated', 'Adobe Acrobat Reader DC - Français', '23.008.20470', 'adobe-acrobat-reader', '23.008'],
+    ['win.rar GmbH', 'WinRAR 7.23 (64-bit)', '7.23.0', 'winrar', '7.23'],
+    ['Igor Pavlov', '7-Zip 26.01 (x64)', '26.01', '7-zip', '26.01'],
+    ['Notepad++ Team', 'Notepad++ (64-bit x64)', '8.9.8', 'notepad-plus-plus', '8.9'],
+  ] as const;
+  Object.assign(Features, { VULNERABILITY_FEED_ENABLED: true, CVE_LIST_FEED_ENABLED: true });
+  for (const published of [names, []]) {
+    const manager = { query: async (sql: string) => (/vulnerability_cve_affected/.test(sql) ? published : []) } as unknown as EntityManager;
+    for (const [publisher, name, version, wanted, branch] of seen) {
+      const software = identity({ publisher, name, version });
+      const found = recognize(software, await service.load(manager, 'tenant', [software]), ['Microsoft Windows Server 2022']);
+      const target = found.target as Extract<SoftwareTarget, { kind: 'catalog' }>;
+      assert.deepEqual([found.state, target?.key, target?.as], ['ready', wanted, 'utility'], `${name}, ${published.length} published names`);
+      const versions = tools.find((tool) => tool.key === wanted)!.versions.map((one) => ({ id: one.key, ...one }));
+      assert.equal(branchOf(versions, version, software.name)?.label, branch, `${name}: its version`);
+    }
+    const explorer = identity({ publisher: 'Microsoft Corporation', name: 'Internet Explorer 11', version: '11.0' });
+    assert.equal(recognize(explorer, await service.load(manager, 'tenant', [explorer]), []).reason, 'system_component', 'a part of Windows');
+  }
+  // Records the workspace already has, made before the catalog knew these tools: each stays the one of its product.
+  const held = [
+    { id: 'zip', name: '7-Zip', editor: '7-Zip', cve_names: [{ vendor: '7-Zip', product: '7-Zip' }] },
+    { id: 'reader', name: 'Acrobat Reader', editor: 'Adobe', cve_names: [{ vendor: 'Adobe', product: 'Acrobat Reader' }] },
+    { id: 'apps', name: 'Microsoft 365 Apps for enterprise', editor: 'Microsoft', cve_names: [{ vendor: 'Microsoft', product: 'Microsoft 365 Apps for Enterprise' }] },
+    { id: 'office', name: 'Microsoft Office LTSC Standard 2021', editor: 'Microsoft', cve_names: [] },
+    { id: 'firefox', name: 'Mozilla Firefox', editor: 'Mozilla', cve_names: [{ vendor: 'Mozilla', product: 'Firefox' }] },
+    { id: 'esr', name: 'Mozilla Firefox ESR', editor: 'Mozilla', cve_names: [{ vendor: 'Mozilla', product: 'Firefox ESR' }] },
+  ].map((row) => ({ catalog_key: null, ...row }));
+  const workspace = { query: async (sql: string) => (/vulnerability_cve_affected/.test(sql) ? names : /FROM technologies WHERE/.test(sql) ? held : []) } as unknown as EntityManager;
+  for (const [publisher, name, version, wanted] of [
+    ['Igor Pavlov', '7-Zip 26.01 (x64)', '26.01', 'zip'],
+    ['Adobe Systems Incorporated', 'Adobe Acrobat Reader DC - Français', '23.008.20470', 'reader'],
+    ['Microsoft Corporation', 'Microsoft 365 Apps for business - fr-fr', '16.0.19929.20062', 'apps'],
+    ['Microsoft Corporation', 'Microsoft Office LTSC Standard 2021 - fr-fr', '16.0.14332.20763', 'office'],
+    ['Mozilla', 'Mozilla Firefox (x64 fr)', '162.0.1', 'firefox'],
+    ['Mozilla', 'Mozilla Firefox ESR (x64 fr)', '153.9.0', 'esr'],
+  ] as const) {
+    const software = identity({ publisher, name, version });
+    const found = recognize(software, await service.load(workspace, 'tenant', [software]), []);
+    assert.deepEqual([found.state, found.target], ['ready', { kind: 'technology', id: wanted }], `${name}: its record`);
+  }
 }
 for (const server of ['Microsoft SQL Server', 'Office Web Apps Server', 'Microsoft Project Server 2019', 'ONLYOFFICE Docs']) assert.equal(typeRuleFor(server), null, server);
 assert.equal((read({ publisher: 'Google LLC', name: 'Google Chrome' }).target as { as?: string }).as, 'utility');
@@ -265,4 +331,4 @@ assert.deepEqual(summary(read({ name: 'Ubuntu 24.04.4 LTS', version: '24.04.4 LT
 // The agent of the inventory, whose package the distribution did not build: a utility.
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['ready', 'rule', 1]);
 
-console.log('software recognition: ok');
+testCommonTools().then(() => console.log('software recognition: ok')).catch((err) => { console.error(err); process.exit(1); });

@@ -147,8 +147,21 @@ export const SOFTWARE_RULES: readonly SoftwareRule[] = [
   { name: /^veeam backup (?:&|and) replication(?: server)?$/, publisher: /^veeam\b/, outcome: { catalog: 'veeam-backup-and-replication' }, examples: ['Veeam Software Group GmbH|Veeam Backup & Replication'] },
   { name: /^(?:apache )?tomcat(?: \d+(?:\.\d+)?)?$/, publisher: /^(?:the )?apache\b/, outcome: { catalog: 'tomcat' }, examples: ['The Apache Software Foundation|Apache Tomcat 9.0 (remove only)', 'The Apache Software Foundation|Apache Tomcat'] },
   // CVE.org keeps the bare name for the Edge that ended in 2021.
-  { name: /^microsoft edge$/, publisher: MICROSOFT, outcome: { cve: { vendor: 'Microsoft', product: 'Microsoft Edge (Chromium-based)' } }, examples: ['Microsoft Corporation|Microsoft Edge'] },
-  tool('7-Zip', '7-Zip', /^7-?zip$/, /^igor pavlov\b/, 'Igor Pavlov|7-Zip 23.01 (x64)'),
+  { name: /^microsoft edge$/, publisher: MICROSOFT, outcome: { catalog: 'microsoft-edge' }, examples: ['Microsoft Corporation|Microsoft Edge'] },
+  { name: /^7-?zip(?: \(x64 edition\))?$/, publisher: /^igor pavlov\b/, outcome: { catalog: '7-zip' }, examples: ['Igor Pavlov|7-Zip 23.01 (x64)', 'Igor Pavlov|7-Zip 24.09 (x64 edition)'] },
+  // An edition of Office is Office: the year says which one. The subscription has its own product.
+  {
+    name: /^microsoft office (?:ltsc )?(?:(?:standard|profess?ion(?:al|nel)(?: plus)?|home (?:and|&) (?:business|student)) )?(?:2013|2016|2019|2021|2024)$/,
+    publisher: MICROSOFT,
+    outcome: { catalog: 'microsoft-office' },
+    examples: ['Microsoft Corporation|Microsoft Office LTSC Standard 2021 - fr-fr', 'Microsoft Corporation|Microsoft Office Professional Plus 2016', 'Microsoft Corporation|Microsoft Office Home and Business 2021 - en-us'],
+  },
+  {
+    name: /^(?:microsoft (?:365(?: apps\b.*)?|office 365(?: proplus)?)|(?:applications|aplicaciones de) microsoft 365\b.*)$/,
+    publisher: MICROSOFT,
+    outcome: { catalog: 'microsoft-365-apps' },
+    examples: ['Microsoft Corporation|Microsoft 365 Apps for enterprise - fr-fr', 'Microsoft Corporation|Microsoft 365 Apps for business - en-us', 'Microsoft Corporation|Microsoft Office 365 ProPlus - en-us', 'Microsoft Corporation|Aplicaciones de Microsoft 365 para empresas - es-es'],
+  },
   tool('PuTTY', 'PuTTY', /^putty$/, /^simon tatham\b/, 'Simon Tatham|PuTTY release 0.76 (64-bit)'),
   tool('filezilla-project', 'FileZilla Client', /^filezilla(?: client)?$/, /^tim kosse\b/, 'Tim Kosse|FileZilla 3.62.2', 'Tim Kosse|FileZilla Client 3.62.2'),
   tool('KeePass', 'KeePass', /^keepass(?: password safe)?$/, /^dominik reichl\b/, 'Dominik Reichl|KeePass Password Safe 2.53'),
@@ -195,7 +208,7 @@ export const TYPE_RULES: readonly TypeRule[] = [
   utility(/^(?:vmware tools|open-vm-tools|qemu guest agent|virtio-win.*|.*guest additions)$/, 'VMware Tools', 'open-vm-tools', 'Oracle VM VirtualBox Guest Additions'),
   utility(/^microsoft defender antivirus$/, 'Microsoft Defender Antivirus'),
   // Browsers.
-  utility(/^(?:google )?chrome\b|^chromium$|^(?:mozilla )?firefox\b|^microsoft edge\b|^(?:brave|vivaldi|opera)(?: browser| stable)?$/, 'Google Chrome', 'Chrome', 'Mozilla Firefox ESR', 'Microsoft Edge', 'Microsoft Edge (Chromium-based)', 'Brave'),
+  utility(/^(?:google )?chrome\b|^chromium$|^(?:mozilla )?firefox\b|^microsoft edge\b|^(?:brave|vivaldi|opera)(?: browser| stable)?$|^(?:(?:windows|microsoft) )?internet explorer\b/, 'Google Chrome', 'Chrome', 'Mozilla Firefox ESR', 'Microsoft Edge', 'Microsoft Edge (Chromium-based)', 'Brave', 'Internet Explorer 11'),
   // Office tools, mail and messaging.
   utility(/^(?:microsoft )?office(?: |$)(?!.*(?:web apps|online) server)|^microsoft 365\b|^microsoft (?:outlook|word|excel|powerpoint|access|visio|project|onenote|onedrive|teams)\b(?!.*server)/, 'Microsoft Office LTSC Standard 2021', 'Microsoft 365 Apps for enterprise', 'Microsoft OneDrive', 'Microsoft Teams', 'Microsoft Visio Professional'),
   utility(/^(?:libreoffice|(?:apache )?openoffice|onlyoffice desktop editors|onedrive)\b/, 'LibreOffice', 'Apache OpenOffice', 'ONLYOFFICE Desktop Editors'),

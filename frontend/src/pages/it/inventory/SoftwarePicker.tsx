@@ -12,7 +12,7 @@ import { K, publisherName, targetKind } from './inventoryText';
 const FOUND = 20;
 
 type Technology = { id: string; reference: string | null; name: string; editor: string | null };
-type CatalogEntry = { key: string; name: string; editor: string | null };
+type CatalogEntry = { key: string; kind?: 'technology' | 'utility'; name: string; editor: string | null };
 type CveName = { vendor: string; product: string; name: string; editor: string | null; technology: { id: string; reference: string; name: string } | null };
 type Application = { id: string; name: string; sequential_id?: string | null };
 
@@ -31,7 +31,7 @@ async function search(q: string, language: string, sources: { cveNames: boolean;
     ...technologies.map(({ id, reference, name, editor }) => ({ kind: 'technology' as const, id, reference, name, editor })),
     ...utilities.map(({ id, reference, name, editor }) => ({ kind: 'technology' as const, as: 'utility' as const, id, reference, name, editor })),
     ...applications.map(({ id, name, sequential_id }) => ({ kind: 'application' as const, id, reference: sequential_id ?? null, name })),
-    ...catalog.slice(0, FOUND).map(({ key, name, editor }) => ({ kind: 'catalog' as const, key, name, editor })),
+    ...catalog.slice(0, FOUND).map(({ key, kind, name, editor }) => ({ kind: 'catalog' as const, key, name, editor, ...(kind === 'utility' ? { as: kind } : {}) })),
     ...cveNames.filter(({ technology }) => !technology || !known.has(technology.id)).map(({ vendor, product, name, editor, technology }) => (
       technology
         ? { kind: 'technology' as const, id: technology.id, reference: technology.reference, name: technology.name, editor }
