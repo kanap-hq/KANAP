@@ -39,6 +39,10 @@ async function testSuggestionConfirmed(harness: Harness) {
     assert.equal(asked.state, 'suggested');
     assert.deepEqual(asked.suggestion?.target, { kind: 'catalog', key: 'gitlab' });
 
+    // Called by its short name, unless its publisher is another one.
+    assert.deepEqual((await svc.get(await application(runner, tenantId, 'SharePoint'), opts)).suggestion?.target, { kind: 'catalog', key: 'sharepoint' });
+    assert.equal((await svc.get(await application(runner, tenantId, 'Nexus', { editor: 'Example Corp' }), opts)).suggestion, null);
+
     const followed = await svc.set(app, { target: asked.suggestion!.target }, opts);
     assert.deepEqual([followed.state, followed.software?.catalog_key, followed.suggestion], ['tracked', 'gitlab', null]);
     assert.deepEqual(followed.versions.map((row) => [row.asset?.name, row.label, row.installed_version]).sort(), [['GIT-1', branch, `${branch}.1`], ['GIT-2', branch, `${branch}.1`]]);

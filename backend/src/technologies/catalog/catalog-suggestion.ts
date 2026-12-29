@@ -76,3 +76,17 @@ export function suggestCatalogEntry(
   });
   return close.length === 1 ? close[0] : null;
 }
+
+/**
+ * The entry a person calls by its short name, its key in the catalog: `PRTG`, `RHEL`, `Cisco ISE`. A question
+ * for a record or an application; an import does not use it, since it links what it recognises.
+ */
+export function entryOfShortName(
+  technology: Parameters<typeof suggestCatalogEntry>[0],
+  catalog: readonly CatalogProduct[],
+  taken: Parameters<typeof suggestCatalogEntry>[2] = { keys: new Set(), names: new Set() },
+): CatalogProduct | null {
+  const key = nameWords(technology.name).join('-');
+  const entry = catalog.find((product) => product.key === key);
+  return entry ? suggestCatalogEntry({ name: entry.name, editor: technology.editor }, [entry], taken) : null;
+}
