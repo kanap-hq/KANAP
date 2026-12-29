@@ -177,7 +177,7 @@ The window gives the reason. A record keeps its type in these cases:
 
 - **Operating system**: it stays a technology.
 - **Name or catalog product already taken** by a record of the new type.
-- **Application of this name that tracks another software**, to an application: click **Stop tracking** in that application first, or delete the record.
+- **Application of this name that tracks another software**, to an application: click **Remove** beside its tracked software first, or delete the record.
 - **Technology or utility declared by applications**, to an application: remove these links first.
 - **Notes too long to be joined**, in a merge: the window names them. Shorten one, then try again.
 - **Application used by interfaces**: it is the source, the target or the middleware of an interface, or interface flows go through its deployments.

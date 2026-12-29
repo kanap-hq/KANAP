@@ -2982,7 +2982,8 @@
         "technologyLink": {
           "declared": "Deklariert",
           "hosted": "Gehostet",
-          "both": "Deklariert und gehostet"
+          "both": "Deklariert und gehostet",
+          "declaredHint": "Mit der Anwendung im Tab „Betrieb“ verknüpft, wo Sie sie entfernen können."
         },
         "versionUnknown": "Version unbekannt",
         "endsWithinMonths_one": "Endet innerhalb von {{count}} Monat",
@@ -5276,7 +5277,7 @@
       "declared_by_one": "{{count}} Anwendung deklariert diesen Eintrag: Entfernen Sie zuerst diese Verknüpfung.",
       "declared_by_other": "{{count}} Anwendungen deklarieren diesen Eintrag: Entfernen Sie zuerst diese Verknüpfungen.",
       "name_taken": "{{space}} trägt bereits diesen Namen.",
-      "application_follows": "Die Anwendung mit diesem Namen verfolgt eine andere Software. Klicken Sie in dieser Anwendung zuerst auf „Nicht mehr verfolgen“ oder löschen Sie diesen Eintrag.",
+      "application_follows": "Die Anwendung mit diesem Namen verfolgt eine andere Software. Klicken Sie zuerst neben ihrer verfolgten Software auf „Entfernen“ oder löschen Sie diesen Eintrag.",
       "catalog_taken": "{{space}} verfolgt dieses Katalogprodukt bereits.",
       "interfaces_one": "Sie ist Quelle oder Ziel von {{count}} Schnittstelle.",
       "interfaces_other": "Sie ist Quelle oder Ziel von {{count}} Schnittstellen.",
@@ -5372,10 +5373,10 @@
     "inHouseSaved": "Intern entwickelte Anwendung.",
     "notInHouse": "Nicht mehr intern",
     "modify": "Ändern",
-    "stop": "Nicht mehr verfolgen",
+    "stop": "Entfernen",
     "addVersion": "Version hinzufügen",
     "followed": "{{name}} wird verfolgt.",
-    "stopTitle": "{{name}} nicht mehr verfolgen?",
+    "stopTitle": "{{name}} entfernen?",
     "replaceTitle": "Stattdessen {{name}} verfolgen?",
     "replace": "Ersetzen",
     "leave_one": "Die Version von {{name}} wird von dieser Anwendung entfernt.",

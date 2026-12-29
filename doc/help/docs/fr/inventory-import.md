@@ -162,7 +162,7 @@ Un logiciel que la mise à jour crée a un menu pour son type : **Nouvelle appli
 
 Un logiciel qui rejoint l'une de vos applications devient son [logiciel suivi](applications.md#tracked-software). La mise à jour relie le serveur à l'application et renseigne la version. Il faut la permission `applications:member`.
 
-Après **Ne plus suivre** sur une application, l'import continue ses déploiements, et ne lui suit aucun logiciel tant que quelqu'un n'en a pas choisi un. Après un changement de logiciel, l'import suivant écrit les versions sur le nouveau.
+Après **Retirer** sur le logiciel suivi d'une application, l'import continue ses déploiements, et ne lui suit aucun logiciel tant que quelqu'un n'en a pas choisi un. Après un changement de logiciel, l'import suivant écrit les versions sur le nouveau.
 
 Si vous ne voulez pas recenser les utilitaires, cliquez sur **Ne plus recenser les utilitaires** dans le groupe **Utilitaires**. Il faut le droit d'administrer les paramètres de la cartographie (`settings:admin`), et le bouton s'affiche quand les vulnérabilités sont suivies. Les nouveaux utilitaires sont alors laissés de côté, sous **Utilitaires, que vous ne recensez pas**. Ceux que vous avez déjà restent à jour. **Reprendre** en recense un seul, et **Recenser de nouveau les utilitaires** les ramène tous.
 

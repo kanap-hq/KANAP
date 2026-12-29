@@ -177,7 +177,7 @@ Das Fenster nennt den Grund. Ein Eintrag behält seinen Typ in diesen Fällen:
 
 - **Betriebssystem**: Es bleibt eine Technologie.
 - **Name oder Katalogprodukt bereits vergeben** an einen Eintrag des neuen Typs.
-- **Anwendung dieses Namens, die eine andere Software verfolgt**, zu einer Anwendung: Klicken Sie in dieser Anwendung zuerst auf **Nicht mehr verfolgen** oder löschen Sie den Eintrag.
+- **Anwendung dieses Namens, die eine andere Software verfolgt**, zu einer Anwendung: Klicken Sie zuerst neben ihrer verfolgten Software auf **Entfernen** oder löschen Sie den Eintrag.
 - **Technologie oder Dienstprogramm, das Anwendungen deklarieren**, zu einer Anwendung: Entfernen Sie zuerst diese Verknüpfungen.
 - **Notizen, die zusammen zu lang sind**, bei einer Zusammenführung: Das Fenster nennt sie. Kürzen Sie eine und versuchen Sie es erneut.
 - **Von Schnittstellen verwendete Anwendung**: Sie ist Quelle, Ziel oder Middleware einer Schnittstelle, oder Schnittstellenflüsse laufen über ihre Bereitstellungen.

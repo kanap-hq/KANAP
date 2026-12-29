@@ -346,7 +346,18 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       return (
         // "Record on a server" goes on its own line, under "Declared".
         <Box component="span" data-declared="" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
-          <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{t('workspace.application.relations.technologyLink.declared')}</Box>
+          {/* Where the link is, and is taken off: the technologies of the application. */}
+          <TextTooltip asChild title={t('workspace.application.relations.technologyLink.declaredHint')}>
+            <Link
+              component={RouterLink}
+              to={`/it/applications/${encodeURIComponent(subjectReference)}/operations`}
+              underline="hover"
+              onClick={(event: React.MouseEvent) => event.stopPropagation()}
+              sx={{ color: 'kanap.text.secondary', '&:hover': { color: 'primary.main' } }}
+            >
+              {t('workspace.application.relations.technologyLink.declared')}
+            </Link>
+          </TextTooltip>
           {onRecordOnServer && (
             <Link
               component="button"

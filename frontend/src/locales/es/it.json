@@ -2982,7 +2982,8 @@
         "technologyLink": {
           "declared": "Declarada",
           "hosted": "Alojada",
-          "both": "Declarada y alojada"
+          "both": "Declarada y alojada",
+          "declaredHint": "Vinculada a la aplicación en la pestaña Operaciones, donde puede quitarla."
         },
         "versionUnknown": "Versión desconocida",
         "endsWithinMonths_one": "Termina dentro de {{count}} mes",
@@ -5276,7 +5277,7 @@
       "declared_by_one": "{{count}} aplicación la declara: quite primero este vínculo.",
       "declared_by_other": "{{count}} aplicaciones la declaran: quite primero estos vínculos.",
       "name_taken": "{{space}} ya tiene este nombre.",
-      "application_follows": "La aplicación con este nombre sigue otro software. Haga clic primero en «Dejar de seguir» en esa aplicación, o elimine esta ficha.",
+      "application_follows": "La aplicación con este nombre sigue otro software. Haga clic primero en «Quitar» junto a su software seguido, o elimine esta ficha.",
       "catalog_taken": "{{space}} ya sigue este producto del catálogo.",
       "interfaces_one": "Es origen o destino de {{count}} interfaz.",
       "interfaces_other": "Es origen o destino de {{count}} interfaces.",
@@ -5372,10 +5373,10 @@
     "inHouseSaved": "Aplicación desarrollada internamente.",
     "notInHouse": "Ya no lo es",
     "modify": "Cambiar",
-    "stop": "Dejar de seguir",
+    "stop": "Quitar",
     "addVersion": "Añadir una versión",
     "followed": "{{name}} se sigue.",
-    "stopTitle": "¿Dejar de seguir {{name}}?",
+    "stopTitle": "¿Quitar {{name}}?",
     "replaceTitle": "¿Seguir {{name}} en su lugar?",
     "replace": "Reemplazar",
     "leave_one": "La versión de {{name}} se quita de esta aplicación.",

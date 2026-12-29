@@ -162,7 +162,7 @@ Software that the update creates has a menu for its type: **New application**, *
 
 Software that joins one of your applications becomes its [tracked software](applications.md#tracked-software). The update links the server to the application and records the version. You need the `applications:member` permission.
 
-After **Stop tracking** on an application, the import goes on with its deployments, and tracks no software for it until someone chooses one. After a change of software, the next import records the versions on the new one.
+After **Remove** on the tracked software of an application, the import goes on with its deployments, and tracks no software for it until someone chooses one. After a change of software, the next import records the versions on the new one.
 
 If you do not want to record utilities, click **Stop recording utilities** in the **Utilities** group. You need the right to administer the IT settings (`settings:admin`), and the button shows when vulnerabilities are followed. New utilities are then left aside, under **Utilities, which you do not record**. The ones you already have stay up to date. **Take back** records a single one, and **Record utilities again** brings them all back.
 
