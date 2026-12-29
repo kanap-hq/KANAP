@@ -5177,6 +5177,11 @@
     "actionSeveral": "Typ ändern ({{count}})",
     "title": "Typ von {{name}} ändern",
     "titleSeveral": "Typ von {{count}} Einträgen ändern",
+    "merge": {
+      "title": "{{name}} mit dieser Anwendung zusammenführen",
+      "forGood": "Die Zusammenführung lässt sich nicht rückgängig machen.",
+      "done": "Die Einträge sind in {{reference}} zusammengeführt."
+    },
     "choose": "Typ wählen",
     "current": "(aktueller Typ)",
     "types": {

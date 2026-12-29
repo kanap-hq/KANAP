@@ -5177,6 +5177,11 @@
     "actionSeveral": "Change type ({{count}})",
     "title": "Change the type of {{name}}",
     "titleSeveral": "Change the type of {{count}} records",
+    "merge": {
+      "title": "Merge {{name}} into this application",
+      "forGood": "A merge cannot be undone.",
+      "done": "The records are merged into {{reference}}."
+    },
     "choose": "Choose a type",
     "current": "(current type)",
     "types": {

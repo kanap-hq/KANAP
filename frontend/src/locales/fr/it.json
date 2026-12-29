@@ -5177,6 +5177,11 @@
     "actionSeveral": "Changer de type ({{count}})",
     "title": "Changer {{name}} de type",
     "titleSeveral": "Changer {{count}} fiches de type",
+    "merge": {
+      "title": "Réunir {{name}} avec cette application",
+      "forGood": "La réunion ne s'annule pas.",
+      "done": "Les fiches sont réunies dans {{reference}}."
+    },
     "choose": "Choisir un type",
     "current": "(type actuel)",
     "types": {
