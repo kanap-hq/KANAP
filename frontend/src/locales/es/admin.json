@@ -4283,7 +4283,7 @@
     "sourcesSection": "Fuentes",
     "vulnerabilities": "Vulnerabilidades (NVD, CISA, EPSS, ENISA)",
     "cveList": "Lista publicada de CVE (CVE.org)",
-    "kadratis": "Correcciones anunciadas por los editores (Kadratis)",
+    "kadratis": "Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)",
     "distributions": {
       "title": "Paquetes Linux",
       "hint": "Se leen para las distribuciones de los servidores cuyo inventario incluye sus paquetes, y de los contenedores de las aplicaciones. Estas listas de paquetes permanecen en esta instalación.",

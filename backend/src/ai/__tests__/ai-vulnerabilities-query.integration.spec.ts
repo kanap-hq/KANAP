@@ -627,7 +627,7 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
     harness.features.CVE_LIST_FEED_ENABLED = true;
     // As text: the dispatcher's redaction would empty a Date (ai-mcp-directory-readiness.spec.ts).
     const feeds = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.name, feed.last_success_at, feed.failing]);
-    const expected = [['nvd', 'NVD', '2026-10-01T06:00:00.000Z', true], ['cve_org', 'CVE.org', '2026-10-02T07:00:00.000Z', false]];
+    const expected = [['nvd', 'NVD', '2026-10-01T06:00:00.000Z', true], ['cve_org', 'CVE.org', '2026-10-02T07:00:00.000Z', false], ['kadratis', 'Kadratis', null, false]];
     const listed = await list(harness, runner, s, {});
     assert.deepEqual(feeds(listed), expected, 'the list: an attempt newer than the last success, with an error kept, is failing');
     const aggregated = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'severity' });
@@ -638,7 +638,7 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
       assert.doesNotMatch(JSON.stringify(result), /mirror|last_error|last_attempt/, 'never the error text');
     }
     harness.features.CVE_LIST_FEED_ENABLED = false;
-    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd'], 'as the page: the feeds that are on');
+    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd', 'kadratis'], 'as the page: the feeds that are on');
   } finally {
     harness.features.CVE_LIST_FEED_ENABLED = cveList;
     await runner.query('ROLLBACK TO SAVEPOINT lot6_feeds');

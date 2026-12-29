@@ -4283,7 +4283,7 @@
     "sourcesSection": "Sources",
     "vulnerabilities": "Vulnerabilities (NVD, CISA, EPSS, ENISA)",
     "cveList": "Published CVE list (CVE.org)",
-    "kadratis": "Fixes announced by vendors (Kadratis)",
+    "kadratis": "Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)",
     "distributions": {
       "title": "Linux packages",
       "hint": "Read for the distributions of the servers whose inventory lists their packages, and of the containers of the applications. These lists of packages stay on this installation.",
