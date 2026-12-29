@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { aiAdminApi, type AiSettingsPayload } from '../../ai/aiApi';
 import { inventoryApi, type InventoryGlpi } from '../../api/endpoints/inventory';
+import GlpiPlaces, { useGlpiPlaces } from './GlpiPlaces';
 import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../design';
 import {
@@ -94,6 +95,7 @@ export default function GlpiIntegrationCard() {
   const managesInventory = useAuth().hasLevel('infrastructure', 'admin');
   const inventoryQuery = useQuery({ queryKey: INVENTORY_KEY, queryFn: inventoryApi.glpi, enabled: managesInventory });
   const savedInventory = inventoryQuery.data;
+  const places = useGlpiPlaces(savedInventory?.enabled === true);
   const [inventory, setInventory] = React.useState<InventoryForm>(NO_INVENTORY);
   const inventoryUpdate = savedInventory ? buildInventoryUpdate(inventory, savedInventory) : {};
 
@@ -223,6 +225,7 @@ export default function GlpiIntegrationCard() {
           ) : null}
         </>
       ) : undefined}
+      part={places.length > 0 ? { title: t('aiAdmin.glpi.places.title'), hint: t('aiAdmin.glpi.places.hint'), content: <GlpiPlaces items={places} /> } : undefined}
     >
       {({ locked }) => (
         <>

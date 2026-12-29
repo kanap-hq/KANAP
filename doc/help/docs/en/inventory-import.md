@@ -50,6 +50,7 @@ Write one row per software and server. Only the **Server** column is required. A
 | **Full name (FQDN)** | For example `srv-app-01.example.com`. It recognises the server when there is no identifier. |
 | **Serial number** | The surest way to find the server among your assets. |
 | **Machine type** | For example `server` or `laptop`. It sets workstations apart. Windows 10 and 11 machines are workstations, whatever this column says. |
+| **Location** | Where the server is. The name of one of your locations is recognised. For another name, Kadratis asks you once which location it is. |
 | **Operating system**, **System version**, **System build** | The operating system of the server, with its exact number. For Linux, the build is the running kernel, as `uname -r` gives it. |
 | **Publisher**, **Software**, **Version** | What is installed, as your tool writes it. Give the full version number: it is what the vulnerabilities are compared with. A text such as `latest` or `installed` is not a version number: see [Versions without a number](#versions-without-a-number). |
 | **Package format** | For a Linux package: `deb`, `rpm` or `apk`. With it, and every package of the server in the file, the [Linux packages](vulnerabilities.md#linux-packages) are examined one by one. |
@@ -142,7 +143,7 @@ The AI model receives the publisher, name, versions and systems of a software, a
 
 **What will change** holds everything the next update writes. Correct a row if needed:
 
-- **New servers**: each one has a type, an environment and a location, proposed from the inventory, your last choices and your other servers. Change them on the row, or for every new server on the line **For all of them**. **Change** links the server to a record you already have. **Ignore** leaves it aside, with its software.
+- **New servers**: each one has a type, an environment and a location, proposed from the inventory, your last choices and your other servers. A location you create here is written with the rest, when you click **Update Kadratis**. Change them on the row, or for every new server on the line **For all of them**. **Change** links the server to a record you already have. **Ignore** leaves it aside, with its software.
 - **Servers already in Kadratis**: the record each server was recognised as, and why.
 - **Records updated**: a new operating system or exact number on a server you already have, and the differences where you took the inventory.
 - **Applications**, **Technologies** and **Utilities**: what each software becomes, with the servers it is on. See [The type of each software](#utilities).
@@ -225,6 +226,20 @@ In Kadratis, the GLPI card needs the permission `ai_settings:admin`, and its two
 
 In GLPI, the account needs the right to read computers and software, on every entity. When it does not see every computer, the page says so, and the servers it cannot see are not reported as gone.
 
+### Locations
+
+GLPI gives a location for each computer, for example `France > Lyon > Room 2`. Kadratis looks for one of your locations with the same name, starting with the most precise: `Room 2`, then `Lyon`, then `France`.
+
+- **The name is found**: the new server gets this location.
+- **The name is not found**: Kadratis asks you once, whatever the number of servers there. Choose a location, or create one: it is written with the rest when you click **Update Kadratis**. A tick box gives the same answer to the other places next to it, such as every room of one building.
+- **GLPI gives no location**: the new server gets the usual proposal, with the note **No location in GLPI**.
+
+For a server that already has a record, another location is a difference: both values are shown, and nothing changes without your answer.
+
+Your answers are kept in **Administration > Integrations**, on the GLPI card, under **Locations in GLPI**. This table lists the places of GLPI, the number of servers and the location of each one. Change a row there at any time: the new servers follow at once, and the records that already exist become differences in the import.
+
+In GLPI, the account needs the right to read the locations. Without it, servers are read without a location.
+
 ### Automatic update
 
 Turn on **Update automatically** to have GLPI read every 6 hours. It starts after a first reading made by a person. It keeps the servers already written up to date: their operating system, and the software already written on at least one server. New servers, new software and differences wait for you on the page, and so does an operating system that is not among your technologies yet.
@@ -241,7 +256,7 @@ Each one gives what it knows best:
 
 | Information | Netbox and GLPI both know the server | GLPI alone knows it |
 |-------------|--------------------------------------|---------------------|
-| Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack) |
+| Name, type, location, rack, serial number, IP address | Netbox | GLPI fills what is empty (host name, serial number, IP address, rack). Another location is a difference. |
 | Operating system and its version | GLPI | GLPI |
 | Software | GLPI | GLPI |
 | What a person entered | Kept (the update fills an empty exact number) | Kept (the update fills an empty exact number) |

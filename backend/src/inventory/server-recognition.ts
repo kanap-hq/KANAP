@@ -12,6 +12,7 @@ export type ObservedHost = {
   address?: string;
   rack?: string;
   rack_unit?: string;
+  place?: string;
 };
 
 export type ServerRecognition = {

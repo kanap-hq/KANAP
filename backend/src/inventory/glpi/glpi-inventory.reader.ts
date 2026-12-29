@@ -47,12 +47,16 @@ export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (ho
   const types = await names('ComputerType', INVENTORY_LIMITS.kind);
   const read: string[] = [];
   const computers = new Map<number, InventoryHost>();
+  const standing = new Map<InventoryHost, number>();
   await tables.read('Computer', (row) => {
     if (flag(row.is_template) || flag(row.is_deleted)) return;
     const id = number(row.id);
     read.push(String(id));
     const name = text(row.name, INVENTORY_LIMITS.host);
-    if (name) computers.set(id, { host: { external_id: String(id), name, fqdn: name.includes('.') ? name : null, serial: text(row.serial, INVENTORY_LIMITS.host), kind: types.get(number(row.computertypes_id)) ?? null }, os: null, software: [] });
+    if (!name) return;
+    const computer: InventoryHost = { host: { external_id: String(id), name, fqdn: name.includes('.') ? name : null, serial: text(row.serial, INVENTORY_LIMITS.host), kind: types.get(number(row.computertypes_id)) ?? null }, os: null, software: [] };
+    computers.set(id, computer);
+    if (number(row.locations_id)) standing.set(computer, number(row.locations_id));
   });
 
   const [systems, versions, packs, kernels] = [await names('OperatingSystem', INVENTORY_LIMITS.name), await names('OperatingSystemVersion'), await names('OperatingSystemServicePack'), await names('OperatingSystemKernelVersion')];
@@ -64,6 +68,7 @@ export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (ho
     if (computer && name) computer.os = { name, version: versions.get(number(row.operatingsystemversions_id)) ?? null, build: packs.get(number(row.operatingsystemservicepacks_id)) ?? kernels.get(number(row.operatingsystemkernelversions_id)) ?? null };
   });
   await places(tables, computers, ofComputer);
+  await sites(tables, standing);
 
   const aside = await withoutSoftware(Array.from(computers.values()));
   const [publishers, categories] = [await names('Manufacturer', INVENTORY_LIMITS.publisher), await names('SoftwareCategory')];
@@ -90,6 +95,17 @@ export async function readGlpiInventory(tables: GlpiTables, withoutSoftware: (ho
     if (item) { computer.software.push(item); installations += 1; } else if (item === undefined) { computer.partial = true; hidden += 1; }
   });
   return { read, hosts: Array.from(computers.values()), installations, hidden };
+}
+
+/** The place GLPI gives each computer, with those it stands in. An account that may not read them leaves the computers without one. */
+async function sites(tables: GlpiTables, standing: ReadonlyMap<InventoryHost, number>): Promise<void> {
+  if (standing.size === 0) return;
+  const named = new Map<number, string>();
+  await tables.optional('Location', (row) => {
+    const name = text(row.completename, INVENTORY_LIMITS.place) ?? text(row.name, INVENTORY_LIMITS.place);
+    if (name) named.set(number(row.id), name);
+  });
+  for (const [computer, id] of standing) computer.host.place = named.get(id) ?? null;
 }
 
 /** The address of each computer, when it has one alone, and its place in a rack. */

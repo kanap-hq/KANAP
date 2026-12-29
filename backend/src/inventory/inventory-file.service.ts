@@ -21,6 +21,7 @@ export const INVENTORY_FILE_COLUMNS = {
   fqdn: titles('Full name (FQDN)', 'Nom complet (FQDN)', 'Vollständiger Name (FQDN)', 'Nombre completo (FQDN)'),
   serial: titles('Serial number', 'Numéro de série', 'Seriennummer', 'Número de serie'),
   server_type: titles('Machine type', 'Type de machine', 'Maschinentyp', 'Tipo de máquina'),
+  site: titles('Location', 'Site', 'Standort', 'Ubicación'),
   operating_system: titles('Operating system', "Système d'exploitation", 'Betriebssystem', 'Sistema operativo'),
   os_version: titles('System version', 'Version du système', 'Systemversion', 'Versión del sistema'),
   os_build: titles('System build', 'Build du système', 'System-Build', 'Compilación del sistema'),
@@ -75,7 +76,7 @@ class ServersOfFile {
     if (!name) { this.errors.push(rowError(row.line, 'server', 'CSV_SERVER_REQUIRED', 'Name the server.')); return; }
     const host = this.hostOf(name, (boundedText(cell('server_id'), INVENTORY_LIMITS.externalId) ?? boundedText(cell('fqdn'), INVENTORY_LIMITS.externalId))?.toLowerCase());
     // A server's own cells may stand on any of its rows: the first one filled counts.
-    complete(host, { host: { external_id: '', name, fqdn: cell('fqdn'), serial: cell('serial'), kind: cell('server_type') }, os: { name: cell('operating_system'), version: cell('os_version'), build: cell('os_build') }, software: [] });
+    complete(host, { host: { external_id: '', name, fqdn: cell('fqdn'), serial: cell('serial'), kind: cell('server_type'), place: cell('site') }, os: { name: cell('operating_system'), version: cell('os_version'), build: cell('os_build') }, software: [] });
     const software = cell('software');
     if (!software) return;
     const said = cell('component').trim().toLowerCase();
@@ -119,6 +120,7 @@ function complete({ host, os }: InventoryHost, more: InventoryHost): void {
   host.fqdn ||= more.host.fqdn;
   host.serial ||= more.host.serial;
   host.kind ||= more.host.kind;
+  host.place ||= more.host.place;
   os!.name ||= more.os!.name;
   os!.version ||= more.os!.version;
   os!.build ||= more.os!.build;

@@ -6,9 +6,10 @@ import { systemsHeldByGlpi } from './glpi/glpi-hold';
 import { INVENTORY_HOST_TYPE } from './inventory.types';
 import { besideRecord, readSystem, sameSystem } from './operating-system-reading';
 import { fieldDifferences, serverRecords, type FieldDifference } from './server-fields';
+import { sitesOf } from './server-places';
 import type { ObservedHost } from './server-recognition';
 
-export type Disagreement = Omit<FieldDifference, 'field'> & { field: FieldDifference['field'] | 'operating_system' };
+export type Disagreement = Omit<FieldDifference, 'field' | 'site'> & { field: FieldDifference['field'] | 'operating_system' };
 
 /** What each inventory says otherwise than the record of a server, for its page: both values, by source. */
 export async function inventoryDisagreements(mg: EntityManager, tenantId: string, assetId: string, systems: Pick<OperatingSystemService, 'preview' | 'sameBranch'>): Promise<Map<string, Disagreement[]>> {
@@ -22,7 +23,8 @@ export async function inventoryDisagreements(mg: EntityManager, tenantId: string
     [tenantId, assetId],
   );
   if (!glpi) return found;
-  const said: Disagreement[] = fieldDifferences(glpi.observed, (await serverRecords(mg, tenantId, [assetId])).get(assetId)!);
+  const sites = await sitesOf(mg, tenantId, 'glpi');
+  const said: Disagreement[] = fieldDifferences(glpi.observed, (await serverRecords(mg, tenantId, [assetId])).get(assetId)!, sites.of).map(({ site: _, ...item }) => item);
   const recorded = glpi.recorded ? { label: glpi.recorded, technology: glpi.technology! } : null;
   const system = await readSystem(systems, mg, tenantId, glpi.observed.os);
   const read = system && besideRecord(system, recorded);

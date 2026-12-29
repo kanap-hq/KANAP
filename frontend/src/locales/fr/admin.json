@@ -55,6 +55,16 @@
         "appToken": "Facultatif. Dans GLPI, Configuration > Générale > API, ouvrez le client de l'API par lequel Kadratis se connecte et copiez son jeton d'application. Laissez vide si le client n'en a pas.",
         "inventory": "Les serveurs de GLPI et leurs logiciels sont listés dans Cartographie > Import de l'inventaire, où vous décidez de ce qui devient une fiche. Rien n'est écrit dans GLPI.",
         "inventoryAuto": "Toutes les 6 heures, lit GLPI et met à jour ce que vous avez déjà décidé. Ce qui est nouveau vous attend. Démarre après la première lecture que vous lancez vous-même."
+      },
+      "places": {
+        "title": "Lieux de GLPI",
+        "hint": "Un lieu de GLPI qui porte le nom d'un site est reconnu tout seul. Un choix fait ici vaut pour les prochains serveurs. Pour une fiche déjà créée, l'import de l'inventaire vous pose la question.",
+        "place": "Lieu dans GLPI",
+        "servers": "Serveurs",
+        "location": "Site",
+        "sameName": "Même nom",
+        "nameOf": "Nom de {{place}}",
+        "above": "Comme {{place}}"
       }
     },
     "keys": {
@@ -1365,7 +1375,8 @@
       "source_addresses": "Adresses source",
       "target_addresses": "Adresses cible",
       "jobs": "Jobs",
-      "message_name": "Message"
+      "message_name": "Message",
+      "glpi_site_map": "Lieux de GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, valeur remplie par un import ({{source}})",
@@ -2361,7 +2372,8 @@
         "name_differs": "Autre nom",
         "serial_number_differs": "Autre numéro de série",
         "address_differs": "Autre adresse IP",
-        "rack_differs": "Autre baie"
+        "rack_differs": "Autre baie",
+        "location_differs": "Autre site"
       },
       "inventoryAnswer": {
         "take": "Prendre l'inventaire",

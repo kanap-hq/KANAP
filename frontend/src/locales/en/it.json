@@ -1250,7 +1250,8 @@
         "workstation": "A workstation.",
         "same_name": "Two machines of the inventory have this name.",
         "application_name": "Same name as your application.",
-        "utility": "A utility, and you do not record them."
+        "utility": "A utility, and you do not record them.",
+        "site_unknown": "Its place is not a known location."
       },
       "groups": {
         "person": "Ignored by a person",
@@ -1292,7 +1293,9 @@
         "utilitiesLeft": "Utilities will no longer be recorded. You can change this in the settings.",
         "utilitiesListed": "Utilities are recorded again.",
         "workstations_one": "{{count, count}} workstation taken back",
-        "workstations_other": "{{count, count}} workstations taken back"
+        "workstations_other": "{{count, count}} workstations taken back",
+        "placed": "{{name}}: location chosen",
+        "placeIgnored": "{{name}}: its servers are ignored"
       },
       "refusal": {
         "title_one": "{{count, count}} left unchanged: {{reasons}}.",
@@ -1350,7 +1353,8 @@
         "environment": "Environment",
         "location": "Location",
         "save": "Confirm",
-        "title": "New server: {{name}}"
+        "title": "New server: {{name}}",
+        "noPlace": "No location in GLPI"
       },
       "apply": {
         "reportTitle": "Import report",
@@ -1402,7 +1406,9 @@
         "utilities_one": "utility created",
         "utilities_other": "utilities created",
         "identified_one": "technology or utility completed",
-        "identified_other": "technologies or utilities completed"
+        "identified_other": "technologies or utilities completed",
+        "locations_one": "location created",
+        "locations_other": "locations created"
       },
       "reports": {
         "read": "Reading of {{source}}",
@@ -1481,7 +1487,8 @@
           "operating_system_netbox": "Netbox gives another operating system: correct it on the record or in Netbox.",
           "numbers_differ": "The inventory reads several exact numbers: choose the right one on the record.",
           "other": "The record and the inventory differ.",
-          "deployment": "Which deployment is this server in?"
+          "deployment": "Which deployment is this server in?",
+          "location_differs": "Which location is the right one?"
         },
         "deployment": "Deployment",
         "chooseDeployment": "Choose a deployment",
@@ -1516,7 +1523,8 @@
           "set_aside": "Left aside",
           "missing": "Missing"
         },
-        "server": "Server"
+        "server": "Server",
+        "place": "Place in the source"
       },
       "glpi": {
         "read": "Read now",
@@ -1549,7 +1557,8 @@
         "rack": "rack",
         "rack_location": "rack",
         "rack_unit": "rack unit",
-        "operating_system": "operating system"
+        "operating_system": "operating system",
+        "location": "location"
       },
       "asset": {
         "label": "What the inventories say otherwise",
@@ -1627,7 +1636,17 @@
         "technologies_other": "{{count, count}} new technologies",
         "utilities_one": "{{count, count}} new utility",
         "utilities_other": "{{count, count}} new utilities",
-        "seeUtilities": "See the utilities"
+        "seeUtilities": "See the utilities",
+        "locations_one": "{{count, count}} location created",
+        "locations_other": "{{count, count}} locations created"
+      },
+      "places": {
+        "ask": "Which location is it?",
+        "choose": "Choose a location",
+        "also_one": "Also for the other place in {{place}}",
+        "also_other": "Also for the {{count, count}} other places in {{place}}",
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers"
       }
     },
     "interfaces": {
@@ -4436,7 +4455,8 @@
       },
       "createOption": "+ Create location \"{{name}}\"",
       "createNew": "+ New location",
-      "creationRecord": "The location"
+      "creationRecord": "The location",
+      "toCreate": "{{name}} (new)"
     }
   },
   "components": {

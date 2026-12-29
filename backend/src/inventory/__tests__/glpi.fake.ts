@@ -8,7 +8,7 @@ export type GlpiData = Record<string, Row[]>;
 
 /** The itemtypes whose table has `is_deleted`: `getItems` leaves the trash out of them. */
 const WITH_TRASH = new Set(['Computer', 'Software', 'Item_OperatingSystem', 'Item_SoftwareVersion', 'IPAddress', 'Rack']);
-const TABLES = ['ComputerType', 'Computer', 'OperatingSystem', 'OperatingSystemVersion', 'OperatingSystemServicePack', 'OperatingSystemKernelVersion', 'Item_OperatingSystem', 'IPAddress', 'Rack', 'Item_Rack', 'Manufacturer', 'SoftwareCategory', 'Software', 'SoftwareVersion', 'Item_SoftwareVersion'];
+const TABLES = ['Location', 'ComputerType', 'Computer', 'OperatingSystem', 'OperatingSystemVersion', 'OperatingSystemServicePack', 'OperatingSystemKernelVersion', 'Item_OperatingSystem', 'IPAddress', 'Rack', 'Item_Rack', 'Manufacturer', 'SoftwareCategory', 'Software', 'SoftwareVersion', 'Item_SoftwareVersion'];
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=UTF-8', ...headers } });
@@ -35,6 +35,14 @@ export class FakeGlpi {
   named(table: string, name: string | null | undefined): number {
     if (!name) return 0;
     return this.data[table].find((row) => row.name === name)?.id ?? this.add(table, { name });
+  }
+
+  /** A place in another one, given by its whole name (`France > Lyon`). */
+  place(whole: string): number {
+    const known = this.data.Location.find((row) => row.completename === whole);
+    if (known) return known.id;
+    const names = whole.split(' > ');
+    return this.add('Location', { name: names.at(-1), completename: whole, locations_id: names.length > 1 ? this.place(names.slice(0, -1).join(' > ')) : 0 });
   }
 
   computer(name: string, more: { serial?: string; type?: string; os?: [name: string, version?: string, build?: string, kernel?: string]; addresses?: string[]; row?: Record<string, unknown> } = {}): number {

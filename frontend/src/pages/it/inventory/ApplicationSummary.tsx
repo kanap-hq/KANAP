@@ -47,7 +47,7 @@ function Lines({ lines }: { lines: Line[] }) {
 
 /** How many things were written on the records, or are asked again. */
 function writesOf(plan: InventoryApplication): number {
-  return plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + (plan.utilities?.created ?? 0) + plan.versions.created
+  return (plan.locations?.created ?? 0) + plan.servers.created + plan.servers.linked + plan.servers.asked + plan.technologies.created + (plan.utilities?.created ?? 0) + plan.versions.created
     + plan.links.created + plan.links.updated + plan.operating_systems.written + plan.applications.assigned
     + (plan.completed?.servers ?? 0) + (plan.identified?.records ?? 0) + (plan.updated?.servers ?? 0) + (plan.links.removed ?? 0) + (plan.applications.created ?? 0) + (plan.applications.deployments?.created ?? 0) + (plan.retired?.servers ?? 0);
 }
@@ -87,6 +87,7 @@ export default function ApplicationSummary({ plan }: { plan: InventoryApplicatio
   const links = (action: 'create' | 'update' | 'remove') => plan.links.items?.filter((item) => item.action === action).map(({ technology, version, server }) => `${[technology, version].filter(Boolean).join(' ')} (${server})`);
   const records = (changed: InventoryApplication['updated']) => changed?.items.map(({ name, asset, fields }) => `${asset?.name ?? name} (${fields.map((field) => t(`${K}fields.${field}`)).join(', ')})`);
   const lines: Line[] = [
+    { key: 'apply.locations', count: plan.locations?.created ?? 0, names: plan.locations?.items.map(({ name }) => name) },
     { key: 'apply.serversCreated', count: plan.servers.created, names: servers('create') },
     { key: 'apply.serversLinked', count: plan.servers.linked, names: servers('link') },
     { key: 'apply.technologies', count: plan.technologies.created, names: plan.technologies.items.map(({ target }) => targetName(t, target)) },

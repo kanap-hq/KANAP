@@ -15,8 +15,10 @@ import {
   type InventoryNamedTarget,
   type InventoryNewAsset,
   type InventoryPage,
+  type InventoryPlace,
   type InventoryPreview,
   type InventoryServer,
+  type InventorySiteAnswer,
   type InventorySoftware,
   type InventorySoftwareType,
   type InventorySummary,
@@ -24,6 +26,7 @@ import {
 import api from '../../../api';
 import { useAuth } from '../../../auth/AuthContext';
 import { KanapDialog, WorkingLabel } from '../../../components/design';
+import LocationSelect from '../../../components/fields/LocationSelect';
 import { HistoryPanelButton } from '../../../components/history/RecordHistoryButton';
 import { useNotify } from '../../../components/notify/NotifyProvider';
 import { useFeatures } from '../../../config/FeaturesContext';
@@ -58,6 +61,7 @@ import { useRows } from './useRows';
 /** The most the server gives at once: to read a whole list. */
 const ALL = 200;
 const KAD_POLL_MS = 3000;
+const PLACES_SHOWN = 20;
 /** What the software becomes, in the order of its groups. */
 const TYPES = ['application', 'technology', 'utility'] as const;
 const VULNERABILITY_SETTINGS = '/it-ops/settings/vulnerabilities';
@@ -156,7 +160,11 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
 
   /** One list of the server, for these parameters. */
   const listOf = <T,>(name: string, params: InventoryListParams, read: (params: InventoryListParams) => Promise<InventoryPage<T>>) => ([[...LIST_KEY, name, params], (page: { page: number; limit: number }) => read({ ...params, ...page })] as const);
-  const askedServers = useRows(...listOf('questions-servers', { ...byName, state: 'to_decide' }, inventoryApi.listServers), idOf, some(summary?.servers.to_decide));
+  // The servers that wait for the site of their place are asked by place.
+  const unplaced = summary?.places_to_decide ?? { places: 0, servers: 0 };
+  const askedAlone = Math.max(0, (summary?.servers.to_decide ?? 0) - unplaced.servers);
+  const askedServers = useRows(...listOf('questions-servers', { ...byName, state: 'to_decide', not_reason: 'site_unknown' }, inventoryApi.listServers), idOf, some(askedAlone));
+  const placesQuery = useQuery({ queryKey: [...LIST_KEY, 'questions-places', source], queryFn: () => inventoryApi.places(source), enabled: some(unplaced.places) });
   const askedSoftware = useRows(...listOf('questions-software', { ...bySoftware, state: 'to_decide' }, inventoryApi.listSoftware), idOf, some(summary?.software.to_decide));
   const created = useRows(...listOf('created', { ...byName, state: 'ready', action: 'create' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
   const linked = useRows(...listOf('linked', { ...byName, state: 'ready', action: 'link' }, inventoryApi.listServers), idOf, some(summary?.servers.ready));
@@ -251,11 +259,35 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   };
   const create = (row: InventoryServer) => {
     // The server proposes the type, the environment and the site; without any site there is nothing to propose.
-    if (locations.data?.length === 0) setAsking({ ask: 'create', row });
+    if (locations.data?.length === 0 && !row.place) setAsking({ ask: 'create', row });
     else { setAsking(null); onServer(row, { action: 'create' }, 'newServer'); }
   };
   /** The deployment chosen for a question, until it is answered. */
   const [chosen, setChosen] = React.useState<Readonly<Record<string, string>>>({});
+  /** The site chosen for a place, until it is answered, and whether the places beside it have the same. */
+  const [sites, setSites] = React.useState<Readonly<Record<string, { site?: InventorySiteAnswer; also?: boolean }>>>({});
+  const [placesShown, setPlacesShown] = React.useState(PLACES_SHOWN);
+  const serversAt = (place: string) => readAll(inventoryApi.listServers, { source, state: 'to_decide', reason: 'site_unknown', place });
+  /** An answer that needs every server of a place, on screen or not. */
+  const forPlace = async (place: string, stepsOf: (rows: InventoryServer[]) => DecisionStep[], message: (changed: number) => string) => {
+    setWorking(true);
+    try {
+      send(stepsOf(await serversAt(place)), message);
+      await settled();
+    } catch (error) {
+      setRefusal(getApiErrorMessage(error, t, t(`${K}loadFailed`)));
+    } finally {
+      setWorking(false);
+    }
+  };
+  const answerPlace = ({ place, beside }: InventoryPlace) => {
+    const { site, also } = sites[place];
+    const step = (servers?: string[]): DecisionStep => ({ kind: 'places', rows: [{ place, answered: also && beside ? beside.place : place, servers }], decision: site! });
+    const message = said('placed', place);
+    // A file keeps no place: the answer is on its servers.
+    if (source === 'glpi') send([step()], message);
+    else void forPlace(place, (rows) => [step(rows.map(({ id }) => id))], message);
+  };
   const answerDifference = ({ rows }: DifferenceRow, name: string, answer: InventoryDifferenceAnswer | null, deployment: InventoryDeploymentChoice | null = null) => (
     send([{ kind: 'differences', rows: deployment ? rows.map((row) => ({ ...row, deployments: row.deployments && { ...row.deployments, chosen: deployment } })) : rows, decision: answer }], said(answer === 'take' ? 'taken' : answer === 'keep' ? 'keptAsIs' : 'takenBack', name))
   );
@@ -345,7 +377,37 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   /** A number of servers opens their list; names say it all. */
   const onServers = (row: InventorySoftware, text: string) => (row.servers > 0 && !namesServers(row) ? <CountLink onClick={open('software', row)}>{text}</CountLink> : text);
   const differenceRows = (rows: Parameters<typeof byKey>[0]) => byKey(rows).filter(({ row }) => !leaving.has(rowKeyOf('differences', row.key)));
+  const askedPlaces = (unplaced.places > 0 ? placesQuery.data?.items ?? [] : []).filter(({ place, asked: waiting, asked_names: names }) => (
+    waiting > 0 && !leaving.has(rowKeyOf('places', place)) && [place, ...names].some((text) => text.toLowerCase().includes(q.toLowerCase()))));
   const questions: Question[] = [
+    ...askedPlaces.slice(0, placesShown).map((item): Question => {
+      const { place, asked: waiting, asked_names: names, beside } = item;
+      const { site, also = false } = sites[place] ?? {};
+      const choose = (next: { site?: InventorySiteAnswer; also?: boolean }) => setSites((current) => ({ ...current, [place]: { ...current[place], ...next } }));
+      return {
+        key: `places:${place}`, name: place, on: t(`${K}places.servers`, { count: waiting }), ask: t(`${K}places.ask`),
+        why: [names.join(', '), waiting > names.length && t(`${K}versions.more`, { count: waiting - names.length })].filter(Boolean).join(' · '),
+        field: (
+          <Box sx={{ width: 260, mr: 0.75 }}>
+            <LocationSelect
+              hideLabel
+              label={`${t(`${K}create.location`)}: ${place}`}
+              placeholder={t(`${K}places.choose`)}
+              value={site && 'location_id' in site ? site.location_id : null}
+              pending={site && 'new_location' in site ? site.new_location : undefined}
+              onChange={(location) => choose({ site: location ? { location_id: location } : undefined })}
+              onNew={(created) => choose({ site: { new_location: created } })}
+              disabled={working || writing}
+            />
+          </Box>
+        ),
+        also: source === 'glpi' && beside ? { label: t(`${K}places.also`, { count: beside.places, place: beside.place }), checked: also, onChange: (checked) => choose({ also: checked }) } : undefined,
+        answers: [
+          { key: 'choose', label: t(`${K}differences.choose`), disabled: !site, onClick: () => answerPlace(item) },
+          { key: 'ignore', label: t(`${K}actions.ignore`), onClick: () => { void forPlace(place, (rows) => [{ kind: 'servers', rows, decision: { action: 'set_aside' } }], said('placeIgnored', place)); } },
+        ],
+      };
+    }),
     ...askedServers.rows.filter(stays('servers')).map((row): Question => ({
       key: `servers:${row.id}`, name: row.name, onOpen: open('servers', row), version: osText(row.os),
       ...serverQuestion(t, row, {
@@ -477,14 +539,14 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
 
   // ---------- The screen ----------
   const lists = [askedServers, askedSoftware, askedDifferences, created, linked, updated, ...Object.values(software), takenDifferences];
-  const failed = lists.some((list) => list.failed) || differenceCounts.isError;
-  const allRead = started && !!differenceCounts.data && lists.every((list) => list.ready);
+  const failed = lists.some((list) => list.failed) || differenceCounts.isError || placesQuery.isError;
+  const allRead = started && !!differenceCounts.data && (unplaced.places === 0 || !!placesQuery.data) && lists.every((list) => list.ready);
   // Once shown, the page stays while the first row of a list is read: an answer given meanwhile must reach its button.
   const [shown, setShown] = React.useState(false);
   if (allRead && !shown) setShown(true);
   const loaded = started && (allRead || shown);
-  const asked = (summary ? summary.software.to_decide + summary.servers.to_decide : 0) + differs.open;
-  const askedFound = q ? askedServers.total + askedSoftware.total + askedDifferences.total : asked;
+  const asked = (summary ? summary.software.to_decide + askedAlone + unplaced.places : 0) + differs.open;
+  const askedFound = q ? askedPlaces.length + askedServers.total + askedSoftware.total + askedDifferences.total : asked;
   const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total + identified.length : toWrite;
   const left = (summary ? summary.software.set_aside + summary.servers.set_aside : 0) + differs.keep;
   const suggested = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
@@ -514,7 +576,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     const made = said([['applications', report.applications.created ?? 0], ['technologies', report.technologies.created], ['utilities', report.utilities?.created ?? 0]]);
     const linkedSoftware = said([['software', Math.max(0, result.software - refusedOf('software'))]]).map((text) => (made.length > 0 ? `${text} (${made.join(', ')})` : text));
     const parts = [
-      ...said([['serversCreated', report.servers.created], ['serversLinked', report.servers.linked]]),
+      ...said([['serversCreated', report.servers.created], ['serversLinked', report.servers.linked], ['locations', report.locations?.created ?? 0]]),
       ...linkedSoftware,
       ...said([['records', Math.max(0, result.updates - refusedOf('operating_system', 'difference'))]]),
     ];
@@ -581,6 +643,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
             )}
             {!waitsForKad && (
               <Questions rows={questions} busy={working || writing}>
+                <More shown={Math.min(placesShown, askedPlaces.length)} total={askedPlaces.length} onMore={() => setPlacesShown(placesShown + PLACES_SHOWN)} />
                 {[askedServers, askedSoftware, askedDifferences].map((list, index) => <React.Fragment key={index}>{nextOf(list)}</React.Fragment>)}
               </Questions>
             )}

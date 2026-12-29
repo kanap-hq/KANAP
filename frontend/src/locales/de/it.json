@@ -1250,7 +1250,8 @@
         "workstation": "Ein Arbeitsplatzrechner.",
         "same_name": "Zwei Maschinen des Inventars haben diesen Namen.",
         "application_name": "Gleicher Name wie Ihre Anwendung.",
-        "utility": "Ein Dienstprogramm, und Sie erfassen diese nicht."
+        "utility": "Ein Dienstprogramm, und Sie erfassen diese nicht.",
+        "site_unknown": "Sein Ort ist kein bekannter Standort."
       },
       "groups": {
         "person": "Von einer Person ignoriert",
@@ -1292,7 +1293,9 @@
         "utilitiesLeft": "Dienstprogramme werden nicht mehr erfasst. Sie können das in den Einstellungen ändern.",
         "utilitiesListed": "Dienstprogramme werden wieder erfasst.",
         "workstations_one": "{{count, count}} Arbeitsplatzrechner übernommen",
-        "workstations_other": "{{count, count}} Arbeitsplatzrechner übernommen"
+        "workstations_other": "{{count, count}} Arbeitsplatzrechner übernommen",
+        "placed": "{{name}}: Standort gewählt",
+        "placeIgnored": "{{name}}: Server ignoriert"
       },
       "refusal": {
         "title_one": "{{count, count}} unverändert: {{reasons}}.",
@@ -1350,7 +1353,8 @@
         "environment": "Umgebung",
         "location": "Standort",
         "save": "Bestätigen",
-        "title": "Neuer Server: {{name}}"
+        "title": "Neuer Server: {{name}}",
+        "noPlace": "Kein Ort in GLPI"
       },
       "apply": {
         "reportTitle": "Importbericht",
@@ -1402,7 +1406,9 @@
         "utilities_one": "Dienstprogramm angelegt",
         "utilities_other": "Dienstprogramme angelegt",
         "identified_one": "Technologie oder Dienstprogramm ergänzt",
-        "identified_other": "Technologien oder Dienstprogramme ergänzt"
+        "identified_other": "Technologien oder Dienstprogramme ergänzt",
+        "locations_one": "Standort angelegt",
+        "locations_other": "Standorte angelegt"
       },
       "reports": {
         "read": "{{source}} gelesen",
@@ -1481,7 +1487,8 @@
           "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem: Korrigieren Sie es im Datensatz oder in Netbox.",
           "numbers_differ": "Das Inventar liest mehrere genaue Nummern: Wählen Sie die richtige im Datensatz.",
           "other": "Datensatz und Inventar weichen voneinander ab.",
-          "deployment": "In welcher Bereitstellung ist dieser Server?"
+          "deployment": "In welcher Bereitstellung ist dieser Server?",
+          "location_differs": "Welcher Standort ist der richtige?"
         },
         "deployment": "Bereitstellung",
         "chooseDeployment": "Bereitstellung wählen",
@@ -1516,7 +1523,8 @@
           "set_aside": "Beiseitegelassen",
           "missing": "Fehlt"
         },
-        "server": "Server"
+        "server": "Server",
+        "place": "Ort in der Quelle"
       },
       "glpi": {
         "read": "Jetzt lesen",
@@ -1549,7 +1557,8 @@
         "rack": "Rack",
         "rack_location": "Rack",
         "rack_unit": "Höheneinheit",
-        "operating_system": "Betriebssystem"
+        "operating_system": "Betriebssystem",
+        "location": "Standort"
       },
       "asset": {
         "label": "Was die Inventare anders angeben",
@@ -1627,7 +1636,17 @@
         "technologies_other": "{{count, count}} neue Technologien",
         "utilities_one": "{{count, count}} neues Dienstprogramm",
         "utilities_other": "{{count, count}} neue Dienstprogramme",
-        "seeUtilities": "Dienstprogramme anzeigen"
+        "seeUtilities": "Dienstprogramme anzeigen",
+        "locations_one": "{{count, count}} Standort angelegt",
+        "locations_other": "{{count, count}} Standorte angelegt"
+      },
+      "places": {
+        "ask": "Welcher Standort ist das?",
+        "choose": "Standort wählen",
+        "also_one": "Auch für den anderen Ort in {{place}}",
+        "also_other": "Auch für die {{count, count}} anderen Orte in {{place}}",
+        "servers_one": "{{count, count}} Server",
+        "servers_other": "{{count, count}} Server"
       }
     },
     "interfaces": {
@@ -4436,7 +4455,8 @@
       },
       "createOption": "+ Standort „{{name}}“ anlegen",
       "createNew": "+ Neuer Standort",
-      "creationRecord": "Der Standort"
+      "creationRecord": "Der Standort",
+      "toCreate": "{{name}} (neu)"
     }
   },
   "components": {

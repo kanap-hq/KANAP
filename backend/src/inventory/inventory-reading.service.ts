@@ -15,6 +15,7 @@ import { lockInventory } from './inventory-memory';
 import { writtenOnceSql } from './inventory-plan';
 import { withoutNestedLoops } from './inventory-statement';
 import { newServerDefaults, type NewAsset } from './new-server';
+import { placeText } from './server-places';
 import { recognizeServer, usableSerial, type ObservedHost, type ServerRecognition } from './server-recognition';
 import { isPackage, softwareIdentity, softwareVersion, surerPublisher, type SoftwareIdentity } from './software-name';
 import { alignProducts, createdKind, recognize, targetKey } from './software-recognition';
@@ -312,6 +313,7 @@ export class InventoryReadingService {
       counts.servers_missing += await this.missingHosts(mg, tenantId, source, reading.read);
       await this.namesakesAgain(mg, tenantId, source);
     }
+    await this.settlePlaces(source, opts);
     await this.recognizeAgain(mg, tenantId);
     await this.cpeEvents.emitPackages({ manager: mg, tenantId });
     await writeAuditLog(mg, {
@@ -496,14 +498,15 @@ export class InventoryReadingService {
 
   /**
    * What the rules propose for a machine. One that nothing in the workspace looks like is a new server, ready with
-   * the type, the environment and the place `newServerDefaults` gives it, or those it was already proposed with.
+   * the type, the environment and the site `newServerDefaults` gives it, or those it was already proposed with; its place is
+   * a question while no site is known for it.
    * Two machines of one name in a source are not two records: the second is a question. `known`: the machines there already.
    */
   private async proposals(mg: EntityManager, tenantId: string, known: ReadonlyArray<Machine & { proposal: Proposal }>): Promise<(found: ServerRecognition, machine: Machine, before?: Proposal) => Proposal> {
     const { serverKinds } = await this.itOps.getSettings(tenantId, { manager: mg });
     const defaults = await newServerDefaults(mg, tenantId, serverKinds);
     const nameOf = ({ source, observed }: Machine) => `${source}|${assetNameKey(observed.name)}`;
-    const named = new Map(known.flatMap((row) => (row.proposal.action === 'create' ? [[nameOf(row), row.external_id] as const] : [])));
+    const named = new Map(known.flatMap((row) => (isNewServer(row.proposal) ? [[nameOf(row), row.external_id] as const] : [])));
     return (found, machine, before) => {
       const base = { by: 'rule' as const, reason: found.reason };
       if (found.state === 'ready') return { ...base, action: 'link', asset_id: found.assetId! };
@@ -511,11 +514,35 @@ export class InventoryReadingService {
       if (found.reason !== 'unknown_server') return base;
       const name = nameOf(machine);
       if ((named.get(name) ?? machine.external_id) !== machine.external_id) return { ...base, reason: 'same_name' };
-      const asset = (before?.by === 'rule' && before.action === 'create' && before.asset) || defaults(machine.observed);
-      if (!asset) return base;
+      const { asset, missing } = defaults(machine.source, machine.observed, { before: before?.by === 'rule' && before.action === 'create' ? before.asset : undefined });
+      if (missing === 'no_location') return base;
       named.set(name, machine.external_id);
-      return { ...base, action: 'create', asset };
+      return asset ? { ...base, action: 'create', asset } : { ...base, reason: missing };
     };
+  }
+
+  /**
+   * The new servers take the site their place has today, or are a question when it has none any more: after an
+   * answer on a place, and at the end of a reading. What a person chose for one server stays theirs.
+   */
+  async settlePlaces(source: InventorySource, { manager: mg, tenantId }: InventoryOpts): Promise<void> {
+    await lockInventory(mg, tenantId);
+    const rows = (await this.hosts(mg, tenantId, source)).filter(({ state, observed, proposal }) => (
+      state === 'ambiguous' && !!observed.place && (proposal.reason === 'site_unknown' || (proposal.by === 'rule' && proposal.action === 'create'))));
+    if (rows.length === 0) return;
+    const { serverKinds } = await this.itOps.getSettings(tenantId, { manager: mg });
+    const defaults = await newServerDefaults(mg, tenantId, serverKinds);
+    const changed = rows.flatMap(({ id, observed, proposal }) => {
+      const { action: _, asset: before, ...rest } = proposal;
+      const { asset } = defaults(source, observed, { before });
+      const next: Proposal = asset ? { ...rest, reason: proposal.by === 'rule' ? 'unknown_server' : 'person', action: 'create', asset } : { ...rest, reason: 'site_unknown' };
+      return stable(next) === stable(proposal) ? [] : [{ id, proposal: next }];
+    });
+    if (changed.length === 0) return;
+    await mg.query(
+      `UPDATE asset_external_links h SET proposal = w.proposal, updated_at = now() FROM jsonb_to_recordset($2::jsonb) AS w(id uuid, proposal jsonb) WHERE h.tenant_id = $1 AND h.id = w.id`,
+      [tenantId, JSON.stringify(changed)],
+    );
   }
 
   private hosts(mg: EntityManager, tenantId: string, source: InventorySource): Promise<StoredHost[]> {
@@ -642,14 +669,14 @@ export async function decidedProducts(mg: EntityManager, tenantId: string): Prom
   return rows.map((row) => ({ ...row, own: null }));
 }
 
-/** What is kept of a machine. The address and the rack only when they are given: a source that has none says nothing of them. */
+/** What is kept of a machine. The address, the rack and the place only when they are given: a source that has none says nothing of them. */
 const observedOf = (host: InventoryHost['host'], os: InventoryHost['os'], name: string): ObservedHost => {
   const text = (value: unknown) => boundedText(value, INVENTORY_LIMITS.host);
-  const [address, rack, rackUnit] = [text(host.address), text(host.rack), text(host.rack_unit)];
+  const [address, rack, rackUnit, place] = [text(host.address), text(host.rack), text(host.rack_unit), placeText(boundedText(host.place, INVENTORY_LIMITS.place))];
   return {
     name, fqdn: text(host.fqdn), serial: text(host.serial), kind: boundedText(host.kind, INVENTORY_LIMITS.kind),
     os: { name: boundedText(os?.name, INVENTORY_LIMITS.name), version: boundedText(os?.version, INVENTORY_LIMITS.version), build: boundedText(os?.build, INVENTORY_LIMITS.version) },
-    ...(address ? { address } : {}), ...(rack ? { rack } : {}), ...(rack && rackUnit ? { rack_unit: rackUnit } : {}),
+    ...(address ? { address } : {}), ...(rack ? { rack } : {}), ...(rack && rackUnit ? { rack_unit: rackUnit } : {}), ...(place ? { place } : {}),
   };
 };
 
@@ -680,6 +707,9 @@ function stillInDoubt(row: StoredHost | undefined, observed: ObservedHost, found
 /** The record the rules or Kad give a machine, or gave it before another one asked for the same. */
 const claimOf = ({ asset_id, proposal, candidate_asset_ids }: StoredHost): string | null =>
   (asset_id || proposal.by === 'person' ? null : proposal.asset_id ?? (proposal.reason === 'record_taken' ? candidate_asset_ids[0] ?? null : null));
+
+/** A machine that becomes a new record, or will once its place has a site. */
+const isNewServer = ({ action, reason }: Proposal): boolean => action === 'create' || reason === 'site_unknown';
 
 const withoutMissing = ({ missing_since: _, ...proposal }: Proposal): Proposal => proposal;
 

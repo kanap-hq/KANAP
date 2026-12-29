@@ -55,6 +55,16 @@
         "appToken": "Opcional. En GLPI, Configuración > General > API, abra el cliente API por el que se conecta Kadratis y copie su token de aplicación. Déjelo vacío si el cliente no tiene.",
         "inventory": "Los servidores de GLPI y su software aparecen en Panorama IT > Importación del inventario, donde usted decide qué se convierte en ficha. No se escribe nada en GLPI.",
         "inventoryAuto": "Cada 6 horas, lee GLPI y actualiza lo que usted ya ha decidido. Lo nuevo le espera. Empieza después de la primera lectura que inicie usted mismo."
+      },
+      "places": {
+        "title": "Lugares de GLPI",
+        "hint": "Un lugar de GLPI con el mismo nombre que una ubicación se reconoce solo. Una elección hecha aquí vale para los próximos servidores. Para una ficha ya creada, la importación del inventario le pregunta.",
+        "place": "Lugar en GLPI",
+        "servers": "Servidores",
+        "location": "Ubicación",
+        "sameName": "Mismo nombre",
+        "nameOf": "Nombre de {{place}}",
+        "above": "Como {{place}}"
       }
     },
     "keys": {
@@ -1365,7 +1375,8 @@
       "source_addresses": "Direcciones de origen",
       "target_addresses": "Direcciones de destino",
       "jobs": "Trabajos",
-      "message_name": "Mensaje"
+      "message_name": "Mensaje",
+      "glpi_site_map": "Lugares de GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, valor completado por una importación ({{source}})",
@@ -2361,7 +2372,8 @@
         "name_differs": "Otro nombre",
         "serial_number_differs": "Otro número de serie",
         "address_differs": "Otra dirección IP",
-        "rack_differs": "Otro rack"
+        "rack_differs": "Otro rack",
+        "location_differs": "Otra ubicación"
       },
       "inventoryAnswer": {
         "take": "Tomar el inventario",

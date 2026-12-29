@@ -360,7 +360,7 @@ const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, 
   contracts: { renewal_task: 'task' },
   asset_relations: { relations: 'asset' },
   // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
-  ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
+  ai_adapter_configs: { site_map: 'location', glpi_site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
   // What a software and a server of an inventory become.
   inventory_software: { technology_id: 'technology', application_id: 'application' },

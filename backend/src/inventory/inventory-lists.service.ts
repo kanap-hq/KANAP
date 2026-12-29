@@ -5,6 +5,7 @@ import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { writeAuditLogs } from '../audit/audit.service';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
+import { resolveOfferedCatalogCode } from '../it-ops-settings/catalog-resolve';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
 import { OperatingSystemService } from '../technologies/operating-system.service';
@@ -16,7 +17,9 @@ import type { ProductName } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { exploitedSql } from '../vulnerabilities/vulnerability-reach-counts';
 import { DIFFERENCE_ANSWERS, withAnswers } from './difference-answers';
-import { newServerDefaults } from './new-server';
+import { newServerDefaults, onSite, type NewServerProposal } from './new-server';
+import { isWithin, placeAndAbove, placeKey, sitesOf, type NewSite, type Site, type SiteAnswer, type SiteFound } from './server-places';
+import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, type Difference, type ServerUpdate } from './inventory-apply.service';
@@ -101,7 +104,7 @@ export const ASK_PERSON = 'ask_person';
 export type KadAnswer = { id: string; choice: string; why: string; suggested?: Suggestion; /** What a product nobody has a record of is: absent, what Kadratis proposes. */ type?: SoftwareType };
 
 export type SoftwareDecision = { action: 'link'; target: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
-export type ServerDecision = { action: 'link'; asset_id: string } | { action: 'create'; /** Absent: what a new server is proposed with (`newServerDefaults`). */ asset?: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
+export type ServerDecision = { action: 'link'; asset_id: string } | { action: 'create'; /** Absent: what a new server is proposed with (`newServerDefaults`). */ asset?: Record<string, unknown>; /** Its site alone, the rest as proposed. */ site?: Record<string, unknown> } | { action: 'accept' } | { action: 'set_aside' };
 
 const noteOf = (value: unknown): string | null => boundedText(value, INVENTORY_LIMITS.note);
 
@@ -149,6 +152,7 @@ export class InventoryListsService {
     private readonly operatingSystems: OperatingSystemService,
     private readonly applying: InventoryApplyService,
     private readonly kad: InventoryKadService,
+    private readonly glpiConfig: GlpiInventoryConfigService,
   ) {}
 
   // ==================== LISTS ====================
@@ -197,8 +201,11 @@ export class InventoryListsService {
       return found;
     };
     const ready = software.filter(({ state }) => state === 'ready');
+    const [unplaced]: Array<{ places: number; servers: number }> = await mg.query(
+      `SELECT count(DISTINCT lower(h.observed->>'place'))::int AS places, count(*)::int AS servers FROM ${SERVERS} AND ${SERVER_STATE} = 'to_decide' AND ${SERVER_REASON} = 'site_unknown'`, [tenantId, source],
+    );
     return {
-      sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']),
+      sources, software: counts(software, INVENTORY_STATES), servers: counts(servers, [...INVENTORY_STATES, 'missing']), places_to_decide: unplaced,
       servers_to_update: (await this.applying.updates(opts, { source })).size, records_to_complete: await this.applying.toComplete(opts, source), waiting_for_server: software.reduce((sum, { waiting }) => sum + waiting, 0),
       ready_types: Object.fromEntries(SOFTWARE_TYPES.map((type) => [type, ready.reduce((sum, row) => sum + (row.type === type ? row.count : 0), 0)])) as Record<SoftwareType, number>,
       utilities_inventoried: (await readVulnerabilitySettings(mg, tenantId)).utilities_inventoried,
@@ -264,9 +271,9 @@ export class InventoryListsService {
     const rows: ServerRow[] = await opts.manager.query(
       `${this.serversSql()} AND ($3::text IS NULL OR ${SERVER_STATE} = $3) AND ($4::text IS NULL OR h.external_name ILIKE $4 OR h.observed->>'fqdn' ILIKE $4) AND ($5::text IS NULL OR h.proposal->>'by' = $5)
           AND ($6::text IS NULL OR ${SERVER_REASON} = $6) AND ($7::uuid[] IS NULL OR h.id = ANY($7::uuid[]))
-          AND ($8::text IS NULL OR h.proposal->>'action' = $8)
+          AND ($8::text IS NULL OR h.proposal->>'action' = $8) AND ($9::text IS NULL OR ${SERVER_REASON} IS DISTINCT FROM $9) AND ($10::text IS NULL OR lower(h.observed->>'place') = lower($10))
         ORDER BY lower(h.external_name) ${sort === 'name' && direction === 'desc' ? 'DESC' : 'ASC'}, h.id`,
-      [opts.tenantId, source, state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys()), oneOf(query.action, ['create', 'link'], 'action')],
+      [opts.tenantId, source, state, q ? `%${escapeLikePattern(q)}%` : null, oneOf(query.decided_by, INVENTORY_DECIDERS, 'decided_by'), oneOf(query.reason, SERVER_REASONS, 'reason'), updates && Array.from(updates.keys()), oneOf(query.action, ['create', 'link'], 'action'), oneOf(query.not_reason, SERVER_REASONS, 'not_reason'), query.place ? String(query.place) : null],
     );
     if (suggestedWanted(query)) {
       const records = await this.recordFacts(rows.filter((row) => row.proposal.suggested), opts);
@@ -417,13 +424,15 @@ export class InventoryListsService {
     return { ...await this.softwareChanged(rows, decided, skipped, opts, rights), left_links };
   }
 
-  async decideServers(body: { ids?: unknown; decision?: unknown; note?: unknown; choices?: unknown }, opts: InventoryOpts) {
+  /** `createsSites`: the person may create a site, here with the servers it is for. */
+  async decideServers(body: { ids?: unknown; decision?: unknown; note?: unknown; choices?: unknown }, opts: InventoryOpts, createsSites = false) {
     const ids = idsOf(body?.ids);
     const decision = (body?.decision ?? {}) as ServerDecision;
     if (!['link', 'create', 'accept', 'set_aside'].includes(decision.action)) throw new BadRequestException("decision.action must be 'link', 'create', 'accept' or 'set_aside'.");
     if (decision.action === 'link' && ids.length !== 1) throw new BadRequestException('A record is chosen for one server at a time.');
     const { manager: mg, tenantId } = opts;
-    const asset = decision.action === 'create' && decision.asset != null ? await this.newAssetOf(decision.asset, opts) : null;
+    const asset = decision.action === 'create' && decision.asset != null ? await this.newAssetOf(decision.asset, opts, createsSites) : null;
+    const answer = decision.action === 'create' && decision.site != null ? await this.siteAnswerOf(decision.site, opts, createsSites) : undefined;
     const proposed = decision.action === 'create' && !asset ? await newServerDefaults(mg, tenantId, (await this.itOps.getSettings(tenantId, { manager: mg })).serverKinds) : null;
     if (decision.action === 'link' && !UUID_RE.test(String(decision.asset_id))) throw new BadRequestException('asset_id is required.');
     await lockInventory(mg, tenantId);
@@ -443,15 +452,16 @@ export class InventoryListsService {
       else if (decision.action === 'create') {
         // Refused now, when the person can still answer something else.
         const names = [`|${assetNameKey(row.name)}`, `${row.source}|${assetNameKey(row.name)}`];
-        const created = asset ?? proposed!(row.observed);
-        const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : created ? null : 'no_location';
+        const { asset: created, missing }: NewServerProposal = asset ? { asset } : proposed!(row.source, row.observed, { answer });
+        const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : missing === 'no_location' ? missing : null;
         if (refusal && ids.length === 1) {
           const message = { already_linked: 'This server already has its record.', asset_name_taken: `An asset already has the name ${row.name}.`, no_location: 'A server needs a location, and this workspace has none yet.' }[refusal];
           throw new ConflictException({ statusCode: 409, code: refusal, message });
         }
         if (refusal) { skipped.push({ id: row.id, reason: refusal }); continue; }
         named.add(names[1]);
-        changes.push({ row, proposal: { ...by, action: 'create', asset: created! } });
+        // A new server for this person, whose place still has no site: that question comes first.
+        changes.push({ row, proposal: created ? { ...by, action: 'create', asset: created } : { ...by, reason: 'site_unknown' } });
       } else {
         const assetId = decision.action === 'link' ? decision.asset_id : suggestions.get(row.id)?.id ?? row.candidate_asset_ids[0];
         // Two machines he suggests one record for: neither, unless the person takes one alone.
@@ -476,7 +486,7 @@ export class InventoryListsService {
       `SELECT '|' || lower(btrim(name)) AS key FROM assets WHERE tenant_id = $1 AND lower(btrim(name)) = ANY($2::text[])
        UNION ALL
        SELECT source || '|' || lower(btrim(external_name)) FROM asset_external_links
-        WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND proposal->>'action' = 'create' AND lower(btrim(external_name)) = ANY($2::text[]) AND NOT id = ANY($3::uuid[])`,
+        WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND (proposal->>'action' = 'create' OR proposal->>'reason' = 'site_unknown') AND lower(btrim(external_name)) = ANY($2::text[]) AND NOT id = ANY($3::uuid[])`,
       [tenantId, rows.map((row) => assetNameKey(row.name)), rows.map(({ id }) => id)],
     );
     return new Set(held.map(({ key }) => key));
@@ -494,6 +504,65 @@ export class InventoryListsService {
     return (await this.servers(opts, found.map(({ id }) => id))).map((row) => ({
       row, proposal: { by: 'rule' as const, reason: 'record_taken', ...(row.proposal.for_person ? { for_person: true as const } : {}) }, candidates: [row.proposal.asset_id!],
     }));
+  }
+
+  // ==================== PLACES ====================
+
+  /**
+   * Where a source says its servers are, and the site each place is: those with a server that counts, those several of
+   * them stand in, and those a person answered. `servers`: in the place or below it. `asked`: the new servers that wait for its site.
+   * `beside`: the other places that wait in the same one, which one answer may settle with this one.
+   */
+  async places(sourceRaw: unknown, { manager: mg, tenantId }: InventoryOpts) {
+    const source = oneOf(sourceRaw, INVENTORY_SOURCES, 'source');
+    if (!source) throw new BadRequestException(`source must be one of: ${INVENTORY_SOURCES.join(', ')}.`);
+    const rows: Array<{ place: string; name: string; asked: boolean }> = await mg.query(
+      `SELECT h.observed->>'place' AS place, h.external_name AS name, ${SERVER_STATE} = 'to_decide' AND ${SERVER_REASON} = 'site_unknown' AS asked
+         FROM ${SERVERS} AND h.observed ? 'place' AND ${SERVER_STATE} NOT IN ('set_aside', 'missing') ORDER BY lower(h.external_name), h.id`, [tenantId, source],
+    );
+    const sites = await sitesOf(mg, tenantId, source);
+    const known = new Map<string, { place: string; asked: string[] }>();
+    for (const place of [...rows.map((row) => row.place), ...Object.keys(sites.answers)]) if (!known.has(placeKey(place))) known.set(placeKey(place), { place, asked: [] });
+    for (const row of rows) if (row.asked) known.get(placeKey(row.place))!.asked.push(row.name);
+    const waiting = Array.from(known.values()).filter(({ asked }) => asked.length > 0);
+    // The place several others stand in: one answer there is enough for all of them.
+    const below = new Map<string, { place: string; branches: Set<string> }>();
+    for (const { place } of known.values()) {
+      const path = placeAndAbove(place);
+      path.slice(1).forEach((above, index) => {
+        const held = below.get(placeKey(above)) ?? { place: above, branches: new Set<string>() };
+        below.set(placeKey(above), { ...held, branches: held.branches.add(placeKey(path[index])) });
+      });
+    }
+    for (const [key, { place, branches }] of below) if (branches.size > 1 && !known.has(key)) known.set(key, { place, asked: [] });
+    const shown = (found: SiteFound | null) => {
+      if (!found) return null;
+      const site: Site | { new_location: NewSite } = 'location_id' in found.answer ? sites.byId.get(found.answer.location_id)! : found.answer;
+      return { ...site, name: found.name, from: found.from, at: found.at };
+    };
+    return {
+      items: Array.from(known.values(), ({ place, asked }) => {
+        const [, above] = placeAndAbove(place);
+        const beside = above && asked.length > 0 ? waiting.filter((other) => other.place !== place && isWithin(other.place, above)).length : 0;
+        return {
+          place, servers: rows.filter((row) => placeKey(row.place) === placeKey(place) || isWithin(row.place, place)).length, asked: asked.length, asked_names: asked.slice(0, SERVERS_NAMED),
+          site: shown(sites.of(place)), beside: beside > 0 ? { place: above, places: beside } : null,
+        };
+      }).sort((a, b) => a.place.localeCompare(b.place, 'en', { sensitivity: 'base', numeric: true })),
+    };
+  }
+
+  /** The site a place of GLPI is, or null to forget the answer: the new servers follow at once, the records that say another one are differences. */
+  async answerPlace(body: { place?: unknown; site?: unknown }, opts: InventoryOpts, createsSites: boolean) {
+    const { manager: mg, tenantId } = opts;
+    await lockInventory(mg, tenantId);
+    const { items } = await this.places('glpi', opts);
+    const wanted = typeof body?.place === 'string' ? placeKey(body.place) : '';
+    const place = items.flatMap((item) => placeAndAbove(item.place)).find((one) => placeKey(one) === wanted);
+    if (!place) throw new BadRequestException('place is not a place of the inventory of GLPI.');
+    await this.glpiConfig.savePlace(mg, tenantId, place, body.site == null ? null : await this.siteAnswerOf(body.site, opts, createsSites), opts.userId ?? null);
+    await this.reading.settlePlaces('glpi', opts);
+    return this.places('glpi', opts);
   }
 
   async undoServers(body: { ids?: unknown }, opts: InventoryOpts) {
@@ -805,6 +874,7 @@ export class InventoryListsService {
         state: row.state, reason: row.reason, decided_by: row.proposal.by, decided_by_name: people.get(row.proposal.person ?? '') ?? null, decision_note: row.proposal.suggested && !suggested ? null : row.proposal.note ?? null, for_person: serverForPerson(row), suggested,
         asset: row.asset_id ? { id: row.asset_id, reference: row.asset_reference, name: row.asset_name } : null,
         proposal: row.state === 'ready' ? { action: row.proposal.action, ...(row.proposal.asset ? { asset: row.proposal.asset } : {}) } : null,
+        place: row.observed.place ?? null,
         candidates: suggestedFirst(candidates.get(row.id)!, suggested, ({ choice }) => choice), software: installed(row.id).software, pending: installed(row.id).pending, missing_since: row.proposal.missing_since ?? null,
         netbox: netbox(row),
         ...(updates ? { updates: updates.get(row.id) ?? null } : {}),
@@ -1001,17 +1071,36 @@ export class InventoryListsService {
   }
 
   /** What a server record needs and no inventory says. */
-  private async newAssetOf(value: unknown, { manager: mg, tenantId }: InventoryOpts): Promise<NonNullable<Proposal['asset']>> {
+  private async newAssetOf(value: unknown, opts: InventoryOpts, createsSites: boolean): Promise<NonNullable<Proposal['asset']>> {
+    const { manager: mg, tenantId } = opts;
     const given = (value ?? {}) as Record<string, unknown>;
     const kind = String(given.kind ?? '');
     const environment = String(given.environment ?? '');
-    const location_id = String(given.location_id ?? '');
     const { serverKinds } = await this.itOps.getSettings(tenantId, { manager: mg });
     if (!serverKinds.some(({ code }) => code === kind)) throw new BadRequestException('asset.kind is not a type of asset of this workspace.');
     if (!(ENVIRONMENTS as readonly string[]).includes(environment)) throw new BadRequestException('asset.environment is not an environment.');
-    const [location] = UUID_RE.test(location_id) ? await mg.query(`SELECT id FROM locations WHERE tenant_id = $1 AND id = $2`, [tenantId, location_id]) : [];
-    if (!location) throw new BadRequestException('asset.location_id is not a location of this workspace.');
-    return { kind, environment, location_id };
+    return onSite({ kind, environment }, await this.siteAnswerOf(given, opts, createsSites));
+  }
+
+  /** A site as a person gives it: one of the workspace, or one to create with the rest, which is the one that has its name already. */
+  private async siteAnswerOf(value: unknown, { manager: mg, tenantId }: InventoryOpts, createsSites: boolean): Promise<SiteAnswer> {
+    const { location_id, new_location } = (value ?? {}) as { location_id?: unknown; new_location?: unknown };
+    const { byId, named } = await sitesOf(mg, tenantId, 'file');
+    if (location_id != null || new_location == null) {
+      if (!byId.has(String(location_id))) throw new BadRequestException('location_id is not a location of this workspace.');
+      return { location_id: String(location_id) };
+    }
+    const given = new_location as Partial<Record<keyof NewSite, unknown>>;
+    const name = boundedText(given.name, INVENTORY_LIMITS.host);
+    if (!name) throw new BadRequestException('new_location.name is required.');
+    const known = named(name);
+    if (known) return { location_id: known.id };
+    // One already asked for by somebody who may create it stays with its servers, whoever changes the rest.
+    const [asked] = createsSites ? [true] : await mg.query(
+      `SELECT 1 FROM asset_external_links WHERE tenant_id = $1 AND lower(btrim(proposal->'asset'->'new_location'->>'name')) = lower($2) LIMIT 1`, [tenantId, name]);
+    if (!asked) throw moduleRightRequired('locations', 'member');
+    const { hostingTypes } = await this.itOps.getSettings(tenantId, { manager: mg });
+    return { new_location: { name, hosting_type: resolveOfferedCatalogCode(String(given.hosting_type ?? ''), hostingTypes, { what: 'hosting type', list: 'hostingTypes' }) } };
   }
 
   private async recordRefusal(assetId: string, row: ServerRow, { manager: mg, tenantId }: InventoryOpts): Promise<string | null> {
@@ -1194,7 +1283,8 @@ const PERSON = `NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '')`;
 
 export const shownApplication = (row: NamedApplication | undefined): ShownTarget => (row ? { kind: 'application', ...row } : { kind: 'application', withheld: true });
 
-const countsOf = ({ servers, completed, identified, updated, retired, technologies, utilities, versions, links, operating_systems, applications, waiting, differences, refused }: Record<string, any>) => ({
+const countsOf = ({ servers, completed, identified, updated, retired, technologies, utilities, versions, links, operating_systems, applications, waiting, differences, refused, locations }: Record<string, any>) => ({
+  locations_created: locations?.created ?? 0,
   servers_created: servers?.created ?? 0, servers_linked: servers?.linked ?? 0, servers_completed: completed?.servers ?? 0, records_completed: identified?.records ?? 0, servers_updated: updated?.servers ?? 0, servers_retired: retired?.servers ?? 0, technologies: technologies?.created ?? 0, utilities: utilities?.created ?? 0, versions: versions?.created ?? 0,
   links_created: links?.created ?? 0, links_updated: links?.updated ?? 0, links_removed: links?.removed ?? 0, operating_systems: operating_systems?.written ?? 0, applications: applications?.assigned ?? 0, applications_created: applications?.created ?? 0, deployments: applications?.deployments?.created ?? 0,
   waiting: waiting?.installations ?? 0, differences: differences ?? 0, refused: refused?.total ?? 0,

@@ -24,6 +24,7 @@ vi.mock('../../api/client', () => {
       get: (url: string, config?: any) => call('GET', url, config?.params),
       paginated: (url: string, params?: any) => call('GET', url, params),
       post: (url: string, body?: any) => call('POST', url, undefined, body),
+      put: (url: string, body?: any) => call('PUT', url, undefined, body),
     },
   };
 });
@@ -42,8 +43,12 @@ vi.mock('../../hooks/useItOpsEnumOptions', () => ({ default: () => enums, useItO
 const places = vi.hoisted(() => ({ list: [{ id: 'loc-1' }, { id: 'loc-2' }] as Array<{ id: string }> }));
 vi.mock('../../hooks/useLocationOptions', () => ({ useLocationOptions: () => ({ data: places.list }) }));
 vi.mock('../../components/fields/LocationSelect', () => ({
-  default: ({ value, label, placeholder, onChange }: { value: string | null; label: string; placeholder?: string; onChange: (id: string) => void }) => (
-    <button type="button" aria-label={label} onClick={() => onChange('loc-2')}>{value ?? placeholder}</button>
+  default: ({ value, label, placeholder, helperText, pending, onChange, onNew }: { value: string | null; label: string; placeholder?: string; helperText?: string; pending?: { name: string }; onChange: (id: string) => void; onNew?: (site: { name: string; hosting_type: string }) => void }) => (
+    <>
+      <button type="button" aria-label={label} onClick={() => onChange('loc-2')}>{value ?? pending?.name ?? placeholder}</button>
+      <button type="button" aria-label={`New for ${label}`} onClick={() => onNew?.({ name: 'Lyon site', hosting_type: 'on_prem' })} />
+      {helperText}
+    </>
   ),
 }));
 
@@ -348,6 +353,77 @@ describe('Inventory import', () => {
       await writeButton(1);
       fireEvent.click(within(await change('SRV-PAR-02')).getByRole('button', { name: 'Change: SRV-PAR-02' }));
       expect(await screen.findByRole('dialog', { name: 'Which server is SRV-PAR-02?' })).toBeInTheDocument();
+    });
+  });
+
+  describe('the places', () => {
+    const AT = (id: string, name: string, place: string, source = 'glpi') => aServer(id, name, { source, place, reason: 'site_unknown' });
+    const inGlpi = (...rows: ReturnType<typeof AT>[]) => {
+      server = new FakeInventory([], rows);
+      server.glpi = { connected: true, enabled: true, auto_sync: false, read_once: true, last: { status: 'success', trigger: 'manual', started_at: '2026-12-29T08:00:00Z', finished_at: '2026-12-29T08:01:00Z', applied: null, notices: [], error_code: null } };
+      show('/it/inventory?source=glpi');
+    };
+    const LYON = 'Lyon';
+    const asked = () => Array.from(document.querySelectorAll('[data-question]')).map((node) => node.getAttribute('data-question'));
+
+    it('asks once for a place, whatever its servers, and takes the answer back', async () => {
+      inGlpi(...[1, 2, 3, 4].map((n) => AT(`h${n}`, `SRV-${n}`, LYON)), AT('h9', 'SRV-9', 'Brest'));
+      await heading('Your input (2)');
+      expect(asked()).toEqual(['places:Brest', 'places:Lyon']);
+      const lyon = await question(LYON);
+      expect(lyon.getByText('4 servers')).toBeInTheDocument();
+      expect(lyon.getByText('SRV-1, SRV-2, SRV-3 · 1 other', { exact: false })).toBeInTheDocument();
+      expect(lyon.getByRole('button', { name: 'Confirm: Lyon' })).toBeDisabled();
+      fireEvent.click(lyon.getByRole('button', { name: 'Location: Lyon' }));
+      await answer(LYON, 'Confirm');
+      expect(await screen.findByText('Lyon: location chosen')).toBeInTheDocument();
+      expect(sent('PUT /inventory/glpi/places')).toEqual([{ place: LYON, site: { location_id: 'loc-2' } }]);
+      await heading('Your input (1)');
+      expect(screen.getByRole('button', { name: 'Location: SRV-4' })).toHaveTextContent('loc-2');
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await heading('Your input (2)');
+      expect(sent('PUT /inventory/glpi/places')[1]).toEqual({ place: LYON, site: null });
+    });
+
+    it('answers for the places beside it when asked to, with a location to create', async () => {
+      inGlpi(AT('h1', 'SRV-1', 'Nice > Room 1'), AT('h2', 'SRV-2', 'Nice > Room 2'));
+      const room = await question('Nice > Room 1');
+      fireEvent.click(room.getByRole('checkbox', { name: 'Also for the other place in Nice' }));
+      fireEvent.click(room.getByRole('button', { name: 'New for Location: Nice > Room 1' }));
+      expect(room.getByRole('button', { name: 'Location: Nice > Room 1' })).toHaveTextContent('Lyon site');
+      await answer('Nice > Room 1', 'Confirm');
+      await screen.findByRole('button', { name: 'Location: SRV-2' });
+      expect(sent('PUT /inventory/glpi/places')).toEqual([{ place: 'Nice', site: { new_location: { name: 'Lyon site', hosting_type: 'on_prem' } } }]);
+      expect(asked()).toEqual([]);
+    });
+
+    it('ignores every server of a place', async () => {
+      inGlpi(...[1, 2, 3, 4].map((n) => AT(`h${n}`, `SRV-${n}`, LYON)));
+      await answer(LYON, 'Ignore');
+      expect(await screen.findByText('Lyon: its servers are ignored')).toBeInTheDocument();
+      expect(sent('POST /inventory/servers/decide')).toEqual([{ ids: ['h1', 'h2', 'h3', 'h4'], decision: { action: 'set_aside' } }]);
+    });
+
+    it('keeps the answer of a file on its servers', async () => {
+      server = new FakeInventory([], [AT('h1', 'SRV-1', LYON, 'file'), AT('h2', 'SRV-2', LYON, 'file'), AT('h3', 'SRV-3', 'Lyon > Room 1', 'file')]);
+      show();
+      const lyon = await question(LYON);
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+      fireEvent.click(lyon.getByRole('button', { name: 'Location: Lyon' }));
+      await answer(LYON, 'Confirm');
+      await waitFor(() => expect(sent('POST /inventory/servers/decide')).toEqual([{ ids: ['h1', 'h2'], decision: { action: 'create', site: { location_id: 'loc-2' } } }]));
+      fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(sent('POST /inventory/servers/undo')).toEqual([{ ids: ['h1', 'h2'] }]));
+    });
+
+    it('says that GLPI gives no place: once when none has one, else on the row', async () => {
+      inGlpi(...['1', '2'].map((n) => aServer(`h${n}`, `SRV-${n}`, { source: 'glpi', state: 'ready', place: null, proposal: { action: 'create', asset: PROPOSED } })));
+      await change('SRV-1');
+      expect(screen.getAllByText('No location in GLPI')).toHaveLength(1);
+      cleanup();
+      inGlpi(aServer('h1', 'SRV-1', { source: 'glpi', state: 'ready', place: LYON, proposal: { action: 'create', asset: PROPOSED } }), aServer('h2', 'SRV-2', { source: 'glpi', state: 'ready', place: null, proposal: { action: 'create', asset: PROPOSED } }));
+      expect(await change('SRV-2')).toHaveTextContent('No location in GLPI');
+      expect(await change('SRV-1')).not.toHaveTextContent('No location in GLPI');
     });
   });
 

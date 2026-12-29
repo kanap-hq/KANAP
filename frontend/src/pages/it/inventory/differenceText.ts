@@ -8,8 +8,8 @@ import { K, targetName } from './inventoryText';
 const D = `${K}differences.`;
 /** A longer value is read in the question, not on its buttons. */
 const ON_A_BUTTON = 24;
-const VALUES = ['version_differs', 'operating_system_differs', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs'];
-const SERVER_KINDS = ['server_missing', 'operating_system_differs', 'operating_system_removed', 'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs'];
+const VALUES = ['version_differs', 'operating_system_differs', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs', 'location_differs'];
+const SERVER_KINDS = ['server_missing', 'operating_system_differs', 'operating_system_removed', 'operating_system_netbox', 'name_differs', 'serial_number_differs', 'address_differs', 'rack_differs', 'location_differs'];
 
 /** What the inventory and a record say differently, once for all the rows that have one answer. */
 export type DifferenceRow = { row: InventoryDifference; rows: InventoryDifference[] };

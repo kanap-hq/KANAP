@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Button, IconButton, Link, MenuItem, Select, Typography } from '@mui/material';
+import { Box, Button, Checkbox, IconButton, Link, MenuItem, Select, Typography } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import CheckIcon from '@mui/icons-material/Check';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -38,6 +38,10 @@ export type Question = {
   why?: React.ReactNode;
   /** What the first answer holds, chosen beside it. */
   choice?: { label: string; placeholder: string; value: string; options: ReadonlyArray<{ value: string; label: string }>; onChange: (value: string) => void };
+  /** The same, for a field of its own. */
+  field?: React.ReactNode;
+  /** What the answer may cover too. */
+  also?: { label: string; checked: boolean; onChange: (checked: boolean) => void };
   answers: Answer[];
 };
 export type Change = {
@@ -160,6 +164,12 @@ export function Questions({ rows, busy = false, children }: { rows: readonly Que
               {row.kad && <><KadMark />{' '}</>}
               <span>{row.ask}</span>
               {row.why && <Box component="span" sx={{ ml: 0.75, color: 'kanap.text.secondary' }}>{row.why}</Box>}
+              {row.also && (
+                <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, width: 'fit-content', mt: 0.5, fontSize: 12, color: 'kanap.text.secondary', cursor: 'pointer' }}>
+                  <Checkbox size="small" checked={row.also.checked} disabled={busy} onChange={(event) => row.also!.onChange(event.target.checked)} sx={{ p: 0 }} />
+                  {row.also.label}
+                </Box>
+              )}
               {row.waits && <Box component="span" sx={{ ml: 0.75, color: 'kanap.text.secondary' }}>{row.onOpen ? <CountLink onClick={row.onOpen}>{row.waits}</CountLink> : row.waits}</Box>}
             </Box>
           </Box>
@@ -178,6 +188,7 @@ export function Questions({ rows, busy = false, children }: { rows: readonly Que
                 {row.choice.options.map(({ value, label }) => <MenuItem key={value} value={value} sx={drawerMenuItemSx}>{label}</MenuItem>)}
               </Select>
             )}
+            {row.field}
             {row.answers.map((answer) => {
               const common = { variant: 'action' as const, size: 'small' as const, 'aria-label': `${answer.label}: ${row.name}`, 'data-answer': '' };
               return answer.to !== undefined

@@ -55,6 +55,16 @@
         "appToken": "Optional. In GLPI, Setup > General > API, open the API client Kadratis connects through and copy its application token. Leave empty if the client has none.",
         "inventory": "The servers of GLPI and their software are listed in IT landscape > Inventory import, where you decide what becomes a record. Nothing is written in GLPI.",
         "inventoryAuto": "Every 6 hours, reads GLPI and updates what you have already decided. What is new waits for you. It starts after the first reading you start yourself."
+      },
+      "places": {
+        "title": "Locations in GLPI",
+        "hint": "A place in GLPI with the same name as a location is recognised on its own. A choice made here applies to the next servers. For a record that already exists, the inventory import asks you.",
+        "place": "Place in GLPI",
+        "servers": "Servers",
+        "location": "Location",
+        "sameName": "Same name",
+        "nameOf": "Name of {{place}}",
+        "above": "As {{place}}"
       }
     },
     "keys": {
@@ -1365,7 +1375,8 @@
       "source_addresses": "Source addresses",
       "target_addresses": "Target addresses",
       "jobs": "Jobs",
-      "message_name": "Message"
+      "message_name": "Message",
+      "glpi_site_map": "Locations in GLPI"
     },
     "history": {
       "numberFilledBy": "{{name}}, filled by an import ({{source}})",
@@ -2361,7 +2372,8 @@
         "name_differs": "Another name",
         "serial_number_differs": "Another serial number",
         "address_differs": "Another IP address",
-        "rack_differs": "Another rack"
+        "rack_differs": "Another rack",
+        "location_differs": "Another location"
       },
       "inventoryAnswer": {
         "take": "Take the inventory",
