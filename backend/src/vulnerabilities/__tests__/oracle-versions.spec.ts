@@ -62,9 +62,11 @@ function testANewerJavaIsNot() {
 
 function testWhatCannotBeReadStaysToConfirm() {
   // A range, or a name that is no Java number: a newer Java 8 is not cleared on what was not read.
-  for (const other of [named('8u100', { lessThanOrEqual: '8u600' }), named('see the advisory')]) {
+  for (const other of [named('8u100', { lessThanOrEqual: '8u600-b01' }), named('see the advisory')]) {
     assert.equal(judge(ORACLE_JDK, { blocks: [block('Oracle Java SE', [named('8u503'), other])] }, '8u511'), 'version_not_comparable cve_org', other.version!);
   }
+  // Two updates of Java 8 compare.
+  assert.equal(judge(ORACLE_JDK, { blocks: [block('Oracle Java SE', [named('8u503'), named('8u100', { lessThanOrEqual: '8u600' })])] }, '8u511'), 'version_in_range cve_org');
 }
 
 /** The texts of the advisories up to 2024: several versions in one, and the other products of the same name. */
