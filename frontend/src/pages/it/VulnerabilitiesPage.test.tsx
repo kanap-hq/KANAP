@@ -454,6 +454,13 @@ describe('VulnerabilitiesPage', () => {
     }
   });
 
+  it('says beside the alerts filter that the page covers the software of the estate', () => {
+    renderPage('/it/vulnerabilities?alerts=all', true);
+    render(<ThemeProvider theme={createAppTheme('light')}>{grid.props!.toolbarExtras}</ThemeProvider>);
+    const hint = screen.getByRole('img', { name: /linked to your servers and your applications/ });
+    expect(hint.parentElement).toContainElement(screen.getByRole('combobox', { name: 'Alerts' }));
+  });
+
   it('filters the rows by alerts and keeps the choice in the address', async () => {
     renderPage('/it/vulnerabilities?technology=TEC-1', true);
     expect(grid.props!.extraParams).toEqual({ alerts: 'included' });

@@ -681,7 +681,8 @@
         "label": "Alertes",
         "included": "Incluses",
         "excluded": "Exclues",
-        "all": "Toutes"
+        "all": "Toutes",
+        "hint": "Cette page montre les vulnérabilités des logiciels reliés à vos serveurs et à vos applications. Un logiciel absent de votre parc n'y figure pas."
       },
       "published": {
         "label": "Publiée",
