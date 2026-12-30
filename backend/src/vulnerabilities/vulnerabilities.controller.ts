@@ -125,6 +125,13 @@ export class VulnerabilitiesController {
     return { ...(await this.toUpdate.list(query ?? {}, opts(ctx), await applicationsAccess(ctx))), searching };
   }
 
+  /** The CVE one of the totals counts (`outcome`), with the updates they are in: where they stay open. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('updates/cves')
+  async updateCves(@Query() query: VulnerabilityFilters & { outcome?: string }, @Tenant() ctx: TenantRequest) {
+    return this.toUpdate.cvesOf(query ?? {}, opts(ctx), await applicationsAccess(ctx));
+  }
+
   /** The updates to make as a CSV file or a workbook (`format`), recorded as an export in the audit log. */
   @RequireLevel('infrastructure', 'reader')
   @Get('updates/export')

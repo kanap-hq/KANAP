@@ -141,7 +141,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect((grid.props!.columns as any[]).filter((col) => !col.defaultHidden).map((col) => cell(col.colId, total)).join('')).toBe('Total: 49 updates');
     expect(cell('closed', build)).toBe('3');
     expect(cell('closed', { ...build, closed: { total: 5357, exploited: 66, severe: 3933 } })).toBe('5,357');
-    expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012 })).toBe('Total: 49 updates (5,012 of 5,376 CVE closed)');
+    expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012, cves_partly_closed: 40, cves_not_closed: 324 })).toBe('Total: 49 updates (5,012 CVE closed everywhere, 40 in part, 324 with no fix established)');
   });
 
   it('says beside the total that technologies wait for their vulnerabilities, and reads the list again at the end', async () => {
@@ -314,9 +314,9 @@ describe('VulnerabilitiesPage, the updates to make', () => {
   it('says what each view leaves to another place: the packages to the updates, a server not examined to its record', async () => {
     renderPage('/it/vulnerabilities');
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
-    act(() => grid.props!.onListAnswer({ total: 4, packages_cves: 1200 }));
+    act(() => grid.props!.onListAnswer({ total: 4, cves: 34, packages_cves: 1200, cves_total: 1234 }));
     const line = screen.getByTestId('vulnerabilities-aside');
-    expect(line).toHaveTextContent('1,200 more vulnerabilities on Linux packages, listed by package to update');
+    expect(line).toHaveTextContent('1,234 CVE in all, 1,200 of them on Linux packages only, listed by package to update');
     expect(textOf(grid.props!.emptyState)).toBe('No vulnerability to review on other software.');
     fireEvent.click(within(line).getByRole('button', { name: 'See the updates' }));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities/updates'));
@@ -387,6 +387,19 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(await screen.findByRole('heading', { name: 'Tomcat 9.0.80' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tomcat 9.0.80' })).toBeNull());
+  });
+
+  it('says by its figures alone that a version closes nothing of what a filter shows', async () => {
+    getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/updates/detail'
+      ? { data: { ...UPDATE_DETAIL, ...only, cves: { closed: [], to_confirm: [], left: [cve(1005)] } } } : { data: { items: [] } }) as any);
+    const only = { open: { total: 1, exploited: 1, severe: 1 }, closed: { total: 0, exploited: 0, severe: 0 }, to_confirm: 0, left: 1, next: { ...UPDATE.next, closed: 0 } };
+    renderPage();
+    act(() => grid.props!.onCellClicked({ data: { ...UPDATE, ...only } }));
+    expect(await screen.findByText('Left open (1)')).toBeInTheDocument();
+    expect(screen.getByText('Update to 9.0.121')).toBeInTheDocument();
+    const summary = screen.getByTestId('update-summary');
+    expect(summary).toHaveTextContent('Closes 0 vulnerabilities');
+    expect(summary).not.toHaveTextContent('would close');
   });
 
   it('exports the lines on screen, under the name of the view', async () => {
