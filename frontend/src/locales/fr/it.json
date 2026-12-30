@@ -553,7 +553,16 @@
         "showExcluded": "Afficher les exclues",
         "utilitiesNotInAlerts": "Les utilitaires ne sont pas dans vos alertes.",
         "unknownDigest": "Rien à afficher pour cet e-mail. Il est trop ancien, vient d'un autre espace, ou ses vulnérabilités ne concernent plus vos logiciels.",
-        "showAll": "Tout afficher"
+        "showAll": "Tout afficher",
+        "unsearchable_one": "Kadratis ne peut rien chercher pour ce logiciel.",
+        "unsearchable_other": "Kadratis ne peut rien chercher pour ces logiciels.",
+        "relate": "Relier {{name}}",
+        "onPackages_one": "{{cve}} concerne {{count, count}} paquet Linux.",
+        "onPackages_other": "{{cve}} concerne {{count, count}} paquets Linux.",
+        "packagesMatch_one": "{{count, count}} paquet Linux correspond à ces filtres.",
+        "packagesMatch_other": "{{count, count}} paquets Linux correspondent à ces filtres.",
+        "seePackages_one": "Voir la mise à jour",
+        "seePackages_other": "Voir les {{count, count}} mises à jour"
       },
       "columns": {
         "cve": "CVE",
@@ -573,7 +582,8 @@
         "editor": "Éditeur",
         "note": "Note",
         "match": "Correspondance",
-        "kind": "Type"
+        "kind": "Type",
+        "fixed": "Corrigée en"
       },
       "severities": {
         "critical": "Critique",
@@ -636,7 +646,11 @@
         "hideIndirectApplications_one": "Masquer l'application atteinte par un autre actif",
         "hideIndirectApplications_other": "Masquer les {{count}} applications atteintes par un autre actif",
         "moreServers_one": "et {{count}} autre",
-        "moreServers_other": "et {{count}} autres"
+        "moreServers_other": "et {{count}} autres",
+        "stateScope_one": "Vaut pour le serveur en {{version}}",
+        "stateScope_other": "Vaut pour les {{count, count}} serveurs en {{version}}",
+        "stateScopeNoVersion_one": "Vaut pour le serveur sans version",
+        "stateScopeNoVersion_other": "Vaut pour les {{count, count}} serveurs sans version"
       },
       "section": {
         "title": "Vulnérabilités",
@@ -956,17 +970,18 @@
         "view": "Vue",
         "listTab": "Vulnérabilités",
         "tab": "À mettre à jour",
-        "total_one": "Total : {{count, count}} mise à jour ({{closed, count}} CVE corrigées partout, {{partly, count}} en partie, {{open, count}} sans correctif établi)",
-        "total_other": "Total : {{count, count}} mises à jour ({{closed, count}} CVE corrigées partout, {{partly, count}} en partie, {{open, count}} sans correctif établi)",
+        "total_one": "Total : {{count, count}} mise à jour",
+        "total_other": "Total : {{count, count}} mises à jour",
         "columns": {
           "subject": "Logiciel ou paquet",
           "installed": "Installée",
-          "target": "Mettre à jour vers",
+          "target": "À faire",
           "supportEnd": "Fin de support",
           "closed": "Corrige",
-          "severe": "Critique ou élevée",
+          "severe": "Critiques ou élevées",
           "toConfirm": "À confirmer",
-          "left": "Reste ouverte"
+          "left": "Reste ouverte",
+          "exploited": "Exploitées"
         },
         "reasons": {
           "no_fix": "Aucun correctif indiqué",
@@ -978,8 +993,6 @@
         "otherVersion": "Autre version : les sources n'indiquent aucun correctif dans la version {{version}}",
         "targetHint": "Les vulnérabilités connues seulement dans la nouvelle version ne sont pas comptées.",
         "packageHint": "Installée depuis un paquet : la distribution Linux fournit peut-être déjà le correctif sous son propre numéro.",
-        "exploitedHint": "Vulnérabilités exploitées que cette mise à jour corrige",
-        "severeHint": "Vulnérabilités critiques ou élevées que cette mise à jour corrige",
         "toConfirmHint": "Les sources ne disent pas clairement si ces vulnérabilités sont corrigées : elles divergent ou ne donnent aucune version. Elles ne sont pas comptées comme corrigées.",
         "applicationsHidden_one": "{{count, count}} application que vous ne pouvez pas consulter",
         "applicationsHidden_other": "{{count, count}} applications que vous ne pouvez pas consulter",
@@ -992,8 +1005,8 @@
         },
         "detail": {
           "moveTo": "Mettre à jour vers {{version}}",
-          "closes_one": "Corrige {{count, count}} vulnérabilité : {{exploited, count}} exploitée, {{severe, count}} critique ou élevée",
-          "closes_other": "Corrige {{count, count}} vulnérabilités : {{exploited, count}} exploitées, {{severe, count}} critiques ou élevées",
+          "closes_one": "Corrige {{count, count}} vulnérabilité sur {{open, count}}",
+          "closes_other": "Corrige {{count, count}} vulnérabilités sur {{open, count}}",
           "open_one": "{{count, count}} vulnérabilité ouverte : {{exploited, count}} exploitée, {{severe, count}} critique ou élevée",
           "open_other": "{{count, count}} vulnérabilités ouvertes : {{exploited, count}} exploitées, {{severe, count}} critiques ou élevées",
           "next_one": "{{version}} en corrigerait {{count, count}} de plus",
@@ -1004,7 +1017,47 @@
           "toConfirm": "À confirmer ({{count, count}})",
           "left": "Restent ouvertes ({{count, count}})",
           "firstOnly": "Les {{shown, count}} premières sur {{count, count}}, les exploitées puis les plus sévères d'abord.",
-          "failed": "La mise à jour n'a pas pu être chargée. Réessayez."
+          "failed": "La mise à jour n'a pas pu être chargée. Réessayez.",
+          "changeTo": "Changement de version : {{version}}"
+        },
+        "actions": {
+          "update": "Mise à jour",
+          "version": "Changement de version",
+          "restart": "Redémarrage",
+          "none": "Aucun correctif"
+        },
+        "versionChange": "Passer en {{version}}",
+        "ofOpen": "sur {{count, count}}",
+        "ratioHint": "Corrigées par cette mise à jour, sur celles à traiter",
+        "unknownNumber": "Numéro exact inconnu : le correctif est peut-être déjà installé",
+        "enterNumber": "Saisir le numéro",
+        "summary": {
+          "exploited_one": "{{count, count}} exploitée :",
+          "exploited_other": "{{count, count}} exploitées :",
+          "all_one": "{{count, count}} vulnérabilité :",
+          "all_other": "{{count, count}} vulnérabilités :",
+          "closed_one": "{{count, count}} corrigée partout",
+          "closed_other": "{{count, count}} corrigées partout",
+          "partly_one": "{{count, count}} en partie",
+          "partly_other": "{{count, count}} en partie",
+          "open_one": "{{count, count}} sans correctif établi",
+          "open_other": "{{count, count}} sans correctif établi"
+        },
+        "cves": {
+          "partlyExploited_one": "{{count, count}} vulnérabilité exploitée corrigée en partie",
+          "partlyExploited_other": "{{count, count}} vulnérabilités exploitées corrigées en partie",
+          "partly_one": "{{count, count}} vulnérabilité corrigée en partie",
+          "partly_other": "{{count, count}} vulnérabilités corrigées en partie",
+          "openExploited_one": "{{count, count}} vulnérabilité exploitée sans correctif établi",
+          "openExploited_other": "{{count, count}} vulnérabilités exploitées sans correctif établi",
+          "open_one": "{{count, count}} vulnérabilité sans correctif établi",
+          "open_other": "{{count, count}} vulnérabilités sans correctif établi",
+          "partlyHint": "Corrigées ici, encore à traiter ailleurs",
+          "openHint": "Aucune mise à jour proposée ne les corrige avec certitude",
+          "left": "Reste : {{places}}",
+          "toConfirm": "à confirmer",
+          "place": "{{name}} sur {{server}}",
+          "failed": "Les vulnérabilités n'ont pas pu être chargées. Réessayez."
         }
       },
       "packages": {
@@ -1049,12 +1102,6 @@
         "inUpdates_other": "{{total, count}} CVE en tout, dont {{count, count}} sur les seuls paquets Linux, présentées par paquet à mettre à jour",
         "seeUpdates": "Voir les mises à jour",
         "noneElse": "Aucune vulnérabilité à traiter sur un autre logiciel.",
-        "notExamined_one": "Les paquets de {{count, count}} serveur ne sont pas examinés : sa fiche dit pourquoi.",
-        "notExamined_other": "Les paquets de {{count, count}} serveurs ne sont pas examinés : la fiche de chacun dit pourquoi.",
-        "containersNotExamined_one": "Les paquets de {{count, count}} conteneur ne sont pas examinés : la fiche de son application dit pourquoi.",
-        "containersNotExamined_other": "Les paquets de {{count, count}} conteneurs ne sont pas examinés : la fiche de chaque application dit pourquoi.",
-        "serversNotExamined_one": "Les paquets de {{count, count}} serveur ne sont pas examinés : {{names}}",
-        "serversNotExamined_other": "Les paquets de {{count, count}} serveurs ne sont pas examinés : {{names}}",
         "container": {
           "title": "Conteneurs",
           "hint": "La liste des composants d'une image, au format CycloneDX JSON (de Syft ou Trivy) : les paquets de sa distribution Linux sont examinés, les autres composants sont comptés. La liste reste sur cette installation, et pour une image déjà présente vous choisissez de la remplacer ou de garder les deux.",
@@ -1135,7 +1182,27 @@
         "technology": "Technologie",
         "utility": "Utilitaire",
         "application": "Application"
-      }
+      },
+      "notVerified": {
+        "label": "Non vérifiés :",
+        "software_one": "{{count, count}} logiciel",
+        "software_other": "{{count, count}} logiciels",
+        "servers_one": "{{count, count}} serveur",
+        "servers_other": "{{count, count}} serveurs",
+        "containers_one": "{{count, count}} conteneur",
+        "containers_other": "{{count, count}} conteneurs",
+        "reasons": {
+          "software_one": "{{count, count}} logiciel sans identifiant",
+          "software_other": "{{count, count}} logiciels sans identifiant",
+          "windows_one": "{{count, count}} serveur Windows sans niveau de correctif",
+          "windows_other": "{{count, count}} serveurs Windows sans niveau de correctif",
+          "linux_one": "{{count, count}} serveur Linux dont les paquets ne sont pas examinés",
+          "linux_other": "{{count, count}} serveurs Linux dont les paquets ne sont pas examinés",
+          "containers_one": "{{count, count}} conteneur dont les paquets ne sont pas examinés",
+          "containers_other": "{{count, count}} conteneurs dont les paquets ne sont pas examinés"
+        }
+      },
+      "internetFacing": "Accessible depuis Internet"
     },
     "inventory": {
       "title": "Import de l’inventaire",

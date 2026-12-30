@@ -553,7 +553,16 @@
         "showExcluded": "Show the excluded ones",
         "utilitiesNotInAlerts": "The utilities are not in your alerts.",
         "unknownDigest": "Nothing to show for this email. It is too old, comes from another workspace, or its vulnerabilities no longer concern your software.",
-        "showAll": "Show all"
+        "showAll": "Show all",
+        "unsearchable_one": "Kadratis cannot look up anything for this software.",
+        "unsearchable_other": "Kadratis cannot look up anything for these software products.",
+        "relate": "Link {{name}}",
+        "onPackages_one": "{{cve}} affects {{count, count}} Linux package.",
+        "onPackages_other": "{{cve}} affects {{count, count}} Linux packages.",
+        "packagesMatch_one": "{{count, count}} Linux package matches these filters.",
+        "packagesMatch_other": "{{count, count}} Linux packages match these filters.",
+        "seePackages_one": "See the update",
+        "seePackages_other": "See the {{count, count}} updates"
       },
       "columns": {
         "cve": "CVE",
@@ -573,7 +582,8 @@
         "editor": "Publisher",
         "note": "Note",
         "match": "Match",
-        "kind": "Type"
+        "kind": "Type",
+        "fixed": "Fixed in"
       },
       "severities": {
         "critical": "Critical",
@@ -636,7 +646,11 @@
         "hideIndirectApplications_one": "Hide the application reached through another asset",
         "hideIndirectApplications_other": "Hide the {{count}} applications reached through another asset",
         "moreServers_one": "and {{count}} more",
-        "moreServers_other": "and {{count}} more"
+        "moreServers_other": "and {{count}} more",
+        "stateScope_one": "Applies to the server on {{version}}",
+        "stateScope_other": "Applies to the {{count, count}} servers on {{version}}",
+        "stateScopeNoVersion_one": "Applies to the server without a version",
+        "stateScopeNoVersion_other": "Applies to the {{count, count}} servers without a version"
       },
       "section": {
         "title": "Vulnerabilities",
@@ -956,17 +970,18 @@
         "view": "View",
         "listTab": "Vulnerabilities",
         "tab": "To update",
-        "total_one": "Total: {{count, count}} update ({{closed, count}} CVE closed everywhere, {{partly, count}} in part, {{open, count}} with no fix established)",
-        "total_other": "Total: {{count, count}} updates ({{closed, count}} CVE closed everywhere, {{partly, count}} in part, {{open, count}} with no fix established)",
+        "total_one": "Total: {{count, count}} update",
+        "total_other": "Total: {{count, count}} updates",
         "columns": {
           "subject": "Software or package",
           "installed": "Installed",
-          "target": "Update to",
+          "target": "To do",
           "supportEnd": "End of support",
           "closed": "Closed",
           "severe": "Critical or high",
           "toConfirm": "To confirm",
-          "left": "Left open"
+          "left": "Left open",
+          "exploited": "Exploited"
         },
         "reasons": {
           "no_fix": "No fix named",
@@ -978,8 +993,6 @@
         "otherVersion": "Another version: the sources name no fix in {{version}}",
         "targetHint": "Vulnerabilities known only in the new version are not counted.",
         "packageHint": "Installed from a package: the Linux distribution may already ship the fix under its own number.",
-        "exploitedHint": "Exploited vulnerabilities this update closes",
-        "severeHint": "Critical or high vulnerabilities this update closes",
         "toConfirmHint": "The sources do not say clearly whether these vulnerabilities are fixed: they disagree, or give no version. They are not counted as closed.",
         "applicationsHidden_one": "{{count, count}} application you cannot view",
         "applicationsHidden_other": "{{count, count}} applications you cannot view",
@@ -992,8 +1005,8 @@
         },
         "detail": {
           "moveTo": "Update to {{version}}",
-          "closes_one": "Closes {{count, count}} vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
-          "closes_other": "Closes {{count, count}} vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
+          "closes_one": "Closes {{count, count}} vulnerability of {{open, count}}",
+          "closes_other": "Closes {{count, count}} vulnerabilities of {{open, count}}",
           "open_one": "{{count, count}} open vulnerability: {{exploited, count}} exploited, {{severe, count}} critical or high",
           "open_other": "{{count, count}} open vulnerabilities: {{exploited, count}} exploited, {{severe, count}} critical or high",
           "next_one": "{{version}} would close {{count, count}} more",
@@ -1004,7 +1017,47 @@
           "toConfirm": "To confirm ({{count, count}})",
           "left": "Left open ({{count, count}})",
           "firstOnly": "The first {{shown, count}} of {{count, count}}, exploited then most severe first.",
-          "failed": "The update could not be loaded. Try again."
+          "failed": "The update could not be loaded. Try again.",
+          "changeTo": "Change of version: {{version}}"
+        },
+        "actions": {
+          "update": "Update",
+          "version": "Change of version",
+          "restart": "Restart",
+          "none": "No fix"
+        },
+        "versionChange": "Move to {{version}}",
+        "ofOpen": "of {{count, count}}",
+        "ratioHint": "Closed by this update, of those to review",
+        "unknownNumber": "Exact number unknown: the fix may already be installed",
+        "enterNumber": "Enter the number",
+        "summary": {
+          "exploited_one": "{{count, count}} exploited:",
+          "exploited_other": "{{count, count}} exploited:",
+          "all_one": "{{count, count}} vulnerability:",
+          "all_other": "{{count, count}} vulnerabilities:",
+          "closed_one": "{{count, count}} closed everywhere",
+          "closed_other": "{{count, count}} closed everywhere",
+          "partly_one": "{{count, count}} in part",
+          "partly_other": "{{count, count}} in part",
+          "open_one": "{{count, count}} with no fix established",
+          "open_other": "{{count, count}} with no fix established"
+        },
+        "cves": {
+          "partlyExploited_one": "{{count, count}} exploited vulnerability closed in part",
+          "partlyExploited_other": "{{count, count}} exploited vulnerabilities closed in part",
+          "partly_one": "{{count, count}} vulnerability closed in part",
+          "partly_other": "{{count, count}} vulnerabilities closed in part",
+          "openExploited_one": "{{count, count}} exploited vulnerability with no fix established",
+          "openExploited_other": "{{count, count}} exploited vulnerabilities with no fix established",
+          "open_one": "{{count, count}} vulnerability with no fix established",
+          "open_other": "{{count, count}} vulnerabilities with no fix established",
+          "partlyHint": "Closed in one place, still to review in another",
+          "openHint": "No update shown closes them for certain",
+          "left": "Left: {{places}}",
+          "toConfirm": "to confirm",
+          "place": "{{name}} on {{server}}",
+          "failed": "The vulnerabilities could not be loaded. Try again."
         }
       },
       "packages": {
@@ -1049,12 +1102,6 @@
         "inUpdates_other": "{{total, count}} CVE in all, {{count, count}} of them on Linux packages only, listed by package to update",
         "seeUpdates": "See the updates",
         "noneElse": "No vulnerability to review on other software.",
-        "notExamined_one": "The packages of {{count, count}} server are not examined: its record says why.",
-        "notExamined_other": "The packages of {{count, count}} servers are not examined: the record of each says why.",
-        "containersNotExamined_one": "The packages of {{count, count}} container are not examined: the record of its application says why.",
-        "containersNotExamined_other": "The packages of {{count, count}} containers are not examined: the record of each application says why.",
-        "serversNotExamined_one": "The packages of {{count, count}} server are not examined: {{names}}",
-        "serversNotExamined_other": "The packages of {{count, count}} servers are not examined: {{names}}",
         "container": {
           "title": "Containers",
           "hint": "The component list of an image, in CycloneDX JSON format (from Syft or Trivy): the packages of its Linux distribution are examined, the other components are counted. The list stays on this installation, and for an image already there you choose to replace it or to keep both.",
@@ -1135,7 +1182,27 @@
         "technology": "Technology",
         "utility": "Utility",
         "application": "Application"
-      }
+      },
+      "notVerified": {
+        "label": "Not verified:",
+        "software_one": "{{count, count}} software product",
+        "software_other": "{{count, count}} software products",
+        "servers_one": "{{count, count}} server",
+        "servers_other": "{{count, count}} servers",
+        "containers_one": "{{count, count}} container",
+        "containers_other": "{{count, count}} containers",
+        "reasons": {
+          "software_one": "{{count, count}} software product without an identifier",
+          "software_other": "{{count, count}} software products without an identifier",
+          "windows_one": "{{count, count}} Windows server without a patch level",
+          "windows_other": "{{count, count}} Windows servers without a patch level",
+          "linux_one": "{{count, count}} Linux server whose packages are not examined",
+          "linux_other": "{{count, count}} Linux servers whose packages are not examined",
+          "containers_one": "{{count, count}} container whose packages are not examined",
+          "containers_other": "{{count, count}} containers whose packages are not examined"
+        }
+      },
+      "internetFacing": "Open to the Internet"
     },
     "inventory": {
       "title": "Inventory import",

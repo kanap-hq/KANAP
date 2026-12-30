@@ -51,6 +51,7 @@ describe('ApplicationContainers', () => {
   });
 
   it('never says that nothing is to review while something of the application is not examined', () => {
+    const ZERO = { total: 0, items: [] };
     const cases: Array<[Partial<ReachVulnerabilities>, RegExp]> = [
       [{ containers: [container({ others: [], check: null })] }, /Packages being examined/],
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'not_examined', release: 'Rocky Linux 9' } })] }, /this version of Kadratis does not cover Rocky Linux 9/],
@@ -60,7 +61,7 @@ describe('ApplicationContainers', () => {
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
       [{ containers: [container()] }, /Not examined: 1,412 npm/],
       [{ containers: [container({ others: [{ kind: 'other_versions', count: 980 }], check: { ...CHECK, state: 'partial' } })] }, /Not examined: 980 other versions of a package/],
-      [{ containers: [], servers_not_examined: [{ id: 's-1', name: 'SRV-1' }] }, /The packages of 1 server are not examined: SRV-1/],
+      [{ containers: [], not_verified: { software: ZERO, windows_servers: ZERO, linux_servers: { total: 1, items: [{ id: 's-1', name: 'SRV-1', reference: 'AST-1' }] }, containers: ZERO } }, /Not verified: 1 Linux server whose packages are not examined/],
     ];
     for (const [data, text] of cases) {
       const { unmount } = show(data);

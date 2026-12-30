@@ -6,6 +6,7 @@ import { Link as RouterLink, useLocation } from 'react-router-dom';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
+import { NotVerifiedLine, type NotVerified } from '../vulnerabilities/NotVerified';
 import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
@@ -74,8 +75,8 @@ export type ReachVulnerabilities = {
   package_check?: PackageCheck | null;
   /** Application only: its containers, from the files put on it. */
   containers?: ApplicationContainer[];
-  /** Application only: its servers whose packages were not examined. */
-  servers_not_examined?: Array<{ id: string; name: string }>;
+  /** What was not verified on it, as the Vulnerabilities page says it under a filter on the record. */
+  not_verified?: NotVerified | null;
   /** Asset only: carried by another asset (a host, a cluster). Not counted. */
   indirect?: ReachVulnerabilityRow[];
   /** Distinct CVE over the direct lines; null when the asset or application is out of service. */
@@ -126,6 +127,8 @@ const GROUP_CHOICE_SX = {
   whiteSpace: 'nowrap',
   '& .MuiToggleButton-root': { py: '1px', px: 1, fontSize: 12, fontWeight: 400, lineHeight: 1.4, textTransform: 'none', color: 'kanap.text.secondary', borderColor: 'kanap.border.default' },
 } as const;
+
+const ON_A_RECORD = ['software', 'servers'] as const;
 
 type Props = {
   data: ReachVulnerabilities;
@@ -451,9 +454,8 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const showFailed = !showPending && data.search_failed === true && nothing;
   // Packages nobody examined: their line says it, and "nothing to review" would not be true.
   const containers = data.containers ?? [];
-  const notExamined = data.servers_not_examined ?? [];
   const unread = nothing && !showPending && !showFailed
-    && ((!!check && check.state !== 'examined') || notExamined.length > 0 || containers.some((one) => one.check?.state !== 'examined' || one.others.length > 0));
+    && ((!!check && check.state !== 'examined') || (data.not_verified?.linux_servers.total ?? 0) > 0 || containers.some((one) => one.check?.state !== 'examined' || one.others.length > 0));
   const platformFold = platform.length > 0
     ? { label: t('pages.vulnerabilities.reach.platform', { count: platform.length }), rows: platform }
     : undefined;
@@ -536,15 +538,16 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       {(packages.length > 0 || check) && (
         <Box sx={{ mt: rows.length > 0 ? 2 : 0 }}><LinuxPackages rows={packages} check={check} subjectParam={subjectParam} /></Box>
       )}
-      {notExamined.length > 0 && (
-        <Typography component="div" data-testid="reach-servers-not-examined" sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: nothing ? 0 : 0.5 }}>
-          {t('pages.vulnerabilities.packages.serversNotExamined', { count: notExamined.length, names: notExamined.map(({ name }) => name).join(', ') })}
-        </Typography>
-      )}
       {applicationId && (containers.length > 0 || canEdit) && (
         <ApplicationContainers applicationId={applicationId} containers={containers} canEdit={canEdit} />
       )}
       </>}
+      {/* The containers say it themselves, above. */}
+      {!showPending && (
+        <Box sx={{ mt: 0.5 }}>
+          <NotVerifiedLine data={data.not_verified} kinds={ON_A_RECORD} pageOf={(which) => `/it/vulnerabilities?view=updates&${subjectParam}&unverified=${which}`} />
+        </Box>
+      )}
       {/* What the lines and the count leave out: the page lists them under Excluded. Not while the search runs. */}
       {!showPending && !!data.excluded && data.excluded > 0 && (
         <Box sx={{ mt: 0.5 }}>

@@ -30,23 +30,23 @@ const UPDATE = {
   technology: { id: 'tech-1', reference: 'TEC-1', name: 'Tomcat' },
   technology_version_id: 'v-90', version: '9.0', installed_version: '9.0.80', support_end: '2027-03-31',
   target: { version: '9.0', technology_version_id: 'v-90', number: '9.0.121', support_end: '2027-03-31', same_version: true },
-  reason: null,
+  reason: null, action: 'update', may_be_fixed: false,
   next: { version: '11.0', technology_version_id: 'v-11', number: '11.0.23', support_end: null, closed: 2 },
-  servers: 2, applications: 1, applications_hidden: 1,
+  servers: 2, server_names: ['SRV-WEB-01', 'SRV-WEB-02'], applications: 1, application_names: [{ name: 'Portal', critical: true, external_facing: true }], applications_hidden: 1,
   open: { total: 6, exploited: 1, severe: 4 }, closed: { total: 3, exploited: 1, severe: 2 }, to_confirm: 1, left: 2,
 };
 const cve = (n: number) => ({ cve_id: `CVE-2026-${n}`, severity: 'high', cvss_score: 8, exploited: false });
 const UPDATE_DETAIL = {
   ...UPDATE,
   servers_list: [{ id: 'a-1', name: 'SRV-WEB-01', reference: 'AST-1' }, { id: 'a-2', name: 'SRV-WEB-02', reference: 'AST-2' }],
-  applications_list: [{ id: 'app-1', name: 'Portal', reference: 'APP-1' }],
+  applications_list: [{ id: 'app-1', name: 'Portal', reference: 'APP-1', critical: true, external_facing: true }],
   cves: { closed: [{ ...cve(1001), exploited: true }, cve(1002), cve(1003)], to_confirm: [cve(1004)], left: [cve(1005), cve(1006)] },
 };
 const PACKAGE = {
   ...UPDATE, id: 'package:0b1c', technology: null, technology_version_id: null, version: null, installed_version: '3.0.13-0ubuntu3.4', support_end: null,
   package: { release: 'Ubuntu 24.04', name: 'openssl', packages: ['libssl3t64', 'openssl'], kernel: false, reasons: ['several_fixes'], reserved: { total: 2, exploited: 0, severe: 1, version: '3.0.13-0ubuntu3.18+esm1' } },
   target: { version: '3.0.13-0ubuntu3.18', technology_version_id: null, number: '3.0.13-0ubuntu3.18', support_end: null, same_version: true },
-  next: null, servers: 12, closed: { total: 6, exploited: 1, severe: 4 }, to_confirm: 1, left: 2,
+  next: null, servers: 12, open: { total: 9, exploited: 1, severe: 4 }, closed: { total: 6, exploited: 1, severe: 4 }, to_confirm: 1, left: 2,
 };
 const CVE_DETAIL = {
   cve_id: CVE, summary: 'Spec', cvss_score: 8, severity: 'high', cvss_version: '3.1', published_at: '2026-09-30T00:00:00.000Z',
@@ -60,7 +60,7 @@ function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location">{location.search}</div>;
 }
-const themed = (node: React.ReactNode) => <ThemeProvider theme={createAppTheme('light')}>{node}</ThemeProvider>;
+const themed = (node: React.ReactNode) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ThemeProvider theme={createAppTheme('light')}>{node}</ThemeProvider></QueryClientProvider>;
 function renderPage(path = VIEW) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(themed(
@@ -80,6 +80,13 @@ const cell = (id: string, row: unknown = UPDATE) => {
   const { cellRenderer: Renderer, valueGetter, valueFormatter = ({ value }: any) => value } = column(id);
   return textOf(Renderer ? <Renderer data={row} value={valueGetter?.({ data: row })} /> : valueFormatter({ value: valueGetter({ data: row }) }));
 };
+const NONE = { total: 0, items: [] };
+const NOT_VERIFIED = {
+  software: { total: 14, items: [{ id: 't-9', kind: 'technology', name: 'Ansible', reference: 'TEC-9', applications: [] }, { id: 't-8', kind: 'application', name: 'Grafana', reference: null, applications: [{ id: 'a-4', reference: 'APP-4', name: 'Watch' }] }] },
+  windows_servers: { total: 10, items: [{ id: 'a-7', name: 'WIN-7', reference: 'AST-7' }] },
+  linux_servers: { total: 2, items: [{ id: 'a-8', name: 'LNX-8', reference: null }] },
+  containers: { total: 1, items: [{ id: 'c-1', name: 'nginx', version: '1.27', application: { id: 'a-4', name: 'Watch', reference: 'APP-4' } }] },
+};
 const listed = (filters: object, total = 1) => act(() => grid.props!.onListRequestChange({
   params: { page: 1, limit: 50, sort: 'exploited:DESC', filters: JSON.stringify(filters), alerts: 'included' }, total,
 }));
@@ -92,6 +99,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     getMock.mockImplementation(async (url: string) => {
       if (url === '/vulnerabilities/updates/detail') return { data: UPDATE_DETAIL } as any;
       if (url === `/vulnerabilities/${CVE}`) return { data: CVE_DETAIL } as any;
+      if (url === '/vulnerabilities/not-verified') return { data: { software: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE } } as any;
       if (url === '/vulnerabilities/updates/export') return { data: new Blob(['x']), headers: {} } as any;
       return { data: { items: [] } } as any;
     });
@@ -121,7 +129,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     renderPage();
     expect((grid.props!.columns as any[]).every((col) => col.sortable === false)).toBe(true);
     expect(['technology', 'version', 'target', 'closed', 'exploited', 'severity', 'to_confirm', 'left', 'asset', 'application'].map((id) => cell(id)))
-      .toEqual(['Tomcat', '9.0.80', '9.0.121', '3', '1', '2', '1', '2', '2', '1 (+1)']);
+      .toEqual(['Tomcat', '9.0.80', '9.0.121', '3', '1', '2 of 4', '1', '2', 'SRV-WEB-01+ 1', 'PortalCritical+ 1']);
     // Orange, as on a record: exploited, critical and high.
     for (const [id, orange] of [['exploited', true], ['severity', true], ['to_confirm', false]] as const) {
       const { cellRenderer: Renderer, valueGetter } = column(id);
@@ -132,16 +140,21 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const build = { ...UPDATE, version: '2022', installed_version: '10.0.20348.2000', target: { ...UPDATE.target, version: '2022', number: '10.0.20348.6019' } };
     expect([cell('version', build), cell('target', build)]).toEqual(['10.0.20348.2000 (2022)', '10.0.20348.6019']);
     const other = { ...UPDATE, installed_version: null, target: { ...UPDATE.target, version: '10.1', number: '10.1.57', same_version: false } };
-    expect([cell('version', other), cell('target', other)]).toEqual(['9.0', '10.1 (10.1.57)']);
-    const none = { ...UPDATE, target: null, reason: 'no_fix', next: null };
-    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named', '', '']);
+    expect([cell('version', other), cell('target', other)]).toEqual(['9.0', 'Move to 10.1 (10.1.57)']);
+    const none = { ...UPDATE, target: null, reason: 'no_fix', action: 'none', next: null, closed: { total: 0, exploited: 0, severe: 0 } };
+    expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named', '', '0 of 1']);
     expect(cell('target', { ...none, reason: 'version_unknown' })).toBe('Version not recorded');
     // The total row: its text alone.
     const total = { technology: 'Total: 49 updates' };
     expect((grid.props!.columns as any[]).filter((col) => !col.defaultHidden).map((col) => cell(col.colId, total)).join('')).toBe('Total: 49 updates');
     expect(cell('closed', build)).toBe('3');
     expect(cell('closed', { ...build, closed: { total: 5357, exploited: 66, severe: 3933 } })).toBe('5,357');
-    expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012, cves_partly_closed: 40, cves_not_closed: 324 })).toBe('Total: 49 updates (5,012 CVE closed everywhere, 40 in part, 324 with no fix established)');
+    expect(grid.props!.rowCountText({ total: 49, cves: 5376, cves_closed: 5012, cves_partly_closed: 40, cves_not_closed: 324 })).toBe('Total: 49 updates');
+    // The exact number would settle it.
+    const Installed = column('version').cellRenderer;
+    const marked = render(themed(<Installed data={{ ...UPDATE, may_be_fixed: true }} value="9.0" />));
+    expect(marked.container.querySelector('[data-unknown-number]')).toHaveAttribute('aria-label', 'Exact number unknown: the fix may already be installed');
+    marked.unmount();
   });
 
   it('says beside the total that technologies wait for their vulnerabilities, and reads the list again at the end', async () => {
@@ -153,7 +166,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
       getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/searching' ? { data: { technologies } } as any : answer(url)));
       const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
       const listAnswer = (searching: object) => act(() => grid.props!.onListAnswer({ total: 49, searching }));
-      for (const [path, said] of [[VIEW, { total: 49, cves: 60, cves_closed: 50 }], ['/it/vulnerabilities', { total: 49, cves: 60 }]] as const) {
+      for (const [path, said] of [[VIEW, { total: 49, cves: 60, cves_closed: 50 }], ['/it/vulnerabilities?view=list', { total: 49, cves: 60 }]] as const) {
         technologies = 12;
         const page = renderPage(path);
         await wait(0);
@@ -198,7 +211,10 @@ describe('VulnerabilitiesPage, the updates to make', () => {
   it('shows every default column beside the open menu on a 1440-pixel screen', () => {
     renderPage();
     const shown = (grid.props!.columns as any[]).filter((col) => !col.defaultHidden);
-    expect(shown.map((col) => col.colId)).toEqual(expect.arrayContaining(['left', 'support_end']));
+    expect(shown.map((col) => col.colId)).toEqual(['technology', 'version', 'target', 'exploited', 'severity', 'asset', 'application', 'support_end']);
+    // One choice away, and in the panel.
+    for (const id of ['closed', 'to_confirm', 'left']) expect(column(id), id).toMatchObject({ defaultHidden: true });
+    expect(column('left').suppressColumnsToolPanel).toBeFalsy();
     expect(shown.reduce((total, col) => total + (col.width ?? col.minWidth), 0)).toBeLessThanOrEqual(1180);
     // Five digits and their separator: 46 pixels, and 24 of margins.
     for (const col of shown.filter(({ type }) => type === 'rightAligned')) expect(col.width, col.colId).toBeGreaterThanOrEqual(72);
@@ -233,7 +249,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     renderPage();
     expect(column('technology').headerName).toBe('Software or package');
     expect(['technology', 'version', 'target', 'closed', 'exploited', 'severity', 'to_confirm', 'left', 'asset'].map((id) => cell(id, PACKAGE)))
-      .toEqual(['openssl (Ubuntu 24.04)', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18', '6', '1', '4', '1', '2', '12']);
+      .toEqual(['openssl Ubuntu 24.04', '3.0.13-0ubuntu3.4', '3.0.13-0ubuntu3.18', '6', '1', '4', '1', '2', 'SRV-WEB-01+ 11']);
     const reserved = { ...PACKAGE, target: null, reason: 'reserved', closed: { total: 0, exploited: 0, severe: 0 } };
     expect([cell('target', reserved), cell('closed', reserved)]).toEqual(['Fixed by Ubuntu Pro only', '']);
 
@@ -242,7 +258,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(await screen.findByRole('link', { name: 'SRV-WEB-02' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'openssl 3.0.13-0ubuntu3.4' })).toBeInTheDocument();
     const summary = screen.getByTestId('update-summary');
-    for (const text of ['Closes 6 vulnerabilities: 1 exploited, 4 critical or high', 'Ubuntu 24.04, installed as libssl3t64, openssl', '2 vulnerabilities fixed for Ubuntu Pro subscribers only, in 3.0.13-0ubuntu3.18+esm1']) expect(summary).toHaveTextContent(text);
+    for (const text of ['Closes 6 vulnerabilities of 9', 'Ubuntu 24.04, installed as libssl3t64, openssl', '2 vulnerabilities fixed for Ubuntu Pro subscribers only, in 3.0.13-0ubuntu3.18+esm1']) expect(summary).toHaveTextContent(text);
     expect(within(summary).getByRole('link', { name: 'Source: Ubuntu security notices, Canonical (CC BY-SA 4.0)' })).toHaveAttribute('href', 'https://ubuntu.com/security/notices');
     expect(within(summary).queryByText('Open the technology')).toBeNull();
     expect(summary).not.toHaveTextContent(/may already ship the fix/);
@@ -297,7 +313,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const alpine = { ...PACKAGE, package: { ...PACKAGE.package, release: 'Alpine Linux 3.20', reasons: ['later_versions'], reserved: null }, servers: 0, containers: 2 };
     getMock.mockResolvedValue({ data: { ...UPDATE_DETAIL, ...alpine, servers_list: [], containers_list: [{ id: 'c-1', name: 'nginx', version: '1.27', application_id: 'app-1' }, { id: 'c-2', name: 'worker', version: null, application_id: 'app-1' }] } } as any);
     act(() => grid.props!.onCellClicked({ data: alpine }));
-    expect((await screen.findByRole('link', { name: 'Portal' })).closest('li')).toHaveTextContent('Portal · nginx:1.27, worker');
+    expect((await screen.findByRole('link', { name: 'Portal' })).closest('li')).toHaveTextContent('PortalCritical · nginx:1.27, worker');
     expect(screen.getByRole('link', { name: 'Source: Alpine security tracker, through OSV.dev (CC BY-SA 4.0)' })).toHaveAttribute('href', 'https://security.alpinelinux.org/');
     expect(screen.getByText(/names this vulnerability for later versions only/)).toBeInTheDocument();
   });
@@ -311,8 +327,139 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.queryByText(/^Update to/)).toBeNull();
   });
 
-  it('says what each view leaves to another place: the packages to the updates, a server not examined to its record', async () => {
-    renderPage('/it/vulnerabilities');
+  it('opens on the updates, and an address written for the list on the list', async () => {
+    const first = renderPage('/it/vulnerabilities');
+    await waitFor(() => expect(grid.props?.endpoint).toBe('/vulnerabilities/updates'));
+    expect(screen.getAllByRole('tab').map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([['To update', 'true'], ['Vulnerabilities', 'false']]);
+    expect(grid.props!.extraParams).toEqual({ alerts: 'included' });
+    expect(screen.getByTestId('location').textContent).toBe('?view=updates');
+    first.unmount();
+    const cases: Array<[string, string]> = [
+      ['?sort=exploited%3ADESC', '/vulnerabilities/updates'], ['?unverified=software', '/vulnerabilities/updates'], ['?view=updates&exploited=1', '/vulnerabilities/updates'],
+      ['?digest=0b1c', '/vulnerabilities'], ['?digest=0b1c&cve=CVE-2026-1001', '/vulnerabilities'], ['?period=7&severity=critical', '/vulnerabilities'], ['?asset=AST-1', '/vulnerabilities'],
+      ['?technology=TEC-1&match=ruled_out', '/vulnerabilities'], ['?q=CVE-2026-1001&state=all&alerts=all', '/vulnerabilities'], ['?exploited=1&estate=1', '/vulnerabilities'], ['?filters=%7B%7D', '/vulnerabilities'],
+    ];
+    for (const [search, endpoint] of cases) {
+      grid.props = null;
+      const page = renderPage(`/it/vulnerabilities${search}`);
+      await waitFor(() => expect(grid.props?.endpoint, search).toBe(endpoint));
+      page.unmount();
+    }
+  });
+
+  it('filters by what there is to do', async () => {
+    renderPage();
+    expect(await column('target').filterParams.getValues({})).toEqual([
+      { value: 'update', label: 'Update' }, { value: 'version', label: 'Change of version' }, { value: 'restart', label: 'Restart' }, { value: 'none', label: 'No fix' },
+    ]);
+    expect([column('target').headerName, !!column('target').filter]).toEqual(['To do', true]);
+    listed({ target: { filterType: 'set', values: ['restart', 'version'] } });
+    expect(screen.queryByTestId('vulnerabilities-other-filters')).toBeNull();
+  });
+
+  it('says in one line what the updates close, and where the rest stays', async () => {
+    const place = (more: object) => ({ id: 'u-1', technology: UPDATE.technology, software_of: [], package: null, version: '9.0', installed_version: '9.0.80', server_names: ['PAR-APP-01'], ...more });
+    const openssl = { release: 'Ubuntu 24.04', name: 'openssl' };
+    const answers: Record<string, unknown> = {
+      partly_closed: { total: 8, items: [{ ...cve(1001), exploited: true, updates: [place({ outcome: 'left' }), place({ id: 'u-2', server_names: ['SRV-2'], outcome: 'closed' }), place({ id: 'u-3', technology: null, package: openssl, server_names: [], installed_version: '3.0.13', version: null, outcome: 'to_confirm' })] }] },
+      not_closed: { total: 33, items: [{ ...cve(1002), updates: [place({ outcome: 'to_confirm' })] }, { ...cve(1003), updates: [place({ outcome: 'to_confirm' }), place({ id: 'u-4', server_names: ['SRV-9'], outcome: 'left' })] }] },
+    };
+    const answer = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string, config?: any) => (url === '/vulnerabilities/updates/cves' ? { data: answers[config.params.outcome] } as any : answer(url)));
+    const page = renderPage('/it/vulnerabilities?view=updates&exploited=1');
+    expect(screen.queryByTestId('updates-summary')).toBeNull();
+    listed(SEVERITY);
+    act(() => grid.props!.onListAnswer({ total: 49, cves: 225, cves_closed: 184, cves_partly_closed: 8, cves_not_closed: 33 }));
+    const line = screen.getByTestId('updates-summary');
+    expect(line).toHaveTextContent('225 exploited: 184 closed everywhere · 8 in part · 33 with no fix established');
+    fireEvent.click(within(line).getByRole('button', { name: '8 in part' }));
+    expect(await screen.findByRole('heading', { name: '8 exploited vulnerabilities closed in part' })).toBeInTheDocument();
+    const rows = () => within(screen.getByTestId('update-cves')).getAllByRole('listitem').map((row) => row.lastElementChild!.textContent);
+    expect(rows()).toEqual(['Left: Tomcat on PAR-APP-01, openssl 3.0.13']);
+    expect(getMock.mock.calls.find(([url]) => url === '/vulnerabilities/updates/cves')![1]).toMatchObject({ params: { filters: JSON.stringify(SEVERITY), alerts: 'included', outcome: 'partly_closed' } });
+    // A CVE opens over the list, and closes on it.
+    fireEvent.click(screen.getByRole('button', { name: CVE }));
+    fireEvent.keyDown(await screen.findByRole('heading', { name: CVE }), { key: 'Escape' });
+    expect(await screen.findByRole('heading', { name: '8 exploited vulnerabilities closed in part' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('update-cves')).toBeNull());
+    fireEvent.click(within(line).getByRole('button', { name: '33 with no fix established' }));
+    expect(await screen.findByRole('heading', { name: '33 exploited vulnerabilities with no fix established' })).toBeInTheDocument();
+    await waitFor(() => expect(rows()).toEqual(['Tomcat on PAR-APP-01 · to confirm', 'Tomcat on PAR-APP-01, Tomcat on SRV-9']));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    // Nothing to say, no line.
+    act(() => grid.props!.onListAnswer({ total: 0, cves: 0 }));
+    expect(screen.queryByTestId('updates-summary')).toBeNull();
+    // Every vulnerability on screen, without the shortcut.
+    page.unmount();
+    renderPage();
+    act(() => grid.props!.onListAnswer({ total: 1, cves: 1, cves_closed: 1 }));
+    expect(screen.getByTestId('updates-summary')).toHaveTextContent(/^1 vulnerability: 1 closed everywhere$/);
+  });
+
+  it('says what was not verified under both views, and lists each of it on its record', async () => {
+    const answer = getMock.getMockImplementation()!;
+    let data: unknown = NOT_VERIFIED;
+    getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/not-verified' ? { data } as any : answer(url)));
+    renderPage();
+    expect(screen.queryByTestId('not-verified')).toBeNull();
+    listed(SEVERITY, 49);
+    const line = await screen.findByTestId('not-verified');
+    expect(line).toHaveTextContent('Not verified: 14 software products · 12 servers · 1 container');
+    expect(getMock.mock.calls.find(([url]) => url === '/vulnerabilities/not-verified')![1]).toMatchObject({ params: { filters: JSON.stringify(SEVERITY), alerts: 'included' } });
+    const servers = within(line).getByRole('button', { name: '12 servers' });
+    expect(servers).toHaveAttribute('aria-description', '10 Windows servers without a patch level\n2 Linux servers whose packages are not examined');
+    fireEvent.click(servers);
+    const panel = () => screen.getByTestId('not-verified-panel');
+    const links = () => within(panel()).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]);
+    expect(links()).toEqual([['WIN-7', '/it/assets/AST-7'], ['LNX-8', '/it/assets/a-8']]);
+    expect(panel()).toHaveTextContent('10 Windows servers without a patch levelWIN-7and 9 more');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(within(line).getByRole('button', { name: '14 software products' }));
+    expect(links()).toEqual([['Ansible', '/it/technologies/TEC-9#vulnerability-identifiers'], ['Watch', '/it/applications/APP-4#vulnerability-identifiers']]);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(within(line).getByRole('button', { name: '1 container' }));
+    expect(panel()).toHaveTextContent('nginx:1.27 · Watch');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Vulnerabilities' }));
+    await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities'));
+    listed(SEVERITY, 4);
+    expect(await screen.findByTestId('not-verified')).toHaveTextContent('12 servers');
+    // Nothing to say: no line.
+    data = { software: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE };
+    listed(EPSS, 4);
+    await waitFor(() => expect(screen.queryByTestId('not-verified')).toBeNull());
+  });
+
+  it('opens what a record or the home tile counts as not verified, and drops it from the address on close', async () => {
+    const answer = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/not-verified' ? { data: NOT_VERIFIED } as any : answer(url)));
+    renderPage('/it/vulnerabilities?view=updates&unverified=software');
+    listed({}, 3);
+    expect(await screen.findByRole('link', { name: 'Ansible' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('not-verified-panel')).toBeNull());
+    expect(screen.getByTestId('location').textContent).toBe('?view=updates');
+  });
+
+  it('asks for the exact number where it is filled in', async () => {
+    renderPage();
+    const unknown = { ...UPDATE, may_be_fixed: true, installed_version: null };
+    const asked = async (more: object) => {
+      getMock.mockImplementation(async (url: string) => ({ data: url === '/vulnerabilities/updates/detail' ? { ...UPDATE_DETAIL, ...unknown, ...more } : { items: [] } }) as any);
+      act(() => grid.props!.onCellClicked({ data: { ...unknown, id: JSON.stringify(more) } }));
+      await screen.findByRole('link', { name: 'Portal' });
+      const href = screen.getByRole('link', { name: 'Enter the number' }).getAttribute('href');
+      fireEvent.keyDown(document, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('update-summary')).toBeNull());
+      return href;
+    };
+    expect(await asked({})).toBe('/it/technologies/TEC-1/servers');
+    expect(await asked({ servers_list: UPDATE_DETAIL.servers_list.slice(0, 1) })).toBe('/it/assets/AST-1/operations');
+  });
+
+  it('says on the list what the packages hold, and leads to them', async () => {
+    renderPage('/it/vulnerabilities?view=list');
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
     act(() => grid.props!.onListAnswer({ total: 4, cves: 34, packages_cves: 1200, cves_total: 1234 }));
     const line = screen.getByTestId('vulnerabilities-aside');
@@ -321,10 +468,6 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     fireEvent.click(within(line).getByRole('button', { name: 'See the updates' }));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities/updates'));
     expect(screen.queryByTestId('vulnerabilities-aside')).toBeNull();
-    act(() => grid.props!.onListAnswer({ total: 4, servers_not_examined: 3 }));
-    expect(screen.getByTestId('vulnerabilities-aside')).toHaveTextContent('The packages of 3 servers are not examined: the record of each says why.');
-    act(() => grid.props!.onListAnswer({ total: 4, servers_not_examined: 0, containers_not_examined: 1 }));
-    expect(screen.getByTestId('vulnerabilities-aside')).toHaveTextContent(/^The packages of 1 container are not examined: the record of its application says why\.$/);
   });
 
   it('shows the packages that have a vulnerability in its panel, and no empty list of technologies', async () => {
@@ -342,7 +485,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
         servers_list: [{ asset_id: 'a-1', name: 'SRV-WEB-01', reference: 'AST-1', technology_id: null, technology_name: 'openssl', version_label: '3.0.13-0ubuntu3.4', via_asset_name: null }],
       },
     } : { data: { items: [] } }) as any);
-    renderPage('/it/vulnerabilities');
+    renderPage('/it/vulnerabilities?view=list');
     act(() => grid.props!.onCellClicked({ data: { id: 'r-1', cve_id: CVE }, column: { getColId: () => 'cve_id' } }));
     const items = within(await screen.findByTestId('vulnerability-packages')).getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual([
@@ -380,7 +523,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(sent.params).toEqual({ filters: JSON.stringify(SEVERITY), alerts: 'included', update: UPDATE.id });
     expect(screen.getByRole('heading', { name: 'Tomcat 9.0.80' })).toBeInTheDocument();
     const summary = screen.getByTestId('update-summary');
-    for (const text of ['Closes 3 vulnerabilities: 1 exploited, 2 critical or high', '11.0 (11.0.23) would close 2 more', 'End of support of 9.0:']) expect(summary).toHaveTextContent(text);
+    for (const text of ['Closes 3 vulnerabilities of 6', '11.0 (11.0.23) would close 2 more', 'End of support of 9.0:']) expect(summary).toHaveTextContent(text);
     for (const text of ['Closed (3)', 'To confirm (1)', 'Left open (2)', '1 application you cannot view']) expect(screen.getByText(text)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: CVE }));
     fireEvent.keyDown(await screen.findByRole('heading', { name: CVE }), { key: 'Escape' });
