@@ -97,8 +97,15 @@ function testFewMarkers() {
 }
 
 function testExtraStep() {
-  // Exploited, and never patched: the update turns RemoteFX off.
-  assert.deepEqual(judge(CURRENT, 'CVE-2020-1040', [says('CVE-2020-1040', '2020-07', 'windows server', '2019')]), KEPT);
+  // A servicing stack update: the build says nothing of it. The month is one the markers cover.
+  assert.deepEqual(judge(CURRENT, 'CVE-2020-1346', [says('CVE-2020-1346', '2019-05', 'windows server', '2019')]), KEPT);
+  // RemoteFX was never patched: the updates since April 2021 no longer contain it.
+  assert.notDeepEqual(judge(CURRENT, 'CVE-2020-1040', [says('CVE-2020-1040', '2019-05', 'windows server', '2019')]), KEPT);
+  // Published in September 2018, fixed by the update of January 2021 alone: the 12 months run from that one.
+  const LATE = 'CVE-2018-8455';
+  const rows = [says(LATE, '2018-09', 'windows server', '2019')];
+  assert.deepEqual(judge(CURRENT, LATE, rows), KEPT, 'August 2021 is 7 months later');
+  assert.deepEqual(judge(CURRENT, LATE, [...rows, ...month('2022-02', Array(5).fill('10.0.17763.2565'))]), [null, 'cve_org', '10.0.17763.2565']);
 }
 
 function testNamedByTheNvdAlone() {
@@ -117,7 +124,7 @@ function testNamedByTheNvdAlone() {
   assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, 'N/A')]), ['version_in_range', 'nvd']);
   assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, '10.0.0', 'publication')]), [null, 'cve_org']);
   assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', 'windows server 2016', '10.0.14393.0', '10.0.14393.2999')]), [null, 'cve_org'], 'it names another release only');
-  assert.equal(windowsUpdates(MARKERS, [{ ...named[0], cve_id: 'CVE-2020-1040' }]).get('CVE-2020-1040'), undefined, 'one known to need another step stays');
+  assert.equal(windowsUpdates(MARKERS, [{ ...named[0], cve_id: 'CVE-2020-1346' }]).get('CVE-2020-1346'), undefined, 'one known to need another step stays');
   // CredSSP: the update alone does not close it, a policy is to be set.
   const own = windowsUpdates(MARKERS, [{ cve_id: 'CVE-2018-0886', month: '2018-03', product: EVERY_2019.product }]).get('CVE-2018-0886');
   assert.deepEqual(own?.map(({ unsure }) => unsure), [true]);

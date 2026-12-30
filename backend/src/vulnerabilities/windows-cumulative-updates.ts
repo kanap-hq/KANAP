@@ -33,13 +33,13 @@ const PUBLISHED_BEFORE = '2025-04-01';
 /**
  * Fixed otherwise than by the cumulative update of the time, as the page of each one says
  * (https://msrc.microsoft.com/update-guide/vulnerability/<CVE>, read in December 2026): they stay.
+ * The six of RemoteFX vGPU (CVE-2020-1032 to 1043) are not here: no patch, and the updates since April 2021
+ * no longer contain the feature (KB4570006).
  */
 const ANOTHER_STEP = new Set([
-  'CVE-2018-8455', // fixed in January 2021 only on 2012 R2 (KB4598285) and 2016 (KB4598243)
   'CVE-2018-8566', // servicing stack update (KB4465659, KB4465664)
   'CVE-2019-1316', // setup dynamic update (KB4519335, KB4519337)
   'CVE-2020-0689', // separate Secure Boot update (KB5012170)
-  'CVE-2020-1032', 'CVE-2020-1036', 'CVE-2020-1040', 'CVE-2020-1041', 'CVE-2020-1042', 'CVE-2020-1043', // RemoteFX vGPU: no patch
   'CVE-2020-1346', // servicing stack update (KB4565912, KB4558997)
   'CVE-2021-1731', // the PFX files are to be made again after the update
 ]);
@@ -59,6 +59,8 @@ const OWN_STEP = new Set([
   'CVE-2022-34301', 'CVE-2022-34302', 'CVE-2022-34303', // boot loaders: separate Secure Boot update (KB5012170)
   'CVE-2023-20569', // AMD processors: a setting to make
 ]);
+/** Fixed by a cumulative update much later than published: in January 2021 on 2012 R2 (KB4598285) and 2016 (KB4598243). */
+const FIXED_LATE: Record<string, string> = { 'CVE-2018-8455': '2021-01' };
 /** The month the updates of these releases became cumulative; from the first day for the later ones. */
 const CUMULATIVE_SINCE: Record<string, string> = { '2012': '2016-10', '2012 r2': '2016-10' };
 
@@ -75,10 +77,11 @@ export function isWindowsServer(tech: { products: readonly string[]; names: read
 }
 
 const CORE = / ?(?:server )?core installation$/;
-const monthNumber = (month: string): number => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
+export const monthNumber = (month: string): number => Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7));
 const segments = (build: string): number[] => build.split('.').map(Number);
-const isBuild = (text: string | null | undefined): text is string => /^\d+\.\d+\.\d+\.\d+$/.test(text ?? '');
-const branchOf = (build: string): string => build.slice(0, build.lastIndexOf('.'));
+export const isBuild = (text: string | null | undefined): text is string => /^\d+\.\d+\.\d+\.\d+$/.test(text ?? '');
+/** The updates a build belongs to: `10.0.17763` for Windows; for SQL Server, its track (`14.0.3`: 14.0.3000 to 14.0.3999). */
+export const trackOf = (build: string): string => (/^1[3-7]\./.test(build) ? build.replace(/\d{3}\.\d+$/, '') : build.slice(0, build.lastIndexOf('.')));
 
 /** The release a statement speaks of, and whether it has no bound: "until publication", or the name alone. */
 function readStatement(productKey: string, version: ParsedAffectedVersion): { release: string; unbounded: boolean } | null {
@@ -106,7 +109,7 @@ export function windowsUpdates(rows: readonly MicrosoftStatement[], named: reado
       const key = `${cve}|${release}`;
       const seen = unbounded.get(key);
       if (seen) seen.every &&= statement.unbounded;
-      else unbounded.set(key, { cve, release, month: monthNumber(month), every: statement.unbounded });
+      else unbounded.set(key, { cve, release, month: monthNumber(FIXED_LATE[cve] ?? month), every: statement.unbounded });
       const end = version.lessThan?.trim();
       if (version.status !== 'affected' || !isBuild(end)) continue;
       const months = ends.get(release) ?? ends.set(release, new Map()).get(release)!;
@@ -118,22 +121,25 @@ export function windowsUpdates(rows: readonly MicrosoftStatement[], named: reado
   const markers = new Map(Array.from(ends, ([release, months]) => [release, monthBuilds(months)]));
   const updates = new Map<string, WindowsUpdate[]>();
   const add = (cve: string, release: string, month: number, unsure?: boolean) => {
-    const marker = markers.get(release)?.find((known) => known.month >= month + MARGIN_MONTHS);
-    if (marker) updates.set(cve, [...(updates.get(cve) ?? []), { release, build: marker.build, ...(unsure ? { unsure: true as const } : {}) }]);
+    const build = laterMonth(markers.get(release) ?? [], month);
+    if (build) updates.set(cve, [...(updates.get(cve) ?? []), { release, build, ...(unsure ? { unsure: true as const } : {}) }]);
   };
   for (const { cve, release, month, every } of unbounded.values()) if (every && !ANOTHER_STEP.has(cve)) add(cve, release, month);
   for (const { cve_id: cve, month, product } of named) {
     // One product for 2012 and 2012 R2.
     for (const release of RELEASES.filter((known) => known.replace(/ r2$/, '') === product.replace('o:microsoft:windows_server_', ''))) {
       if (unbounded.has(`${cve}|${release}`) || ANOTHER_STEP.has(cve)) continue;
-      add(cve, release, monthNumber(month), OWN_STEP.has(cve) || month < (CUMULATIVE_SINCE[release] ?? '') || undefined);
+      add(cve, release, monthNumber(FIXED_LATE[cve] ?? month), OWN_STEP.has(cve) || month < (CUMULATIVE_SINCE[release] ?? '') || undefined);
     }
   }
   return updates;
 }
 
+/** The build of the first month known past the margin. */
+export const laterMonth = (builds: ReadonlyArray<{ month: number; build: string }>, month: number): string | undefined => builds.find((known) => known.month >= month + MARGIN_MONTHS)?.build;
+
 /** The build of each month that has enough bounded vulnerabilities, oldest month first. */
-function monthBuilds(months: Map<number, Map<string, string>>): Array<{ month: number; build: string }> {
+export function monthBuilds(months: Map<number, Map<string, string>>): Array<{ month: number; build: string }> {
   return Array.from(months, ([month, builds]) => ({ month, builds: Array.from(builds.values()) }))
     .filter(({ builds }) => builds.length >= MONTH_MINIMUM)
     .map(({ month, builds }) => ({
@@ -150,8 +156,8 @@ function reached(version: MatchVersion, updates: readonly WindowsUpdate[] | unde
   const installed = version.cpe_version?.trim() || version.label?.trim();
   if (!isBuild(installed)) return null;
   const [, year, r2] = /\b(20\d\d)(?:\s*(r2))?\b/i.exec(version.label ?? '') ?? [];
-  const update = updates.find(({ release }) => release === (r2 ? `${year} r2` : year));
-  if (!update || branchOf(update.build) !== branchOf(installed) || compareSegments(segments(installed), segments(update.build)) < 0) return null;
+  const update = updates.find(({ release, build }) => release === (r2 ? `${year} r2` : year) && trackOf(build) === trackOf(installed));
+  if (!update || compareSegments(segments(installed), segments(update.build)) < 0) return null;
   return update;
 }
 
@@ -193,7 +199,7 @@ export async function readWindowsUpdates(mg: Pick<EntityManager, 'query'>): Prom
  * CVE is an ordinary verdict.
  */
 export const cumulativeMonthSql = (row: string): string => `CASE
-    WHEN NOT ${row}.matching AND ${row}.verdict_source = 'cve_org' AND ${row}.verdict_fixed_version ~ '^(6|10)[.][0-9]+[.][0-9]+[.][0-9]+$'
+    WHEN NOT ${row}.matching AND ${row}.verdict_source = 'cve_org' AND ${row}.verdict_fixed_version ~ '^(6|10|1[3-7])[.][0-9]+[.][0-9]+[.][0-9]+$'
     THEN (SELECT to_char(m.published_at AT TIME ZONE 'UTC', 'YYYY-MM') FROM vulnerability_cve_records m
            WHERE m.cve_id = ${row}.cve_id
              AND NOT EXISTS (SELECT 1 FROM vulnerability_cve_affected b
