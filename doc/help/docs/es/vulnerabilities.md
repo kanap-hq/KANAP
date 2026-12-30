@@ -165,7 +165,7 @@ El alcance a través de otro activo sigue visible, sin contarse: en el panel lat
 
 ### Sin verificar { #not-verified }
 
-Una línea encima de la cuadrícula cuenta lo que Kadratis no ha podido verificar, por ejemplo «Sin verificar: 14 software · 12 servidores · 1 contenedor». Pase el cursor sobre un número para leer los motivos. Haga clic en él para ver los nombres. Cada nombre abre la pestaña **Vulnerabilidades** de su ficha (la propia página si es una utilidad), donde puede completarla. Junto a un servidor Linux o un contenedor, unas palabras dicen por qué no se ha examinado, por ejemplo «ningún inventario importado»: pase el cursor sobre ellas para leer el detalle. La línea sigue los filtros de servidores, aplicaciones y software. Las fichas de los activos y de las aplicaciones también la muestran.
+Una línea encima de la cuadrícula cuenta lo que Kadratis no ha podido verificar, por ejemplo «Sin verificar: 14 programas · 12 servidores · 1 contenedor». Pase el cursor sobre un número para leer los motivos. Haga clic en él para ver los nombres. Cada nombre abre la pestaña **Vulnerabilidades** de su ficha (la propia página si es una utilidad), donde puede completarla. Junto a un servidor Linux o un contenedor, unas palabras dicen por qué no se ha examinado, por ejemplo «ningún inventario importado»: pase el cursor sobre ellas para leer el detalle. La línea sigue los filtros de servidores, aplicaciones y software. Las fichas de los activos y de las aplicaciones también la muestran.
 
 | Motivo | Qué hacer |
 |---|---|
