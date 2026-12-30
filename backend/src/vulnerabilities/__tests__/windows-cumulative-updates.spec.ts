@@ -102,24 +102,30 @@ function testExtraStep() {
 }
 
 function testNamedByTheNvdAlone() {
-  // EternalBlue on Windows Server 2016, named in a sentence: a build of a year later is to confirm, an older one stays concerned.
+  // EternalBlue on Windows Server 2016, named in a sentence: a build of a year later has its update, an older one stays concerned.
   const named = [{ cve_id: CVE, month: '2019-05', product: EVERY_2019.product }];
   const judged = (version: MatchVersion, rows: MicrosoftStatement[] = [], criterion = EVERY_2019) => {
     const updates = windowsUpdates([...MARKERS, ...rows], named).get(CVE);
     const { basis, decidedBy } = arbitrate([withoutDate(nvdReading(version, [criterion]), version, updates), cumulativeReading(version, updates)].filter((reading): reading is SourceReading => reading != null));
     return [basis, decidedBy];
   };
-  assert.deepEqual(judged(CURRENT), ['version_not_comparable', 'nvd']);
+  assert.deepEqual(judged(CURRENT), [null, 'cve_org']);
   assert.deepEqual(judged(v('2019', '10.0.17763.1576')), ['version_in_range', 'nvd'], 'a build below the marker');
   assert.deepEqual(judged(v('2019', null)), ['version_in_range', 'nvd'], 'no exact number');
   assert.deepEqual(judged(CURRENT, [], { ...EVERY_2019, version_end: '10.0.17763.9999', end_including: false }), ['version_in_range', 'nvd'], 'a bound decides');
   // Microsoft speaks of this release: its word counts (a setting to turn on), or the update sets it aside.
   assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, 'N/A')]), ['version_in_range', 'nvd']);
   assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, '10.0.0', 'publication')]), [null, 'cve_org']);
-  assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', 'windows server 2016', '10.0.14393.0', '10.0.14393.2999')]), ['version_not_comparable', 'nvd'], 'it names another release only');
+  assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', 'windows server 2016', '10.0.14393.0', '10.0.14393.2999')]), [null, 'cve_org'], 'it names another release only');
   assert.equal(windowsUpdates(MARKERS, [{ ...named[0], cve_id: 'CVE-2020-1040' }]).get('CVE-2020-1040'), undefined, 'one known to need another step stays');
-  const old = windowsUpdates(month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2'), [{ ...named[0], product: 'o:microsoft:windows_server_2012' }]).get(CVE);
-  assert.deepEqual(old, [{ release: '2012 r2', build: '6.3.9600.19871', unsure: true }]);
+  // CredSSP: the update alone does not close it, a policy is to be set.
+  const own = windowsUpdates(MARKERS, [{ cve_id: 'CVE-2018-0886', month: '2018-03', product: EVERY_2019.product }]).get('CVE-2018-0886');
+  assert.deepEqual(own?.map(({ unsure }) => unsure), [true]);
+  assert.equal(withoutDate(nvdReading(CURRENT, [EVERY_2019]), CURRENT, own)!.verdict, 'unknown', 'to confirm');
+  // The updates of 2012 R2 are cumulative since October 2016.
+  const of2012 = (name: string) => windowsUpdates(month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2'), [{ cve_id: CVE, month: name, product: 'o:microsoft:windows_server_2012' }]).get(CVE);
+  assert.deepEqual(of2012('2016-10'), [{ release: '2012 r2', build: '6.3.9600.19871' }]);
+  assert.deepEqual(of2012('2016-09'), [{ release: '2012 r2', build: '6.3.9600.19871', unsure: true }]);
 }
 
 function testWindowsOnly() {

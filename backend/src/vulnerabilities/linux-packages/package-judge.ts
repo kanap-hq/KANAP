@@ -85,6 +85,15 @@ const RPM_KEY = 'gpg-pubkey';
 const add = (into: string[], cves: readonly string[]) => { for (const cve of cves) into.push(cve); };
 const nothing = (): PackageVerdict => ({ target: null, cves: [], doubtful: [], reserved: [], reservedTarget: null, unfixed: [], reasons: [] });
 
+/**
+ * The version of the source behind a version the lists no longer give, for a package whose versions are its
+ * source's with an epoch before them, in every one they give: `bsdutils 1:2.38.1-5` of `util-linux 2.38.1-5`.
+ */
+function ofItsSource(other: ReadonlyMap<string, string>, version: string): string | undefined {
+  const bare = (text: string) => (/^[1-9]\d*:/.test(text) ? withoutRebuild(text).replace(/^\d+:/, '') : null);
+  return other.size > 0 && Array.from(other).every(([own, built]) => bare(own) === built) ? bare(version) ?? undefined : undefined;
+}
+
 /** What is known of one release: the lists of its packages, and its advisories. It answers for each package once per version. */
 export class ReleaseJudge {
   /** The sources that build a package: one as a rule, two when an update moved it. `other`: its versions that are not its source's. */
@@ -162,7 +171,7 @@ export class ReleaseJudge {
     if (KERNEL_PART.deb.test(name)) return { kind: 'kernel_part' };
     const sources = this.sourcesOfPackage.get(name);
     if (!sources) return { kind: 'unrecognised' };
-    const versionIn = (one: { other: Map<string, string> | null }) => (one.other ? one.other.get(version) : withoutRebuild(version));
+    const versionIn = (one: { other: Map<string, string> | null }) => (one.other ? one.other.get(version) ?? ofItsSource(one.other, version) : withoutRebuild(version));
     const { source, other } = sources.find((one) => this.versionsOf(one.source).has(versionIn(one) ?? '')) ?? sources[sources.length - 1];
     if (KERNEL_SOURCE.test(source)) return { kind: 'kernel_part' };
     const known = this.versionsOf(source);

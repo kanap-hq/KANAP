@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { distributionsOf, onDistributions, readDistributions } from '../distribution-platforms';
+import { distributionsOf, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
 
 // A vulnerability of the packaging of a distribution, that the NVD tells of the software itself.
 
@@ -18,6 +18,18 @@ assert.equal(said('a:redis:redis', []), null);
 const reading = { source: 'nvd' as const, verdict: 'affected' as const, bounded: false, fixedVersion: null };
 assert.equal(onDistributions(reading, ['Debian 9'])!.verdict, 'unknown');
 assert.deepEqual([onDistributions({ ...reading, bounded: true }, ['Debian 9'])!.verdict, onDistributions(reading, undefined)!.verdict, onDistributions(null, ['Debian 9'])], ['affected', 'affected', null], 'a bound decides');
+
+// CVE-2022-0543 on Ubuntu 22.04: a later release than those named. An earlier one, or a system that is not known, may be concerned.
+const named = ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'];
+const ubuntu = (version: string | null) => serverSystem(['o:canonical:ubuntu_linux'], version);
+const redhat = serverSystem(['o:redhat:enterprise_linux'], '9.3');
+for (const system of [ubuntu('22.04 LTS'), serverSystem(['o:debian:debian_linux'], '12 (Bookworm)'), redhat, serverSystem(['o:microsoft:windows_server_2022'], '2022')]) assert.equal(runsOn(system!, named), false, JSON.stringify(system));
+for (const system of [ubuntu('20.04.6'), ubuntu('21.04'), ubuntu('18.04'), ubuntu(null), serverSystem(['o:debian:debian_linux'], '11')]) assert.equal(runsOn(system!, named), true, JSON.stringify(system));
+assert.equal(runsOn(ubuntu('22.04')!, ['Debian 9, 10, 11']), true, 'Ubuntu takes the packages of Debian');
+assert.equal(runsOn(redhat!, ['Red Hat Enterprise Linux']), true, 'no version named: every one');
+assert.equal(serverSystem(['o:linux:linux_kernel'], null), null);
+const verdictOn = (...systems: Array<ReturnType<typeof ubuntu>>) => onDistributions(reading, named, systems)!.verdict;
+assert.deepEqual([verdictOn(ubuntu('22.04')), verdictOn(ubuntu('22.04'), ubuntu('20.04')), verdictOn(ubuntu('22.04'), null), verdictOn()], ['not_affected', 'unknown', 'unknown', 'unknown']);
 
 void (async () => {
   const asked: unknown[][] = [];

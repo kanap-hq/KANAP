@@ -9,7 +9,10 @@
  *
  * The NVD also names a release alone where Microsoft says nothing of it in a field that is read: a sentence
  * until 2018 (EternalBlue: "The SMBv1 server in Microsoft Windows Vista SP2; ... Windows Server 2016"), or
- * other releases only. Nobody read those one by one: at such a build they are to confirm, never set aside.
+ * other releases only. The monthly bulletins of Microsoft were read for each of them (the 843 of December
+ * 2026, api.msrc.microsoft.com): fixed by the cumulative update of the release, or the release is not named.
+ * The exceptions are `OWN_STEP`, and what came out before the updates of a release were cumulative
+ * (`CUMULATIVE_SINCE`): those are to confirm at such a build, never set aside.
  *
  * The arbitration (`arbitrate`) reads it last: any bound that compares wins. Everything comes from
  * the records already in the database, read once per pass (`readWindowsUpdates`).
@@ -40,6 +43,24 @@ const ANOTHER_STEP = new Set([
   'CVE-2020-1346', // servicing stack update (KB4565912, KB4558997)
   'CVE-2021-1731', // the PFX files are to be made again after the update
 ]);
+
+/**
+ * Named by the NVD alone, and not fixed by the cumulative update alone, as the bulletin or the advisory of
+ * Microsoft says: a setting to make, a separate update, or no fix.
+ */
+const OWN_STEP = new Set([
+  'CVE-2016-7247', // Secure Boot: the revocation depends on the firmware
+  'CVE-2017-8563', // LdapEnforceChannelBinding to set (KB4034879)
+  'CVE-2018-0886', // CredSSP: a group policy to set
+  'CVE-2018-3639', // speculative store bypass: a registry value to set (ADV180012)
+  'CVE-2018-17612', // certificates of a third party to remove (ADV180029)
+  'CVE-2019-9510', // Remote Desktop and the lock screen: by design, no fix
+  'CVE-2020-15705', 'CVE-2020-15706', 'CVE-2020-15707', // GRUB: separate Secure Boot update
+  'CVE-2022-34301', 'CVE-2022-34302', 'CVE-2022-34303', // boot loaders: separate Secure Boot update (KB5012170)
+  'CVE-2023-20569', // AMD processors: a setting to make
+]);
+/** The month the updates of these releases became cumulative; from the first day for the later ones. */
+const CUMULATIVE_SINCE: Record<string, string> = { '2012': '2016-10', '2012 r2': '2016-10' };
 
 /** One `affected` block of a Microsoft record that names a Windows Server. `month`: its publication, `2020-08`. */
 export type MicrosoftStatement = { cve_id: string; month: string; product_key: string; versions: ParsedAffectedVersion[] };
@@ -96,15 +117,16 @@ export function windowsUpdates(rows: readonly MicrosoftStatement[], named: reado
   }
   const markers = new Map(Array.from(ends, ([release, months]) => [release, monthBuilds(months)]));
   const updates = new Map<string, WindowsUpdate[]>();
-  const add = (cve: string, release: string, month: number, unsure?: true) => {
+  const add = (cve: string, release: string, month: number, unsure?: boolean) => {
     const marker = markers.get(release)?.find((known) => known.month >= month + MARGIN_MONTHS);
-    if (marker) updates.set(cve, [...(updates.get(cve) ?? []), { release, build: marker.build, ...(unsure ? { unsure } : {}) }]);
+    if (marker) updates.set(cve, [...(updates.get(cve) ?? []), { release, build: marker.build, ...(unsure ? { unsure: true as const } : {}) }]);
   };
   for (const { cve, release, month, every } of unbounded.values()) if (every && !ANOTHER_STEP.has(cve)) add(cve, release, month);
   for (const { cve_id: cve, month, product } of named) {
     // One product for 2012 and 2012 R2.
     for (const release of RELEASES.filter((known) => known.replace(/ r2$/, '') === product.replace('o:microsoft:windows_server_', ''))) {
-      if (!unbounded.has(`${cve}|${release}`) && !ANOTHER_STEP.has(cve)) add(cve, release, monthNumber(month), true);
+      if (unbounded.has(`${cve}|${release}`) || ANOTHER_STEP.has(cve)) continue;
+      add(cve, release, monthNumber(month), OWN_STEP.has(cve) || month < (CUMULATIVE_SINCE[release] ?? '') || undefined);
     }
   }
   return updates;
@@ -139,7 +161,7 @@ export function cumulativeReading(version: MatchVersion, updates: readonly Windo
   return update && !update.unsure ? { source: 'cve_org', verdict: 'not_affected', bounded: false, cumulative: true, fixedVersion: update.build } : null;
 }
 
-/** The reading of the NVD, to confirm when it names the release alone and the build is of a year later. */
+/** The reading of the NVD, to confirm when it names the release alone, the build is of a year later and the update alone does not fix it. */
 export function withoutDate(reading: SourceReading | null, version: MatchVersion, updates: readonly WindowsUpdate[] | undefined): SourceReading | null {
   return reading?.verdict === 'affected' && !reading.bounded && reached(version, updates)?.unsure ? { ...reading, verdict: 'unknown' } : reading;
 }
@@ -166,14 +188,14 @@ export async function readWindowsUpdates(mg: Pick<EntityManager, 'query'>): Prom
 }
 
 /**
- * The month Microsoft published a CVE that this rule set aside (`2020-08`), null for any other row.
+ * The month a CVE that this rule set aside came out (`2020-08`), null for any other row.
  * The verdict keeps the build that showed the fix: a build Microsoft gives as a bound of that very
  * CVE is an ordinary verdict.
  */
 export const cumulativeMonthSql = (row: string): string => `CASE
     WHEN NOT ${row}.matching AND ${row}.verdict_source = 'cve_org' AND ${row}.verdict_fixed_version ~ '^(6|10)[.][0-9]+[.][0-9]+[.][0-9]+$'
     THEN (SELECT to_char(m.published_at AT TIME ZONE 'UTC', 'YYYY-MM') FROM vulnerability_cve_records m
-           WHERE m.cve_id = ${row}.cve_id AND m.assigner = 'microsoft'
+           WHERE m.cve_id = ${row}.cve_id
              AND NOT EXISTS (SELECT 1 FROM vulnerability_cve_affected b
                               WHERE b.cve_id = m.cve_id AND b.versions @> jsonb_build_array(jsonb_build_object('lessThan', ${row}.verdict_fixed_version))))
   END`;

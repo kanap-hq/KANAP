@@ -1,14 +1,15 @@
 import type { EntityManager } from 'typeorm';
 import type { SourceReading } from './vulnerability-arbitration';
-import type { MatchCriterion } from './vulnerability-rules';
+import { compareSegments, versionSegments, type MatchCriterion, type MatchVersion } from './vulnerability-rules';
 
 /**
  * A vulnerability of the packaging of a Linux distribution, told of the software itself: CVE-2022-0543
  * is in the Redis of Debian and Ubuntu, and the NVD writes "Redis, any version, running on Debian 9".
  * The cache keeps the platforms (criteria that are not `vulnerable`) without the "running on" that ties
  * them to a product, so they are read only where they can be of nothing else: the CVE names this
- * product alone, and every system beside it is a distribution somebody else publishes. Nothing is ruled
- * out: the row is to confirm, with the distributions the NVD names.
+ * product alone, and every system beside it is a distribution somebody else publishes. The row is to
+ * confirm, with the distributions the NVD names, unless the servers that hold the version are known to run
+ * another one (`runsOn`): those are not concerned.
  */
 const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:debian:debian_linux$/, 'Debian'],
@@ -26,6 +27,39 @@ const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:gentoo:linux$/, 'Gentoo'],
   [/^o:alpinelinux:alpine_linux$/, 'Alpine Linux'],
 ];
+
+/** The distribution a server runs, as its operating system names it. */
+export type ServerSystem = { distribution: string; version: string | null };
+
+/** The distribution of a system by its CPE products, `Windows` for a server that runs none; null for a system that is not known. */
+export function serverSystem(products: readonly string[], version: string | null): ServerSystem | null {
+  if (products.some((product) => product.startsWith('o:microsoft:'))) return { distribution: 'Windows', version };
+  const distribution = products.map((product) => DISTRIBUTIONS.find(([pattern]) => pattern.test(product))?.[1]).find(Boolean);
+  return distribution ? { distribution, version } : null;
+}
+
+/** Distributions that take the packages of one another: what is said of one may hold for the next. */
+const FAMILIES = [
+  ['Debian', 'Ubuntu'],
+  ['Red Hat Enterprise Linux', 'Fedora', 'CentOS', 'Oracle Linux', 'Rocky Linux', 'AlmaLinux', 'Amazon Linux'],
+  ['openSUSE Leap', 'openSUSE', 'SUSE Linux Enterprise'],
+];
+
+/**
+ * Whether a system may be concerned by what is said of the distributions `named` (`Debian 9, 10, 11`). It is
+ * not when none of its family is named, or when it is a later release than every one named of its own:
+ * Ubuntu 22.04 beside `Ubuntu 20.04, 21.10`. An earlier one may only have been out of support.
+ */
+export function runsOn({ distribution, version }: ServerSystem, named: readonly string[]): boolean {
+  const names = (of: string) => named.find((text) => text === of || (text.startsWith(`${of} `) && /^\d/.test(text.slice(of.length + 1))));
+  const own = names(distribution);
+  if (!own) return !!FAMILIES.find((family) => family.includes(distribution))?.some(names);
+  const segments = versionSegments(version);
+  return !segments || own.slice(distribution.length + 1).split(', ').some((text) => {
+    const said = versionSegments(text);
+    return !said || compareSegments(segments.slice(0, said.length), said) <= 0;
+  });
+}
 
 /** Whether a CPE product is a Linux distribution. */
 export const isLinuxDistribution = (product: string): boolean => DISTRIBUTIONS.some(([pattern]) => pattern.test(product));
@@ -75,6 +109,9 @@ export async function readDistributions(
   return found;
 }
 
-/** The reading of the NVD, to confirm when it holds on distributions alone. */
-export const onDistributions = (reading: SourceReading | null, distributions: readonly string[] | undefined): SourceReading | null =>
-  (distributions && reading?.verdict === 'affected' && !reading.bounded ? { ...reading, verdict: 'unknown' } : reading);
+/** The reading of the NVD when it holds on distributions alone: to confirm, or not concerned when every server of the version runs another one. */
+export function onDistributions(reading: SourceReading | null, distributions: readonly string[] | undefined, systems?: MatchVersion['systems']): SourceReading | null {
+  if (!distributions || reading?.verdict !== 'affected' || reading.bounded) return reading;
+  const elsewhere = !!systems?.length && systems.every((system) => !!system && !runsOn(system, distributions));
+  return { ...reading, verdict: elsewhere ? 'not_affected' : 'unknown' };
+}

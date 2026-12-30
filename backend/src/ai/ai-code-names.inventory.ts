@@ -73,7 +73,7 @@ export const AI_NOT_CODE_FIELDS: Readonly<Record<string, Readonly<Record<string,
   technology_versions: { label: FREE, technology: NAME, end_of_support_year: DATE_PART },
   utilities: { reference: REFERENCE, publisher: NAME, version: FREE },
   users: { company: NAME, department: NAME, primary_role: NAME, roles: NAME, team: NAME },
-  vulnerabilities: { technology: NAME, version: FREE, asset: REFERENCE, application: REFERENCE },
+  vulnerabilities: { technology: NAME, version: FREE, asset: REFERENCE, application: REFERENCE, digest: REFERENCE },
   cost_centers: { company: NAME, budget_holder: NAME },
   exchange_rates: { currency: CURRENCY, against: CURRENCY },
 };

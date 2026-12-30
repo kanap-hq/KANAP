@@ -1,4 +1,5 @@
 import { numberFromInventorySql } from '../common/link-provenance';
+import { everyKind } from '../technologies/software-kind';
 import { inServiceSql } from '../technologies/technology-reach.service';
 import { answeredByPackagesSql } from './linux-packages/package-counts';
 import { KADRATIS_SOURCE } from './vendor-fixes';
@@ -19,14 +20,18 @@ export const LAST_RUN = `SELECT (cursor->>'completed_run_at')::timestamptz FROM 
 export const writtenAtSql = (link: string) =>
   `min(CASE WHEN (${link}.source = 'agent' AND ${link}.source_ref IS NOT NULL) OR ${numberFromInventorySql(link)} THEN COALESCE(${link}.observed_at, ${link}.created_at) ELSE '-infinity' END)`;
 
-/** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at, first_at), each number of a version once per kind of link. A link the packages of its server answer for is not in use, nor the link of an application without version when its servers say it (`saidByOwnServersSql`). */
+/** The links in use of the technologies `technologies` (an array): (technology_id, technology_version_id, installed_version, linked_at, written_at, first_at, systems), each number of a version once per kind of link. `systems`: the operating system of each kind of server they are on (`{ products, version }`), null for a server whose system is not recorded and for the applications. A link the packages of its server answer for is not in use, nor the link of an application without version when its servers say it (`saidByOwnServersSql`). */
 export const linksInUseSql = (tenant: string, technologies: string) => `
-         SELECT at.technology_id, at.technology_version_id, at.installed_version, max(at.created_at) AS linked_at, ${writtenAtSql('at')} AS written_at, min(at.created_at) AS first_at FROM asset_technologies at
+         SELECT at.technology_id, at.technology_version_id, at.installed_version, max(at.created_at) AS linked_at, ${writtenAtSql('at')} AS written_at, min(at.created_at) AS first_at,
+                jsonb_agg(DISTINCT CASE WHEN sys.id IS NOT NULL THEN jsonb_build_object('products', sys.cpe_products, 'version', COALESCE(os.installed_version, sv.label)) END) AS systems FROM asset_technologies at
            JOIN assets a ON a.tenant_id = ${tenant} AND a.id = at.asset_id AND a.status IS DISTINCT FROM 'retired'
+           LEFT JOIN asset_technologies os ON os.tenant_id = ${tenant} AND os.asset_id = at.asset_id AND os.is_operating_system
+           LEFT JOIN technologies sys ON sys.tenant_id = ${tenant} AND sys.id = os.technology_id${everyKind('the system of the server')}
+           LEFT JOIN technology_versions sv ON sv.tenant_id = ${tenant} AND sv.id = os.technology_version_id
           WHERE at.tenant_id = ${tenant} AND at.technology_id = ANY(${technologies}) AND NOT ${answeredByPackagesSql('at')}
           GROUP BY 1, 2, 3
          UNION ALL
-         SELECT d.technology_id, d.technology_version_id, d.installed_version, max(d.created_at), ${writtenAtSql('d')}, min(d.created_at) FROM application_technologies d
+         SELECT d.technology_id, d.technology_version_id, d.installed_version, max(d.created_at), ${writtenAtSql('d')}, min(d.created_at), '[null]'::jsonb FROM application_technologies d
           WHERE d.tenant_id = ${tenant} AND d.technology_id = ANY(${technologies})
             AND EXISTS (SELECT 1 FROM applications ap WHERE ap.tenant_id = ${tenant} AND ap.id = d.application_id AND ${inServiceSql('ap')})
             AND NOT ${saidByOwnServersSql('d', { tenant, technologies })}

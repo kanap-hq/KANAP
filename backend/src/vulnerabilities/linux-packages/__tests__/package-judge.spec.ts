@@ -25,10 +25,12 @@ async function main() {
       { name: 'linux-hwe-6.11', ecosystem: U, fixed: '6.11.0-29.29~24.04.1', binaries: ['linux-image-6.11.0-29-generic'] },
     ]),
     ubuntuRecord('CVE-2026-0007', [{ name: 'samba', ecosystem: U, fixed: '2:4.19.5+dfsg-4ubuntu9.4' }]),
+    ubuntuRecord('CVE-2026-0008', [{ name: 'util-linux', ecosystem: U, fixed: '2.39.3-9ubuntu6.1' }]),
   ]));
   noble.addIndex([
     source('openssl', ['3.0.13-0ubuntu3', '3.0.13-0ubuntu3.18'], ['openssl', 'libssl3t64']), source('tomcat9', ['9.0.70-2ubuntu0.1']), source('tomcat10', ['10.1.16-1', '10.1.16-1ubuntu0.1']),
     source('samba', ['2:4.19.5+dfsg-4ubuntu9'], ['samba', 'libldb2'], [['libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9', '2:4.19.5+dfsg-4ubuntu9']]), source('curl', ['8.5.0-2ubuntu10']),
+    source('util-linux', ['2.39.3-9ubuntu6', '2.39.3-9ubuntu6.6'], ['util-linux', 'bsdutils'], [['bsdutils', '1:2.39.3-9ubuntu6.6', '2.39.3-9ubuntu6.6']]),
     source('linux', ['6.8.0-31.31'], ['linux-tools-common']), source('gcc-14', ['14-20240412-0ubuntu1'], ['libgcc-s1']), source('gcc-15', ['15-20250404-0ubuntu1'], ['libgcc-s1']),
   ]);
   assert.deepEqual(noble.judge(pkg('libssl3t64', '3.0.13-0ubuntu3.5')), {
@@ -47,6 +49,8 @@ async function main() {
   // A package with a version of its own answers for its source's.
   assert.deepEqual(said(noble.judge(pkg('libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9'))).cves, ['CVE-2026-0007']);
   assert.deepEqual(said(noble.judge(pkg('libldb2', '2:2.8.0+samba4.19.5+dfsg-4ubuntu9.1'))).reasons, ['source_version']);
+  // Its own version is always its source's with an epoch: a version the lists no longer give is read the same way.
+  assert.deepEqual([said(noble.judge(pkg('bsdutils', '1:2.39.3-9ubuntu6'))).cves, said(noble.judge(pkg('bsdutils', '1:2.39.3-9ubuntu6.6'))).cves], [['CVE-2026-0008'], []]);
   // A package that changed of source: the one that has the version.
   assert.equal((noble.judge(pkg('libgcc-s1', '14-20240412-0ubuntu1')) as any).source, 'gcc-14');
   // Ubuntu Pro
