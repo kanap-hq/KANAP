@@ -1,0 +1,171 @@
+import { Box, IconButton, Link as MLink, Stack, Typography } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import { Fragment } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
+import TextTooltip from '../../../components/workspace/TextTooltip';
+import { otherApplications, softwareRecord, type SoftwareApplication } from '../../../utils/softwareRecord';
+import type { SoftwareKind } from '../../../utils/softwareKind';
+import { SOFTWARE_IDENTIFIERS_ANCHOR } from '../workspace/SoftwareIdentifiers';
+import { DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, listSx, quietSx } from './detailParts';
+import { containerName } from './linuxPackages';
+
+const K = 'pages.vulnerabilities.notVerified';
+
+type Subject = { id: string; name: string; reference: string | null };
+type Some<T> = { total: number; items: T[] };
+/** A software Kadratis has no identifier to look up. `applications`: those it is, among those the person reads. */
+export type SoftwareWithoutIdentifier = Subject & { kind: SoftwareKind; applications: SoftwareApplication[] };
+/** What was not verified (`GET /vulnerabilities/not-verified`, and `not_verified` of the records). */
+export type NotVerified = {
+  software: Some<SoftwareWithoutIdentifier>;
+  windows_servers: Some<Subject>;
+  linux_servers: Some<Subject>;
+  containers: Some<{ id: string; name: string; version: string | null; application: Subject }>;
+};
+
+const NOT_VERIFIED_KINDS = ['software', 'servers', 'containers'] as const;
+export type NotVerifiedKind = (typeof NOT_VERIFIED_KINDS)[number];
+
+/** `unverified=<kind>` on the address: its list opens with the page (a record, the home tile). */
+export function unverifiedFromSearch(search: string): NotVerifiedKind | null {
+  const value = new URLSearchParams(search).get('unverified');
+  return NOT_VERIFIED_KINDS.find((kind) => kind === value) ?? null;
+}
+
+/** Each reason of a kind, with how many it holds: "10 Windows servers without a patch level". */
+const reasonsOf = (data: NotVerified) => ({
+  software: [['software', data.software.total]],
+  servers: [['windows', data.windows_servers.total], ['linux', data.linux_servers.total]],
+  containers: [['containers', data.containers.total]],
+} satisfies Record<NotVerifiedKind, Array<[string, number]>>);
+
+const linkSx = { fontSize: 13, color: 'inherit', verticalAlign: 'baseline', '&:hover': { color: 'primary.main' } } as const;
+
+/**
+ * "Not verified: 14 software products · 12 servers · 1 container", each opening its list, the reason on hover.
+ * On a record (`pageOf`), the reasons are in the text, and each opens the page. Nothing to say: no line.
+ */
+export function NotVerifiedLine(props: { data: NotVerified | null | undefined; kinds?: readonly NotVerifiedKind[] } & (
+  { onOpen: (kind: NotVerifiedKind) => void; pageOf?: never } | { pageOf: (kind: NotVerifiedKind) => string; onOpen?: never }
+)) {
+  const { t } = useTranslation('it');
+  const { data, kinds = NOT_VERIFIED_KINDS } = props;
+  if (!data) return null;
+  const reasons = reasonsOf(data);
+  const reasonText = ([reason, count]: [string, number]) => t(`${K}.reasons.${reason}`, { count });
+  const some = kinds.map((kind) => ({ kind, said: (reasons[kind] as Array<[string, number]>).filter(([, count]) => count > 0) })).filter(({ said }) => said.length > 0);
+  if (some.length === 0) return null;
+  return (
+    <Typography component="div" data-testid="not-verified" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+      {t(`${K}.label`)}{' '}
+      {some.map(({ kind, said }, index) => (
+        <Fragment key={kind}>
+          {index > 0 && ' · '}
+          {props.pageOf ? (
+            <MLink component={RouterLink} to={props.pageOf(kind)} underline="hover" sx={linkSx}>{said.map(reasonText).join(' · ')}</MLink>
+          ) : (
+            <TextTooltip asChild title={said.map(reasonText).join('\n')}>
+              <MLink component="button" type="button" underline="hover" onClick={() => props.onOpen?.(kind)} sx={linkSx}>
+                {t(`${K}.${kind}`, { count: said.reduce((sum, [, count]) => sum + count, 0) })}
+              </MLink>
+            </TextTooltip>
+          )}
+        </Fragment>
+      ))}
+    </Typography>
+  );
+}
+
+/** The record where the identifiers of a software are chosen; null when the person reads none. */
+const identifiersPage = (software: SoftwareWithoutIdentifier) => {
+  const { path } = softwareRecord(software, software.applications);
+  return path && `${path}#${SOFTWARE_IDENTIFIERS_ANCHOR}`;
+};
+
+/** An empty list about a software nothing can be looked up for: it says so, with the way to link it. */
+export function CannotLookUp({ software }: { software: SoftwareWithoutIdentifier[] }) {
+  const { t } = useTranslation('it');
+  return (
+    <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
+      <Typography sx={quietSx}>{t('pages.vulnerabilities.empty.unsearchable', { count: software.length })}</Typography>
+      {software.map((one) => {
+        const page = identifiersPage(one);
+        return page && (
+          <MLink key={one.id} component={RouterLink} to={page} underline="hover" sx={{ fontSize: 13 }}>
+            {t('pages.vulnerabilities.empty.relate', { name: softwareRecord(one, one.applications).name })}
+          </MLink>
+        );
+      })}
+    </Stack>
+  );
+}
+
+function Rows<T>({ title, some, children }: { title?: string; some: Some<T>; children: (item: T) => React.ReactNode }) {
+  const { t } = useTranslation('it');
+  if (some.total === 0) return null;
+  const more = some.total - some.items.length;
+  return (
+    <Box sx={{ mb: 3 }}>
+      <DetailBlock title={title}>
+        <Box component="ul" sx={{ ...listSx, gap: '4px' }}>{some.items.map(children)}</Box>
+        {more > 0 && <Typography sx={{ ...quietSx, mt: 1 }}>{t('pages.vulnerabilities.packages.check.moreNames', { count: more })}</Typography>}
+      </DetailBlock>
+    </Box>
+  );
+}
+
+/** The side panel of one of the numbers: each software, server or container it counts, on the record that settles it. */
+export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKind; data: NotVerified | null | undefined; onClose: () => void }) {
+  const { t } = useTranslation('it');
+  const said = data ? (reasonsOf(data)[kind] as Array<[string, number]>).filter(([, count]) => count > 0) : [];
+  const text = ([reason, count]: [string, number]) => t(`${K}.reasons.${reason}`, { count });
+  const server = (one: Subject) => <li key={one.id}><RecordLink to={`/it/assets/${one.reference || one.id}`}>{one.name}</RecordLink></li>;
+  const several = said.length > 1;
+  const count = said.reduce((sum, [, some]) => sum + some, 0);
+  return (
+    <>
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={detailDrawerHeaderSx}>
+        <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', lineHeight: 1.3, pt: '5px' }}>
+          {said.length === 1 ? text(said[0]) : `${t(`${K}.label`)} ${t(`${K}.${kind}`, { count })}`}
+        </Typography>
+        <IconButton aria-label={t('pages.vulnerabilities.panel.close')} onClick={onClose} sx={detailCloseButtonSx}><CloseIcon fontSize="small" /></IconButton>
+      </Stack>
+      <Box sx={detailDrawerBodySx} data-testid="not-verified-panel">
+        {data && kind === 'software' && (
+          <Rows some={data.software}>
+            {(one) => {
+              const record = softwareRecord(one, one.applications);
+              const page = identifiersPage(one);
+              const others = otherApplications(record);
+              return (
+                <li key={one.id}>
+                  {page ? <RecordLink to={page}>{record.name}</RecordLink> : record.name}
+                  {others && <TextTooltip title={others}><Box component="span" sx={{ ml: 0.5, color: 'kanap.text.tertiary' }}>{`+ ${record.others.length}`}</Box></TextTooltip>}
+                  <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${t(`pages.vulnerabilities.kinds.${one.kind}`)}`}</Box>
+                </li>
+              );
+            }}
+          </Rows>
+        )}
+        {data && kind === 'servers' && (
+          <>
+            <Rows title={several ? text(['windows', data.windows_servers.total]) : undefined} some={data.windows_servers}>{server}</Rows>
+            <Rows title={several ? text(['linux', data.linux_servers.total]) : undefined} some={data.linux_servers}>{server}</Rows>
+          </>
+        )}
+        {data && kind === 'containers' && (
+          <Rows some={data.containers}>
+            {(one) => (
+              <li key={one.id}>
+                {containerName(one)}
+                <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{' · '}</Box>
+                <RecordLink to={`/it/applications/${one.application.reference || one.application.id}`}>{one.application.name}</RecordLink>
+              </li>
+            )}
+          </Rows>
+        )}
+      </Box>
+    </>
+  );
+}

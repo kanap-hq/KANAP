@@ -44,7 +44,7 @@ async function applicationsAccess(ctx: TenantRequest): Promise<ApplicationsAcces
   return { scope };
 }
 
-/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources`, `searching`, `home-summary` and `updates` before `:cveId`. */
+/** The vulnerabilities of the tenant (lot T6a), under the `infrastructure` permission. `export`, `filter-values`, `cve-names`, `sources`, `searching`, `home-summary`, `not-verified` and `updates` before `:cveId`. */
 @UseGuards(JwtAuthGuard, VulnerabilityFeedGuard, PermissionGuard)
 @Controller('vulnerabilities')
 export class VulnerabilitiesController {
@@ -115,6 +115,13 @@ export class VulnerabilitiesController {
   @Get('home-summary')
   async homeSummary(@Tenant() ctx: TenantRequest) {
     return vulnerabilityHomeSummary(opts(ctx), await applicationsAccess(ctx), (o) => this.svc.sources(o));
+  }
+
+  /** What was not verified, under the page's filters on the records and the software (`vulnerability-not-verified.ts`). A static path, declared before `:cveId`. */
+  @RequireLevel('infrastructure', 'reader')
+  @Get('not-verified')
+  async notVerified(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {
+    return this.svc.notVerified(query ?? {}, opts(ctx), await applicationsAccess(ctx));
   }
 
   /** The updates to make, the first to make first: the page's filters, grouped by what an update changes (lot V4b). */

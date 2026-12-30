@@ -553,7 +553,16 @@
         "showExcluded": "Mostrar las excluidas",
         "utilitiesNotInAlerts": "Las utilidades no están en sus alertas.",
         "unknownDigest": "Nada que mostrar para este correo. Es demasiado antiguo, viene de otro espacio, o sus vulnerabilidades ya no afectan a su software.",
-        "showAll": "Mostrar todo"
+        "showAll": "Mostrar todo",
+        "unsearchable_one": "Kadratis no puede buscar nada para este software.",
+        "unsearchable_other": "Kadratis no puede buscar nada para estos programas.",
+        "relate": "Vincular {{name}}",
+        "onPackages_one": "{{cve}} afecta a {{count, count}} paquete Linux.",
+        "onPackages_other": "{{cve}} afecta a {{count, count}} paquetes Linux.",
+        "packagesMatch_one": "{{count, count}} paquete Linux coincide con estos filtros.",
+        "packagesMatch_other": "{{count, count}} paquetes Linux coinciden con estos filtros.",
+        "seePackages_one": "Ver la actualización",
+        "seePackages_other": "Ver las {{count, count}} actualizaciones"
       },
       "columns": {
         "cve": "CVE",
@@ -573,7 +582,8 @@
         "editor": "Editor",
         "note": "Nota",
         "match": "Coincidencia",
-        "kind": "Tipo"
+        "kind": "Tipo",
+        "fixed": "Corregida en"
       },
       "severities": {
         "critical": "Crítica",
@@ -636,7 +646,11 @@
         "hideIndirectApplications_one": "Ocultar la aplicación alcanzada a través de otro activo",
         "hideIndirectApplications_other": "Ocultar las {{count}} aplicaciones alcanzadas a través de otro activo",
         "moreServers_one": "y {{count}} más",
-        "moreServers_other": "y {{count}} más"
+        "moreServers_other": "y {{count}} más",
+        "stateScope_one": "Se aplica al servidor en {{version}}",
+        "stateScope_other": "Se aplica a los {{count, count}} servidores en {{version}}",
+        "stateScopeNoVersion_one": "Se aplica al servidor sin versión",
+        "stateScopeNoVersion_other": "Se aplica a los {{count, count}} servidores sin versión"
       },
       "section": {
         "title": "Vulnerabilidades",
@@ -956,17 +970,18 @@
         "view": "Vista",
         "listTab": "Vulnerabilidades",
         "tab": "Por actualizar",
-        "total_one": "Total: {{count, count}} actualización ({{closed, count}} CVE corregidas en todas partes, {{partly, count}} en parte, {{open, count}} sin corrección establecida)",
-        "total_other": "Total: {{count, count}} actualizaciones ({{closed, count}} CVE corregidas en todas partes, {{partly, count}} en parte, {{open, count}} sin corrección establecida)",
+        "total_one": "Total: {{count, count}} actualización",
+        "total_other": "Total: {{count, count}} actualizaciones",
         "columns": {
           "subject": "Software o paquete",
           "installed": "Instalada",
-          "target": "Actualizar a",
+          "target": "Por hacer",
           "supportEnd": "Fin de soporte",
           "closed": "Corrige",
-          "severe": "Crítica o alta",
+          "severe": "Críticas o altas",
           "toConfirm": "Por confirmar",
-          "left": "Sigue abierta"
+          "left": "Sigue abierta",
+          "exploited": "Explotadas"
         },
         "reasons": {
           "no_fix": "Sin corrección indicada",
@@ -978,8 +993,6 @@
         "otherVersion": "Otra versión: las fuentes no indican ninguna corrección en {{version}}",
         "targetHint": "Las vulnerabilidades conocidas solo en la nueva versión no se cuentan.",
         "packageHint": "Instalada desde un paquete: es posible que la distribución Linux ya incluya la corrección con su propio número.",
-        "exploitedHint": "Vulnerabilidades explotadas que corrige esta actualización",
-        "severeHint": "Vulnerabilidades críticas o altas que corrige esta actualización",
         "toConfirmHint": "Las fuentes no dicen claramente si estas vulnerabilidades están corregidas: discrepan o no dan ninguna versión. No se cuentan como corregidas.",
         "applicationsHidden_one": "{{count, count}} aplicación que usted no puede consultar",
         "applicationsHidden_other": "{{count, count}} aplicaciones que usted no puede consultar",
@@ -992,8 +1005,8 @@
         },
         "detail": {
           "moveTo": "Actualizar a {{version}}",
-          "closes_one": "Corrige {{count, count}} vulnerabilidad: {{exploited, count}} explotada, {{severe, count}} crítica o alta",
-          "closes_other": "Corrige {{count, count}} vulnerabilidades: {{exploited, count}} explotadas, {{severe, count}} críticas o altas",
+          "closes_one": "Corrige {{count, count}} vulnerabilidad de {{open, count}}",
+          "closes_other": "Corrige {{count, count}} vulnerabilidades de {{open, count}}",
           "open_one": "{{count, count}} vulnerabilidad abierta: {{exploited, count}} explotada, {{severe, count}} crítica o alta",
           "open_other": "{{count, count}} vulnerabilidades abiertas: {{exploited, count}} explotadas, {{severe, count}} críticas o altas",
           "next_one": "{{version}} corregiría {{count, count}} más",
@@ -1004,7 +1017,47 @@
           "toConfirm": "Por confirmar ({{count, count}})",
           "left": "Siguen abiertas ({{count, count}})",
           "firstOnly": "Las {{shown, count}} primeras de {{count, count}}, primero las explotadas y luego las más graves.",
-          "failed": "No se pudo cargar la actualización. Inténtelo de nuevo."
+          "failed": "No se pudo cargar la actualización. Inténtelo de nuevo.",
+          "changeTo": "Cambio de versión: {{version}}"
+        },
+        "actions": {
+          "update": "Actualización",
+          "version": "Cambio de versión",
+          "restart": "Reinicio",
+          "none": "Sin corrección"
+        },
+        "versionChange": "Pasar a {{version}}",
+        "ofOpen": "de {{count, count}}",
+        "ratioHint": "Corregidas por esta actualización, de las que están por tratar",
+        "unknownNumber": "Número exacto desconocido: la corrección quizá ya esté instalada",
+        "enterNumber": "Introducir el número",
+        "summary": {
+          "exploited_one": "{{count, count}} explotada:",
+          "exploited_other": "{{count, count}} explotadas:",
+          "all_one": "{{count, count}} vulnerabilidad:",
+          "all_other": "{{count, count}} vulnerabilidades:",
+          "closed_one": "{{count, count}} corregida en todas partes",
+          "closed_other": "{{count, count}} corregidas en todas partes",
+          "partly_one": "{{count, count}} en parte",
+          "partly_other": "{{count, count}} en parte",
+          "open_one": "{{count, count}} sin corrección establecida",
+          "open_other": "{{count, count}} sin corrección establecida"
+        },
+        "cves": {
+          "partlyExploited_one": "{{count, count}} vulnerabilidad explotada corregida en parte",
+          "partlyExploited_other": "{{count, count}} vulnerabilidades explotadas corregidas en parte",
+          "partly_one": "{{count, count}} vulnerabilidad corregida en parte",
+          "partly_other": "{{count, count}} vulnerabilidades corregidas en parte",
+          "openExploited_one": "{{count, count}} vulnerabilidad explotada sin corrección establecida",
+          "openExploited_other": "{{count, count}} vulnerabilidades explotadas sin corrección establecida",
+          "open_one": "{{count, count}} vulnerabilidad sin corrección establecida",
+          "open_other": "{{count, count}} vulnerabilidades sin corrección establecida",
+          "partlyHint": "Corregidas aquí, aún por tratar en otro lugar",
+          "openHint": "Ninguna actualización propuesta las corrige con certeza",
+          "left": "Queda: {{places}}",
+          "toConfirm": "por confirmar",
+          "place": "{{name}} en {{server}}",
+          "failed": "No se pudieron cargar las vulnerabilidades. Inténtelo de nuevo."
         }
       },
       "packages": {
@@ -1049,12 +1102,6 @@
         "inUpdates_other": "{{total, count}} CVE en total, {{count, count}} solo en paquetes Linux, agrupadas por paquete por actualizar",
         "seeUpdates": "Ver las actualizaciones",
         "noneElse": "Ninguna vulnerabilidad por revisar en otro software.",
-        "notExamined_one": "Los paquetes de {{count, count}} servidor no se examinan: su ficha indica el motivo.",
-        "notExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: la ficha de cada uno indica el motivo.",
-        "containersNotExamined_one": "Los paquetes de {{count, count}} contenedor no se examinan: la ficha de su aplicación indica el motivo.",
-        "containersNotExamined_other": "Los paquetes de {{count, count}} contenedores no se examinan: la ficha de cada aplicación indica el motivo.",
-        "serversNotExamined_one": "Los paquetes de {{count, count}} servidor no se examinan: {{names}}",
-        "serversNotExamined_other": "Los paquetes de {{count, count}} servidores no se examinan: {{names}}",
         "container": {
           "title": "Contenedores",
           "hint": "La lista de componentes de una imagen, en formato CycloneDX JSON (de Syft o Trivy): se examinan los paquetes de su distribución Linux y se cuentan los demás componentes. La lista permanece en esta instalación, y si la imagen ya está presente, usted elige sustituirla o conservar ambas.",
@@ -1135,7 +1182,27 @@
         "technology": "Tecnología",
         "utility": "Utilidad",
         "application": "Aplicación"
-      }
+      },
+      "notVerified": {
+        "label": "Sin verificar:",
+        "software_one": "{{count, count}} software",
+        "software_other": "{{count, count}} software",
+        "servers_one": "{{count, count}} servidor",
+        "servers_other": "{{count, count}} servidores",
+        "containers_one": "{{count, count}} contenedor",
+        "containers_other": "{{count, count}} contenedores",
+        "reasons": {
+          "software_one": "{{count, count}} software sin identificador",
+          "software_other": "{{count, count}} software sin identificador",
+          "windows_one": "{{count, count}} servidor Windows sin nivel de parche",
+          "windows_other": "{{count, count}} servidores Windows sin nivel de parche",
+          "linux_one": "{{count, count}} servidor Linux cuyos paquetes no se examinan",
+          "linux_other": "{{count, count}} servidores Linux cuyos paquetes no se examinan",
+          "containers_one": "{{count, count}} contenedor cuyos paquetes no se examinan",
+          "containers_other": "{{count, count}} contenedores cuyos paquetes no se examinan"
+        }
+      },
+      "internetFacing": "Accesible desde Internet"
     },
     "inventory": {
       "title": "Importación del inventario",

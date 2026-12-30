@@ -186,6 +186,15 @@ async function testNewKernel(world: World) {
   assert.deepEqual(kernels.sort((a, b) => (a[4] as string[]).length - (b[4] as string[]).length), [['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, []], ['linux-hwe-6.14', '7.0.0-34.34~24.04.1', 1, 1, ['restart']]]);
   assert.deepEqual((await s.list.detail(cve(5), s.opts, ALL)).packages.map((line) => line.outcome).sort(), ['closed', 'restart']);
   assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /linux-hwe-6\.14[^\n]*Installed, restart needed/);
+  // What there is to do, as the column filters it: the lines, their totals and the file; the list of vulnerabilities reads nothing of it.
+  const todo = (...values: string[]) => ({ filters: JSON.stringify({ target: { filterType: 'set', values } }) });
+  const restarts = await s.updates.list(todo('restart'), s.opts, ALL);
+  assert.deepEqual([restarts.items.map((item) => [item.package!.name, item.action, item.server_names.length]), restarts.cves], [[['linux-hwe-6.14', 'restart', 1]], 1]);
+  assert.equal((await s.updates.exportCsv(todo('restart'), 'en', s.opts, ALL)).rows, 1);
+  const actions = async (...values: string[]) => (await s.updates.list(todo(...values), s.opts, ALL)).items.map(({ action }) => action);
+  assert.deepEqual([Array.from(new Set(await actions('update', 'none'))).filter((action) => !['update', 'none'].includes(action)), await actions('version'), await actions()], [[], [], []]);
+  assert.equal((await s.list.list(todo('restart'), s.opts, ALL)).packages_cves, (await s.list.list({}, s.opts, ALL)).packages_cves);
+  assert.deepEqual((await vulnerabilityUpdatesAnswer(s.updates, s.reach, { action: ['restart'] }, s.opts, ALL, null) as any).items.map((item: any) => [item.package.name, item.action]), [['linux-hwe-6.14', 'restart']]);
 }
 
 /** Two processes read the same files: the second waits for the first, and judges what it brought. */
@@ -380,6 +389,9 @@ async function testServer(world: World) {
   // The page of the vulnerabilities leaves them to the other view, and says how many.
   const page = await s.list.list({}, s.opts, ALL);
   assert.deepEqual([page.items.filter((item) => [1, 2, 4, 5].map(cve).includes(item.cve_id)), page.packages_cves, page.cves_total], [[], 4, page.cves + 4]);
+  // One flaw of the packages, looked for in the list: on how many packages it is, as the updates list them.
+  const alone = await s.list.list({ q: cve(5) }, s.opts, ALL);
+  assert.deepEqual([alone.total, alone.packages_cves, alone.packages_updates, (await s.updates.list({ q: cve(5) }, s.opts, ALL)).items.map((item) => [item.package!.name, item.server_names])], [0, 1, 1, [['linux', ['SRV-1', 'SRV-2']]]]);
   // The panel of a flaw that packages alone have.
   const detail = await s.list.detail(cve(1), s.opts, ALL);
   assert.deepEqual([detail.technologies, detail.servers, detail.packages.map((line) => [line.name, line.target_version, line.outcome, line.servers])], [[], 2, [['openssl', '3.0.13-0ubuntu3.18', 'closed', 2]]]);
@@ -403,6 +415,23 @@ async function testServer(world: World) {
   assert.ok(back.technologies.includes(system.technology_id));
   const again = await s.reach.ofAsset(one, s.opts);
   assert.deepEqual([again.package_check, again.packages, again.rows.length], [null, [], 1]);
+}
+
+/** An application at the highest criticality, or open to the Internet, puts its package first: for who reads it, and for nobody else. */
+async function testOrderByApplication(world: World) {
+  const s = await estate(world);
+  const [one] = s.servers;
+  await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
+  await s.packages.judge(world.mg, world.tenantId);
+  const shop = await application(world, 'Shop');
+  await world.mg.query(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role) SELECT $1, i.id, $3, 'web' FROM app_instances i WHERE i.tenant_id = $1 AND i.application_id = $2`, [world.tenantId, shop, s.servers[1]]);
+  await world.mg.query(`UPDATE package_updates SET asset_ids = ARRAY[$2::uuid] WHERE tenant_id = $1 AND source <> 'tomcat9'`, [world.tenantId, one]);
+  const order = async (access: any, filters = {}) => (await s.updates.list(filters, s.opts, access)).items.map((item) => [item.package!.name, item.application_names?.map(({ name }) => name) ?? null]);
+  const [unread, figures] = [await order(null, { exploited: 'no' }), (await order(ALL, { exploited: 'no' })).map(([name]) => name)];
+  assert.equal(figures[2], 'tomcat9');
+  await world.mg.query(`UPDATE applications SET criticality = 'business_critical', external_facing = true WHERE id = $1`, [shop]);
+  assert.deepEqual(await order(ALL, { exploited: 'no' }), [['tomcat9', ['Shop']], [figures[0], []], [figures[1], []]]);
+  assert.deepEqual([unread.map(([name]) => name), await order(null, { exploited: 'no' })], [figures, unread], 'and nobody else learns it from the order');
 }
 
 /** Nothing to install is known, and the fixes are for everybody: the line is to be confirmed, and every reader says what is missing. */
@@ -555,7 +584,7 @@ async function testWhatIsNotExamined(world: World) {
   };
   const before = await s.packages.judge(world.mg, world.tenantId);
   assert.deepEqual([before.waiting, before.updates, await state('SRV-1')], [true, 0, 'not_read'], 'nothing published was read yet');
-  assert.deepEqual([(await s.updates.list({}, s.opts, ALL)).servers_not_examined, (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!.state], [2, 'not_read']);
+  assert.deepEqual([(await s.list.notVerified({}, s.opts, ALL)).linux_servers.total, (await s.reach.ofAsset(s.servers[0], s.opts)).package_check!.state], [2, 'not_read']);
 
   await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
   // A few packages of a server, and a distribution whose advisories are not read.
@@ -718,4 +747,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOrderByApplication, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

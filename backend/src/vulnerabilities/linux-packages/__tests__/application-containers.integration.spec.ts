@@ -80,7 +80,7 @@ async function testAnApplication(world: World) {
   ]);
   assert.deepEqual([...(await s.packages.estate(world.mg, world.tenantId)).releases], ['Alpine Linux 3.20'], 'its distribution is read, for a workspace without a server');
   assert.deepEqual([(await s.packages.judge(world.mg, world.tenantId)).waiting, (await s.reach.ofApplication(shop, s.opts, ALL)).containers![0].check!.state], [true, 'not_read'], 'nothing published was read yet');
-  assert.equal((await s.updates.list({}, s.opts, ALL)).containers_not_examined, 1);
+  assert.equal((await s.list.notVerified({}, s.opts, ALL)).containers.total, 1);
 
   assert.equal((await s.publish()).updates, 1);
   const found = await s.reach.ofApplication(shop, s.opts, ALL);
@@ -92,10 +92,10 @@ async function testAnApplication(world: World) {
 
   // The updates to make, their file, their panel, and that of a flaw.
   const list = await s.updates.list({}, s.opts, ALL);
-  assert.deepEqual([list.items.map((item) => [item.package!.name, item.servers, item.containers, item.applications]), list.cves, list.containers_not_examined], [[['openssl', 0, 1, 1]], 2, 0]);
+  assert.deepEqual([list.items.map((item) => [item.package!.name, item.servers, item.containers, item.applications]), list.cves, (await s.list.notVerified({}, s.opts, ALL)).containers.total], [[['openssl', 0, 1, 1]], 2, 0]);
   const panel = await s.updates.detail({ update: list.items[0].id }, s.opts, ALL);
   assert.deepEqual([panel.servers_list, panel.applications_list!.map((one: any) => one.name), panel.containers_list!.map((one) => [one.name, one.application_id])], [[], ['Shop'], [['nginx', shop]]]);
-  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers,Why to confirm,Type,Software of\r?\n[^\n]*openssl[^\n]*,1,,Package,\r?\n?$/);
+  assert.match((await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString(), /Containers,Why to confirm,Type,Software of,Server names,Application names,Exploited,Critical or high,Exact number unknown\r?\n[^\n]*openssl[^\n]*,1,,Package,,,Shop,1,2,\r?\n?$/);
   const flaw = await s.list.detail(cve(1), s.opts, ALL);
   assert.deepEqual([flaw.servers, flaw.applications, flaw.packages.map((line) => [line.name, line.servers, line.containers]), flaw.applications_list!.map((one) => [one.name, one.kind, one.container_name, one.technology_name])],
     [0, 1, [['openssl', 0, 1]], [['Shop', 'container', 'nginx:1.27-alpine', 'openssl']]]);
@@ -103,7 +103,7 @@ async function testAnApplication(world: World) {
   assert.deepEqual([(await applicationVulnerabilityCounts(world.mg, world.tenantId, [shop])).get(shop).open], [2], 'the number of the list of applications');
   assert.deepEqual([(await s.updates.list({ application: shop }, s.opts, ALL)).total, (await s.updates.list({ q: 'libssl' }, s.opts, ALL)).total], [1, 1]);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, ALL, null) as any;
-  assert.deepEqual([answer.items[0].containers, answer.containers_not_examined, answer.application_containers.map((one: any) => [one.name, one.check.state, one.others])], [1, 0, [['nginx', 'examined', { npm: 2 }]]]);
+  assert.deepEqual([answer.items[0].containers, answer.not_verified.containers.total, answer.application_containers.map((one: any) => [one.name, one.check.state, one.others])], [1, 0, [['nginx', 'examined', { npm: 2 }]]]);
 
   // Who does not read the application learns that there is one, and neither its name nor its container's.
   const other = await world.mg.query(`INSERT INTO users (tenant_id, email, role_id, status) SELECT $1, 'other-containers@example.test', role_id, 'enabled' FROM users WHERE id = $2 RETURNING id`, [world.tenantId, world.userId]).then((rows: any[]) => rows[0].id);
@@ -180,11 +180,12 @@ async function testWithServers(world: World) {
   await s.controller.put(shop, upload(trivyFile({ image: 'tools', system: ['rocky', '9.3'], type: 'rpm', packages: [['openssl', '3.0.7-27.el9']] })), world.ctx);
   await s.publish();
   const found = await s.reach.ofApplication(shop, s.opts, ALL);
-  assert.deepEqual([found.totals!.open, found.servers_not_examined!.map(({ name }) => name), found.containers!.map((c) => [c.name, c.check!.state, c.check!.release])],
+  assert.deepEqual([found.totals!.open, found.not_verified!.linux_servers.items.map(({ name }) => name), found.containers!.map((c) => [c.name, c.check!.state, c.check!.release])],
     [2, ['SRV-2'], [['nginx', 'examined', 'Alpine Linux 3.20'], ['tools', 'not_examined', 'Rocky Linux 9'], ['worker', 'examined', 'Debian 12']]]);
   assert.deepEqual(found.packages.filter((line) => line.package.release === 'Debian 12').map((line) => [line.package.packages, line.servers!.map(({ name }) => name), line.containers!.map(({ name }) => name)]), [[['libssl3', 'openssl'], ['SRV-1'], ['worker']]]);
   const list = await s.updates.list({}, s.opts, ALL);
-  assert.deepEqual([list.servers_not_examined, list.containers_not_examined], [1, 1]);
+  const { linux_servers, containers } = await s.list.notVerified({}, s.opts, ALL);
+  assert.deepEqual([linux_servers.items.map(({ name }) => name), containers.items.map((one) => [one.name, one.application.name])], [['SRV-2'], [['tools', 'Shop']]]);
   assert.deepEqual(list.items.map((item) => [item.package!.release, item.servers, item.containers, item.applications]).sort(), [['Alpine Linux 3.20', 0, 1, 1], ['Debian 12', 1, 1, 1]]);
   assert.equal((await s.reach.ofAsset(one, s.opts)).totals!.open, 1, 'the server has its own flaws only');
 }
@@ -208,7 +209,7 @@ async function testNotASystem(world: World) {
   await s.publish();
   assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.map((one) => [one.name, one.check!.state, one.check!.reason]), [['busybox', 'partial', undefined], ['nginx', 'examined', undefined], ['no-address', 'partial', undefined], ['npm-alone', 'partial', undefined], ['versions', 'partial', 'many_versions']]);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, ALL, null) as any;
-  assert.deepEqual([answer.containers_not_examined, answer.application_containers.map((one: any) => one.check.state).sort()], [4, ['examined', 'partial', 'partial', 'partial', 'partial']], 'the assistant says the same');
+  assert.deepEqual([answer.not_verified.containers.total, answer.application_containers.map((one: any) => one.check.state).sort()], [4, ['examined', 'partial', 'partial', 'partial', 'partial']], 'the assistant says the same');
 }
 
 /** Files at the limit, and one that cannot be judged: neither stops the other containers nor the servers. */
@@ -237,7 +238,7 @@ async function testNoneStopsTheOthers(world: World) {
   await world.mg.query(`DELETE FROM application_sboms WHERE tenant_id = $1 AND name <> 'large-1'`, [world.tenantId]);
   await put('broken', `'[["openssl"]]'`);
   await s.packages.judge(world.mg, world.tenantId);
-  assert.deepEqual([await states(), await updates(), (await s.updates.list({}, s.opts, ALL)).containers_not_examined], [[['broken', 'failed'], ['large-1', 'examined']], [['openssl', 1, 1]], 1]);
+  assert.deepEqual([await states(), await updates(), (await s.list.notVerified({}, s.opts, ALL)).containers.total], [[['broken', 'failed'], ['large-1', 'examined']], [['openssl', 1, 1]], 1]);
 }
 
 /** Two tags of one image: what the file would replace is named, and the person chooses. */
@@ -293,7 +294,7 @@ async function testRefusals(world: World) {
   await world.mg.query(`SELECT set_config('app.current_tenant', $1, true)`, [other.id]);
   await refused(world, () => s.controller.remove(shop, found.id, contextOf(world.mg, other.id, world.userId)), 404);
   await refused(world, () => s.controller.put(shop, upload(syftFile(WEB)), contextOf(world.mg, other.id, world.userId)), 404);
-  assert.deepEqual([(await s.packages.judge(world.mg, other.id)).servers, (await s.updates.list({}, { ...s.opts, tenantId: other.id }, ALL)).containers_not_examined], [0, 0]);
+  assert.deepEqual([(await s.packages.judge(world.mg, other.id)).servers, (await s.list.notVerified({}, { ...s.opts, tenantId: other.id }, ALL)).containers.total], [0, 0]);
   await world.mg.query(`SELECT set_config('app.current_tenant', $1, true)`, [world.tenantId]);
   assert.equal((await s.reach.ofApplication(shop, s.opts, ALL)).containers!.length, 1);
 }

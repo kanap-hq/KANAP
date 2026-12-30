@@ -26,6 +26,7 @@ const ROW = {
   version: '9.0.80', technology_version_id: 'v-1', potential: false, state: 'to_review', note: null, servers: 1, applications: null,
 };
 
+const NONE = { total: 0, items: [] };
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
 const banner = () => screen.queryByTestId('vulnerabilities-selection')?.textContent ?? null;
 
@@ -42,7 +43,7 @@ describe('VulnerabilitiesPage on the real grid', () => {
     get.mockReset();
     get.mockImplementation(async (url: string) => (url === '/vulnerabilities'
       ? { data: { items: [ROW], total: 3, cves: 2, page: 1, limit: 50 } }
-      : { data: {} }) as any);
+      : { data: { software: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE } }) as any);
   });
   afterEach(async () => {
     cleanup();
@@ -54,7 +55,7 @@ describe('VulnerabilitiesPage on the real grid', () => {
     const { container } = render(
       <ThemeProvider theme={createAppTheme('light')}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <MemoryRouter initialEntries={['/it/vulnerabilities']}><VulnerabilitiesPage /></MemoryRouter>
+          <MemoryRouter initialEntries={['/it/vulnerabilities?view=list']}><VulnerabilitiesPage /></MemoryRouter>
         </QueryClientProvider>
       </ThemeProvider>,
     );

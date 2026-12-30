@@ -4,6 +4,7 @@ import { applicationParticipantCondition } from '../../auth/business-contributor
 import { withHashJoins } from '../../inventory/inventory-statement';
 import { assetInServiceSql, inServiceSql } from '../../technologies/technology-reach.service';
 import { exploitedSql, severeSql, type PackageCarriers } from '../vulnerability-reach-counts';
+import { byUrgency } from '../update-order';
 import { packageCvesSql, packagesInServiceSql } from './package-counts';
 import type { DoubtReason } from './package-judge';
 
@@ -24,19 +25,18 @@ export type PackageFilters = {
   packages: string[] | null;
   /** The servers and the containers of each filter on assets or applications. */
   on: PackageCarriers[];
+  /** What there is to do, as `packageActionSql` says it; absent: whatever it is. */
+  actions?: readonly string[];
 };
 
 export type FlawFigures = { total: number; exploited: number; severe: number };
 
 /**
- * Where an update stands among those to make, and the figures that sort it there: it closes an exploited flaw
- * (0), it leaves one open and closes none (1), another update (2), or nothing to move to (3). What closes
- * nothing is sorted by what is open.
+ * What there is to do: install a version (`update`), move to another version of the software (`version`), restart on
+ * the kernel already installed (`restart`), or nothing the sources name (`none`).
  */
-export function urgencyOf(hasTarget: boolean, open: FlawFigures, closed: FlawFigures): FlawFigures & { rank: number } {
-  const rank = hasTarget && closed.exploited > 0 ? 0 : open.exploited > 0 ? 1 : hasTarget ? 2 : 3;
-  return { ...(rank === 1 || rank === 3 ? open : closed), rank };
-}
+export const UPDATE_ACTIONS = ['update', 'version', 'restart', 'none'] as const;
+export type UpdateAction = (typeof UPDATE_ACTIONS)[number];
 
 /** What says which package a line is about. */
 export type UpdatedPackage = {
@@ -84,6 +84,9 @@ const NEEDED_RECORD = `LEFT JOIN LATERAL (
 /** A package as the list names it, `openssl (Ubuntu 24.04)`: what its column filter holds. */
 export const packageLabelSql = (line: string): string => `${line}.source || ' (' || ${line}.release || ')'`;
 
+/** The `UpdateAction` of a line of `package_updates`. */
+const packageActionSql = (line: string): string => `CASE WHEN ${line}.target_version IS NULL THEN 'none' WHEN 'restart' = ANY(${line}.reasons) THEN 'restart' ELSE 'update' END`;
+
 /**
  * The lines under the filters (`kept`), and their flaws that pass (`flaws`). `params` grows with what
  * they need. The summaries are searched without the case of plain letters only ("C"): they are in
@@ -93,7 +96,8 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
   const push = (value: unknown) => { params.push(value); return `$${params.length}`; };
   const like = filters.text ? push(`%${escapeLikePattern(filters.text)}%`) : null;
   const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`),
-    ...(filters.packages ? [`(p.source = ANY(${push(filters.packages)}::text[]) OR ${packageLabelSql('p')} = ANY($${params.length}::text[]))`] : []), ...(only ? [`p.id = ${push(only)}::uuid`] : [])];
+    ...(filters.packages ? [`(p.source = ANY(${push(filters.packages)}::text[]) OR ${packageLabelSql('p')} = ANY($${params.length}::text[]))`] : []), ...(only ? [`p.id = ${push(only)}::uuid`] : []),
+    ...(filters.actions ? [`${packageActionSql('p')} = ANY(${push(filters.actions)}::text[])`] : [])];
   return `kept AS MATERIALIZED (
        SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
          FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))${where.map((clause) => ` AND ${clause}`).join('')}
@@ -107,11 +111,10 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
      )`;
 }
 
-/** Of one server, what to update first (`urgencyOf`): exploited flaws, then severe ones, then all of them. */
+/** Of one server, what to update first: `byUrgency`, whose applications are the same for every package. */
 export function firstPackage(a: PackageLine, b: PackageLine): number {
-  const [x, y] = [a, b].map((line) => urgencyOf(line.target_version !== null, line.open, line.closed));
-  return x.rank - y.rank || y.exploited - x.exploited || y.severe - x.severe || y.total - x.total || b.to_confirm - a.to_confirm
-    || (a.package.name < b.package.name ? -1 : 1);
+  const same = { critical: false, external_facing: false };
+  return byUrgency({ ...a, ...same }, { ...b, ...same }) || b.to_confirm - a.to_confirm || (a.package.name < b.package.name ? -1 : 1);
 }
 
 const KINDS = [['cves', 'cves'], ['doubtful', 'doubtful_cves'], ['reserved', 'reserved_cves']] as const;
@@ -184,15 +187,16 @@ export async function readPackagePlaces(mg: EntityManager, tenantId: string, fil
   );
 }
 
-/** The distinct flaws of the packages under the filters. */
-export async function readPackageCves(mg: EntityManager, tenantId: string, filters: PackageFilters): Promise<string[]> {
+/** The distinct flaws of the packages under the filters, and on how many lines they are. */
+export async function readPackageCves(mg: EntityManager, tenantId: string, filters: PackageFilters): Promise<{ cves: string[]; lines: number }> {
   const params = [...filters.params];
-  const rows: Array<{ cve_id: string }> = await withHashJoins(mg,
-    `WITH ${keptSql(filters, params)}, pairs AS (SELECT DISTINCT named, unnest(${packageCvesSql('kept')}) AS cve_id FROM kept)
-     SELECT DISTINCT f.cve_id FROM pairs p JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named)`,
+  const [row]: Array<{ cves: string[] | null; lines: number }> = await withHashJoins(mg,
+    `WITH ${keptSql(filters, params)}, pairs AS MATERIALIZED (SELECT id, named, unnest(${packageCvesSql('kept')}) AS cve_id FROM kept),
+     found AS MATERIALIZED (SELECT p.id, f.cve_id FROM pairs p JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named))
+     SELECT (SELECT array_agg(cve_id) FROM (SELECT DISTINCT cve_id FROM found) d) AS cves, (SELECT count(*)::int FROM (SELECT DISTINCT id FROM found) l) AS lines`,
     params,
   );
-  return rows.map((row) => row.cve_id);
+  return { cves: row?.cves ?? [], lines: Number(row?.lines ?? 0) };
 }
 
 /** The flaws of one line under the filters, by what becomes of them. */
@@ -206,23 +210,29 @@ export async function readPackageFlaws(mg: EntityManager, tenantId: string, filt
   return { closed: row?.cves ?? [], to_confirm: row?.doubtful ?? [], reserved: row?.reserved ?? [] };
 }
 
+/** A Linux server or a container whose packages are known and were not examined. */
+export type ServerNotExamined = { id: string; name: string; reference: string | null };
+export type ContainerNotExamined = { id: string; name: string; version: string | null; application: { id: string; name: string; reference: string | null } };
+
 /**
- * The Linux servers and the containers in service whose packages are known and were not examined, among `on` or
- * all of them. `readable`: whose containers are counted: none without it, those of the applications of a
+ * The Linux servers and the containers in service whose packages are known and were not examined, by name, among `on` or
+ * all of them. `readable`: whose containers are given: none without it, those of the applications of a
  * participant, or all of them.
  */
-export async function carriersNotExamined(mg: EntityManager, tenantId: string, on: PackageCarriers[], readable: { userId: string | null } | null): Promise<{ servers: number; containers: number }> {
+export async function carriersNotExamined(mg: Pick<EntityManager, 'query'>, tenantId: string, on: PackageCarriers[], readable: { userId: string | null } | null): Promise<{ servers: ServerNotExamined[]; containers: ContainerNotExamined[] }> {
   const params: unknown[] = [tenantId, ...on.flatMap(({ servers, containers }) => [servers, containers])];
   const own = !readable ? ' AND false' : readable.userId === null ? '' : (params.push(readable.userId), ` AND ${applicationParticipantCondition('ap', `$${params.length}`)}`);
   const among = (column: string, first: number) => on.map((_, at) => ` AND ${column} = ANY($${at * 2 + first}::uuid[])`).join('');
   const [row] = await mg.query(
-    `SELECT (SELECT count(DISTINCT h.asset_id)::int FROM asset_external_links h JOIN assets a ON a.tenant_id = h.tenant_id AND a.id = h.asset_id AND ${assetInServiceSql('a')}
-      WHERE h.tenant_id = $1 AND h.package_check->>'state' <> 'examined'${among('h.asset_id', 2)}) AS servers,
-            (SELECT count(*)::int FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
-      WHERE s.tenant_id = $1 AND COALESCE(s.package_check->>'state', '') <> 'examined'${among('s.id', 3)}${own}) AS containers`,
+    `SELECT (SELECT json_agg(json_build_object('id', a.id, 'name', a.name, 'reference', a.asset_reference) ORDER BY lower(a.name), a.id) FROM assets a
+              WHERE a.tenant_id = $1 AND ${assetInServiceSql('a')} AND EXISTS (
+                SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.asset_id = a.id AND h.package_check->>'state' <> 'examined')${among('a.id', 2)}) AS servers,
+            (SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'version', s.version, 'application', json_build_object('id', ap.id, 'name', ap.name, 'reference', ap.sequential_id)) ORDER BY lower(s.name), s.id)
+               FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
+              WHERE s.tenant_id = $1 AND COALESCE(s.package_check->>'state', '') <> 'examined'${among('s.id', 3)}${own}) AS containers`,
     params,
   );
-  return { servers: Number(row?.servers ?? 0), containers: Number(row?.containers ?? 0) };
+  return { servers: row?.servers ?? [], containers: row?.containers ?? [] };
 }
 
 /** Whether a server or a container in service has a list of Linux packages. */

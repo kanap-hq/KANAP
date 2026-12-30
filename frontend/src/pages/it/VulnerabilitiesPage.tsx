@@ -73,6 +73,9 @@ import {
   DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
   SoftwareLink,
 } from './vulnerabilities/detailParts';
+import { ApplicationNames, ServerNames } from './vulnerabilities/ReachNames';
+import { CannotLookUp, NotVerifiedLine, NotVerifiedPanel, unverifiedFromSearch, type NotVerified, type NotVerifiedKind, type SoftwareWithoutIdentifier } from './vulnerabilities/NotVerified';
+import { UpdateCvesPanel, UpdateSummaryLine, type UpdateFigures, type UpdateOutcome } from './vulnerabilities/UpdateSummary';
 import { UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
 import { useSearching } from './vulnerabilities/useSearching';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
@@ -200,9 +203,18 @@ export function cveFromSearch(search: string): string | null {
   return /^CVE-\d{4}-\d{4,}$/.test(cve) ? cve : null;
 }
 
-/** `view=updates` on the address: the updates to make, in place of the vulnerabilities one by one. */
+/** What an address may hold and still ask for no filter: the sort is written by the lists themselves. */
+const NOT_FILTERS = new Set(['view', 'sort', 'unverified']);
+
+/**
+ * The updates to make, or the vulnerabilities one by one (`view=updates`, `view=list`). Without a view, the page
+ * opens on the updates, and an address with filters (an email already sent, a record, the assistant) on the list it was written for.
+ */
 export function updatesFromSearch(search: string): boolean {
-  return new URLSearchParams(search).get('view') === 'updates';
+  const params = new URLSearchParams(search);
+  const view = params.get('view');
+  if (view === 'updates' || view === 'list') return view === 'updates';
+  return Array.from(params.keys()).every((key) => NOT_FILTERS.has(key));
 }
 
 const mentionRemoveSx = { fontSize: 13, verticalAlign: 'baseline' } as const;
@@ -385,10 +397,12 @@ function inAlertsLine(
  * The state and the note of one technology version for a CVE: a member changes them in place
  * (`PATCH /technologies/:id/vulnerabilities/:cveId`, the state on change, the note on blur).
  */
-function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
+function VersionStateRow({ technologyId, cveId, version, servers, canEdit, onSaved }: {
   technologyId: string;
   cveId: string;
   version: VulnerabilityVersion;
+  /** The servers it is installed on: a state holds for all of them. */
+  servers: number;
   canEdit: boolean;
   onSaved: () => void;
 }) {
@@ -457,6 +471,11 @@ function VersionStateRow({ technologyId, cveId, version, canEdit, onSaved }: {
         <Box sx={{ ...versionCellSx, color: quiet ? 'kanap.text.tertiary' : 'kanap.text.primary' }}>
           <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{oneLine(version.note ?? '')}</Box>
         </Box>
+      )}
+      {canEdit && servers > 0 && (
+        <Typography data-testid="vulnerability-state-scope" sx={{ gridColumn: '1 / -1', mt: '-2px', fontSize: 12, color: 'kanap.text.tertiary' }}>
+          {t(`pages.vulnerabilities.detail.${version.version_label == null ? 'stateScopeNoVersion' : 'stateScope'}`, { count: servers, version: version.version_label })}
+        </Typography>
       )}
       {failed && (
         <Typography role="alert" sx={{ gridColumn: '1 / -1', fontSize: 12, color: 'kanap.text.secondary' }}>
@@ -833,6 +852,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                     technologyId={tech.technology_id}
                     cveId={d.cve_id}
                     version={version}
+                    servers={new Set(d.servers_list.filter((server) => isDirectServer(server) && server.technology_id === tech.technology_id && server.version_label === version.version_label).map((server) => server.asset_id)).size}
                     canEdit={canEdit}
                     onSaved={onSaved}
                   />
@@ -1194,6 +1214,41 @@ function BulkStateDialog({ open, onClose, selection, request, onDone }: {
   );
 }
 
+/** What an answer says beside its lines. */
+type Said = {
+  /** Updates: the technologies still to be looked up, when no update is listed. */
+  notSearched: number;
+  /** The software the filters name and nothing can be looked up for, when the list is empty. */
+  withoutIdentifier: SoftwareWithoutIdentifier[];
+  /** Updates: the CVE of the lines, by what the updates do of them. */
+  figures: UpdateFigures | null;
+  /** List: the CVE on Linux packages alone, the packages to update that have them, and the CVE of both together. */
+  packageCves: number;
+  packages: number;
+  allCves: number;
+};
+const NOTHING_SAID: Said = { notSearched: 0, withoutIdentifier: [], figures: null, packageCves: 0, packages: 0, allCves: 0 };
+function saidBy(answer: Record<string, unknown>): Said {
+  const number = (key: string) => Number(answer[key] ?? 0);
+  return {
+    notSearched: number('not_searched'),
+    withoutIdentifier: Array.isArray(answer.without_identifier) ? answer.without_identifier : [],
+    figures: { cves: number('cves'), cves_closed: number('cves_closed'), cves_partly_closed: number('cves_partly_closed'), cves_not_closed: number('cves_not_closed') },
+    packageCves: number('packages_cves'),
+    packages: number('packages_updates'),
+    allCves: number('cves_total'),
+  };
+}
+
+/** The whole CVE id a request is about, from its search or from the filter of its column. */
+function askedCve(request: ListRequest | null): string | null {
+  const { q, filters } = (request?.params ?? {}) as Record<string, unknown>;
+  let model: Record<string, any> = {};
+  try { model = (typeof filters === 'string' ? JSON.parse(filters) : filters) ?? {}; } catch { /* no filter to read */ }
+  const text = String(q || model.cve_id?.filter || '').trim();
+  return /^CVE-\d{4}-\d{4,}$/i.test(text) ? text.toUpperCase() : null;
+}
+
 /** The column of the row boxes: its header ticks every row of the filter. */
 const SELECTION_COLUMN = 'select';
 /** Stable: a new function would have AG Grid draw its rows again. */
@@ -1259,32 +1314,50 @@ export default function VulnerabilitiesPage() {
   const [openCve, setOpenCve] = useState<string | null>(addressCve);
   useEffect(() => { if (addressCve) setOpenCve(addressCve); }, [addressCve]);
   const [openUpdate, setOpenUpdate] = useState<VulnerabilityUpdate | null>(null);
-  // How many technologies still wait to be looked up, when no update is listed.
-  const [notSearched, setNotSearched] = useState(0);
-  // What the view leaves to another place: the vulnerabilities of Linux packages, or the servers and containers whose packages are not examined.
-  const [aside, setAside] = useState(0);
-  // The CVE of the list and of the packages together, as the home tile counts them.
-  const [allCves, setAllCves] = useState(0);
-  const [asideContainers, setAsideContainers] = useState(0);
+  // One of the numbers of the lines above the grid: what was not verified, or the vulnerabilities the updates leave.
+  const addressUnverified = unverifiedFromSearch(location.search);
+  const [openUnverified, setOpenUnverified] = useState<NotVerifiedKind | null>(addressUnverified);
+  useEffect(() => { if (addressUnverified) setOpenUnverified(addressUnverified); }, [addressUnverified]);
+  const [openOutcome, setOpenOutcome] = useState<UpdateOutcome | null>(null);
+  // What the last answer says beside its lines.
+  const [said, setSaid] = useState<Said>(NOTHING_SAID);
   const gridApiRef = useRef<any>(null);
   // The column filters taken from one view to the other: each has its own grid.
   const viewFiltersRef = useRef<Record<string, unknown> | null>(null);
+  // The view is written on the address before its list, which adds its own search and filters there: they would
+  // otherwise say another view than the one they were typed in.
+  const hasView = ['updates', 'list'].includes(new URLSearchParams(location.search).get('view') ?? '');
+  useEffect(() => {
+    if (hasView || !enabled || !allowed) return;
+    const params = new URLSearchParams(location.search);
+    params.set('view', updates ? 'updates' : 'list');
+    viewFiltersRef.current = null;
+    navigate({ pathname: location.pathname, search: `?${params}`, hash: location.hash }, { replace: true, state: location.state });
+  }, [allowed, enabled, hasView, location, navigate, updates]);
   // A vulnerability opened from an update closes on that update.
   // The CVE of the address leaves it with its panel, so a reload does not open it again.
-  const closeCve = useCallback(() => {
-    setOpenCve(null);
+  const leaveAddress = useCallback((...keys: Array<'cve' | 'unverified'>) => {
     const params = new URLSearchParams(location.search);
-    if (!params.has('cve')) return;
-    params.delete('cve');
+    if (!keys.some((key) => params.has(key))) return;
+    for (const key of keys) params.delete(key);
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
   }, [location.pathname, location.search, navigate]);
-  const closeDrawer = useCallback(() => {
-    if (openCve) closeCve();
-    else setOpenUpdate(null);
-  }, [closeCve, openCve]);
+  const closeCve = useCallback(() => {
+    setOpenCve(null);
+    leaveAddress('cve');
+  }, [leaveAddress]);
+  const closeAll = useCallback(() => {
+    setOpenCve(null);
+    setOpenUpdate(null);
+    setOpenOutcome(null);
+    setOpenUnverified(null);
+    leaveAddress('cve', 'unverified');
+  }, [leaveAddress]);
+  const closeDrawer = openCve ? closeCve : closeAll;
+  const drawerOpen = !!openCve || !!openUpdate || !!openUnverified || !!openOutcome;
   // Escape closes the drawer even when a note field has the focus. An open menu takes the first one.
   useEffect(() => {
-    if (!openCve && !openUpdate) return undefined;
+    if (!drawerOpen) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       if (document.querySelector('.MuiMenu-root, .MuiPopover-root')) return;
@@ -1292,7 +1365,7 @@ export default function VulnerabilitiesPage() {
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
-  }, [closeDrawer, openCve, openUpdate]);
+  }, [closeDrawer, drawerOpen]);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [exportError, setExportError] = useState(false);
   const requestRef = useRef<ListRequest | null>(null);
@@ -1332,7 +1405,7 @@ export default function VulnerabilitiesPage() {
     [t, withSearching],
   );
   const updateCountText = useCallback(
-    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), partly: Number(answer.cves_partly_closed ?? 0), open: Number(answer.cves_not_closed ?? 0) })),
+    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.updates.total', { count: answer.total })),
     [t, withSearching],
   );
   const kindValues = useCallback(async () => SOFTWARE_KINDS.map((kind) => ({ value: kind, label: t(`pages.vulnerabilities.kinds.${kind}`) })), [t]);
@@ -1434,12 +1507,12 @@ export default function VulnerabilitiesPage() {
         return true;
       },
     }] : []),
-    { headerName: t('pages.vulnerabilities.columns.cve'), field: 'cve_id', width: 145, cellStyle: { fontFamily: MONO_FONT_FAMILY, fontSize: '12px' } },
+    { headerName: t('pages.vulnerabilities.columns.cve'), field: 'cve_id', width: 135, cellStyle: { fontFamily: MONO_FONT_FAMILY, fontSize: '12px' } },
     {
       headerName: t('pages.vulnerabilities.columns.severity'),
       field: 'severity',
       // The score, and the actively exploited icon when the row is listed.
-      width: 160,
+      width: 150,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: severityValues, searchable: false },
@@ -1470,7 +1543,7 @@ export default function VulnerabilitiesPage() {
       headerName: t('pages.vulnerabilities.columns.epss'),
       field: 'epss',
       // The cell is the probability only (`15.3%`). The percentile stays in the detail drawer.
-      width: 100,
+      width: 80,
       type: 'rightAligned',
       headerTooltip: t('pages.vulnerabilities.epss.minimumHint'),
       filter: 'agNumberColumnFilter',
@@ -1483,12 +1556,11 @@ export default function VulnerabilitiesPage() {
         return value == null || !Number.isFinite(Number(value)) ? '' : formatEpssPercent(Number(value), locale);
       },
     },
-    { headerName: t('pages.vulnerabilities.columns.summary'), field: 'summary', minWidth: 115, flex: 1, sortable: false, tooltipField: 'summary' },
+    { headerName: t('pages.vulnerabilities.columns.summary'), field: 'summary', width: 260, defaultHidden: true, sortable: false, tooltipField: 'summary' },
     {
       headerName: t('pages.vulnerabilities.columns.technology'),
       field: 'technology',
-      // The reference and the start of the name, an application's "+1" included.
-      width: 170,
+      width: 150,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: { getValues: technologyValues },
@@ -1506,6 +1578,7 @@ export default function VulnerabilitiesPage() {
       valueFormatter: (p: { value?: SoftwareKind | null }) => (p.value ? t(`pages.vulnerabilities.kinds.${p.value}`) : ''),
       // The filter's "1 selected" and its icon, in the longest language.
       width: 135,
+      defaultHidden: true,
       sortable: false,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
@@ -1514,8 +1587,7 @@ export default function VulnerabilitiesPage() {
     {
       headerName: t('pages.vulnerabilities.columns.version'),
       field: 'version',
-      // "Non renseignée" and "Nicht erfasst" whole.
-      width: 125,
+      width: 105,
       sortable: false,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
@@ -1524,11 +1596,25 @@ export default function VulnerabilitiesPage() {
       cellRendererParams: { kadratisShown },
     },
     {
+      headerName: t('pages.vulnerabilities.columns.fixed'),
+      colId: 'fixed',
+      field: 'verdict_fixed_version',
+      width: 130,
+      sortable: false,
+      filter: false,
+      cellRenderer: ({ data }: ICellRendererParams<VulnerabilityRow>) => (data?.id ? (
+        data.verdict_fixed_version
+          ? <>{data.verdict_fixed_version}</>
+          : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.updates.columns.toConfirm')}</Box>
+      ) : null),
+    },
+    {
       headerName: t('pages.vulnerabilities.feeds.column'),
       colId: 'source',
       field: 'match_sources',
       // "NVD" and "Hersteller" side by side.
       width: kadratisShown ? 185 : 130,
+      defaultHidden: true,
       sortable: false,
       headerTooltip: sourceBadgeHint(t, kadratisShown),
       filter: CheckboxSetFilter,
@@ -1554,8 +1640,8 @@ export default function VulnerabilitiesPage() {
       headerName: t('pages.vulnerabilities.columns.servers'),
       colId: 'asset',
       valueGetter: (p: { data?: VulnerabilityRow }) => p.data?.servers,
-      width: 105,
-      type: 'rightAligned',
+      cellRenderer: ({ data }: ICellRendererParams<VulnerabilityRow>) => (data?.id ? <ServerNames names={data.server_names} total={data.servers} /> : null),
+      width: 150,
       sortable: false,
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
@@ -1565,8 +1651,9 @@ export default function VulnerabilitiesPage() {
       headerName: t('pages.vulnerabilities.columns.applications'),
       colId: 'application',
       valueGetter: (p: { data?: VulnerabilityRow }) => p.data?.applications,
-      width: 115,
-      type: 'rightAligned',
+      cellRenderer: ({ data }: ICellRendererParams<VulnerabilityRow>) => (data?.id && data.applications != null ? <ApplicationNames names={data.application_names} total={data.applications} /> : null),
+      minWidth: 150,
+      flex: 1,
       sortable: false,
       ...(readsApplications
         ? { filter: CheckboxSetFilter, floatingFilterComponent: CheckboxSetFloatingFilter, filterParams: { getValues: applicationValues } }
@@ -1616,14 +1703,14 @@ export default function VulnerabilitiesPage() {
   };
   const openView = (next: 'list' | 'updates') => {
     const params = new URLSearchParams(location.search);
-    if (next === 'updates') params.set('view', next);
-    else params.delete('view');
+    params.set('view', next);
     viewFiltersRef.current = gridApiRef.current?.getFilterModel?.() ?? null;
     setSelection(NO_SELECTION);
     setRequest(null);
     requestRef.current = null;
     setOpenUpdate(null);
-    setAside(0);
+    setOpenOutcome(null);
+    setSaid(NOTHING_SAID);
     navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
   };
 
@@ -1692,6 +1779,19 @@ export default function VulnerabilitiesPage() {
     </Stack>
   ) : undefined;
 
+  // A software nothing can be looked up for: "no result" would read as "nothing to fix".
+  const cannotLookUp = said.withoutIdentifier.length > 0 ? <CannotLookUp software={said.withoutIdentifier} /> : undefined;
+  // What the filters ask for is on Linux packages, which the updates list.
+  const asked = askedCve(request);
+  const onPackages = !updates && request?.total === 0 && said.packages > 0 ? (
+    <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
+      <Typography sx={quietSx}>
+        {asked ? t('pages.vulnerabilities.empty.onPackages', { cve: asked, count: said.packages }) : t('pages.vulnerabilities.empty.packagesMatch', { count: said.packages })}
+      </Typography>
+      <Button size="small" onClick={() => openView('updates')}>{t('pages.vulnerabilities.empty.seePackages', { count: said.packages })}</Button>
+    </Stack>
+  ) : undefined;
+
   // An email whose list is empty while nothing else narrows it: this workspace does not know it.
   const onlyDigest = !updates && digest != null && alerts === 'all' && published === 'all' && !exploitedOnly && !estate
     && !request?.params?.filters && !request?.params?.q;
@@ -1737,8 +1837,19 @@ export default function VulnerabilitiesPage() {
     </Stack>
   );
 
+  const { sort: _sort, ...updateParams } = scopeParams(request);
+  // Read apart, under the same filters on the records and the software: the list does not wait for it.
+  const notVerified = useQuery({
+    queryKey: ['vulnerabilities', 'not-verified', updateParams, refreshKey],
+    queryFn: async () => (await getWithListContext<NotVerified>(`${ENDPOINT}/not-verified`, updateParams)).data,
+    enabled: enabled && allowed && request != null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
   if (!enabled) return null;
   if (!allowed) return <ForbiddenPage resource="infrastructure" level="reader" />;
+  if (!hasView) return null;
 
   const exportFile = async (format: ExportFormat) => {
     setExportError(false);
@@ -1797,7 +1908,6 @@ export default function VulnerabilitiesPage() {
   const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false, digest: null });
   // The rows change: a selection made on the rows before would not be the one on screen.
   const onRowsChanged = () => { setSelection(NO_SELECTION); setRefreshKey((k) => k + 1); };
-  const { sort: _sort, ...updateParams } = scopeParams(request);
 
   return (
     <SelectionContext.Provider value={selectionApi}>
@@ -1815,8 +1925,8 @@ export default function VulnerabilitiesPage() {
         <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>{t('pages.vulnerabilities.exportFailed')}</Typography>
       )}
       <Tabs value={updates ? 'updates' : 'list'} onChange={(_event, next) => openView(next)} aria-label={t('pages.vulnerabilities.updates.view')} sx={{ ...viewTabsSx, width: 'fit-content', mb: 1.5 }}>
-        <Tab value="list" label={t('pages.vulnerabilities.updates.listTab')} />
         <Tab value="updates" label={t('pages.vulnerabilities.updates.tab')} />
+        <Tab value="list" label={t('pages.vulnerabilities.updates.listTab')} />
       </Tabs>
       <AddressFilterLine
         digest={digest != null}
@@ -1826,21 +1936,19 @@ export default function VulnerabilitiesPage() {
         columns={otherFilters.map(({ name }) => name)}
         onRemoveColumns={removeOtherFilters}
       />
-      {(aside > 0 || (updates && asideContainers > 0)) && (
-        <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
-          {updates
-            ? [aside > 0 && t('pages.vulnerabilities.packages.notExamined', { count: aside }), asideContainers > 0 && t('pages.vulnerabilities.packages.containersNotExamined', { count: asideContainers })].filter(Boolean).join(' ')
-            : t('pages.vulnerabilities.packages.inUpdates', { count: aside, total: allCves })}
-          {!updates && (
-            <>
-              {' · '}
-              <MLink component="button" type="button" underline="hover" onClick={() => openView('updates')} sx={mentionRemoveSx}>
-                {t('pages.vulnerabilities.packages.seeUpdates')}
-              </MLink>
-            </>
-          )}
-        </Typography>
-      )}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', '&:not(:empty)': { mb: 1 } }}>
+        {updates && said.figures && <UpdateSummaryLine figures={said.figures} exploitedOnly={exploitedOnly} onOpen={setOpenOutcome} />}
+        {!updates && said.packageCves > 0 && !onPackages && (
+          <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+            {t('pages.vulnerabilities.packages.inUpdates', { count: said.packageCves, total: said.allCves })}
+            {' · '}
+            <MLink component="button" type="button" underline="hover" onClick={() => openView('updates')} sx={mentionRemoveSx}>
+              {t('pages.vulnerabilities.packages.seeUpdates')}
+            </MLink>
+          </Typography>
+        )}
+        <NotVerifiedLine data={notVerified.data} onOpen={setOpenUnverified} />
+      </Box>
       {/* The header of the box column: the box alone, centred, without the cell's padding. */}
       <Box sx={{
         '& .ag-header-cell[col-id="select"]': { px: 0 },
@@ -1872,11 +1980,12 @@ export default function VulnerabilitiesPage() {
         onGridApiReady={onGridApiReady}
         onCellClicked={(event: any) => { if (event?.data?.id) setOpenUpdate(event.data); }}
         onListRequestChange={(next) => { requestRef.current = next; setRequest(next); }}
-        onListAnswer={(answer) => { setNotSearched(Number(answer.not_searched ?? 0)); setAside(Number(answer.servers_not_examined ?? 0)); setAsideContainers(Number(answer.containers_not_examined ?? 0)); noteAnswer(answer); }}
-        emptyState={(
+        onListAnswer={(answer) => { setSaid(saidBy(answer)); noteAnswer(answer); }}
+        filteredEmptyState={cannotLookUp}
+        emptyState={cannotLookUp ?? (
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
-            {notSearched > 0
-              ? t('pages.vulnerabilities.updates.empty.notSearched', { count: notSearched })
+            {said.notSearched > 0
+              ? t('pages.vulnerabilities.updates.empty.notSearched', { count: said.notSearched })
               : published !== 'all' || exploitedOnly || estate || digest != null
                 ? t('pages.vulnerabilities.updates.empty.filtered')
                 : t('pages.vulnerabilities.updates.empty.none')}
@@ -1925,14 +2034,14 @@ export default function VulnerabilitiesPage() {
           if (scopeKeyRef.current !== null && scopeKeyRef.current !== key) setSelection(NO_SELECTION);
           scopeKeyRef.current = key;
         }}
-        onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); setAllCves(Number(answer.cves_total ?? 0)); noteAnswer(answer); }}
-        filteredEmptyState={outOfAlerts ?? unknownDigest}
+        onListAnswer={(answer) => { setSaid(saidBy(answer)); noteAnswer(answer); }}
+        filteredEmptyState={onPackages ?? outOfAlerts ?? cannotLookUp ?? unknownDigest}
         emptyState={(
-          outOfAlerts ?? unknownDigest ?? (
+          onPackages ?? outOfAlerts ?? cannotLookUp ?? unknownDigest ?? (
             <Typography sx={quietSx} data-testid="vulnerabilities-empty">
               {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || estate
                 ? t('pages.vulnerabilities.empty.filtered')
-                : t(aside > 0 ? 'pages.vulnerabilities.packages.noneElse' : 'pages.vulnerabilities.empty.none')}
+                : t(said.packageCves > 0 ? 'pages.vulnerabilities.packages.noneElse' : 'pages.vulnerabilities.empty.none')}
             </Typography>
           )
         )}
@@ -1941,9 +2050,9 @@ export default function VulnerabilitiesPage() {
       </Box>
       <Drawer
         anchor="right"
-        open={!!openCve || !!openUpdate}
+        open={drawerOpen}
         // Escape is read above: one press closes one step.
-        onClose={(_event, reason) => { if (reason === 'backdropClick') { closeCve(); setOpenUpdate(null); } }}
+        onClose={(_event, reason) => { if (reason === 'backdropClick') closeAll(); }}
         PaperProps={{ sx: detailDrawerPaperSx }}
       >
         {openCve && (
@@ -1956,7 +2065,17 @@ export default function VulnerabilitiesPage() {
             />
           </Box>
         )}
-        {!openCve && openUpdate && (
+        {!openCve && openUnverified && (
+          <Box sx={detailDrawerShellSx} role="region" aria-label={t('pages.vulnerabilities.notVerified.label')}>
+            <NotVerifiedPanel kind={openUnverified} data={notVerified.data} onClose={closeDrawer} />
+          </Box>
+        )}
+        {!openCve && !openUnverified && openOutcome && (
+          <Box sx={detailDrawerShellSx} role="region" aria-label={t('pages.vulnerabilities.updates.tab')}>
+            <UpdateCvesPanel outcome={openOutcome} exploitedOnly={exploitedOnly} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
+          </Box>
+        )}
+        {!openCve && !openUnverified && !openOutcome && openUpdate && (
           <Box sx={detailDrawerShellSx} role="region" aria-label={updateName(openUpdate)}>
             <UpdateDetailPanel update={openUpdate} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>

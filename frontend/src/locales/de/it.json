@@ -553,7 +553,16 @@
         "showExcluded": "Ausgeschlossene anzeigen",
         "utilitiesNotInAlerts": "Die Dienstprogramme sind nicht in Ihren Warnungen.",
         "unknownDigest": "Zu dieser E-Mail gibt es nichts anzuzeigen. Sie ist zu alt, stammt aus einem anderen Arbeitsbereich, oder ihre Schwachstellen betreffen Ihre Software nicht mehr.",
-        "showAll": "Alle anzeigen"
+        "showAll": "Alle anzeigen",
+        "unsearchable_one": "Kadratis kann für diese Software nichts suchen.",
+        "unsearchable_other": "Kadratis kann für diese Software nichts suchen.",
+        "relate": "{{name}} verknüpfen",
+        "onPackages_one": "{{cve}} betrifft {{count, count}} Linux-Paket.",
+        "onPackages_other": "{{cve}} betrifft {{count, count}} Linux-Pakete.",
+        "packagesMatch_one": "{{count, count}} Linux-Paket entspricht diesen Filtern.",
+        "packagesMatch_other": "{{count, count}} Linux-Pakete entsprechen diesen Filtern.",
+        "seePackages_one": "Update anzeigen",
+        "seePackages_other": "{{count, count}} Updates anzeigen"
       },
       "columns": {
         "cve": "CVE",
@@ -573,7 +582,8 @@
         "editor": "Hersteller",
         "note": "Notiz",
         "match": "Abgleich",
-        "kind": "Typ"
+        "kind": "Typ",
+        "fixed": "Behoben in"
       },
       "severities": {
         "critical": "Kritisch",
@@ -636,7 +646,11 @@
         "hideIndirectApplications_one": "Die über ein anderes Asset erreichte Anwendung ausblenden",
         "hideIndirectApplications_other": "Die {{count}} über ein anderes Asset erreichten Anwendungen ausblenden",
         "moreServers_one": "und {{count}} weiterer",
-        "moreServers_other": "und {{count}} weitere"
+        "moreServers_other": "und {{count}} weitere",
+        "stateScope_one": "Gilt für den Server mit {{version}}",
+        "stateScope_other": "Gilt für die {{count, count}} Server mit {{version}}",
+        "stateScopeNoVersion_one": "Gilt für den Server ohne Version",
+        "stateScopeNoVersion_other": "Gilt für die {{count, count}} Server ohne Version"
       },
       "section": {
         "title": "Schwachstellen",
@@ -956,17 +970,18 @@
         "view": "Ansicht",
         "listTab": "Schwachstellen",
         "tab": "Zu aktualisieren",
-        "total_one": "Gesamt: {{count, count}} Update ({{closed, count}} CVE überall behoben, {{partly, count}} teilweise, {{open, count}} ohne gesicherte Korrektur)",
-        "total_other": "Gesamt: {{count, count}} Updates ({{closed, count}} CVE überall behoben, {{partly, count}} teilweise, {{open, count}} ohne gesicherte Korrektur)",
+        "total_one": "Gesamt: {{count, count}} Update",
+        "total_other": "Gesamt: {{count, count}} Updates",
         "columns": {
           "subject": "Software oder Paket",
           "installed": "Installiert",
-          "target": "Update auf",
+          "target": "Zu tun",
           "supportEnd": "Supportende",
           "closed": "Behebt",
           "severe": "Kritisch oder hoch",
           "toConfirm": "Zu bestätigen",
-          "left": "Bleibt offen"
+          "left": "Bleibt offen",
+          "exploited": "Ausgenutzt"
         },
         "reasons": {
           "no_fix": "Keine Korrektur genannt",
@@ -978,8 +993,6 @@
         "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
         "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
         "packageHint": "Aus einem Paket installiert: Die Linux-Distribution liefert die Korrektur möglicherweise bereits unter ihrer eigenen Nummer.",
-        "exploitedHint": "Ausgenutzte Schwachstellen, die dieses Update behebt",
-        "severeHint": "Kritische oder hohe Schwachstellen, die dieses Update behebt",
         "toConfirmHint": "Die Quellen sagen nicht klar, ob diese Schwachstellen behoben sind: Sie widersprechen sich oder nennen keine Version. Sie zählen nicht als behoben.",
         "applicationsHidden_one": "{{count, count}} Anwendung, die Sie nicht einsehen können",
         "applicationsHidden_other": "{{count, count}} Anwendungen, die Sie nicht einsehen können",
@@ -992,8 +1005,8 @@
         },
         "detail": {
           "moveTo": "Update auf {{version}}",
-          "closes_one": "Behebt {{count, count}} Schwachstelle: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
-          "closes_other": "Behebt {{count, count}} Schwachstellen: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
+          "closes_one": "Behebt {{count, count}} von {{open, count}} Schwachstellen",
+          "closes_other": "Behebt {{count, count}} von {{open, count}} Schwachstellen",
           "open_one": "{{count, count}} offene Schwachstelle: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
           "open_other": "{{count, count}} offene Schwachstellen: {{exploited, count}} ausgenutzt, {{severe, count}} kritisch oder hoch",
           "next_one": "{{version}} würde {{count, count}} weitere beheben",
@@ -1004,7 +1017,47 @@
           "toConfirm": "Zu bestätigen ({{count, count}})",
           "left": "Bleiben offen ({{count, count}})",
           "firstOnly": "Die ersten {{shown, count}} von {{count, count}}, zuerst die ausgenutzten, dann die schwersten.",
-          "failed": "Das Update konnte nicht geladen werden. Versuchen Sie es erneut."
+          "failed": "Das Update konnte nicht geladen werden. Versuchen Sie es erneut.",
+          "changeTo": "Versionswechsel: {{version}}"
+        },
+        "actions": {
+          "update": "Update",
+          "version": "Versionswechsel",
+          "restart": "Neustart",
+          "none": "Keine Korrektur"
+        },
+        "versionChange": "Wechsel auf {{version}}",
+        "ofOpen": "von {{count, count}}",
+        "ratioHint": "Durch dieses Update behoben, von den zu prüfenden",
+        "unknownNumber": "Genaue Nummer unbekannt: Die Korrektur ist vielleicht schon installiert",
+        "enterNumber": "Nummer eintragen",
+        "summary": {
+          "exploited_one": "{{count, count}} ausgenutzt:",
+          "exploited_other": "{{count, count}} ausgenutzt:",
+          "all_one": "{{count, count}} Schwachstelle:",
+          "all_other": "{{count, count}} Schwachstellen:",
+          "closed_one": "{{count, count}} überall behoben",
+          "closed_other": "{{count, count}} überall behoben",
+          "partly_one": "{{count, count}} teilweise",
+          "partly_other": "{{count, count}} teilweise",
+          "open_one": "{{count, count}} ohne gesicherte Korrektur",
+          "open_other": "{{count, count}} ohne gesicherte Korrektur"
+        },
+        "cves": {
+          "partlyExploited_one": "{{count, count}} ausgenutzte Schwachstelle teilweise behoben",
+          "partlyExploited_other": "{{count, count}} ausgenutzte Schwachstellen teilweise behoben",
+          "partly_one": "{{count, count}} Schwachstelle teilweise behoben",
+          "partly_other": "{{count, count}} Schwachstellen teilweise behoben",
+          "openExploited_one": "{{count, count}} ausgenutzte Schwachstelle ohne gesicherte Korrektur",
+          "openExploited_other": "{{count, count}} ausgenutzte Schwachstellen ohne gesicherte Korrektur",
+          "open_one": "{{count, count}} Schwachstelle ohne gesicherte Korrektur",
+          "open_other": "{{count, count}} Schwachstellen ohne gesicherte Korrektur",
+          "partlyHint": "Hier behoben, anderswo noch zu prüfen",
+          "openHint": "Kein angezeigtes Update behebt sie mit Sicherheit",
+          "left": "Verbleibt: {{places}}",
+          "toConfirm": "zu bestätigen",
+          "place": "{{name}} auf {{server}}",
+          "failed": "Die Schwachstellen konnten nicht geladen werden. Versuchen Sie es erneut."
         }
       },
       "packages": {
@@ -1049,12 +1102,6 @@
         "inUpdates_other": "{{total, count}} CVE insgesamt, davon {{count, count}} nur in Linux-Paketen, nach zu aktualisierendem Paket aufgeführt",
         "seeUpdates": "Updates ansehen",
         "noneElse": "Keine Schwachstelle an anderer Software zu prüfen.",
-        "notExamined_one": "Die Pakete von {{count, count}} Server werden nicht untersucht: Sein Datensatz nennt den Grund.",
-        "notExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: Der jeweilige Datensatz nennt den Grund.",
-        "containersNotExamined_one": "Die Pakete von {{count, count}} Container werden nicht untersucht: Der Datensatz seiner Anwendung nennt den Grund.",
-        "containersNotExamined_other": "Die Pakete von {{count, count}} Containern werden nicht untersucht: Der Datensatz der jeweiligen Anwendung nennt den Grund.",
-        "serversNotExamined_one": "Die Pakete von {{count, count}} Server werden nicht untersucht: {{names}}",
-        "serversNotExamined_other": "Die Pakete von {{count, count}} Servern werden nicht untersucht: {{names}}",
         "container": {
           "title": "Container",
           "hint": "Die Komponentenliste eines Images im Format CycloneDX JSON (von Syft oder Trivy): Die Pakete seiner Linux-Distribution werden untersucht, die anderen Komponenten gezählt. Die Liste bleibt auf dieser Installation, und bei einem bereits vorhandenen Image wählen Sie, ob Sie es ersetzen oder beide behalten.",
@@ -1135,7 +1182,27 @@
         "technology": "Technologie",
         "utility": "Dienstprogramm",
         "application": "Anwendung"
-      }
+      },
+      "notVerified": {
+        "label": "Nicht geprüft:",
+        "software_one": "{{count, count}} Software",
+        "software_other": "{{count, count}} Software",
+        "servers_one": "{{count, count}} Server",
+        "servers_other": "{{count, count}} Server",
+        "containers_one": "{{count, count}} Container",
+        "containers_other": "{{count, count}} Container",
+        "reasons": {
+          "software_one": "{{count, count}} Software ohne Kennung",
+          "software_other": "{{count, count}} Software ohne Kennung",
+          "windows_one": "{{count, count}} Windows-Server ohne Patchstand",
+          "windows_other": "{{count, count}} Windows-Server ohne Patchstand",
+          "linux_one": "{{count, count}} Linux-Server, dessen Pakete nicht untersucht werden",
+          "linux_other": "{{count, count}} Linux-Server, deren Pakete nicht untersucht werden",
+          "containers_one": "{{count, count}} Container, dessen Pakete nicht untersucht werden",
+          "containers_other": "{{count, count}} Container, deren Pakete nicht untersucht werden"
+        }
+      },
+      "internetFacing": "Aus dem Internet erreichbar"
     },
     "inventory": {
       "title": "Inventarimport",

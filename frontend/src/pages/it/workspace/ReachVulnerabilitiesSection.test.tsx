@@ -424,7 +424,7 @@ describe('ReachVulnerabilitiesSection', () => {
     ];
     renderSection({ data: { rows: [], packages: rows, package_check: CHECK, totals: { open: 90, severe: 40, exploited_severe: 2 } } });
     const table = screen.getByRole('table', { name: 'Linux packages to update' });
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Package', 'Installed', 'Update to', 'Exploited', 'Crit. or high', 'Closed', 'To confirm']);
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Package', 'Installed', 'To do', 'Exploited', 'Crit. or high', 'Closed', 'To confirm']);
     expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => td.textContent)).toEqual(['openssl', '1.0-1', '1.0-3', '1', '4', '6', '3']);
     // Exploited, critical and high in orange, as in the table of the software above it.
     expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').map((td) => !!td.querySelector('[data-attention]'))).toEqual([false, false, false, true, true, false, false]);
@@ -516,10 +516,24 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(within(table).getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[3].textContent)).toEqual(['postgres:15', 'postgres:16']);
   });
 
+  it('says what was not verified on the record, each part opening its list on the page', () => {
+    const none = { total: 0, items: [] };
+    const some = (total: number) => ({ total, items: [] });
+    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: { software: some(2), windows_servers: some(1), linux_servers: none, containers: some(1) } } as ReachVulnerabilities;
+    const show = (one: ReachVulnerabilities) => render(<MemoryRouter><ReachVulnerabilitiesSection data={one} kind="asset" subjectReference="AST-1" /></MemoryRouter>);
+    const { unmount } = show(data);
+    // The containers are listed on their application, each with its reason.
+    expect(screen.getByTestId('not-verified')).toHaveTextContent(/^Not verified: 2 software products without an identifier · 1 Windows server without a patch level$/);
+    expect(within(screen.getByTestId('not-verified')).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['software', 'servers'].map((kind) => `/it/vulnerabilities?view=updates&asset=AST-1&unverified=${kind}`));
+    unmount();
+    show({ ...data, not_verified: { software: none, windows_servers: none, linux_servers: none, containers: some(1) } });
+    expect(screen.queryByTestId('not-verified')).toBeNull();
+  });
+
   it('wraps the headers of the packages on two lines rather than cutting them', () => {
     renderSection({ data: { rows: [], packages: [pack('bsdutils', { to_confirm: 1 })], totals: { open: 6, severe: 4, exploited_severe: 1 } } });
     const table = screen.getByRole('table', { name: 'Linux packages to update' });
-    for (const name of ['Update to', 'Exploited', 'Crit. or high', 'To confirm']) expect(within(table).getByText(name)).toHaveStyle({ whiteSpace: 'normal' });
+    for (const name of ['To do', 'Exploited', 'Crit. or high', 'To confirm']) expect(within(table).getByText(name)).toHaveStyle({ whiteSpace: 'normal' });
   });
 
   it('names the containers of a package beside its servers', () => {
