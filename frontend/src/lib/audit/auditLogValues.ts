@@ -2016,6 +2016,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   alerts: 'it:pages.vulnerabilities.alerts.label',
   exploited: 'it:pages.vulnerabilities.shortcut.exploitedOnly',
   estate: 'it:pages.vulnerabilities.estateFilter.label',
+  digest: 'it:pages.vulnerabilities.digestFilter.label',
   epss: 'it:pages.vulnerabilities.columns.epss',
   technology: 'it:pages.vulnerabilities.columns.technology',
   kind: 'it:pages.vulnerabilities.columns.kind',
@@ -2340,7 +2341,7 @@ function isFreeValue(code: string): boolean {
  * value of a parameter or a column without one is free (`isFreeValue`): read as it is.
  */
 function hasClosedList(key: string, context: AuditValueContext): boolean {
-  if (EXPORT_FLAG_PARAMS.has(key) || own(EXPORT_VALUE_LABEL_KEYS, key) || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
+  if (EXPORT_FLAG_PARAMS.has(key) || key === 'digest' || own(EXPORT_VALUE_LABEL_KEYS, key) || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
   // The file language, the portfolio statuses, the family of a linked record: lists of their own.
   if (['language', 'lang', 'statuses', 'related_object_type'].includes(key)) return true;
   const field = enumFieldName(key);
@@ -2508,8 +2509,9 @@ function flagText(code: string, context: AuditValueContext): string | null {
 function oneParamToken(key: string, part: string, context: AuditValueContext): ExportPiece {
   const code = part.trim();
   if (!code) return plainPiece('');
-  if (EXPORT_FLAG_PARAMS.has(key)) {
-    const flag = flagText(code, context);
+  // The list of one email (`digest`, its id): an id says nothing to the reader, so the line says Yes.
+  if (EXPORT_FLAG_PARAMS.has(key) || key === 'digest') {
+    const flag = flagText(key === 'digest' ? '1' : code, context);
     if (flag) return plainPiece(flag);
   }
   if (key === 'statuses') {

@@ -552,6 +552,7 @@
         "noneInAlerts": "Ninguna vulnerabilidad está en las alertas.",
         "showExcluded": "Mostrar las excluidas",
         "utilitiesNotInAlerts": "Las utilidades no están en sus alertas.",
+        "unknownDigest": "Nada que mostrar para este correo. Es demasiado antiguo, viene de otro espacio, o sus vulnerabilidades ya no afectan a su software.",
         "showAll": "Mostrar todo"
       },
       "columns": {
@@ -905,6 +906,10 @@
       "estateFilter": {
         "label": "En uso en el parque",
         "hint": "Software instalado en un activo en servicio o usado por una aplicación en servicio."
+      },
+      "digestFilter": {
+        "label": "Anunciadas por un correo",
+        "hint": "Las vulnerabilidades que anunció ese correo, en todos los estados."
       },
       "verdict": {
         "values": {

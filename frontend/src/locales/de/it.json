@@ -552,6 +552,7 @@
         "noneInAlerts": "Keine Schwachstelle ist in den Warnungen.",
         "showExcluded": "Ausgeschlossene anzeigen",
         "utilitiesNotInAlerts": "Die Dienstprogramme sind nicht in Ihren Warnungen.",
+        "unknownDigest": "Zu dieser E-Mail gibt es nichts anzuzeigen. Sie ist zu alt, stammt aus einem anderen Arbeitsbereich, oder ihre Schwachstellen betreffen Ihre Software nicht mehr.",
         "showAll": "Alle anzeigen"
       },
       "columns": {
@@ -905,6 +906,10 @@
       "estateFilter": {
         "label": "Im Bestand im Einsatz",
         "hint": "Software, die auf einem Asset in Betrieb installiert ist oder von einer Anwendung in Betrieb verwendet wird."
+      },
+      "digestFilter": {
+        "label": "In einer E-Mail gemeldet",
+        "hint": "Die in dieser E-Mail gemeldeten Schwachstellen, in jedem Status."
       },
       "verdict": {
         "values": {

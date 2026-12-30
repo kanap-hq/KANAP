@@ -552,6 +552,7 @@
         "noneInAlerts": "No vulnerability is in the alerts.",
         "showExcluded": "Show the excluded ones",
         "utilitiesNotInAlerts": "The utilities are not in your alerts.",
+        "unknownDigest": "Nothing to show for this email. It is too old, comes from another workspace, or its vulnerabilities no longer concern your software.",
         "showAll": "Show all"
       },
       "columns": {
@@ -905,6 +906,10 @@
       "estateFilter": {
         "label": "In use in the estate",
         "hint": "Software installed on an asset in service or used by an application in service."
+      },
+      "digestFilter": {
+        "label": "Announced by one email",
+        "hint": "The vulnerabilities that email announced, in every state."
       },
       "verdict": {
         "values": {

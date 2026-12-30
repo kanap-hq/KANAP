@@ -552,6 +552,7 @@
         "noneInAlerts": "Aucune vulnérabilité n'est dans les alertes.",
         "showExcluded": "Afficher les exclues",
         "utilitiesNotInAlerts": "Les utilitaires ne sont pas dans vos alertes.",
+        "unknownDigest": "Rien à afficher pour cet e-mail. Il est trop ancien, vient d'un autre espace, ou ses vulnérabilités ne concernent plus vos logiciels.",
         "showAll": "Tout afficher"
       },
       "columns": {
@@ -905,6 +906,10 @@
       "estateFilter": {
         "label": "Touchant le parc",
         "hint": "Logiciel installé sur un actif en service ou utilisé par une application en service."
+      },
+      "digestFilter": {
+        "label": "Annoncées par un e-mail",
+        "hint": "Les vulnérabilités annoncées par cet e-mail, dans tous les états."
       },
       "verdict": {
         "values": {

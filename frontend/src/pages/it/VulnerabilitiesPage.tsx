@@ -103,7 +103,7 @@ export function filterModelFromSearch(search: string): Record<string, unknown> {
   const params = new URLSearchParams(search);
   const model: Record<string, unknown> = {};
   const set = (values: Array<string | null>) => ({ filterType: 'set', values });
-  const state = params.get('state');
+  const state = params.get('state') ?? (digestFromSearch(search) ? 'all' : null);
   if (state !== 'all') model.state = set([(VULNERABILITY_STATES as readonly string[]).includes(state ?? '') ? state! : 'to_review']);
   const editor = params.get('editor');
   if (editor) model.editor = set([editor]);
@@ -189,6 +189,17 @@ export function estateFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('estate') === '1';
 }
 
+/** `digest=<id>` on the address (an email's button): only the vulnerabilities that email announced, in every state. */
+export function digestFromSearch(search: string): string | null {
+  return new URLSearchParams(search).get('digest')?.trim() || null;
+}
+
+/** `cve=<id>` on the address (a CVE named in an email): its panel opens with the page. */
+export function cveFromSearch(search: string): string | null {
+  const cve = new URLSearchParams(search).get('cve')?.trim().toUpperCase() ?? '';
+  return /^CVE-\d{4}-\d{4,}$/.test(cve) ? cve : null;
+}
+
 /** `view=updates` on the address: the updates to make, in place of the vulnerabilities one by one. */
 export function updatesFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('view') === 'updates';
@@ -196,13 +207,13 @@ export function updatesFromSearch(search: string): boolean {
 
 const mentionRemoveSx = { fontSize: 13, verticalAlign: 'baseline' } as const;
 
-/** "In use in the estate · remove", its meaning in a tooltip. */
-function EstateMention({ onRemove }: { onRemove: () => void }) {
+/** "In use in the estate · remove", or "Announced by one email · remove", its meaning in a tooltip. */
+function AddressMention({ filter, onRemove }: { filter: 'estate' | 'digest'; onRemove: () => void }) {
   const { t } = useTranslation('it');
   return (
-    <Box component="span" data-testid="vulnerabilities-estate">
-      <Tooltip title={t('pages.vulnerabilities.estateFilter.hint')}>
-        <span>{t('pages.vulnerabilities.estateFilter.label')}</span>
+    <Box component="span" data-testid={`vulnerabilities-${filter}`}>
+      <Tooltip title={t(`pages.vulnerabilities.${filter}Filter.hint`)}>
+        <span>{t(`pages.vulnerabilities.${filter}Filter.label`)}</span>
       </Tooltip>
       {' · '}
       <MLink component="button" type="button" underline="hover" onClick={onRemove} sx={mentionRemoveSx}>
@@ -212,20 +223,23 @@ function EstateMention({ onRemove }: { onRemove: () => void }) {
   );
 }
 
-/** The filters without a control on screen, on one quiet line: the estate filter of the address, and in the updates those of the other view's columns. */
-function AddressFilterLine({ estate, onRemoveEstate, columns = [], onRemoveColumns }: {
+/** The filters without a control on screen, on one quiet line: the email and the estate of the address, and in the updates those of the other view's columns. */
+function AddressFilterLine({ digest, onRemoveDigest, estate, onRemoveEstate, columns = [], onRemoveColumns }: {
+  digest: boolean;
+  onRemoveDigest: () => void;
   estate: boolean;
   onRemoveEstate: () => void;
   columns?: string[];
   onRemoveColumns?: () => void;
 }) {
   const { t } = useTranslation('it');
-  if (!estate && columns.length === 0) return null;
+  if (!digest && !estate && columns.length === 0) return null;
   return (
-    <Typography component="div" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
-      {estate && <EstateMention onRemove={onRemoveEstate} />}
+    <Typography component="div" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1, display: 'flex', flexWrap: 'wrap', columnGap: 2 }}>
+      {digest && <AddressMention filter="digest" onRemove={onRemoveDigest} />}
+      {estate && <AddressMention filter="estate" onRemove={onRemoveEstate} />}
       {columns.length > 0 && (
-        <Box component="span" data-testid="vulnerabilities-other-filters" sx={estate ? { ml: 2 } : undefined}>
+        <Box component="span" data-testid="vulnerabilities-other-filters">
           {t('pages.vulnerabilities.updates.otherFilters', { columns: columns.join(', ') })}
           {' · '}
           <MLink component="button" type="button" underline="hover" onClick={onRemoveColumns} sx={mentionRemoveSx}>
@@ -239,10 +253,11 @@ function AddressFilterLine({ estate, onRemoveEstate, columns = [], onRemoveColum
 
 export type AlertsFilter = 'included' | 'excluded' | 'all';
 
-/** `alerts` on the address: included when it is absent or unknown. */
+/** `alerts` on the address: when it is absent or unknown, all with an email's vulnerabilities, else included. */
 export function alertsFromSearch(search: string): AlertsFilter {
   const value = new URLSearchParams(search).get('alerts');
-  return value === 'excluded' || value === 'all' ? value : 'included';
+  if (value === 'included' || value === 'excluded' || value === 'all') return value;
+  return digestFromSearch(search) ? 'all' : 'included';
 }
 
 /** `exploited=1` on the address. Any other value leaves the shortcut off, and the API then receives no `exploited`. */
@@ -1204,6 +1219,8 @@ export default function VulnerabilitiesPage() {
   const published = publishedFromSearch(location.search);
   const exploitedOnly = exploitedOnlyFromSearch(location.search);
   const estate = estateFromSearch(location.search);
+  const digest = digestFromSearch(location.search);
+  const addressCve = cveFromSearch(location.search);
   // Recomputed when the period changes. A page left open past midnight UTC keeps the day it opened on.
   const publishedDays = useMemo(() => publishedRange(published), [published]);
   // `exploited=1` becomes the API's `yes`. Off sends nothing, so the list contract stays on `alerts` alone.
@@ -1213,8 +1230,9 @@ export default function VulnerabilitiesPage() {
       ...publishedDays,
       ...(exploitedOnly ? { exploited: 'yes' } : {}),
       ...(estate ? { estate: '1' } : {}),
+      ...(digest ? { digest } : {}),
     }),
-    [alerts, estate, exploitedOnly, publishedDays],
+    [alerts, digest, estate, exploitedOnly, publishedDays],
   );
   const queryClient = useQueryClient();
   const { hasLevel } = useAuth();
@@ -1238,7 +1256,8 @@ export default function VulnerabilitiesPage() {
   }, [location.search, readsApplications]);
   const [selection, setSelection] = useState<Selection>(NO_SELECTION);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [openCve, setOpenCve] = useState<string | null>(null);
+  const [openCve, setOpenCve] = useState<string | null>(addressCve);
+  useEffect(() => { if (addressCve) setOpenCve(addressCve); }, [addressCve]);
   const [openUpdate, setOpenUpdate] = useState<VulnerabilityUpdate | null>(null);
   // How many technologies still wait to be looked up, when no update is listed.
   const [notSearched, setNotSearched] = useState(0);
@@ -1249,10 +1268,18 @@ export default function VulnerabilitiesPage() {
   // The column filters taken from one view to the other: each has its own grid.
   const viewFiltersRef = useRef<Record<string, unknown> | null>(null);
   // A vulnerability opened from an update closes on that update.
+  // The CVE of the address leaves it with its panel, so a reload does not open it again.
+  const closeCve = useCallback(() => {
+    setOpenCve(null);
+    const params = new URLSearchParams(location.search);
+    if (!params.has('cve')) return;
+    params.delete('cve');
+    navigate({ pathname: location.pathname, search: params.toString() ? `?${params}` : '' }, { replace: true });
+  }, [location.pathname, location.search, navigate]);
   const closeDrawer = useCallback(() => {
-    if (openCve) setOpenCve(null);
+    if (openCve) closeCve();
     else setOpenUpdate(null);
-  }, [openCve]);
+  }, [closeCve, openCve]);
   // Escape closes the drawer even when a note field has the focus. An open menu takes the first one.
   useEffect(() => {
     if (!openCve && !openUpdate) return undefined;
@@ -1362,9 +1389,10 @@ export default function VulnerabilitiesPage() {
     if (publishedDays.from) params.from = publishedDays.from;
     if (publishedDays.to) params.to = publishedDays.to;
     if (estate) params.estate = '1';
+    if (digest) params.digest = digest;
     const res = await getWithListContext<{ version?: Array<string | null> }>(`${ENDPOINT}/filter-values`, params);
     return (res.data?.version || []).map((value) => ({ value, label: value ?? t('pages.vulnerabilities.versionNone') }));
-  }, [alerts, estate, exploitedOnly, publishedDays, t, updates]);
+  }, [alerts, digest, estate, exploitedOnly, publishedDays, t, updates]);
 
   const assetValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('asset', context), []);
   const applicationValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('application', context), []);
@@ -1605,10 +1633,13 @@ export default function VulnerabilitiesPage() {
     exploitedOnly?: boolean;
     subject?: null;
     estate?: false;
+    digest?: null;
   }) => {
     const params = new URLSearchParams(location.search);
+    if (next.digest === null) params.delete('digest');
     if (next.alerts !== undefined) {
-      if (next.alerts === 'included') params.delete('alerts');
+      // Absent, it reads "all" beside an email: "included" is then written.
+      if (next.alerts === 'included' && !params.has('digest')) params.delete('alerts');
       else params.set('alerts', next.alerts);
     }
     if (next.published !== undefined) {
@@ -1657,6 +1688,13 @@ export default function VulnerabilitiesPage() {
         {t(utilitiesOnly ? 'pages.vulnerabilities.empty.showAll' : 'pages.vulnerabilities.empty.showExcluded')}
       </Button>
     </Stack>
+  ) : undefined;
+
+  // An email whose list is empty while nothing else narrows it: this workspace does not know it.
+  const onlyDigest = !updates && digest != null && alerts === 'all' && published === 'all' && !exploitedOnly && !estate
+    && !request?.params?.filters && !request?.params?.q;
+  const unknownDigest = onlyDigest ? (
+    <Typography sx={quietSx} data-testid="vulnerabilities-empty">{t('pages.vulnerabilities.empty.unknownDigest')}</Typography>
   ) : undefined;
 
   const alertsFilter = (
@@ -1754,7 +1792,7 @@ export default function VulnerabilitiesPage() {
       />
     </Stack>
   );
-  const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false });
+  const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false, digest: null });
   // The rows change: a selection made on the rows before would not be the one on screen.
   const onRowsChanged = () => { setSelection(NO_SELECTION); setRefreshKey((k) => k + 1); };
   const { sort: _sort, ...updateParams } = scopeParams(request);
@@ -1779,6 +1817,8 @@ export default function VulnerabilitiesPage() {
         <Tab value="updates" label={t('pages.vulnerabilities.updates.tab')} />
       </Tabs>
       <AddressFilterLine
+        digest={digest != null}
+        onRemoveDigest={() => writeSearch({ digest: null })}
         estate={estate}
         onRemoveEstate={() => writeSearch({ estate: false })}
         columns={otherFilters.map(({ name }) => name)}
@@ -1813,7 +1853,7 @@ export default function VulnerabilitiesPage() {
         endpoint={UPDATES_ENDPOINT}
         queryKey="vulnerability-updates"
         extraParams={extraParams}
-        extraNarrows={published !== 'all' || exploitedOnly || estate}
+        extraNarrows={published !== 'all' || exploitedOnly || estate || digest != null}
         onResetFilters={resetFilters}
         defaultFilterModel={OPENING_FILTER_MODEL}
         toolbarExtras={toolbar}
@@ -1835,7 +1875,7 @@ export default function VulnerabilitiesPage() {
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
             {notSearched > 0
               ? t('pages.vulnerabilities.updates.empty.notSearched', { count: notSearched })
-              : published !== 'all' || exploitedOnly || estate
+              : published !== 'all' || exploitedOnly || estate || digest != null
                 ? t('pages.vulnerabilities.updates.empty.filtered')
                 : t('pages.vulnerabilities.updates.empty.none')}
           </Typography>
@@ -1848,7 +1888,7 @@ export default function VulnerabilitiesPage() {
         endpoint={ENDPOINT}
         queryKey="vulnerabilities"
         extraParams={extraParams}
-        extraNarrows={alerts !== 'included' || published !== 'all' || exploitedOnly || estate}
+        extraNarrows={alerts !== 'included' || published !== 'all' || exploitedOnly || estate || digest != null}
         onResetFilters={resetFilters}
         defaultFilterModel={OPENING_FILTER_MODEL}
         resetSortOnReset
@@ -1884,9 +1924,9 @@ export default function VulnerabilitiesPage() {
           scopeKeyRef.current = key;
         }}
         onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); noteAnswer(answer); }}
-        filteredEmptyState={outOfAlerts}
+        filteredEmptyState={outOfAlerts ?? unknownDigest}
         emptyState={(
-          outOfAlerts ?? (
+          outOfAlerts ?? unknownDigest ?? (
             <Typography sx={quietSx} data-testid="vulnerabilities-empty">
               {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || estate
                 ? t('pages.vulnerabilities.empty.filtered')
@@ -1901,7 +1941,7 @@ export default function VulnerabilitiesPage() {
         anchor="right"
         open={!!openCve || !!openUpdate}
         // Escape is read above: one press closes one step.
-        onClose={(_event, reason) => { if (reason === 'backdropClick') { setOpenCve(null); setOpenUpdate(null); } }}
+        onClose={(_event, reason) => { if (reason === 'backdropClick') { closeCve(); setOpenUpdate(null); } }}
         PaperProps={{ sx: detailDrawerPaperSx }}
       >
         {openCve && (

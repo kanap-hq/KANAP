@@ -553,6 +553,31 @@ async function testVersionGroup(harness: Harness, runner: QueryRunner, s: Seed) 
   ], 'the technology and the version; no version as the page\'s version=none');
 }
 
+/** `digest`: the rows one e-mail announced, whatever their state, as the page its button opens; an unknown one matches nothing. */
+async function testDigest(harness: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query('SAVEPOINT digest');
+  try {
+    const digest = randomUUID();
+    // r3 is handled: out of the default rows, in with the e-mail that announced it.
+    const announced = [s.rows.r1, s.rows.r3].sort();
+    const trace = (tenantId: string) => runner.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
+       SELECT $1, 'vulnerability_notifications', tv.technology_id, 'create',
+              jsonb_build_object('key', tv.technology_id || ':' || tv.cve_id, 'digest', $2::text, 'cve_id', tv.cve_id, 'version_ids', jsonb_build_array(COALESCE(tv.technology_version_id::text, ''))),
+              'system', 'vulnerability-feed'
+         FROM technology_vulnerabilities tv WHERE tv.id = ANY($3::uuid[])`, [tenantId, digest, announced]);
+    await trace(s.tenantId);
+    const ids = async (filters: Record<string, unknown>) => (await list(harness, runner, s, { filters })).items.map((item: any) => item.id).sort();
+    assert.deepEqual(await ids({ digest: [digest] }), announced);
+    assert.deepEqual(await ids({ digest: [randomUUID()] }), [], 'an unknown e-mail');
+    assert.deepEqual(await ids({ digest: ['not-an-id'] }), [], 'no id at all');
+    const byState = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'state', filters: { digest: [digest] } });
+    assert.equal(byState.total, 2, 'the aggregates count the same rows');
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT digest');
+  }
+}
+
 /** `estate` and `matching`, on rows added in a savepoint. */
 async function testEstateAndMatching(harness: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT lot6_estate');
@@ -881,6 +906,7 @@ async function run() {
       await testAggregatesAndFilterValues(harness, runner, s);
       await testDistinctCves(harness, runner, s);
       await testVersionGroup(harness, runner, s);
+      await testDigest(harness, runner, s);
       await testEstateAndMatching(harness, runner, s);
       await testFeeds(harness, runner, s);
       await testDetail(harness, runner, s);

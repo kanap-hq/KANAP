@@ -434,6 +434,54 @@ describe('VulnerabilitiesPage', () => {
     expect(screen.queryByTestId('vulnerabilities-estate')).toBeNull();
   });
 
+  it('opens exactly the vulnerabilities of one email, in every state and alert, and removes that filter', async () => {
+    const digest = '3f0c9a52-7a1e-4c55-9d0e-0a1b2c3d4e5f';
+    getMock.mockImplementation(async (url: string) => {
+      if (url === '/vulnerabilities/filter-values') return { data: { version: [] } } as any;
+      throw new Error(`unexpected ${url}`);
+    });
+    renderPage(`/it/vulnerabilities?digest=${digest}`, true);
+    expect(grid.props!.extraParams).toEqual({ alerts: 'all', digest });
+    expect(grid.props!.initialState.filter.filterModel).toEqual({});
+    expect(grid.props!.extraNarrows).toBe(true);
+    const mention = screen.getByTestId('vulnerabilities-digest');
+    expect(mention.textContent).toBe('Announced by one email · remove');
+    await column('version').filterParams.getValues({ context: { getQueryState: () => ({ filters: {} }) } });
+    expect(getMock).toHaveBeenCalledWith('/vulnerabilities/filter-values', expect.objectContaining({ params: { fields: 'version', alerts: 'all', digest } }));
+
+    fireEvent.click(within(mention).getByRole('button', { name: 'remove' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities'));
+    expect(screen.queryByTestId('vulnerabilities-digest')).toBeNull();
+    expect(grid.props!.extraParams).toEqual({ alerts: 'included' });
+  });
+
+  it('keeps the alerts chosen on an email, and resets that email with the other filters', async () => {
+    renderPage('/it/vulnerabilities?digest=abc&alerts=included', true);
+    expect(grid.props!.extraParams).toEqual({ alerts: 'included', digest: 'abc' });
+    act(() => grid.props!.onResetFilters());
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities'));
+    expect(screen.queryByTestId('vulnerabilities-digest')).toBeNull();
+  });
+
+  it('says that an email is unknown when it opens an empty list', () => {
+    renderPage('/it/vulnerabilities?digest=abc', true);
+    act(() => grid.props!.onListRequestChange({ params: { alerts: 'all', digest: 'abc' }, total: 0 }));
+    render(<ThemeProvider theme={createAppTheme('light')}>{grid.props!.filteredEmptyState}</ThemeProvider>);
+    expect(screen.getByTestId('vulnerabilities-empty').textContent).toMatch(/^Nothing to show for this email\./);
+    // Another filter may be what hides the rows: the grid's own line, with its Clear all.
+    act(() => grid.props!.onListRequestChange({ params: { alerts: 'all', digest: 'abc', q: 'zzz' }, total: 0 }));
+    expect(grid.props!.filteredEmptyState).toBeUndefined();
+  });
+
+  it('opens the CVE an email names, and drops it from the address on close', async () => {
+    getMock.mockImplementation(() => new Promise(() => {}) as any);
+    renderPage('/it/vulnerabilities?digest=abc&cve=cve-2026-1234', true);
+    const panel = await screen.findByRole('region', { name: 'CVE-2026-1234' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/it/vulnerabilities?digest=abc'));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'CVE-2026-1234' })).toBeNull());
+  });
+
   it('reads the emails\' period as the email does: from now less its days, in UTC', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
