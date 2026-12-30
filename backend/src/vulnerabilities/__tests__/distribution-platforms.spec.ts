@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
-import { distributionsOf, inPackages, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
+import { distributionsOf, inPackages, notOnWindows, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
+import { readingsOf } from '../vulnerability-match.service';
 
 // A vulnerability of the packaging of a distribution, that the NVD tells of the software itself.
 
@@ -43,10 +44,26 @@ void (async () => {
   const mg = { query: async (_sql: string, params: unknown[]) => { asked.push(params); return [{ cve_id: 'CVE-1', platforms: redis, summary: 'Debian-specific' }]; } } as any;
   const of = (cve_id: string, more: object = {}) => ({ cve_id, version_exact: null, version_start: null, start_including: null, version_end: null, end_including: null, ...more });
   assert.deepEqual(Array.from(await readDistributions(mg, ['a:redis:redis'], [of('CVE-1'), of('CVE-2'), of('CVE-2', { version_end: '7.2' }), of('CVE-3', { version_exact: '7.0' })])), [['CVE-1', { names: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'], packaging: true }]]);
-  assert.deepEqual(asked, [[['CVE-1'], ['a:redis:redis']]], 'only the CVE no criterion bounds are asked for');
+  assert.deepEqual(asked, [[['CVE-1', 'CVE-2', 'CVE-3'], ['a:redis:redis']]]);
+  // A flaw of Windows alone (CVE-2022-3734): the NVD names no other system, and the description says it. Bounds change nothing to it.
+  const windows = [{ product: 'o:microsoft:windows', version_exact: '-' }];
+  const read = async (summary: string | null, platforms = windows, product = 'a:redis:redis', more: object = {}) => (
+    await readDistributions({ query: async () => [{ cve_id: 'CVE-1', platforms, summary }] } as any, [product], [of('CVE-1', more)])).get('CVE-1');
+  const alone = { names: ['Windows'], packaging: false, windows: true as const };
+  assert.deepEqual(await read('unknown code in the library C:/Program Files/Redis/dbghelp.dll'), alone);
+  assert.deepEqual(await read('Apache HTTP Server 2.4.53 and earlier on Windows', windows, 'a:apache:http_server', { version_end: '2.4.53' }), alone);
+  assert.equal(await read('An improper input validation'), undefined, 'the NVD alone says it');
+  assert.equal(await read('on Windows and Mac OS X'), undefined, 'the description names another system');
+  assert.equal(await read('on Windows', [...windows, { product: 'o:linux:linux_kernel', version_exact: '-' }]), undefined, 'the NVD names another system');
+  assert.equal(await read('on Windows', windows, 'a:microsoft:sql_server'), undefined, 'the platform of its own publisher');
+  assert.deepEqual([[ubuntu('22.04')], [ubuntu('22.04'), serverSystem(['o:microsoft:windows_server_2022'], null)], [ubuntu('22.04'), null], []].map((systems) => notOnWindows(alone, systems)), [true, false, false, false]);
+  assert.equal(notOnWindows({ names: ['Debian 9'], packaging: true }, [ubuntu('22.04')]), false);
+  // Neither the bounds of the NVD nor those of the publisher keep the row on Ubuntu; both do on Windows.
+  const evidence = { criteria: [{ product: 'a:apache:http_server', criteria: '', version_exact: null, version_start: null, start_including: null, version_end: '2.4.62', end_including: false }], blocks: [], distributions: alone } as any;
+  const verdicts = (system: ReturnType<typeof serverSystem>) => readingsOf({ id: 't', products: ['a:apache:http_server'], names: [] } as any, evidence, { label: '2.4', cpe_version: '2.4.52', systems: [system] }).map(({ source, verdict }) => [source, verdict]);
+  assert.deepEqual([verdicts(ubuntu('22.04')), verdicts(serverSystem(['o:microsoft:windows_server_2022'], null))], [[['nvd', 'not_affected']], [['nvd', 'affected']]]);
   // A system runs on no distribution: nothing is read.
   await readDistributions(mg, ['o:linux:linux_kernel'], [of('CVE-1')]);
-  await readDistributions(mg, ['a:redis:redis'], [of('CVE-3', { version_exact: '7.0' })]);
   assert.equal(asked.length, 1);
   console.log('distribution platforms: ok');
 })();

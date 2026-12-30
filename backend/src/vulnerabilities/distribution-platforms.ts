@@ -12,7 +12,17 @@ import { compareSegments, versionSegments, type MatchCriterion, type MatchVersio
  * packages (`packaging`), and servers known to run another one (`runsOn`) are not concerned. When it names none,
  * the flaw is the software's, told by the publisher of a distribution (CVE-2023-6228: Red Hat, of libtiff).
  */
-export type Distributions = { names: string[]; packaging: boolean };
+export type Distributions = { names: string[]; packaging: boolean; /** The flaw is of the software on Windows alone, whatever its bounds. */ windows?: true };
+
+/**
+ * A flaw a software has on Windows alone: the NVD names no other system beside the product, and the description
+ * says so (CVE-2022-3734: Redis, `C:/Program Files/Redis/dbghelp.dll`). One that names another system too is left out.
+ */
+const ON_WINDOWS = /\b(?:windows|win32|win64|cygwin)\b|\w\.(?:dll|exe)\b/i;
+const ON_ANOTHER = /\b(?:linux|unix|mac ?os|os x|solaris|aix|freebsd|android|ios)\b/i;
+const onWindowsAlone = (products: readonly string[], platforms: readonly Platform[], summary: string | null): boolean => !!summary
+  && !products.some((product) => product.startsWith('a:microsoft:')) && platforms.every(({ product }) => /^o:microsoft:windows/.test(product))
+  && ON_WINDOWS.test(summary) && !ON_ANOTHER.test(summary);
 
 const NAMED = /\b(?:debian|ubuntu|red hat enterprise linux|rhel|fedora|centos|oracle linux|rocky linux|almalinux|amazon linux|suse|opensuse|gentoo|alpine linux)\b/i;
 /** Whether a description says that the fault is in the packages of a distribution, and not maybe in those of others (CVE-2016-5425). */
@@ -99,7 +109,7 @@ export async function readDistributions(
   const found = new Map<string, Distributions>();
   if (products.length === 0 || !products.every((product) => product.startsWith('a:'))) return found;
   const bounded = new Set(criteria.filter((criterion) => !isUnbounded(criterion)).map(({ cve_id }) => cve_id));
-  const asked = Array.from(new Set(criteria.map(({ cve_id }) => cve_id))).filter((id) => !bounded.has(id));
+  const asked = Array.from(new Set(criteria.map(({ cve_id }) => cve_id)));
   if (asked.length === 0) return found;
   const rows: Array<{ cve_id: string; platforms: Platform[]; summary: string | null }> = await mg.query(
     `SELECT cve_id, (SELECT v.summary FROM vulnerability_cves v WHERE v.cve_id = vulnerability_cve_matches.cve_id) AS summary, jsonb_agg(jsonb_build_object('product', product, 'version_exact', version_exact)) FILTER (WHERE NOT vulnerable AND product LIKE 'o:%') AS platforms
@@ -110,15 +120,20 @@ export async function readDistributions(
     [asked, products],
   );
   for (const { cve_id, platforms, summary } of rows) {
-    const names = distributionsOf(products, platforms);
+    if (onWindowsAlone(products, platforms, summary)) found.set(cve_id, { names: ['Windows'], packaging: false, windows: true });
+    const names = bounded.has(cve_id) ? null : distributionsOf(products, platforms);
     if (names) found.set(cve_id, { names, packaging: inPackages(summary) });
   }
   return found;
 }
 
+/** Whether a flaw of Windows alone meets no server that may run it: each one is known to run another system. */
+export const notOnWindows = (distributions: Distributions | undefined, systems?: MatchVersion['systems']): boolean =>
+  !!distributions?.windows && !!systems?.length && systems.every((system) => !!system && system.distribution !== 'Windows');
+
 /** The reading of the NVD when it holds on distributions alone: to confirm, or not concerned when the fault is in their packages and every server of the version runs another one. */
 export function onDistributions(reading: SourceReading | null, distributions: Distributions | undefined, systems?: MatchVersion['systems']): SourceReading | null {
-  if (!distributions || reading?.verdict !== 'affected' || reading.bounded) return reading;
+  if (!distributions || distributions.windows || reading?.verdict !== 'affected' || reading.bounded) return reading;
   const elsewhere = distributions.packaging && !!systems?.length && systems.every((system) => !!system && !runsOn(system, distributions.names));
   return { ...reading, verdict: elsewhere ? 'not_affected' : 'unknown' };
 }
