@@ -1244,6 +1244,8 @@ export default function VulnerabilitiesPage() {
   const [notSearched, setNotSearched] = useState(0);
   // What the view leaves to another place: the vulnerabilities of Linux packages, or the servers and containers whose packages are not examined.
   const [aside, setAside] = useState(0);
+  // The CVE of the list and of the packages together, as the home tile counts them.
+  const [allCves, setAllCves] = useState(0);
   const [asideContainers, setAsideContainers] = useState(0);
   const gridApiRef = useRef<any>(null);
   // The column filters taken from one view to the other: each has its own grid.
@@ -1303,7 +1305,7 @@ export default function VulnerabilitiesPage() {
     [t, withSearching],
   );
   const updateCountText = useCallback(
-    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), cves: Number(answer.cves ?? 0) })),
+    (answer: { total: number } & Record<string, unknown>) => withSearching(t('pages.vulnerabilities.updates.total', { count: answer.total, closed: Number(answer.cves_closed ?? 0), partly: Number(answer.cves_partly_closed ?? 0), open: Number(answer.cves_not_closed ?? 0) })),
     [t, withSearching],
   );
   const kindValues = useCallback(async () => SOFTWARE_KINDS.map((kind) => ({ value: kind, label: t(`pages.vulnerabilities.kinds.${kind}`) })), [t]);
@@ -1788,7 +1790,7 @@ export default function VulnerabilitiesPage() {
         <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary', mb: 1 }}>
           {updates
             ? [aside > 0 && t('pages.vulnerabilities.packages.notExamined', { count: aside }), asideContainers > 0 && t('pages.vulnerabilities.packages.containersNotExamined', { count: asideContainers })].filter(Boolean).join(' ')
-            : t('pages.vulnerabilities.packages.inUpdates', { count: aside })}
+            : t('pages.vulnerabilities.packages.inUpdates', { count: aside, total: allCves })}
           {!updates && (
             <>
               {' · '}
@@ -1883,7 +1885,7 @@ export default function VulnerabilitiesPage() {
           if (scopeKeyRef.current !== null && scopeKeyRef.current !== key) setSelection(NO_SELECTION);
           scopeKeyRef.current = key;
         }}
-        onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); noteAnswer(answer); }}
+        onListAnswer={(answer) => { setAside(Number(answer.packages_cves ?? 0)); setAllCves(Number(answer.cves_total ?? 0)); noteAnswer(answer); }}
         filteredEmptyState={outOfAlerts}
         emptyState={(
           outOfAlerts ?? (

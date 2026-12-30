@@ -463,6 +463,8 @@ function groupByTechnology(rows: Row[], matchesByTechnology: Map<string, Technol
 /** A row that counts, as the updates to make read it. */
 export type RowToUpdate = RowKey & {
   cve_id: string;
+  /** Whether it passes the filters on the vulnerabilities: only those are listed and counted. */
+  shown: boolean;
   severe: boolean;
   exploited: boolean;
   cleared_versions: string[];
@@ -474,6 +476,10 @@ export type RowToUpdate = RowKey & {
 /** What one update changes: the links of one technology, one version and one exact number. */
 export const updateLinkKey = (link: LinkKey) => JSON.stringify([link.technology_id, link.technology_version_id, link.installed_version]);
 
+/** The filters and the columns that pick a software and where it is. The others pick vulnerabilities. */
+const SOFTWARE_FILTERS = ['technology', 'technologies', 'editor', 'kind', 'version', 'asset', 'application', 'estate'];
+const pickFilters = (filters: object, ofSoftware: boolean) => Object.fromEntries(Object.entries(filters).filter(([key]) => SOFTWARE_FILTERS.includes(key) === ofSoftware));
+
 /** The grid's filter model, empty when it cannot be read. */
 function gridModelOf(raw: unknown): Record<string, any> {
   try {
@@ -483,6 +489,13 @@ function gridModelOf(raw: unknown): Record<string, any> {
     return {};
   }
 }
+
+/** Whether the filters on the state, if any, keep what is to review. */
+const asksToReview = (filters: VulnerabilityFilters) => {
+  const states = commaList(filters.state);
+  const ticked = gridModelOf(filters.filters).state?.values;
+  return (states.length === 0 || states.includes('to_review')) && (!Array.isArray(ticked) || ticked.includes('to_review'));
+};
 
 const rowKey = (technologyId: string, versionId: string | null) => `${technologyId}|${versionId ?? ''}`;
 
@@ -1159,6 +1172,8 @@ export class VulnerabilitiesService {
    * The rows that count (`countingRowSql`) under the filters of the page, for the updates to make
    * (`vulnerability-updates.service.ts`): each version and CVE, with what sorts it and the links it
    * concerns. The state and the alerts are no choice there: what is handled asks for no update.
+   * The filters that pick the software choose the rows. Those that pick vulnerabilities only mark them
+   * (`shown`): the version to move to must close the others too. A version with none to show is left out.
    * `subjects`: under a filter on assets or applications, the links of those (`updateLinkKey`), one set
    * per filter, since a row may concern one number of its version and not the other.
    * `only`: the rows of one version.
@@ -1171,13 +1186,14 @@ export class VulnerabilitiesService {
     const { manager: mg, tenantId } = opts;
     const { state: _state, ...grid } = gridModelOf(filters.filters);
     const params: unknown[] = [tenantId];
-    let where = await this.filterSql(mg, tenantId, { ...filters, state: undefined, alerts: 'included', filters: grid }, params, applications);
+    let where = await this.filterSql(mg, tenantId, { ...pickFilters(filters, true), alerts: 'included', filters: pickFilters(grid, true) }, params, applications);
+    const shown = await this.filterSql(mg, tenantId, { ...pickFilters(filters, false), state: undefined, alerts: 'all', filters: pickFilters(grid, false) }, params, applications);
     if (only) {
       params.push(only.technology_id, only.technology_version_id);
       where += ` AND tv.technology_id = $${params.length - 1}::uuid AND tv.technology_version_id IS NOT DISTINCT FROM $${params.length}::uuid`;
     }
     const rows: RowToUpdate[] = await mg.query(
-      `SELECT tv.technology_id, tv.technology_version_id, tv.cve_id, COALESCE(${severeSql()}, false) AS severe, ${EXPLOITED_SQL} AS exploited,
+      `SELECT tv.technology_id, tv.technology_version_id, tv.cve_id, COALESCE((true ${shown}), false) AS shown, COALESCE(${severeSql()}, false) AS severe, ${EXPLOITED_SQL} AS exploited,
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               concat(extract(epoch FROM c.fetched_at), '|', extract(epoch FROM r.fetched_at), CASE WHEN f.cve_id IS NOT NULL THEN
                 concat('|', f.fixed, '|', f.uncertain_from, '|', f.status, '|', extract(epoch FROM p.last_success_at), '|', (SELECT s.cursor->>'generated_at' FROM vulnerability_feed_sources s WHERE s.source = '${KADRATIS_SOURCE}')) END) AS edition
@@ -1202,7 +1218,8 @@ export class VulnerabilitiesService {
         subjects.push(new Set(links.map(updateLinkKey)));
       }
     }
-    return { rows, subjects };
+    const versions = new Set(rows.filter((row) => row.shown).map((row) => rowKey(row.technology_id, row.technology_version_id)));
+    return { rows: rows.filter((row) => versions.has(rowKey(row.technology_id, row.technology_version_id))), subjects };
   }
 
   /** The applications the software of each row is where its version is (`reach`), among those the user reads, by `rowKey`. */
@@ -1338,10 +1355,15 @@ export class VulnerabilitiesService {
    * then most severe, paged by row (lot T6c: the unit that carries the state).
    */
   async list(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess) {
-    const { items, total, cves, limit, offset } = await this.listRows(filters, opts, applications, true);
-    // The packages are to read with the updates to make, never line by line here: the page says how many it leaves out.
-    const packages = alertMode(filters) === 'excluded' ? null : await this.packageFilters(filters, opts, applications);
-    return { items, total, cves, limit, offset, packages_cves: packages ? (await readPackageCves(opts.manager, opts.tenantId, packages)).open.length : 0 };
+    const { items, total, cves, limit, offset, where, params } = await this.listRows(filters, opts, applications, true);
+    // The packages are to read with the updates to make, never line by line here: the page says how many CVE it leaves out. They are all to review.
+    const packages = alertMode(filters) === 'excluded' || !asksToReview(filters) ? null : await this.packageFilters(filters, opts, applications);
+    const packaged = packages ? await readPackageCves(opts.manager, opts.tenantId, packages) : [];
+    const [both] = packaged.length === 0 || cves === 0 ? [] : await opts.manager.query(
+      `SELECT count(DISTINCT tv.cve_id)::int AS cves ${this.rowsFrom} WHERE tv.tenant_id = $1 ${where} AND tv.cve_id = ANY($${params.length + 1}::text[])`, [...params, packaged],
+    );
+    const packages_cves = packaged.length - Number(both?.cves ?? 0);
+    return { items, total, cves, limit, offset, packages_cves, cves_total: cves + packages_cves };
   }
 
   private async listRows(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, paging: boolean) {
@@ -1401,7 +1423,7 @@ export class VulnerabilitiesService {
     );
     // A page past the end (the grid refreshing a block emptied by a change in bulk) keeps the real
     // total, never 0, or the grid would empty itself.
-    if (rows.length === 0) return { items: [], total, cves, limit, offset, rows: [] as GridRow[] };
+    if (rows.length === 0) return { items: [], total, cves, limit, offset, where, params, rows: [] as GridRow[] };
     const reach = await this.reachOf(mg, tenantId, rows, applications);
     const softwareOf = await this.softwareOf(mg, tenantId, rows, reach, applications);
     // The files name nobody.
@@ -1434,7 +1456,7 @@ export class VulnerabilitiesService {
       // The servers and applications of this version, by direct links: those that alert when it does.
       ...this.counts([r], reach, countsLink),
     }));
-    return { items, total, cves, limit, offset, rows };
+    return { items, total, cves, limit, offset, where, params, rows };
   }
 
   /**

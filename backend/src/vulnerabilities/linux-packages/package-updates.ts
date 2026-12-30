@@ -28,6 +28,16 @@ export type PackageFilters = {
 
 export type FlawFigures = { total: number; exploited: number; severe: number };
 
+/**
+ * Where an update stands among those to make, and the figures that sort it there: it closes an exploited flaw
+ * (0), it leaves one open and closes none (1), another update (2), or nothing to move to (3). What closes
+ * nothing is sorted by what is open.
+ */
+export function urgencyOf(hasTarget: boolean, open: FlawFigures, closed: FlawFigures): FlawFigures & { rank: number } {
+  const rank = hasTarget && closed.exploited > 0 ? 0 : open.exploited > 0 ? 1 : hasTarget ? 2 : 3;
+  return { ...(rank === 1 || rank === 3 ? open : closed), rank };
+}
+
 /** What says which package a line is about. */
 export type UpdatedPackage = {
   /** The distribution and its version, `Ubuntu 24.04`. */
@@ -97,32 +107,36 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
      )`;
 }
 
-/** Of one server, what to update first: exploited flaws closed, then severe ones, then all of them; what has no version to install last. */
-export const firstPackage = (a: PackageLine, b: PackageLine): number => Number(a.target_version === null) - Number(b.target_version === null)
-  || b.closed.exploited - a.closed.exploited || b.closed.severe - a.closed.severe || b.closed.total - a.closed.total || b.to_confirm - a.to_confirm
-  || (a.package.name < b.package.name ? -1 : 1);
+/** Of one server, what to update first (`urgencyOf`): exploited flaws, then severe ones, then all of them. */
+export function firstPackage(a: PackageLine, b: PackageLine): number {
+  const [x, y] = [a, b].map((line) => urgencyOf(line.target_version !== null, line.open, line.closed));
+  return x.rank - y.rank || y.exploited - x.exploited || y.severe - x.severe || y.total - x.total || b.to_confirm - a.to_confirm
+    || (a.package.name < b.package.name ? -1 : 1);
+}
 
 const KINDS = [['cves', 'cves'], ['doubtful', 'doubtful_cves'], ['reserved', 'reserved_cves']] as const;
+/** Each flaw of each line kept, under the filters: `p` (the line, the kind, the flaw) and `f` (the flaw). */
+const PAIRS = `(${KINDS.map(([kind, column]) => `SELECT id, named, '${kind}' AS kind, unnest(${column}) AS cve_id FROM kept`).join(' UNION ALL ')}) p
+         JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named)`;
 
 /** The lines under the filters, unordered, each with at least one flaw that passes them. */
 export const readPackageLines = async (mg: EntityManager, tenantId: string, filters: PackageFilters, only?: string): Promise<PackageLine[]> => (
   (await readPackageUpdates(mg, tenantId, filters, only)).lines);
 
-/** The same lines, with the distinct flaws open on them and those that an update closes. */
-export async function readPackageUpdates(mg: EntityManager, tenantId: string, filters: PackageFilters, only?: string): Promise<{ lines: PackageLine[]; open: string[]; closed: string[] }> {
+/** The same lines, with the distinct flaws that an update closes on one of them, and those that stay open on one: a flaw may be in both. */
+export async function readPackageUpdates(mg: EntityManager, tenantId: string, filters: PackageFilters, only?: string): Promise<{ lines: PackageLine[]; closed: string[]; left: string[] }> {
   const params = [...filters.params];
   const kept = keptSql(filters, params, only);
-  const [{ rows, open, closed: closing }]: Array<{ rows: Row[] | null; open: string[] | null; closed: string[] | null }> = await withHashJoins(mg,
+  const [{ rows, closed: closing, left }]: Array<{ rows: Row[] | null; closed: string[] | null; left: string[] | null }> = await withHashJoins(mg,
     `WITH ${kept}, pairs AS MATERIALIZED (
        SELECT p.id, p.kind, p.cve_id, f.severe, f.exploited
-         FROM (${KINDS.map(([kind, column]) => `SELECT id, named, '${kind}' AS kind, unnest(${column}) AS cve_id FROM kept`).join(' UNION ALL ')}) p
-         JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named)
+         FROM ${PAIRS}
      ), figures AS (
        SELECT p.id, ${KINDS.map(([kind]) => `count(*) FILTER (WHERE p.kind = '${kind}')::int AS ${kind}_total, count(*) FILTER (WHERE p.kind = '${kind}' AND p.exploited)::int AS ${kind}_exploited,
               count(*) FILTER (WHERE p.kind = '${kind}' AND p.severe)::int AS ${kind}_severe`).join(', ')}
          FROM pairs p GROUP BY p.id
      ), distinct_flaws AS (
-       SELECT cve_id, bool_or(kind = 'cves') AS closed FROM pairs GROUP BY cve_id
+       SELECT cve_id, bool_or(kind = 'cves') AS closed, bool_or(kind <> 'cves') AS left_open FROM pairs GROUP BY cve_id
      ), standing AS MATERIALIZED (
        SELECT id, COALESCE(array_agg(server) FILTER (WHERE server IS NOT NULL), '{}') AS asset_ids, COALESCE(array_agg(container) FILTER (WHERE container IS NOT NULL), '{}') AS sbom_ids FROM (
          SELECT k.id, a.id AS server, NULL::uuid AS container FROM kept k CROSS JOIN LATERAL unnest(k.asset_ids) AS s(asset_id)
@@ -132,7 +146,7 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
            JOIN application_sboms b ON b.tenant_id = $1 AND b.id = s.sbom_id
            JOIN applications ap ON ap.tenant_id = $1 AND ap.id = b.application_id AND ${inServiceSql('ap')}) c GROUP BY id
      )
-     SELECT (SELECT array_agg(cve_id) FROM distinct_flaws) AS open, (SELECT array_agg(cve_id) FILTER (WHERE closed) FROM distinct_flaws) AS closed, (
+     SELECT (SELECT array_agg(cve_id) FILTER (WHERE closed) FROM distinct_flaws) AS closed, (SELECT array_agg(cve_id) FILTER (WHERE left_open) FROM distinct_flaws) AS left, (
        SELECT json_agg(l) FROM (
          SELECT k.release, k.source, k.installed_version, k.kernel, k.packages, k.target_version, k.reserved_version, cardinality(k.doubtful_cves) > 0 AS uncertain, k.reasons, s.asset_ids, s.sbom_ids, f.*
            FROM kept k JOIN figures f ON f.id = k.id JOIN standing s ON s.id = k.id) l) AS rows`,
@@ -157,20 +171,28 @@ export async function readPackageUpdates(mg: EntityManager, tenantId: string, fi
       to_confirm: doubtful.total,
     };
   });
-  return { lines, open: open ?? [], closed: closing ?? [] };
+  return { lines, closed: closing ?? [], left: left ?? [] };
 }
 
-/** The distinct flaws of the packages under the filters, and those an update closes. */
-export async function readPackageCves(mg: EntityManager, tenantId: string, filters: PackageFilters): Promise<{ open: string[]; closed: string[] }> {
-  const params = [...filters.params];
-  const rows: Array<{ cve_id: string; closed: boolean }> = await withHashJoins(mg,
-    `WITH ${keptSql(filters, params)}, pairs AS (
-       SELECT DISTINCT named, false AS closed, unnest(doubtful_cves || reserved_cves) AS cve_id FROM kept UNION SELECT named, true, unnest(cves) FROM kept
-     )
-     SELECT f.cve_id, bool_or(p.closed) AS closed FROM pairs p JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named) GROUP BY f.cve_id`,
+/** The lines each of these flaws is on under the filters, and what becomes of it there. */
+export async function readPackagePlaces(mg: EntityManager, tenantId: string, filters: PackageFilters, cves: string[]): Promise<Array<{ cve_id: string; id: string; outcome: 'closed' | 'to_confirm' | 'left' }>> {
+  const params = [...filters.params, cves];
+  const kept = keptSql({ ...filters, where: [...filters.where, `tv.cve_id = ANY($${params.length}::text[])`] }, params);
+  return withHashJoins(mg,
+    `WITH ${kept} SELECT p.cve_id, p.id, CASE p.kind WHEN 'cves' THEN 'closed' WHEN 'doubtful' THEN 'to_confirm' ELSE 'left' END AS outcome FROM ${PAIRS}`,
     params,
   );
-  return { open: rows.map((row) => row.cve_id), closed: rows.filter((row) => row.closed).map((row) => row.cve_id) };
+}
+
+/** The distinct flaws of the packages under the filters. */
+export async function readPackageCves(mg: EntityManager, tenantId: string, filters: PackageFilters): Promise<string[]> {
+  const params = [...filters.params];
+  const rows: Array<{ cve_id: string }> = await withHashJoins(mg,
+    `WITH ${keptSql(filters, params)}, pairs AS (SELECT DISTINCT named, unnest(${packageCvesSql('kept')}) AS cve_id FROM kept)
+     SELECT DISTINCT f.cve_id FROM pairs p JOIN flaws f ON f.cve_id = p.cve_id AND (p.named OR f.named)`,
+    params,
+  );
+  return rows.map((row) => row.cve_id);
 }
 
 /** The flaws of one line under the filters, by what becomes of them. */

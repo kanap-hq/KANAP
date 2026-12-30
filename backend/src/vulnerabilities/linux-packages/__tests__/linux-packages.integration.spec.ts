@@ -379,7 +379,7 @@ async function testServer(world: World) {
 
   // The page of the vulnerabilities leaves them to the other view, and says how many.
   const page = await s.list.list({}, s.opts, ALL);
-  assert.deepEqual([page.items.filter((item) => [1, 2, 4, 5].map(cve).includes(item.cve_id)), page.packages_cves], [[], 4]);
+  assert.deepEqual([page.items.filter((item) => [1, 2, 4, 5].map(cve).includes(item.cve_id)), page.packages_cves, page.cves_total], [[], 4, page.cves + 4]);
   // The panel of a flaw that packages alone have.
   const detail = await s.list.detail(cve(1), s.opts, ALL);
   assert.deepEqual([detail.technologies, detail.servers, detail.packages.map((line) => [line.name, line.target_version, line.outcome, line.servers])], [[], 2, [['openssl', '3.0.13-0ubuntu3.18', 'closed', 2]]]);
@@ -486,7 +486,24 @@ async function testOneCount(world: World) {
   assert.match((await readAiLinuxPackagesNote(world.mg, world.tenantId)).linux_packages!, /3 packages to update.*get_vulnerability_updates/);
 
   const list = await s.updates.list({}, s.opts, ALL);
-  assert.deepEqual([list.cves, list.cves_closed], [5, 3], 'the totals of the view, too');
+  // The first is closed in the package and open on the product; the product's own and the one kept for the subscribers are closed nowhere.
+  assert.deepEqual([list.cves, list.cves_closed, list.cves_partly_closed, list.cves_not_closed], [5, 2, 1, 2], 'the totals of the view, too');
+  const { items: _lines, ...said } = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { limit: 1 }, s.opts, ALL, null) as any;
+  assert.deepEqual([said.cves, said.cves_closed, said.cves_partly_closed, said.cves_not_closed], [5, 2, 1, 2], 'the assistant says the same');
+  // Which ones, and where each stays open.
+  const open = async (cves: 'partly_closed' | 'not_closed') => {
+    const { cves: listed, total } = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { cves }, s.opts, ALL, null) as any;
+    return [total, listed.map((one: any) => [one.cve_id, one.updates.map((line: any) => [line.package?.name ?? line.technology.name, line.outcome]).sort()]).sort()];
+  };
+  assert.deepEqual(await open('partly_closed'), [1, [[cve(1), [['Appliance', 'to_confirm'], ['openssl', 'closed']]]]]);
+  assert.deepEqual(await open('not_closed'), [2, [[cve(4), [['tomcat9', 'left']]], [cve(8), [['Appliance', 'to_confirm']]]]]);
+  // The list has the rows of the product, says what the packages alone add, and finds the figures of the home tile.
+  const counted = async (filters: Record<string, unknown>) => { const { cves, packages_cves, cves_total } = await s.list.list(filters, s.opts, ALL); return [cves, packages_cves, cves_total]; };
+  assert.deepEqual([await counted({}), await counted({ state: 'to_review' })], [[2, 3, 5], [2, 3, 5]]);
+  const tile = await vulnerabilityHomeSummary(s.opts, null, async () => ({ items: [] }));
+  assert.deepEqual([(await counted({ exploited: 'yes', estate: '1' }))[2], (await counted({ severity: 'critical', estate: '1', from: new Date(Date.now() - 29 * DAY).toISOString().slice(0, 10) }))[2]], [tile.exploited, tile.critical_published.last_30_days]);
+  // What is on a package is to review: another state has none of it.
+  assert.deepEqual([await counted({ state: 'handled' }), await counted({ filters: JSON.stringify({ state: { filterType: 'set', values: ['handled'] } }) })], [[0, 0, 0], [0, 0, 0]]);
   // The filters of the page, on the packages.
   const packagesUnder = async (filters: Record<string, unknown>) => (await s.updates.list(filters, s.opts, ALL)).items.flatMap((item) => (item.package ? [[item.package.name, item.open.total]] : []));
   assert.deepEqual(await packagesUnder({ exploited: 'yes' }), [['openssl', 1]]);
