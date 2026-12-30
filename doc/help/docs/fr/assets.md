@@ -259,7 +259,7 @@ Sur un cluster, quand une application est affectée directement à chacun de ses
 **Technologies** : ce que porte le serveur, par exemple Windows Server, SQL Server, vSphere ou Active Directory. Colonnes : **Réf.**, **Nom**, **Famille**, **Version** et, quand le serveur porte une technologie par un autre, **Via**.
 
 - **Système d'exploitation** : le système d'exploitation du serveur est l'une de ses technologies, de la famille **Système d'exploitation**. Il vient en tête de liste, avec la mention « Système d'exploitation » après son nom. Voir [Système d'exploitation](#systeme-dexploitation) ci-dessous.
-- **Version** : suivie en gris de la version exacte quand elle est renseignée. Affichée en orange quand le support finit dans les 12 mois ou qu'il ne reste que le support étendu, et en rouge une fois toutes les dates de fin passées. Survolez-la pour voir la fin du support standard et du support étendu.
+- **Version** : la [version exacte](technologies.md#exact-version) quand elle est renseignée, sinon la version. Affichée en orange quand le support finit dans les 12 mois ou qu'il ne reste que le support étendu, et en rouge une fois toutes les dates de fin passées. Survolez-la pour voir la fin du support standard et du support étendu.
 - Une technologie installée sur ce serveur se retire avec la croix au bout de sa ligne.
 - Sur un cluster, une technologie installée sur ses membres s'affiche une fois par version, avec sous **Via** les membres qui la portent. Une telle ligne suit l'installation et se retire là-bas.
 - Une technologie qui vient seulement de l'hôte dans lequel ce serveur tourne, comme l'ESXi de son hôte, est la plateforme sous-jacente. Elle se range sous une ligne fermée en fin de tableau, **Plateforme sous-jacente (n)**, avec l'hôte sous **Via**. Cliquez sur la ligne pour l'afficher. Ces lignes ne sont pas comptées dans la section.
@@ -292,7 +292,7 @@ Cet onglet s'affiche quand les vulnérabilités sont suivies. Il liste les vuln�
 
 | Colonne | Ce qu'elle affiche |
 |---|---|
-| **Logiciel**, **Version** | Le logiciel et sa version. **Version non renseignée (potentiellement concernée)** quand l'actif ne nomme aucune version |
+| **Logiciel**, **Version** | Le logiciel et sa version exacte, ou sa version quand aucun numéro n'est renseigné. Avec plusieurs numéros, la cellule montre le premier et le nombre des autres : survolez-la pour les lire. **Version non renseignée (potentiellement concernée)** quand l'actif ne nomme aucune version |
 | **Crit.**, **Élev.**, **Moy.**, **Faible**, **N. éval.** | Une colonne par sévérité (Critique, Élevée, Moyenne, Faible, Non évaluée, le nom complet en infobulle sur l'en-tête) : les vulnérabilités encore à traiter. Une vulnérabilité notée **Aucune** compte avec **Faible** |
 | **Total** | Les vulnérabilités distinctes encore à traiter sur cette ligne |
 

@@ -14,8 +14,9 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import { HelpTip } from '../components/HelpTip';
-import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 import { applicationRelationsKey, type ApplicationRelationsData, type TechnologyRow } from './ApplicationRelationsTab';
+import { saysVersion } from '../components/installedVersionFit';
 import TechnologyServersProposal from './TechnologyServersProposal';
 
 const PAGE = 30;
@@ -28,6 +29,20 @@ const PAGE = 30;
 const REPORT_STATE: Partial<Record<SupportState, string>> = { ended: 'out_of_support', extended: 'extended_support' };
 
 type Declaration = NonNullable<TechnologyRow['declarations']>[number];
+
+/**
+ * The versions of a line, each once: the exact numbers in place of the version they say (`said`, `16.1` for `16`), and
+ * the numbers that say none of them (`beside`, a build of Windows). A version of `without` is written already.
+ */
+export function versionsOnScreen(versions: readonly string[], numbers: readonly string[], without: ReadonlySet<string | null> = new Set()): { said: string[]; beside: string[] } {
+  // `1.24.0` is of `1.24` and of no `1`, when a technology has both.
+  const labelOf = (number: string) => versions.filter((label) => saysVersion(number, label)).sort((a, b) => b.length - a.length)[0];
+  const said = versions.flatMap((label) => {
+    const own = numbers.filter((number) => labelOf(number) === label);
+    return own.length > 0 ? own : without.has(label) ? [] : [label];
+  });
+  return { said, beside: numbers.filter((number) => !labelOf(number)) };
+}
 
 /** What a step of the add (or of "Record on a server") holds so far. */
 type Flow =
@@ -199,31 +214,27 @@ export default function ApplicationTechnologiesSection({
     { key: 'name', header: t('workspace.application.relations.columns.name'), render: (row) => <TextTooltip title={row.name ?? undefined}>{row.name ?? dash}</TextTooltip> },
     { key: 'family', header: t('workspace.application.relations.columns.family'), width: 150, hideOrder: 3, render: (row) => familyLabel(row.family) },
     {
-      key: 'version', header: t('workspace.application.relations.columns.version'), width: rows.some((row) => row.installed_versions?.length) ? 112 : 72,
+      key: 'version', header: t('workspace.application.relations.columns.version'), width: rows.some((row) => row.installed_versions?.length) ? 136 : 72,
       render: (row) => {
-        const declarations = canEdit ? row.declarations ?? [] : [];
-        if (declarations.length === 0) {
-          const numbers = (row.installed_versions ?? []).join(', ');
-          return row.versions.length > 0 || numbers
-            ? (
-              <TextTooltip title={Array.from(new Set([row.versions.join(', '), numbers])).filter(Boolean).join(' · ')}>
-                {row.versions.length > 0 ? row.versions.join(', ') : dash}
-                <InstalledNumber value={numbers} label={row.versions.join(', ')} />
-              </TextTooltip>
-            )
-            : <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
+        // The declared versions change from here; the versions the servers carry change on their page. What a server
+        // says better leaves the line: a declaration without a version, or without the number the server gives.
+        const all = canEdit ? row.declarations ?? [] : [];
+        const declared = new Set(all.map((d) => d.version_label).filter(Boolean));
+        const declaredNumbers = new Set(all.map((d) => d.installed_version).filter(Boolean));
+        const numbers = (row.installed_versions ?? []).filter((number) => !declaredNumbers.has(number));
+        const declarations = all.filter(({ version_label: label, installed_version: number }) => !!number
+          || !(label ? numbers.some((one) => saysVersion(one, label)) : row.hosted && row.versions.length > 0));
+        const kept = new Set(declarations.map((d) => d.version_label));
+        const { said, beside } = versionsOnScreen(row.versions, numbers, kept);
+        if (declarations.length + said.length + beside.length === 0) {
+          return <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
         }
-        // The declared versions change from here; the versions the servers carry change on their page.
-        const declared = new Set(declarations.map((d) => d.version_label).filter(Boolean));
-        const hostedOnly = row.versions.filter((label) => !declared.has(label));
-        const declaredNumbers = new Set(declarations.map((d) => d.installed_version).filter(Boolean));
-        const hostedNumbers = (row.installed_versions ?? []).filter((number) => !declaredNumbers.has(number)).join(', ');
         return (
           <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {declarations.map((declaration, index) => (
               <React.Fragment key={declaration.link_id}>
                 {index > 0 && ', '}
-                <TextTooltip asChild title={Array.from(new Set([declaration.version_label, declaration.installed_version])).filter(Boolean).join(' · ') || t('workspace.application.relations.versionUnknown')}>
+                <TextTooltip asChild title={linkVersionTitle(declaration.version_label, declaration.installed_version) || t('workspace.application.relations.versionUnknown')}>
                   <Box
                     component="button"
                     type="button"
@@ -232,16 +243,19 @@ export default function ApplicationTechnologiesSection({
                       event.stopPropagation();
                       setVersionEdit({ row, declaration, anchor: event.currentTarget });
                     }}
-                    sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
+                    sx={{ all: 'unset', cursor: 'pointer' }}
                   >
-                    {declaration.version_label ?? dash}
-                    <InstalledNumber value={declaration.installed_version} label={declaration.version_label} />
+                    <LinkVersion label={declaration.version_label} number={declaration.installed_version} />
                   </Box>
                 </TextTooltip>
               </React.Fragment>
             ))}
-            {hostedOnly.length > 0 && <TextTooltip title={hostedOnly.join(', ')}>{`, ${hostedOnly.join(', ')}`}</TextTooltip>}
-            {hostedNumbers && <TextTooltip title={hostedNumbers}><InstalledNumber value={hostedNumbers} /></TextTooltip>}
+            {said.length + beside.length > 0 && (
+              <TextTooltip title={[...said, ...beside].join(', ')}>
+                {said.length > 0 && `${declarations.length > 0 ? ', ' : ''}${said.join(', ')}`}
+                {beside.length > 0 && <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{beside.join(', ')}</Box></>}
+              </TextTooltip>
+            )}
           </Box>
         );
       },

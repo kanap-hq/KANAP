@@ -3582,6 +3582,7 @@
         "published_one": "At least {{count, count}} published vulnerability",
         "published_other": "At least {{count, count}} published vulnerabilities",
         "publishedNone": "No published vulnerability known",
+        "byPackage": "This distributor publishes its vulnerabilities by package: few bear the name of the system",
         "tracked": "already tracked on",
         "nothingPublished": "No vulnerability is published under the name of this product.",
         "choose": "Choose the product",

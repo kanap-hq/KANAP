@@ -2,7 +2,7 @@ import React from 'react';
 import { Box, CircularProgress, MenuItem, MenuList, Popover, TextField, type Theme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { fieldResetSx } from '../../../theme/formSx';
-import { ofAnotherVersion, versionOfNumber, type VersionPrefixes } from './installedVersionFit';
+import { ofAnotherVersion, saysVersion, versionOfNumber, type VersionPrefixes } from './installedVersionFit';
 import { matchVersionLabel } from './versionLabelMatch';
 
 export type VersionOption = VersionPrefixes & { id: string };
@@ -19,10 +19,19 @@ export type NumberChange = { installed_version: string | null };
 /** The longest exact number the server accepts (`INSTALLED_VERSION_MAX`). */
 const INSTALLED_VERSION_MAX = 100;
 
-/** The exact number beside a version (`label`), in grey; nothing when the link has none, or the version is that number. */
-export function InstalledNumber({ value, label }: { value?: string | null; label?: string | null }) {
-  return value && value !== label ? <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{value}</Box></> : null;
+/**
+ * The version of a link as a person knows it, once: the exact number when there is one, since it says the version it is
+ * of (`2.4.52` is of `2.4`). A number that does not say it stands beside it, in grey (`2022 10.0.20348.2000`).
+ */
+export function LinkVersion({ label, number }: { label: string | null | undefined; number: string | null | undefined }) {
+  if (!number || number === label) return <>{label || <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>—</Box>}</>;
+  if (!label || saysVersion(number, label)) return <>{number}</>;
+  return <>{label}{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{number}</Box></>;
 }
+
+/** What a clipped version says on hover: the exact number first, then the version its support is followed on. */
+export const linkVersionTitle = (label: string | null | undefined, number: string | null | undefined, ...rest: string[]): string =>
+  Array.from(new Set([number, label, ...rest])).filter(Boolean).join(' · ');
 
 type Props = {
   anchorEl: HTMLElement;
@@ -182,7 +191,7 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           )}
           {holder && (
             <MenuItem role="option" aria-selected={false} onClick={() => pickNumber(holder)} sx={itemSx}>
-              <span>{holder.label}<InstalledNumber value={typed} label={holder.label} /></span>
+              <span>{holder.label}{typed !== holder.label && <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{typed}</Box></>}</span>
             </MenuItem>
           )}
           {matches.map((version) => (

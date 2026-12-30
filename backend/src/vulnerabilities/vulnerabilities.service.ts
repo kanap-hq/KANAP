@@ -1803,6 +1803,8 @@ export class VulnerabilitiesService {
   async summary(idOrRef: string, opts: VulnOpts, applications: ApplicationsAccess = null) {
     const { manager: mg, tenantId } = opts;
     const tech = await readSoftware(mg, tenantId, idOrRef, SOFTWARE_KINDS);
+    // Read before the counts: a comparison that ends in between leaves one more read, never old counts said to be final.
+    const pending = this.feed?.pendingTechnologyIds(tenantId).includes(tech.id) ?? false;
     const counts = await this.versionAlertCounts(mg, tenantId, tech.id);
     const products = await this.productStates(mg, tech.cpe_products);
     const search = (await vulnerabilitySearchStates(mg, tenantId, [tech.id])).get(tech.id) as VulnerabilitySearchState;
@@ -1961,6 +1963,7 @@ export class VulnerabilitiesService {
       technology_alerts: tech.vulnerability_alerts,
       system_alerts: await systemAlertsOf(mg, tenantId, tech),
       ...counts,
+      pending,
       collecting: products.some((product) => product.status === 'pending'),
       products,
       search,

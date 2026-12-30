@@ -205,8 +205,9 @@ Lo que usted introdujo a mano puede unirse al catálogo, con el nivel Miembro en
 
 Kadratis solo busca las vulnerabilidades de una tecnología cuando sabe de qué producto publicado se trata. Para una tecnología introducida a mano, una línea en la parte superior de las pestañas **Vista general** y **Vulnerabilidades** le ayuda a vincularla. Necesita el nivel Miembro en la infraestructura.
 
-- **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware vSphere, de Broadcom?» **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
+- **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware vSphere, de Broadcom?» La línea bajo la pregunta da un número mínimo de vulnerabilidades publicadas e indica si el distribuidor las publica por paquete. **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
 - **Kadratis encuentra nombres parecidos**: la pestaña **Vulnerabilidades** pregunta «¿Es uno de estos productos?» y muestra tres productos como máximo, del catálogo, de CVE.org y de la NVD. Cada uno aparece con su editor, un número mínimo de vulnerabilidades publicadas y, si existe, la ficha que ya lo sigue. **Elegir** vincula el producto. **Otro producto** abre la búsqueda.
+- **Usted retiró los identificadores**: Kadratis vuelve a preguntar, también en una tecnología vinculada al catálogo. La entrada del catálogo y sus versiones permanecen en la tecnología.
 - **Ningún nombre se parece**: la pestaña indica «Ningún producto conocido se parece a este nombre: no se busca ninguna vulnerabilidad». **Elegir el producto** abre la misma búsqueda.
 
 Los nombres parecidos proceden de las listas que Kadratis ya tiene. Esta búsqueda no usa IA y no envía nada al exterior. Está disponible cuando se siguen las vulnerabilidades. La pestaña **Vista general** indica entonces solo «Ningún producto vinculado: no se busca ninguna vulnerabilidad», con **Elegir el producto**.
@@ -225,7 +226,7 @@ Los servidores que llevan la tecnología, una fila por servidor y versión:
 |---|---|
 | **Ref.**, **Servidor** | El servidor. Un clúster muestra un icono delante de su nombre. Haga clic en la fila para abrirlo |
 | **Entorno**, **Sistema operativo** | Tomados del servidor |
-| **Versión** | La versión instalada, seguida en gris de su [versión exacta](#exact-version) cuando está registrada. Un guion indica que la versión es desconocida |
+| **Versión** | La [versión exacta](#exact-version) instalada cuando está registrada; si no, la versión. Un guion indica que la versión es desconocida |
 | **Vía** | Para un servidor que lleva la tecnología a través de otro: los activos en los que está instalada. La columna solo aparece si la pestaña tiene una fila así |
 | **Notas** | Texto libre sobre esta instalación, por ejemplo «nodo del clúster» |
 
@@ -372,6 +373,8 @@ Cuando no responde ninguna versión, o responden varias, la etiqueta se crea com
 ### Versión exacta { #exact-version }
 
 Una versión como 13.2 designa una rama, y las correcciones salen con un número más largo, como 13.2.9. El vínculo entre una tecnología y un servidor o una aplicación puede llevar ese número: su versión exacta. Es opcional, y Kadratis evalúa entonces las vulnerabilidades con ella. Consulte [Versión exacta](vulnerabilities.md#exact-version).
+
+En todas las listas de vínculos, el número exacto ocupa el lugar de la versión que indica: `2.4.52-1ubuntu4.6` en vez de 2.4. La versión sigue visible al pasar el cursor, y es la que siguen las fechas de soporte. Un número que no dice su versión, como una compilación de Windows, aparece al lado en gris: 2022 `10.0.20348.2000`. Un inventario rellena un número que falta. Un número que usted escribió se conserva, y la importación le pregunta cuando lee otro.
 
 - **A mano**: abra el selector de versión del vínculo, en la tecnología, el servidor o la aplicación. Escriba el número en **Versión exacta**, encima de la lista de versiones, y pulse Intro o haga clic fuera del selector. Escape no cambia nada. Vacíe el campo para borrar el número. Un número completo escrito en el campo de búsqueda, justo encima, se toma igual: `13.2.9` se propone con su versión, 13.2. Cuando añada un vínculo, escriba el número antes de elegir la versión.
 - **Por archivo**: use la columna `installed_version` de los [archivos de vínculos](#importar-y-exportar-vinculos). Para el sistema operativo de un servidor, el [archivo de activos](assets.md#importacionexportacion-csv) tiene la columna `operating_system_installed_version`. Una celda vacía conserva el número guardado, y `-` lo borra.

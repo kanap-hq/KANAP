@@ -18,7 +18,7 @@ import VulnerabilityCountCell from '../../../components/vulnerabilities/Vulnerab
 import { otherApplications, softwareRecord, type SoftwareApplication } from '../../../utils/softwareRecord';
 import type { SoftwareKind } from '../../../utils/softwareKind';
 import type { ReachVulnerabilityRow } from '../workspace/ReachVulnerabilitiesSection';
-import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from './TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type NumberChange, type VersionChoice, type VersionOption } from './TechnologyVersionPicker';
 
 /** One row of `GET /assets/:id/technologies` (doc/api-reference.md, "From the asset's side"). */
 export type AssetTechnologyRow = {
@@ -192,7 +192,7 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
       },
     },
     {
-      key: 'version', header: t('workspace.asset.technologies.columns.version'), width: 128,
+      key: 'version', header: t('workspace.asset.technologies.columns.version'), width: 148,
       render: (row) => {
         const standardEnd = row.standard_support_end ?? null;
         const extendedEnd = row.extended_support_end ?? null;
@@ -201,15 +201,9 @@ export default function AssetTechnologiesSection({ assetId, canManage, isServer 
           standardEnd ? t('workspace.asset.technical.standardSupportEnds', { date: formatSupportDate(standardEnd, locale) }) : '',
           extendedEnd ? t('workspace.asset.technical.extendedSupportEnds', { date: formatSupportDate(extendedEnd, locale) }) : '',
         ].filter(Boolean).join(' / ');
-        // The label leads the hint, so a clipped version stays readable on hover.
-        const title = Array.from(new Set([row.version_label, row.installed_version, hint])).filter(Boolean).join(' · ')
-          || t('workspace.technology.versionPicker.unknown');
-        const label = (
-          <>
-            {row.version_label ?? <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box>}
-            <InstalledNumber value={row.installed_version} label={row.version_label} />
-          </>
-        );
+        // The version leads the hint, so a clipped one stays readable on hover.
+        const title = linkVersionTitle(row.version_label, row.installed_version, hint) || t('workspace.technology.versionPicker.unknown');
+        const label = <LinkVersion label={row.version_label} number={row.installed_version} />;
         const clip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
         const editable = canManage && row.kind === 'installed' && !!row.link_id && kindOf(row) !== 'application';
         if (!editable) {

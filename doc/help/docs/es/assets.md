@@ -259,7 +259,7 @@ En un clúster, cuando una aplicación está asignada directamente a cada uno de
 **Tecnologías**: lo que lleva el servidor, por ejemplo Windows Server, SQL Server, vSphere o Active Directory. Columnas: **Ref.**, **Nombre**, **Familia**, **Versión** y, cuando el servidor lleva una tecnología a través de otro, **Vía**.
 
 - **Sistema operativo**: el sistema operativo del servidor es una de sus tecnologías, de la familia **Sistema operativo**. Aparece primero en la lista, con la mención «Sistema operativo» tras su nombre. Consulte [Sistema operativo](#sistema-operativo) más abajo.
-- **Versión**: seguida en gris de la versión exacta cuando está registrada. En naranja cuando el soporte termina en los próximos 12 meses o solo queda el soporte extendido, y en rojo cuando todas las fechas de fin han pasado. Pase el ratón por encima para ver el fin del soporte estándar y del extendido.
+- **Versión**: la [versión exacta](technologies.md#exact-version) cuando está registrada; si no, la versión. En naranja cuando el soporte termina en los próximos 12 meses o solo queda el soporte extendido, y en rojo cuando todas las fechas de fin han pasado. Pase el ratón por encima para ver el fin del soporte estándar y del extendido.
 - Una tecnología instalada en este servidor se quita con la cruz al final de su fila.
 - En un clúster, una tecnología instalada en sus miembros aparece una vez por versión, con los miembros que la llevan en **Vía**. Una línea así sigue a la instalación y se quita allí.
 - Una tecnología que solo viene del host en el que se ejecuta este servidor, como el ESXi de su host, es la plataforma subyacente. Se agrupa bajo una línea cerrada al final de la tabla, **Plataforma subyacente (n)**, con el host en **Vía**. Haga clic en la línea para mostrarla. Estas filas no se cuentan en la sección.
@@ -292,7 +292,7 @@ Esta pestaña aparece cuando se siguen las vulnerabilidades. Lista las vulnerabi
 
 | Columna | Qué muestra |
 |---|---|
-| **Software**, **Versión** | El software y su versión. **Versión no registrada (potencialmente afectada)** cuando el activo no indica ninguna versión |
+| **Software**, **Versión** | El software y su versión exacta, o su versión cuando no hay ningún número registrado. Con varios números, la celda muestra el primero y cuántos más hay: pase el cursor para leerlos. **Versión no registrada (potencialmente afectada)** cuando el activo no indica ninguna versión |
 | **Crít.**, **Alta**, **Media**, **Baja**, **S. eval.** | Una columna por gravedad (Crítica, Alta, Media, Baja, Sin evaluar, el nombre completo en una información emergente del encabezado): las vulnerabilidades aún por revisar. Una vulnerabilidad calificada **Ninguna** cuenta con **Baja** |
 | **Total** | Las vulnerabilidades distintas aún por revisar en esta línea |
 

@@ -148,6 +148,25 @@ describe('TechnologyCatalogSuggestion', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('says before the choice how many vulnerabilities are published, and that a distributor lists them by package', async () => {
+    serve({ target: { kind: 'catalog', key: 'amazon-linux' }, name: 'Amazon Linux', editor: 'Amazon', vulnerabilities: 3, by_package: true });
+    renderLine({ name: 'Amazon Linux' });
+    expect((await screen.findByTestId('technology-suggestion-published')).textContent)
+      .toBe('At least 3 published vulnerabilities · This distributor publishes its vulnerabilities by package: few bear the name of the system');
+  });
+
+  it('proposes again the identifiers a person took off a catalog entry, and writes them on the same record', async () => {
+    const ENTRY = { name: 'Amazon Linux', editor: 'Amazon', catalog_key: 'amazon-linux', cpe_products: ['o:amazon:amazon_linux'], cve_names: [], vulnerabilities: 3, record: null };
+    serve(null, [], { close: [ENTRY] });
+    patchMock.mockResolvedValue({ data: {} } as any);
+    renderLine({ name: 'Amazon Linux', editor: 'Amazon', catalog_key: 'amazon-linux', cpe_products: [], cve_names: [] });
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose Amazon Linux' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith('/technologies/tech-1', { cpe_products: ['o:amazon:amazon_linux'], cve_names: [] }));
+    expect(postMock).not.toHaveBeenCalled();
+    // The search links a record to an entry, and this one has its own.
+    expect(screen.queryByRole('button', { name: 'Another product' })).toBeNull();
+  });
+
   it('opens the record that is this product already', async () => {
     serve(VSPHERE, [{ ...NOTEPAD, record: { id: 'u', kind: 'utility', reference: 'UTI-7', name: 'Notepad++' } }]);
     renderLine();
@@ -162,7 +181,7 @@ describe('TechnologyCatalogSuggestion', () => {
     serve(null);
     renderLine({}, false);
     renderLine({ lifecycle: 'retired' });
-    renderLine({ catalog_key: 'vsphere' });
+    renderLine({ catalog_key: 'vsphere', cpe_products: ['a:vmware:vsphere'] });
     await Promise.resolve();
     expect(getMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('technology-no-product')).toBeNull();

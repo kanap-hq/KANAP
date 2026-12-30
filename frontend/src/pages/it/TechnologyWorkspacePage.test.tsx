@@ -19,6 +19,7 @@ vi.mock('../workspace/hooks/useRecentlyViewed', () => ({ useRecentlyViewed: () =
 const stableT = (key: string) => key;
 vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
   useTranslation: () => ({ t: stableT, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
 const RANK: Record<string, number> = { reader: 1, member: 2, admin: 3 };
@@ -299,6 +300,21 @@ describe('TechnologyWorkspacePage', () => {
       expect(identifiers).toHaveAttribute('aria-expanded', 'true');
       // One read for the badge and the section.
       expect(get.mock.calls.filter(([url]) => url === '/technologies/tech-1/vulnerabilities/summary')).toHaveLength(1);
+    } finally {
+      features.vulnerabilityFeed = false;
+    }
+  });
+
+  it('says on the Vulnerabilities tab of a distribution where its publisher lists them by package', async () => {
+    features.vulnerabilityFeed = true;
+    try {
+      get.mockImplementation(async (url: string) => {
+        if (url === '/technologies/TEC-3') return { data: { ...DETAIL, catalog_security_tracker: 'https://alas.aws.amazon.com' } };
+        if (url === '/technologies/tech-1/catalog-suggestion') return { data: { suggestion: null } };
+        return { data: { items: [], has_more: false } };
+      });
+      renderPage('/it/technologies/TEC-3/vulnerabilities');
+      expect(await screen.findByTestId('security-tracker-note')).toBeInTheDocument();
     } finally {
       features.vulnerabilityFeed = false;
     }

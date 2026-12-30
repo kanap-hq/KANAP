@@ -205,8 +205,9 @@ Ce que vous avez saisi à la main peut rejoindre le catalogue, avec le niveau Me
 
 Kadratis ne recherche les vulnérabilités d'une technologie que s'il sait de quel produit publié il s'agit. Pour une technologie saisie à la main, une ligne en haut des onglets **Vue d'ensemble** et **Vulnérabilités** vous aide à la relier. Il faut le niveau Membre sur l'infrastructure.
 
-- **Kadratis reconnaît le produit** : il pose la question, par exemple « Est-ce VMware vSphere, de Broadcom ? » **Oui** le relie. **Un autre produit** ouvre une recherche dans le catalogue et les noms de CVE.org.
+- **Kadratis reconnaît le produit** : il pose la question, par exemple « Est-ce VMware vSphere, de Broadcom ? » La ligne sous la question donne un nombre minimal de vulnérabilités publiées, et dit quand le distributeur les publie par paquet. **Oui** le relie. **Un autre produit** ouvre une recherche dans le catalogue et les noms de CVE.org.
 - **Kadratis trouve des noms proches** : l'onglet **Vulnérabilités** demande « Est-ce l'un de ces produits ? » et montre trois produits au plus, issus du catalogue, de CVE.org et de la NVD. Chacun est accompagné de son éditeur, d'un nombre minimal de vulnérabilités publiées et, quand elle existe, de la fiche qui le suit déjà. **Choisir** relie le produit. **Un autre produit** ouvre la recherche.
+- **Vous avez retiré les identifiants** : Kadratis repose la question, y compris sur une technologie reliée au catalogue. L'entrée du catalogue et ses versions restent sur la technologie.
 - **Aucun nom n'est proche** : l'onglet indique « Aucun produit connu ne ressemble à ce nom : aucune vulnérabilité n'est recherchée ». **Choisir le produit** ouvre la même recherche.
 
 Les noms proches viennent des listes que Kadratis possède déjà. Cette recherche se fait sans IA et n'envoie rien au dehors. Elle est disponible quand les vulnérabilités sont suivies. L'onglet **Vue d'ensemble** indique alors seulement « Aucun produit relié : aucune vulnérabilité n'est recherchée », avec **Choisir le produit**.
@@ -225,7 +226,7 @@ Les serveurs qui portent la technologie, une ligne par serveur et par version :
 |---|---|
 | **Réf.**, **Serveur** | Le serveur. Un cluster affiche une icône devant son nom. Cliquez sur la ligne pour l'ouvrir |
 | **Environnement**, **Système d'exploitation** | Repris du serveur |
-| **Version** | La version installée, suivie en gris de sa [version exacte](#exact-version) quand elle est renseignée. Un tiret signifie que la version est inconnue |
+| **Version** | La [version exacte](#exact-version) installée quand elle est renseignée, sinon la version. Un tiret signifie que la version est inconnue |
 | **Via** | Pour un serveur qui porte la technologie par un autre : les actifs sur lesquels elle est installée. La colonne n'apparaît que si l'onglet a une telle ligne |
 | **Notes** | Texte libre sur cette installation, par exemple « nœud du cluster » |
 
@@ -372,6 +373,8 @@ Quand aucune version ne répond, ou plusieurs, le libellé est créé comme une 
 ### Version exacte { #exact-version }
 
 Une version comme 13.2 désigne une branche, et les correctifs sortent sous un numéro plus long, comme 13.2.9. Le lien entre une technologie et un serveur ou une application peut porter ce numéro : sa version exacte. Elle est facultative, et Kadratis juge alors les vulnérabilités sur elle. Voir [Version exacte](vulnerabilities.md#exact-version).
+
+Partout où un lien est listé, le numéro exact prend la place de la version qu'il indique : `2.4.52-1ubuntu4.6` au lieu de 2.4. La version reste lisible au survol, et c'est elle que suivent les dates de support. Un numéro qui ne dit pas sa version, comme un build de Windows, s'affiche à côté en gris : 2022 `10.0.20348.2000`. Un inventaire remplit un numéro qui manque. Un numéro que vous avez saisi reste, et l'import vous pose la question quand il en lit un autre.
 
 - **À la main** : ouvrez le choix de version du lien, sur la technologie, le serveur ou l'application. Tapez le numéro dans **Version exacte**, au-dessus de la liste des versions, puis appuyez sur Entrée ou cliquez en dehors. Échap ne change rien. Videz le champ pour effacer le numéro. Un numéro complet tapé dans le champ de recherche, juste au-dessus, est pris de la même façon : `13.2.9` est proposé avec sa version, 13.2. Quand vous ajoutez un lien, tapez le numéro avant de choisir la version.
 - **Par fichier** : utilisez la colonne `installed_version` des [fichiers de liens](#importer-et-exporter-les-liens). Pour le système d'exploitation d'un serveur, le [fichier des actifs](assets.md#importexport-csv) a la colonne `operating_system_installed_version`. Une cellule vide garde le numéro enregistré, et `-` l'efface.

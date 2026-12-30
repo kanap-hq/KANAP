@@ -259,7 +259,7 @@ On a cluster, when an application is assigned directly to each of its members in
 **Technologies**: what the server carries, for example Windows Server, SQL Server, vSphere or Active Directory. Columns: **Ref**, **Name**, **Family**, **Version** and, when the server carries a technology through another one, **Via**.
 
 - **Operating system**: the server's operating system is one of its technologies, of the **Operating system** family. It comes first in the list, with "Operating system" after its name. See [Operating system](#operating-system) below.
-- **Version**: followed in grey by the exact version when it is recorded. Shown in orange when support ends within 12 months or only extended support remains, and in red once every end date has passed. Hover it to see the end of standard and extended support.
+- **Version**: the [exact version](technologies.md#exact-version) when it is recorded, otherwise the version. Shown in orange when support ends within 12 months or only extended support remains, and in red once every end date has passed. Hover it to see the end of standard and extended support.
 - A technology installed on this server can be removed with the cross at the end of its row.
 - On a cluster, a technology installed on its members shows once per version, with the members that carry it under **Via**. Such a row follows the installation and is removed there.
 - A technology that only comes from the host this server runs in, such as the ESXi of its host, is the underlying platform. It sits under a closed line at the end of the table, **Underlying platform (n)**, with the host under **Via**. Click the line to show it. These rows are not counted in the section.
@@ -292,7 +292,7 @@ This tab shows when vulnerabilities are followed. It lists the vulnerabilities s
 
 | Column | What it shows |
 |---|---|
-| **Software**, **Version** | The software and its version. **Version not recorded (potentially concerned)** when the asset names no version |
+| **Software**, **Version** | The software and its exact version, or its version where no number is recorded. With several numbers, the cell shows the first one and how many more: hover to read them. **Version not recorded (potentially concerned)** when the asset names no version |
 | **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
 | **Total** | The distinct vulnerabilities still to review on this line |
 

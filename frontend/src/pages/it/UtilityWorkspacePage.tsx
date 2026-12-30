@@ -28,7 +28,7 @@ import SoftwareIdentifiers from './workspace/SoftwareIdentifiers';
 import { AutosaveText, SectionLabel, VersionsTable, type SoftwareRecord } from './workspace/TechnologyOverviewTab';
 import TechnologyServersTab, { countServers, technologyServersKey, type TechnologyServerRow } from './workspace/TechnologyServersTab';
 import TechnologyVersionMoves from './workspace/TechnologyVersionMoves';
-import TechnologyVulnerabilitiesSection from './workspace/TechnologyVulnerabilitiesSection';
+import TechnologyVulnerabilitiesSection, { readAgainAfter } from './workspace/TechnologyVulnerabilitiesSection';
 
 export type UtilityDetail = SoftwareRecord & { reference: string; name: string; notes: string | null };
 type UtilityPatch = Partial<Pick<UtilityDetail, 'name' | 'editor' | 'notes' | 'cpe_products' | 'cve_names'>>;
@@ -161,7 +161,7 @@ export default function UtilityWorkspacePage() {
       try {
         const res = await api.patch<UtilityDetail>(`/utilities/${id}`, patch);
         setCache(res.data);
-        void queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'utilities' || head === 'grid-filter-values' });
+        void queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'utilities' || head === 'grid-filter-values' || readAgainAfter(patch, head) });
       } catch (err) {
         const message = isDuplicateError(err) ? t('utilities.nameTaken') : getApiErrorMessage(err, t, t('utilities.saveFailed'));
         if (patch.name !== undefined) setTitleError(message);

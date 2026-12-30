@@ -89,7 +89,7 @@ describe('TechnologyServersTab', () => {
     expect(first.getByText('Windows Server 2019')).toBeTruthy();
     expect(first.getByText('2019')).toBeTruthy();
     // An unknown version is a greyed dash, worded on hover.
-    expect(within(rows[1]).getAllByText('—').some((item) => item.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
+    expect(within(rows[1]).getAllByText('—').some((item) => item.closest('[aria-description]')?.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
     expect(within(rows[1]).getByText('enums.environment.preProd')).toBeTruthy();
     // The deduced row names the server it is installed on.
     expect(within(rows[3]).getByText('PAR-DB-01')).toBeTruthy();
@@ -320,7 +320,7 @@ describe('TechnologyServersTab', () => {
     const table = await screen.findByRole('table', { name: `${S}.title` });
     expect(within(table).getByText('16.99-c2check').textContent).toBe('16.99-c2check');
     expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
-    expect(table.querySelectorAll('col')[4].style.width).toBe('128px');
+    expect(table.querySelectorAll('col')[4].style.width).toBe('148px');
   });
 
   describe('popover anchor', () => {
