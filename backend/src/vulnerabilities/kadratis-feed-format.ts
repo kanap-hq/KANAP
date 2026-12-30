@@ -243,13 +243,19 @@ export const readsBranches = (entry: { fixed: readonly string[]; uncertain_from?
  * Where a version's branch stands when the entry names no fix in it: newer than every fix
  * (`newer`), else the first fix above the version (`above`), which is then older than that fix.
  * Neither when the entry has a fix in the branch, or when the branch or the entry cannot be read.
+ * The catalog keeps the recent branches: a dotted version of none of them is newer when it is past the
+ * last fix by more than its last number. `15` and `14SU3` name no branch: they stay to confirm.
  */
 export function branchWithoutFix(entry: Pick<VendorFix, 'fixed'> & Partial<Pick<VendorFix, 'uncertain_from'>>, version: InstalledVersion): { newer: boolean; above: string | null } {
   const own = readInstalled(version.installed);
   const none = { newer: false, above: null };
-  if (!isComparable(entry) || !own || !version.branch || !VERSION.test(version.branch) || !belongs(own.numbers, numbersOf(version.branch))) return none;
-  if (fixInBranch(entry.fixed, version.branch)) return none;
-  if (isNewer(numbersOf(version.branch), numbersOf(entry.fixed[entry.fixed.length - 1]))) return { newer: true, above: null };
+  if (!isComparable(entry) || !own) return none;
+  const last = numbersOf(entry.fixed[entry.fixed.length - 1]);
+  const dotted = own.numbers.length > 1 && /^(?:[-+]|$)/.test(own.suffix);
+  const branch = isReadable(version.branch) ? numbersOf(version.branch) : version.branch == null && dotted ? own.numbers.slice(0, Math.max(1, last.length - 1)) : null;
+  if (!branch || !belongs(own.numbers, branch)) return none;
+  if (fixInBranch(entry.fixed, branch.join('.'))) return none;
+  if (isNewer(branch, last)) return { newer: true, above: null };
   return { newer: false, above: entry.fixed.find((fix) => compareSegments(numbersOf(fix), own.numbers) > 0) ?? null };
 }
 

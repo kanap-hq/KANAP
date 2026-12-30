@@ -163,6 +163,18 @@ function testLastNumber() {
   ], ['X15.5.19', '15.0.1.13900-52', '15SU4', '15su4', null]);
 }
 
+// The catalog keeps the recent branches of a product: an older version belongs to none of them.
+function testVersionOutsideTheCatalog() {
+  const outside = (installed: string, ...fixed: string[]) => branchWithoutFix({ fixed }, { installed, branch: null, branchReleased: null });
+  const newer = { newer: true, above: null };
+  // CVE-2022-31107: Grafana 11 came out long after 9.0.3.
+  for (const installed of ['11.0', '11.0.5', '9.1', '9.1.0-beta1']) assert.deepEqual(outside(installed, '8.4.10', '8.5.9', '9.0.3'), newer, installed);
+  assert.deepEqual(outside('11.0', '12.4.15', '13.0.2'), { newer: false, above: '12.4.15' });
+  assert.deepEqual(outside('11.5', '10.4.9', '12.4.15'), { newer: false, above: '12.4.15' }, 'between two fixes');
+  // The branch of a fix, whatever the last number, or a number that names no branch.
+  for (const installed of ['9.0', '9.0.2', '9.0.4', '9', '11', '14SU3', '11.0SU2', 'latest']) assert.deepEqual(outside(installed, '8.4.10', '9.0.3'), { newer: false, above: null }, installed);
+}
+
 function testWhatIsNoError() {
   const document = JSON.parse(TEXT);
   const entry = { ...document.fixes[1], product: 'something-new', status: 'on_hold', method: 'telepathy', extra: { a: 1 } };
@@ -204,6 +216,7 @@ const tests: Array<[string, () => void]> = [
   ['a malformed entry refuses the file', testMalformedEntryRefusesTheFile],
   ['a vendor\'s own numbering', testVendorNumbering],
   ['the last number decides', testLastNumber],
+  ['a version outside the catalog', testVersionOutsideTheCatalog],
   ['what is no error', testWhatIsNoError],
   ['the branch of a version typed by hand', testBranchOfATypedVersion],
   ['days', testDays],
