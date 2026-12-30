@@ -13,6 +13,8 @@ export type SystemRead = {
   /** The technology is the workspace's already. */
   known: boolean;
   installed_version: string | null;
+  /** The numbers it says that contradict each other: a person tells. */
+  numbers?: string[];
   /** Named by a text without a digit (`rolling`): what the machine says without it. */
   unworded?: SystemRead;
 };
@@ -30,11 +32,12 @@ export async function readSystem(systems: Pick<OperatingSystemService, 'preview'
   return worded?.version && worded.version.how !== 'created' ? { ...systemRead(said, worded), unworded: plain } : plain;
 }
 
-function systemRead(said: { label: string; installed_version: string | null }, found: Awaited<ReturnType<OperatingSystemService['preview']>>): SystemRead {
-  if (!found) return { label: said.label, technology: said.label, versioned: false, known: false, installed_version: said.installed_version };
+function systemRead(said: { label: string; installed_version: string | null; numbers?: string[] }, found: Awaited<ReturnType<OperatingSystemService['preview']>>): SystemRead {
+  const number = { installed_version: said.installed_version, ...(said.numbers ? { numbers: said.numbers } : {}) };
+  if (!found) return { label: said.label, technology: said.label, versioned: false, known: false, ...number };
   const version = found.version && (found.version.how !== 'created' || /\d/.test(found.version.label)) ? found.version.label : null;
   const technology = found.version ? found.label.slice(0, -(found.version.label.length + 1)) : found.label;
-  return { label: version ? found.label : technology, technology, versioned: !!version, known: found.technology === 'tenant', installed_version: said.installed_version };
+  return { label: version ? found.label : technology, technology, versioned: !!version, known: found.technology === 'tenant', ...number };
 }
 
 /** What a machine says beside its record: a text without a digit says no version where the record has a number. */

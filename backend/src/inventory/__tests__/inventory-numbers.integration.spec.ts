@@ -273,6 +273,45 @@ async function testTwoWorkspaces(world: World) {
   assert.deepEqual([await numbers(other, theirs.srv), await names(other, 'ready')], [[null, null], ['Grafana']]);
 }
 
+/** The number of a Windows, in one field or the other of an inventory: the most precise stays, and two that contradict each other are a question. */
+async function testWindowsLevels(world: World) {
+  const windows = (version: string, build: string, source: 'file' | 'glpi') => read(world, [host('groix-1', [], {}, { name: 'Microsoft Windows Server 2022 Standard', version, build })], true, source);
+  const questions = async () => (await world.h.controller.differences({}, world.ctx)).items.map(({ kind, recorded, read: found }) => [kind, recorded?.installed_version ?? null, found?.version]);
+  for (const source of ['file', 'glpi'] as const) {
+    const srv = await asset(world, 'groix-1');
+    const applied = async () => { await apply(world); return [await numbers(world, srv), await questions()]; };
+    await windows('10.0.20348.2402', '20348', source);
+    assert.deepEqual(await applied(), [['10.0.20348.2402'], []], source);
+    // Read again with less, the level stays; with more, it follows.
+    for (const [version, build] of [['21H2', '20348'], ['10.0.20348', '20348']]) {
+      await windows(version, build, source);
+      assert.deepEqual([await toUpdate(world), await applied()], [[], [['10.0.20348.2402'], []]], `${source}: ${version} and ${build}`);
+    }
+    await windows('20348', '10.0.20348.2700', source);
+    assert.deepEqual(await applied(), [['10.0.20348.2700'], []]);
+
+    // Two levels: nothing is written, and the question goes with an answer or a number typed.
+    await windows('10.0.20348.2402', '20348.2500', source);
+    const asked = ['numbers_differ', '10.0.20348.2700', '10.0.20348.2500, 10.0.20348.2402'];
+    assert.deepEqual([await toUpdate(world), await applied()], [[], [['10.0.20348.2700'], [asked]]]);
+    await world.mg.query(`UPDATE asset_technologies SET installed_version = '10.0.20348.2500', source = 'manual', source_ref = NULL, observed_at = NULL WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, srv]);
+    assert.deepEqual(await applied(), [['10.0.20348.2500'], []]);
+    // A number a person typed stays, whatever is read; less of the same says nothing against it.
+    await windows('21H2', '20348', source);
+    assert.deepEqual(await applied(), [['10.0.20348.2500'], []]);
+    await windows('21H2', '20348.2900', source);
+    assert.deepEqual(await applied(), [['10.0.20348.2500'], [['operating_system_differs', '10.0.20348.2500', 'Windows Server 2022 (10.0.20348.2900)']]]);
+    await world.mg.query('DELETE FROM asset_external_links WHERE tenant_id = $1', [world.tenantId]);
+    await world.mg.query('DELETE FROM assets WHERE tenant_id = $1', [world.tenantId]);
+  }
+
+  // A new server whose two fields disagree takes its version alone, and the question follows.
+  const srv = await asset(world, 'groix-1');
+  await windows('10.0.20348.2402', '20348.2500', 'file');
+  await apply(world);
+  assert.deepEqual([await numbers(world, srv), await questions()], [[null], [['numbers_differ', null, '10.0.20348.2500, 10.0.20348.2402']]]);
+}
+
 /** A link of a file of links, or of Kad, is a person's too: its author stays. */
 async function testOtherAuthors(world: World) {
   for (const [author, ref] of [['import', 'servers.csv'], ['ai', 'plan'], ['netbox', undefined]] as const) {
@@ -283,4 +322,4 @@ async function testOtherAuthors(world: World) {
   }
 }
 
-void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
+void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testWindowsLevels, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);

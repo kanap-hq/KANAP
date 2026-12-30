@@ -2,6 +2,7 @@ import { installedVersionFollows, javaReleaseFirst, type VersionPrefixes } from 
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
+import { publishedNumber } from '../vulnerabilities/installer-number';
 import { compareVersions, versionOrder, versionSegments } from '../vulnerabilities/vulnerability-rules';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { boundedText, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
@@ -264,8 +265,11 @@ export function numberFor({ source, decided }: Pick<PlanGroup, 'source' | 'decid
   if (link.source === INVENTORY_LINK_SOURCE) return null;
   const follows = followsNumber(source, link);
   if (!follows && link.installed_version) return null;
-  const numbers = Array.from(new Set(read.filter(({ own }) => own || !follows).map(({ number }) => number)));
+  const said = Array.from(new Set(read.filter(({ own }) => own || !follows).map(({ number }) => number)));
+  const numbers = mostPrecise(said);
   if (!follows && link.filled) return read.some(({ number, own }) => own && number !== link.filled) ? { differs: true } : null;
+  // Another inventory says the same with a part more: the number is its to fill.
+  if (numbers.length === 1 && said.length > 1 && !read.some(({ number, own }) => own && number === numbers[0])) return null;
   if (numbers.length > 1) return { numbers: numbers.sort((a, b) => compareVersions(packagedNumber(a) ?? a, packagedNumber(b) ?? b) ?? 0) };
   if (numbers.length === 0 || numbers[0] === link.installed_version || (decided && (!follows || link.source_ref !== source))) return null;
   return { number: numbers[0] };
@@ -391,12 +395,30 @@ const LINUX: ReadonlyArray<readonly [RegExp, string, number]> = [
 /** The development branch of Alpine, named after a release to come (`3.20.0_alpha20240329`): it is none. */
 export const ALPINE_EDGE = /_alpha|\bedge\b/i;
 
+/** Whether a number is the other with fewer parts: `10.0.20348`, the branch, beside `10.0.20348.2402`. */
+export const lessPrecise = (number: string, than: string): boolean => than.startsWith(`${number}.`);
+const mostPrecise = (numbers: string[]): string[] => numbers.filter((number) => !numbers.some((other) => lessPrecise(number, other)));
+
+/**
+ * The exact number of a Windows, in its build or in its version: an inventory fills one or the other, and often
+ * one of them with the branch alone. The most precise is kept, as the last part alone tells which fixes are installed.
+ */
+function windowsNumber(os: ObservedHost['os']): { installed_version: string | null; numbers?: string[] } {
+  const read = [os.build, os.version].flatMap((value) => {
+    const number = publishedNumber(String(value ?? '').trim(), ['o:microsoft:windows']);
+    const [, build] = /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(number) ?? [];
+    return build ? [`10.0.${build}`] : /^6\.[0-3]\.\d{4}\.\d+$/.test(number) ? [number] : [];
+  });
+  const numbers = mostPrecise(Array.from(new Set(read)));
+  return numbers.length > 1 ? { installed_version: null, numbers } : { installed_version: numbers[0] ?? null };
+}
+
 /**
  * The operating system of a machine as Kadratis names it, and its exact number: `Ubuntu 24.04.4 LTS`
  * is `Ubuntu 24.04`, 24.04.4; a Windows build (`26200.9711`) is written whole (`10.0.26200.9711`).
  * `worded`: with the version the source gives without a digit, which counts when a version has that name.
  */
-export function operatingSystemOf(os: ObservedHost['os']): { label: string; installed_version: string | null; worded?: string } | null {
+export function operatingSystemOf(os: ObservedHost['os']): { label: string; installed_version: string | null; /** Two exact numbers that contradict each other: none is taken. */ numbers?: string[]; worded?: string } | null {
   const name = String(os.name ?? '').replace(/[®™]|\((?:r|tm)\)/gi, '').replace(/^microsoft\s+/i, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   if (!name) return null;
   const given = softwareVersion({ name, version: String(os.version ?? '').replace(/\s*\([^)]*\)/g, '') }) ?? '';
@@ -404,14 +426,12 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
   const windows = /^windows (server )?(\d{4}|\d+(?:\.\d+)?|vista|xp)( r2)?/i.exec(name);
   if (windows) {
     const label = `Windows ${windows[1] ? 'Server ' : ''}${windows[2]}${windows[3] ? ' R2' : ''}`;
-    const build = [os.build, os.version].map((value) => /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(String(value ?? '').trim())?.[1]).find(Boolean);
-    return { label, installed_version: build ? `10.0.${build}` : null };
+    return { label, ...windowsNumber(os) };
   }
   // The releases of Windows Server between two years have the name of their half year, in the version alone.
   if (/^windows server\b/i.test(name)) {
     const release = /\b(\d\dH\d|1709|180[39]|190[39]|2004)\b/i.exec(`${name} ${version}`)?.[1];
-    const build = [os.build, os.version].map((value) => /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(String(value ?? '').trim())?.[1]).find(Boolean);
-    return { label: `Windows Server${release ? ` ${release.toUpperCase()}` : ''}`, installed_version: build ? `10.0.${build}` : null };
+    return { label: `Windows Server${release ? ` ${release.toUpperCase()}` : ''}`, ...windowsNumber(os) };
   }
   // The service pack is a part of the version: `15 SP5`, which its number writes `15.5`.
   if (/^(?:suse linux enterprise server|sles(?:_sap)?)\b/i.test(name)) {

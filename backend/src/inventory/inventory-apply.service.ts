@@ -22,7 +22,7 @@ import { deploymentIdentity, deploymentToday, fieldKey, forgetAnswers, keptAnswe
 import { applicationsBearing, applicationsNamed, type ApplicationRights } from './inventory-applications';
 import { followingNothing, forgetLinks, lockInventory } from './inventory-memory';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
-import { appliedTo, connectionsFirst, filledNumber, filledNumbers, FOLLOWED, FOLLOWS_NOTHING, LEFT_UTILITY, leftLinkSql, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, TRACKED, VERSION_WRITTEN, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
+import { appliedTo, connectionsFirst, filledNumber, filledNumbers, FOLLOWED, FOLLOWS_NOTHING, LEFT_UTILITY, leftLinkSql, lessPrecise, LET_GO, numberFor, planGroup, renamedVersions, rewrites, saysMore, speaksFor, takeOver, TRACKED, VERSION_WRITTEN, withoutNumber, type GroupPlan, type LinkWrite, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion } from './inventory-plan';
 import { onSite } from './new-server';
 import { auditedServer, auditedSoftware, decidedProducts, targetColumns, writeSoftware, type Proposal } from './inventory-reading.service';
 import { INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, INVENTORY_REPORT_TABLE, type ApplicationTarget, type InventoryOpts, type InventorySource, type SoftwareProduct, type SoftwareTarget } from './inventory.types';
@@ -33,6 +33,7 @@ import { placesCreated, sitesOf, type NewSite, type SiteAnswer } from './server-
 import { emptyFields, fieldDifferences, serverRecords, type FieldDifference, type Fill, type ServerField, type ServerRecord } from './server-fields';
 import { besideRecord, readSystem, sameSystem, type SystemRead } from './operating-system-reading';
 import { hostnameOf, placeNewServers, usableSerial, type ObservedHost } from './server-recognition';
+import { publishedNumber } from '../vulnerabilities/installer-number';
 import { createdKind, productOf, targetKey } from './software-recognition';
 import { recordsToComplete, type RecordToComplete } from './record-completion';
 import { SoftwareRecords } from './software-records';
@@ -680,8 +681,11 @@ export class InventoryApplyService {
     const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (!!taken?.has(systemKey(host.id)) && isPersons(current)) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
     const numberOf = (said: SystemRead, current: Mark) => {
       const system = besideRecord(said, current);
-      return current.version && system.installed_version && sameSystem(this.operatingSystems, system, current) && saysMore(system.installed_version, current.version) ? system.installed_version : null;
+      if (!current.version || !system.installed_version || !sameSystem(this.operatingSystems, system, current) || !saysMore(system.installed_version, current.version)) return null;
+      return current.installed_version && lessPrecise(system.installed_version, publishedNumber(current.installed_version, ['o:microsoft:windows'])) ? null : system.installed_version;
     };
+    // A number a person typed answers it.
+    const contradicts = (system: SystemRead, current: Mark) => !!system.numbers && !!current.id && (!current.installed_version || current.source === INVENTORY_LINK_SOURCE || numberFromInventory(current));
     return read.map(({ host, ...said }): System => {
       const key = hostKey(host);
       const current = byAsset.get(key) ?? null;
@@ -690,6 +694,7 @@ export class InventoryApplyService {
       if (current && same && !speaks(host, current)) {
         const number = numberOf(said, current);
         const base = { host, label: current.label, installed_version: current.installed_version, current };
+        if (contradicts(system, current)) return { ...base, state: 'contested', numbers: system.numbers };
         if (!number) return { ...base, state: 'unchanged' };
         const others = (beside.get(key) ?? []).filter((other) => other.host_id !== host.id).flatMap((other) => numberOf(other, current) ?? []);
         const answer = numberFor({ source: host.source, decided }, current, [{ number, own: true }, ...others.map((other) => ({ number: other, own: false }))]);
@@ -705,12 +710,13 @@ export class InventoryApplyService {
       }
       // The record keeps the name it has for the same system, and a number the source does not give.
       const label = same ? current.label : system.label;
-      const given = same && !system.versioned && label !== system.label ? null : system.installed_version;
+      const given = same && ((!system.versioned && label !== system.label) || (!!system.installed_version && lessPrecise(system.installed_version, current.installed_version ?? ''))) ? null : system.installed_version;
       const installed_version = given ?? (same ? current.installed_version : null);
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
       const outcome = !current ? (written.has(key) && !taken?.has(systemKey(host.id)) ? 'removed' : 'write')
         : !speaks(host, current) ? 'differs'
           : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
+      if (outcome === 'unchanged' && contradicts(system, current!)) return { host, label, installed_version, current, state: 'contested', numbers: system.numbers };
       const state = outcome === 'write' && decided && !system.known ? 'waits' : outcome;
       if (state === 'write') byAsset.set(key, { asset_id: key, label, technology: system.technology, version: null, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
       return { host, label, installed_version, current, state };
@@ -1478,7 +1484,7 @@ export class InventoryApplyService {
       if (status === 'removed') found.push({ ...base(host, own, true), kind: 'operating_system_removed', read: { version: label } });
       if (status === 'contested' && !contested.has(current!.id!)) {
         contested.add(current!.id!);
-        found.push({ ...base(host, numbersKey(current!.id!), false), kind: 'numbers_differ', recorded: { version: current!.label, installed_version: null, source: current!.source }, read: { version: numbers!.join(', ') } });
+        found.push({ ...base(host, numbersKey(current!.id!), false), kind: 'numbers_differ', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbers!.join(', ') } });
       }
       if (status !== 'differs') continue;
       found.push({ ...base(host, own, isPersons(current!)), kind: 'operating_system_differs', recorded: { version: current!.label, installed_version: current!.installed_version, source: current!.source }, read: { version: numbered(label, installed_version) } });

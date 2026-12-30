@@ -138,6 +138,16 @@ const os = (name: string, number: string | null = null, build: string | null = n
 assert.deepEqual(os('Microsoft Windows 11 Professionnel', '25H2', '26200.9711'), ['Windows 11', '10.0.26200.9711']);
 assert.deepEqual(os('Microsoft Windows Server 2022 Standard', '21H2', '10.0.20348.2402'), ['Windows Server 2022', '10.0.20348.2402']);
 assert.deepEqual(os('Microsoft® Windows Server® 2012 R2 Datacenter', '6.3.9600'), ['Windows Server 2012 R2', null]);
+// The branch alone in one field never hides the level in the other, whichever way round, on a server or a workstation.
+for (const [number, build, kept] of [
+  ['10.0.20348.2402', '20348', '10.0.20348.2402'], ['20348', '10.0.20348.2402', '10.0.20348.2402'], ['10.0.20348.2402', null, '10.0.20348.2402'], ['21H2', '20348.2402', '10.0.20348.2402'],
+  ['10.0.20348.2402', '20348.2402', '10.0.20348.2402'], ['21H2', '20348', '10.0.20348'], ['10.0.20348', null, '10.0.20348'], ['21H2 (OS Build 20348.2402)', '20348', '10.0.20348.2402'],
+] as const) assert.deepEqual([os('Microsoft Windows Server 2022 Standard', number, build)![1], os('Microsoft Windows 11 Pro', number, build)![1]], [kept, kept], `${number} and ${build}`);
+assert.equal(os('Microsoft Windows Server 2012 R2 Standard', '6.3.9600', '9600.21620')![1], '6.3.9600.21620');
+// Two levels, or two branches: none is taken, both are said.
+for (const [number, build, both] of [['10.0.20348.2402', '20348.2500', ['10.0.20348.2500', '10.0.20348.2402']], ['10.0.17763.5000', '20348', ['10.0.20348', '10.0.17763.5000']]] as const) {
+  assert.deepEqual(operatingSystemOf({ name: 'Windows Server 2022 Standard', version: number, build }), { label: 'Windows Server 2022', installed_version: null, numbers: both });
+}
 assert.deepEqual(os('Ubuntu 24.04.4 LTS', '24.04.4 LTS (Noble Numbat)'), ['Ubuntu 24.04', '24.04.4']);
 assert.deepEqual(os('Debian GNU/Linux 12 (bookworm)', '12.5'), ['Debian 12', '12.5']);
 assert.deepEqual(os('Red Hat Enterprise Linux', '9.4 (Plow)'), ['Red Hat Enterprise Linux 9', '9.4']);
