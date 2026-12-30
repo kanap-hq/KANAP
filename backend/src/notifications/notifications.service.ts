@@ -1551,7 +1551,7 @@ export class NotificationsService {
     });
     const from = workspaceEmailSender(branding.organisationName);
     await this.emailService.send({
-      to: digest.recipient.email, subject: content.subject, html: content.html, text: content.text, attachments: content.attachments, ...(from ? { from } : {}),
+      id: digest.id, to: digest.recipient.email, subject: content.subject, html: content.html, text: content.text, attachments: content.attachments, ...(from ? { from } : {}),
     });
   }
 

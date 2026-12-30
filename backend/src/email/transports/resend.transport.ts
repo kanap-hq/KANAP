@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Resend } from 'resend';
 import type { EmailAttachment, SendEmailOptions } from '../email.types';
 import {
@@ -68,7 +69,11 @@ export class ResendTransport implements EmailTransport {
       replyTo,
       headers: options.headers,
       attachments: mapAttachments(options.attachments),
-    }, signal ? { signal } : undefined);
+    }, {
+      ...(signal ? { signal } : {}),
+      // Resend refuses one key for two contents: a message prepared again is another one.
+      ...(options.id ? { idempotencyKey: createHash('sha256').update(`${options.id}\n${to.join()}\n${options.subject}\n${options.html}`).digest('hex') } : {}),
+    });
 
     if (result.error) {
       const error = new Error(result.error.message ?? 'Failed to send email') as DeliveryError;

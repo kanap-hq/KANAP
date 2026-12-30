@@ -2026,7 +2026,7 @@
         "mailToConfirm": "Vulnerabilidades por confirmar",
         "mailToConfirmHint": "Las que la versión conocida o las fuentes no permiten resolver. Una vulnerabilidad con explotación conocida se envía siempre",
         "mailWithoutOwner": "Avisar cuando no hay responsable",
-        "mailWithoutOwnerHint": "Para las tecnologías y el software de aplicaciones sin responsable de TI activo. Cada persona debe poder leer la infraestructura",
+        "mailWithoutOwnerHint": "Para las tecnologías y el software de aplicaciones sin responsable de TI activo. Cada persona debe poder leer la infraestructura y tener activadas las notificaciones por correo",
         "mailWithoutOwnerNobody": "Nadie",
         "kadChecksImports": "{{agent}} comprueba cada importación",
         "kadChecksImportsHint": "Después de cada importación, {{agent}} resuelve lo que se puede resolver del software y los servidores por decidir. No se escribe nada en una ficha antes de Aplicar",

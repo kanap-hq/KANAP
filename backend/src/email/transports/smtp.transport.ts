@@ -77,8 +77,11 @@ export class SmtpTransport implements EmailTransport {
 
   /** `signal` aborts the send and closes its connection (nodemailer's SMTP transport supports it). */
   async send(options: SendEmailOptions, signal?: AbortSignal): Promise<void> {
+    const from = options.from ?? this.defaultFrom;
+    const domain = /@([\w.-]+)/.exec(from)?.[1];
     await this.transporter.sendMail({
-      from: options.from ?? this.defaultFrom,
+      from,
+      ...(options.id && domain ? { messageId: `<${options.id}@${domain}>` } : {}),
       to: options.to,
       subject: options.subject,
       html: options.html,

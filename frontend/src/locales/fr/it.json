@@ -2026,7 +2026,7 @@
         "mailToConfirm": "Vulnérabilités à confirmer",
         "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée",
         "mailWithoutOwner": "Prévenir quand personne n'est responsable",
-        "mailWithoutOwnerHint": "Pour les technologies et les logiciels d'applications sans responsable IT actif. Chaque personne doit pouvoir lire l'infrastructure",
+        "mailWithoutOwnerHint": "Pour les technologies et les logiciels d'applications sans responsable IT actif. Chaque personne doit pouvoir lire l'infrastructure et avoir activé ses notifications par e-mail",
         "mailWithoutOwnerNobody": "Personne",
         "kadChecksImports": "{{agent}} vérifie chaque import",
         "kadChecksImportsHint": "Après chaque import, {{agent}} tranche ce qui peut l'être parmi les logiciels et les serveurs à décider. Rien n'est écrit sur une fiche avant Appliquer",

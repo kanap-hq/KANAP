@@ -217,7 +217,7 @@ describe('InstallationFeedsPage', () => {
     expect(block).not.toHaveTextContent('Debian,');
   });
 
-  it('says how many vulnerability emails wait and why the last one failed, and nothing when none waits', async () => {
+  it('says how many vulnerability emails wait and why the last one failed, and nothing once they left', async () => {
     state = stateWith({ vulnerability_feed_enabled: true });
     status = { ...status, emails: { waiting: 2, last_failure_at: '2026-12-30T08:15:00.000Z', last_error: 'email_test_connection_refused' } };
     renderPage();
@@ -228,6 +228,11 @@ describe('InstallationFeedsPage', () => {
     status = { ...status, emails: { waiting: 1, last_failure_at: '2026-12-30T08:15:00.000Z', last_error: 'email_app_address_missing' } };
     renderPage();
     expect(await screen.findByTestId('waiting-emails')).toHaveTextContent(/1 email waiting to be sent.*The application address is not configured\./);
+    cleanup();
+    // Given up after a week: the cause stays.
+    status = { ...status, emails: { waiting: 0, last_failure_at: '2026-12-30T08:15:00.000Z', last_error: 'email_test_connection_refused' } };
+    renderPage();
+    expect(await screen.findByTestId('waiting-emails')).toHaveTextContent(/^Some vulnerability emails were not sentFailed on .*: The server refused the connection/);
     cleanup();
     status = { ...status, emails: { waiting: 0, last_failure_at: null, last_error: null } };
     renderPage();

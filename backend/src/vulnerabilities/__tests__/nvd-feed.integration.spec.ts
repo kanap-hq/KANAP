@@ -290,6 +290,7 @@ async function testUnfinishedRun() {
     const stopped = await run();
     broken = false;
     assert.ok((await cursor()).unfinished_since, 'the e-mails of that run are owed');
+    assert.equal((await cursor()).completed_run_at, state.completed_run_at, 'the last run that ended is still the one before: what this one received is news');
     const next = await run();
     assert.ok(since! >= new Date(stopped - 5) && since! < new Date(next), 'the next run looks from the start of the one that stopped');
     state = await cursor();

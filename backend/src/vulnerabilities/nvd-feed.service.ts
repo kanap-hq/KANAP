@@ -486,7 +486,8 @@ export class NvdFeedService implements OnModuleInit {
       // Even without news: it sends the e-mails of the earlier runs that wait.
       void this.notifier.send(tenantId, digests);
     }
-    await this.markRunCompleted(started, unsent);
+    // Without all its e-mails it did not end, as a run that stops: the next one looks at what it received as news.
+    if (!unsent) await this.markRunCompleted(started);
     // Before the throw below: a pass where every product failed still records that it failed.
     await this.markNvdOutcome(summary);
     if (summary.errors.length > 0) this.logger.warn(`[${NVD_FEED_TASK_NAME}] ${summary.errors.length} failure(s): ${summary.errors.join(' | ')}`);
@@ -500,7 +501,7 @@ export class NvdFeedService implements OnModuleInit {
    * The age of the NVD pass (`vulnerability_feed_sources`, `source = 'nvd'`). A failed write is
    * logged and does not stop the pass. The cursor of another source is left alone. Its own says how the
    * runs went: `completed_run_at`, when the last one that ended began; `unfinished_since`, when the first
-   * one began that has not sent its e-mails yet, answered here (forgotten after a week).
+   * one began that has not prepared its e-mails yet, answered here (forgotten after a week).
    */
   private async markNvdAttempt(): Promise<Date | null> {
     try {
@@ -523,12 +524,11 @@ export class NvdFeedService implements OnModuleInit {
     }
   }
 
-  private async markRunCompleted(started: Date, unsent: boolean): Promise<void> {
+  private async markRunCompleted(started: Date): Promise<void> {
     try {
       await this.dataSource.query(
-        `UPDATE vulnerability_feed_sources SET cursor = (CASE WHEN $3 THEN cursor ELSE cursor - 'unfinished_since' END) || jsonb_build_object('completed_run_at', $2::timestamptz)
-          WHERE source = $1`,
-        [NVD_SOURCE, started, unsent],
+        `UPDATE vulnerability_feed_sources SET cursor = (cursor - 'unfinished_since') || jsonb_build_object('completed_run_at', $2::timestamptz) WHERE source = $1`,
+        [NVD_SOURCE, started],
       );
     } catch (error) {
       this.warnProgress(error);

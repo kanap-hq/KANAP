@@ -4279,6 +4279,7 @@
     "loadFailed": "No se pudo cargar el archivo de configuración."
   },
   "feedsSettings": {
+    "emailsGivenUp": "Algunos correos sobre vulnerabilidades no se enviaron",
     "waitingEmails_one": "{{count, count}} correo pendiente de envío",
     "waitingEmails_other": "{{count, count}} correos pendientes de envío",
     "title": "Fuentes externas",

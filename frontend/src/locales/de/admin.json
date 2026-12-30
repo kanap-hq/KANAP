@@ -4279,6 +4279,7 @@
     "loadFailed": "Die Konfigurationsdatei konnte nicht geladen werden."
   },
   "feedsSettings": {
+    "emailsGivenUp": "Einige E-Mails zu Schwachstellen wurden nicht versendet",
     "waitingEmails_one": "{{count, count}} E-Mail wartet auf den Versand",
     "waitingEmails_other": "{{count, count}} E-Mails warten auf den Versand",
     "title": "Externe Datenquellen",

@@ -123,14 +123,14 @@ function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | und
   );
 }
 
-/** The vulnerability emails that wait for the next reading, with the cause of the last failure. Nothing while none waits. */
+/** The vulnerability emails that wait for the next reading, and the cause of the last failure until an email leaves: after a week they are given up. */
 function WaitingEmailsLines({ emails }: { emails: WaitingEmails | undefined }) {
   const { t } = useTranslation(['admin', 'errors']);
   const when = useWhen();
-  if (!emails?.waiting) return null;
+  if (!emails?.waiting && !emails?.last_error) return null;
   return (
     <Box data-testid="waiting-emails" sx={{ pl: 4.5 }}>
-      <Typography sx={LINE_SX}>{t('feedsSettings.waitingEmails', { count: emails.waiting })}</Typography>
+      <Typography sx={LINE_SX}>{emails.waiting ? t('feedsSettings.waitingEmails', { count: emails.waiting }) : t('feedsSettings.emailsGivenUp')}</Typography>
       {emails.last_failure_at && emails.last_error ? (
         <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>
           {t('feedsSettings.reading.lastFailure', { ...when(emails.last_failure_at), cause: t([`errors:${emails.last_error}`, 'errors:email_test_failed']) })}

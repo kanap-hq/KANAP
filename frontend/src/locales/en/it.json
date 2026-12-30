@@ -2026,7 +2026,7 @@
         "mailToConfirm": "Vulnerabilities to confirm",
         "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent",
         "mailWithoutOwner": "Notify when nobody is responsible",
-        "mailWithoutOwnerHint": "For technologies and application software without an active IT owner. Each person must be able to read the infrastructure",
+        "mailWithoutOwnerHint": "For technologies and application software without an active IT owner. Each person must be able to read the infrastructure and have email notifications on",
         "mailWithoutOwnerNobody": "Nobody",
         "kadChecksImports": "{{agent}} checks each import",
         "kadChecksImportsHint": "After each import, {{agent}} settles what can be settled among the software and servers to decide. Nothing is written on a record before Apply",
