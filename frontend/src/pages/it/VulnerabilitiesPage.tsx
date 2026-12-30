@@ -61,6 +61,7 @@ import {
   hasExploitationData,
   groupApplications,
   isDirectServer,
+  isInDoubt,
   verdictText,
   versionText,
   type VulnerabilityDetail,
@@ -1605,7 +1606,7 @@ export default function VulnerabilitiesPage() {
       cellRenderer: ({ data }: ICellRendererParams<VulnerabilityRow>) => (data?.id ? (
         data.verdict_fixed_version
           ? <>{data.verdict_fixed_version}</>
-          : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.vulnerabilities.updates.columns.toConfirm')}</Box>
+          : <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t(isInDoubt(data) ? 'pages.vulnerabilities.updates.columns.toConfirm' : 'pages.vulnerabilities.fixedNotGiven')}</Box>
       ) : null),
     },
     {

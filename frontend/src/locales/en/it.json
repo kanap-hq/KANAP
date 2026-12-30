@@ -585,6 +585,7 @@
         "kind": "Type",
         "fixed": "Fixed in"
       },
+      "fixedNotGiven": "Not given",
       "severities": {
         "critical": "Critical",
         "high": "High",

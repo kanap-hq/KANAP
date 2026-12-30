@@ -585,6 +585,7 @@
         "kind": "Typ",
         "fixed": "Behoben in"
       },
+      "fixedNotGiven": "Nicht angegeben",
       "severities": {
         "critical": "Kritisch",
         "high": "Hoch",

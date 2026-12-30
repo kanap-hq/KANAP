@@ -241,7 +241,9 @@ describe('VulnerabilitiesPage', () => {
     // Without the right to read the applications, nothing at all.
     expect(drawn('application', { applications: null, application_names: null })).toEqual(['', null, false]);
     expect(drawn('verdict_fixed_version', { verdict_fixed_version: '9.0.121' })[0]).toBe('9.0.121');
-    expect(drawn('verdict_fixed_version', { verdict_fixed_version: null })[0]).toBe('To confirm');
+    expect(drawn('verdict_fixed_version', { verdict_fixed_version: null, match_basis: 'version_not_comparable' })[0]).toBe('To confirm');
+    // Concerned for sure: only the fix is not known.
+    expect(drawn('verdict_fixed_version', { verdict_fixed_version: null, match_basis: 'version_in_range' })[0]).toBe('Not given');
   });
 
   it('leads to the packages a CVE is on, and says that nothing can be looked up for a software without identifier', async () => {

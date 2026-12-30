@@ -585,6 +585,7 @@
         "kind": "Type",
         "fixed": "Corrigée en"
       },
+      "fixedNotGiven": "Non indiquée",
       "severities": {
         "critical": "Critique",
         "high": "Élevée",
