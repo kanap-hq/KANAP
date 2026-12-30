@@ -201,6 +201,12 @@ const ASKED: Partial<Record<string, string>> = {
   unknown: 'no known product has this name',
 };
 
+/** The question of a software. The CVE list may name no publisher for a product: the inventory gives one, and nothing contradicts it. */
+const askedOf = ({ reason, publisher, candidates }: SoftwareQuestion): string | null => (
+  reason === 'publisher_differs' && publisher && candidates.length > 0 && candidates.every((candidate) => candidate.kind === 'cve_name' && !candidate.editor)
+    ? 'the product with this name is published without its publisher, the inventory gives one'
+    : ASKED[reason] ?? null);
+
 /**
  * What the model reads. A software: its publisher, name, versions, system and candidates, and nothing of
  * the servers it is on. A server: its name, its system and those of the records it may be, since its name
@@ -220,7 +226,7 @@ export function payloadOf(batch: Batch): Record<string, unknown> {
     software: batch.items.map((item, index) => ({
       n: index + 1, publisher: item.publisher, name: item.name, versions: item.versions.flatMap(({ version }) => (version ? [version] : [])).slice(0, 5), systems: item.platforms,
       ...(item.to_confirm ? { package: 'package of a Linux distribution' } : {}),
-      question: ASKED[item.reason] ?? null,
+      question: askedOf(item),
       candidates: item.candidates.flatMap((candidate, at) => (item.choices.includes(candidate.choice) ? [{
         id: alias(at), type: TYPES[candidate.kind], name: candidate.name, new: isNew(candidate), publisher: 'editor' in candidate ? candidate.editor : null, same_publisher: candidate.same_publisher, same_name: candidate.exact_name,
       }] : [])),

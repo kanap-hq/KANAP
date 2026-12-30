@@ -1,7 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { arbitrate, nvdReading, type SourceReading } from '../vulnerability-arbitration';
 import type { MatchCriterion, MatchVersion } from '../vulnerability-rules';
-import { cumulativeReading, isWindowsServer, windowsUpdates, type MicrosoftStatement } from '../windows-cumulative-updates';
+import { cumulativeReading, isWindowsServer, windowsUpdates, withoutDate, type MicrosoftStatement } from '../windows-cumulative-updates';
 
 // The vulnerabilities Microsoft published before it gave the fixed builds: one test per rule, on the
 // forms of its own records (CVE.org, December 2026). No database.
@@ -101,6 +101,27 @@ function testExtraStep() {
   assert.deepEqual(judge(CURRENT, 'CVE-2020-1040', [says('CVE-2020-1040', '2020-07', 'windows server', '2019')]), KEPT);
 }
 
+function testNamedByTheNvdAlone() {
+  // EternalBlue on Windows Server 2016, named in a sentence: a build of a year later is to confirm, an older one stays concerned.
+  const named = [{ cve_id: CVE, month: '2019-05', product: EVERY_2019.product }];
+  const judged = (version: MatchVersion, rows: MicrosoftStatement[] = [], criterion = EVERY_2019) => {
+    const updates = windowsUpdates([...MARKERS, ...rows], named).get(CVE);
+    const { basis, decidedBy } = arbitrate([withoutDate(nvdReading(version, [criterion]), version, updates), cumulativeReading(version, updates)].filter((reading): reading is SourceReading => reading != null));
+    return [basis, decidedBy];
+  };
+  assert.deepEqual(judged(CURRENT), ['version_not_comparable', 'nvd']);
+  assert.deepEqual(judged(v('2019', '10.0.17763.1576')), ['version_in_range', 'nvd'], 'a build below the marker');
+  assert.deepEqual(judged(v('2019', null)), ['version_in_range', 'nvd'], 'no exact number');
+  assert.deepEqual(judged(CURRENT, [], { ...EVERY_2019, version_end: '10.0.17763.9999', end_including: false }), ['version_in_range', 'nvd'], 'a bound decides');
+  // Microsoft speaks of this release: its word counts (a setting to turn on), or the update sets it aside.
+  assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, 'N/A')]), ['version_in_range', 'nvd']);
+  assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', S2019, '10.0.0', 'publication')]), [null, 'cve_org']);
+  assert.deepEqual(judged(CURRENT, [says(CVE, '2019-05', 'windows server 2016', '10.0.14393.0', '10.0.14393.2999')]), ['version_not_comparable', 'nvd'], 'it names another release only');
+  assert.equal(windowsUpdates(MARKERS, [{ ...named[0], cve_id: 'CVE-2020-1040' }]).get('CVE-2020-1040'), undefined, 'one known to need another step stays');
+  const old = windowsUpdates(month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2'), [{ ...named[0], product: 'o:microsoft:windows_server_2012' }]).get(CVE);
+  assert.deepEqual(old, [{ release: '2012 r2', build: '6.3.9600.19871', unsure: true }]);
+}
+
 function testWindowsOnly() {
   assert.equal(isWindowsServer({ products: ['o:microsoft:windows_server_2019'], names: [] }), true);
   assert.equal(isWindowsServer({ products: [], names: [{ vendor: 'Microsoft', product: 'Windows Server 2019', version: '2019' }] }), true);
@@ -117,6 +138,7 @@ const tests: Array<[string, () => void]> = [
   ['only "publication" and the bare name count', testOtherWords],
   ['a month needs five bounded vulnerabilities', testFewMarkers],
   ['a fix that asks for another step stays', testExtraStep],
+  ['named by the NVD alone, a year later it is to confirm', testNamedByTheNvdAlone],
   ['Windows Server only', testWindowsOnly],
 ];
 let failed = 0;

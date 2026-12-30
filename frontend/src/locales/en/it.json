@@ -865,6 +865,16 @@
           "asset": "No vulnerability to review on this asset.",
           "application": "No vulnerability to review on this application."
         },
+        "notSearched": {
+          "no_technology": {
+            "asset": "No technology is recorded on this asset: no vulnerability was searched.",
+            "application": "No technology is recorded on this application or its servers: no vulnerability was searched."
+          },
+          "no_identifier": {
+            "asset": "The technologies of this asset have no identifier: no vulnerability was searched.",
+            "application": "The technologies of this application have no identifier: no vulnerability was searched."
+          }
+        },
         "indirect": {
           "title": "On its members"
         },
@@ -1422,6 +1432,7 @@
         "readFile": "File {{filename}}",
         "apply": "Changes applied",
         "complete": "The servers missing from this reading were reported.",
+        "completeAll": "Every server read before from this source was in this reading.",
         "partial": "The servers missing from this reading were not reported.",
         "servers_one": "server",
         "servers_other": "servers",
@@ -3676,7 +3687,7 @@
         "unknown": "Version unknown",
         "create": "Add version \"{{label}}\"",
         "exact": "Exact version",
-        "exactPlaceholder": "e.g., 13.2.9",
+        "exactPlaceholder": "e.g., {{example}}",
         "exactOther": "This number does not look like one of version {{version}}."
       },
       "messages": {

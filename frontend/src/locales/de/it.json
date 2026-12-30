@@ -865,6 +865,16 @@
           "asset": "Keine zu prüfende Schwachstelle auf diesem Asset.",
           "application": "Keine zu prüfende Schwachstelle in dieser Anwendung."
         },
+        "notSearched": {
+          "no_technology": {
+            "asset": "Auf diesem Asset ist keine Technologie erfasst: Es wurde nach keiner Schwachstelle gesucht.",
+            "application": "Für diese Anwendung und ihre Server ist keine Technologie erfasst: Es wurde nach keiner Schwachstelle gesucht."
+          },
+          "no_identifier": {
+            "asset": "Die Technologien dieses Assets haben keine Kennung: Es wurde nach keiner Schwachstelle gesucht.",
+            "application": "Die Technologien dieser Anwendung haben keine Kennung: Es wurde nach keiner Schwachstelle gesucht."
+          }
+        },
         "indirect": {
           "title": "Auf seinen Mitgliedern"
         },
@@ -1422,6 +1432,7 @@
         "readFile": "Datei {{filename}}",
         "apply": "Änderungen angewendet",
         "complete": "Die bei diesem Lesevorgang fehlenden Server wurden gemeldet.",
+        "completeAll": "Alle Server, die diese Quelle bereits geliefert hat, waren in dieser Lesung enthalten.",
         "partial": "Die bei diesem Lesevorgang fehlenden Server wurden nicht gemeldet.",
         "servers_one": "Server",
         "servers_other": "Server",
@@ -3676,7 +3687,7 @@
         "unknown": "Version unbekannt",
         "create": "Version „{{label}}“ hinzufügen",
         "exact": "Genaue Version",
-        "exactPlaceholder": "z. B. 13.2.9",
+        "exactPlaceholder": "z. B. {{example}}",
         "exactOther": "Diese Nummer scheint nicht zur Version {{version}} zu gehören."
       },
       "messages": {

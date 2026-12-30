@@ -56,6 +56,12 @@ const fieldSx = (theme: Theme) => ({
 
 const itemSx = { minHeight: 32, py: 0.75, fontSize: 13, color: 'kanap.text.primary' } as const;
 
+/** The shape of an exact number: that of the version's own builds on Windows, where the last part alone tells the level. */
+const exampleOf = (version: VersionOption | undefined): string => {
+  const build = version?.build_prefixes?.find((prefix) => /^\d+\.\d+\.\d{4,}$/.test(prefix));
+  return build ? `${build}.6019` : '13.2.9';
+};
+
 /**
  * The version of a technology link, chosen in one step under the control that opens it: "version
  * unknown", one of the existing versions (filtered as the user types), or the label typed, which
@@ -145,7 +151,7 @@ export default function TechnologyVersionPicker({ anchorEl, align = 'left', vers
           fullWidth
           size="small"
           variant="standard"
-          placeholder={t('workspace.technology.versionPicker.exactPlaceholder')}
+          placeholder={t('workspace.technology.versionPicker.exactPlaceholder', { example: exampleOf(version) })}
           value={number}
           onChange={(event) => setNumber(event.target.value)}
           onKeyDown={(event) => {

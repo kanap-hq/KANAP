@@ -102,6 +102,8 @@ export type ReachVulnerabilities = {
    * search could not be completed. Absent means false.
    */
   search_failed?: boolean;
+  /** Why nothing was searched: no technology linked, or none that can be looked up. Absent or null otherwise. */
+  not_searched?: 'no_technology' | 'no_identifier' | null;
 };
 
 /** How often a record reads its vulnerabilities again while `pending` is true. */
@@ -524,7 +526,9 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
             ? <span role="status" data-testid="reach-vulnerabilities-pending">{t('pages.vulnerabilities.section.searching')}</span>
             : showFailed
               ? <span role="status" data-testid="reach-vulnerabilities-failed">{t('pages.vulnerabilities.section.searchFailed')}</span>
-              : t(grouped ? 'applicationSoftware.groups.technologiesNone' : `pages.vulnerabilities.reach.empty.${kind}`)}
+              : data.not_searched && !check
+                ? t(`pages.vulnerabilities.reach.notSearched.${data.not_searched}.${kind}`)
+                : t(grouped ? 'applicationSoftware.groups.technologiesNone' : `pages.vulnerabilities.reach.empty.${kind}`)}
         </RelationsEmpty>
       )) : (
         <RelationsTable columns={directColumns} rows={rows} rowKey={rowKey} ariaLabel={title} />

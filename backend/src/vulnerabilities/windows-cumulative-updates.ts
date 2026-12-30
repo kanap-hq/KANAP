@@ -7,6 +7,10 @@
  * branch at least 12 months after the vulnerability has its fix too. The build of a month is known
  * from the vulnerabilities of that month that have a bound (low median, five at least).
  *
+ * The NVD also names a release alone where Microsoft says nothing of it in a field that is read: a sentence
+ * until 2018 (EternalBlue: "The SMBv1 server in Microsoft Windows Vista SP2; ... Windows Server 2016"), or
+ * other releases only. Nobody read those one by one: at such a build they are to confirm, never set aside.
+ *
  * The arbitration (`arbitrate`) reads it last: any bound that compares wins. Everything comes from
  * the records already in the database, read once per pass (`readWindowsUpdates`).
  */
@@ -20,8 +24,8 @@ import { compareSegments, type MatchVersion } from './vulnerability-rules';
 const RELEASES = ['2012', '2012 r2', '2016', '2019', '2022', '2025'];
 const MARGIN_MONTHS = 12;
 const MONTH_MINIMUM = 5;
-/** The last records without a bound are of April 2021: the ones read stop long after their margin. */
-const PUBLISHED_BEFORE = '2023-01-01';
+/** The last records without a bound are of April 2021, those of the NVD of February 2024: the ones read go past their margin. */
+const PUBLISHED_BEFORE = '2025-04-01';
 
 /**
  * Fixed otherwise than by the cumulative update of the time, as the page of each one says
@@ -39,8 +43,10 @@ const ANOTHER_STEP = new Set([
 
 /** One `affected` block of a Microsoft record that names a Windows Server. `month`: its publication, `2020-08`. */
 export type MicrosoftStatement = { cve_id: string; month: string; product_key: string; versions: ParsedAffectedVersion[] };
-/** For a release, the build from which the vulnerability is known to be fixed. */
-export type WindowsUpdate = { release: string; build: string };
+/** For a release, the build from which the vulnerability is known to be fixed; `unsure`: from which it is to confirm. */
+export type WindowsUpdate = { release: string; build: string; unsure?: true };
+/** A vulnerability the NVD gives without a bound on a release (`o:microsoft:windows_server_2016`). */
+export type NamedByNvd = { cve_id: string; month: string; product: string };
 
 export function isWindowsServer(tech: { products: readonly string[]; names: readonly CveName[] }): boolean {
   return tech.products.some((product) => product.startsWith('o:microsoft:windows_server'))
@@ -67,7 +73,7 @@ function readStatement(productKey: string, version: ParsedAffectedVersion): { re
 }
 
 /** The vulnerabilities without a bound, each with the build that has its fix, by release. */
-export function windowsUpdates(rows: readonly MicrosoftStatement[]): Map<string, WindowsUpdate[]> {
+export function windowsUpdates(rows: readonly MicrosoftStatement[], named: readonly NamedByNvd[] = []): Map<string, WindowsUpdate[]> {
   /** By release, then month, then vulnerability: the last build published for it. */
   const ends = new Map<string, Map<number, Map<string, string>>>();
   const unbounded = new Map<string, { cve: string; release: string; month: number; every: boolean }>();
@@ -90,11 +96,16 @@ export function windowsUpdates(rows: readonly MicrosoftStatement[]): Map<string,
   }
   const markers = new Map(Array.from(ends, ([release, months]) => [release, monthBuilds(months)]));
   const updates = new Map<string, WindowsUpdate[]>();
-  for (const { cve, release, month, every } of unbounded.values()) {
-    if (!every || ANOTHER_STEP.has(cve)) continue;
+  const add = (cve: string, release: string, month: number, unsure?: true) => {
     const marker = markers.get(release)?.find((known) => known.month >= month + MARGIN_MONTHS);
-    if (!marker) continue;
-    updates.set(cve, [...(updates.get(cve) ?? []), { release, build: marker.build }]);
+    if (marker) updates.set(cve, [...(updates.get(cve) ?? []), { release, build: marker.build, ...(unsure ? { unsure } : {}) }]);
+  };
+  for (const { cve, release, month, every } of unbounded.values()) if (every && !ANOTHER_STEP.has(cve)) add(cve, release, month);
+  for (const { cve_id: cve, month, product } of named) {
+    // One product for 2012 and 2012 R2.
+    for (const release of RELEASES.filter((known) => known.replace(/ r2$/, '') === product.replace('o:microsoft:windows_server_', ''))) {
+      if (!unbounded.has(`${cve}|${release}`) && !ANOTHER_STEP.has(cve)) add(cve, release, monthNumber(month), true);
+    }
   }
   return updates;
 }
@@ -110,8 +121,8 @@ function monthBuilds(months: Map<number, Map<string, string>>): Array<{ month: n
     .sort((a, b) => a.month - b.month);
 }
 
-/** What the cumulative updates say of an exact number, null when they say nothing. */
-export function cumulativeReading(version: MatchVersion, updates: readonly WindowsUpdate[] | undefined): SourceReading | null {
+/** The update an exact number has reached, null when there is none. */
+function reached(version: MatchVersion, updates: readonly WindowsUpdate[] | undefined): WindowsUpdate | null {
   // Asked for every CVE of a pass, and hardly any has one.
   if (!updates) return null;
   const installed = version.cpe_version?.trim() || version.label?.trim();
@@ -119,12 +130,31 @@ export function cumulativeReading(version: MatchVersion, updates: readonly Windo
   const [, year, r2] = /\b(20\d\d)(?:\s*(r2))?\b/i.exec(version.label ?? '') ?? [];
   const update = updates.find(({ release }) => release === (r2 ? `${year} r2` : year));
   if (!update || branchOf(update.build) !== branchOf(installed) || compareSegments(segments(installed), segments(update.build)) < 0) return null;
-  return { source: 'cve_org', verdict: 'not_affected', bounded: false, cumulative: true, fixedVersion: update.build };
+  return update;
 }
 
-/** `windowsUpdates` on the platform cache: one read of the records Microsoft published on these releases. */
+/** What the cumulative updates say of an exact number, null when they say nothing. */
+export function cumulativeReading(version: MatchVersion, updates: readonly WindowsUpdate[] | undefined): SourceReading | null {
+  const update = reached(version, updates);
+  return update && !update.unsure ? { source: 'cve_org', verdict: 'not_affected', bounded: false, cumulative: true, fixedVersion: update.build } : null;
+}
+
+/** The reading of the NVD, to confirm when it names the release alone and the build is of a year later. */
+export function withoutDate(reading: SourceReading | null, version: MatchVersion, updates: readonly WindowsUpdate[] | undefined): SourceReading | null {
+  return reading?.verdict === 'affected' && !reading.bounded && reached(version, updates)?.unsure ? { ...reading, verdict: 'unknown' } : reading;
+}
+
+/** `windowsUpdates` on the platform cache: one read of the records Microsoft published on these releases, one of what the NVD names without a bound. */
 export async function readWindowsUpdates(mg: Pick<EntityManager, 'query'>): Promise<Map<string, WindowsUpdate[]>> {
   const products = ['windows server', ...RELEASES.flatMap((release) => [`windows server ${release}`, `windows server ${release} server core installation`])];
+  const named: NamedByNvd[] = await mg.query(
+    `SELECT DISTINCT m.cve_id, m.product, to_char(c.published_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month
+       FROM vulnerability_cve_matches m
+       JOIN vulnerability_cves c ON c.cve_id = m.cve_id
+      WHERE m.vulnerable AND m.product = ANY($1::text[]) AND m.version_start IS NULL AND m.version_end IS NULL
+        AND COALESCE(m.version_exact, '-') IN ('*', '-') AND c.published_at < $2::date`,
+    [Array.from(new Set(RELEASES.map((release) => `o:microsoft:windows_server_${release.replace(/ r2$/, '')}`))), PUBLISHED_BEFORE],
+  );
   return windowsUpdates(await mg.query(
     `SELECT a.cve_id, to_char(r.published_at AT TIME ZONE 'UTC', 'YYYY-MM') AS month, a.product_key, a.versions
        FROM vulnerability_cve_affected a
@@ -132,7 +162,7 @@ export async function readWindowsUpdates(mg: Pick<EntityManager, 'query'>): Prom
       WHERE a.vendor_key = 'microsoft' AND a.product_key = ANY($1::text[]) AND a.container = 'cna'
         AND r.assigner = 'microsoft' AND r.state = 'published' AND r.published_at < $2::date`,
     [products, PUBLISHED_BEFORE],
-  ));
+  ), named);
 }
 
 /**

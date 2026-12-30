@@ -865,6 +865,16 @@
           "asset": "Aucune vulnérabilité à traiter sur cet actif.",
           "application": "Aucune vulnérabilité à traiter sur cette application."
         },
+        "notSearched": {
+          "no_technology": {
+            "asset": "Aucune technologie n'est enregistrée sur cet actif : aucune vulnérabilité n'a été recherchée.",
+            "application": "Aucune technologie n'est enregistrée sur cette application ni sur ses serveurs : aucune vulnérabilité n'a été recherchée."
+          },
+          "no_identifier": {
+            "asset": "Les technologies de cet actif n'ont pas d'identifiant : aucune vulnérabilité n'a été recherchée.",
+            "application": "Les technologies de cette application n'ont pas d'identifiant : aucune vulnérabilité n'a été recherchée."
+          }
+        },
         "indirect": {
           "title": "Sur ses membres"
         },
@@ -1422,6 +1432,7 @@
         "readFile": "Fichier {{filename}}",
         "apply": "Changements appliqués",
         "complete": "Les serveurs absents de cette lecture ont été signalés.",
+        "completeAll": "Tous les serveurs déjà lus par cette source figurent dans cette lecture.",
         "partial": "Les serveurs absents de cette lecture n’ont pas été signalés.",
         "servers_one": "serveur",
         "servers_other": "serveurs",
@@ -3676,7 +3687,7 @@
         "unknown": "Version inconnue",
         "create": "Ajouter la version « {{label}} »",
         "exact": "Version exacte",
-        "exactPlaceholder": "ex. 13.2.9",
+        "exactPlaceholder": "ex. {{example}}",
         "exactOther": "Ce numéro ne semble pas être un numéro de la version {{version}}."
       },
       "messages": {

@@ -1,4 +1,4 @@
-import { isBareProductName, publishedKeysOf, readProductName, sameReadProduct, writesPlusOut, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { houseKeysOf, isBareProductName, publishedKeysOf, readProductName, sameReadProduct, writesPlusOut, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
 import type { RecordKind } from '../technologies/software-kind';
 import { isKnownUtility, PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
 import type { ApplicationTarget, SoftwareProduct, SoftwareReason, SoftwareTarget } from './inventory.types';
@@ -91,7 +91,7 @@ export function nameKeys(read: ReadProductName): string[] {
 export function cveProductKeys(read: ReadProductName): string[] {
   const keys = nameKeys(read);
   for (let length = read.words.length - 1; length > 1; length -= 1) keys.push(...nameKeys({ brand: read.brand, words: read.words.slice(0, length) }));
-  return Array.from(new Set(keys.filter((key) => !isBareProductName(key) || key === keys[0]).flatMap(publishedKeysOf)));
+  return Array.from(new Set([...keys, ...houseKeysOf(read)].filter((key) => !isBareProductName(key) || key === keys[0]).flatMap(publishedKeysOf)));
 }
 
 /** An application of the workspace, as far as it says whether a software is it. */

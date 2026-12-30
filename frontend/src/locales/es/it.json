@@ -865,6 +865,16 @@
           "asset": "Ninguna vulnerabilidad por revisar en este activo.",
           "application": "Ninguna vulnerabilidad por revisar en esta aplicación."
         },
+        "notSearched": {
+          "no_technology": {
+            "asset": "No hay ninguna tecnología registrada en este activo: no se ha buscado ninguna vulnerabilidad.",
+            "application": "No hay ninguna tecnología registrada en esta aplicación ni en sus servidores: no se ha buscado ninguna vulnerabilidad."
+          },
+          "no_identifier": {
+            "asset": "Las tecnologías de este activo no tienen identificador: no se ha buscado ninguna vulnerabilidad.",
+            "application": "Las tecnologías de esta aplicación no tienen identificador: no se ha buscado ninguna vulnerabilidad."
+          }
+        },
         "indirect": {
           "title": "En sus miembros"
         },
@@ -1422,6 +1432,7 @@
         "readFile": "Archivo {{filename}}",
         "apply": "Cambios aplicados",
         "complete": "Se han señalado los servidores que faltan en esta lectura.",
+        "completeAll": "Todos los servidores ya leídos por esta fuente figuran en esta lectura.",
         "partial": "No se han señalado los servidores que faltan en esta lectura.",
         "servers_one": "servidor",
         "servers_other": "servidores",
@@ -3676,7 +3687,7 @@
         "unknown": "Versión desconocida",
         "create": "Añadir la versión «{{label}}»",
         "exact": "Versión exacta",
-        "exactPlaceholder": "p. ej., 13.2.9",
+        "exactPlaceholder": "p. ej., {{example}}",
         "exactOther": "Este número no parece ser de la versión {{version}}."
       },
       "messages": {

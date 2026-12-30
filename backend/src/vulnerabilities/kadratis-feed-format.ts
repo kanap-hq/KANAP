@@ -7,6 +7,7 @@
  * answers `to_confirm`.
  */
 import { createPublicKey, verify } from 'node:crypto';
+import { inAnotherScale } from './installer-number';
 import { compareLastNumber, compareSegments, type MatchVersion } from './vulnerability-rules';
 
 /** One entry: the first fixed release of each branch of a product, as its vendor announces them. */
@@ -281,6 +282,7 @@ export function fixVerdict(
   const fix = fixInBranch(entry.fixed, version.branch);
   if (fix) {
     const order = compareSegments(own.numbers, numbersOf(fix));
+    if (order > 0 && inAnotherScale(own.numbers, numbersOf(fix))) return toConfirm;
     if (order < 0) return { verdict: 'affected', fixedVersion: fix }; // 2.
     if (order === 0 && own.suffix !== '' && !own.suffix.startsWith('+')) return toConfirm; // 3. A pre-release of the fix.
     return { verdict: 'fixed', fixedVersion: fix }; // 4.

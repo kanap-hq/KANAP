@@ -62,6 +62,10 @@ export function ofAnotherVersion(installed: string, version: VersionPrefixes): b
   const starts = [...builds, ...(builds.length && /^SP\d/i.test(pack) ? [] : [version.cpe_version ?? '', name])]
     .filter((start) => /^\d{1,3}(\.\d+)*$/.test(start))
     .map((start) => start.split('.').map(Number));
+  // A build of Windows without its release (`20348.6019`): the third number of the version's own builds.
+  const build = /^(\d{5})\.\d+$/.exec(installed.trim())?.[1];
+  const known = starts.filter((start) => start.length === 3 && start[2] >= 10000);
+  if (build && known.length > 0) return !known.some((start) => start[2] === Number(build));
   if (!number || starts.length === 0) return false;
   // The version itself, as it is named: `26ai`, whose builds are 23.
   const label = version.label.trim();

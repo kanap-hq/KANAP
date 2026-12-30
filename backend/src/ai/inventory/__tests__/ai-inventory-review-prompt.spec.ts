@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { ASK_PERSON, SET_ASIDE } from '../../../inventory/inventory-lists.service';
-import { readAnswers, suggestion, type Answered, type Batch, type ServerQuestion, type SoftwareQuestion } from '../ai-inventory-review.prompt';
+import { payloadOf, readAnswers, suggestion, type Answered, type Batch, type ServerQuestion, type SoftwareQuestion } from '../ai-inventory-review.prompt';
 
 /** The doubts the server settles whatever the model says: each of these answers would be wrong for some names. */
 type Known = { name: string; same_publisher?: boolean | null; exact_name?: boolean };
@@ -30,6 +30,16 @@ function read(batch: Batch, answer: string, kind?: string): string | null {
 /** The answer read last, with the doubt that keeps it from being taken. */
 let last: Answered | null = null;
 const suggested = () => [last?.choice, last?.doubt];
+
+/** The CVE list names Postman without its publisher: the inventory gives one, and the question must not say otherwise. */
+function testAPublisherTheListLeavesOut() {
+  const asked = (candidate: object) => {
+    const item = { id: 'one', name: 'Postman', publisher: 'Postman', versions: [], platforms: [], reason: 'publisher_differs', candidates: [{ kind: 'cve_name', name: 'Postman', choice: 'key-1', ...candidate }], choices: ['key-1', ASK_PERSON] } as unknown as SoftwareQuestion;
+    return (payloadOf({ kind: 'software', items: [item] }) as { software: Array<{ question: string }> }).software[0].question;
+  };
+  assert.match(asked({ editor: null }), /published without its publisher, the inventory gives one/);
+  assert.match(asked({ editor: 'Contoso' }), /the publisher is not the one of the product/);
+}
 
 function testAnAgentIsNoServer() {
   assert.equal(softwareAnswer('Fabrikam Backup 12', [{ name: 'Fabrikam Backup' }], 'c1'), 'key-1');
@@ -152,7 +162,7 @@ function testTypes() {
   assert.deepEqual(suggestion({ id: 'one', choice: 'utility', why: 'An archive tool.' }, 'no_product', 'fr'), { id: 'one', choice: ASK_PERSON, why: 'An archive tool.', suggested: { choice: 'utility', doubt: 'no_product' } });
 }
 
-for (const test of [testTypes, testWhatIsSuggested, testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer]) {
+for (const test of [testTypes, testWhatIsSuggested, testAnAgentIsNoServer, testAClientIsNoServer, testANameAloneIsNoProduct, testWhatIsSetAside, testWhatOthersRunOnIsAProduct, testAnotherPublisher, testAServerOfAnotherEnvironment, testAServerOfAnotherSystem, testWhatIsNoAnswer, testAPublisherTheListLeavesOut]) {
   test();
   console.log(`ok ${test.name}`);
 }

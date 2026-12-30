@@ -535,13 +535,15 @@ function textOrNull(value: unknown): string | null {
 /** One NVD bound, with only the ends the criterion carries. */
 function presentBound(row: NvdCriterion): Record<string, string | boolean> {
   const bound: Record<string, string | boolean> = {};
-  if (row.version_exact) bound.exact = row.version_exact;
+  // The NVD escapes the signs of a version (`11.2.1\+security-01`): a person reads it as the publisher writes it.
+  const written = (version: string) => version.replace(/\\(?=[^\w\s])/g, '');
+  if (row.version_exact) bound.exact = written(row.version_exact);
   if (row.version_start) {
-    bound.start = row.version_start;
+    bound.start = written(row.version_start);
     bound.start_including = row.start_including === true;
   }
   if (row.version_end) {
-    bound.end = row.version_end;
+    bound.end = written(row.version_end);
     bound.end_including = row.end_including === true;
   }
   return bound;

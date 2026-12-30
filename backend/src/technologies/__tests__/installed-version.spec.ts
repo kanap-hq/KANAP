@@ -52,6 +52,8 @@ const others: Array<[number: string, of: ReturnType<typeof version>, expected: b
   ['16.4', version('16'), false],
   ['13.20.1', version('13.2'), true],
   ['10.0.20348.2113', windows2019, true],
+  ['20348.2113', windows2019, true],
+  ['17763.5329', windows2019, false],
   ['10.0.17763.5329', windows2019, false],
   // Less precise than the version, it says nothing against it.
   ['13', version('13.2'), false],

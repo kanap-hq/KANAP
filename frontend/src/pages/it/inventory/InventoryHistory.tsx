@@ -22,7 +22,7 @@ function Report({ id }: { id: string }) {
       {data.kind === 'apply' ? <ApplicationSummary plan={data} /> : (
         <>
           <ReadingSummary counts={data.counts} />
-          <Typography sx={{ mt: 1, fontSize: 13, color: 'kanap.text.secondary' }}>{t(data.complete ? `${K}reports.complete` : `${K}reports.partial`)}</Typography>
+          <Typography sx={{ mt: 1, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}reports.${!data.complete ? 'partial' : data.counts.servers_missing > 0 ? 'complete' : 'completeAll'}`)}</Typography>
         </>
       )}
     </Box>

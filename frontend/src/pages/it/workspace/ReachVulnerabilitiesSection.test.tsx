@@ -454,6 +454,19 @@ describe('ReachVulnerabilitiesSection', () => {
     }
   });
 
+  it('says that nothing was searched on a server without a technology, or whose technologies have no identifier', () => {
+    const none = { rows: [], packages: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
+    for (const [not_searched, text] of [['no_technology', 'No technology is recorded on this asset: no vulnerability was searched.'], ['no_identifier', 'The technologies of this asset have no identifier: no vulnerability was searched.']] as const) {
+      const { unmount } = renderSection({ data: { ...none, not_searched } });
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
+      unmount();
+    }
+    // The packages were examined: the line is true.
+    renderSection({ data: { ...none, not_searched: 'no_technology', package_check: { ...CHECK, unrecognised: 0, unrecognised_names: [] } } });
+    expect(screen.queryByText(/no vulnerability was searched/)).toBeNull();
+  });
+
   it('never says that nothing is to review on a server whose packages are not examined', () => {
     const none = { rows: [], packages: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
     const NOTHING = 'No vulnerability to review on this asset.';

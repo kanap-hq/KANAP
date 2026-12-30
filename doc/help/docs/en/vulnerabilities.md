@@ -37,7 +37,7 @@ The NVD and CVE.org sometimes disagree on a version. Kadratis then compares what
 - **One source shows that your version has the fix**: that source decides, and the version is ruled out. For example, the NVD lists every version of a product, and CVE.org says that the 13.2 branch is fixed from 13.2.9. Your 13.2.9 is ruled out. A list of separate versions, or a fix published for another branch, is not enough to rule a version out.
 - **The other source gives limits for that branch too, and still includes your version**: the row stays, and its **Match** column says **Sources disagree**. It counts like any other row. Compare the two readings in the [side panel](#reviewing-a-vulnerability), then set the state.
 - **No source shows a fix for your version**: one source that matches it is enough to keep the row.
-- **Older Windows Server vulnerabilities**: until early 2021, Microsoft did not publish the build that fixes each vulnerability. Its updates are cumulative, so Kadratis rules the vulnerability out when the installed build reaches that of an update published at least 12 months later, except for the few that need another step.
+- **Older Windows Server vulnerabilities**: until early 2021, Microsoft did not publish the build that fixes each vulnerability. Its updates are cumulative, so Kadratis rules the vulnerability out when the installed build reaches that of an update published at least 12 months later, except for the few that need another step. When only the NVD names a Windows Server version, without a build, the row says **To confirm** at such a build: an update published a year later most likely has the fix.
 
 The fixes announced by vendors add rows or make them clearer. On their own, they do not remove a row that the NVD or CVE.org keeps: when the vendor says that your version has the fix and another source still includes it, the row stays, and its **Match** column says "To confirm: the sources disagree".
 
@@ -93,6 +93,7 @@ A server or an application can record the exact version installed, for example 1
 - **Fixed vulnerabilities**: a vulnerability fixed in 13.2.9 no longer counts for the server that runs 13.2.9. It still counts for a server on 13.2.1, and for a server on 13.2 without an exact version.
 - **The row**: it stays while one server or application is concerned. Its counts, its filters and its side panel leave the others out. When no server and no application is concerned any more, the row says **Ruled out** or **No longer matches**.
 - **Unclear cases**: the NVD sometimes names the updates of a version in another way, such as Update 3c of ESXi 8.0. When no source shows a fix for your number, the row stays and says "To confirm: version not comparable".
+- **Other ways to write a number**: an inventory reads Python on Windows as `3.12.3150.0`, which Kadratis compares as 3.12.3. A Windows build can be entered as `20348.6019`: Kadratis compares it as `10.0.20348.6019`.
 - **Linux distributions, IBM AIX, IBM i and Oracle Solaris**: an exact version changes nothing, as their publishers deliver fixes without changing this number.
 
 ### Exact number unknown { #exact-number-unknown }

@@ -420,7 +420,9 @@ async function testToConfirmAlone(world: World) {
   assert.match(file, /bsdutils[^\n]*To confirm[^\n]*Source version of the installed package not known/);
   assert.match(file, /tomcat9[^\n]*Fixed by Ubuntu Pro only/);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { limit: 5 }, s.opts, ALL, null) as any;
-  assert.deepEqual(answer.items.map((item: any) => item.reason), ['to_confirm', 'reserved']);
+  assert.deepEqual(answer.items.map((item: any) => [item.rank, item.reason]), [[1, 'to_confirm'], [2, 'reserved']], 'the assistant numbers them as the page orders them');
+  const second = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { limit: 1, offset: 1 }, s.opts, ALL, null) as any;
+  assert.deepEqual(second.items.map((item: any) => [item.rank, item.reason]), [[2, 'reserved']]);
 }
 
 /** The column "Technology or package" filters by both, as the cells name them. */

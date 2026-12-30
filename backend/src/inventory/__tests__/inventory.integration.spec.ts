@@ -404,6 +404,12 @@ async function testOwnName(world: World) {
   assert.deepEqual(await vendors('RocketChat', 'Rocket.Chat', 'Rocket.Chat Support'), ['RocketChat', 'Rocket.Chat']);
   assert.deepEqual(await vendors('7-Zip', '7-Zip', 'Igor Pavlov'), ['7-Zip', 'ipavlov'], 'and from it, the publisher the source gives');
   assert.deepEqual(await vendors('ipavlov', '7-Zip'), ['ipavlov'], 'no publisher given');
+  // One company under two names, its newest CVE under the newest one: following a single name would miss them.
+  for (const [vendor, product, count] of [['ManageEngine', 'ADAudit Plus', 4], ['Zohocorp', 'ManageEngine ADAudit Plus', 2], ['Zohocorp', 'ADAudit Plus', 1], ['Zohocorp', 'ManageEngine ADManager Plus', 1], ['Contoso', 'ADAudit Plus', 1]] as const) await published(world.mg, vendor, product, count);
+  for (const [vendor, product] of [['ManageEngine', 'ADAudit Plus'], ['Zohocorp', 'ManageEngine ADAudit Plus'], ['Zohocorp', 'ADAudit Plus']]) {
+    const names = await service.spellings(world.mg, { vendor, product });
+    assert.deepEqual(names.map((name) => `${name.vendor} / ${name.product}`).sort(), ['ManageEngine / ADAudit Plus', 'Zohocorp / ADAudit Plus', 'Zohocorp / ManageEngine ADAudit Plus'], `${vendor} ${product}`);
+  }
   assert.deepEqual(await vendors('mcmilk', '7-Zip', 'Igor Pavlov'), ['mcmilk']);
   assert.deepEqual(await vendors('jenkins', 'mattermost', 'Mattermost, Inc.'), ['jenkins']);
   assert.deepEqual(await vendors('Ubiquiti Inc', 'Express', 'Adobe Inc.'), ['Ubiquiti Inc']);
