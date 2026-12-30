@@ -637,7 +637,7 @@ async function testEstateAndMatching(harness: Harness, runner: QueryRunner, s: S
   }
 }
 
-/** `feeds`: the feeds that are on, their last success and whether they fail, never the error text. */
+/** `feeds`: the feeds that are on, their last success, whether they fail and what the page warns about, never the error text; a catalogue only when it warns. */
 async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT lot6_feeds');
   const cveList = harness.features.CVE_LIST_FEED_ENABLED;
@@ -649,6 +649,11 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
               ('cve_org', '2026-10-02T07:00:00Z', '2026-10-02T07:00:00Z', NULL)
        ON CONFLICT (source) DO UPDATE SET last_success_at = EXCLUDED.last_success_at, last_attempt_at = EXCLUDED.last_attempt_at, last_error = EXCLUDED.last_error`,
     );
+    await runner.query(
+      `INSERT INTO vulnerability_feed_sources (source, last_success_at, last_attempt_at, last_error)
+       SELECT unnest(ARRAY['cisa_kev', 'eu_kev', 'epss', 'euvd']), now(), now(), NULL
+       ON CONFLICT (source) DO UPDATE SET last_success_at = now(), last_attempt_at = now(), last_error = NULL`,
+    );
     harness.features.CVE_LIST_FEED_ENABLED = true;
     // As text: the dispatcher's redaction would empty a Date (ai-mcp-directory-readiness.spec.ts).
     const feeds = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.name, feed.last_success_at, feed.failing]);
@@ -657,6 +662,13 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
     assert.deepEqual(feeds(listed), expected, 'the list: an attempt newer than the last success, with an error kept, is failing');
     const aggregated = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'severity' });
     assert.deepEqual(feeds(aggregated), expected, 'the aggregates');
+    const warnings = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.warning?.state ?? null]);
+    assert.deepEqual(warnings(listed), [['nvd', 'stale'], ['cve_org', 'stale'], ['kadratis', 'never']], 'an age is said before a failure, as on the page');
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = now() - interval '10 days' WHERE source = 'epss'`);
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = now(), last_error = NULL WHERE source = 'nvd'`);
+    assert.deepEqual(warnings(await list(harness, runner, s, {})), [['nvd', null], ['cve_org', 'stale'], ['kadratis', 'never'], ['epss', 'stale']], 'a catalogue that is out of date is named');
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = CASE source WHEN 'nvd' THEN '2026-10-01T06:00:00Z' ELSE now() END WHERE source IN ('nvd', 'epss')`);
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_attempt_at = '2026-10-02T06:00:00Z', last_error = 'mirror https://mirror.internal.example failed' WHERE source = 'nvd'`);
     const empty = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'severity', filters: { cve_id: 'CVE-1999-0001' } });
     assert.deepEqual(feeds(empty), expected, 'an aggregate that keeps nothing too');
     for (const result of [listed, aggregated]) {
