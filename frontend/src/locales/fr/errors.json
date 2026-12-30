@@ -752,6 +752,7 @@
   "prtg_unreachable": "Le serveur PRTG n'a pas pu être joint.",
   "AI_LIMIT_OUT_OF_RANGE": "Saisissez un nombre entier de {{min}} à {{max}}.",
   "email_test_recipient_not_real": "Votre adresse de connexion n'est pas une vraie adresse : le message n'est pas parti.",
+  "email_app_address_missing": "L'adresse de l'application n'est pas configurée.",
   "email_test_incomplete": "Les paramètres ne sont pas complets : rien n'est parti.",
   "email_test_host_not_found": "L'adresse du serveur est introuvable.",
   "email_test_connection_refused": "Le serveur a refusé la connexion ou ne répond pas sur ce port.",

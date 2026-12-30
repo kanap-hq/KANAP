@@ -552,6 +552,7 @@
         "noneInAlerts": "Aucune vulnérabilité n'est dans les alertes.",
         "showExcluded": "Afficher les exclues",
         "utilitiesNotInAlerts": "Les utilitaires ne sont pas dans vos alertes.",
+        "unknownDigest": "Rien à afficher pour cet e-mail. Il est trop ancien, vient d'un autre espace, ou ses vulnérabilités ne concernent plus vos logiciels.",
         "showAll": "Tout afficher"
       },
       "columns": {
@@ -906,6 +907,10 @@
       "estateFilter": {
         "label": "Touchant le parc",
         "hint": "Logiciel installé sur un actif en service ou utilisé par une application en service."
+      },
+      "digestFilter": {
+        "label": "Annoncées par un e-mail",
+        "hint": "Les vulnérabilités annoncées par cet e-mail, dans tous les états."
       },
       "verdict": {
         "values": {
@@ -2020,6 +2025,9 @@
         "mailMinSeverityHint": "La sévérité la plus basse envoyée. Une vulnérabilité connue comme exploitée est toujours envoyée",
         "mailToConfirm": "Vulnérabilités à confirmer",
         "mailToConfirmHint": "Celles que la version connue ou les sources ne permettent pas de trancher. Une vulnérabilité connue comme exploitée est toujours envoyée",
+        "mailWithoutOwner": "Prévenir quand personne n'est responsable",
+        "mailWithoutOwnerHint": "Pour les technologies et les logiciels d'applications sans responsable IT actif. Chaque personne doit pouvoir lire l'infrastructure",
+        "mailWithoutOwnerNobody": "Personne",
         "kadChecksImports": "{{agent}} vérifie chaque import",
         "kadChecksImportsHint": "Après chaque import, {{agent}} tranche ce qui peut l'être parmi les logiciels et les serveurs à décider. Rien n'est écrit sur une fiche avant Appliquer",
         "kadChecksImportsIncluded": "Avec le modèle d'IA inclus, ces vérifications utilisent les messages inclus de l'espace de travail",

@@ -752,6 +752,7 @@
   "prtg_unreachable": "The PRTG server could not be reached.",
   "AI_LIMIT_OUT_OF_RANGE": "Enter a whole number from {{min}} to {{max}}.",
   "email_test_recipient_not_real": "Your sign-in address is not a real address: the message was not sent.",
+  "email_app_address_missing": "The application address is not configured.",
   "email_test_incomplete": "The settings are not complete: nothing was sent.",
   "email_test_host_not_found": "The server address cannot be found.",
   "email_test_connection_refused": "The server refused the connection or cannot be reached on this port.",

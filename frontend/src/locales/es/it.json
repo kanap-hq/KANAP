@@ -552,6 +552,7 @@
         "noneInAlerts": "Ninguna vulnerabilidad está en las alertas.",
         "showExcluded": "Mostrar las excluidas",
         "utilitiesNotInAlerts": "Las utilidades no están en sus alertas.",
+        "unknownDigest": "Nada que mostrar para este correo. Es demasiado antiguo, viene de otro espacio, o sus vulnerabilidades ya no afectan a su software.",
         "showAll": "Mostrar todo"
       },
       "columns": {
@@ -906,6 +907,10 @@
       "estateFilter": {
         "label": "En uso en el parque",
         "hint": "Software instalado en un activo en servicio o usado por una aplicación en servicio."
+      },
+      "digestFilter": {
+        "label": "Anunciadas por un correo",
+        "hint": "Las vulnerabilidades que anunció ese correo, en todos los estados."
       },
       "verdict": {
         "values": {
@@ -2020,6 +2025,9 @@
         "mailMinSeverityHint": "La gravedad más baja que se envía. Una vulnerabilidad con explotación conocida se envía siempre",
         "mailToConfirm": "Vulnerabilidades por confirmar",
         "mailToConfirmHint": "Las que la versión conocida o las fuentes no permiten resolver. Una vulnerabilidad con explotación conocida se envía siempre",
+        "mailWithoutOwner": "Avisar cuando no hay responsable",
+        "mailWithoutOwnerHint": "Para las tecnologías y el software de aplicaciones sin responsable de TI activo. Cada persona debe poder leer la infraestructura",
+        "mailWithoutOwnerNobody": "Nadie",
         "kadChecksImports": "{{agent}} comprueba cada importación",
         "kadChecksImportsHint": "Después de cada importación, {{agent}} resuelve lo que se puede resolver del software y los servidores por decidir. No se escribe nada en una ficha antes de Aplicar",
         "kadChecksImportsIncluded": "Con el modelo de IA incluido, estas comprobaciones usan los mensajes incluidos del espacio de trabajo",

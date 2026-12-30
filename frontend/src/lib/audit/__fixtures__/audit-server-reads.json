@@ -8761,6 +8761,7 @@
     "tasks.related_object_id",
     "tasks.task_type_id",
     "technology_vulnerabilities.technology_version_id",
+    "tenants.mail_without_owner",
     "tenants.subnets"
   ],
   "exportQueryParams": [
@@ -8901,6 +8902,7 @@
       "lines",
       "values"
     ],
+    "digest": null,
     "direction": [
       "increase",
       "decrease",

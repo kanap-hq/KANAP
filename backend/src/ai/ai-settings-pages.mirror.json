@@ -2464,15 +2464,15 @@
           }
         },
         {
-          "key": "it:pages.inventory.title",
+          "key": "it:pages.settings.vulnerabilities.mailWithoutOwner",
           "installation": false,
           "open": null,
           "change": null,
           "label": {
-            "en": "Inventory import",
-            "fr": "Import de l’inventaire",
-            "de": "Inventarimport",
-            "es": "Importación del inventario"
+            "en": "Notify when nobody is responsible",
+            "fr": "Prévenir quand personne n'est responsable",
+            "de": "Benachrichtigen, wenn niemand verantwortlich ist",
+            "es": "Avisar cuando no hay responsable"
           }
         },
         {

@@ -355,7 +355,8 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
  */
 const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
   portfolio_streams: { category_id: 'portfolio_category' },
-  tenants: { subnets: 'location' },
+  // The people told by email when nobody is responsible (vulnerability settings).
+  tenants: { subnets: 'location', mail_without_owner: 'user' },
   // A contract's renewal decision task, and an asset's relations to other assets.
   contracts: { renewal_task: 'task' },
   asset_relations: { relations: 'asset' },

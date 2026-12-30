@@ -38,6 +38,7 @@ import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-sign
 import { cumulativeMonthSql } from './windows-cumulative-updates';
 import { everyKind, isSoftwareKind, softwareReference, softwareReferenceSql, SOFTWARE_KINDS, type SoftwareKind } from '../technologies/software-kind';
 import { applicationsOfSoftware, type SoftwareApplication } from '../technologies/software-applications';
+import { announcedInMailSql } from './vulnerability-mail-log';
 
 /** The sheet of the vulnerabilities workbook. */
 const VULNERABILITIES_SHEET: Record<CsvLanguage, string> = { en: 'Vulnerabilities', fr: 'Vulnérabilités', de: 'Schwachstellen', es: 'Vulnerabilidades' };
@@ -76,6 +77,11 @@ export type VulnerabilityFilters = {
    * absent: no filter. Anything else is a 400.
    */
   estate?: unknown;
+  /**
+   * The id of a vulnerability e-mail: the rows it announced, whatever became of them (`announcedInMailSql`).
+   * An id nobody knows here matches no row.
+   */
+  digest?: unknown;
   from?: unknown;
   to?: unknown;
   q?: unknown;
@@ -886,6 +892,8 @@ export class VulnerabilitiesService {
     const apps = commaList(filters.application);
     if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }, 'tv', link));
     if (estateChoice(filters.estate)) where.push(technologyInEstateSql('tv'));
+    const inMail = announcedInMailSql('tv', filters.digest, push);
+    if (inMail) where.push(inMail);
     const q = String(filters.q ?? '').trim();
     if (q) {
       const like = push(`%${escapeLikePattern(q)}%`);
@@ -896,8 +904,8 @@ export class VulnerabilitiesService {
     const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
     where.push(...grid.clauses);
     if (mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects) where.push(mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`);
-    // A row ruled out since an e-mail announced it shows under the Match filter only.
-    if (!this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
+    // A row ruled out since an e-mail announced it shows under the Match filter only, or with that e-mail.
+    if (!inMail && !this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
     return where.length ? `AND ${where.join(' AND ')}` : '';
   }
 
@@ -929,13 +937,13 @@ export class VulnerabilitiesService {
    * The filters of the page on the packages to update of the Linux servers (`package-updates.ts`): the
    * conditions on their flaws, the text looked for, and the servers and containers of each filter on assets or
    * applications. Null under a filter on what a package does not have (a technology, its kind, its editor, its
-   * version, the source of a row): no package meets it.
+   * version, the source of a row), or under an e-mail, which names none: no package meets it.
    */
   async packageFilters(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<PackageFilters | null> {
     const { manager: mg, tenantId } = opts;
     const grid = gridModelOf(filters.filters);
     const flaws = ['severity', 'cve_id', 'summary', 'cvss_score', 'epss', 'exploited', 'published_at'];
-    if ([filters.technology, filters.editor, filters.source].some((value) => commaList(value).length > 0)) return null;
+    if ([filters.technology, filters.editor, filters.source, filters.digest].some((value) => commaList(value).length > 0)) return null;
     // An unknown column is ignored, as it is for the rows (`gridClauses`).
     if (['editor', 'version', 'source', 'match', 'kind'].some((key) => grid[key] != null)) return null;
     // The column holds the technologies and the packages ticked: without a package, no line of theirs.

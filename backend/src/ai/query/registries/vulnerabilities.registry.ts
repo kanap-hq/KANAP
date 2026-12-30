@@ -183,6 +183,14 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       sortable: false,
       groupable: true,
     },
+    digest: {
+      ai: 'digest',
+      grid: 'digest',
+      type: 'set',
+      description: 'The id of a vulnerability email, the digest= part of the address its button opens: every row that email announced, whatever its state and its alerts are now. An id this workspace does not know matches nothing.',
+      sortable: false,
+      groupable: false,
+    },
     matching: {
       ai: 'matching',
       grid: 'matching',

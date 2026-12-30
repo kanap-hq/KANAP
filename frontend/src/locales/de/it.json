@@ -552,6 +552,7 @@
         "noneInAlerts": "Keine Schwachstelle ist in den Warnungen.",
         "showExcluded": "Ausgeschlossene anzeigen",
         "utilitiesNotInAlerts": "Die Dienstprogramme sind nicht in Ihren Warnungen.",
+        "unknownDigest": "Zu dieser E-Mail gibt es nichts anzuzeigen. Sie ist zu alt, stammt aus einem anderen Arbeitsbereich, oder ihre Schwachstellen betreffen Ihre Software nicht mehr.",
         "showAll": "Alle anzeigen"
       },
       "columns": {
@@ -906,6 +907,10 @@
       "estateFilter": {
         "label": "Im Bestand im Einsatz",
         "hint": "Software, die auf einem Asset in Betrieb installiert ist oder von einer Anwendung in Betrieb verwendet wird."
+      },
+      "digestFilter": {
+        "label": "In einer E-Mail gemeldet",
+        "hint": "Die in dieser E-Mail gemeldeten Schwachstellen, in jedem Status."
       },
       "verdict": {
         "values": {
@@ -2020,6 +2025,9 @@
         "mailMinSeverityHint": "Der niedrigste Schweregrad, der gesendet wird. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
         "mailToConfirm": "Zu bestätigende Schwachstellen",
         "mailToConfirmHint": "Schwachstellen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet",
+        "mailWithoutOwner": "Benachrichtigen, wenn niemand verantwortlich ist",
+        "mailWithoutOwnerHint": "Für Technologien und Anwendungssoftware ohne aktiven IT-Verantwortlichen. Jede Person muss die Infrastruktur lesen dürfen",
+        "mailWithoutOwnerNobody": "Niemand",
         "kadChecksImports": "{{agent}} prüft jeden Import",
         "kadChecksImportsHint": "Nach jedem Import klärt {{agent}}, was sich bei der Software und den Servern unter „Zu entscheiden“ klären lässt. Vor dem Anwenden wird nichts in einen Datensatz geschrieben",
         "kadChecksImportsIncluded": "Mit dem enthaltenen KI-Modell verbrauchen diese Prüfungen enthaltene Nachrichten des Arbeitsbereichs",

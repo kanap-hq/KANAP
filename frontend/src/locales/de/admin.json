@@ -544,6 +544,7 @@
       "operating_systems": "Betriebssysteme",
       "mail_min_severity": "E-Mails ab diesem Schweregrad",
       "mail_to_confirm": "E-Mails für zu bestätigende Schwachstellen",
+      "mail_without_owner": "E-Mail-Empfänger, wenn niemand verantwortlich ist",
       "kad_checks_imports": "{{agent}} prüft jeden Inventarimport",
       "default_column": "Standardspalte",
       "deprecated": "Außer Betrieb",
@@ -4278,6 +4279,8 @@
     "loadFailed": "Die Konfigurationsdatei konnte nicht geladen werden."
   },
   "feedsSettings": {
+    "waitingEmails_one": "{{count, count}} E-Mail wartet auf den Versand",
+    "waitingEmails_other": "{{count, count}} E-Mails warten auf den Versand",
     "title": "Externe Datenquellen",
     "cloudScope": "Diese Datenquellen dienen allen Arbeitsbereichen der Plattform.",
     "sourcesSection": "Quellen",

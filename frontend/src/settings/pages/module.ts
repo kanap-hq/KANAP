@@ -349,7 +349,7 @@ export const MODULE_SETTINGS_PAGES: SettingsPageEntry[] = [
       'settings:notifications.emailNotifications',
       'it:pages.vulnerabilities.columns.severity',
       'it:pages.settings.vulnerabilities.mailToConfirm',
-      'it:pages.inventory.title',
+      'it:pages.settings.vulnerabilities.mailWithoutOwner',
       'it:pages.settings.vulnerabilities.kadChecksImports',
     ],
     open: level('settings', 'reader'),

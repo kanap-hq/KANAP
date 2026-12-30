@@ -756,6 +756,8 @@ const CLOSED_LISTS: Declared = {
   alerts: ['included', 'excluded', 'all'],
   exploited: ['yes', 'no'],
   estate: ['1', '0'],
+  // The id of an email: the detail says only that the list was that of one email.
+  digest: null,
   severity: null,
   state: null,
   epss: null,

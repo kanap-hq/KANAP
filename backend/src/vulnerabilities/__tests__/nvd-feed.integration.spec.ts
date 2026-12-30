@@ -101,6 +101,12 @@ async function lastSuccess(product: string): Promise<{ last_success_at: Date | n
   return (await dataSource.query(`SELECT last_success_at, last_error FROM vulnerability_feed_products WHERE product = $1`, [product]))[0];
 }
 
+/** The products whose first pass the run marked: what they brought then is not news. */
+const firstReads = async () => {
+  const [row] = await dataSource.query(`SELECT cursor->'first_reads' AS reads FROM vulnerability_feed_sources WHERE source = 'nvd'`);
+  return (row?.reads ?? {}) as Record<string, string>;
+};
+
 async function testFirstPassPagination() {
   reset();
   handler = (s) => {
@@ -111,6 +117,7 @@ async function testFirstPassPagination() {
   };
   const startedAt = clock;
   const summary = await feed().collect(runtime());
+  const marked = await firstReads();
   assert.equal(summary.requests, 3, 'two pages for alpha, one for beta');
   assert.deepEqual(seen.map((s) => [s.product, s.startIndex]), [[ALPHA, 0], [ALPHA, 2], [BETA, 0]]);
   assert.equal(NVD_PAGE_SIZE, 500);
@@ -127,6 +134,7 @@ async function testFirstPassPagination() {
   assert.deepEqual(matches.map((m: any) => [m.cve_id, m.n]), [['CVE-2098-20001', 1], ['CVE-2098-20002', 0], ['CVE-2098-20003', 1]],
     'a CVE without configuration is kept, with no criterion');
   assert.equal(new Date((await lastSuccess(ALPHA))!.last_success_at!).getTime(), startedAt, 'the last success is the start of the pass');
+  assert.ok([ALPHA, BETA].every((product) => product in marked), 'both first passes are marked');
 }
 
 async function testIncremental() {
@@ -134,7 +142,9 @@ async function testIncremental() {
   const previous = new Date((await lastSuccess(ALPHA))!.last_success_at!).getTime();
   clock += DAY;
   handler = (s) => ({ status: 200, body: { totalResults: s.product === ALPHA ? 1 : 0, vulnerabilities: s.product === ALPHA ? [cveItem('CVE-2098-20002', ALPHA)] : [] } });
+  const marked = await firstReads();
   await feed().collect(runtime(null));
+  assert.deepEqual(await firstReads(), marked, 'a later pass marks nothing');
   assert.equal(seen[0].start, previous - 60 * 60 * 1000, 'from the last success, an hour of overlap');
   assert.equal(seen[0].end, clock - 6000, 'up to now');
   assert.deepEqual(sleeps, [6000], 'one request per 6 s without a key');

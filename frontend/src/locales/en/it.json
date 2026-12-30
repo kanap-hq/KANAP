@@ -552,6 +552,7 @@
         "noneInAlerts": "No vulnerability is in the alerts.",
         "showExcluded": "Show the excluded ones",
         "utilitiesNotInAlerts": "The utilities are not in your alerts.",
+        "unknownDigest": "Nothing to show for this email. It is too old, comes from another workspace, or its vulnerabilities no longer concern your software.",
         "showAll": "Show all"
       },
       "columns": {
@@ -906,6 +907,10 @@
       "estateFilter": {
         "label": "In use in the estate",
         "hint": "Software installed on an asset in service or used by an application in service."
+      },
+      "digestFilter": {
+        "label": "Announced by one email",
+        "hint": "The vulnerabilities that email announced, in every state."
       },
       "verdict": {
         "values": {
@@ -2020,6 +2025,9 @@
         "mailMinSeverityHint": "The lowest severity sent. A vulnerability known to be exploited is always sent",
         "mailToConfirm": "Vulnerabilities to confirm",
         "mailToConfirmHint": "Those the known version or the sources cannot settle. A vulnerability known to be exploited is always sent",
+        "mailWithoutOwner": "Notify when nobody is responsible",
+        "mailWithoutOwnerHint": "For technologies and application software without an active IT owner. Each person must be able to read the infrastructure",
+        "mailWithoutOwnerNobody": "Nobody",
         "kadChecksImports": "{{agent}} checks each import",
         "kadChecksImportsHint": "After each import, {{agent}} settles what can be settled among the software and servers to decide. Nothing is written on a record before Apply",
         "kadChecksImportsIncluded": "With the included AI model, these checks use the included messages of the workspace",

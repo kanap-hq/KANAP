@@ -46,6 +46,7 @@ import type { AiApplicationsReach } from './ai-technologies.query';
 import { applicationsOfSoftware } from '../../technologies/software-applications';
 import { everyKind, softwareReference, softwareReferenceSql, type SoftwareKind } from '../../technologies/software-kind';
 import type { ContractCoveredRecord } from './ai-contract-coverage';
+import { announcedInMailSql } from '../../vulnerabilities/vulnerability-mail-log';
 
 /**
  * The vulnerabilities as the assistant and the MCP server read them (`query_entities`,
@@ -323,6 +324,12 @@ function filterClause(
     const known = values.map((v) => v.toLowerCase()).filter((v) => (vulnerabilitySources() as readonly string[]).includes(v));
     return known.length ? `x.match_sources && ${bind(known)}::text[]` : 'false';
   }
+  if (column === 'digest') {
+    // The rows an e-mail announced, as its button opens them; an unknown id matches nothing.
+    const { values } = setModel(column, model);
+    const parts = values.map((value) => announcedInMailSql('x', value, bind));
+    return parts.length ? `(${parts.join(' OR ')})` : 'false';
+  }
   if (column === 'asset') {
     // Direct links only, as the page (`rowOnAssetsSql`); an unknown asset matches nothing.
     setModel(column, model);
@@ -489,7 +496,8 @@ export async function listAiVulnerabilities(
     if (clause) where.push(clause);
   }
   // The page's default, on a list or an aggregate; a read by id or by CVE (the detail) keeps every row.
-  if (!opts.ids && !opts.cveIds) {
+  // An e-mail keeps every row it announced, as the page its button opens.
+  if (!opts.ids && !opts.cveIds && !Object.prototype.hasOwnProperty.call(models, 'digest')) {
     const asksUnmatched = Array.isArray(models.match_basis?.values) && models.match_basis.values.some((value: unknown) => UNMATCHED_BASES.has(value));
     for (const [column, clause] of Object.entries(DEFAULT_ROWS)) {
       if (column === 'matching' && asksUnmatched) continue;
