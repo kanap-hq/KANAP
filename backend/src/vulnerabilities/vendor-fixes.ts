@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
-import { branchWithoutFix, fixInBranch, type VendorFix } from './kadratis-feed-format';
+import { branchWithoutFix, fixFor, readsBranches, type VendorFix } from './kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from './kadratis-feed-keys';
 import { installedVersion, type CatalogBranches } from './vulnerability-arbitration';
 import type { MatchVersion } from './vulnerability-rules';
@@ -55,7 +55,7 @@ export async function vendorFixesOf(
 
 /** A vendor's fix as a version reads it: what the row's detail and the assistant show. */
 export type PresentedVendorFix = {
-  /** The fix of the version's own branch; null when the entry names none there. */
+  /** The fix of the version's own branch, or the one that decides by its last number (`fixByLastNumber`); null when the entry names none there. */
   fixed_version: string | null;
   /** No fix in the version's branch, and this one is the first above it: the version is older. */
   next_fixed_version: string | null;
@@ -83,10 +83,14 @@ export function plainPassage(quote: string): string {
   return quote.replace(MARKDOWN_LINK, '$1').replace(HTML_TAG, '').replace(/ {2,}/g, ' ').trim();
 }
 
-export function presentVendorFix(fix: VendorFix, version: MatchVersion, catalog: CatalogBranches): PresentedVendorFix {
+/**
+ * `decided`: the fix the row's verdict names (`verdict_fixed_version`), read at the exact numbers of its
+ * links. Without a branch to read, the version alone (`15`) rarely tells which fix that is.
+ */
+export function presentVendorFix(fix: VendorFix, version: MatchVersion, catalog: CatalogBranches, decided: string | null): PresentedVendorFix {
   const installed = installedVersion(version, catalog);
   return {
-    fixed_version: fixInBranch(fix.fixed, installed.branch),
+    fixed_version: (readsBranches(fix, installed) ? null : fix.fixed.find((number) => number === decided)) ?? fixFor(fix, installed),
     next_fixed_version: branchWithoutFix(fix, installed).above,
     fixed_versions: fix.fixed,
     uncertain_from: fix.uncertain_from,
@@ -99,8 +103,8 @@ export function presentVendorFix(fix: VendorFix, version: MatchVersion, catalog:
 
 /** The vendor's fix of one CVE for each row of a tenant that has one, by row id (the assistant's detail). */
 export async function vendorFixesByRow(mg: Pick<EntityManager, 'query'>, tenantId: string, cveId: string): Promise<Map<string, PresentedVendorFix>> {
-  const rows: Array<{ id: string; product: string } & MatchVersion> = await mg.query(
-    `SELECT tv.id, t.catalog_key AS product, v.label, v.cpe_version, v.catalog_key
+  const rows: Array<{ id: string; product: string; verdict_fixed_version: string | null } & MatchVersion> = await mg.query(
+    `SELECT tv.id, t.catalog_key AS product, v.label, v.cpe_version, v.catalog_key, tv.verdict_fixed_version
        FROM technology_vulnerabilities tv
        JOIN technologies t ON t.tenant_id = tv.tenant_id AND t.id = tv.technology_id${everyKind('the rows of the CVE')}
        LEFT JOIN technology_versions v ON v.tenant_id = tv.tenant_id AND v.id = tv.technology_version_id
@@ -114,7 +118,7 @@ export async function vendorFixesByRow(mg: Pick<EntityManager, 'query'>, tenantI
   for (const row of rows) {
     const fix = byProduct.get(row.product)?.get(cveId);
     const entry = catalog.get(row.product);
-    if (fix && entry) out.set(row.id, presentVendorFix(fix, row, entry));
+    if (fix && entry) out.set(row.id, presentVendorFix(fix, row, entry, row.verdict_fixed_version));
   }
   return out;
 }

@@ -333,6 +333,44 @@ async function testVendorNumbering() {
   });
 }
 
+/** Products whose versions the catalog does not list: the last number decides, link by link. */
+async function testLastNumber() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seed(runner, 'feed-last-number', '15', 'cisco-cucm');
+    const links = ['15SU4', '15SU6', '15SU3a'];
+    await runner.query(`UPDATE asset_technologies SET installed_version = $2 WHERE tenant_id = $1`, [s.tenantId, links[0]]);
+    const add = async (label: string | null, number: string | null) => {
+      const v = label ? await version(runner, s.tenantId, s.tech, label) : s.v;
+      const link = await installed(runner, s.tenantId, await asset(runner, s.tenantId, `SRV ${label} ${number}`), s.tech, v);
+      await runner.query(`UPDATE asset_technologies SET installed_version = $2 WHERE id = $1`, [link, number]);
+    };
+    for (const number of links.slice(1)) await add(null, number);
+    await add('14SU3', null);
+    await add('7.4', '7.4.2');
+    const entries = [entry(NEW, { product: 'cisco-cucm', fixed: ['14SU6', '15SU5'] }), entry(KNOWN, { product: 'cisco-cucm', fixed: ['7.4.3'] })];
+    await feedOn(runner).collect(runtime(file(entries)));
+    await setTenant(runner, s.tenantId);
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    const rows = await runner.query(
+      `SELECT tv.cve_id, v.label, tv.match_basis, tv.verdict_fixed_version, tv.cleared_versions FROM technology_vulnerabilities tv JOIN technology_versions v ON v.id = tv.technology_version_id
+        WHERE tv.tenant_id = $1 AND tv.matching ORDER BY tv.cve_id, v.label COLLATE "C"`, [s.tenantId]);
+    assert.deepEqual(rows.map((r: any) => [r.cve_id, r.label, r.match_basis, r.verdict_fixed_version, r.cleared_versions]), [
+      [NEW, '14SU3', 'version_in_range', '14SU6', []], [NEW, '15', 'version_in_range', '15SU5', ['15SU6']], [NEW, '7.4', 'version_not_comparable', null, []],
+      [KNOWN, '14SU3', 'version_not_comparable', null, []], [KNOWN, '15', 'version_not_comparable', null, []], [KNOWN, '7.4', 'version_in_range', '7.4.3', []],
+    ]);
+    // The fix shown is the one that decided, on the panel and for the assistant.
+    const fixes = async (cve: string) => {
+      const detail: any = await service.detail(cve, { manager: runner.manager, tenantId: s.tenantId }, {});
+      const shown = detail.technologies[0].versions.map((row: any) => [row.version_label, row.matches[0].fixed_version]);
+      const told = Array.from((await vendorFixesByRow(runner.manager, s.tenantId, cve)).values()).map((fix) => fix.fixed_version);
+      assert.deepEqual([...told].sort(), shown.map(([, fix]: any) => fix).sort());
+      return Object.fromEntries(shown);
+    };
+    assert.deepEqual(await fixes(NEW), { 15: '15SU5', '14SU3': '14SU6', 7.4: null });
+    assert.deepEqual(await fixes(KNOWN), { 15: null, '14SU3': null, 7.4: '7.4.3' });
+  });
+}
+
 async function testRejectedCve() {
   await inRolledBackTransaction(async (runner) => {
     await runner.query(`INSERT INTO vulnerability_cve_records (cve_id, state, assigner) VALUES ($1, 'rejected', 'spec')`, [NEW]);
@@ -890,6 +928,7 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['a branch without a fix', testBranchWithoutFix],
   ['a rejected CVE', testRejectedCve],
   ['a fix in the vendor\'s own numbering', testVendorNumbering],
+  ['the last number decides', testLastNumber],
   ['one e-mail for Grafana 13.2.1', testOneEmailForGrafana],
   ['each number is told once', testEachNumberOnce],
   ['the first file is silent', testFirstFileIsSilent],

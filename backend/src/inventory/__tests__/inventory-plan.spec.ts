@@ -37,6 +37,7 @@ assert.deepEqual(plan([seen('i', '2.4.58')]).writes, [{ link_id: null, label: '2
 assert.equal(plan([seen('i', '2.4.58', { package_format: 'deb' })]).writes[0].installed_version, '2.4.58 (deb)', 'a package says it is one');
 assert.equal(plan([seen('a', '2.4.58'), seen('b', '2.2.1')]).writes.length, 2, 'two versions of a software on a server are two links');
 assert.deepEqual(plan([seen('a', '2.4.58'), seen('b', '2.4.52')]).writes.map((write) => [write.installed_version, write.installations]), [['2.4.52', ['a', 'b']]], 'two numbers of a branch are one link, at the older');
+assert.equal(plan([seen('a', '15SU6'), seen('b', '15SU4')], [], [version('15')]).writes[0].installed_version, '15SU4', 'in the vendor\'s own numbering too');
 assert.equal(plan([seen('a', '2:2.4+93ubuntu2'), seen('b', '2.4.58-1ubuntu8.21')]).writes[0].installed_version, '2.4.58-1ubuntu8.21', 'a number that says more is kept');
 assert.deepEqual(plan([seen('i', '')]).writes.map(({ label, installed_version }) => [label, installed_version]), [[null, null]]);
 const settled = seen('i', '2.4.58', { link_id: 'l', applied_version: '2.4.58' });

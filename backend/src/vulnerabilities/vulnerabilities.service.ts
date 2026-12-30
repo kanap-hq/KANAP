@@ -423,7 +423,7 @@ type TechnologyMatches = { nvd: FeedMatch[]; cve_org: FeedMatch[]; vendor: { fix
 function vendorMatches(row: Row, vendor: TechnologyMatches['vendor']): FeedMatch[] {
   if (!vendor) return [];
   const version = { label: row.version_label, cpe_version: row.version_cpe, catalog_key: row.version_catalog_key };
-  return [{ source: 'kadratis', ...presentVendorFix(vendor.fix, version, vendor.catalog) }];
+  return [{ source: 'kadratis', ...presentVendorFix(vendor.fix, version, vendor.catalog, row.verdict_fixed_version) }];
 }
 
 /** Rows of one CVE grouped per technology, versions by label (unknown version last). */
