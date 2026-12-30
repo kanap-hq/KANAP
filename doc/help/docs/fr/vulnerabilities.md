@@ -166,17 +166,19 @@ La portée par un autre actif reste visible, sans être comptée : dans le panne
 
 ### Non vérifiés { #not-verified }
 
-Une ligne au-dessus de la grille compte ce que Kadratis n'a pas pu vérifier, par exemple « Non vérifiés : 14 logiciels · 12 serveurs · 1 conteneur ». Survolez un nombre pour en lire les raisons. Cliquez dessus pour voir les noms. Chaque nom ouvre l'onglet **Vulnérabilités** de sa fiche (la page même pour un utilitaire), où vous la complétez. À côté d'un serveur Linux ou d'un conteneur, quelques mots disent pourquoi il n'a pas été examiné, par exemple « aucun inventaire importé » : survolez-les pour en lire le détail. La ligne suit les filtres sur les serveurs, les applications et les logiciels. Les fiches des actifs et des applications l'affichent aussi.
+Une ligne au-dessus de la grille compte ce que Kadratis n'a pas pu vérifier, par exemple « Non vérifiés : 14 logiciels · 12 serveurs · 1 conteneur ». Survolez un nombre pour en lire les raisons. Cliquez dessus pour voir les noms. Chaque nom ouvre l'onglet **Vulnérabilités** de sa fiche (la page même pour un utilitaire), où vous la complétez. À côté d'un serveur Linux ou d'un conteneur, quelques mots disent pourquoi il n'a pas été examiné, par exemple « aucun inventaire importé » : survolez-les pour en lire le détail. La ligne suit les filtres sur les serveurs, les applications et les logiciels. Les fiches des actifs et des applications l'affichent aussi. Quand Kadratis n'a pas pu lire ce qui n'est pas vérifié, la ligne indique « Non vérifiés : lecture impossible », et **Réessayer** relance la lecture.
 
 | Raison | Que faire |
 |---|---|
 | **Logiciels sans identifiant** | Ouvrez la fiche : son onglet **Vulnérabilités** propose des [produits au nom proche](technologies.md#known-product). Vous pouvez aussi ajouter ses [identifiants](technologies.md#vulnerability-identifiers) |
 | **Logiciels dont la recherche a échoué** | Rien dans un premier temps : Kadratis réessaie à la prochaine lecture. Si cela dure, voir [Flux externes](external-feeds.md#etat-des-lectures) |
+| **Applications dont le logiciel suivi reste à choisir** | Le nom et l'éditeur de l'application disent de quel produit il s'agit, et personne ne l'a confirmé. Ouvrez l'application : son onglet **Vulnérabilités** propose le produit, et un clic le confirme (voir [Logiciel suivi](applications.md#tracked-software)) |
+| **Serveurs sans système d'exploitation** | Renseignez le [système d'exploitation](assets.md#systeme-dexploitation) du serveur, à la main ou par un [inventaire](inventory-import.md). Seuls les serveurs physiques et les machines virtuelles en service sont comptés, hors clusters |
 | **Serveurs Windows sans niveau de correctif** | Renseignez la [version exacte](#exact-version) avec ses quatre nombres, comme `10.0.20348.2000`, à la main ou par un [inventaire](inventory-import.md) |
 | **Serveurs Linux dont les paquets ne sont pas examinés** | Importez un [inventaire](inventory-import.md) qui liste tous les paquets du serveur et nomme sa distribution. La raison, à côté du nom, dit ce qui manque : « aucun inventaire importé », « pas de liste de paquets dans l'inventaire » ou « liste de paquets incomplète ». Pour une distribution « non pris en charge », il n'y a rien à compléter (voir [Paquets Linux](#linux-packages)) |
 | **Conteneurs dont les paquets ne sont pas examinés** | La raison s'affiche à côté du nom. Ajoutez un nouveau [fichier CycloneDX](#containers) quand la liste des paquets est incomplète |
 
-Les applications développées en interne et les services gérés par un fournisseur n'y sont pas comptés. Les produits du catalogue sous le nom desquels rien n'est publié non plus. Les vulnérabilités d'Active Directory, par exemple, sont publiées sous Windows Server.
+Les applications développées en interne et les services gérés par un fournisseur n'y sont pas comptés. Les produits du catalogue sous le nom desquels rien n'est publié non plus, ni les applications sans logiciel suivi dont le nom laisse un doute sur le produit. Les vulnérabilités d'Active Directory, par exemple, sont publiées sous Windows Server.
 
 ## La liste { #the-list }
 
@@ -186,7 +188,7 @@ Quand vous cherchez une CVE que seuls des paquets Linux portent, la liste vide l
 
 La liste utilise la grille standard : une ligne par technologie, version et vulnérabilité. Les vulnérabilités exploitées activement viennent en premier, puis les plus sévères. Une vulnérabilité qui concerne trois versions de SQL Server donne trois lignes, chacune avec son propre état. Elle s'ouvre sur les lignes **À traiter** qui sont dans les alertes : videz le filtre de la colonne **État** pour voir les autres états.
 
-L'icône d'information à côté du titre de la page indique quand Kadratis a lu chaque source pour la dernière fois, une par ligne : la NVD, les éditeurs (CVE.org), les correctifs annoncés par les éditeurs (Kadratis), les catalogues d'exploitation (CISA KEV, EU KEV, EPSS et EUVD) et les distributions Linux de vos serveurs. La NVD, les éditeurs, Kadratis, CISA KEV, EU KEV et EUVD indiquent le jour et l'heure de la dernière lecture. EPSS indique le jour de ses scores. Une source désactivée n'y figure pas. Un avertissement s'affiche à côté de l'icône quand la dernière lecture d'une source a échoué, ou quand une source n'a pas été lue depuis plus de 3 jours (14 jours pour une distribution Linux). Les données de cette source peuvent alors être en retard. Avec plusieurs avertissements, leur nombre s'affiche et l'icône nomme chaque source.
+L'icône d'information à côté du titre de la page indique quand Kadratis a lu chaque source pour la dernière fois, une par ligne : la NVD, les éditeurs (CVE.org), les correctifs annoncés par les éditeurs (Kadratis), les catalogues d'exploitation (CISA KEV, EU KEV, EPSS et EUVD) et les distributions Linux de vos serveurs. La plupart des sources indiquent le jour et l'heure de la dernière lecture. Kadratis indique quand son fichier a été écrit, et EPSS le jour de ses scores. Une source désactivée n'y figure pas. Un avertissement s'affiche à côté de l'icône quand la dernière lecture d'une source a échoué, quand une source n'a jamais été lue, ou quand ses données sont trop anciennes : plus de 3 jours sans lecture, plus de 14 jours pour une distribution Linux, ou un fichier Kadratis écrit depuis plus d'un jour. Avec plusieurs avertissements, leur nombre s'affiche et l'icône nomme chaque source. Le tableau de bord, les [Flux externes](external-feeds.md#etat-des-lectures) et Kad suivent la même règle. Quand l'état des sources ne peut pas être lu, la page indique **État des sources indisponible**.
 
 **Alertes**, **Publiée** et **Exploitées seulement** sont au-dessus de la grille. **Alertes** choisit les lignes selon leur réglage d'alertes : **Incluses** (par défaut), **Exclues** ou **Toutes**. Sous **Toutes**, les lignes hors des alertes sont grisées. Quel que soit le choix, la page porte sur les logiciels reliés à vos serveurs et à vos applications. Quand aucune ligne n'est dans les alertes et que certaines sont exclues, la liste vide propose **Afficher les exclues**. **Publiée** garde les vulnérabilités selon leur date de publication : **Toutes** (par défaut), **Moins de 7 jours**, **Moins de 30 jours**, **Moins de 90 jours**, **Moins d'un an** ou **Plus d'un an**. La période se compte à partir d'aujourd'hui, donc un lien enregistré ou partagé continue de montrer les plus récentes. **Exploitées seulement** ne garde que les vulnérabilités listées comme exploitées activement. L'adresse porte `exploited=1`. **Réinitialiser les filtres** ramène la page à son état d'ouverture : les lignes **À traiter**, les vulnérabilités exploitées activement en premier, **Alertes** sur **Incluses**, **Publiée** sur toutes les dates et **Exploitées seulement** éteint. L'export et un changement d'état en masse suivent ces trois paramètres.
 
@@ -237,25 +239,27 @@ Une seule mise à jour corrige souvent des centaines de vulnérabilités. **À m
 
 Chaque règle départage les lignes que les précédentes laissent à égalité. Il n'y a pas de score. Une ligne sans correctif suit le même ordre. Seules les applications que vous pouvez consulter comptent : deux personnes peuvent donc voir un ordre différent.
 
-Il y a une ligne par technologie, version et numéro exact installé. Deux serveurs en 13.2.1 et 13.2.4 donnent deux lignes. La vue compte les vulnérabilités **À traiter** qui sont dans les alertes, comme la liste à son ouverture.
+Il y a une ligne par technologie, version et numéro exact installé. Deux serveurs en 13.2.1 et 13.2.4 donnent deux lignes. La vue compte les vulnérabilités **À traiter** qui sont dans les alertes, comme la liste à son ouverture. Le total sous la grille compte les lignes, par exemple « Total : 232 lignes ».
 
 | Colonne | Ce qu'elle montre |
 |---|---|
 | **Logiciel ou paquet** | Le logiciel ou le [paquet](#packages-of-linux-servers) à mettre à jour. Le filtre de la colonne propose les deux |
 | **Installée** | La version en place, avec son [numéro exact](#exact-version) quand il est renseigné, par exemple `13.2.1` ou `10.0.20348.2000 (2022)`. **Non renseignée** quand aucune version n'est indiquée |
-| **À faire** | `13.2.9` : le numéro à installer, dans la même version. **Passer en 8.2 (8.2.37)** : une autre version, puis son numéro. **Après 2.4.71** : les sources citent la 2.4.71 comme dernière version touchée, installez donc une version plus récente. **Redémarrer** : le noyau corrigé est installé et ne tourne pas encore. Sinon, pourquoi il n'y a rien à installer, comme **Aucun correctif indiqué**. Le filtre propose **Mise à jour**, **Changement de version**, **Redémarrage** et **Aucun correctif** |
+| **À faire** | `13.2.9` : le numéro à installer, dans la même version. **Passer en 8.2 (8.2.37)** : une autre version, puis son numéro. **Après 2.4.71** : les sources citent la 2.4.71 comme dernière version touchée, installez donc une version plus récente. **Mettre à jour le paquet** : le logiciel a été installé depuis un paquet, avec un numéro comme `1.24.0-2ubuntu7` (voir [Paquets Linux](#ce-quil-faut-garder-en-tete)). **Redémarrer** : le noyau corrigé est installé et ne tourne pas encore. Sinon, pourquoi il n'y a rien à installer, comme **Aucun correctif indiqué**. Le filtre propose **Mise à jour**, **Changement de version**, **Redémarrage** et **Aucun correctif** |
 | **Exploitées**, **Critiques ou élevées** | « 5 sur 7 » : la mise à jour en corrige 5 sur les 7 à traiter. Un nombre seul : elle les corrige toutes |
 | **Serveurs**, **Applications** | Comme dans [la liste](#the-list) |
 | **Fin de support** | La fin de support de la version en place |
 | **Corrige**, **À confirmer**, **Reste ouverte** | Voir [Corrigées, à confirmer, restent ouvertes](#closed-to-confirm-left-open). Masquées par défaut |
 
-Une ligne au-dessus de la grille résume ce que font les mises à jour, par exemple « 225 exploitées : 184 corrigées ou non applicables · 8 en partie · 33 sans correctif établi ». Elle suit vos filtres, et chaque vulnérabilité y compte une fois :
+Une ligne au-dessus de la grille résume ce que font les mises à jour, par exemple « 225 exploitées : 184 corrigées ou non applicables · 8 en partie · 33 non corrigées ». Elle suit vos filtres, et chaque vulnérabilité y compte une fois :
 
-- **Corrigées ou non applicables** : sur toutes les lignes où elle est présente, une mise à jour la corrige, ou la version à installer n'est pas concernée.
-- **En partie** : une mise à jour la corrige sur certaines lignes, et elle reste ouverte ou à confirmer sur d'autres.
-- **Sans correctif établi** : aucune mise à jour ne la corrige avec certitude. Celles à confirmer sur toutes leurs lignes sont ici.
+- **Corrigées ou non applicables** : sur toutes les lignes où elle est présente, la mise à jour affichée sous **À faire** la corrige, ou la version à installer n'est pas concernée.
+- **En partie** : la mise à jour la corrige sur certaines lignes, et elle reste ouverte ou à confirmer sur d'autres.
+- **Non corrigées** : aucune mise à jour affichée ne la corrige avec certitude. Celles à confirmer sur toutes leurs lignes sont ici, ainsi que celles que seule une version suivante corrigerait.
 
 Cliquez sur l'un des deux derniers nombres pour ouvrir **Vulnérabilités** sur ce qu'il compte : seulement les lignes encore ouvertes ou à confirmer. Une ligne au-dessus de la liste nomme ce filtre, par exemple **Corrigées en partie · retirer**, et **retirer** l'enlève. Le bouton de retour de votre navigateur ramène aux mises à jour.
+
+Ces nombres laissent de côté ce qui est hors des alertes, comme les utilitaires et la plupart des systèmes d'exploitation par défaut. Quand des vulnérabilités exploitées s'y trouvent, une autre ligne en donne le nombre sous vos filtres, par exemple « Hors des alertes : 47 vulnérabilités exploitées ». Cliquez dessus pour les ouvrir dans **Vulnérabilités**, avec **Alertes** sur **Exclues** et **Exploitées seulement** activé.
 
 La liste ne contient pas les vulnérabilités présentes sur les seuls paquets Linux. Une ligne en donne le nombre, par exemple « 33 CVE en tout, dont 12 sur les seuls paquets Linux », et **Les voir** les ouvre dans un panneau latéral. Chacune dit où elle reste, par exemple « Reste : openssl sur SRV-1 + 3 », ou ce qui est à confirmer.
 
@@ -265,14 +269,14 @@ Une ligne peut aussi être un paquet, avec sa distribution : `openssl (Ubuntu 24
 
 ### Comment la version est choisie
 
-Kadratis propose les versions que la NVD, les fiches des éditeurs ou les annonces des éditeurs indiquent comme corrigées. Certaines sources ne citent que la dernière version touchée. La ligne indique alors **Après** cette version, par exemple **Après 2.4.71** : vérifiez auprès de l'éditeur quelle version plus récente installer. Kadratis choisit sur toutes les vulnérabilités ouvertes de la ligne, même quand un filtre n'en montre qu'une partie :
+Kadratis propose les versions que la NVD, les fiches des éditeurs ou les annonces des éditeurs indiquent comme corrigées. Certaines sources ne citent que la dernière version touchée. Pour une technologie du catalogue, Kadratis propose alors la dernière version publiée dans la même branche, telle que la donne endoflife.date. Quand il n'en connaît pas de plus récente, la ligne indique **Après** la version touchée, par exemple **Après 2.4.71** : vérifiez auprès de l'éditeur quelle version plus récente installer. Kadratis choisit sur toutes les vulnérabilités ouvertes de la ligne, même quand un filtre n'en montre qu'une partie :
 
 - **D'abord dans la version installée** : le plus petit numéro qui corrige toutes les vulnérabilités pour lesquelles cette version a un correctif. Par exemple, de 13.2.1 à 13.2.9.
 - **Sinon dans une version suivante** : quand les sources n'indiquent aucun correctif dans la version installée, Kadratis regarde les versions suivantes enregistrées sur la technologie et dont le support n'est pas terminé. Il prend celle qui corrige le plus de vulnérabilités, et la plus proche quand plusieurs en corrigent autant. Quand aucune d'elles n'a de correctif, il peut proposer une version suivante que les sources nomment et qui n'est pas enregistrée sur la technologie. Vérifiez que cette version est encore supportée.
 - **Aucun correctif indiqué** : aucune des deux recherches n'a trouvé de version. Un correctif peut quand même exister : vérifiez auprès de l'éditeur.
 - **Version non renseignée** : renseignez la version sur les serveurs et les applications pour obtenir une proposition.
 
-Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ».
+Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ». La ligne au-dessus de la grille ne compte pas ces 2 vulnérabilités comme corrigées.
 
 ### Corrigées, à confirmer, restent ouvertes { #closed-to-confirm-left-open }
 
@@ -295,7 +299,7 @@ Une fois un serveur mis à jour, renseignez sa nouvelle version exacte. Les vuln
 ### Ce qu'il faut garder en tête
 
 - **Vulnérabilités de la nouvelle version** : celles qui ne sont connues que dans la nouvelle version ne sont pas comptées. Une fois la mise à jour renseignée, la page les liste comme pour toute version.
-- **Paquets Linux** : sur un serveur dont les paquets sont examinés, les lignes tiennent déjà compte des correctifs de la distribution (voir [Paquets Linux](#linux-packages)). Sur un autre serveur, un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Le panneau latéral le signale quand le numéro installé y ressemble. Consultez le suivi de sécurité de la distribution avant de mettre à jour.
+- **Paquets Linux** : sur un serveur dont les paquets sont examinés, les lignes tiennent déjà compte des correctifs de la distribution (voir [Paquets Linux](#linux-packages)). Sur un autre serveur, un paquet Debian ou RPM peut déjà fournir le correctif sous le numéro propre à la distribution, comme `2.4.57-2+deb12u1`. Quand le numéro installé est celui d'un paquet, la ligne indique **Mettre à jour le paquet** : mettez-le d'abord à jour depuis son dépôt. L'infobulle et le panneau latéral donnent la version corrigée par l'éditeur, quand elle est connue. Le filtre de **À faire** range ces lignes sous **Mise à jour**. Le suivi de sécurité de la distribution dit si le correctif est déjà installé.
 - **Logiciels en cours de recherche** : quand rien ne s'affiche et que des logiciels n'ont pas encore été entièrement recherchés, la vue vide dit combien. Tant qu'une recherche est en cours, la ligne du bas des deux onglets dit pour combien de logiciels, et si elle concerne les paquets Linux : jusqu'à la fin, la liste et son export sont incomplets.
 
 ## Changer l'état de plusieurs lignes
@@ -386,7 +390,7 @@ Les destinataires sont les responsables IT de la technologie dont le compte est 
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les vulnérabilités avec les mêmes droits que cette page. Il compte les lignes et les CVE distinctes, comme la page, garde les technologies en usage dans le parc quand vous le demandez, et dit quand Kadratis a lu chaque source pour la dernière fois. Pour une technologie, il ne dit qu'il n'y a aucune vulnérabilité connue qu'après une recherche réussie, et donne sinon la raison. Il dit aussi où un numéro exact manque et quelles vulnérabilités il pourrait trancher, et compare deux fiches de la même version, CVE par CVE. Demandez par exemple : « Combien de vulnérabilités critiques sont à traiter sur PostgreSQL, par version ? » ou « Quelles CVE exploitées touchent APP-4 ? »
+[Kad](ai-assistant.md) lit les vulnérabilités avec les mêmes droits que cette page. Il compte les lignes et les CVE distinctes, comme la page, garde les technologies en usage dans le parc quand vous le demandez, et dit quand Kadratis a lu chaque source pour la dernière fois et lesquelles ont des données trop anciennes. Pour une technologie, il ne dit qu'il n'y a aucune vulnérabilité connue qu'après une recherche réussie, et donne sinon la raison. Il dit aussi où un numéro exact manque et quelles vulnérabilités il pourrait trancher, et compare deux fiches de la même version, CVE par CVE. Demandez par exemple : « Combien de vulnérabilités critiques sont à traiter sur PostgreSQL, par version ? » ou « Quelles CVE exploitées touchent APP-4 ? »
 
 Kad répond aussi à partir de l'onglet **À mettre à jour**, avec les mêmes lignes dans le même ordre. Demandez par exemple : « Que faut-il mettre à jour en premier ? » ou « De quelles mises à jour AST-12 a-t-il besoin ? » Il donne la version vers laquelle aller, ce qu'elle corrige, ce qui reste à confirmer ou ouvert, et les serveurs et applications concernés.
 

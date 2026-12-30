@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { nameWords } from '../common/name-matching';
-import { suggestCatalogEntry } from '../technologies/catalog/catalog-suggestion';
+import { entryOfShortName, suggestCatalogEntry } from '../technologies/catalog/catalog-suggestion';
 import { entryBearers } from '../technologies/catalog/entry-bearer';
-import { TechnologyCatalogService, type CatalogProduct } from '../technologies/catalog/technology-catalog.service';
+import { shippedKeysWithNothingPublished, TechnologyCatalogService, type CatalogProduct } from '../technologies/catalog/technology-catalog.service';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
@@ -12,9 +12,9 @@ import { isBareProductName, NO_PRODUCT_KEYS, publisherOf, readProductName, sameR
 import { buildMatcherIndex, type ExistingAsset, type NetboxMatcherIndex } from '../netbox/netbox-matcher';
 import type { SoftwareProduct, SoftwareTarget } from './inventory.types';
 import type { KnownAsset } from './server-recognition';
-import type { SoftwareIdentity } from './software-name';
+import { softwareIdentity, type SoftwareIdentity } from './software-name';
 import { RULED_CVE_PRODUCTS } from './software-rules';
-import { cveProductKeys, factsOf, isGeneric, isPublisher, NameIndex, nameKeys, type Named, type RecognitionNames } from './software-recognition';
+import { cveProductKeys, factsOf, isGeneric, isPublisher, NameIndex, nameKeys, onlyNamed, recognize, type Named, type RecognitionNames } from './software-recognition';
 
 export type PublishedName = { vendor: string; product: string; cves: number };
 export type TrackedSoftware = TechnologyRow & { application_id: string };
@@ -23,9 +23,17 @@ type TechnologyRow = { id: string; name: string; editor: string | null; catalog_
 const pairs = (names: unknown): Array<{ vendor: string; product: string }> =>
   (Array.isArray(names) ? names : []).filter((name) => name && typeof name.product === 'string').map(({ vendor, product }) => ({ vendor: String(vendor ?? ''), product }));
 
+type NamedApplication = { id: string; name: string; editor: string | null; version: string | null };
+const CLEAR_MS = 60 * 60 * 1000;
+const CLEAR_KEPT = 20_000;
+const clearKey = (tenantId: string, { name, editor, version }: NamedApplication) => JSON.stringify([tenantId, name, editor, version]);
+
 /** What the recognition compares a reading with, read in a handful of queries whatever its size. */
 @Injectable()
 export class InventoryNamesService {
+  /** What `clearApplications` answered: the published names of a whole workspace take a while to read, and change little. */
+  private readonly clear = new Map<string, { clear: boolean; at: number }>();
+
   constructor(private readonly catalog: TechnologyCatalogService, private readonly cveNames: CveNamesService) {}
 
   /** `without`: the technologies and utilities to read the software as if they were not there. */
@@ -97,6 +105,51 @@ export class InventoryNamesService {
         return held ? ofTechnology(held) : found ? cveTarget(found) : null;
       },
     };
+  }
+
+  /** What the name and the publisher of each of these say by themselves, as if the workspace had no record. */
+  async read(mg: EntityManager, tenantId: string, software: readonly SoftwareIdentity[]): Promise<Array<ReturnType<typeof recognize>>> {
+    if (software.length === 0) return [];
+    const nobody = new NameIndex([]);
+    const names: RecognitionNames = { ...(await this.load(mg, tenantId, software)), technologies: nobody, applications: nobody, followers: () => [], application: () => null };
+    return software.map((item) => recognize(item, names));
+  }
+
+  /** Those of these applications whose product is clear, asked to nobody: one product alone, not an operating system, and whose vulnerabilities are published under its name. */
+  async clearApplications(mg: EntityManager, tenantId: string, applications: readonly NamedApplication[]): Promise<Set<string>> {
+    const now = Date.now();
+    const known = (app: NamedApplication) => { const answer = this.clear.get(clearKey(tenantId, app)); return answer && now - answer.at < CLEAR_MS ? answer : undefined; };
+    const unread = applications.filter((app) => !known(app));
+    if (unread.length > 0) {
+      const clear = await this.readClear(mg, tenantId, unread);
+      if (this.clear.size + unread.length > CLEAR_KEPT) this.clear.clear();
+      for (const app of unread) this.clear.set(clearKey(tenantId, app), { clear: clear.has(app.id), at: now });
+    }
+    return new Set(applications.filter((app) => known(app)?.clear).map(({ id }) => id));
+  }
+
+  private async readClear(mg: EntityManager, tenantId: string, applications: readonly NamedApplication[]): Promise<Set<string>> {
+    const named = applications.flatMap((app) => {
+      const software = softwareIdentity({ name: app.name, publisher: app.editor, version: app.version });
+      return software ? [{ app, software }] : [];
+    });
+    const read = await this.read(mg, tenantId, named.map(({ software }) => software));
+    const all = this.catalog.all();
+    const suggest = catalogSuggester(all);
+    const unpublished = shippedKeysWithNothingPublished();
+    // The records that would tell nothing more: a system, or one under whose name nothing is published.
+    const silent = new Set((await mg.query(
+      `SELECT id FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND (family = 'operating_system' OR (catalog_key = ANY($2::text[]) AND cardinality(cpe_products) = 0 AND cve_names = '[]'))`,
+      [tenantId, unpublished],
+    )).map((row: { id: string }) => row.id));
+    return new Set(named.filter(({ app, software }, at) => {
+      const { reason, candidates } = read[at];
+      const target = read[at].target ?? (reason === 'publisher_missing' || reason === 'publisher_differs' ? onlyNamed(software.name, candidates, reason === 'publisher_differs') : null);
+      if (target?.kind === 'technology') return !silent.has(target.id);
+      const entry = target?.kind === 'catalog' ? this.catalog.shippedProduct(target.key) : suggest(app) ?? entryOfShortName(app, all);
+      if (entry && (entry.family === 'operating_system' || unpublished.includes(entry.key))) return false;
+      return !!entry || target?.kind === 'cve_name';
+    }).map(({ app }) => app.id));
   }
 
   /** The software each application follows (`kind = 'application'`), one at most. */

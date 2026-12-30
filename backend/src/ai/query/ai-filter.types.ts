@@ -348,15 +348,18 @@ export type AiQueryResult = {
 /**
  * One vulnerability feed as the vulnerabilities page shows it (`GET /vulnerabilities/sources`): the
  * feeds that are on, their last success and whether the last attempt failed. Never the error text.
+ * The exploitation catalogues and the Linux distributions are there only when they warn.
  */
 export type AiVulnerabilityFeed = {
-  source: 'nvd' | 'cve_org' | 'kadratis';
+  source: string;
   name: string;
   /** ISO 8601; null: never read. */
   last_success_at: string | null;
   failing: boolean;
-  /** `kadratis` only: when the file last read was written (ISO 8601). Over a day old, the feed no longer follows the vendors. */
+  /** `kadratis` only: when the file last read was written (ISO 8601). */
   file_generated_at?: string | null;
+  /** What the page and the home tile warn about, else null: `stale` (its data is `days` old, too old), `failing` or `never` (not read yet). */
+  warning: { state: 'stale' | 'failing' | 'never'; days: number | null } | null;
 };
 
 export type AiAggregateResult = {

@@ -20,8 +20,8 @@ export type VulnerabilityHomeSummary = {
   critical_published: { last_7_days: number; last_30_days: number };
   exploited: number;
   assets_with_severe: number;
-  /** The sources that fail, were not read for more than 3 days, or never were (`days` null). */
-  stale_sources: Array<{ source: string; state: (typeof SOURCE_STATES)[number]; last_success_at: string | null; days: number | null }>;
+  /** The sources whose data is too old, whose last read failed, or that never were read (`days` null). */
+  stale_sources: Array<{ source: string; state: (typeof SOURCE_STATES)[number]; since: string | null; days: number | null }>;
   /** What was not verified, by what it is on. */
   not_verified?: Record<(typeof NOT_VERIFIED)[number], number>;
 };
@@ -49,7 +49,7 @@ const countSx = { minWidth: '3ch', textAlign: 'right', fontWeight: 500, fontVari
  * Home tile of the vulnerabilities that touch the estate: only the points that need attention, each
  * linking to the filtered view, the count first (in the severity colour for the critical and exploited
  * lines, as on the Vulnerabilities page); one line when there are none. What was not verified follows, then a
- * source that fails, was not read for more than 3 days or never was, set apart. Shown with the vulnerability feed on and the
+ * source that fails, whose data is too old or that was never read, set apart. Shown with the vulnerability feed on and the
  * infrastructure read right.
  */
 export default function VulnerabilitiesTile() {

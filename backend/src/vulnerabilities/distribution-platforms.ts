@@ -34,8 +34,9 @@ const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:redhat:(?:enterprise_linux(?:_.+)?|linux)$/, 'Red Hat Enterprise Linux'],
   [/^o:fedoraproject:fedora$/, 'Fedora'],
   [/^o:centos:centos$/, 'CentOS'],
+  [/^o:centos:(?:centos_)?stream$/, 'CentOS Stream'],
   [/^o:oracle:linux$/, 'Oracle Linux'],
-  [/^o:rockylinux:rocky_linux$/, 'Rocky Linux'],
+  [/^o:(?:resf|rockylinux|rocky):(?:rocky_linux|rocky)$/, 'Rocky Linux'],
   [/^o:almalinux:almalinux$/, 'AlmaLinux'],
   [/^o:amazon:(?:amazon_)?linux(?:_.+)?$/, 'Amazon Linux'],
   [/^o:opensuse:leap$/, 'openSUSE Leap'],
@@ -43,6 +44,7 @@ const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:(?:suse|novell):(?:suse_)?linux_enterprise(?:_.+)?$/, 'SUSE Linux Enterprise'],
   [/^o:gentoo:linux$/, 'Gentoo'],
   [/^o:alpinelinux:alpine_linux$/, 'Alpine Linux'],
+  [/^o:vmware:photon_os$/, 'Photon OS'],
 ];
 
 /** The distribution a server runs, as its operating system names it. */
@@ -58,7 +60,7 @@ export function serverSystem(products: readonly string[], version: string | null
 /** Distributions that take the packages of one another: what is said of one may hold for the next. */
 const FAMILIES = [
   ['Debian', 'Ubuntu'],
-  ['Red Hat Enterprise Linux', 'Fedora', 'CentOS', 'Oracle Linux', 'Rocky Linux', 'AlmaLinux', 'Amazon Linux'],
+  ['Red Hat Enterprise Linux', 'Fedora', 'CentOS', 'CentOS Stream', 'Oracle Linux', 'Rocky Linux', 'AlmaLinux', 'Amazon Linux'],
   ['openSUSE Leap', 'openSUSE', 'SUSE Linux Enterprise'],
 ];
 

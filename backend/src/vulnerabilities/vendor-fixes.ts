@@ -12,9 +12,6 @@ export const KADRATIS_SOURCE = 'kadratis';
 /** Whether this version ships a key to check the feed: without one, the source is neither read nor shown. */
 export const kadratisFeedShipped = (): boolean => KADRATIS_FEED_KEYS.length > 0;
 
-/** The robot writes a file every day at least: past this age, the feed has stopped following the vendors. */
-export const KADRATIS_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-
 /** The date of the file held (`cursor.generated_at`), or null when none was read. */
 export function kadratisGeneratedAt(cursor: unknown): string | null {
   const value = (cursor as { generated_at?: unknown } | null)?.generated_at;

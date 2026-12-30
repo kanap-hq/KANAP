@@ -76,7 +76,7 @@ import {
 } from './vulnerabilities/detailParts';
 import { ApplicationNames, ServerNames } from './vulnerabilities/ReachNames';
 import { CannotLookUp, NotVerifiedLine, NotVerifiedPanel, unverifiedFromSearch, type NotVerified, type NotVerifiedKind, type SoftwareWithoutIdentifier } from './vulnerabilities/NotVerified';
-import { UPDATE_OUTCOMES, UpdateCvesPanel, UpdateSummaryLine, type UpdateFigures, type UpdateOutcome } from './vulnerabilities/UpdateSummary';
+import { OutOfAlertsLine, UPDATE_OUTCOMES, UpdateCvesPanel, UpdateSummaryLine, type UpdateFigures, type UpdateOutcome } from './vulnerabilities/UpdateSummary';
 import { UPDATE_ACTIONS, UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
 import { useSearching } from './vulnerabilities/useSearching';
 import { describeFeedAges, describeMatch, groupMatchesByCpe, nvdState, type FeedSourceStatus, type KadratisMatch } from './vulnerabilities/feedText';
@@ -373,6 +373,12 @@ function excludedProbeOf(request: ListRequest): Record<string, unknown> {
   return { ...rest, alerts: 'excluded', page: 1, limit: 1 };
 }
 
+/** What the filters of the updates say of the exploited vulnerabilities kept out of the alerts, which no update counts. */
+function exploitedOutOfAlertsOf(request: ListRequest): Record<string, unknown> {
+  const { target: _target, ...filters } = parseListFilters(String(request.params?.filters ?? '')) ?? {};
+  return { ...excludedProbeOf(request), exploited: 'yes', filters: JSON.stringify({ ...filters, ...OPENING_FILTER_MODEL }) };
+}
+
 /** Long-form description, off the drawer surface in light and dark. */
 const detailDescriptionSx = {
   bgcolor: 'kanap.bg.composer',
@@ -652,20 +658,20 @@ function feedAgeItems(data: FeedSources | undefined): FeedSourceStatus[] | null 
 
 /**
  * How fresh the data of each feed is: an information icon beside the title, whose tooltip gives one
- * line per source. A feed that is off is left out. A failed last read, or no success for more than
- * three days, shows beside the icon in the warning color: the sentence of the source, or how many
- * sources when there are several, named in the tooltip. EPSS gives the day of its scores.
+ * line per source. A feed that is off is left out. A source whose data is too old, whose last read failed or that was
+ * never read shows beside the icon in the warning color: the sentence of the source, or how many sources when there are
+ * several, named in the tooltip. EPSS gives the day of its scores. `failed`: their state itself could not be read.
  */
-export function FeedAge({ items, now }: { items: FeedSourceStatus[] | null | undefined; now?: Date }) {
+export function FeedAge({ items, failed = false }: { items: FeedSourceStatus[] | null | undefined; failed?: boolean }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const mode = useTheme().palette.mode;
-  const described = describeFeedAges(items, t, locale, now);
-  if (!described) return null;
-  const { text, warnings } = described;
+  const described = describeFeedAges(items, t, locale);
+  if (!described && !failed) return null;
+  const { text, warnings } = described ?? { text: null, warnings: [t('pages.vulnerabilities.feeds.age.unknown')] };
   return (
     <Box data-testid="vulnerability-feed-age" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <InfoHint text={[...warnings, text].join('\n')} />
+      {text && <InfoHint text={[...warnings, text].join('\n')} />}
       {warnings.length > 0 && (
         <Box
           component="span"
@@ -1482,7 +1488,7 @@ export default function VulnerabilitiesPage() {
     { value: 'yes', label: t('pages.vulnerabilities.columns.exploitedYes') },
     { value: 'no', label: t('pages.vulnerabilities.columns.exploitedNo') },
   ], [t]);
-  // How fresh each feed is, for the line above the grid. A failed read shows no line.
+  // How fresh each feed is, beside the title.
   const feedSources = useQuery({
     queryKey: ['vulnerabilities', 'sources'],
     queryFn: async () => (await api.get<FeedSources>(`${ENDPOINT}/sources`)).data,
@@ -1772,15 +1778,23 @@ export default function VulnerabilitiesPage() {
     for (const { id } of otherFilters) delete model[id];
     gridApiRef.current?.setFilterModel?.(model);
   };
-  /** `left`: the list opens on what one of the totals of the updates counts, and the way back returns to the updates. */
-  const openView = (next: 'list' | 'updates', left?: UpdateOutcome) => {
+  /**
+   * `left`: the list opens on what one of the totals of the updates counts, or on the exploited ones kept out of the
+   * alerts, and the way back returns to the updates.
+   */
+  const openView = (next: 'list' | 'updates', left?: UpdateOutcome | 'exploited_out_of_alerts') => {
     const params = new URLSearchParams(location.search);
     params.set('view', next);
     for (const key of ['outcome', 'action']) params.delete(key);
     const shown: Record<string, unknown> | null = gridApiRef.current?.getFilterModel?.() ?? null;
     const { target, ...model }: Record<string, unknown> = shown ?? {};
     viewFiltersRef.current = shown || left ? { view: next, model } : null;
-    if (left) {
+    if (left === 'exploited_out_of_alerts') {
+      params.set('alerts', 'excluded');
+      params.set('exploited', '1');
+      Object.assign(model, OPENING_FILTER_MODEL);
+      params.delete('filters');
+    } else if (left) {
       params.set('outcome', left);
       const chosen = ((target as { values?: unknown[] } | undefined)?.values ?? []).filter((value) => (UPDATE_ACTIONS as readonly unknown[]).includes(value));
       if (chosen.length > 0) params.set('action', chosen.join(','));
@@ -1846,6 +1860,14 @@ export default function VulnerabilitiesPage() {
     queryKey: ['vulnerabilities', 'excluded-rows', excludedProbe],
     queryFn: async () => Number((await api.get<{ total: number }>(ENDPOINT, { params: excludedProbe ?? {} })).data?.total ?? 0),
     enabled: enabled && allowed && excludedProbe != null,
+    retry: false,
+  });
+
+  const exploitedOutProbe = useMemo(() => (updates && request ? exploitedOutOfAlertsOf(request) : null), [request, updates]);
+  const exploitedOut = useQuery({
+    queryKey: ['vulnerabilities', 'exploited-out-of-alerts', exploitedOutProbe, refreshKey],
+    queryFn: async () => Number((await getWithListContext<{ cves?: number }>(ENDPOINT, exploitedOutProbe ?? {})).data?.cves ?? 0),
+    enabled: enabled && allowed && exploitedOutProbe != null,
     retry: false,
   });
 
@@ -1999,7 +2021,7 @@ export default function VulnerabilitiesPage() {
         titleContent={(
           <>
             <Typography variant="h5">{t('pages.vulnerabilities.title')}</Typography>
-            <FeedAge items={feedAgeItems(feedSources.data)} />
+            <FeedAge items={feedAgeItems(feedSources.data)} failed={feedSources.isError} />
           </>
         )}
         actions={actions}
@@ -2024,6 +2046,7 @@ export default function VulnerabilitiesPage() {
       />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', '&:not(:empty)': { mb: 1 } }}>
         {updates && said.figures && <UpdateSummaryLine figures={said.figures} exploitedOnly={exploitedOnly} onOpen={(left) => openView('list', left)} />}
+        {updates && <OutOfAlertsLine exploited={exploitedOut.data ?? 0} onOpen={() => openView('list', 'exploited_out_of_alerts')} />}
         {!updates && said.packageCves > 0 && !onPackages && (
           <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {t(`pages.vulnerabilities.packages.${outcome ? 'onlyOnPackages' : 'inUpdates'}`, { count: said.packageCves, total: said.allCves })}
@@ -2033,7 +2056,7 @@ export default function VulnerabilitiesPage() {
             </MLink>
           </Typography>
         )}
-        <NotVerifiedLine data={notVerified.data} onOpen={setOpenUnverified} />
+        <NotVerifiedLine data={notVerified.isError ? null : notVerified.data} onOpen={setOpenUnverified} onRetry={notVerified.isError ? () => { void notVerified.refetch(); } : undefined} />
       </Box>
       {/* The header of the box column: the box alone, centred, without the cell's padding. */}
       <Box sx={{

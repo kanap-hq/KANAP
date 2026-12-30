@@ -4305,6 +4305,7 @@
       "never": "Noch nicht abgerufen",
       "running": "Abruf läuft…",
       "lastSuccess": "Zuletzt abgerufen am {{date}} um {{time}}",
+      "lastSuccessStale": "Zuletzt gelesen am {{date}} um {{time}}: Diese Daten sind zu alt",
       "fileWritten": "Datei erstellt am {{date}} um {{time}}",
       "fileStale": "Datei erstellt am {{date}} um {{time}}: über 24 Stunden alt, neue Korrekturen kommen nicht mehr an",
       "fileUndated": "Datum der Dateien unbekannt: Der Spiegel gibt es nicht an",

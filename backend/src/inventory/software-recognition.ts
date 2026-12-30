@@ -1,4 +1,5 @@
-import { houseKeysOf, isBareProductName, publishedKeysOf, readProductName, sameReadProduct, writesPlusOut, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { houseKeysOf, isBareProductName, publishedKeysOf, readProductName, sameReadProduct, signsOf, writesPlusOut, type ProductName, type ReadProductName } from '../vulnerabilities/cve-product-name';
+import { cveNameKey } from '../vulnerabilities/cve-record';
 import type { RecordKind } from '../technologies/software-kind';
 import { isKnownUtility, PACKAGE_RULES, packagedProduct, ruleFor, SOFTWARE_RULES, typeRuleFor } from './software-rules';
 import type { ApplicationTarget, SoftwareProduct, SoftwareReason, SoftwareTarget } from './inventory.types';
@@ -331,4 +332,21 @@ export function recognize(software: SoftwareIdentity, names: RecognitionNames, s
     const ids = [...(product ? names.followers(product) : []), ...targetsOf([read, ...named].flatMap((name) => names.applications.sharing(name))).flatMap((item) => (item.kind === 'application' ? [item.id] : []))];
     return Array.from(new Set(ids)).map((id) => ({ kind: 'application' as const, id }));
   }
+}
+
+/**
+ * Of the products that share a typed name, the one it says: the only one that bears it, signs included, or the
+ * one published under its own name (`7-Zip / 7-Zip`), whoever the person gives as its publisher (`selfNamed`).
+ * None for a name too common to say a product, or when the workspace has it on another record.
+ */
+export function onlyNamed(name: string, candidates: readonly SoftwareTarget[], selfNamed: boolean): SoftwareTarget | null {
+  if (candidates.some((candidate) => candidate.kind === 'technology')) return null;
+  const read = readProductName({ vendor: null, product: name });
+  const named = candidates.filter((candidate) => {
+    const [vendor, product] = candidate.kind === 'cve_name' ? [candidate.vendor, candidate.product] : candidate.kind === 'catalog' ? [candidate.editor, candidate.name] : [null, ''];
+    return signsOf(product) === signsOf(name) && sameReadProduct(read, readProductName({ vendor, product }));
+  });
+  const own = named.filter((candidate) => candidate.kind === 'cve_name' && cveNameKey(candidate.vendor) === cveNameKey(candidate.product));
+  if (own.length === 1 && named.every((candidate) => candidate.kind === 'cve_name')) return own[0];
+  return named.length === 1 && !selfNamed ? named[0] : null;
 }

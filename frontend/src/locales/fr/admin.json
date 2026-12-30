@@ -4305,6 +4305,7 @@
       "never": "Pas encore lu",
       "running": "Lecture en cours…",
       "lastSuccess": "Dernière lecture le {{date}} à {{time}}",
+      "lastSuccessStale": "Dernière lecture le {{date}} à {{time}} : ces données sont trop anciennes",
       "fileWritten": "Fichier écrit le {{date}} à {{time}}",
       "fileStale": "Fichier écrit le {{date}} à {{time}} : il a plus de 24 heures, les nouveaux correctifs n'arrivent plus",
       "fileUndated": "Date des fichiers inconnue : le miroir ne la donne pas",

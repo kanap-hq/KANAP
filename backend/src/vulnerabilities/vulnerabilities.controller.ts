@@ -120,7 +120,7 @@ export class VulnerabilitiesController {
   @RequireLevel('infrastructure', 'reader')
   @Get('home-summary')
   async homeSummary(@Tenant() ctx: TenantRequest) {
-    return vulnerabilityHomeSummary(opts(ctx), await applicationsAccess(ctx), (o) => this.svc.sources(o));
+    return vulnerabilityHomeSummary(opts(ctx), await applicationsAccess(ctx), (o) => this.svc.sources(o), (o, access) => this.svc.notVerifiedIn(o, access));
   }
 
   /** What was not verified, under the page's filters on the records and the software (`vulnerability-not-verified.ts`). A static path, declared before `:cveId`. */

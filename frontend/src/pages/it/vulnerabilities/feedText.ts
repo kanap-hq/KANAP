@@ -309,26 +309,27 @@ export type FeedSourceStatus = {
   enabled: boolean;
   /** EPSS: the day of the scores (YYYY-MM-DD). */
   score_date?: string | null;
+  /** Kadratis: when the file last read was written. */
+  generated_at?: string | null;
+  /** When the source no longer says what it should: the server's rule, the same as the home tile's. */
+  warning?: { state: 'stale' | 'failing' | 'never'; days: number | null } | null;
 };
-
-const DAY = 24 * 60 * 60 * 1000;
-/**
- * A feed older than this warns. The advisories of a distribution, read from a copy, have the date of their file: some
- * publish nothing for days, and a copy that is up to date must not warn. A reading that fails says so at once.
- */
-const STALE_AFTER_DAYS = 3;
-const DISTRIBUTION_STALE_AFTER_DAYS = 14;
-const DISTRIBUTIONS = new Set<FeedSourceName>(['ubuntu', 'debian', 'redhat', 'almalinux', 'suse', 'alpine'] satisfies Distribution[]);
 
 export type FeedAge = {
   source: FeedSourceName;
   /** The last success, or null when the feed was never read. */
   readAt: Date | null;
+  /** When what was read was written, for the source that says it. */
+  writtenAt: Date | null;
   /** EPSS: the day the scores were published, when the file named one. */
   scoreDate: string | null;
-  /** The warning of this feed, if any. A failure wins over a stale reading. */
-  warning: null | { kind: 'failing' } | { kind: 'stale'; days: number };
+  warning: NonNullable<FeedSourceStatus['warning']> | null;
 };
+
+function instant(value: string | null | undefined): Date | null {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
 
 function scoreDateOf(item: FeedSourceStatus): string | null {
   if (item.source !== 'epss') return null;
@@ -336,19 +337,10 @@ function scoreDateOf(item: FeedSourceStatus): string | null {
 }
 
 /** The feeds and catalogues that are on, with the age of their data and their warning. */
-export function feedAges(items: FeedSourceStatus[] | null | undefined, now: Date = new Date()): FeedAge[] {
+export function feedAges(items: FeedSourceStatus[] | null | undefined): FeedAge[] {
   return (items ?? [])
     .filter((item) => item && item.enabled && FEED_SOURCES.has(item.source))
-    .map((item) => {
-      const parsed = item.last_success_at ? new Date(item.last_success_at) : null;
-      const readAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
-      let warning: FeedAge['warning'] = null;
-      if (item.failing) warning = { kind: 'failing' };
-      else if (readAt && now.getTime() - readAt.getTime() > (DISTRIBUTIONS.has(item.source) ? DISTRIBUTION_STALE_AFTER_DAYS : STALE_AFTER_DAYS) * DAY) {
-        warning = { kind: 'stale', days: Math.floor((now.getTime() - readAt.getTime()) / DAY) };
-      }
-      return { source: item.source, readAt, scoreDate: scoreDateOf(item), warning };
-    });
+    .map((item) => ({ source: item.source, readAt: instant(item.last_success_at), writtenAt: instant(item.generated_at), scoreDate: scoreDateOf(item), warning: item.warning ?? null }));
 }
 
 /** The age of each source, one per line, and the warnings, in the reader's language. Null when every source is off. */
@@ -356,9 +348,8 @@ export function describeFeedAges(
   items: FeedSourceStatus[] | null | undefined,
   t: Translate,
   locale: string,
-  now: Date = new Date(),
 ): { text: string; warnings: string[] } | null {
-  const ages = feedAges(items, now);
+  const ages = feedAges(items);
   if (ages.length === 0) return null;
   const read = ages.map((age) => {
     const source = t(`${K}.age.${age.source}`);
@@ -366,15 +357,17 @@ export function describeFeedAges(
       return t(`${K}.age.scores`, { source, date: formatShortDate(age.scoreDate, locale) });
     }
     if (!age.readAt) return t(`${K}.age.never`, { source });
-    const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(age.readAt);
-    return t(`${K}.age.item`, { source, date: formatShortDate(age.readAt, locale), time });
+    const at = age.writtenAt ?? age.readAt;
+    const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at);
+    return t(`${K}.age.${age.writtenAt ? 'file' : 'item'}`, { source, date: formatShortDate(at, locale), time });
   });
   const warnings = ages.flatMap((age) => {
     if (!age.warning) return [];
     const suffix = AGE_SUFFIX[age.source];
-    return [age.warning.kind === 'failing'
+    if (age.warning.state === 'never') return [t(`${K}.age.never`, { source: t(`${K}.age.${age.source}`) })];
+    return [age.warning.state === 'failing'
       ? t(`${K}.age.failing${suffix}`)
-      : t(`${K}.age.stale${suffix}`, { count: age.warning.days })];
+      : t(`${K}.age.stale${suffix}`, { count: age.warning.days ?? 0 })];
   });
   return { text: t(`${K}.age.line`, { list: read.join('\n') }), warnings };
 }

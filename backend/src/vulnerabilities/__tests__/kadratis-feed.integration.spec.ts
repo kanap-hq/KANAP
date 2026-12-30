@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import type { DataSource, QueryRunner } from 'typeorm';
+import { Features } from '../../config/features';
 import { feedReadStates } from '../../installation/feeds-installation-status';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '../../notifications/notifications.constants';
 import { NotificationsService } from '../../notifications/notifications.service';
@@ -977,5 +978,8 @@ async function testFirstEntryOfACleanProduct() {
     `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, created_at)
      VALUES ($1, 'technologies', $2, 'update', '{"catalog_key": null}'::jsonb, '{"catalog_key": "grafana"}'::jsonb, now() - interval '1 hour')`, [s.tenantId, s.tech])), [], 'attached to the catalog since the last run');
 }
+
+// The feed is off by default on-premise: no source would warn.
+(Features as any).VULNERABILITY_FEED_ENABLED = true;
 
 void runSpecs('kadratis feed', specs);

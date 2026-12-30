@@ -5,14 +5,16 @@ import { escapeLikePattern } from '../../common/ag-grid-filtering';
 import { throwFeatureDisabled } from '../../common/feature-gates';
 import { gridTextClause } from '../../technologies/technologies.service';
 import { versionOrderSql } from '../../technologies/version-order';
+import { DISTRIBUTION_NAMES } from '../../vulnerabilities/linux-packages/linux-advisories-feed.service';
 import { packagesInServiceSql } from '../../vulnerabilities/linux-packages/package-counts';
+import type { SourceReading, SourceWarning } from '../../vulnerabilities/vulnerability-source-state';
 import { VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import {
   EFFECTIVE_CVSS_VECTOR,
   EFFECTIVE_CVSS_VERSION,
   EFFECTIVE_SUMMARY,
   SCORE_SOURCE_SQL,
-  vulnerabilityFeedSources,
+  vulnerabilitySourceReadings,
   vulnerabilitySubjectIds,
 } from '../../vulnerabilities/vulnerabilities.service';
 import { mayBeFixedRowSql, numbersInUse, type NumberInUse } from '../../vulnerabilities/exact-number';
@@ -687,25 +689,28 @@ export async function readAiTechnologySearches(
   return rows.map((row) => ({ technology: softwareReference(row.kind, row.item_number) ?? row.name, technology_name: row.name, software_type: row.kind, vulnerability_search: states.get(row.id)! }));
 }
 
-const FEED_NAMES: Record<AiVulnerabilityFeed['source'], string> = { nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis' };
+const FEED_NAMES: Readonly<Record<string, string>> = {
+  nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis', cisa_kev: 'CISA KEV', eu_kev: 'EU KEV', epss: 'EPSS', euvd: 'EUVD', ...DISTRIBUTION_NAMES,
+};
 
 /**
- * How fresh the feeds are, as the page's feed line (`vulnerabilityFeedSources`, `feedText.ts`):
- * the feeds that are on, by name, with their last success and whether the last attempt failed.
- * Never the error text. A platform table: no tenant to carry.
+ * How fresh the feeds are, as the page's feed line (`vulnerabilitySourceReadings`): those that are on, by name, with their last
+ * success, whether the last attempt failed and what the page warns about. Never the error text. A platform table: no
+ * tenant to carry.
  */
 export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>): Promise<AiVulnerabilityFeed[]> {
   assertAiVulnerabilitiesAvailable();
-  return (await vulnerabilityFeedSources(mg))
-    .filter((feed) => feed.enabled)
-    .map((feed) => ({
-      source: feed.source,
-      name: FEED_NAMES[feed.source],
-      // As text: the dispatcher's redaction (MCP and chat) walks objects and would empty a Date.
-      last_success_at: feed.last_success_at ? new Date(feed.last_success_at).toISOString() : null,
-      failing: feed.failing,
-      ...(feed.source === 'kadratis' ? { file_generated_at: feed.generated_at ?? null } : {}),
-    }));
+  const { items, signals, distributions } = await vulnerabilitySourceReadings(mg);
+  const readings: Array<SourceReading & { warning: SourceWarning | null }> = [...items.filter((feed) => feed.enabled), ...[...signals, ...distributions].filter((feed) => feed.warning)];
+  return readings.map((feed) => ({
+    source: feed.source,
+    name: FEED_NAMES[feed.source] ?? feed.source,
+    // As text: the dispatcher's redaction (MCP and chat) walks objects and would empty a Date.
+    last_success_at: feed.last_success_at ? new Date(feed.last_success_at).toISOString() : null,
+    failing: feed.failing === true,
+    ...(feed.source === 'kadratis' ? { file_generated_at: feed.generated_at ?? null } : {}),
+    warning: feed.warning && { state: feed.warning.state, days: feed.warning.days },
+  }));
 }
 
 /** What the rows leave out when servers or containers have packages to update: their vulnerabilities are read by package. Nothing otherwise. */

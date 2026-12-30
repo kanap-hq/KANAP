@@ -533,8 +533,8 @@
       },
       "vulnerabilitiesNone": "Aucune vulnérabilité critique à traiter.",
       "vulnerabilitiesSources": {
-        "stale_one": "Non lues depuis {{count}} jour : {{sources}}",
-        "stale_other": "Non lues depuis {{count}} jours : {{sources}}",
+        "stale_one": "Pas mises à jour depuis {{count}} jour : {{sources}}",
+        "stale_other": "Pas mises à jour depuis {{count}} jours : {{sources}}",
         "failing": "Dernière lecture en échec : {{sources}}",
         "never": "Pas encore lues : {{sources}}"
       }

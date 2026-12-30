@@ -52,7 +52,7 @@ Voir [Comment Kadratis les trouve](vulnerabilities.md#comment-kanap-les-trouve) 
 
 ### État des lectures
 
-Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lecture réussie, ou **Pas encore lu**. Quand une lecture plus récente a échoué, une deuxième ligne donne sa date et sa cause. Pendant une lecture, la ligne indique **Lecture en cours…**. Les lignes se mettent à jour toutes les 30 secondes.
+Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lecture réussie, ou **Pas encore lu**. Quand une source de vulnérabilités n'a pas été lue depuis plus de 3 jours (14 jours pour une distribution Linux), la ligne passe en orange et indique que ces données sont trop anciennes. Quand une lecture plus récente a échoué, une deuxième ligne donne sa date et sa cause. Pendant une lecture, la ligne indique **Lecture en cours…**. Les lignes se mettent à jour toutes les 30 secondes.
 
 Les correctifs annoncés par les éditeurs ont une ligne de plus : la date et l'heure où leur fichier a été écrit. Au-delà de 24 heures, la ligne passe en orange et indique que les nouveaux correctifs n'arrivent plus : la publication du fichier, ou votre miroir, s'est arrêtée. Les correctifs déjà lus comptent toujours.
 

@@ -152,6 +152,11 @@ describe('InstallationFeedsPage', () => {
     expect(screen.getByText(/^Failed on .*: HTTP 503$/)).toBeInTheDocument();
     expect(screen.getAllByText('Not read yet')).toHaveLength(2);
     expect(screen.getByText('Scheduled task turned off: readings run on demand only.')).toBeInTheDocument();
+    // The server says when a source has not been read for too long, as beside the title of the page.
+    cleanup();
+    status = { ...status, vulnerabilities: { ...status.vulnerabilities, stale: true } };
+    renderPage();
+    expect(await screen.findByText(/^Last read on .*: this data is too old$/)).toBeInTheDocument();
   });
 
   it('shows the Kadratis feed only where it exists, and warns when its file is over a day old', async () => {

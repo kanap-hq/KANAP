@@ -113,17 +113,17 @@ describe('VulnerabilitiesTile', () => {
     expect(screen.queryByText(/applications/)).not.toBeInTheDocument();
   });
 
-  it('warns at the bottom about the sources that fail, were not read for more than 3 days, or never were', async () => {
+  it('warns at the bottom about the sources that fail, whose data is too old, or never read', async () => {
     (apiClient.get as any).mockResolvedValue({
       ...EMPTY,
       stale_sources: [
-        { source: 'nvd', state: 'stale', last_success_at: '2026-10-15T08:00:00Z', days: 7 }, { source: 'cisa_kev', state: 'stale', last_success_at: '2026-10-17T08:00:00Z', days: 5 },
-        { source: 'kadratis', state: 'failing', last_success_at: '2026-10-20T08:00:00Z', days: 0 }, { source: 'ubuntu', state: 'never', last_success_at: null, days: null },
+        { source: 'nvd', state: 'stale', since: '2026-10-15T08:00:00Z', days: 7 }, { source: 'cisa_kev', state: 'stale', since: '2026-10-17T08:00:00Z', days: 5 },
+        { source: 'kadratis', state: 'failing', since: '2026-10-20T08:00:00Z', days: 0 }, { source: 'ubuntu', state: 'never', since: null, days: null },
       ],
     });
     renderTile();
     const warnings = await screen.findByTestId('vulnerabilities-tile-warnings');
-    expect(Array.from(warnings.children).map((line) => line.textContent)).toEqual(['Last read failed: Kadratis', 'Not read for 5 days: NVD, CISA KEV', 'Not read yet: Ubuntu']);
+    expect(Array.from(warnings.children).map((line) => line.textContent)).toEqual(['Last read failed: Kadratis', 'Not updated for 5 days: NVD, CISA KEV', 'Not read yet: Ubuntu']);
     // Set apart at the bottom, after the lines.
     expect(screen.getByText('No critical vulnerability to review.').compareDocumentPosition(warnings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

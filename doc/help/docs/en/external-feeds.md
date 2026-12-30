@@ -52,7 +52,7 @@ See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the e
 
 ### State of the readings
 
-Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
+Under each switch, a line gives the date and time of the last successful reading, or **Not read yet**. When a vulnerability source has not been read for more than 3 days (14 days for a Linux distribution), the line turns orange and says that this data is too old. When a later reading failed, a second line gives its date and its cause. While a reading runs, the line says **Reading…**. The lines refresh every 30 seconds.
 
 The fixes announced by vendors have one more line: the date and time their file was written. Past 24 hours, the line turns orange and says that new fixes no longer arrive: the publication of the file, or your mirror, has stopped. The fixes already read still count.
 

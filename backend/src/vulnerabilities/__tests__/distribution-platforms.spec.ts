@@ -1,5 +1,7 @@
 import * as assert from 'node:assert/strict';
-import { distributionsOf, inPackages, notOnWindows, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
+import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
+import { distributionsOf, inPackages, isLinuxDistribution, notOnWindows, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
+import { judgeNumbers } from '../vulnerability-numbers';
 import { readingsOf } from '../vulnerability-match.service';
 
 // A vulnerability of the packaging of a distribution, that the NVD tells of the software itself.
@@ -35,6 +37,22 @@ assert.deepEqual([
   'The Tomcat package on Red Hat Enterprise Linux (RHEL) 7, Fedora, and possibly other Linux distributions uses weak permissions', 'An issue was found in the tiffcp utility distributed by the libtiff package', null,
 ].map(inPackages), [true, true, false, false, false]);
 assert.equal(serverSystem(['o:linux:linux_kernel'], null), null);
+
+// Every system of the catalog: a Linux distribution is known as one, by the identifiers the entry gives, and stays out of the alerts whatever its number.
+const NO_LINUX = ['freebsd', 'openbsd', 'ibm-aix', 'ibm-i', 'oracle-solaris', 'windows-server'];
+const systems = new TechnologyCatalogService({} as any, {} as any).all().filter((entry) => entry.family === 'operating_system');
+assert.ok(systems.length > 15 && NO_LINUX.every((key) => systems.some((entry) => entry.key === key)), 'the catalog is read');
+for (const { key, cpe_products } of systems) {
+  const linux = !NO_LINUX.includes(key);
+  assert.equal(cpe_products.some(isLinuxDistribution), linux, key);
+  if (!linux) continue;
+  assert.ok(serverSystem(cpe_products, '9'), key);
+  const concerned = () => ({ basis: 'version_in_range', fixedVersion: null, sources: ['nvd'], decidedBy: 'nvd' }) as any;
+  assert.deepEqual(judgeNumbers({ label: '9', cpe_version: null, numbers: ['9.2.1'] } as any, cpe_products, concerned, 'when_known').alerting, [], `${key}: out of the alerts`);
+  assert.deepEqual(judgeNumbers({ label: '9', cpe_version: null, numbers: ['9.2.1'] } as any, cpe_products, concerned, 'always').alerting, ['9.2.1'], `${key}: the setting of the workspace`);
+}
+assert.deepEqual([serverSystem(['o:resf:rocky_linux'], '9'), serverSystem(['o:centos:stream'], '9'), serverSystem(['o:vmware:photon_os'], '5')].map((system) => system?.distribution), ['Rocky Linux', 'CentOS Stream', 'Photon OS']);
+assert.deepEqual([runsOn(serverSystem(['o:resf:rocky_linux'], '9')!, ['Red Hat Enterprise Linux 9']), runsOn(serverSystem(['o:resf:rocky_linux'], '9')!, ['Debian 11'])], [true, false], 'the family of Red Hat');
 const verdictOn = (...systems: Array<ReturnType<typeof ubuntu>>) => onDistributions(reading, { names: named, packaging: true }, systems)!.verdict;
 assert.deepEqual([verdictOn(ubuntu('22.04')), verdictOn(ubuntu('22.04'), ubuntu('20.04')), verdictOn(ubuntu('22.04'), null), verdictOn()], ['not_affected', 'unknown', 'unknown', 'unknown']);
 assert.equal(onDistributions(reading, { names: named, packaging: false }, [ubuntu('22.04')])!.verdict, 'unknown', 'a flaw of the software itself');

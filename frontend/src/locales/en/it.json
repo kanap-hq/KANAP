@@ -820,8 +820,10 @@
           "warnings_one": "{{count}} source to check",
           "warnings_other": "{{count}} sources to check",
           "item": "{{source}} on {{date}} at {{time}}",
+          "file": "{{source}} file of {{date}} at {{time}}",
           "scores": "{{source}} scores of {{date}}",
           "never": "{{source}} not read yet",
+          "unknown": "State of the sources unavailable",
           "nvd": "NVD",
           "cve_org": "Publishers (CVE.org)",
           "kadratis": "Kadratis",
@@ -840,8 +842,8 @@
           "staleNvd_other": "The NVD has not been read for {{count}} days",
           "staleCveOrg_one": "CVE.org has not been read for {{count}} day",
           "staleCveOrg_other": "CVE.org has not been read for {{count}} days",
-          "staleKadratis_one": "The Kadratis advisories have not been read for {{count}} day",
-          "staleKadratis_other": "The Kadratis advisories have not been read for {{count}} days",
+          "staleKadratis_one": "The Kadratis advisories have not been updated for {{count}} day",
+          "staleKadratis_other": "The Kadratis advisories have not been updated for {{count}} days",
           "staleCisaKev_one": "CISA KEV has not been read for {{count}} day",
           "staleCisaKev_other": "CISA KEV has not been read for {{count}} days",
           "staleEuKev_one": "EU KEV has not been read for {{count}} day",
@@ -977,8 +979,8 @@
         "view": "View",
         "listTab": "Vulnerabilities",
         "tab": "To update",
-        "total_one": "Total: {{count, count}} update",
-        "total_other": "Total: {{count, count}} updates",
+        "total_one": "Total: {{count, count}} row",
+        "total_other": "Total: {{count, count}} rows",
         "columns": {
           "subject": "Software or package",
           "installed": "Installed",
@@ -999,7 +1001,9 @@
         },
         "otherVersion": "Another version: the sources name no fix in {{version}}",
         "targetHint": "Vulnerabilities known only in the new version are not counted.",
-        "packageHint": "Installed from a package: the Linux distribution may already ship the fix under its own number.",
+        "packageHint": "Installed from a package: update it from its repository first. A Linux distribution often fixes without changing the version number, and the fix may already be installed.",
+        "updatePackage": "Update the package",
+        "publisherFix": "Fixed by the publisher in {{version}}.",
         "toConfirmHint": "The sources do not say clearly whether these vulnerabilities are fixed: they disagree, or give no version. They are not counted as closed.",
         "applicationsHidden_one": "{{count, count}} application you cannot view",
         "applicationsHidden_other": "{{count, count}} applications you cannot view",
@@ -1048,18 +1052,23 @@
           "closed_other": "{{count, count}} fixed or not applicable",
           "partly_one": "{{count, count}} in part",
           "partly_other": "{{count, count}} in part",
-          "open_one": "{{count, count}} with no fix established",
-          "open_other": "{{count, count}} with no fix established"
+          "open_one": "{{count, count}} not fixed",
+          "open_other": "{{count, count}} not fixed"
+        },
+        "outOfAlerts": {
+          "label": "Out of the alerts:",
+          "exploited_one": "{{count, count}} exploited vulnerability",
+          "exploited_other": "{{count, count}} exploited vulnerabilities"
         },
         "cves": {
           "partlyExploited_one": "{{count, count}} exploited vulnerability closed in part",
           "partlyExploited_other": "{{count, count}} exploited vulnerabilities closed in part",
           "partly_one": "{{count, count}} vulnerability closed in part",
           "partly_other": "{{count, count}} vulnerabilities closed in part",
-          "openExploited_one": "{{count, count}} exploited vulnerability with no fix established",
-          "openExploited_other": "{{count, count}} exploited vulnerabilities with no fix established",
-          "open_one": "{{count, count}} vulnerability with no fix established",
-          "open_other": "{{count, count}} vulnerabilities with no fix established",
+          "openExploited_one": "{{count, count}} exploited vulnerability not fixed",
+          "openExploited_other": "{{count, count}} exploited vulnerabilities not fixed",
+          "open_one": "{{count, count}} vulnerability not fixed",
+          "open_other": "{{count, count}} vulnerabilities not fixed",
           "left": "Left: {{places}}",
           "leftToConfirm": "To confirm: {{places}}",
           "toConfirm": "to confirm",
@@ -1202,6 +1211,7 @@
       },
       "notVerified": {
         "label": "Not verified:",
+        "unread": "could not be read",
         "software_one": "{{count, count}} software product",
         "software_other": "{{count, count}} software products",
         "servers_one": "{{count, count}} server",
@@ -1213,10 +1223,14 @@
           "software_other": "{{count, count}} software products without an identifier",
           "failed_one": "{{count, count}} software product whose search failed",
           "failed_other": "{{count, count}} software products whose search failed",
+          "applications_one": "{{count, count}} application whose tracked software is still to be chosen",
+          "applications_other": "{{count, count}} applications whose tracked software is still to be chosen",
           "windows_one": "{{count, count}} Windows server without a patch level",
           "windows_other": "{{count, count}} Windows servers without a patch level",
           "linux_one": "{{count, count}} Linux server whose packages are not examined",
           "linux_other": "{{count, count}} Linux servers whose packages are not examined",
+          "no_system_one": "{{count, count}} server without an operating system",
+          "no_system_other": "{{count, count}} servers without an operating system",
           "containers_one": "{{count, count}} container whose packages are not examined",
           "containers_other": "{{count, count}} containers whose packages are not examined"
         },
@@ -1245,8 +1259,8 @@
           "hint": "Vulnerabilities an update fixes on some rows and leaves open on others. Only the rows left open are listed."
         },
         "not_closed": {
-          "label": "With no fix established",
-          "hint": "Vulnerabilities no update to make fixes for certain: no fix is named, the version is not recorded, or the sources disagree."
+          "label": "Not fixed",
+          "hint": "Vulnerabilities no update to make fixes for certain: no fix is named, only a later version fixes them, the version is not recorded, or the sources disagree."
         },
         "actions": "To do: {{actions}}"
       }

@@ -9,6 +9,7 @@ import { UserRateLimitGuard } from '../../common/rate-limit.guard';
 import { RATE_LIMITS } from '../../common/rate-limit';
 import { FEEDS_INSTALLATION_DOMAIN } from '../feeds-installation-settings.domain';
 import { nvdApiKey } from '../feeds-installation-settings';
+import { Features } from '../../config/features';
 import { FEED_TASKS, feedReadStates } from '../feeds-installation-status';
 import { installationDomain } from '../installation-domains';
 import { domainState, InstallationSettingWriteError, resolveDomain, validateWrite } from '../installation-settings';
@@ -152,10 +153,11 @@ function rowsManager(rows: { sources?: unknown[]; catalog?: unknown[]; failure?:
 
 async function testReadStates() {
   assert.deepEqual(FEED_TASKS, { vulnerabilities: NVD_FEED_TASK_NAME, technology_catalog: CATALOG_SYNC_TASK_NAME }, 'the names of the tasks');
-  const at = (hour: number) => new Date(Date.UTC(2026, 10, 30, hour));
+  const today = new Date();
+  const at = (hour: number, daysAgo = 1) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - daysAgo, hour));
   const empty = await feedReadStates(rowsManager({}));
   const none = { last_success_at: null, last_failure_at: null, last_error: null, running: false, task_enabled: true };
-  assert.deepEqual(empty, { vulnerabilities: none, cve_list: none, kadratis: { ...none, generated_at: null, stale: false }, distributions: [], technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
+  assert.deepEqual(empty, { vulnerabilities: { ...none, stale: false }, cve_list: { ...none, stale: false }, kadratis: { ...none, generated_at: null, stale: false }, distributions: [], technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
 
   const states = await feedReadStates(rowsManager({
     sources: [
@@ -168,9 +170,18 @@ async function testReadStates() {
     failure: [{ catalog_key: 'postgresql', last_success_at: null, last_attempt_at: at(5), last_error: 'endoflife.date answered HTTP 500' }],
     tasks: [{ name: 'vulnerability-feed', enabled: false, running: true }, { name: 'technology-catalog', enabled: true, running: false }],
   }));
-  assert.deepEqual(states.vulnerabilities, { last_success_at: at(6), last_failure_at: at(12), last_error: 'cpe:a:x: NVD answered HTTP 503', running: true, task_enabled: false });
-  assert.deepEqual(states.cve_list, { last_success_at: at(12), last_failure_at: null, last_error: null, running: true, task_enabled: false }, 'the list runs in the vulnerability task');
+  assert.deepEqual(states.vulnerabilities, { last_success_at: at(6), last_failure_at: at(12), last_error: 'cpe:a:x: NVD answered HTTP 503', running: true, task_enabled: false, stale: false });
+  assert.deepEqual(states.cve_list, { last_success_at: at(12), last_failure_at: null, last_error: null, running: true, task_enabled: false, stale: false }, 'the list runs in the vulnerability task');
   assert.deepEqual(states.technology_catalog, { last_success_at: at(4), last_failure_at: at(5), last_error: 'postgresql: endoflife.date answered HTTP 500', running: false, task_enabled: true });
+  const old = async () => (await feedReadStates(rowsManager({ sources: [{ source: 'nvd', last_success_at: at(6, 5), last_attempt_at: at(6, 5), last_error: null }] }))).vulnerabilities.stale;
+  const saved = Features.VULNERABILITY_FEED_ENABLED;
+  const answers: unknown[] = [];
+  try {
+    for (const on of [true, false]) { (Features as any).VULNERABILITY_FEED_ENABLED = on; answers.push(await old()); }
+  } finally {
+    (Features as any).VULNERABILITY_FEED_ENABLED = saved;
+  }
+  assert.deepEqual(answers, [true, false], 'the rule of the vulnerabilities page: not read for five days, where the feed is on');
 }
 
 type Call = { url: string; key: string | null };

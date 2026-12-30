@@ -166,17 +166,19 @@ The reach through another asset stays visible, without being counted: in the sid
 
 ### Not verified { #not-verified }
 
-A line above the grid counts what Kadratis could not check, for example "Not verified: 14 software products · 12 servers · 1 container". Hover over a number to read the reasons. Click it for the names. Each name opens the **Vulnerabilities** tab of its record (the page itself for a utility), where you complete it. Beside a Linux server or a container, a few words say why it was not examined, for example "no inventory imported": hover over them for the details. The line follows the filters on servers, applications and software. The records of assets and applications show it too.
+A line above the grid counts what Kadratis could not check, for example "Not verified: 14 software products · 12 servers · 1 container". Hover over a number to read the reasons. Click it for the names. Each name opens the **Vulnerabilities** tab of its record (the page itself for a utility), where you complete it. Beside a Linux server or a container, a few words say why it was not examined, for example "no inventory imported": hover over them for the details. The line follows the filters on servers, applications and software. The records of assets and applications show it too. When Kadratis could not read what is not verified, the line says "Not verified: could not be read", and **Retry** reads it again.
 
 | Reason | What to do |
 |---|---|
 | **Software products without an identifier** | Open the record: its **Vulnerabilities** tab proposes [products with a close name](technologies.md#known-product). You can also add its [identifiers](technologies.md#vulnerability-identifiers) |
 | **Software products whose search failed** | Nothing at first: Kadratis tries again at the next reading. If it lasts, see [External feeds](external-feeds.md#state-of-the-readings) |
+| **Applications whose tracked software is still to be chosen** | The name and the publisher of the application say which product it is, and nobody has confirmed it. Open the application: its **Vulnerabilities** tab proposes the product, and one click confirms it (see [Tracked software](applications.md#tracked-software)) |
+| **Servers without an operating system** | Record the [operating system](assets.md#operating-system) of the server, by hand or through an [inventory](inventory-import.md). Only physical servers and virtual machines in service are counted, clusters excepted |
 | **Windows servers without a patch level** | Record the [exact version](#exact-version) with its four numbers, such as `10.0.20348.2000`, by hand or through an [inventory](inventory-import.md) |
 | **Linux servers whose packages are not examined** | Import an [inventory](inventory-import.md) that lists all the packages of the server and names its distribution. The reason beside the name says what is missing: "no inventory imported", "no package list in the inventory" or "only some of the packages listed". A distribution "not covered" has nothing to complete (see [Linux packages](#linux-packages)) |
 | **Containers whose packages are not examined** | The reason shows beside the name. Add a new [CycloneDX file](#containers) when the list of packages is incomplete |
 
-Applications developed in house and services run by a provider are not counted there. Neither are the catalog products under whose name nothing is published. The vulnerabilities of Active Directory, for example, are published under Windows Server.
+Applications developed in house and services run by a provider are not counted there. Neither are the catalog products under whose name nothing is published, nor the applications without tracked software whose name leaves a doubt about the product. The vulnerabilities of Active Directory, for example, are published under Windows Server.
 
 ## The list { #the-list }
 
@@ -186,7 +188,7 @@ When you search for a CVE that only Linux packages have, the empty list says so,
 
 The list uses the standard grid: one row per technology, version and vulnerability. Actively exploited vulnerabilities come first, then the most severe. A vulnerability that concerns three versions of SQL Server gives three rows, each with its own state. It opens on the rows **To review** that are in the alerts: clear the filter of the **State** column to see the other states.
 
-The information icon beside the title of the page says when Kadratis last read each source, one per line: the NVD, the publishers (CVE.org), the fixes announced by vendors (Kadratis), the exploitation catalogues (CISA KEV, EU KEV, EPSS and EUVD), and the Linux distributions your servers run. The NVD, the publishers, Kadratis, CISA KEV, EU KEV and EUVD show the day and time of the last read. EPSS shows the day of its scores. A source that is off is left out. A warning shows beside the icon when the last read of a source failed, or when a source has not been read for more than 3 days (14 days for a Linux distribution). The data of that source may then be out of date. With several warnings, their number shows, and the icon names each source.
+The information icon beside the title of the page says when Kadratis last read each source, one per line: the NVD, the publishers (CVE.org), the fixes announced by vendors (Kadratis), the exploitation catalogues (CISA KEV, EU KEV, EPSS and EUVD), and the Linux distributions your servers run. Most sources show the day and time of the last read. Kadratis shows when its file was written, and EPSS the day of its scores. A source that is off is left out. A warning shows beside the icon when the last read of a source failed, when a source was never read, or when its data is out of date: more than 3 days without a read, more than 14 days for a Linux distribution, or a Kadratis file written more than a day ago. With several warnings, their number shows, and the icon names each source. The dashboard, [External feeds](external-feeds.md#state-of-the-readings) and Kad follow the same rule. When the state of the sources cannot be read, the page says **State of the sources unavailable**.
 
 **Alerts**, **Published** and **Exploited only** sit above the grid. **Alerts** chooses the rows by their alerts setting: **Included** (the default), **Excluded** or **All**. Under **All**, the rows out of the alerts are greyed. Whatever the choice, the page covers the software linked to your servers and your applications. When no row is in the alerts and some are excluded, the empty list offers **Show the excluded ones**. **Published** keeps the vulnerabilities by their publication date: **All** (the default), **Less than 7 days**, **Less than 30 days**, **Less than 90 days**, **Less than a year** or **More than a year**. The period counts back from today, so a saved or shared link keeps showing the latest ones. **Exploited only** keeps the vulnerabilities listed as actively exploited. The address carries `exploited=1`. **Reset filters** brings the page back to how it opens: the rows **To review**, actively exploited vulnerabilities first, **Alerts** on **Included**, **Published** on every date and **Exploited only** off. The export and a change of state in bulk follow these three.
 
@@ -237,25 +239,27 @@ One update often closes hundreds of vulnerabilities. **To update** is a work pla
 
 Each rule separates the lines the previous ones leave equal. There is no score. A line without a fix follows the same order. Only the applications you can view count, so two people can see a different order.
 
-There is one line per technology, version and exact number installed. Two servers on 13.2.1 and 13.2.4 give two lines. The view counts the vulnerabilities **To review** that are in the alerts, as the list does when it opens.
+There is one line per technology, version and exact number installed. Two servers on 13.2.1 and 13.2.4 give two lines. The view counts the vulnerabilities **To review** that are in the alerts, as the list does when it opens. The total under the grid counts the lines, for example "Total: 232 rows".
 
 | Column | What it shows |
 |---|---|
 | **Software or package** | The software or the [package](#packages-of-linux-servers) to update. The filter of the column lists both |
 | **Installed** | The version in place, with its [exact number](#exact-version) when it is recorded, for example `13.2.1` or `10.0.20348.2000 (2022)`. **Not recorded** when no version is named |
-| **To do** | `13.2.9`: the number to install, in the same version. **Move to 8.2 (8.2.37)**: another version, then its number. **After 2.4.71**: the sources name 2.4.71 as the last version affected, so install a later one. **Restart**: the fixed kernel is installed and does not run yet. Otherwise, why there is nothing to install, such as **No fix named**. The filter offers **Update**, **Change of version**, **Restart** and **No fix** |
+| **To do** | `13.2.9`: the number to install, in the same version. **Move to 8.2 (8.2.37)**: another version, then its number. **After 2.4.71**: the sources name 2.4.71 as the last version affected, so install a later one. **Update the package**: the software was installed from a package, with a number such as `1.24.0-2ubuntu7` (see [Linux packages](#what-to-keep-in-mind)). **Restart**: the fixed kernel is installed and does not run yet. Otherwise, why there is nothing to install, such as **No fix named**. The filter offers **Update**, **Change of version**, **Restart** and **No fix** |
 | **Exploited**, **Critical or high** | "5 of 7": the update closes 5 of the 7 to review. A number alone: it closes them all |
 | **Servers**, **Applications** | As in [the list](#the-list) |
 | **End of support** | The end of support of the version in place |
 | **Closed**, **To confirm**, **Left open** | See [Closed, to confirm, left open](#closed-to-confirm-left-open). Hidden by default |
 
-A line above the grid sums up what the updates do, for example "225 exploited: 184 fixed or not applicable · 8 in part · 33 with no fix established". It follows your filters, and each vulnerability counts once:
+A line above the grid sums up what the updates do, for example "225 exploited: 184 fixed or not applicable · 8 in part · 33 not fixed". It follows your filters, and each vulnerability counts once:
 
-- **Fixed or not applicable**: on every line that has it, an update fixes it, or the version to move to is not concerned.
-- **In part**: an update fixes it on some lines, and it stays open or to confirm on others.
-- **With no fix established**: no update fixes it for certain. Those to confirm on every line are here.
+- **Fixed or not applicable**: on every line that has it, the update shown under **To do** fixes it, or the version to move to is not concerned.
+- **In part**: the update fixes it on some lines, and it stays open or to confirm on others.
+- **Not fixed**: no update shown fixes it for certain. Those to confirm on every line are here, and those that only a later version would fix.
 
 Click one of the last two numbers to open **Vulnerabilities** on what it counts: only the rows still open or to confirm. A line above the list names this filter, for example **Fixed in part · remove**, and **remove** clears it. The back button of your browser returns to the updates.
+
+These numbers leave out what is out of the alerts, such as the utilities and most operating systems by default. When some of it is exploited, another line gives the number under your filters, for example "Out of the alerts: 47 exploited vulnerabilities". Click it to open them in **Vulnerabilities**, with **Alerts** on **Excluded** and **Exploited only** on.
 
 The list does not hold the vulnerabilities that are on Linux packages only. A line gives their number, for example "33 CVE in all, 12 of them on Linux packages only", and **See them** opens them in a side panel. Each one says where it stays, for example "Left: openssl on SRV-1 + 3", or what is to confirm.
 
@@ -265,14 +269,14 @@ A line can also be a package, with its distribution: `openssl (Ubuntu 24.04)`, i
 
 ### How the version is chosen
 
-Kadratis proposes the versions that the NVD, the publishers' records or the vendors' announcements name as fixed. Some sources only name the last version affected. The line then says **After** that version, for example **After 2.4.71**: check with the publisher which later version to install. Kadratis chooses on all the open vulnerabilities of the line, even when a filter shows only some of them:
+Kadratis proposes the versions that the NVD, the publishers' records or the vendors' announcements name as fixed. Some sources only name the last version affected. For a technology from the catalog, Kadratis then proposes the latest version published in the same branch, as endoflife.date gives it. When it knows of no later version, the line says **After** the version affected, for example **After 2.4.71**: check with the publisher which later version to install. Kadratis chooses on all the open vulnerabilities of the line, even when a filter shows only some of them:
 
 - **In the version installed first**: the smallest number that closes every vulnerability this version has a fix for. For example, from 13.2.1 to 13.2.9.
 - **In a later version otherwise**: when the sources name no fix in the version installed, Kadratis looks at the later versions recorded on the technology whose support has not ended. It takes the one that closes the most, and the nearest one when several close as many. When none of them has a fix, it can propose a later version named by the sources and not recorded on the technology. Check that this version is still supported.
 - **No fix named**: neither search found a version. A fix may still exist: check with the publisher.
 - **Version not recorded**: record the version on the servers and applications to get a proposal.
 
-When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more".
+When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more". The line above the grid does not count these 2 as fixed.
 
 ### Closed, to confirm, left open { #closed-to-confirm-left-open }
 
@@ -295,7 +299,7 @@ Once a server is updated, record its new exact version. The vulnerabilities it c
 ### What to keep in mind
 
 - **Vulnerabilities of the new version**: those known only in the new version are not counted. Once the update is recorded, the page lists them as for any version.
-- **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. The side panel says so when the installed number looks like one. Check the distribution's security tracker before you update.
+- **Linux packages**: on a server whose packages are examined, the lines already take the distribution's fixes into account (see [Linux packages](#linux-packages)). On another server, a Debian or RPM package may already ship the fix under the distribution's own number, such as `2.4.57-2+deb12u1`. When the installed number is that of a package, the line says **Update the package**: update it from its repository first. The tooltip and the side panel give the version where the publisher fixed it, when one is known. The filter of **To do** puts these lines under **Update**. The distribution's security tracker says whether the fix is already installed.
 - **Software still being looked up**: when nothing shows and some of the software has not all been looked up, the empty view says how many. While a search is in progress, the line at the bottom of both tabs says for how many software products, and whether it concerns the Linux packages: until it ends, the list and its export are incomplete.
 
 ## Changing the state of several rows
@@ -386,7 +390,7 @@ The recipients are the IT owners of the technology whose account is enabled and 
 
 ## Ask the assistant
 
-[Kad](ai-assistant.md) reads the vulnerabilities with the same rights as this page. It counts rows and distinct CVE, as the page does, keeps the technologies in use in the estate when you ask, and says when Kadratis last read each source. For a technology, it says that there is no known vulnerability only after a search that succeeded, and otherwise gives the reason. It also says where an exact number is missing and which vulnerabilities it may settle, and compares two records of the same version CVE by CVE. Ask, for example: "How many critical vulnerabilities are to review on PostgreSQL, by version?" or "Which exploited CVE reach APP-4?"
+[Kad](ai-assistant.md) reads the vulnerabilities with the same rights as this page. It counts rows and distinct CVE, as the page does, keeps the technologies in use in the estate when you ask, and says when Kadratis last read each source and which ones are out of date. For a technology, it says that there is no known vulnerability only after a search that succeeded, and otherwise gives the reason. It also says where an exact number is missing and which vulnerabilities it may settle, and compares two records of the same version CVE by CVE. Ask, for example: "How many critical vulnerabilities are to review on PostgreSQL, by version?" or "Which exploited CVE reach APP-4?"
 
 Kad also answers from the **To update** tab, with the same lines in the same order. Ask, for example: "What should we update first?" or "Which updates does AST-12 need?" It gives the version to move to, what it closes, what stays to confirm or open, and the servers and applications concerned.
 

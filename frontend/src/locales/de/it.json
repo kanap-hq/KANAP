@@ -820,8 +820,10 @@
           "warnings_one": "{{count}} Quelle zu prüfen",
           "warnings_other": "{{count}} Quellen zu prüfen",
           "item": "{{source}} am {{date}} um {{time}}",
+          "file": "{{source}}-Datei vom {{date}} um {{time}}",
           "scores": "{{source}}-Scores vom {{date}}",
           "never": "{{source}} noch nicht gelesen",
+          "unknown": "Zustand der Quellen nicht verfügbar",
           "nvd": "NVD",
           "cve_org": "Hersteller (CVE.org)",
           "kadratis": "Kadratis",
@@ -840,8 +842,8 @@
           "staleNvd_other": "Die NVD wurde seit {{count}} Tagen nicht gelesen",
           "staleCveOrg_one": "CVE.org wurde seit {{count}} Tag nicht gelesen",
           "staleCveOrg_other": "CVE.org wurde seit {{count}} Tagen nicht gelesen",
-          "staleKadratis_one": "Die Kadratis-Hinweise wurden seit {{count}} Tag nicht gelesen",
-          "staleKadratis_other": "Die Kadratis-Hinweise wurden seit {{count}} Tagen nicht gelesen",
+          "staleKadratis_one": "Die Kadratis-Hinweise wurden seit {{count}} Tag nicht aktualisiert",
+          "staleKadratis_other": "Die Kadratis-Hinweise wurden seit {{count}} Tagen nicht aktualisiert",
           "staleCisaKev_one": "CISA KEV wurde seit {{count}} Tag nicht gelesen",
           "staleCisaKev_other": "CISA KEV wurde seit {{count}} Tagen nicht gelesen",
           "staleEuKev_one": "EU KEV wurde seit {{count}} Tag nicht gelesen",
@@ -977,8 +979,8 @@
         "view": "Ansicht",
         "listTab": "Schwachstellen",
         "tab": "Zu aktualisieren",
-        "total_one": "Gesamt: {{count, count}} Update",
-        "total_other": "Gesamt: {{count, count}} Updates",
+        "total_one": "Gesamt: {{count, count}} Zeile",
+        "total_other": "Gesamt: {{count, count}} Zeilen",
         "columns": {
           "subject": "Software oder Paket",
           "installed": "Installiert",
@@ -999,7 +1001,9 @@
         },
         "otherVersion": "Andere Version: Die Quellen nennen keine Korrektur in {{version}}",
         "targetHint": "Schwachstellen, die nur in der neuen Version bekannt sind, werden nicht gezählt.",
-        "packageHint": "Aus einem Paket installiert: Die Linux-Distribution liefert die Korrektur möglicherweise bereits unter ihrer eigenen Nummer.",
+        "packageHint": "Aus einem Paket installiert: Aktualisieren Sie es zuerst aus seinem Repository. Eine Linux-Distribution behebt oft, ohne die Versionsnummer zu ändern, und die Korrektur ist vielleicht schon installiert.",
+        "updatePackage": "Paket aktualisieren",
+        "publisherFix": "Vom Hersteller behoben: {{version}}.",
         "toConfirmHint": "Die Quellen sagen nicht klar, ob diese Schwachstellen behoben sind: Sie widersprechen sich oder nennen keine Version. Sie zählen nicht als behoben.",
         "applicationsHidden_one": "{{count, count}} Anwendung, die Sie nicht einsehen können",
         "applicationsHidden_other": "{{count, count}} Anwendungen, die Sie nicht einsehen können",
@@ -1048,18 +1052,23 @@
           "closed_other": "{{count, count}} behoben oder nicht zutreffend",
           "partly_one": "{{count, count}} teilweise",
           "partly_other": "{{count, count}} teilweise",
-          "open_one": "{{count, count}} ohne gesicherte Korrektur",
-          "open_other": "{{count, count}} ohne gesicherte Korrektur"
+          "open_one": "{{count, count}} nicht behoben",
+          "open_other": "{{count, count}} nicht behoben"
+        },
+        "outOfAlerts": {
+          "label": "Nicht in den Warnungen:",
+          "exploited_one": "{{count, count}} ausgenutzte Schwachstelle",
+          "exploited_other": "{{count, count}} ausgenutzte Schwachstellen"
         },
         "cves": {
           "partlyExploited_one": "{{count, count}} ausgenutzte Schwachstelle teilweise behoben",
           "partlyExploited_other": "{{count, count}} ausgenutzte Schwachstellen teilweise behoben",
           "partly_one": "{{count, count}} Schwachstelle teilweise behoben",
           "partly_other": "{{count, count}} Schwachstellen teilweise behoben",
-          "openExploited_one": "{{count, count}} ausgenutzte Schwachstelle ohne gesicherte Korrektur",
-          "openExploited_other": "{{count, count}} ausgenutzte Schwachstellen ohne gesicherte Korrektur",
-          "open_one": "{{count, count}} Schwachstelle ohne gesicherte Korrektur",
-          "open_other": "{{count, count}} Schwachstellen ohne gesicherte Korrektur",
+          "openExploited_one": "{{count, count}} ausgenutzte Schwachstelle nicht behoben",
+          "openExploited_other": "{{count, count}} ausgenutzte Schwachstellen nicht behoben",
+          "open_one": "{{count, count}} Schwachstelle nicht behoben",
+          "open_other": "{{count, count}} Schwachstellen nicht behoben",
           "left": "Verbleibt: {{places}}",
           "leftToConfirm": "Zu bestätigen: {{places}}",
           "toConfirm": "zu bestätigen",
@@ -1202,6 +1211,7 @@
       },
       "notVerified": {
         "label": "Nicht geprüft:",
+        "unread": "konnte nicht gelesen werden",
         "software_one": "{{count, count}} Software",
         "software_other": "{{count, count}} Software",
         "servers_one": "{{count, count}} Server",
@@ -1213,10 +1223,14 @@
           "software_other": "{{count, count}} Software ohne Kennung",
           "failed_one": "{{count, count}} Software, deren Suche fehlgeschlagen ist",
           "failed_other": "{{count, count}} Software, deren Suche fehlgeschlagen ist",
+          "applications_one": "{{count, count}} Anwendung, deren verfolgte Software noch zu wählen ist",
+          "applications_other": "{{count, count}} Anwendungen, deren verfolgte Software noch zu wählen ist",
           "windows_one": "{{count, count}} Windows-Server ohne Patchstand",
           "windows_other": "{{count, count}} Windows-Server ohne Patchstand",
           "linux_one": "{{count, count}} Linux-Server, dessen Pakete nicht untersucht werden",
           "linux_other": "{{count, count}} Linux-Server, deren Pakete nicht untersucht werden",
+          "no_system_one": "{{count, count}} Server ohne Betriebssystem",
+          "no_system_other": "{{count, count}} Server ohne Betriebssystem",
           "containers_one": "{{count, count}} Container, dessen Pakete nicht untersucht werden",
           "containers_other": "{{count, count}} Container, deren Pakete nicht untersucht werden"
         },
@@ -1245,8 +1259,8 @@
           "hint": "Schwachstellen, die ein Update in einigen Zeilen behebt und in anderen offen lässt. Nur die offenen Zeilen werden angezeigt."
         },
         "not_closed": {
-          "label": "Ohne gesicherte Korrektur",
-          "hint": "Schwachstellen, die kein anstehendes Update sicher behebt: Es ist keine Korrektur genannt, die Version ist nicht erfasst, oder die Quellen widersprechen sich."
+          "label": "Nicht behoben",
+          "hint": "Schwachstellen, die kein anstehendes Update sicher behebt: Es ist keine Korrektur genannt, erst eine spätere Version behebt sie, die Version ist nicht erfasst, oder die Quellen widersprechen sich."
         },
         "actions": "Zu tun: {{actions}}"
       }

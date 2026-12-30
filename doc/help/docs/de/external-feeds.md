@@ -52,7 +52,7 @@ Die Wirkung auf Ihre Schwachstellen steht unter [Wie Kadratis sie findet](vulner
 
 ### Stand der Abrufe
 
-Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreichen Abrufs, oder **Noch nicht abgerufen**. Wenn ein späterer Abruf fehlgeschlagen ist, nennt eine zweite Zeile sein Datum und seine Ursache. Während ein Abruf läuft, steht in der Zeile **Abruf läuft…**. Die Zeilen werden alle 30 Sekunden aktualisiert.
+Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreichen Abrufs, oder **Noch nicht abgerufen**. Wurde eine Schwachstellenquelle seit mehr als 3 Tagen (14 Tagen bei einer Linux-Distribution) nicht abgerufen, wird die Zeile orange und sagt, dass diese Daten zu alt sind. Wenn ein späterer Abruf fehlgeschlagen ist, nennt eine zweite Zeile sein Datum und seine Ursache. Während ein Abruf läuft, steht in der Zeile **Abruf läuft…**. Die Zeilen werden alle 30 Sekunden aktualisiert.
 
 Die von Herstellern angekündigten Korrekturen haben eine Zeile mehr: Datum und Uhrzeit, zu denen ihre Datei erstellt wurde. Nach mehr als 24 Stunden wird die Zeile orange und sagt, dass neue Korrekturen nicht mehr ankommen: Die Veröffentlichung der Datei oder Ihr Spiegel steht still. Die bereits abgerufenen Korrekturen zählen weiterhin.
 

@@ -4305,6 +4305,7 @@
       "never": "Not read yet",
       "running": "Reading…",
       "lastSuccess": "Last read on {{date}} at {{time}}",
+      "lastSuccessStale": "Last read on {{date}} at {{time}}: this data is too old",
       "fileWritten": "File written on {{date}} at {{time}}",
       "fileStale": "File written on {{date}} at {{time}}: over 24 hours old, new fixes no longer arrive",
       "fileUndated": "Date of the files unknown: the mirror does not give it",

@@ -23,6 +23,9 @@ export type NotVerified = {
   software: Some<SoftwareWithoutIdentifier>;
   /** With identifiers, whose search could not be completed. */
   search_failed: Some<SoftwareWithoutIdentifier>;
+  /** Applications whose name says which product they are, and that nobody confirmed. */
+  applications_to_identify: Some<Subject>;
+  servers_without_system: Some<Subject>;
   windows_servers: Some<Subject>;
   linux_servers: Some<Subject & { why?: WhyNotExamined }>;
   containers: Some<{ id: string; name: string; version: string | null; application: Subject; why?: WhyNotExamined }>;
@@ -39,8 +42,8 @@ export function unverifiedFromSearch(search: string): NotVerifiedKind | null {
 
 /** Each reason of a kind, with how many it holds: "10 Windows servers without a patch level". */
 const reasonsOf = (data: NotVerified) => ({
-  software: [['software', data.software.total], ['failed', data.search_failed.total]],
-  servers: [['windows', data.windows_servers.total], ['linux', data.linux_servers.total]],
+  software: [['software', data.software.total], ['failed', data.search_failed.total], ['applications', data.applications_to_identify.total]],
+  servers: [['windows', data.windows_servers.total], ['linux', data.linux_servers.total], ['no_system', data.servers_without_system.total]],
   containers: [['containers', data.containers.total]],
 } satisfies Record<NotVerifiedKind, Array<[string, number]>>);
 
@@ -48,13 +51,22 @@ const linkSx = { fontSize: 13, color: 'inherit', verticalAlign: 'baseline', '&:h
 
 /**
  * "Not verified: 14 software products · 12 servers · 1 container", each opening its list, the reason on hover.
- * On a record (`pageOf`), the reasons are in the text, and each opens the page. Nothing to say: no line.
+ * On a record (`pageOf`), the reasons are in the text, and each opens the page. Nothing to say: no line. `onRetry`: the
+ * reading failed, which must not look like "nothing to say".
  */
-export function NotVerifiedLine(props: { data: NotVerified | null | undefined; kinds?: readonly NotVerifiedKind[] } & (
+export function NotVerifiedLine(props: { data: NotVerified | null | undefined; kinds?: readonly NotVerifiedKind[]; onRetry?: () => void } & (
   { onOpen: (kind: NotVerifiedKind) => void; pageOf?: never } | { pageOf: (kind: NotVerifiedKind) => string; onOpen?: never }
 )) {
-  const { t } = useTranslation('it');
-  const { data, kinds = NOT_VERIFIED_KINDS } = props;
+  const { t } = useTranslation(['it', 'common']);
+  const { data, kinds = NOT_VERIFIED_KINDS, onRetry } = props;
+  if (onRetry) {
+    return (
+      <Typography component="div" role="alert" data-testid="not-verified" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+        {t(`${K}.label`)} {t(`${K}.unread`)}{' · '}
+        <MLink component="button" type="button" underline="hover" onClick={onRetry} sx={linkSx}>{t('common:buttons.retry')}</MLink>
+      </Typography>
+    );
+  }
   if (!data) return null;
   const reasons = reasonsOf(data);
   const reasonText = ([reason, count]: [string, number]) => t(`${K}.reasons.${reason}`, { count });
@@ -171,12 +183,16 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
           <>
             <Rows title={several ? text(['software', data.software.total]) : undefined} some={data.software}>{software}</Rows>
             <Rows title={several ? text(['failed', data.search_failed.total]) : undefined} some={data.search_failed}>{software}</Rows>
+            <Rows title={several ? text(['applications', data.applications_to_identify.total]) : undefined} some={data.applications_to_identify}>
+              {(one) => <li key={one.id}><RecordLink to={`/it/applications/${one.reference || one.id}/vulnerabilities`}>{one.name}</RecordLink></li>}
+            </Rows>
           </>
         )}
         {data && kind === 'servers' && (
           <>
             <Rows title={several ? text(['windows', data.windows_servers.total]) : undefined} some={data.windows_servers}>{server}</Rows>
             <Rows title={several ? text(['linux', data.linux_servers.total]) : undefined} some={data.linux_servers}>{server}</Rows>
+            <Rows title={several ? text(['no_system', data.servers_without_system.total]) : undefined} some={data.servers_without_system}>{server}</Rows>
           </>
         )}
         {data && kind === 'containers' && (

@@ -39,10 +39,12 @@ export type FeedReadState = {
   running: boolean;
   /** The feed's scheduled task is enabled; disabled, only the reads on demand run. */
   task_enabled: boolean;
+  /** Its data is too old, by the rule of the vulnerabilities page. */
+  stale?: boolean;
 };
 
-/** The Kadratis feed: when the file last read was written; `stale` past a day. */
-export type KadratisReadState = FeedReadState & { generated_at: string | null; stale: boolean };
+/** The Kadratis feed: when the file last read was written. */
+export type KadratisReadState = FeedReadState & { generated_at: string | null };
 
 export type WaitingEmails = { waiting: number; last_failure_at: string | null; last_error: string | null };
 
@@ -52,7 +54,7 @@ export type FeedReadStates = Record<'vulnerabilities' | 'cve_list' | 'technology
   /** The vulnerability emails still to send, and why the last one failed (a code of `errors.json`). */
   emails?: WaitingEmails;
   /** The Linux distributions read: those of at least one server whose inventory lists its packages, or of one container. `undated`: from a mirror that does not date its files. */
-  distributions?: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & { source: 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine'; undated?: boolean }>;
+  distributions?: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error' | 'stale'> & { source: 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine'; undated?: boolean }>;
 };
 
 export type NvdKeyTestResult = { ok: boolean; outcome: 'accepted' | 'refused' | 'unreachable'; tested_at: string };

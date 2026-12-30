@@ -38,6 +38,7 @@ export type EndoflifeRelease = {
   eoesFrom?: unknown;
   isLts?: unknown;
   isMaintained?: unknown;
+  latest?: unknown;
 };
 
 type CpeVersionRule = {
@@ -405,9 +406,16 @@ export function versionsOfReleases(
       release_date: releaseDate,
       standard_support_end: standard,
       extended_support_end: extended === standard ? null : extended,
+      ...latestOf(release),
     });
   }
   return out;
+}
+
+/** The last number published in a cycle, when endoflife.date names one that is a number. */
+function latestOf({ latest }: EndoflifeRelease): { latest?: string } {
+  const name = (latest as { name?: unknown } | null | undefined)?.name;
+  return typeof name === 'string' && /^\d[\w.+~-]{0,99}$/.test(name) ? { latest: name } : {};
 }
 
 /**
@@ -426,10 +434,10 @@ export function mergeVersions(shipped: readonly CatalogVersion[], live: readonly
     return fresh ? { ...v, standard_support_end: fresh.standard_support_end, extended_support_end: fresh.extended_support_end } : { ...v };
   });
   const labels = new Set(merged.map((v) => v.label.toLowerCase()));
-  for (const v of live) {
+  for (const { latest: _latest, ...v } of live) {
     if (shippedKeys.has(v.key) || labels.has(v.label.toLowerCase())) continue;
     labels.add(v.label.toLowerCase());
-    merged.push({ ...v });
+    merged.push(v);
   }
   return merged.sort((a, b) => String(b.release_date ?? '').localeCompare(String(a.release_date ?? '')) || a.key.localeCompare(b.key));
 }

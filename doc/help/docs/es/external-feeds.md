@@ -52,7 +52,7 @@ Consulte [Cómo las encuentra Kadratis](vulnerabilities.md#como-las-encuentra-ka
 
 ### Estado de las lecturas
 
-Bajo cada interruptor, una línea da la fecha y la hora de la última lectura correcta, o **Aún no leído**. Cuando una lectura posterior ha fallado, una segunda línea da su fecha y su causa. Mientras una lectura está en marcha, la línea indica **Lectura en curso…**. Las líneas se actualizan cada 30 segundos.
+Bajo cada interruptor, una línea da la fecha y la hora de la última lectura correcta, o **Aún no leído**. Cuando una fuente de vulnerabilidades lleva más de 3 días sin leerse (14 días para una distribución Linux), la línea se pone naranja e indica que estos datos son demasiado antiguos. Cuando una lectura posterior ha fallado, una segunda línea da su fecha y su causa. Mientras una lectura está en marcha, la línea indica **Lectura en curso…**. Las líneas se actualizan cada 30 segundos.
 
 Las correcciones anunciadas por los editores tienen una línea más: la fecha y la hora en que se generó su archivo. Pasadas 24 horas, la línea se pone naranja e indica que ya no llegan correcciones nuevas: la publicación del archivo, o su réplica, se ha detenido. Las correcciones ya leídas siguen contando.
 

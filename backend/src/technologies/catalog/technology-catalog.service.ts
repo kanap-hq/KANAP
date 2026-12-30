@@ -34,6 +34,8 @@ export type CatalogVersion = {
   checked_on?: string;
   /** The vendor states there is no planned end of support. Both end dates are then null. */
   no_planned_end?: boolean;
+  /** The last number published in the cycle (`9.0.125`), in the cache alone (`technology_catalog_products`). */
+  latest?: string;
 };
 
 export type CatalogProduct = {

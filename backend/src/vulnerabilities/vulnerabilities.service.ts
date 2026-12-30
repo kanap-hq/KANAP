@@ -4,6 +4,7 @@ import { cveListEnabled } from './cve-list-feed.service';
 import { NvdFeedService } from './nvd-feed.service';
 import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
+import { InventoryNamesService } from '../inventory/inventory-names.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BULK_MAX_ROWS, bulkListChanged, bulkTooMany, parseBulkConfirmation, parseBulkSelection } from '../common/bulk-edit/bulk-edit';
@@ -25,6 +26,7 @@ import { mayBeFixedRowSql, numbersInUse, withoutNumber, type WithoutNumber } fro
 import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { readDistributions } from './distribution-platforms';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
+import { withWarning, type SourceWarning } from './vulnerability-source-state';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
 import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
 import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
@@ -727,7 +729,8 @@ function feedFailing(row: { last_error: string | null; last_attempt_at: Date | s
  * How fresh each feed is, as the page reads it (`GET /vulnerabilities/sources`, field `items`)
  * and the assistant (`feeds`). The NVD and CVE.org are always named, with null dates when no pass
  * has written a row; the Kadratis feed is named when this version ships a key to check it, with the
- * date of the file it last read (`generated_at`). `failing` is true when the last attempt is newer than the last success and an
+ * date of the file it last read (`generated_at`). `warning` says when a source no longer says what it should
+ * (`vulnerability-source-state.ts`). `failing` is true when the last attempt is newer than the last success and an
  * error was kept. The error text stays in the database: it can name a mirror.
  * `vulnerability_feed_sources` is a platform table, shared by every tenant: it has no tenant column.
  * The exploitation catalogues are `vulnerabilitySignalSources` (the route's `signals`).
@@ -748,14 +751,14 @@ export async function vulnerabilityFeedSources(mg: Pick<EntityManager, 'query'>)
   };
   return sources.map((source) => {
     const row = bySource.get(source);
-    return {
+    return withWarning({
       source,
       last_success_at: row?.last_success_at ?? null,
       last_attempt_at: row?.last_attempt_at ?? null,
       failing: feedFailing(row),
       enabled: enabled[source],
       ...(source === 'kadratis' ? { generated_at: kadratisGeneratedAt(row?.cursor) } : {}),
-    };
+    });
   });
 }
 
@@ -769,6 +772,7 @@ export type VulnerabilitySignalSource = {
   enabled: boolean;
   /** EPSS: the day of the scores (`cursor.score_date`). Null for the other catalogues. */
   score_date: string | null;
+  warning: SourceWarning | null;
 };
 
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -796,15 +800,26 @@ export async function vulnerabilitySignalSources(mg: Pick<EntityManager, 'query'
   const enabled = Features.VULNERABILITY_FEED_ENABLED;
   return SIGNAL_FEED_SOURCES.map((source) => {
     const row = bySource.get(source);
-    return {
+    return withWarning({
       source,
       last_success_at: row?.last_success_at ?? null,
       last_attempt_at: row?.last_attempt_at ?? null,
       failing: feedFailing(row),
       enabled,
       score_date: source === 'epss' ? scoreDateOf(row?.cursor) : null,
-    };
+    });
   });
+}
+
+/** Every source of the page, each with its warning: the feeds, the exploitation catalogues, and the Linux distributions read. */
+export async function vulnerabilitySourceReadings(mg: Pick<EntityManager, 'query'>) {
+  return {
+    items: await vulnerabilityFeedSources(mg),
+    signals: await vulnerabilitySignalSources(mg),
+    distributions: Features.VULNERABILITY_FEED_ENABLED
+      ? (await distributionReadings(mg)).map(({ source, last_success_at, last_attempt_at, failing }) => withWarning({ source, last_success_at, last_attempt_at, failing, enabled: true }))
+      : [],
+  };
 }
 
 function presentRecord(cve: CveWithRecord) {
@@ -869,6 +884,7 @@ export class VulnerabilitiesService {
     private readonly matcher: VulnerabilityMatchService,
     private readonly audit: AuditService,
     @Optional() private readonly feed?: NvdFeedService,
+    @Optional() private readonly names?: InventoryNamesService,
   ) {}
 
   /** `vulnerabilitySubjectIds` for the query parameters: a reference that names nothing is a 400. */
@@ -1025,7 +1041,13 @@ export class VulnerabilitiesService {
 
   /** What was not verified, under the filters on the records and the software. */
   async notVerified(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<NotVerified> {
-    return notVerified(opts.manager, opts.tenantId, applications, await this.notVerifiedScope(filters, opts, applications));
+    return this.notVerifiedIn(opts, applications, await this.notVerifiedScope(filters, opts, applications));
+  }
+
+  /** What was not verified, on these records and this software; everything without them. */
+  notVerifiedIn({ manager: mg, tenantId }: VulnOpts, applications: ApplicationsAccess, scope?: NotVerifiedScope): Promise<NotVerified> {
+    const { names } = this;
+    return notVerified(mg, tenantId, applications, scope, names && ((asked) => names.clearApplications(mg, tenantId, asked)));
   }
 
   /** The software an empty list is about, under its filters. */
@@ -1412,13 +1434,7 @@ export class VulnerabilitiesService {
 
   /** How fresh each feed is (`vulnerabilityFeedSources`), each exploitation catalogue (`vulnerabilitySignalSources`) and each Linux distribution read. */
   async sources(opts: VulnOpts) {
-    return {
-      items: await vulnerabilityFeedSources(opts.manager),
-      signals: await vulnerabilitySignalSources(opts.manager),
-      distributions: Features.VULNERABILITY_FEED_ENABLED
-        ? (await distributionReadings(opts.manager)).map(({ source, last_success_at, last_attempt_at, failing }) => ({ source, last_success_at, last_attempt_at, failing, enabled: true }))
-        : [],
-    };
+    return vulnerabilitySourceReadings(opts.manager);
   }
 
   /**

@@ -4305,6 +4305,7 @@
       "never": "Aún no leído",
       "running": "Lectura en curso…",
       "lastSuccess": "Última lectura el {{date}} a las {{time}}",
+      "lastSuccessStale": "Última lectura el {{date}} a las {{time}}: estos datos son demasiado antiguos",
       "fileWritten": "Archivo generado el {{date}} a las {{time}}",
       "fileStale": "Archivo generado el {{date}} a las {{time}}: tiene más de 24 horas, ya no llegan correcciones nuevas",
       "fileUndated": "Fecha de los archivos desconocida: la réplica no la indica",

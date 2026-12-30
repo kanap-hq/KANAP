@@ -533,8 +533,8 @@
       },
       "vulnerabilitiesNone": "Ninguna vulnerabilidad crítica por revisar.",
       "vulnerabilitiesSources": {
-        "stale_one": "Sin leer desde hace {{count}} día: {{sources}}",
-        "stale_other": "Sin leer desde hace {{count}} días: {{sources}}",
+        "stale_one": "Sin actualizar desde hace {{count}} día: {{sources}}",
+        "stale_other": "Sin actualizar desde hace {{count}} días: {{sources}}",
         "failing": "Última lectura fallida: {{sources}}",
         "never": "Aún sin leer: {{sources}}"
       }

@@ -533,8 +533,8 @@
       },
       "vulnerabilitiesNone": "No critical vulnerability to review.",
       "vulnerabilitiesSources": {
-        "stale_one": "Not read for {{count}} day: {{sources}}",
-        "stale_other": "Not read for {{count}} days: {{sources}}",
+        "stale_one": "Not updated for {{count}} day: {{sources}}",
+        "stale_other": "Not updated for {{count}} days: {{sources}}",
         "failing": "Last read failed: {{sources}}",
         "never": "Not read yet: {{sources}}"
       }

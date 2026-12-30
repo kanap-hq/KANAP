@@ -417,8 +417,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
   private async suggestion(app: Application, { manager: mg, tenantId }: ApplicationSoftwareOpts): Promise<ApplicationSoftware['suggestion']> {
     const software = softwareIdentity({ name: app.name, publisher: app.editor, version: app.version } as Parameters<typeof softwareIdentity>[0]);
     if (!software) return null;
-    const nobody = new NameIndex([]);
-    const { reason, target, candidates } = recognize(software, { ...(await this.names.load(mg, tenantId, [software])), technologies: nobody, applications: nobody, followers: () => [], application: () => null });
+    const [{ reason, target, candidates }] = await this.names.read(mg, tenantId, [software]);
     const named = (found: SoftwareTarget) => 'name' in found && found.name.toLowerCase() === software.name.toLowerCase();
     const found = target ?? (['publisher_missing', 'publisher_differs', 'several_candidates'].includes(reason) ? candidates[0] : reason === 'name_close' ? candidates.find(named) : undefined);
     if (found) return this.asked(found, mg, tenantId);

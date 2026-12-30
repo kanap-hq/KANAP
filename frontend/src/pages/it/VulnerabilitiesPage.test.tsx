@@ -109,7 +109,7 @@ const column = (key: string) => (grid.props!.columns as any[]).find((col) => (co
 const FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['to_review'] } });
 const OTHER_FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['handled'] } });
 const listed = (total: number, filters = FILTERS, sort = 'severity:DESC') => act(() => grid.props!.onListRequestChange({ params: { page: 1, limit: 50, sort, filters }, total }));
-const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'search_failed', 'windows_servers', 'linux_servers', 'containers'].map((key) => [key, { total: 0, items: [] }]));
+const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'search_failed', 'applications_to_identify', 'servers_without_system', 'windows_servers', 'linux_servers', 'containers'].map((key) => [key, { total: 0, items: [] }]));
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 const ROW_BOX = 'Select CVE-2026-1001, Tomcat 9.0.80';
 const ROW_NONE_BOX = 'Select CVE-2026-1001, Tomcat Not recorded';
@@ -1647,14 +1647,13 @@ describe('VulnerabilitiesPage', () => {
     });
 
     it('says when each feed was read, and warns on a failed or old read', async () => {
-      const now = new Date('2026-10-21T08:00:00.000Z');
       const at = (iso: string) => {
         const date = new Date(iso);
         return `${formatShortDate(date, 'en')} at ${new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit' }).format(date)}`;
       };
       const item = (entry: Record<string, unknown>) => ({ source: 'nvd', last_success_at: null, last_attempt_at: null, failing: false, enabled: true, ...entry }) as any;
       const line = (items: any[], dark = false) => {
-        const view = render(<ThemeProvider theme={createAppTheme(dark ? 'dark' : 'light')}><FeedAge items={items} now={now} /></ThemeProvider>);
+        const view = render(<ThemeProvider theme={createAppTheme(dark ? 'dark' : 'light')}><FeedAge items={items} failed={items.length === 0} /></ThemeProvider>);
         const node = screen.queryByTestId('vulnerability-feed-age');
         const hint = node?.querySelector('[role="img"]')?.getAttribute('aria-label');
         return { node, hint, view };
@@ -1678,26 +1677,30 @@ describe('VulnerabilitiesPage', () => {
       expect(shown.node).toBeNull();
       shown.view.unmount();
       // More than three days, then a failed last read, in the warning color beside the icon.
-      shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: '2026-10-16T07:00:00.000Z' })]);
+      shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: '2026-10-16T07:00:00.000Z', warning: { state: 'stale', days: 5 } })]);
       const stale = shown.node!.querySelector('[data-feed-warning]') as HTMLElement;
       expect(stale.textContent).toBe('CVE.org has not been read for 5 days');
       expect(stale.querySelector('svg')).toBeTruthy();
       expect(getComputedStyle(stale).color).toBe('rgb(180, 83, 9)');
       expect(shown.hint).toMatch(/^CVE\.org has not been read for 5 days\nData read:/);
       shown.view.unmount();
-      shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: ORG, failing: true })], true);
+      shown = line([item({ last_success_at: NVD }), item({ source: 'cve_org', last_success_at: ORG, failing: true, warning: { state: 'failing', days: 0 } })], true);
       const failing = shown.node!.querySelector('[data-feed-warning]') as HTMLElement;
       expect(failing.textContent).toBe('The last read of CVE.org failed');
       expect(getComputedStyle(failing).color).toBe('rgb(240, 168, 48)');
       shown.view.unmount();
       // Several warnings: their number, and each of them in the tooltip.
-      shown = line([item({ last_success_at: NVD, failing: true }), item({ source: 'cve_org', last_success_at: ORG, failing: true })]);
+      shown = line([item({ last_success_at: NVD, warning: { state: 'failing', days: 0 } }), item({ source: 'cve_org', last_success_at: ORG, warning: { state: 'failing', days: 0 } })]);
       expect(shown.node!.textContent).toBe('2 sources to check');
       expect(shown.hint).toMatch(/^The last read of the NVD failed\nThe last read of CVE\.org failed\nData read:/);
       shown.view.unmount();
+      // Their state itself could not be read.
+      shown = line([]);
+      expect([shown.node!.textContent, shown.hint]).toEqual(['State of the sources unavailable', undefined]);
+      shown.view.unmount();
     });
 
-    it('reads the feeds once on the page, and shows nothing when that read fails', async () => {
+    it('reads the feeds once on the page, and says when that read fails', async () => {
       getMock.mockImplementation(async (url: string) => {
         if (url === '/vulnerabilities/sources') {
           return { data: { items: [
@@ -1723,7 +1726,7 @@ describe('VulnerabilitiesPage', () => {
       getMock.mockRejectedValue(new Error('down'));
       renderPage();
       await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/sources'));
-      expect(screen.queryByTestId('vulnerability-feed-age')).toBeNull();
+      expect(await screen.findByText('State of the sources unavailable')).toBeInTheDocument();
     });
   });
 

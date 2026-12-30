@@ -820,8 +820,10 @@
           "warnings_one": "{{count}} fuente por revisar",
           "warnings_other": "{{count}} fuentes por revisar",
           "item": "{{source}} el {{date}} a las {{time}}",
+          "file": "archivo {{source}} del {{date}} a las {{time}}",
           "scores": "puntuaciones {{source}} del {{date}}",
           "never": "{{source}} aún no leída",
+          "unknown": "Estado de las fuentes no disponible",
           "nvd": "NVD",
           "cve_org": "Editores (CVE.org)",
           "kadratis": "Kadratis",
@@ -840,8 +842,8 @@
           "staleNvd_other": "La NVD no se ha leído desde hace {{count}} días",
           "staleCveOrg_one": "CVE.org no se ha leído desde hace {{count}} día",
           "staleCveOrg_other": "CVE.org no se ha leído desde hace {{count}} días",
-          "staleKadratis_one": "Los avisos de Kadratis no se han leído desde hace {{count}} día",
-          "staleKadratis_other": "Los avisos de Kadratis no se han leído desde hace {{count}} días",
+          "staleKadratis_one": "Los avisos de Kadratis no se han actualizado desde hace {{count}} día",
+          "staleKadratis_other": "Los avisos de Kadratis no se han actualizado desde hace {{count}} días",
           "staleCisaKev_one": "CISA KEV no se ha leído desde hace {{count}} día",
           "staleCisaKev_other": "CISA KEV no se ha leído desde hace {{count}} días",
           "staleEuKev_one": "EU KEV no se ha leído desde hace {{count}} día",
@@ -977,8 +979,8 @@
         "view": "Vista",
         "listTab": "Vulnerabilidades",
         "tab": "Por actualizar",
-        "total_one": "Total: {{count, count}} actualización",
-        "total_other": "Total: {{count, count}} actualizaciones",
+        "total_one": "Total: {{count, count}} fila",
+        "total_other": "Total: {{count, count}} filas",
         "columns": {
           "subject": "Software o paquete",
           "installed": "Instalada",
@@ -999,7 +1001,9 @@
         },
         "otherVersion": "Otra versión: las fuentes no indican ninguna corrección en {{version}}",
         "targetHint": "Las vulnerabilidades conocidas solo en la nueva versión no se cuentan.",
-        "packageHint": "Instalada desde un paquete: es posible que la distribución Linux ya incluya la corrección con su propio número.",
+        "packageHint": "Instalada desde un paquete: actualícelo primero desde su repositorio. Una distribución Linux suele corregir sin cambiar el número de versión, y la corrección quizá ya esté instalada.",
+        "updatePackage": "Actualizar el paquete",
+        "publisherFix": "Corregida por el editor: {{version}}.",
         "toConfirmHint": "Las fuentes no dicen claramente si estas vulnerabilidades están corregidas: discrepan o no dan ninguna versión. No se cuentan como corregidas.",
         "applicationsHidden_one": "{{count, count}} aplicación que usted no puede consultar",
         "applicationsHidden_other": "{{count, count}} aplicaciones que usted no puede consultar",
@@ -1048,18 +1052,23 @@
           "closed_other": "{{count, count}} corregidas o no aplicables",
           "partly_one": "{{count, count}} en parte",
           "partly_other": "{{count, count}} en parte",
-          "open_one": "{{count, count}} sin corrección establecida",
-          "open_other": "{{count, count}} sin corrección establecida"
+          "open_one": "{{count, count}} sin corregir",
+          "open_other": "{{count, count}} sin corregir"
+        },
+        "outOfAlerts": {
+          "label": "Fuera de las alertas:",
+          "exploited_one": "{{count, count}} vulnerabilidad explotada",
+          "exploited_other": "{{count, count}} vulnerabilidades explotadas"
         },
         "cves": {
           "partlyExploited_one": "{{count, count}} vulnerabilidad explotada corregida en parte",
           "partlyExploited_other": "{{count, count}} vulnerabilidades explotadas corregidas en parte",
           "partly_one": "{{count, count}} vulnerabilidad corregida en parte",
           "partly_other": "{{count, count}} vulnerabilidades corregidas en parte",
-          "openExploited_one": "{{count, count}} vulnerabilidad explotada sin corrección establecida",
-          "openExploited_other": "{{count, count}} vulnerabilidades explotadas sin corrección establecida",
-          "open_one": "{{count, count}} vulnerabilidad sin corrección establecida",
-          "open_other": "{{count, count}} vulnerabilidades sin corrección establecida",
+          "openExploited_one": "{{count, count}} vulnerabilidad explotada sin corregir",
+          "openExploited_other": "{{count, count}} vulnerabilidades explotadas sin corregir",
+          "open_one": "{{count, count}} vulnerabilidad sin corregir",
+          "open_other": "{{count, count}} vulnerabilidades sin corregir",
           "left": "Queda: {{places}}",
           "leftToConfirm": "Por confirmar: {{places}}",
           "toConfirm": "por confirmar",
@@ -1202,6 +1211,7 @@
       },
       "notVerified": {
         "label": "Sin verificar:",
+        "unread": "no se pudo leer",
         "software_one": "{{count, count}} programa",
         "software_other": "{{count, count}} programas",
         "servers_one": "{{count, count}} servidor",
@@ -1213,10 +1223,14 @@
           "software_other": "{{count, count}} programas sin identificador",
           "failed_one": "{{count, count}} programa cuya búsqueda ha fallado",
           "failed_other": "{{count, count}} programas cuya búsqueda ha fallado",
+          "applications_one": "{{count, count}} aplicación cuyo programa seguido está por elegir",
+          "applications_other": "{{count, count}} aplicaciones cuyo programa seguido está por elegir",
           "windows_one": "{{count, count}} servidor Windows sin nivel de parche",
           "windows_other": "{{count, count}} servidores Windows sin nivel de parche",
           "linux_one": "{{count, count}} servidor Linux cuyos paquetes no se examinan",
           "linux_other": "{{count, count}} servidores Linux cuyos paquetes no se examinan",
+          "no_system_one": "{{count, count}} servidor sin sistema operativo",
+          "no_system_other": "{{count, count}} servidores sin sistema operativo",
           "containers_one": "{{count, count}} contenedor cuyos paquetes no se examinan",
           "containers_other": "{{count, count}} contenedores cuyos paquetes no se examinan"
         },
@@ -1245,8 +1259,8 @@
           "hint": "Vulnerabilidades que una actualización corrige en algunas filas y deja abiertas en otras. Solo se muestran las filas que siguen abiertas."
         },
         "not_closed": {
-          "label": "Sin corrección establecida",
-          "hint": "Vulnerabilidades que ninguna actualización pendiente corrige con certeza: no se indica ninguna corrección, la versión no está registrada o las fuentes se contradicen."
+          "label": "Sin corregir",
+          "hint": "Vulnerabilidades que ninguna actualización pendiente corrige con certeza: no se indica ninguna corrección, solo una versión posterior las corrige, la versión no está registrada o las fuentes se contradicen."
         },
         "actions": "Por hacer: {{actions}}"
       }

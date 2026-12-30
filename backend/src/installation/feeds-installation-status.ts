@@ -1,6 +1,9 @@
 import { EntityManager } from 'typeorm';
+import { Features } from '../config/features';
+import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { distributionReadings, type DistributionReading } from '../vulnerabilities/linux-packages/linux-advisories-feed.service';
-import { KADRATIS_SOURCE, KADRATIS_STALE_AFTER_MS, kadratisFeedShipped, kadratisGeneratedAt } from '../vulnerabilities/vendor-fixes';
+import { sourceWarning } from '../vulnerabilities/vulnerability-source-state';
+import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt } from '../vulnerabilities/vendor-fixes';
 
 /** The task of each feed in Scheduled tasks. The CVE.org list has none of its own: it runs in the vulnerability feed's. */
 export const FEED_TASKS = { vulnerabilities: 'vulnerability-feed', technology_catalog: 'technology-catalog' } as const;
@@ -16,13 +19,12 @@ export type FeedReadState = {
   last_error: string | null;
   running: boolean;
   task_enabled: boolean;
+  /** A vulnerability source that is on and whose data is too old, by the rule of the vulnerabilities page (`sourceWarning`). */
+  stale?: boolean;
 };
 
-/**
- * The Kadratis advisories feed: the date its file was written, and whether that file is over a day
- * old. The reads can succeed on an old file, when what writes it has stopped.
- */
-export type KadratisReadState = FeedReadState & { generated_at: string | null; stale: boolean };
+/** The Kadratis advisories feed: the date its file was written. The reads can succeed on an old file, when what writes it has stopped. */
+export type KadratisReadState = FeedReadState & { generated_at: string | null };
 
 export type FeedReadStates = {
   vulnerabilities: FeedReadState;
@@ -30,7 +32,7 @@ export type FeedReadStates = {
   /** Absent while this version ships no key to check the feed: the source does not exist then. */
   kadratis?: KadratisReadState;
   /** The Linux distributions whose advisories were read: those of at least one server whose packages are known. */
-  distributions: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & Pick<DistributionReading, 'source' | 'undated'>>;
+  distributions: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error' | 'stale'> & Pick<DistributionReading, 'source' | 'undated'>>;
   technology_catalog: FeedReadState;
 };
 
@@ -72,27 +74,26 @@ export async function feedReadStates(manager: Pick<EntityManager, 'query'>): Pro
   const task = (name: string) => tasks.find((row) => row.name === name);
   // A task without a row yet (the API has not registered it) counts as enabled: that is its default.
   const taskState = (name: string) => ({ running: task(name)?.running === true, task_enabled: task(name)?.enabled !== false });
+  const generatedAt = kadratisGeneratedAt(sources.find((row) => row.source === KADRATIS_SOURCE)?.cursor);
+  const staleOf = (name: string, last_success_at: Date | null) => ({
+    stale: sourceWarning({
+      source: name, last_success_at, enabled: name === 'cve_org' ? cveListEnabled() : Features.VULNERABILITY_FEED_ENABLED,
+      ...(name === KADRATIS_SOURCE ? { generated_at: generatedAt } : {}),
+    })?.state === 'stale',
+  });
   const source = (name: string): FeedReadState => {
     const row = sources.find((r) => r.source === name);
-    return { last_success_at: row?.last_success_at ?? null, ...failure(row), ...taskState(FEED_TASKS.vulnerabilities) };
+    const last_success_at = row?.last_success_at ?? null;
+    return { last_success_at, ...failure(row), ...taskState(FEED_TASKS.vulnerabilities), ...staleOf(name, last_success_at) };
   };
-  const generatedAt = kadratisGeneratedAt(sources.find((row) => row.source === KADRATIS_SOURCE)?.cursor);
   const catalogSuccess = catalog?.last_success_at ?? null;
   // A product keeps its error until it is read again: the latest of them is the catalog's last failure.
   const catalogFailed = failure(catalogFailure);
   return {
     vulnerabilities: source('nvd'),
     cve_list: source('cve_org'),
-    ...(kadratisFeedShipped()
-      ? {
-        kadratis: {
-          ...source(KADRATIS_SOURCE),
-          generated_at: generatedAt,
-          stale: generatedAt !== null && Date.now() - Date.parse(generatedAt) > KADRATIS_STALE_AFTER_MS,
-        },
-      }
-      : {}),
-    distributions: (await distributionReadings(manager)).map((row) => ({ source: row.source, last_success_at: row.last_success_at, undated: row.undated, ...failure(row) })),
+    ...(kadratisFeedShipped() ? { kadratis: { ...source(KADRATIS_SOURCE), generated_at: generatedAt } } : {}),
+    distributions: (await distributionReadings(manager)).map((row) => ({ source: row.source, last_success_at: row.last_success_at, undated: row.undated, ...failure(row), ...staleOf(row.source, row.last_success_at) })),
     technology_catalog: {
       last_success_at: catalogSuccess,
       ...catalogFailed,

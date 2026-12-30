@@ -533,8 +533,8 @@
       },
       "vulnerabilitiesNone": "Keine kritische Schwachstelle zu prüfen.",
       "vulnerabilitiesSources": {
-        "stale_one": "Seit {{count}} Tag nicht gelesen: {{sources}}",
-        "stale_other": "Seit {{count}} Tagen nicht gelesen: {{sources}}",
+        "stale_one": "Seit {{count}} Tag nicht aktualisiert: {{sources}}",
+        "stale_other": "Seit {{count}} Tagen nicht aktualisiert: {{sources}}",
         "failing": "Letztes Lesen fehlgeschlagen: {{sources}}",
         "never": "Noch nicht gelesen: {{sources}}"
       }

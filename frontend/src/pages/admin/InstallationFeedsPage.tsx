@@ -71,9 +71,10 @@ function KadratisReading({ reading }: { reading: KadratisReadState }) {
   return (
     <Box data-testid="kadratis-reading" sx={{ mb: 1.5 }}>
       <Typography sx={{ fontSize: 13, pl: 4.5 }}>{t('feedsSettings.kadratis')}</Typography>
-      <ReadingLines reading={reading} scheduledTask={false} />
+      {/* Its file says its age. */}
+      <ReadingLines reading={reading.generated_at ? { ...reading, stale: false } : reading} scheduledTask={false} />
       {reading.generated_at ? (
-        <Typography sx={{ ...LINE_SX, pl: 4.5, ...(reading.stale ? { color: 'kanap.orange' } : {}) }}>
+        <Typography sx={{ ...LINE_SX, pl: 4.5, ...(reading.stale ? { color: 'kanap.orangeText' } : {}) }}>
           {t(reading.stale ? 'feedsSettings.reading.fileStale' : 'feedsSettings.reading.fileWritten', when(reading.generated_at))}
         </Typography>
       ) : null}
@@ -108,10 +109,10 @@ function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | und
   if (!reading) return null;
   return (
     <Box sx={{ pl: 4.5 }}>
-      <Typography sx={LINE_SX}>
+      <Typography sx={{ ...LINE_SX, ...(reading.stale && !reading.running ? { color: 'kanap.orangeText' } : {}) }}>
         {reading.running
           ? t('feedsSettings.reading.running')
-          : reading.last_success_at ? t('feedsSettings.reading.lastSuccess', when(reading.last_success_at)) : t('feedsSettings.reading.never')}
+          : reading.last_success_at ? t(`feedsSettings.reading.${reading.stale ? 'lastSuccessStale' : 'lastSuccess'}`, when(reading.last_success_at)) : t('feedsSettings.reading.never')}
       </Typography>
       {reading.last_failure_at && reading.last_error ? (
         <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>

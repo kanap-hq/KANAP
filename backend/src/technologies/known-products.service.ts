@@ -5,7 +5,7 @@ import { accentFreeKey } from '../common/name-matching';
 import { InventoryNamesService } from '../inventory/inventory-names.service';
 import type { SoftwareTarget } from '../inventory/inventory.types';
 import { softwareIdentity } from '../inventory/software-name';
-import { NameIndex, recognize } from '../inventory/software-recognition';
+import { NameIndex, onlyNamed, recognize } from '../inventory/software-recognition';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
 import { closeProductsFor, count, type CloseProductChoice } from '../vulnerabilities/close-products';
@@ -234,23 +234,6 @@ function targetOf(raw: unknown): KnownProductTarget {
 const sameTarget = (a: KnownProductTarget | undefined, b: KnownProductTarget): boolean => (
   a?.kind === 'catalog' ? b.kind === 'catalog' && a.key === b.key
     : !!a && b.kind === 'cve_name' && cveNameKey(a.vendor) === cveNameKey(b.vendor) && cveNameKey(a.product) === cveNameKey(b.product));
-
-/**
- * Of the products that share a typed name, the one it says: the only one that bears it, signs included, or the
- * one published under its own name (`7-Zip / 7-Zip`), whoever the person gives as its publisher (`selfNamed`).
- * None for a name too common to say a product, or when the workspace has it on another record.
- */
-function onlyNamed(name: string, candidates: readonly SoftwareTarget[], selfNamed: boolean): SoftwareTarget | null {
-  if (candidates.some((candidate) => candidate.kind === 'technology')) return null;
-  const read = readProductName({ vendor: null, product: name });
-  const named = candidates.filter((candidate) => {
-    const [vendor, product] = candidate.kind === 'cve_name' ? [candidate.vendor, candidate.product] : candidate.kind === 'catalog' ? [candidate.editor, candidate.name] : [null, ''];
-    return signsOf(product) === signsOf(name) && sameReadProduct(read, readProductName({ vendor, product }));
-  });
-  const own = named.filter((candidate) => candidate.kind === 'cve_name' && cveNameKey(candidate.vendor) === cveNameKey(candidate.product));
-  if (own.length === 1 && named.every((candidate) => candidate.kind === 'cve_name')) return own[0];
-  return named.length === 1 && !selfNamed ? named[0] : null;
-}
 
 /** How far a name is from what was typed: the same, its start, the start of a word, inside it, or found by something else. */
 function distance(name: string, typed: string): number {
