@@ -86,7 +86,8 @@ describe('AssetTechnologiesSection', () => {
   it('writes once a version that is its own number, and the number beside another', async () => {
     renderSection([{ ...ROWS[0], version_label: '8.0.36', installed_version: '8.0.36' }, { ...ROWS[1], installed_version: '8.0.3' }]);
     expect((await screen.findByText('8.0.36')).closest('tr, [role="row"]')?.textContent?.match(/8\.0\.36/g)).toHaveLength(1);
-    expect(screen.getByText('8.0.3')).toBeInTheDocument();
+    // A number that says its version takes its place: "8.0" is not written before it.
+    expect(screen.getByRole('button', { name: `${K}.changeVersion(name=ESXi)` }).textContent).toBe('8.0.3');
   });
 
   it('lists the installed and carried technologies with family, version and the server they come from', async () => {
@@ -282,7 +283,7 @@ describe('AssetTechnologiesSection', () => {
     renderSection([{ ...ROWS[0], installed_version: '15.0.4430' }, ROWS[1]]);
     const version = await screen.findByRole('button', { name: `${K}.changeVersion(name=SQL Server)` });
     expect(version.textContent).toBe('2019 15.0.4430');
-    expect(version.getAttribute('aria-description')).toMatch(/^2019 · 15\.0\.4430 · /);
+    expect(version.getAttribute('aria-description')).toMatch(/^15\.0\.4430 · 2019 · /);
     // Nothing more when nobody gave a number.
     expect(screen.getByRole('button', { name: `${K}.changeVersion(name=ESXi)` }).textContent).toBe('8.0');
     fireEvent.click(version);
@@ -309,7 +310,7 @@ describe('AssetTechnologiesSection', () => {
     expect(long.getAttribute('aria-description')).toMatch(/^16\.99-c2check · /);
     expect(long.textContent).toBe('16.99-c2check');
     expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
-    expect(table.querySelectorAll('col')[3].style.width).toBe('128px');
+    expect(table.querySelectorAll('col')[3].style.width).toBe('148px');
   });
 
   describe('popover anchor', () => {

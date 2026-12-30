@@ -8,7 +8,7 @@ import { softwareIdentity } from '../inventory/software-name';
 import { NameIndex, recognize } from '../inventory/software-recognition';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
-import { closeProductsFor, type CloseProductChoice } from '../vulnerabilities/close-products';
+import { closeProductsFor, count, type CloseProductChoice } from '../vulnerabilities/close-products';
 import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { entryOfShortName, suggestCatalogEntry } from './catalog/catalog-suggestion';
@@ -72,14 +72,25 @@ export class KnownProductsService {
 
   /**
    * What a record is answered: the product it clearly is (`suggestion`), else the closest ones for a person to choose
-   * (`close`), when nothing identifies it. `nothing_published`: its entry of the catalog has no vulnerability under its name.
+   * (`close`), when nothing identifies it. A record of the catalog whose identifiers were taken off is answered them
+   * again, its own entry among them. `nothing_published`: its entry of the catalog has no vulnerability under its name.
+   * A suggestion says how many are known here, and whether its publisher lists them by package (`by_package`), where
+   * few bear the name of the system.
    */
-  async answer(idOrRef: string, opts: Opts): Promise<{ suggestion: KnownProduct | null; close: CloseProductChoice[]; nothing_published: boolean }> {
+  async answer(idOrRef: string, opts: Opts): Promise<{ suggestion: (KnownProduct & { vulnerabilities: number; by_package: boolean }) | null; close: CloseProductChoice[]; nothing_published: boolean }> {
     const { record, suggestion } = await this.suggestion(idOrRef, opts);
     const identified = (record.cpe_products ?? []).length > 0 || (record.cve_names ?? []).length > 0;
     const nothing_published = !identified && !!record.catalog_key && shippedKeysWithNothingPublished().includes(record.catalog_key);
-    const asks = !identified && !record.catalog_key && !suggestion && record.lifecycle !== 'retired';
-    return { suggestion, nothing_published, close: asks ? await closeProductsFor(opts.manager, opts.tenantId, record, this.catalog.all().filter((entry) => fits(entry, record.kind as RecordKind))) : [] };
+    const asks = !identified && !nothing_published && !suggestion && record.lifecycle !== 'retired';
+    return { suggestion: suggestion && await this.counted(suggestion, opts.manager), nothing_published, close: asks ? await closeProductsFor(opts.manager, opts.tenantId, record, this.catalog.all().filter((entry) => fits(entry, record.kind as RecordKind))) : [] };
+  }
+
+  private async counted(product: KnownProduct, mg: EntityManager) {
+    const { target } = product;
+    const entry = target.kind === 'catalog' ? this.catalog.shippedProduct(target.key) : null;
+    const known = { cpe_products: entry?.cpe_products ?? [], cve_names: target.kind === 'cve_name' ? [target] : (entry?.cve_names ?? []).map(({ vendor, product: name }) => ({ vendor, product: name })), vulnerabilities: 0 };
+    await count(mg, [known]);
+    return { ...product, vulnerabilities: known.vulnerabilities, by_package: !!entry?.security_tracker };
   }
 
   /**

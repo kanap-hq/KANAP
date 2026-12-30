@@ -189,7 +189,7 @@ async function nvdProducts(mg: EntityManager, words: readonly string[]): Promise
 }
 
 /** The vulnerabilities of each product here, whichever list names them. */
-async function count(mg: EntityManager, products: CloseProduct[]): Promise<void> {
+export async function count(mg: EntityManager, products: Array<Pick<CloseProduct, 'cpe_products' | 'cve_names' | 'vulnerabilities'>>): Promise<void> {
   if (products.length === 0) return;
   const cpes = products.flatMap(({ cpe_products }, at) => cpe_products.map((cpe) => ({ at, cpe })));
   const names = products.flatMap(({ cve_names }, at) => cve_names.map(({ vendor, product }) => ({ at, vendor: cveNameKey(vendor), product: cveNameKey(product) })));

@@ -13,7 +13,7 @@ import RelationAddPicker, { type RelationOption } from '../../../components/work
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import ClusterMark from '../../../components/workspace/ClusterMark';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
-import TechnologyVersionPicker, { InstalledNumber, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 
 /** One row of `GET /technologies/:id/assets` (doc/api-reference.md, "Servers"). */
 export type TechnologyServerRow = {
@@ -170,10 +170,9 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const versionClip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
   const versionText = (row: TechnologyServerRow) => (
-    <TextTooltip asChild title={Array.from(new Set([row.version_label, row.installed_version])).filter(Boolean).join(' · ') || t('workspace.technology.versionPicker.unknown')}>
-      <Box component="span" sx={row.version_label ? versionClip : { ...versionClip, color: 'kanap.text.tertiary' }}>
-        {row.version_label ?? dash}
-        <InstalledNumber value={row.installed_version} label={row.version_label} />
+    <TextTooltip asChild title={linkVersionTitle(row.version_label, row.installed_version) || t('workspace.technology.versionPicker.unknown')}>
+      <Box component="span" sx={versionClip}>
+        <LinkVersion label={row.version_label} number={row.installed_version} />
       </Box>
     </TextTooltip>
   );
@@ -199,7 +198,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
       render: (row) => muted(row, <TextTooltip title={row.operating_system_label ?? undefined}>{row.operating_system_label ?? dash}</TextTooltip>),
     },
     {
-      key: 'version', header: t('workspace.technology.servers.columns.version'), width: 128,
+      key: 'version', header: t('workspace.technology.servers.columns.version'), width: 148,
       render: (row) => (editable(row) ? (
         <Box
           component="button"

@@ -205,8 +205,9 @@ Was Sie von Hand erfasst haben, kann sich dem Katalog anschließen, mit der Stuf
 
 Kadratis sucht nur dann nach den Schwachstellen einer Technologie, wenn es weiß, um welches veröffentlichte Produkt es sich handelt. Bei einer von Hand erfassten Technologie hilft Ihnen eine Zeile oben auf den Reitern **Übersicht** und **Schwachstellen**, sie zu verknüpfen. Dafür brauchen Sie die Stufe Mitglied für die Infrastruktur.
 
-- **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware vSphere von Broadcom?“ **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
+- **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware vSphere von Broadcom?“ Die Zeile unter der Frage nennt eine Mindestzahl veröffentlichter Schwachstellen und sagt, wenn der Distributor sie pro Paket veröffentlicht. **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
 - **Kadratis findet ähnliche Namen**: Der Reiter **Schwachstellen** fragt „Ist es eines dieser Produkte?“ und zeigt höchstens drei Produkte aus dem Katalog, von CVE.org und aus der NVD. Bei jedem stehen der Hersteller, eine Mindestzahl veröffentlichter Schwachstellen und, falls vorhanden, der Eintrag, der es bereits verfolgt. **Auswählen** verknüpft das Produkt. **Ein anderes Produkt** öffnet die Suche.
+- **Sie haben die Kennungen entfernt**: Kadratis fragt erneut, auch bei einer mit dem Katalog verknüpften Technologie. Der Katalogeintrag und seine Versionen bleiben an der Technologie.
 - **Kein Name ist ähnlich**: Der Reiter zeigt „Kein bekanntes Produkt ähnelt diesem Namen: Es wird nach keiner Schwachstelle gesucht“. **Produkt auswählen** öffnet dieselbe Suche.
 
 Die ähnlichen Namen stammen aus den Listen, die Kadratis bereits hat. Diese Suche kommt ohne KI aus und sendet nichts nach außen. Sie steht zur Verfügung, wenn Schwachstellen verfolgt werden. Der Reiter **Übersicht** zeigt dann nur „Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht“, mit **Produkt auswählen**.
@@ -225,7 +226,7 @@ Die Server, die die Technologie tragen, eine Zeile pro Server und Version:
 |---|---|
 | **Ref.**, **Server** | Der Server. Ein Cluster zeigt ein Symbol vor seinem Namen. Ein Klick auf die Zeile öffnet ihn |
 | **Umgebung**, **Betriebssystem** | Vom Server übernommen |
-| **Version** | Die installierte Version, gefolgt in Grau von ihrer [genauen Version](#exact-version), wenn sie erfasst ist. Ein Strich bedeutet, dass die Version unbekannt ist |
+| **Version** | Die installierte [genaue Version](#exact-version), wenn sie erfasst ist, sonst die Version. Ein Strich bedeutet, dass die Version unbekannt ist |
 | **Über** | Bei einem Server, der die Technologie über einen anderen trägt: die Assets, auf denen sie installiert ist. Die Spalte erscheint nur, wenn der Reiter eine solche Zeile hat |
 | **Notizen** | Freitext zu dieser Installation, zum Beispiel „Clusterknoten“ |
 
@@ -372,6 +373,8 @@ Wenn keine Version passt, oder mehrere, wird die Bezeichnung als neue Version an
 ### Genaue Version { #exact-version }
 
 Eine Version wie 13.2 benennt einen Zweig, und Korrekturen erscheinen unter einer längeren Nummer, etwa 13.2.9. Die Verknüpfung zwischen einer Technologie und einem Server oder einer Anwendung kann diese Nummer tragen: ihre genaue Version. Sie ist optional, und Kadratis beurteilt die Schwachstellen dann anhand dieser Nummer. Siehe [Genaue Version](vulnerabilities.md#exact-version).
+
+Überall, wo eine Verknüpfung aufgeführt ist, tritt die genaue Nummer an die Stelle der Version, die sie nennt: `2.4.52-1ubuntu4.6` statt 2.4. Die Version bleibt beim Darüberfahren lesbar, und nach ihr richten sich die Supportdaten. Eine Nummer, die ihre Version nicht nennt, etwa ein Windows-Build, steht grau daneben: 2022 `10.0.20348.2000`. Eine Inventarisierung ergänzt eine fehlende Nummer. Eine von Ihnen eingegebene Nummer bleibt, und der Import fragt Sie, wenn er eine andere liest.
 
 - **Von Hand**: Öffnen Sie die Versionsauswahl der Verknüpfung, bei der Technologie, dem Server oder der Anwendung. Geben Sie die Nummer über der Versionsliste in **Genaue Version** ein, und drücken Sie die Eingabetaste oder klicken Sie außerhalb der Auswahl. Escape ändert nichts. Leeren Sie das Feld, um die Nummer zu löschen. Eine vollständige Nummer im Suchfeld darüber wird genauso übernommen: `13.2.9` wird mit ihrer Version 13.2 vorgeschlagen. Wenn Sie eine Verknüpfung hinzufügen, geben Sie die Nummer ein, bevor Sie die Version wählen.
 - **Per Datei**: Verwenden Sie die Spalte `installed_version` der [Verknüpfungsdateien](#verknupfungen-importieren-und-exportieren). Für das Betriebssystem eines Servers hat die [Asset-Datei](assets.md#csv-importexport) die Spalte `operating_system_installed_version`. Eine leere Zelle behält die gespeicherte Nummer, und `-` löscht sie.

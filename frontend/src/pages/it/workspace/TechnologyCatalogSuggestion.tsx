@@ -73,18 +73,20 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
   const { config } = useFeatures();
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<HTMLElement | null>(null);
-  const identified = !!technology.catalog_key || !!technology.cpe_products?.length || !!technology.cve_names?.length;
+  const named = !!technology.cpe_products?.length || !!technology.cve_names?.length;
+  const identified = !!technology.catalog_key || named;
   const looksFor = config.features.vulnerabilityFeed === true;
   const enabled = canManage && !technology.catalog_key && technology.lifecycle !== 'retired';
-  const checked = !quiet && !!technology.catalog_key && technology.cpe_products?.length === 0 && technology.cve_names?.length === 0 && looksFor;
+  // An entry of the catalog without identifiers: nothing is published under its name, or a person took them off.
+  const checked = !quiet && !!technology.catalog_key && !named && looksFor && technology.lifecycle !== 'retired';
   const query = useQuery({
     // A rename, a new publisher or an identifier given or removed asks again.
-    queryKey: ['technology-catalog-suggestion', technology.id, technology.name, technology.editor ?? null, identified],
-    queryFn: async () => (await api.get<{ suggestion: KnownProduct | null; close?: CloseProduct[]; nothing_published?: boolean }>(`/technologies/${technology.id}/catalog-suggestion`)).data,
+    queryKey: ['technology-catalog-suggestion', technology.id, technology.name, technology.editor ?? null, identified, named],
+    queryFn: async () => (await api.get<{ suggestion: (KnownProduct & { vulnerabilities?: number; by_package?: boolean }) | null; close?: CloseProduct[]; nothing_published?: boolean }>(`/technologies/${technology.id}/catalog-suggestion`)).data,
     enabled: enabled || checked,
   });
   const suggestion = enabled ? query.data?.suggestion ?? null : null;
-  const unlinked = enabled && !identified && query.isSuccess && looksFor;
+  const unlinked = (enabled && !identified || canManage && checked) && query.isSuccess && looksFor;
   if (checked && query.data?.nothing_published) {
     return <Typography data-testid="technology-nothing-published" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('workspace.technology.suggestion.nothingPublished')}</Typography>;
   }
@@ -114,8 +116,8 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
     });
   });
 
-  /** One of the closest: an entry of the catalog is linked, with its versions; another brings its identifiers, taken back whole. */
-  const choose = (product: CloseProduct) => (product.catalog_key ? link({ target: { kind: 'catalog', key: product.catalog_key }, name: product.name, editor: product.editor }) : run(async () => {
+  /** One of the closest: an entry of the catalog is linked, with its versions; another brings its identifiers, taken back whole, as does any on a record that has its entry. */
+  const choose = (product: CloseProduct) => (product.catalog_key && !technology.catalog_key ? link({ target: { kind: 'catalog', key: product.catalog_key }, name: product.name, editor: product.editor }) : run(async () => {
     const editor = !technology.editor && product.editor ? product.editor : null;
     await api.patch(`${base}/${technology.id}`, { cpe_products: product.cpe_products, cve_names: product.cve_names, ...(editor ? { editor } : {}) });
     notify({
@@ -123,7 +125,8 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
       undo: () => run(async () => { await api.patch(`${base}/${technology.id}`, { cpe_products: [], cve_names: [], ...(editor ? { editor: null } : {}) }); }),
     });
   }));
-  const another = (
+  // The search links a record to its entry: one that has it chooses among the closest, or types its identifiers.
+  const another = technology.catalog_key ? null : (
     <Button variant="action" size="small" onClick={(event) => setPicker(event.currentTarget)} disabled={busy}>
       {t('workspace.technology.suggestion.other')}
     </Button>
@@ -148,13 +151,21 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
           }}
         >
           <AutoAwesomeOutlinedIcon aria-hidden sx={{ fontSize: 18, color: 'kanap.text.secondary', flexShrink: 0 }} />
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flex: '1 1 260px', minWidth: 0 }}>
-            <Typography sx={{ minWidth: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: 'kanap.text.primary', overflowWrap: 'anywhere' }}>
-              {editorBeside(suggestion.name, suggestion.editor)
-                ? t('applicationSoftware.question', { name: suggestion.name, editor: suggestion.editor })
-                : t('applicationSoftware.questionNameOnly', { name: suggestion.name })}
-            </Typography>
-            <InfoHint text={t('workspace.technology.suggestion.hint')} />
+          <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Typography sx={{ minWidth: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: 'kanap.text.primary', overflowWrap: 'anywhere' }}>
+                {editorBeside(suggestion.name, suggestion.editor)
+                  ? t('applicationSoftware.question', { name: suggestion.name, editor: suggestion.editor })
+                  : t('applicationSoftware.questionNameOnly', { name: suggestion.name })}
+              </Typography>
+              <InfoHint text={t('workspace.technology.suggestion.hint')} />
+            </Box>
+            {!identified && looksFor && suggestion.vulnerabilities !== undefined && (
+              <Typography data-testid="technology-suggestion-published" sx={{ fontSize: 12, lineHeight: 1.4, color: 'kanap.text.tertiary' }}>
+                {suggestion.vulnerabilities > 0 ? t('workspace.technology.suggestion.published', { count: suggestion.vulnerabilities }) : t('workspace.technology.suggestion.publishedNone')}
+                {suggestion.by_package && ` · ${t('workspace.technology.suggestion.byPackage')}`}
+              </Typography>
+            )}
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             <Button variant="action-primary" size="small" onClick={() => void link(suggestion)} disabled={busy}>
@@ -165,7 +176,7 @@ export default function TechnologyCatalogSuggestion({ technology, canManage, onA
         </Box>
       ) : close.length > 0 ? (
         <CloseProducts products={close} busy={busy} onChoose={(product) => void choose(product)}>{another}</CloseProducts>
-      ) : (
+      ) : technology.catalog_key ? null : (
         <Box data-testid="technology-no-product" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 0.75 }}>
           <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t(quiet ? 'workspace.technology.suggestion.none' : 'workspace.technology.suggestion.noneClose')}</Typography>
           <Button variant="text" size="small" onClick={(event) => setPicker(event.currentTarget)} disabled={busy} sx={{ fontSize: 13, minWidth: 0, px: 1 }}>

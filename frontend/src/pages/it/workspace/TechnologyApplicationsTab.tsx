@@ -14,7 +14,7 @@ import type { ExportFormat } from '../../../components/csv/exportFormat';
 import { RelationRef, RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
-import TechnologyVersionPicker, { InstalledNumber, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 import DeploymentLabel from '../components/DeploymentLabel';
 import type { DeploymentLabelPieces } from '../../../utils/deploymentLabel';
 
@@ -166,9 +166,8 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
   };
   const versionText = (row: TechnologyApplicationRow) => (row.version_label || row.installed_version
     ? (
-      <TextTooltip title={Array.from(new Set([row.version_label, row.installed_version])).filter(Boolean).join(' · ')}>
-        {row.version_label ?? tertiary(dash)}
-        <InstalledNumber value={row.installed_version} label={row.version_label} />
+      <TextTooltip title={linkVersionTitle(row.version_label, row.installed_version)}>
+        <LinkVersion label={row.version_label} number={row.installed_version} />
       </TextTooltip>
     )
     : tertiary(dash, t('workspace.technology.versionPicker.unknown')));
@@ -199,7 +198,7 @@ export default function TechnologyApplicationsTab({ technologyId, technologyRefe
     },
     { key: 'server', header: t('workspace.technology.applications.columns.server'), width: 120, hideOrder: 3, render: (row) => <TextTooltip title={server(row)}>{server(row)}</TextTooltip> },
     {
-      key: 'version', header: t('workspace.technology.applications.columns.version'), width: rows.some((row) => row.installed_version) ? 112 : 64,
+      key: 'version', header: t('workspace.technology.applications.columns.version'), width: rows.some((row) => row.installed_version) ? 136 : 64,
       render: (row) => (editable(row) ? (
         <Box
           component="button"

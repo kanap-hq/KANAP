@@ -122,6 +122,14 @@ async function testClosest() {
     const directory = await answer('Directory of the group');
     await runner.query(`UPDATE technologies SET catalog_key = 'active-directory' WHERE tenant_id = $1 AND id = $2`, [opts.tenantId, directory.typed.id]);
     assert.deepEqual(await products.answer(directory.typed.id, opts), { suggestion: null, close: [], nothing_published: true });
+    // The identifiers of an entry taken off: they are proposed again, and taken back on the same record.
+    const linux = await answer('Amazon Linux');
+    assert.deepEqual([linux.suggestion?.target, linux.suggestion?.by_package, typeof linux.suggestion?.vulnerabilities], [{ kind: 'catalog', key: 'amazon-linux' }, true, 'number']);
+    await products.link(linux.typed.id, { kind: 'catalog', key: 'amazon-linux' }, opts);
+    assert.deepEqual(await products.answer(linux.typed.id, opts), { suggestion: null, close: [], nothing_published: false }, 'it has its identifiers');
+    await technologies.update(linux.typed.id, { cpe_products: [] } as any, { ...opts, kind: 'technology' });
+    const { suggestion, close: [entry] } = await products.answer(linux.typed.id, opts);
+    assert.deepEqual([suggestion, entry.catalog_key, entry.cpe_products, entry.record], [null, 'amazon-linux', ['o:amazon:amazon_linux'], null]);
     // Another workspace: its records are not read.
     const other = await seedTenant(runner, 'known-close-b');
     await setTenant(runner, other);

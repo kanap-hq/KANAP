@@ -101,6 +101,9 @@ const STATE_SENTENCES: Record<Exclude<VulnerabilitySearchState, 'searched'>, str
 /** A neutral table link: underline and teal on hover only. */
 const seeLinkSx = { color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } } as const;
 
+/** Whether a change of a record gives it identifiers, or takes them off: its vulnerabilities are other ones. */
+export const changesIdentifiers = (patch: object): boolean => 'cpe_products' in patch || 'cve_names' in patch;
+
 /** One read for the tab's badge and its section. */
 export const useTechnologyVulnerabilities = (technologyId: string, enabled: boolean) => useQuery({
   queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
@@ -110,6 +113,8 @@ export const useTechnologyVulnerabilities = (technologyId: string, enabled: bool
   refetchInterval: (q) => {
     const data = q.state.data;
     if (!data) return false;
+    // Its identifiers were just taken off: its lines go with the comparison that follows. Not asked for ever, should it fail.
+    if (data.search === 'no_identifier' && (data.cves ?? 0) > 0 && q.state.dataUpdateCount < 60) return 2_000;
     return data.collecting || (data.products ?? []).some((product) => product.status === 'pending') ? 10_000 : false;
   },
 });

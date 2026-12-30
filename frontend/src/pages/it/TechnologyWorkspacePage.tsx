@@ -33,7 +33,7 @@ import TechnologyCatalogSuggestion from './workspace/TechnologyCatalogSuggestion
 import TechnologyComplianceTab from './workspace/TechnologyComplianceTab';
 import TechnologyOperationsTab from './workspace/TechnologyOperationsTab';
 import TechnologyRelationsTab, { fetchTechnologyRelations, technologyRelationsCount, technologyRelationsKey } from './workspace/TechnologyRelationsTab';
-import TechnologyVulnerabilitiesSection, { useTechnologyVulnerabilities } from './workspace/TechnologyVulnerabilitiesSection';
+import TechnologyVulnerabilitiesSection, { changesIdentifiers, useTechnologyVulnerabilities } from './workspace/TechnologyVulnerabilitiesSection';
 import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
@@ -204,7 +204,7 @@ export default function TechnologyWorkspacePage() {
       try {
         const res = await api.patch<TechnologyDetail>(`/technologies/${id}`, patch);
         setCache((prev) => ({ ...prev, ...res.data }));
-        await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'technologies' || query.queryKey[0] === 'grid-filter-values' });
+        await queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'technologies' || head === 'grid-filter-values' || (head === 'vulnerabilities' && changesIdentifiers(patch)) });
       } catch (err) {
         setError(isDuplicateError(err)
           ? t('workspace.technology.messages.duplicateName')

@@ -56,3 +56,6 @@ export function versionOfNumber<T extends VersionPrefixes>(typed: string, versio
   }
   return tie ? undefined : best?.version;
 }
+
+/** Whether an exact number says its version by itself: `2.4.52-1ubuntu4.6` is of `2.4`, while `10.0.20348.2000` does not say `2022`. */
+export const saysVersion = (number: string, version: string): boolean => number.toLowerCase().startsWith(version.toLowerCase()) && !/^\d/.test(number.slice(version.length));

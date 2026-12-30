@@ -6,7 +6,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
 import { createAppTheme } from '../../../config/ThemeContext';
-import TechnologyVulnerabilitiesSection, { type TechnologyVulnerabilityVersion } from './TechnologyVulnerabilitiesSection';
+import TechnologyVulnerabilitiesSection, { changesIdentifiers, type TechnologyVulnerabilityVersion } from './TechnologyVulnerabilitiesSection';
 import { filterModelFromSearch } from '../VulnerabilitiesPage';
 
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -316,6 +316,18 @@ describe('TechnologyVulnerabilitiesSection', () => {
     renderSection(true, '/it/technologies/TEC-7/vulnerabilities?sort=name');
     const link = await screen.findByRole('link', { name: 'Add one' });
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/vulnerabilities?sort=name#vulnerability-identifiers');
+  });
+
+  it('says which changes of a record make its vulnerabilities other ones', () => {
+    expect([{ cpe_products: [] }, { cve_names: null }, { name: 'x' }].map(changesIdentifiers)).toEqual([true, true, false]);
+  });
+
+  it('reads again until the lines of identifiers just taken off are gone', async () => {
+    getMock.mockResolvedValueOnce({ data: summary({ search: 'no_identifier', to_review: 3, cves: 3 }) } as any)
+      .mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [] }) } as any);
+    renderSection(true);
+    await screen.findByRole('link', { name: 'Add one' });
+    await waitFor(() => expect(getMock.mock.calls.length).toBeGreaterThanOrEqual(2), { timeout: 4_000 });
   });
 
   it('gives a member the way to add the missing version', async () => {

@@ -7,7 +7,7 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import { RelationsEmpty, RelationsSection, RelationsTable, type RelationsColumn } from '../../../components/workspace/RelationsTable';
 import { containerName, doubtTexts, needsRestart, reasonKey, reservedText, shortContainerName, type ApplicationContainer, type LinuxPackage, type PackageCheck } from '../vulnerabilities/linuxPackages';
 import { NotVerifiedLine, type NotVerified } from '../vulnerabilities/NotVerified';
-import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
+import { InstalledVersion, VersionWithNumberMark, type InstalledNumbers } from '../vulnerabilities/ExactNumberMark';
 import PackageCheckLines from '../vulnerabilities/PackageCheckLines';
 import ApplicationContainers from './ApplicationContainers';
 import { useFeatures } from '../../../config/FeaturesContext';
@@ -27,6 +27,8 @@ export type ReachVulnerabilityRow = {
   /** The version's label; null without a version. */
   label: string | null;
   /** CVE to review that raise an alert, by severity. */
+  /** The exact numbers the line counts, and whether a server or a declaration gives none. */
+  numbers?: InstalledNumbers;
   open: VulnerabilityOpenCounts;
   /** Distinct CVE that count (to review, in the alerts). */
   total: number;
@@ -330,7 +332,7 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
       wrap: true,
       render: (row) => (
         <Box component="span" sx={wordWrapSx}>
-          <VersionWithNumberMark text={versionText({ version_label: row.label }, t)} count={row.may_be_fixed} where={withoutNumber(row)} to={numberPage(row)} />
+          <VersionWithNumberMark text={row.label && row.numbers?.total ? <InstalledVersion version={row.label} numbers={row.numbers} /> : versionText({ version_label: row.label }, t)} count={row.may_be_fixed} where={withoutNumber(row)} to={numberPage(row)} />
         </Box>
       ),
     },

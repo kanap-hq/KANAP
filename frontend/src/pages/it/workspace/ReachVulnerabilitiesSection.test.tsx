@@ -638,6 +638,20 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(show({ may_be_fixed: 0 })).toMatchObject({ tip: null, page: null });
   });
 
+  it('names the exact numbers of a line in place of its version', () => {
+    const totals = { open: 6, severe: 3, exploited_severe: 1 };
+    const show = (over: Partial<ReachVulnerabilityRow>) => {
+      const view = renderSection({ data: { rows: [row({ label: '2.4', ...over })], totals } });
+      const text = screen.getAllByRole('row')[1].textContent ?? '';
+      view.unmount();
+      return text;
+    };
+    expect(show({ numbers: { names: ['2.4.52-1ubuntu4.6'], total: 1, unknown: false } })).toContain('2.4.52-1ubuntu4.6');
+    expect(show({ numbers: { names: ['2.4.52', '2.4.58'], total: 2, unknown: true } })).toMatch(/2\.4\.52\s*\+ 2/);
+    expect(show({ label: '2022', numbers: { names: ['10.0.20348.2000'], total: 1, unknown: false } })).toContain('10.0.20348.2000 (2022)');
+    expect(show({ numbers: { names: [], total: 0, unknown: true } })).toContain('2.4');
+  });
+
   it('refetches only while the answer is pending', () => {
     expect(reachVulnerabilitiesRefetchMs(undefined)).toBe(false);
     expect(reachVulnerabilitiesRefetchMs({ rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 } })).toBe(false);

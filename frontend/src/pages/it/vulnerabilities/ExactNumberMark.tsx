@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { useLocale } from '../../../i18n/useLocale';
+import { saysVersion } from '../components/installedVersionFit';
 
 /** Where the exact number of a version is missing: the first names (three at most) of the assets, or of the applications that declare it. */
 export type WithoutNumber = { on: 'assets' | 'applications'; names: string[]; total: number };
@@ -23,7 +24,7 @@ const EXACT = 'pages.vulnerabilities.exactNumber';
 /** An exact number, with its version when the number does not start with it: "13.2.1", "10.0.20348.2000 (2022)". */
 export function exactNumber(version: string | null, number: string | null | undefined): string {
   if (!number || number === version) return version ?? '';
-  return !version || number.startsWith(`${version}.`) ? number : `${number} (${version})`;
+  return !version || saysVersion(number, version) ? number : `${number} (${version})`;
 }
 
 /** The exact numbers a vulnerability concerns under one version: the first of them, how many, and whether a record gives none. */

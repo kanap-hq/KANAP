@@ -205,8 +205,9 @@ What you typed by hand can join the catalog, with the Member level on infrastruc
 
 Kadratis looks for the vulnerabilities of a technology only when it knows which published product it is. For a technology typed by hand, a line at the top of the **Overview** and **Vulnerabilities** tabs helps you link it. You need the Member level on infrastructure.
 
-- **Kadratis recognises the product**: it asks, for example "Is it VMware vSphere, by Broadcom?" **Yes** links it. **Another product** opens a search in the catalog and the names of CVE.org.
+- **Kadratis recognises the product**: it asks, for example "Is it VMware vSphere, by Broadcom?" The line under the question gives a minimum number of published vulnerabilities, and says when the distributor publishes them by package. **Yes** links it. **Another product** opens a search in the catalog and the names of CVE.org.
 - **Kadratis finds close names**: the **Vulnerabilities** tab asks "Is it one of these products?" and shows three products at most, from the catalog, CVE.org and the NVD. Each one comes with its publisher, a minimum number of published vulnerabilities and, when there is one, the record that already tracks it. **Choose** links the product. **Another product** opens the search.
+- **You took the identifiers off**: Kadratis asks again, on a technology linked to the catalog too. The entry of the catalog and its versions stay on the technology.
 - **No name is close**: the tab says "No known product resembles this name: no vulnerability is looked for". **Choose the product** opens the same search.
 
 The close names come from the lists Kadratis already holds. This search uses no AI and sends nothing outside. It is available when vulnerabilities are followed. The **Overview** tab then only says "No product linked: no vulnerability is looked for", with **Choose the product**.
@@ -225,7 +226,7 @@ The servers that carry the technology, one row per server and version:
 |---|---|
 | **Ref**, **Server** | The server. A cluster shows an icon before its name. Click the row to open it |
 | **Environment**, **Operating system** | Taken from the server |
-| **Version** | The version installed, followed in grey by its [exact version](#exact-version) when it is recorded. A dash means the version is unknown |
+| **Version** | The [exact version](#exact-version) installed when it is recorded, otherwise the version. A dash means the version is unknown |
 | **Via** | For a server that carries the technology through another one: the assets it is installed on. The column shows only when the tab has such a row |
 | **Notes** | Free text about this installation, for example "cluster node" |
 
@@ -372,6 +373,8 @@ When no version answers, or several, the label is created as a new version. `22.
 ### Exact version { #exact-version }
 
 A version such as 13.2 names a branch, and fixes come out under a longer number, such as 13.2.9. The link between a technology and a server or an application can hold that number: its exact version. It is optional, and Kadratis then judges the vulnerabilities on it. See [Exact version](vulnerabilities.md#exact-version).
+
+Everywhere a link is listed, the exact number takes the place of the version it says: `2.4.52-1ubuntu4.6` instead of 2.4. The version stays on hover, and it is the one the support dates follow. A number that does not say its version, such as a build of Windows, stands beside it in grey: 2022 `10.0.20348.2000`. An inventory fills in a number that is missing. A number you typed stays, and the import asks you when it reads another one.
 
 - **By hand**: open the version picker of the link, on the technology, the server or the application. Type the number in **Exact version**, above the list of versions, then press Enter or click outside the picker. Escape changes nothing. Empty the field to clear the number. A full number typed in the search field above it is taken the same way: `13.2.9` is offered with its version, 13.2. When you add a link, type the number before you pick the version.
 - **By file**: use the `installed_version` column of the [links files](#import-and-export-links). For the operating system of a server, the [assets file](assets.md#csv-importexport) has the `operating_system_installed_version` column. An empty cell keeps the stored number, and `-` clears it.

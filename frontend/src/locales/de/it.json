@@ -3582,6 +3582,7 @@
         "published_one": "Mindestens {{count, count}} veröffentlichte Schwachstelle",
         "published_other": "Mindestens {{count, count}} veröffentlichte Schwachstellen",
         "publishedNone": "Keine veröffentlichte Schwachstelle bekannt",
+        "byPackage": "Dieser Distributor veröffentlicht Schwachstellen pro Paket: Nur wenige tragen den Namen des Systems",
         "tracked": "bereits verfolgt unter",
         "nothingPublished": "Unter dem Namen dieses Produkts ist keine Schwachstelle veröffentlicht.",
         "choose": "Produkt auswählen",
