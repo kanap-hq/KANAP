@@ -114,7 +114,7 @@ Eine Zelle ohne Wert zeigt einen Strich.
 - **Abteilungen**: die für die Anwendung ausgewählten Abteilungen
 - **Abgeleitete Benutzer {Jahr}**: die Benutzer, die für die Unternehmen und Abteilungen der Anwendung im laufenden Jahr gezählt werden, oder im nächstliegenden Jahr mit Daten. Eine manuell erfasste Benutzerzahl ersetzt sie. Der Tooltip der Spaltenüberschrift erklärt das
 - **Hosting**: Abgeleitet von Server-Standorten, die App-Bereitstellungen zugewiesen sind. Eine Anwendung auf einem Cluster übernimmt auch die Standorte seiner Mitglieder
-- **Extern erreichbar**: Ob die App aus dem Internet zugänglich ist
+- **Extern zugänglich**: Ob die App aus dem Internet zugänglich ist
 - **SSO aktiviert** / **MFA aktiviert**: Authentifizierungsfunktionen
 - **Datenintegration / ETL**: Ob die App an Datenintegrationen teilnimmt
 - **OPEX-Zeilen** / **CAPEX-Zeilen** / **Verträge**: Verknüpfte Ausgaben und Verträge
@@ -343,7 +343,7 @@ Der Reiter Betrieb zeigt, wie Benutzer auf die Anwendung zugreifen (**Technik**)
 
 **Technik**:
 - **Zugriffsmethoden** (Mehrfachauswahl): Wie Benutzer auf diese Anwendung zugreifen. Optionen sind in den [IT-Landschaft-Einstellungen](it-ops-settings.md) konfigurierbar. Standards umfassen Web, Lokal installierte Anwendung, Mobile Anwendung, Proprietäre HMI (industrielle Schnittstelle), Terminal / CLI, VDI / Remote Desktop, Kiosk.
-- **Extern erreichbar**: Ob die Anwendung aus dem Internet zugänglich ist
+- **Extern zugänglich**: Ob die Anwendung aus dem Internet zugänglich ist
 - **Datenintegration / ETL**: Ob die Anwendung an Datenintegrations-Pipelines teilnimmt (versetzt diese App auch in den „Middleware"-Modus für die Schnittstellen- und Verbindungsansichten). Aktivieren Sie die Option, bevor Sie die Anwendung als Middleware einsetzen. Um sie zu deaktivieren, entfernen Sie die Anwendung zuerst aus den Routen, die sie als Middleware nutzen
 - **Kann Unteranwendungen haben**: Diese Anwendung in eine Suite verwandeln, die andere Anwendungen gruppiert. Solange Anwendungen in der Suite enthalten sind, können Sie das Kontrollkästchen nicht deaktivieren: Entfernen Sie sie zuerst aus der Suite
 
@@ -377,6 +377,12 @@ Eine Anwendung kann eine veröffentlichte Software sein, etwa WordPress oder Gra
 - **Intern entwickelt** sagt, dass die Anwendung Ihre eigene ist: Unter ihrem Namen ist keine Schwachstelle veröffentlicht. **Nicht mehr intern** nimmt das zurück.
 
 Wenn Sie bestätigen, wird die bei der Anwendung eingegebene Version auf jedem ihrer Server in Betrieb erfasst, der die Software noch nicht hat, oder bei der Anwendung selbst, wenn sie keinen Server hat.
+
+**Die Software bestimmen**: Für eine verfolgte Software ohne Kennung wird nach keiner Schwachstelle gesucht. Wenn Schwachstellen verfolgt werden, zeigt der Abschnitt dann höchstens drei Produkte mit ähnlichem Namen aus dem Katalog, von CVE.org und aus der NVD. Diese Suche kommt ohne KI aus und sendet nichts nach außen.
+
+- **Auswählen** gibt der Software die Kennungen dieses Produkts, und die Suche nach ihren Schwachstellen beginnt. **Rückgängig** in der Meldung entfernt sie wieder.
+- **Intern entwickelt** sagt, dass die Anwendung Ihre eigene ist. Kadratis bittet um Bestätigung, wenn Versionen erfasst sind, denn sie werden entfernt.
+- Passt keines davon, ergänzen Sie die [Kennungen](#application-identifiers) von Hand, oder ersetzen Sie die Software mit **Ändern**.
 
 **Was der Abschnitt zeigt**: den Namen und den Hersteller der Software, die anderen Anwendungen, die sie verfolgen (**Auch verfolgt von**), und eine Zeile pro Version, mit ihrem Server, dem Tag der Erfassung (**Von Hand** bei einer von Ihnen eingegebenen Version), ihrem Supportende und ihren Schwachstellen. Ein [Inventarimport](inventory-import.md) hält die Versionen aktuell.
 

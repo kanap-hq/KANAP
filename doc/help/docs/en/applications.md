@@ -378,6 +378,12 @@ An application can be a published product, such as WordPress or Grafana. When yo
 
 When you confirm, the version typed on the application is recorded on each of its servers in service that does not have the software yet, or on the application itself when it has no server.
 
+**Identifying the software**: a tracked software without an identifier has no vulnerability looked up. When vulnerabilities are followed, the section then shows three products at most with a close name, from the catalog, CVE.org and the NVD. This search uses no AI and sends nothing outside.
+
+- **Choose** gives the software the identifiers of that product, and the search for its vulnerabilities starts. **Undo**, in the notice, takes them back.
+- **Developed in house** says that the application is your own. Kadratis asks you to confirm when versions are recorded, because they are removed.
+- When none of them is right, add the [identifiers](#application-identifiers) by hand, or replace the software with **Change**.
+
 **What the section shows**: the name and the publisher of the software, the other applications that track it (**Also tracked by**), and one line per version, with its server, the day it was read (**By hand** for a version you typed), its end of support and its vulnerabilities. An [inventory import](inventory-import.md) keeps the versions up to date.
 
 - **Add a version** records a version on a server, or without a server. The list offers the known versions, newest first. You can also type another number. The cross at the end of a line removes it. When the application leaves a server, its software leaves it too, unless another application deployed there tracks the same software. A server out of service keeps its software.

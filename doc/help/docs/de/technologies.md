@@ -206,11 +206,16 @@ Was Sie von Hand erfasst haben, kann sich dem Katalog anschließen, mit der Stuf
 Kadratis sucht nur dann nach den Schwachstellen einer Technologie, wenn es weiß, um welches veröffentlichte Produkt es sich handelt. Bei einer von Hand erfassten Technologie hilft Ihnen eine Zeile oben auf den Reitern **Übersicht** und **Schwachstellen**, sie zu verknüpfen. Dafür brauchen Sie die Stufe Mitglied für die Infrastruktur.
 
 - **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware vSphere von Broadcom?“ **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
-- **Kadratis erkennt es nicht**: Wenn Schwachstellen verfolgt werden, zeigt die Zeile „Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht“. **Produkt auswählen** öffnet dieselbe Suche.
+- **Kadratis findet ähnliche Namen**: Der Reiter **Schwachstellen** fragt „Ist es eines dieser Produkte?“ und zeigt höchstens drei Produkte aus dem Katalog, von CVE.org und aus der NVD. Bei jedem stehen der Hersteller, eine Mindestzahl veröffentlichter Schwachstellen und, falls vorhanden, der Eintrag, der es bereits verfolgt. **Auswählen** verknüpft das Produkt. **Ein anderes Produkt** öffnet die Suche.
+- **Kein Name ist ähnlich**: Der Reiter zeigt „Kein bekanntes Produkt ähnelt diesem Namen: Es wird nach keiner Schwachstelle gesucht“. **Produkt auswählen** öffnet dieselbe Suche.
+
+Die ähnlichen Namen stammen aus den Listen, die Kadratis bereits hat. Diese Suche kommt ohne KI aus und sendet nichts nach außen. Sie steht zur Verfügung, wenn Schwachstellen verfolgt werden. Der Reiter **Übersicht** zeigt dann nur „Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht“, mit **Produkt auswählen**.
 
 Die Technologie behält ihren Namen, ihre Familie, ihren Hosting-Typ und ihre Verknüpfungen. Sie übernimmt die Kennungen des Produkts und dessen Hersteller, wenn Ihrer leer ist. Aus dem Katalog übernimmt sie auch die Versionen mit ihren Daten und die Beschreibung, wenn diese leer ist. Die Suche nach Schwachstellen beginnt sofort.
 
-In der Suche öffnet ein Produkt, das einer Ihrer Einträge bereits verfolgt, diesen Eintrag. Nach der Verknüpfung mit einem Namen von CVE.org bietet die Meldung **Rückgängig** an.
+In der Suche öffnet ein Produkt, das einer Ihrer Einträge bereits verfolgt, diesen Eintrag. Stammt das verknüpfte Produkt nicht aus dem Katalog, bietet die Meldung **Rückgängig** an, was seine Kennungen wieder entfernt.
+
+Unter dem Namen mancher Katalogprodukte, etwa Active Directory, ist nichts veröffentlicht. Ihr Reiter **Schwachstellen** zeigt „Unter dem Namen dieses Produkts ist keine Schwachstelle veröffentlicht.“
 
 ### Server
 

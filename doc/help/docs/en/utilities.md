@@ -84,7 +84,7 @@ The page then shows, from top to bottom:
 - **Vulnerability identifiers**: the CPE product identifiers and the CVE.org names that Kadratis uses to look up the vulnerabilities. The group is folded, and its title says what it holds.
 - **Notes**: free text.
 
-These sections work as they do on a technology: see [Technologies](technologies.md). When no product is linked to the utility, a line at the top of the page helps you choose it. See [Linking a technology to its product](technologies.md#known-product).
+These sections work as they do on a technology: see [Technologies](technologies.md). When no product is linked to the utility, the top of the page proposes products with a close name, or a search. See [Linking a technology to its product](technologies.md#known-product).
 
 A utility has no owner, support contact, contract, budget line, project, link or document. If one of your utilities needs them, change it to a technology or an application.
 

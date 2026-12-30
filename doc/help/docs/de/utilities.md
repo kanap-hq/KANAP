@@ -84,7 +84,7 @@ Die Seite zeigt dann, von oben nach unten:
 - **Schwachstellenkennungen**: die CPE-Produktkennungen und die CVE.org-Namen, mit denen Kadratis nach den Schwachstellen sucht. Die Gruppe ist eingeklappt, und ihr Titel sagt, was sie enthält.
 - **Notizen**: freier Text.
 
-Diese Abschnitte funktionieren wie bei einer Technologie: siehe [Technologien](technologies.md). Ist kein Produkt mit dem Dienstprogramm verknüpft, hilft Ihnen eine Zeile oben auf der Seite, es auszuwählen. Siehe [Eine Technologie mit ihrem Produkt verknüpfen](technologies.md#known-product).
+Diese Abschnitte funktionieren wie bei einer Technologie: siehe [Technologien](technologies.md). Ist kein Produkt mit dem Dienstprogramm verknüpft, schlägt der obere Teil der Seite Produkte mit ähnlichem Namen oder eine Suche vor. Siehe [Eine Technologie mit ihrem Produkt verknüpfen](technologies.md#known-product).
 
 Ein Dienstprogramm hat keine Verantwortlichen, Supportkontakte, Verträge, Budgetzeilen, Projekte, Links oder Dokumente. Braucht eines Ihrer Dienstprogramme sie, ändern Sie es in eine Technologie oder eine Anwendung.
 

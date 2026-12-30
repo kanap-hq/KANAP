@@ -206,11 +206,16 @@ Ce que vous avez saisi à la main peut rejoindre le catalogue, avec le niveau Me
 Kadratis ne recherche les vulnérabilités d'une technologie que s'il sait de quel produit publié il s'agit. Pour une technologie saisie à la main, une ligne en haut des onglets **Vue d'ensemble** et **Vulnérabilités** vous aide à la relier. Il faut le niveau Membre sur l'infrastructure.
 
 - **Kadratis reconnaît le produit** : il pose la question, par exemple « Est-ce VMware vSphere, de Broadcom ? » **Oui** le relie. **Un autre produit** ouvre une recherche dans le catalogue et les noms de CVE.org.
-- **Kadratis ne le reconnaît pas** : quand les vulnérabilités sont suivies, la ligne indique « Aucun produit relié : aucune vulnérabilité n'est recherchée ». **Choisir le produit** ouvre la même recherche.
+- **Kadratis trouve des noms proches** : l'onglet **Vulnérabilités** demande « Est-ce l'un de ces produits ? » et montre trois produits au plus, issus du catalogue, de CVE.org et de la NVD. Chacun est accompagné de son éditeur, d'un nombre minimal de vulnérabilités publiées et, quand elle existe, de la fiche qui le suit déjà. **Choisir** relie le produit. **Un autre produit** ouvre la recherche.
+- **Aucun nom n'est proche** : l'onglet indique « Aucun produit connu ne ressemble à ce nom : aucune vulnérabilité n'est recherchée ». **Choisir le produit** ouvre la même recherche.
+
+Les noms proches viennent des listes que Kadratis possède déjà. Cette recherche se fait sans IA et n'envoie rien au dehors. Elle est disponible quand les vulnérabilités sont suivies. L'onglet **Vue d'ensemble** indique alors seulement « Aucun produit relié : aucune vulnérabilité n'est recherchée », avec **Choisir le produit**.
 
 La technologie garde son nom, sa famille, son type d'hébergement et ses liens. Elle prend les identifiants du produit, et son éditeur quand le vôtre est vide. Depuis le catalogue, elle prend aussi les versions avec leurs dates, et la description quand elle est vide. La recherche des vulnérabilités commence aussitôt.
 
-Dans la recherche, un produit que l'une de vos fiches suit déjà ouvre cette fiche. Quand vous reliez la technologie à un nom de CVE.org, la notification propose **Annuler**.
+Dans la recherche, un produit que l'une de vos fiches suit déjà ouvre cette fiche. Quand le produit relié ne vient pas du catalogue, la notification propose **Annuler**, qui retire ses identifiants.
+
+Rien n'est publié sous le nom de certains produits du catalogue, comme Active Directory. Leur onglet **Vulnérabilités** indique « Aucune vulnérabilité n'est publiée sous le nom de ce produit. »
 
 ### Serveurs
 

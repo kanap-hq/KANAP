@@ -206,11 +206,16 @@ Lo que usted introdujo a mano puede unirse al catálogo, con el nivel Miembro en
 Kadratis solo busca las vulnerabilidades de una tecnología cuando sabe de qué producto publicado se trata. Para una tecnología introducida a mano, una línea en la parte superior de las pestañas **Vista general** y **Vulnerabilidades** le ayuda a vincularla. Necesita el nivel Miembro en la infraestructura.
 
 - **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware vSphere, de Broadcom?» **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
-- **Kadratis no lo reconoce**: cuando se siguen las vulnerabilidades, la línea indica «Ningún producto vinculado: no se busca ninguna vulnerabilidad». **Elegir el producto** abre la misma búsqueda.
+- **Kadratis encuentra nombres parecidos**: la pestaña **Vulnerabilidades** pregunta «¿Es uno de estos productos?» y muestra tres productos como máximo, del catálogo, de CVE.org y de la NVD. Cada uno aparece con su editor, un número mínimo de vulnerabilidades publicadas y, si existe, la ficha que ya lo sigue. **Elegir** vincula el producto. **Otro producto** abre la búsqueda.
+- **Ningún nombre se parece**: la pestaña indica «Ningún producto conocido se parece a este nombre: no se busca ninguna vulnerabilidad». **Elegir el producto** abre la misma búsqueda.
+
+Los nombres parecidos proceden de las listas que Kadratis ya tiene. Esta búsqueda no usa IA y no envía nada al exterior. Está disponible cuando se siguen las vulnerabilidades. La pestaña **Vista general** indica entonces solo «Ningún producto vinculado: no se busca ninguna vulnerabilidad», con **Elegir el producto**.
 
 La tecnología conserva su nombre, su familia, su tipo de alojamiento y sus vínculos. Toma los identificadores del producto, y su editor cuando el suyo está vacío. Desde el catálogo, toma también las versiones con sus fechas, y la descripción cuando está vacía. La búsqueda de vulnerabilidades empieza al instante.
 
-En la búsqueda, un producto que una de sus fichas ya sigue abre esa ficha. Después de vincularla a un nombre de CVE.org, el aviso ofrece **Deshacer**.
+En la búsqueda, un producto que una de sus fichas ya sigue abre esa ficha. Cuando el producto vinculado no procede del catálogo, el aviso ofrece **Deshacer**, que retira sus identificadores.
+
+No se publica nada con el nombre de algunos productos del catálogo, como Active Directory. Su pestaña **Vulnerabilidades** indica «No hay ninguna vulnerabilidad publicada con el nombre de este producto.»
 
 ### Servidores
 

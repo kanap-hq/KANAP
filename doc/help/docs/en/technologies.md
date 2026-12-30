@@ -206,11 +206,16 @@ What you typed by hand can join the catalog, with the Member level on infrastruc
 Kadratis looks for the vulnerabilities of a technology only when it knows which published product it is. For a technology typed by hand, a line at the top of the **Overview** and **Vulnerabilities** tabs helps you link it. You need the Member level on infrastructure.
 
 - **Kadratis recognises the product**: it asks, for example "Is it VMware vSphere, by Broadcom?" **Yes** links it. **Another product** opens a search in the catalog and the names of CVE.org.
-- **Kadratis does not recognise it**: when vulnerabilities are followed, the line says "No product linked: no vulnerability is looked for". **Choose the product** opens the same search.
+- **Kadratis finds close names**: the **Vulnerabilities** tab asks "Is it one of these products?" and shows three products at most, from the catalog, CVE.org and the NVD. Each one comes with its publisher, a minimum number of published vulnerabilities and, when there is one, the record that already tracks it. **Choose** links the product. **Another product** opens the search.
+- **No name is close**: the tab says "No known product resembles this name: no vulnerability is looked for". **Choose the product** opens the same search.
+
+The close names come from the lists Kadratis already holds. This search uses no AI and sends nothing outside. It is available when vulnerabilities are followed. The **Overview** tab then only says "No product linked: no vulnerability is looked for", with **Choose the product**.
 
 The technology keeps its name, family, hosting type and links. It takes the identifiers of the product, and its publisher when yours is empty. From the catalog, it also takes the versions with their dates, and the description when it is empty. The search for vulnerabilities starts at once.
 
-In the search, a product that one of your records already follows opens that record. After linking to a name of CVE.org, the notice offers **Undo**.
+In the search, a product that one of your records already follows opens that record. When the product you link does not come from the catalog, the notice offers **Undo**, which takes its identifiers back.
+
+Nothing is published under the name of some catalog products, such as Active Directory. Their **Vulnerabilities** tab says "No vulnerability is published under the name of this product."
 
 ### Servers
 

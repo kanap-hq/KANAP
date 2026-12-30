@@ -378,6 +378,12 @@ Una aplicación puede ser un software publicado, como WordPress o Grafana. Cuand
 
 Cuando confirma, la versión escrita en la aplicación se registra en cada uno de sus servidores en servicio que aún no tiene el software, o en la propia aplicación cuando no tiene servidor.
 
+**Identificar el software**: no se busca ninguna vulnerabilidad para un software seguido sin identificador. Cuando se siguen las vulnerabilidades, la sección muestra entonces tres productos como máximo de nombre parecido, del catálogo, de CVE.org y de la NVD. Esta búsqueda no usa IA y no envía nada al exterior.
+
+- **Elegir** da al software los identificadores de ese producto, y empieza la búsqueda de sus vulnerabilidades. **Deshacer**, en el aviso, los retira.
+- **Desarrollada internamente** dice que la aplicación es suya. Kadratis le pide confirmación cuando hay versiones registradas, porque se eliminan.
+- Cuando ninguno es el correcto, añada los [identificadores](#application-identifiers) a mano, o sustituya el software con **Cambiar**.
+
 **Lo que muestra la sección**: el nombre y el editor del software, las demás aplicaciones que lo siguen (**También lo sigue**), y una línea por versión, con su servidor, el día en que se leyó (**A mano** para una versión que usted escribió), su fin de soporte y sus vulnerabilidades. Una [importación del inventario](inventory-import.md) mantiene al día las versiones.
 
 - **Añadir una versión** registra una versión en un servidor, o sin servidor. La lista ofrece las versiones conocidas, la más reciente primero. También puede escribir otro número. La cruz al final de una línea la quita. Cuando la aplicación deja un servidor, su software también lo deja, salvo si otra aplicación desplegada en él sigue el mismo software. Un servidor fuera de servicio conserva el suyo.

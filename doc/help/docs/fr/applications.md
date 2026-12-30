@@ -378,6 +378,12 @@ Une application peut être un logiciel publié, comme WordPress ou Grafana. Quan
 
 Quand vous confirmez, la version saisie sur l'application est renseignée sur chacun de ses serveurs en service qui n'a pas encore le logiciel, ou sur l'application elle-même quand elle n'a pas de serveur.
 
+**Identifier le logiciel** : aucune vulnérabilité n'est recherchée pour un logiciel suivi sans identifiant. Quand les vulnérabilités sont suivies, la section montre alors trois produits au plus dont le nom est proche, issus du catalogue, de CVE.org et de la NVD. Cette recherche se fait sans IA et n'envoie rien au dehors.
+
+- **Choisir** donne au logiciel les identifiants de ce produit, et la recherche de ses vulnérabilités commence. **Annuler**, dans la notification, les retire.
+- **Développée en interne** dit que l'application est la vôtre. Kadratis vous demande de confirmer quand des versions sont renseignées, car elles sont supprimées.
+- Quand aucun ne convient, ajoutez les [identifiants](#application-identifiers) à la main, ou remplacez le logiciel avec **Modifier**.
+
 **Ce que montre la section** : le nom et l'éditeur du logiciel, les autres applications qui le suivent (**Suivi aussi par**), et une ligne par version, avec son serveur, le jour où elle a été relevée (**À la main** pour une version que vous avez saisie), sa fin de support et ses vulnérabilités. Un [import de l'inventaire](inventory-import.md) tient les versions à jour.
 
 - **Ajouter une version** renseigne une version sur un serveur, ou sans serveur. La liste propose les versions connues, la plus récente d'abord. Vous pouvez aussi taper un autre numéro. La croix au bout d'une ligne la retire. Quand l'application quitte un serveur, son logiciel le quitte aussi, sauf si une autre application qui suit le même logiciel y est déployée. Un serveur hors service garde le sien.

@@ -84,7 +84,7 @@ La página muestra después, de arriba abajo:
 - **Identificadores de vulnerabilidad**: los identificadores de producto CPE y los nombres de CVE.org con los que Kadratis busca las vulnerabilidades. El grupo está plegado, y su título dice lo que contiene.
 - **Notas**: texto libre.
 
-Estas secciones funcionan como en una tecnología: consulte [Tecnologías](technologies.md). Cuando la utilidad no tiene ningún producto vinculado, una línea en la parte superior de la página le ayuda a elegirlo. Consulte [Vincular una tecnología a su producto](technologies.md#known-product).
+Estas secciones funcionan como en una tecnología: consulte [Tecnologías](technologies.md). Cuando la utilidad no tiene ningún producto vinculado, la parte superior de la página propone productos de nombre parecido o una búsqueda. Consulte [Vincular una tecnología a su producto](technologies.md#known-product).
 
 Una utilidad no tiene responsables, contactos de soporte, contratos, líneas presupuestarias, proyectos, enlaces ni documentos. Si una de sus utilidades los necesita, cámbiela a tecnología o a aplicación.
 

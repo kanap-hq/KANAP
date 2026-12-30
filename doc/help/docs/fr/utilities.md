@@ -84,7 +84,7 @@ La page montre ensuite, de haut en bas :
 - **Identifiants de vulnérabilité** : les identifiants de produit CPE et les noms CVE.org dont Kadratis se sert pour rechercher les vulnérabilités. Le groupe est replié, et son titre dit ce qu'il contient.
 - **Notes** : un texte libre.
 
-Ces sections fonctionnent comme sur une technologie : voir [Technologies](technologies.md). Quand aucun produit n'est relié à l'utilitaire, une ligne en haut de la page vous aide à le choisir. Voir [Relier une technologie à son produit](technologies.md#known-product).
+Ces sections fonctionnent comme sur une technologie : voir [Technologies](technologies.md). Quand aucun produit n'est relié à l'utilitaire, le haut de la page propose des produits au nom proche, ou une recherche. Voir [Relier une technologie à son produit](technologies.md#known-product).
 
 Un utilitaire n'a ni responsable, ni contact de support, ni contrat, ni ligne budgétaire, ni projet, ni lien, ni document. Si l'un de vos utilitaires en a besoin, changez-le en technologie ou en application.
 
