@@ -56,6 +56,8 @@ Unter jedem Schalter nennt eine Zeile Datum und Uhrzeit des letzten erfolgreiche
 
 Die von Herstellern angekündigten Korrekturen haben eine Zeile mehr: Datum und Uhrzeit, zu denen ihre Datei erstellt wurde. Nach mehr als 24 Stunden wird die Zeile orange und sagt, dass neue Korrekturen nicht mehr ankommen: Die Veröffentlichung der Datei oder Ihr Spiegel steht still. Die bereits abgerufenen Korrekturen zählen weiterhin.
 
+Wenn E-Mails zu Schwachstellen nicht gesendet werden konnten, nennt eine Zeile unter dem Schalter der Schwachstellen ihre Anzahl, zum Beispiel „2 E-Mails warten auf den Versand“. Die nächste Zeile nennt Datum und Ursache des letzten Fehlers, etwa einen Mailserver, der die Verbindung ablehnt. Im gehosteten Dienst umfasst die Anzahl alle aktiven Arbeitsbereiche. Kadratis versucht es bei den nächsten Abrufen erneut, 7 Tage lang. Danach werden die E-Mails aufgegeben: Die Zeile sagt „Einige E-Mails zu Schwachstellen wurden nicht versendet“, und die Ursache bleibt bis zum nächsten erfolgreichen Versand stehen. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
+
 Wenn die geplante Aufgabe einer Quelle unter [Geplante Aufgaben](scheduled-tasks.md) ausgeschaltet ist, sagt eine Zeile es: Nur die auf Anforderung gestarteten Abrufe laufen. Die CVE.org-Liste, die Linux-Pakete und die von Herstellern angekündigten Korrekturen haben keine eigene Aufgabe; sie werden von der Aufgabe `vulnerability-feed` abgerufen.
 
 ## NVD-Schlüssel

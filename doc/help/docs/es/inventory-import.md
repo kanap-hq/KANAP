@@ -114,7 +114,7 @@ Cuando el inventario y una ficha no dicen lo mismo, es una pregunta como las dem
 | Un software o un sistema operativo que alguien quitó de la ficha y que el inventario todavía lee | **Volver a poner** o **Dejar quitado**. |
 | Un servidor que el inventario ya no lee | **Retirar la ficha** le da el ciclo de vida Retirado y no elimina nada. **Conservar** deja la ficha como está. |
 | La aplicación del software no tiene despliegue en el entorno del servidor, o tiene varios | Elija el **Despliegue** y después **Confirmar**. O **Ignorar**. |
-| Hay varias respuestas posibles, o el valor corresponde a otra fuente como Netbox | **Abrir la ficha** para resolverlo ahí, o **Conservar**. |
+| Hay varias respuestas posibles, como dos números exactos que se contradicen, o el valor corresponde a otra fuente como Netbox | **Abrir la ficha** para resolverlo ahí, o **Conservar**. |
 
 **¿En qué despliegue está este servidor?** El menú muestra los despliegues en servicio de la aplicación y después un despliegue nuevo para cada entorno que no tiene ninguno. **Otro despliegue…** crea uno junto a los demás, por ejemplo un segundo despliegue de producción para una empresa: indique su entorno, su nombre y sus empresas. Las empresas propuestas son las de la aplicación. Kadratis selecciona el único despliegue de la aplicación, o uno nuevo en el entorno del servidor. Cámbielo si hace falta. Cuando la aplicación tiene exactamente un despliegue en ese entorno, Kadratis no pregunta nada: la línea del software lo muestra en **Lo que va a cambiar**, y puede cambiarlo ahí. Si el despliegue elegido ya no está en servicio en el momento de la actualización, la pregunta vuelve. Cuando varios servidores plantean la misma pregunta para una aplicación, marque **También para los demás servidores en este caso** para responder una sola vez.
 
@@ -196,6 +196,8 @@ Por ejemplo, usted introdujo Grafana 13.2 en un servidor, sin su número exacto,
 
 - Solo se escribe el número. La versión, la nota y el autor del vínculo se conservan, y el historial del servidor indica qué importación completó el número.
 - En cuanto usted cambia o vacía el número, es suyo. Una importación ya no lo escribe, y Kadratis le pregunta cuando lee otro.
+- Cuando dos campos o dos inventarios dicen más o menos del mismo número, se conserva el más preciso. Una lectura posterior menos precisa no lo quita. Esto importa en Windows, donde la última parte es el nivel de parche: `10.0.20348.2402` se conserva cuando una lectura dice solo `10.0.20348`.
+- Cuando un servidor Windows se lee con dos niveles de parche que se contradicen, como `10.0.20348.2402` y `10.0.20348.2966`, Kadratis no toma ninguno y le pide que introduzca el correcto en la ficha. Si usted ya introdujo uno de los dos, no pregunta nada.
 - Cuando retoma el software o el servidor, un número completado por una importación se vacía de nuevo. Uno que usted introdujo se conserva.
 - En un vínculo que usted introdujo, la actualización automática de GLPI espera a que usted mismo haya actualizado una vez. Después, mantiene el número al día por sí sola.
 

@@ -114,7 +114,7 @@ Wenn das Inventar und ein Datensatz nicht übereinstimmen, ist das eine Frage wi
 | Software oder ein Betriebssystem, das jemand aus dem Datensatz entfernt hat und das Inventar noch liest | **Wieder eintragen** oder **Weglassen**. |
 | Ein Server, den das Inventar nicht mehr liest | **Datensatz außer Betrieb setzen** gibt ihm den Lebenszyklus „Außer Betrieb“ und löscht nichts. **Behalten** lässt den Datensatz, wie er ist. |
 | Die Anwendung der Software hat keine Bereitstellung in der Umgebung des Servers oder mehrere | Wählen Sie die **Bereitstellung**, dann **Bestätigen**. Oder **Ignorieren**. |
-| Mehrere Antworten sind möglich, oder der Wert gehört zu einer anderen Quelle wie Netbox | **Datensatz öffnen**, um es dort zu klären, oder **Behalten**. |
+| Mehrere Antworten sind möglich, etwa bei zwei genauen Nummern, die sich widersprechen, oder der Wert gehört zu einer anderen Quelle wie Netbox | **Datensatz öffnen**, um es dort zu klären, oder **Behalten**. |
 
 **In welcher Bereitstellung ist dieser Server?** Das Menü listet die Bereitstellungen der Anwendung in Betrieb auf, dann eine neue Bereitstellung für jede Umgebung, die keine hat. **Andere Bereitstellung…** legt eine neben den anderen an, zum Beispiel eine zweite Produktionsbereitstellung für ein Unternehmen: Geben Sie ihre Umgebung, ihren Namen und ihre Unternehmen an. Angeboten werden die Unternehmen der Anwendung. Kadratis wählt die einzige Bereitstellung der Anwendung aus, oder eine neue in der Umgebung des Servers. Ändern Sie sie bei Bedarf. Hat die Anwendung in dieser Umgebung genau eine Bereitstellung, fragt Kadratis nichts: Die Zeile der Software zeigt sie unter **Was sich ändert**, und Sie können sie dort ändern. Ist die gewählte Bereitstellung bei der Aktualisierung nicht mehr in Betrieb, kommt die Frage zurück. Stellen mehrere Server dieselbe Frage zu einer Anwendung, setzen Sie das Häkchen bei **Auch für die anderen Server in diesem Fall**, um nur einmal zu antworten.
 
@@ -196,6 +196,8 @@ Ein Beispiel: Sie haben Grafana 13.2 auf einem Server erfasst, ohne die genaue N
 
 - Nur die Nummer wird geschrieben. Die Version, die Notiz und der Autor der Verknüpfung bleiben, und die Historie des Servers sagt, welcher Import die Nummer eingetragen hat.
 - Sobald Sie die Nummer ändern oder leeren, gehört sie Ihnen. Ein Import schreibt sie nicht mehr, und Kadratis fragt Sie, wenn es eine andere liest.
+- Wenn zwei Felder oder zwei Inventare mehr oder weniger von derselben Nummer angeben, bleibt die genaueste erhalten. Eine spätere, weniger genaue Angabe entfernt sie nicht. Das ist bei Windows wichtig, wo der letzte Teil der Patchstand ist: `10.0.20348.2402` bleibt, wenn eine Angabe nur `10.0.20348` lautet.
+- Wenn ein Windows-Server mit zwei Patchständen gelesen wird, die sich widersprechen, etwa `10.0.20348.2402` und `10.0.20348.2966`, übernimmt Kadratis keinen davon und bittet Sie, den richtigen im Datensatz einzutragen. Haben Sie bereits einen der beiden eingetragen, fragt es nicht.
 - Wenn Sie die Entscheidung zur Software oder zum Server aufheben, wird eine von einem Import eingetragene Nummer wieder geleert. Eine von Ihnen eingetragene bleibt.
 - Bei einer von Ihnen erfassten Verknüpfung wartet die automatische Aktualisierung aus GLPI, bis Sie selbst einmal aktualisiert haben. Danach hält sie die Nummer von selbst aktuell.
 

@@ -56,6 +56,8 @@ Bajo cada interruptor, una línea da la fecha y la hora de la última lectura co
 
 Las correcciones anunciadas por los editores tienen una línea más: la fecha y la hora en que se generó su archivo. Pasadas 24 horas, la línea se pone naranja e indica que ya no llegan correcciones nuevas: la publicación del archivo, o su réplica, se ha detenido. Las correcciones ya leídas siguen contando.
 
+Cuando no se pudieron enviar correos sobre vulnerabilidades, una línea bajo el interruptor de las vulnerabilidades indica su número, por ejemplo «2 correos pendientes de envío». La línea siguiente da la fecha y la causa del último fallo, como un servidor de correo que rechaza la conexión. En el servicio alojado, el número abarca todos los espacios de trabajo activos. Kadratis lo intenta de nuevo en las lecturas siguientes, durante 7 días. Después, los correos se abandonan: la línea indica «Algunos correos sobre vulnerabilidades no se enviaron», y la causa sigue visible hasta el próximo envío correcto. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
+
 Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org, los paquetes Linux y las correcciones anunciadas por los editores no tienen tarea propia; los lee la tarea `vulnerability-feed`.
 
 ## Clave de la NVD

@@ -445,13 +445,14 @@ Kategorien zur Einordnung der Einträge im Vorfallsregister.
 
 ## Schwachstellen { #vulnerabilities }
 
-Der Tab **Schwachstellen** enthält sechs Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
+Der Tab **Schwachstellen** enthält sieben Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
 
 | Einstellung | Was sie bewirkt | Standard |
 |---|---|---|
 | **Betriebssysteme** | Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden. **Wenn die genaue Version bekannt ist**: für die Server, deren genaue Version erfasst und vergleichbar ist, etwa bei Windows Server. **Immer**: für alle Server, auch mit Linux. **Nie**: für keinen Server | **Wenn die genaue Version bekannt ist** |
 | **Schweregrad** | Der niedrigste Schweregrad, der per E-Mail gesendet wird: **Kritisch**, **Hoch**, **Mittel** oder **Niedrig** | **Hoch** |
 | **Zu bestätigende Schwachstellen** | Ob die E-Mails die Schwachstellen umfassen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Ihre Spalte **Abgleich** beginnt mit „Zu bestätigen“ | Ein |
+| **Benachrichtigen, wenn niemand verantwortlich ist** | Die Personen, die die E-Mails zu Technologien und Anwendungssoftware ohne IT-Verantwortlichen mit aktivem Konto erhalten. Jede Person muss die Infrastruktur lesen dürfen und E-Mail-Benachrichtigungen aktiviert haben. Dienstprogramme und Linux-Pakete lösen keine E-Mail aus | Niemand |
 | **Kad prüft jeden Import** | Ob Kad nach jedem [Inventarimport](inventory-import.md#kad) die Fragen beantwortet, die er beantworten kann. Ist die Einstellung aus, prüft er auf Ihre Anfrage. Sie erscheint, wenn Ihr Arbeitsbereich den Assistenten hat | Ein |
 | **Im Inventar gelesene Dienstprogramme erfassen** | Ob der [Inventarimport](inventory-import.md#utilities) gängige Werkzeuge wie Chrome, 7-Zip oder Agenten erfasst. Ist die Einstellung aus, lässt er neue beiseite, und Ihre aktuellen Datensätze bleiben | Ein |
 | **Dienstprogramme in die Schwachstellenwarnungen aufnehmen** | Ob die Schwachstellen Ihrer [Dienstprogramme](utilities.md#alerts) in den Listen, in den Datensätzen und im Dashboard zählen. Ist die Einstellung aus, bleiben sie im Datensatz jedes Dienstprogramms und auf der Seite Schwachstellen sichtbar | Aus |
@@ -460,7 +461,7 @@ Der Tab **Schwachstellen** enthält sechs Einstellungen für den ganzen Arbeitsb
 
 **Dienstprogramme in die Schwachstellenwarnungen aufnehmen** gilt für die Dienstprogramme, deren Warnungen niemand eingestellt hat. Hat jemand den Schalter eines Dienstprogramms oder einer seiner Versionen betätigt, bleibt diese Wahl bestehen. Das Einschalten kündigt nichts an, was vorher veröffentlicht wurde.
 
-**Schweregrad** und **Zu bestätigende Schwachstellen**, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
+**Schweregrad**, **Zu bestätigende Schwachstellen** und **Benachrichtigen, wenn niemand verantwortlich ist**, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
 
 ---
 
