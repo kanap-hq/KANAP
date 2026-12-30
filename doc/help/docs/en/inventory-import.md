@@ -114,7 +114,7 @@ When the inventory and a record disagree, that is a question like the others. Wh
 | Software or an operating system someone removed from the record, and the inventory still reads | **Put back** or **Leave it out**. |
 | A server the inventory no longer reads | **Retire the record** gives it the Retired lifecycle and deletes nothing. **Keep** leaves the record as it is. |
 | The application of the software has no deployment in the environment of the server, or has several | Choose the **Deployment**, then **Confirm**. Or **Ignore**. |
-| Several answers are possible, or the value belongs to another source such as Netbox | **Open the record** to settle it there, or **Keep**. |
+| Several answers are possible, such as two exact numbers that contradict each other, or the value belongs to another source such as Netbox | **Open the record** to settle it there, or **Keep**. |
 
 **Which deployment is this server in?** The menu lists the deployments in service of the application, then a new deployment for each environment that has none. **Other deployment…** creates one beside the others, for example a second production deployment for one company: give its environment, its name and its companies. The companies offered are those of the application. Kadratis selects the only deployment of the application, or a new one in the environment of the server. Change it if needed. When the application has exactly one deployment in that environment, Kadratis asks nothing: the line of the software shows it under **What will change**, and you can change it there. If the deployment you chose is no longer in service at the update, the question comes back. When several servers raise the same question for an application, tick **Also for the other servers in this case** to answer once.
 
@@ -196,6 +196,8 @@ For example, you entered Grafana 13.2 on a server, without its exact number, and
 
 - Only the number is written. The version, the note and the author of the link stay, and the history of the server says which import filled the number.
 - As soon as you change or empty the number, it is yours. An import no longer writes it, and Kadratis asks you when it reads another one.
+- When two fields or two inventories give more or less of the same number, the most precise one is kept. A less precise reading later does not remove it. This matters for Windows, whose last part is the patch level: `10.0.20348.2402` stays when a reading says only `10.0.20348`.
+- When a Windows server is read with two patch levels that contradict each other, such as `10.0.20348.2402` and `10.0.20348.2966`, Kadratis takes neither and asks you to enter the right one on the record. If you have already entered one of the two, it asks nothing.
 - When you take back the software or the server, a number filled by an import is emptied again. One you entered stays.
 - The automatic update of GLPI waits until you have updated once yourself on a link you entered. After that, it keeps the number up to date by itself.
 

@@ -56,6 +56,8 @@ Under each switch, a line gives the date and time of the last successful reading
 
 The fixes announced by vendors have one more line: the date and time their file was written. Past 24 hours, the line turns orange and says that new fixes no longer arrive: the publication of the file, or your mirror, has stopped. The fixes already read still count.
 
+When vulnerability emails could not be sent, a line under the switch of the vulnerabilities gives their number, for example "2 emails waiting to be sent". The next line gives the date and the cause of the last failure, such as a mail server that refuses the connection. On the hosted service, the number covers every active workspace. Kadratis tries again at the next readings, for 7 days. After that, the emails are given up: the line says "Some vulnerability emails were not sent", and the cause stays until an email is sent. See [Email notifications](vulnerabilities.md#email-notifications).
+
 When the scheduled task of a source is turned off in [Scheduled tasks](scheduled-tasks.md), a line says so: only the readings started on demand run. The CVE.org list, the Linux packages and the fixes announced by vendors have no task of their own; they are read by the `vulnerability-feed` task.
 
 ## NVD key

@@ -445,13 +445,14 @@ Categories used to classify entries in the incident register.
 
 ## Vulnerabilities { #vulnerabilities }
 
-The **Vulnerabilities** tab holds six settings for the whole workspace. Each choice is saved as soon as you make it.
+The **Vulnerabilities** tab holds seven settings for the whole workspace. Each choice is saved as soon as you make it.
 
 | Setting | What it does | Default |
 |---|---|---|
 | **Operating systems** | When the vulnerabilities of a server's operating system are counted and sent by email. **When the exact version is known**: for the servers whose exact version is recorded and comparable, such as Windows Server. **Always**: for every server, Linux included. **Never**: for no server | **When the exact version is known** |
 | **Severity** | The lowest severity sent by email: **Critical**, **High**, **Medium** or **Low** | **High** |
 | **Vulnerabilities to confirm** | Whether the emails include the vulnerabilities the known version or the sources cannot settle. Their **Match** column starts with "To confirm" | On |
+| **Notify when nobody is responsible** | The people who receive the emails about technologies and application software without an IT owner whose account is enabled. Each person must be able to read the infrastructure and have email notifications on. Utilities and Linux packages send no email | Nobody |
 | **Kad checks each import** | Whether Kad answers what it can of the questions after each [inventory import](inventory-import.md#kad). Off, it checks when you ask. It shows when your workspace has the assistant | On |
 | **Record the utilities read in the inventory** | Whether the [inventory import](inventory-import.md#utilities) records common tools such as Chrome, 7-Zip or agents. Off, it leaves the new ones aside, and your current records stay | On |
 | **Include the utilities in vulnerability alerts** | Whether the vulnerabilities of your [utilities](utilities.md#alerts) count in the lists, on the records and on the dashboard. Off, they stay visible on the record of each utility and on the Vulnerabilities page | Off |
@@ -460,7 +461,7 @@ The **Vulnerabilities** tab holds six settings for the whole workspace. Each cho
 
 **Include the utilities in vulnerability alerts** applies to the utilities whose alerts nobody has set. When someone has used the switch of a utility or of one of its versions, that choice stays. Turning the setting on announces nothing published before.
 
-**Severity** and **Vulnerabilities to confirm**, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
+**Severity**, **Vulnerabilities to confirm** and **Notify when nobody is responsible**, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
 
 ---
 
