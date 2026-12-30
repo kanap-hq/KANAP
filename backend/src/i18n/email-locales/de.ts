@@ -167,6 +167,9 @@ export const de: EmailStrings = {
       heading: 'Neue Schwachstellen in Ihren Technologien',
       introOne: '1 neue Schwachstelle betrifft Technologien, für die Sie IT-verantwortlich sind. Prüfen Sie sie und legen Sie ihren Status fest.',
       intro: '{{count}} neue Schwachstellen betreffen Technologien, für die Sie IT-verantwortlich sind. Prüfen Sie sie und legen Sie ihren Status fest.',
+      introWithoutOwnerOne: '1 neue Schwachstelle betrifft die Technologien Ihres Arbeitsbereichs. Prüfen Sie sie und legen Sie ihren Status fest.',
+      introWithoutOwner: '{{count}} neue Schwachstellen betreffen die Technologien Ihres Arbeitsbereichs. Prüfen Sie sie und legen Sie ihren Status fest.',
+      withoutOwner: 'Ohne IT-Verantwortlichen',
       severities: {
         critical: 'Kritisch',
         high: 'Hoch',

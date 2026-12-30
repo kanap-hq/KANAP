@@ -1,10 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { Features } from '../config/features';
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { DataSource, EntityManager } from 'typeorm';
 import { EmailAttachment, EmailService } from '../email/email.service';
 import { StorageService } from '../common/storage/storage.service';
-import { resolveNotificationBaseUrl } from '../common/url';
+import { resolveConfiguredAppBaseUrl, resolveNotificationBaseUrl } from '../common/url';
 import { withTenant } from '../common/tenant-runner';
 import { NeverRejects } from '../common/never-rejects';
 import { claimNotificationKeys, NOTIFICATION_DEDUPE_WINDOW_MS, notificationDedupeKey } from './notification-dedupe';
@@ -30,6 +31,7 @@ import { renderCommentEmail } from '../common/markdown-worker';
 import { EmailBranding, loadTenantEmailBranding } from '../email/email-branding';
 import { workspaceEmailSender } from '../email/email-config';
 import { getEmailStrings, resolveEmailLocale } from '../i18n/email-i18n';
+import { AppAddressMissingError, closedMails, mailFailureCode, VULNERABILITY_MAIL_TABLE, type MailFailureCode } from '../vulnerabilities/vulnerability-mail-log';
 import { personsByReadAccess, SCOPED_TASK_OBJECT_TYPES } from '../data-access/can-read';
 
 type ItemType = 'request' | 'project' | 'task' | 'contract' | 'opex' | 'capex' | 'asset' | 'application' | 'location' | 'connection' | 'interface' | 'document';
@@ -58,10 +60,14 @@ export type VulnerabilityCandidate = {
   item: VulnerabilityDigestItem;
   /** For each version of the item, in its order, which earlier e-mails told of it (`FRESH`, `vulnerability-notifications.service.ts`); moments in milliseconds. */
   told: Array<{ label: string | null; covered: boolean; from: number | null; after: number | null }>;
+  /** For each version of the item, in its order, the versions of the technology it stands for; null, a link that names none. */
+  versionIds: Array<Array<string | null>>;
 };
 
 /** What one recipient is told at the end of a run of the feed. */
 export type VulnerabilityDigest = {
+  /** The id its traces carry (`vulnerability-mail-log.ts`), and the one its button opens. */
+  id: string;
   recipient: { userId: string; email: string; locale: string | null };
   items: VulnerabilityDigestItem[];
   /** Announced to this person before, and ruled out since by a source. */
@@ -1421,9 +1427,11 @@ export class NotificationsService {
    *   `versions` it told of and their `labels`; plus `:exploited`, once for the CVE, when an already
    *   found CVE enters a catalog of exploited CVE), so a row deleted and found again later, or a second
    *   run, sends nothing twice. A claim older than the one that said the CVE ruled out
-   *   (`:ruled_out`) no longer counts. A claim without `versions` comes from before they were kept;
+   *   (`:ruled_out`) no longer counts. A claim without `versions` comes from before they were kept.
+   *   One whose e-mail went out without it does not count either (`said`, `vulnerability-mail-log.ts`);
    *   the advisory lock serialises two claims of the tenant;
-   * - one digest per recipient, every CVE of a technology listed once with its versions.
+   * - one digest per recipient, every CVE of a technology listed once with its versions. Its id is on
+   *   each claim, with the versions of the technology it covers (`version_ids`).
    */
   async claimVulnerabilityDigests(
     manager: EntityManager,
@@ -1448,43 +1456,58 @@ export class NotificationsService {
     const keys = optedIn.map(keyOf);
     const ruledOutKeyOf = (c: VulnerabilityCandidate) => `${cveKeyOf(c)}:ruled_out`;
     type Trace = { at: number; versions: Array<string | null> | null; labels: Array<string | null> };
-    const sent: Array<{ key: string; versions: Array<string | null> | null; labels: Array<string | null> | null; sent_at: Date }> = await manager.query(
-      `SELECT after_json->>'key' AS key, after_json->'versions' AS versions, after_json->'labels' AS labels, created_at AS sent_at FROM audit_log
-        WHERE tenant_id = $1 AND table_name = 'vulnerability_notifications'
+    const sent: Array<{ key: string; digest: string | null; versions: Array<string | null> | null; labels: Array<string | null> | null; sent_at: Date }> = await manager.query(
+      `SELECT after_json->>'key' AS key, after_json->>'digest' AS digest, after_json->'versions' AS versions, after_json->'labels' AS labels, created_at AS sent_at FROM audit_log
+        WHERE tenant_id = $1 AND table_name = '${VULNERABILITY_MAIL_TABLE}'
           AND record_id = ANY($2::uuid[]) AND after_json->>'key' = ANY($3::text[])`,
       [tenantId, Array.from(new Set(optedIn.map((c) => c.technologyId))), [...keys, ...optedIn.map(ruledOutKeyOf)]],
     );
     // Already sent, or twice in this run: kept once (a Map, linear in the number of candidates).
     const traces = new Map<string, Trace[]>();
     const keep = (key: string, trace: Trace) => { traces.set(key, [...(traces.get(key) ?? []), trace]); };
-    for (const row of sent) keep(row.key, { at: new Date(row.sent_at).getTime(), versions: row.versions, labels: row.labels ?? [] });
+    const closed = await closedMails(manager, tenantId, Array.from(new Set(sent.flatMap((row) => row.digest ?? []))));
+    for (const row of sent) {
+      // An e-mail prepared again told what it says itself. One that waits will tell its traces.
+      const said = row.digest ? closed.get(row.digest) : null;
+      const line = said ? said.find((one) => one.key === row.key) : row;
+      if (line) keep(row.key, { at: new Date(row.sent_at).getTime(), versions: line.versions ?? null, labels: line.labels ?? [] });
+    }
     const fresh = optedIn.flatMap((candidate, index) => {
       const key = keys[index];
       const known = traces.get(key) ?? [];
       const ruledOut = Math.max(0, ...(traces.get(ruledOutKeyOf(candidate)) ?? []).map((trace) => trace.at));
-      const untold = candidate.item.versions.flatMap((name, i) => {
+      const untold = candidate.item.versions.flatMap((name, i): Array<{ name: string | null; label: string | null; ids: Array<string | null> }> => {
         const { label, covered, from, after } = candidate.told[i];
         const told = known.some((trace) => trace.at >= Math.max(ruledOut, after ?? 0) && (trace.versions
           ? trace.versions.includes(name) || (covered && trace.labels.includes(label))
           : from !== null && trace.at >= from));
-        return told ? [] : [{ name, label }];
+        return told ? [] : [{ name, label, ids: candidate.versionIds[i] }];
       });
       // An event is told once, whatever the versions.
       if (candidate.event ? known.length > 0 : untold.length === 0) return [];
       const said = candidate.event
         ? { ...candidate, labels: Array.from(new Set(candidate.told.map((version) => version.label))) }
-        : { ...candidate, item: { ...candidate.item, versions: untold.map((version) => version.name) }, labels: Array.from(new Set(untold.map((version) => version.label))) };
+        : {
+          ...candidate, item: { ...candidate.item, versions: untold.map((version) => version.name) },
+          labels: Array.from(new Set(untold.map((version) => version.label))), versionIds: untold.map((version) => version.ids),
+        };
       keep(key, { at: Infinity, versions: said.item.versions, labels: said.labels });
       return [said];
     });
     if (fresh.length === 0) return [];
+    const ids = new Map(fresh.map((c) => [c.userId, '']));
+    for (const userId of ids.keys()) ids.set(userId, randomUUID());
     await manager.query(
       `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
-       SELECT $1::uuid, 'vulnerability_notifications', r.technology_id, 'create',
-              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id, 'exploited', r.exploited, 'versions', r.versions::jsonb, 'labels', r.labels::jsonb),
+       SELECT $1::uuid, '${VULNERABILITY_MAIL_TABLE}', r.technology_id, 'create',
+              jsonb_build_object('key', r.key, 'recipient_user_id', r.user_id, 'cve_id', r.cve_id, 'exploited', r.exploited, 'versions', r.versions::jsonb, 'labels', r.labels::jsonb,
+                                 'digest', r.digest, 'version_ids', r.version_ids::jsonb),
               'system', 'vulnerability-feed'
-         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[], $6::boolean[], $7::text[], $8::text[]) AS r(key, user_id, technology_id, cve_id, exploited, versions, labels)`,
-      [tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId), fresh.map((c) => c.item.exploited), fresh.map((c) => JSON.stringify(c.item.versions)), fresh.map((c) => JSON.stringify(c.labels))],
+         FROM unnest($2::text[], $3::uuid[], $4::uuid[], $5::text[], $6::boolean[], $7::text[], $8::text[], $9::text[], $10::text[]) AS r(key, user_id, technology_id, cve_id, exploited, versions, labels, digest, version_ids)`,
+      [
+        tenantId, fresh.map(keyOf), fresh.map((c) => c.userId), fresh.map((c) => c.technologyId), fresh.map((c) => c.item.cveId), fresh.map((c) => c.item.exploited), fresh.map((c) => JSON.stringify(c.item.versions)), fresh.map((c) => JSON.stringify(c.labels)),
+        fresh.map((c) => ids.get(c.userId)), fresh.map((c) => JSON.stringify(Array.from(new Set(c.versionIds.flat())))),
+      ],
     );
 
     const digests = new Map<string, VulnerabilityDigest>();
@@ -1500,29 +1523,41 @@ export class NotificationsService {
       lines.set(line, c.item);
       const digest = digests.get(c.userId);
       if (digest) digest.items.push(c.item);
-      else digests.set(c.userId, { recipient: { userId: c.userId, email: c.email, locale: c.locale }, items: [c.item] });
+      else digests.set(c.userId, { id: ids.get(c.userId)!, recipient: { userId: c.userId, email: c.email, locale: c.locale }, items: [c.item] });
     }
     return Array.from(digests.values());
   }
 
-  /** Sends the claimed digests (fire-and-forget after the run's commit): one email per recipient. */
-  @NeverRejects()
-  async sendVulnerabilityDigests(tenantId: string, digests: VulnerabilityDigest[]): Promise<void> {
-    if (digests.length === 0) return;
-    const slug = await this.getTenantSlug(tenantId);
-    // The page on what such an email announces: to review (its default), published within 30 days.
-    const pageUrl = `${resolveNotificationBaseUrl(slug)}/it/vulnerabilities?period=30`;
+  /** Whether this person takes the vulnerability e-mails, read in `manager`. */
+  async takesVulnerabilityEmails(manager: EntityManager, tenantId: string, userId: string): Promise<boolean> {
+    return this.checkPreferences(await this.preferencesService.getForUser(userId, tenantId, { manager }), 'technologies', 'vulnerability');
+  }
+
+  /**
+   * Sends one claimed digest and resolves once the mail server has accepted it. Unlike the methods beside
+   * it, it rejects on a failure: its caller keeps the e-mail waiting (`VulnerabilityNotificationsService.send`).
+   */
+  async sendVulnerabilityDigest(tenantId: string, digest: VulnerabilityDigest): Promise<void> {
+    const base = resolveConfiguredAppBaseUrl(await this.getTenantSlug(tenantId));
+    if (!base) throw new AppAddressMissingError();
     const branding = await this.resolveBranding(tenantId);
-    for (const digest of digests) {
-      const content = buildVulnerabilityDigestEmail({
-        items: digest.items,
-        ruledOut: digest.ruledOut,
-        pageUrl,
-        branding,
-        locale: resolveEmailLocale(digest.recipient.locale),
-      });
-      await this.sendNotification(digest.recipient.email, content, branding);
-    }
+    const content = buildVulnerabilityDigestEmail({
+      items: digest.items,
+      ruledOut: digest.ruledOut,
+      // What this e-mail announced, whatever became of it since.
+      pageUrl: `${base}/it/vulnerabilities?digest=${digest.id}`,
+      branding,
+      locale: resolveEmailLocale(digest.recipient.locale),
+    });
+    const from = workspaceEmailSender(branding.organisationName);
+    await this.emailService.send({
+      to: digest.recipient.email, subject: content.subject, html: content.html, text: content.text, attachments: content.attachments, ...(from ? { from } : {}),
+    });
+  }
+
+  /** Why a send failed, without what the mail server answered. */
+  mailFailureCode(error: unknown): MailFailureCode {
+    return mailFailureCode(this.emailService?.transportName ?? '', error);
   }
 
   /**

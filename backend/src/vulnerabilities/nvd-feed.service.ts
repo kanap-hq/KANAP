@@ -10,10 +10,10 @@ import { LinuxPackagesService } from './linux-packages/linux-packages.service';
 import { Features } from '../config/features';
 import { CveListFeedService, type CveListSummary } from './cve-list-feed.service';
 import { KadratisFeedService, type KadratisSummary } from './kadratis-feed.service';
+import type { VulnerabilityDigest } from '../notifications/notifications.service';
 import { VulnerabilityMatchService } from './vulnerability-match.service';
 import { ANNOUNCED_WITHIN_DAYS, severityRankSql, VulnerabilityNotificationsService, type RaisedCve } from './vulnerability-notifications.service';
 import { SIGNALS_DISABLED_SUMMARY, VulnerabilitySignalsService } from './vulnerability-signals.service';
-import { resolveConfiguredAppBaseUrl } from '../common/url';
 import { feedSwitchNow, nvdApiKey } from '../installation/feeds-installation-settings';
 import { InstallationSettingsService } from '../installation/installation-settings.service';
 import { cpeProduct } from './vulnerability-rules';
@@ -384,12 +384,12 @@ export class NvdFeedService implements OnModuleInit {
 
   /**
    * The tenants whose IT owners are told of new vulnerabilities (lot T6b): active ones only, as the
-   * other scheduled notifications (a frozen workspace is matched, not mailed), and none while the
-   * application address is not configured (the emails link to it).
+   * other scheduled notifications (a frozen workspace is matched, not mailed). Without the application
+   * address, which the emails link to, they are prepared and wait for it.
    */
   protected async notifiedTenantIds(): Promise<Set<string>> {
     // Email off (no SMTP): nothing is claimed, so nothing is lost for a later announcement either.
-    if (!Features.EMAIL_ENABLED || resolveConfiguredAppBaseUrl(null) === null) return new Set();
+    if (!Features.EMAIL_ENABLED) return new Set();
     const rows: Array<{ id: string }> = await this.dataSource.query(
       `SELECT id FROM tenants WHERE status = 'active' AND deleted_at IS NULL`,
     );
@@ -423,7 +423,9 @@ export class NvdFeedService implements OnModuleInit {
     // CVE.org is its own pass. A failure here is recorded and does not skip the matching below,
     // nor does it undo the NVD collection that just finished.
     try {
+      const firstRead = this.cveList ? await this.neverRead('cve_org') : false;
       const cveOrg = await this.cveList?.collect();
+      if (firstRead) await this.markFirstRead('cve_org');
       if (cveOrg) {
         summary.cve_org = cveOrg;
         for (const error of cveOrg.errors) summary.errors.push(`CVE.org: ${error}`);
@@ -472,15 +474,17 @@ export class NvdFeedService implements OnModuleInit {
     let unsent = false;
     for (const tenantId of matched) {
       if (!notified.has(tenantId)) continue;
+      let digests: VulnerabilityDigest[] = [];
       try {
         // Claimed once the matching has committed, in its own transaction; sent without awaiting.
         // A claim that fails, or a run that stops before it, is taken up by the next run (`unfinished_since`).
-        const digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised, started));
-        void this.notifier.send(tenantId, digests);
+        digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised, started));
       } catch (error: any) {
         unsent = true;
         summary.errors.push(`Notifications of tenant ${tenantId}: ${error?.message ?? error}`);
       }
+      // Even without news: it sends the e-mails of the earlier runs that wait.
+      void this.notifier.send(tenantId, digests);
     }
     await this.markRunCompleted(started, unsent);
     // Before the throw below: a pass where every product failed still records that it failed.
@@ -529,6 +533,27 @@ export class NvdFeedService implements OnModuleInit {
     } catch (error) {
       this.warnProgress(error);
     }
+  }
+
+  /** Whether a source was never read to its end. */
+  private async neverRead(source: string): Promise<boolean> {
+    const [row]: Array<{ at: Date | null }> = await this.dataSource.query(`SELECT last_success_at AS at FROM vulnerability_feed_sources WHERE source = $1`, [source]);
+    return !row?.at;
+  }
+
+  /**
+   * Keeps when a product, or the CVE.org list (`cve_org`), was read for the first time, in the cursor of the
+   * NVD: what it brings then is its past, which the e-mails of that run leave out. A few days are enough:
+   * a run looks at most a week back (`unfinished_since`).
+   */
+  private async markFirstRead(name: string): Promise<void> {
+    await this.dataSource.query(
+      `INSERT INTO vulnerability_feed_sources AS s (source, cursor) VALUES ($1, jsonb_build_object('first_reads', jsonb_build_object($2::text, clock_timestamp())))
+       ON CONFLICT (source) DO UPDATE SET cursor = s.cursor || jsonb_build_object('first_reads', (
+         SELECT COALESCE(jsonb_object_agg(kept.key, kept.at), '{}'::jsonb) FROM jsonb_each_text(COALESCE(s.cursor->'first_reads', '{}'::jsonb)) AS kept(key, at)
+          WHERE kept.at::timestamptz >= now() - interval '8 days') || (EXCLUDED.cursor->'first_reads'))`,
+      [NVD_SOURCE, name],
+    );
   }
 
   /** The severity a CVE had before the run: the first one seen counts. */
@@ -1098,6 +1123,7 @@ export class NvdFeedService implements OnModuleInit {
     if (!state?.last_success_at) {
       // First pass of a product: all its CVE, whatever their age, by pages only.
       await this.collectWindow(product, null, null, runtime, summary);
+      await this.markFirstRead(product);
       await markSuccess(end);
       return;
     }

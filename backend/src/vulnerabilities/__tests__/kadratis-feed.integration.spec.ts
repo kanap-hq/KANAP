@@ -13,6 +13,7 @@ import { KADRATIS_FEED_KEYS } from '../kadratis-feed-keys';
 import { defaultKadratisRuntime, KadratisFeedService, type KadratisRuntime } from '../kadratis-feed.service';
 import { vendorFixesByRow } from '../vendor-fixes';
 import { VulnerabilitiesService, vulnerabilityFeedSources } from '../vulnerabilities.service';
+import { closeMail } from '../vulnerability-mail-log';
 import { VulnerabilityMatchService } from '../vulnerability-match.service';
 import { VulnerabilityNotificationsService } from '../vulnerability-notifications.service';
 
@@ -414,6 +415,8 @@ async function run(runner: QueryRunner, tenantId: string, bytes: Buffer | null):
   await runner.query(
     `INSERT INTO vulnerability_feed_sources AS s (source, cursor) VALUES ('nvd', jsonb_build_object('completed_run_at', now()))
      ON CONFLICT (source) DO UPDATE SET cursor = s.cursor || EXCLUDED.cursor`);
+  // The mail server accepts them.
+  for (const { id } of digests) await closeMail(runner.manager, tenantId, id, 'sent');
   return digests.flatMap((digest) => [
     ...digest.items.map((item) => `${item.cveId}: ${item.versions.join(', ')}`),
     ...(digest.ruledOut ?? []).map((item) => `${item.cveId} ruled out`),
@@ -947,7 +950,32 @@ const specs: Array<[string, () => Promise<void>]> = [
   ['handled without numbers', testHandledWithoutNumbers],
   ['handled before the update', testHandledBeforeTheUpdate],
   ['two readers at once', testTwoReaders],
+  ['the first entry of a product already followed', testFirstEntryOfACleanProduct],
   ['the versions nothing uses', testPublishedUnused],
   ['two CVE alike but for a fix', testAlikeButForAFix],
 ];
+/** The first entry of a technology without any row is told; a product given to it since the last run is not. */
+async function testFirstEntryOfACleanProduct() {
+  const first = async (tag: string, change: (runner: QueryRunner, s: { tenantId: string; tech: string }) => Promise<unknown>) => {
+    let told: string[] = [];
+    await inRolledBackTransaction(async (runner) => {
+      const s = await seed(runner, tag, '13.2.1');
+      await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+      assert.deepEqual(await rowsOf(runner, s.tenantId), []);
+      await described(runner, NEW);
+      await nextDay(runner, s.tenantId);
+      await change(runner, s);
+      await feedOn(runner).collect(runtime(file([added(NEW, SECOND)], { generated_at: SECOND })));
+      const { rated } = await matcher.matchTenant(runner.manager, s.tenantId);
+      assert.equal((await rowsOf(runner, s.tenantId)).length, 1);
+      told = (await NOTIFIER.claim(runner.manager, s.tenantId, await now(runner), rated ?? [])).flatMap((digest) => digest.items.map((item) => item.cveId));
+    });
+    return told;
+  };
+  assert.deepEqual(await first('clean-entry', async () => undefined), [NEW]);
+  assert.deepEqual(await first('clean-attached', (runner, s) => runner.query(
+    `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, created_at)
+     VALUES ($1, 'technologies', $2, 'update', '{"catalog_key": null}'::jsonb, '{"catalog_key": "grafana"}'::jsonb, now() - interval '1 hour')`, [s.tenantId, s.tech])), [], 'attached to the catalog since the last run');
+}
+
 void runSpecs('kadratis feed', specs);
