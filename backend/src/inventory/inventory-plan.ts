@@ -2,7 +2,7 @@ import { installedVersionFollows, javaReleaseFirst, type VersionPrefixes } from 
 import { packagedNumber, packageVersion } from '../technologies/package-version';
 import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
-import { compareVersions, versionSegments } from '../vulnerabilities/vulnerability-rules';
+import { compareVersions, versionOrder, versionSegments } from '../vulnerabilities/vulnerability-rules';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { boundedText, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
 import type { ObservedHost } from './server-recognition';
@@ -318,7 +318,7 @@ function agrees({ source, versions }: Pick<PlanGroup, 'source' | 'versions'>, it
 function older(a: string, b: string): boolean {
   const [one, other] = [packagedNumber(a) ?? a, packagedNumber(b) ?? b];
   if (one.startsWith(`${other}.`) || other.startsWith(`${one}.`)) return one.length > other.length;
-  return (compareVersions(one, other) ?? 0) < 0;
+  return (versionOrder(one, other) ?? 0) < 0;
 }
 
 const prefixesOf = (version: PlanVersion): string[] =>

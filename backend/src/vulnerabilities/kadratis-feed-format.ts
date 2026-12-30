@@ -7,14 +7,14 @@
  * answers `to_confirm`.
  */
 import { createPublicKey, verify } from 'node:crypto';
-import { compareSegments } from './vulnerability-rules';
+import { compareLastNumber, compareSegments, type MatchVersion } from './vulnerability-rules';
 
 /** One entry: the first fixed release of each branch of a product, as its vendor announces them. */
 export type VendorFix = {
   cve_id: string;
   /** The product's key in the technology catalog. */
   product: string;
-  /** Ascending when every one is dotted numbers. One in the vendor's own numbering (`15SU5`) is shown, never compared. */
+  /** Ascending when every one is dotted numbers. One in the vendor's own numbering (`15SU5`) is compared with its like alone (`fixByLastNumber`). */
   fixed: string[];
   /** From this branch on, the feed cannot tell whether the fix is there. */
   uncertain_from: string | null;
@@ -101,10 +101,13 @@ const matches = (value: unknown, pattern: RegExp): value is string => typeof val
 const numbersOf = (version: string): number[] => version.split('.').map(Number);
 const isVersion = (value: unknown): value is string => matches(value, VERSION) || matches(value, VENDOR_VERSION);
 
+/** Whether a version is in its vendor's own numbering, and not dotted numbers. */
+export const isVendorNumber = (version: string | null | undefined): boolean => VENDOR_VERSION.test(version?.trim() ?? '');
+
 /**
- * Whether every version of an entry is dotted numbers, the only ones this format orders. With one that
- * is not, the entry says no branch, no order and no verdict: `15SU5` read as a number would rule out
- * every installed version. To ask before any `numbersOf`.
+ * Whether every version of an entry is dotted numbers, the ones this format orders by branch. With one
+ * that is not, only `fixByLastNumber` concludes: `15SU5` read as a number would rule out every installed
+ * version. To ask before any `numbersOf`.
  */
 export function isComparable(entry: { fixed: readonly string[]; uncertain_from?: string | null }): boolean {
   return [...entry.fixed, ...(entry.uncertain_from == null ? [] : [entry.uncertain_from])].every((version) => VERSION.test(version));
@@ -159,7 +162,21 @@ export function dayOf(value: string | null | undefined): string | null {
 export type FixVerdict = 'affected' | 'fixed' | 'not_concerned' | 'to_confirm';
 
 /** The installed version, its branch (the version key of the catalog) and the day that branch came out. */
-export type InstalledVersion = { installed: string | null; branch: string | null; branchReleased: string | null };
+export type InstalledVersion = {
+  installed: string | null;
+  branch: string | null;
+  branchReleased: string | null;
+  /** What `fixByLastNumber` compares (`writtenVersion`); absent, `installed`. */
+  written?: string | null;
+};
+
+/**
+ * The version as somebody wrote it: the exact number, else the label when it is in the vendor's own
+ * numbering, which the version given for the NVD may hide (`15SU4`, read as 15.0).
+ */
+export function writtenVersion({ installed, label, cpe_version }: MatchVersion): string | null {
+  return installed?.trim() || (isVendorNumber(label) ? label!.trim() : cpe_version?.trim() || label?.trim()) || null;
+}
 
 /** `v13.2.9-rc.1` → [13, 2, 9] and `-rc.1`. Null without a number at the start, past six numbers or nine digits, or with an epoch. */
 function readInstalled(raw: string | null): { numbers: number[]; suffix: string } | null {
@@ -189,6 +206,39 @@ export function fixInBranch(fixed: readonly string[], branch: string | null): st
     .reduce<string | null>((last, version) => (last == null || compareSegments(numbersOf(version), numbersOf(last)) > 0 ? version : last), null);
 }
 
+const isReadable = (branch: string | null): branch is string => !!branch && VERSION.test(branch);
+
+/**
+ * The fix that decides on a version by its last number alone, and how the version stands to it
+ * (`compareLastNumber`): the later one when two do, null when none does, which leaves the version to
+ * confirm. It serves the vendor's own numbering, and the dotted numbers of a version whose branch the
+ * catalog does not say, or writes in another form (`9.24(x)`): the numbers before the last one are then
+ * the branch. What follows a `+` is a build of the same release, as in a branch.
+ */
+export function fixByLastNumber(
+  { fixed, uncertain_from }: { fixed: readonly string[]; uncertain_from?: string | null }, { installed, branch, written = installed }: InstalledVersion,
+): { fix: string; order: number } | null {
+  if (!written) return null;
+  const release = written.replace(/\+[\s\S]*$/, '');
+  // From `uncertain_from` on, the robot does not know: a later number that begins alike may lack the fix.
+  if (uncertain_from && [written, release].some((text) => (compareLastNumber(text, uncertain_from) ?? -1) >= 0)) return null;
+  return fixed.reduce<{ fix: string; order: number } | null>((last, fix) => {
+    const dotted = VERSION.test(fix);
+    if (dotted && isReadable(branch)) return last;
+    const order = compareLastNumber(dotted ? release : written, fix);
+    return order != null && (!last || (compareLastNumber(fix, last.fix) ?? 0) > 0) ? { fix, order } : last;
+  }, null);
+}
+
+/** The fix an entry shows for a version: the one of its branch, or the one its last number is compared with. */
+export function fixFor(entry: Pick<VendorFix, 'fixed' | 'uncertain_from'>, version: InstalledVersion): string | null {
+  return readsBranches(entry, version) ? fixInBranch(entry.fixed, version.branch) : fixByLastNumber(entry, version)?.fix ?? null;
+}
+
+/** Whether an entry and a version are read branch by branch, as the contract's table does; else by the last number. */
+export const readsBranches = (entry: { fixed: readonly string[]; uncertain_from?: string | null }, version: Pick<InstalledVersion, 'branch'>): boolean =>
+  isComparable(entry) && isReadable(version.branch);
+
 /**
  * Where a version's branch stands when the entry names no fix in it: newer than every fix
  * (`newer`), else the first fix above the version (`above`), which is then older than that fix.
@@ -210,9 +260,16 @@ export function fixVerdict(
   generatedAt: string,
 ): { verdict: FixVerdict; fixedVersion: string | null } {
   const toConfirm = { verdict: 'to_confirm', fixedVersion: null } as const;
+  // 1. Not reviewed.
+  if (entry.status !== 'confirmed') return toConfirm;
+  // Without branches to read: affected below the fix, fixed from it, and to confirm unless the order is certain.
+  if (!readsBranches(entry, version)) {
+    const decided = fixByLastNumber(entry, version);
+    return decided ? { verdict: decided.order < 0 ? 'affected' : 'fixed', fixedVersion: decided.fix } : toConfirm;
+  }
+  // 1. Unreadable, or read in a branch it is not of.
   const own = readInstalled(version.installed);
-  // 1. Not reviewed, in the vendor's own numbering, unreadable, or read in a branch it is not of.
-  if (entry.status !== 'confirmed' || !isComparable(entry) || !own || !version.branch || !VERSION.test(version.branch)) return toConfirm;
+  if (!own || !version.branch) return toConfirm;
   const branch = numbersOf(version.branch);
   if (!belongs(own.numbers, branch)) return toConfirm;
   const fix = fixInBranch(entry.fixed, version.branch);

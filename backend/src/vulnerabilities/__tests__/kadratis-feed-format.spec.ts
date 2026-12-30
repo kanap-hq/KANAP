@@ -3,7 +3,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { assertSigned, branchOf, branchWithoutFix, dayOf, FeedRefused, FeedSignatureRefused, fixInBranch, fixVerdict, isComparable, parseFeed, type FixVerdict } from '../kadratis-feed-format';
+import { assertSigned, branchOf, branchWithoutFix, dayOf, FeedRefused, FeedSignatureRefused, fixByLastNumber, fixFor, fixInBranch, fixVerdict, isComparable, parseFeed, writtenVersion, type FixVerdict } from '../kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from '../kadratis-feed-keys';
 import { plainPassage } from '../vendor-fixes';
 
@@ -75,12 +75,16 @@ function testMalformedEntryRefusesTheFile() {
   assert.throws(() => parseFeed('null'), FeedRefused);
 }
 
-// A vendor's own numbering is kept as written and never ordered: read as a number, `15SU5` would rule out every version.
+// A vendor's own numbering is kept as written, and ordered with its like alone: read as a number, `15SU5` would rule out every version.
 function testVendorNumbering() {
   const document = JSON.parse(TEXT);
   const read = (patch: Record<string, unknown>) => parseFeed(JSON.stringify({ ...document, fixes: [...document.fixes, { ...document.fixes[1], product: 'vendor-numbered', uncertain_from: undefined, ...patch }] }));
   const untouched = parseFeed(TEXT).fixes;
   const versions = ['1', '3.3', '9.4', '9.4.5', '14', '14.2', '15', '15.5.3', '15.5.21', '16', '16.0.1', '99.1', '15SU4', '15SU5', 'X15.5.20', '3.3 Patch 4', null];
+  // The only pairs of the lists below whose order is certain.
+  const concluded: Record<string, FixVerdict> = {
+    '15SU5 < 15SU4': 'affected', '15SU5 < 15SU5': 'fixed', 'X15.5.20 < X15.5.20': 'fixed', '3.3 Patch 12 < 3.3 Patch 4': 'affected',
+  };
   const branches = ['1', '3.3', '9.4', '14', '14.2', '15', '15.5', '16', '99', '15SU5', null];
   for (const patch of [
     { fixed: ['15SU5'] }, { fixed: ['X15.5.20'] }, { fixed: ['3.3 Patch 12'] }, { fixed: ['9.4(5a)'] }, { fixed: ['4.3(6.260049)'] }, { fixed: ['v13.2.9'] },
@@ -94,7 +98,9 @@ function testVendorNumbering() {
     for (const installed of versions) for (const branch of branches) for (const branchReleased of ['2020-01-01', '2030-01-01', null]) {
       const version = { installed, branch, branchReleased };
       const at = `${said} ${JSON.stringify(version)}`;
-      assert.deepEqual(fixVerdict(entry, version, document.generated_at), { verdict: 'to_confirm', fixedVersion: null }, at);
+      const fix = patch.fixed.find((number) => concluded[`${number} < ${installed}`]);
+      assert.deepEqual(fixVerdict(entry, version, document.generated_at), { verdict: fix ? concluded[`${fix} < ${installed}`] : 'to_confirm', fixedVersion: fix ?? null }, at);
+      assert.equal(fixVerdict({ ...entry, status: 'on_hold' }, version, document.generated_at).verdict, 'to_confirm', `not reviewed: ${at}`);
       assert.deepEqual(branchWithoutFix(entry, version), { newer: false, above: null }, at);
       if (!patch.fixed.every((fix) => /^[\d.]+$/.test(fix))) assert.equal(fixInBranch(entry.fixed, branch), null, at);
     }
@@ -110,6 +116,51 @@ function testVendorNumbering() {
   }
   assert.throws(() => read({ fixed: ['15SU5', '15SU5'] }), /\(fixed\)/, 'listed twice');
   assert.throws(() => read({ fixed: ['15SU5', 15] }), /\(fixed\)/, 'not a text');
+}
+
+// The same text around the numbers, the same numbers but the last one, which decides. Anything else is to confirm.
+function testLastNumber() {
+  const cases: Array<[string | null, string[], FixVerdict, string | null]> = [
+    ['15SU4', ['15SU5'], 'affected', '15SU5'], ['15SU5', ['15SU5'], 'fixed', '15SU5'], ['15SU6', ['15SU5'], 'fixed', '15SU5'], ['15SU12', ['15SU5'], 'fixed', '15SU5'],
+    ['14SU3', ['15SU5'], 'to_confirm', null], ['16SU1', ['15SU5'], 'to_confirm', null], ['14SU3', ['14SU6', '15SU5'], 'affected', '14SU6'], ['14SU7', ['15SU5', '14SU6'], 'fixed', '14SU6'],
+    ['3.3 Patch 4', ['3.3 Patch 12'], 'affected', '3.3 Patch 12'], ['3.3', ['3.3 Patch 12'], 'to_confirm', null], ['3.2 Patch 14', ['3.3 Patch 12'], 'to_confirm', null],
+    ['15SU3a', ['15SU5'], 'to_confirm', null], ['15SU3a', ['15SU5a'], 'affected', '15SU5a'], ['15SU5a', ['15SU5'], 'to_confirm', null], ['15', ['15SU5'], 'to_confirm', null],
+    ['X15.4.1', ['X15.5.20'], 'to_confirm', null], ['X15.5.19', ['X15.5.20'], 'affected', 'X15.5.20'], ['X15.5.21', ['X15.5.20'], 'fixed', 'X15.5.20'], ['15.5.21', ['X15.5.20'], 'to_confirm', null],
+    ['15.0.1.14900-30', ['15SU5'], 'to_confirm', null], ['9.4(4a)', ['9.4(5a)'], 'affected', '9.4(5a)'], ['9.4(5)', ['9.4(5a)'], 'to_confirm', null], ['9.4(5b)', ['9.4(5a)'], 'to_confirm', null],
+    // Neither the case nor the repeated spaces count, nor the signs the NVD escapes; a missing space does.
+    ['15su4', ['15SU5'], 'affected', '15SU5'], [' 3.3  patch 4 ', ['3.3 Patch 12'], 'affected', '3.3 Patch 12'], ['3.3Patch 4', ['3.3 Patch 12'], 'to_confirm', null], ['9.4\\(4a\\)', ['9.4(5a)'], 'affected', '9.4(5a)'],
+    // The later of two fixes that begin alike, wherever it stands.
+    ['15SU6', ['15SU5', '15SU7'], 'affected', '15SU7'], ['15SU6', ['15SU7', '15SU5'], 'affected', '15SU7'], ['7.4.4', ['7.4.3', '7.4.5'], 'affected', '7.4.5'],
+    // Dotted numbers, whose branch the catalog does not say.
+    ['7.4.2', ['7.4.3'], 'affected', '7.4.3'], ['7.4.3', ['7.4.3'], 'fixed', '7.4.3'], ['7.4.10', ['7.2.9', '7.4.3'], 'fixed', '7.4.3'], ['7.4.2.1', ['7.4.3'], 'to_confirm', null], ['7.4', ['7.4.3'], 'to_confirm', null],
+    ['7.6.1', ['7.4.3'], 'to_confirm', null], ['7.4.3-rc.1', ['7.4.3'], 'to_confirm', null], ['7.4.2-rc.1', ['7.4.3'], 'to_confirm', null], ['7.4.3+build.5', ['7.4.3'], 'fixed', '7.4.3'], ['7.4.2+build.5', ['7.4.3'], 'affected', '7.4.3'], ['15SU5+1', ['15SU5'], 'to_confirm', null],
+    ['7.4.2', ['7.4.3', '15SU5'], 'affected', '7.4.3'], ['15SU4', ['14.2', '15SU5'], 'affected', '15SU5'],
+    // Over nine digits, on either side.
+    ['15SU1234567890', ['15SU5'], 'to_confirm', null], ['15SU4', ['15SU1234567890'], 'to_confirm', null], ['7.4.1234567890', ['7.4.3'], 'to_confirm', null], ['15SU123456789', ['15SU5'], 'fixed', '15SU5'],
+    // A single number says no branch: 21c is not a later 19c.
+    ['21c', ['19c'], 'to_confirm', null], ['16', ['15'], 'to_confirm', null], ['Patch 14', ['Patch 12'], 'to_confirm', null],
+    // Nor do two with a dot between them: 7.6 may be another branch than 7.4, and lack its fix.
+    ['7.6', ['7.4'], 'to_confirm', null], ['7.3', ['7.4'], 'to_confirm', null], ['7.4', ['7.4'], 'to_confirm', null], ['X15.6', ['X15.5'], 'to_confirm', null], ['15.6a', ['15.5a'], 'to_confirm', null], ['15 SU 6', ['15 SU 5'], 'fixed', '15 SU 5'],
+    ['#SU6', ['15SU5'], 'to_confirm', null], ['latest', ['15SU5'], 'to_confirm', null], [null, ['15SU5'], 'to_confirm', null],
+  ];
+  // Cisco's products have no version in the catalog, hence no branch, or one written `9.24(x)`.
+  for (const [installed, fixed, verdict, fixedVersion] of cases) for (const branch of [null, '9.24(x)']) {
+    const version = { installed, branch, branchReleased: '2020-01-01' };
+    assert.deepEqual(fixVerdict({ fixed, uncertain_from: null, status: 'confirmed' }, version, '2026-12-26T10:00:00Z'), { verdict, fixedVersion }, `${installed} against ${fixed}`);
+    assert.equal(fixFor({ fixed, uncertain_from: null }, version), fixedVersion);
+  }
+  // From `uncertain_from` on, a version that begins as a fix is no proof of it.
+  const doubt = (installed: string, uncertain_from: string) => fixVerdict({ fixed: ['7.4.3', '15SU5'], uncertain_from, status: 'confirmed' }, { installed, branch: null, branchReleased: null }, '2026-12-26T10:00:00Z').verdict;
+  assert.deepEqual([doubt('7.4.2', '7.4.6'), doubt('7.4.5', '7.4.6'), doubt('7.4.6', '7.4.6'), doubt('7.4.6+1', '7.4.6'), doubt('7.4.7', '7.4.6'), doubt('15SU6', '7.4.6'), doubt('15SU8', '15SU7')], ['affected', 'fixed', 'to_confirm', 'to_confirm', 'to_confirm', 'fixed', 'to_confirm']);
+  // With a branch to read, the dotted numbers of a mixed list decide nothing, and an entry of them alone keeps the table.
+  const inBranch = { installed: '7.4.2', branch: '7.4', branchReleased: '2020-01-01' };
+  assert.equal(fixByLastNumber({ fixed: ['7.4.3', '15SU5'] }, inBranch), null);
+  assert.equal(fixVerdict({ fixed: ['7.4.3'], uncertain_from: null, status: 'confirmed' }, { ...inBranch, installed: '7.4.2.1' }, '2026-12-26T10:00:00Z').verdict, 'affected');
+  // What was written: the exact number, else the label in the vendor's own numbering, else what the NVD reads.
+  assert.deepEqual([
+    writtenVersion({ label: '15', cpe_version: null, installed: 'X15.5.19' }), writtenVersion({ label: '15SU3', cpe_version: '15.0.1', installed: '15.0.1.13900-52' }),
+    writtenVersion({ label: '15SU4', cpe_version: '15.0' }), writtenVersion({ label: '15', cpe_version: '15su4' }), writtenVersion({ label: null, cpe_version: null }),
+  ], ['X15.5.19', '15.0.1.13900-52', '15SU4', '15su4', null]);
 }
 
 function testWhatIsNoError() {
@@ -152,6 +203,7 @@ const tests: Array<[string, () => void]> = [
   ['the verdicts of the example', testExampleVerdicts],
   ['a malformed entry refuses the file', testMalformedEntryRefusesTheFile],
   ['a vendor\'s own numbering', testVendorNumbering],
+  ['the last number decides', testLastNumber],
   ['what is no error', testWhatIsNoError],
   ['the branch of a version typed by hand', testBranchOfATypedVersion],
   ['days', testDays],
