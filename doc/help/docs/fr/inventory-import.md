@@ -114,7 +114,7 @@ Quand l'inventaire et une fiche ne disent pas la même chose, c'est une question
 | Un logiciel ou un système d'exploitation que quelqu'un a retiré de la fiche, et que l'inventaire lit encore | **Remettre** ou **Laisser retiré**. |
 | Un serveur que l'inventaire ne lit plus | **Retirer la fiche** la fait passer au cycle de vie Retiré et ne supprime rien. **Garder** laisse la fiche telle quelle. |
 | L'application du logiciel n'a pas de déploiement dans l'environnement du serveur, ou en a plusieurs | Choisissez le **Déploiement**, puis **Valider**. Ou **Ignorer**. |
-| Plusieurs réponses sont possibles, ou la valeur relève d'une autre source comme Netbox | **Ouvrir la fiche** pour régler la question sur place, ou **Garder**. |
+| Plusieurs réponses sont possibles, comme deux numéros exacts qui se contredisent, ou la valeur relève d'une autre source comme Netbox | **Ouvrir la fiche** pour régler la question sur place, ou **Garder**. |
 
 **Dans quel déploiement se trouve ce serveur ?** Le menu liste les déploiements en service de l'application, puis un nouveau déploiement pour chaque environnement qui n'en a pas. **Autre déploiement…** en crée un à côté des autres, par exemple un second déploiement de production pour une société : indiquez son environnement, son nom et ses sociétés. Les sociétés proposées sont celles de l'application. Kadratis sélectionne le seul déploiement de l'application, ou un nouveau dans l'environnement du serveur. Changez-le si besoin. Quand l'application a exactement un déploiement dans cet environnement, Kadratis ne demande rien : la ligne du logiciel le montre dans **Ce qui va changer**, et vous pouvez le changer à cet endroit. Si le déploiement choisi n'est plus en service au moment de la mise à jour, la question revient. Quand plusieurs serveurs posent la même question pour une application, cochez **Aussi pour les autres serveurs dans ce cas** pour répondre une seule fois.
 
@@ -196,6 +196,8 @@ Par exemple, vous avez saisi Grafana 13.2 sur un serveur, sans son numéro exact
 
 - Seul le numéro est écrit. La version, la note et l'auteur du lien restent, et l'historique du serveur dit quel import a rempli le numéro.
 - Dès que vous modifiez ou videz le numéro, il est à vous. Un import ne l'écrit plus, et Kadratis vous interroge quand il en lit un autre.
+- Quand deux champs ou deux inventaires disent plus ou moins du même numéro, le plus précis est gardé. Une lecture moins précise ne l'enlève pas ensuite. Cela compte pour Windows, dont la dernière partie est le niveau de correctif : `10.0.20348.2402` reste quand une lecture dit seulement `10.0.20348`.
+- Quand un serveur Windows est lu avec deux niveaux de correctif qui se contredisent, comme `10.0.20348.2402` et `10.0.20348.2966`, Kadratis n'en prend aucun et vous demande de saisir le bon sur la fiche. Si vous avez déjà saisi l'un des deux, il ne demande rien.
 - Quand vous reprenez le logiciel ou le serveur, un numéro rempli par un import est vidé. Un numéro que vous avez saisi reste.
 - Sur un lien que vous avez saisi, la mise à jour automatique de GLPI attend que vous ayez fait vous-même une première mise à jour. Ensuite, elle tient le numéro à jour toute seule.
 

@@ -56,6 +56,8 @@ Sous chaque interrupteur, une ligne donne la date et l'heure de la dernière lec
 
 Les correctifs annoncés par les éditeurs ont une ligne de plus : la date et l'heure où leur fichier a été écrit. Au-delà de 24 heures, la ligne passe en orange et indique que les nouveaux correctifs n'arrivent plus : la publication du fichier, ou votre miroir, s'est arrêtée. Les correctifs déjà lus comptent toujours.
 
+Quand des e-mails de vulnérabilités n'ont pas pu partir, une ligne sous l'interrupteur des vulnérabilités en donne le nombre, par exemple « 2 e-mails en attente d'envoi ». La ligne suivante donne la date et la cause du dernier échec, comme un serveur d'e-mail qui refuse la connexion. Sur le service hébergé, le nombre couvre tous les espaces de travail actifs. Kadratis réessaie aux lectures suivantes, pendant 7 jours. Ensuite, les e-mails sont abandonnés : la ligne indique « Des e-mails de vulnérabilités ne sont pas partis », et la cause reste affichée jusqu'au prochain envoi réussi. Voir [Notifications par e-mail](vulnerabilities.md#notifications-par-e-mail).
+
 Quand la tâche planifiée d'une source est désactivée dans [Tâches planifiées](scheduled-tasks.md), une ligne le signale : seules les lectures lancées à la demande se font. La liste CVE.org, les paquets Linux et les correctifs annoncés par les éditeurs n'ont pas de tâche à eux ; ils sont lus par la tâche `vulnerability-feed`.
 
 ## Clé NVD
