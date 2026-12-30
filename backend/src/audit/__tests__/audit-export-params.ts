@@ -233,7 +233,7 @@ class CodeIndex {
     seen.add(type);
     if (ts.isIntersectionTypeNode(type) || ts.isUnionTypeNode(type)) return type.types.flatMap((inner) => this.typeKeys(inner, file, seen));
     if (ts.isParenthesizedTypeNode(type)) return this.typeKeys(type.type, file, seen);
-    const membersOf = (members: ts.NodeArray<ts.TypeElement | ts.ClassElement>) => members.filter((member) => (ts.isPropertySignature(member) || ts.isPropertyDeclaration(member)) && member.name).map((member) => member.name!.getText().replace(/^['"]|['"]$/g, ''));
+    const membersOf = (members: ts.NodeArray<ts.TypeElement | ts.ClassElement>) => members.filter((member) => (ts.isPropertySignature(member) || ts.isPropertyDeclaration(member)) && member.name && !ts.isComputedPropertyName(member.name)).map((member) => member.name!.getText().replace(/^['"]|['"]$/g, ''));
     if (ts.isTypeLiteralNode(type)) return membersOf(type.members);
     if (!ts.isTypeReferenceNode(type)) return [];
     const name = type.typeName.getText();
@@ -756,6 +756,8 @@ const CLOSED_LISTS: Declared = {
   alerts: ['included', 'excluded', 'all'],
   exploited: ['yes', 'no'],
   estate: ['1', '0'],
+  // What the updates to make leave open, behind the figures of their summary.
+  outcome: ['partly_closed', 'not_closed'],
   // The id of an email: the detail says only that the list was that of one email.
   digest: null,
   severity: null,

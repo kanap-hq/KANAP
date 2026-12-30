@@ -2017,6 +2017,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   exploited: 'it:pages.vulnerabilities.shortcut.exploitedOnly',
   estate: 'it:pages.vulnerabilities.estateFilter.label',
   digest: 'it:pages.vulnerabilities.digestFilter.label',
+  outcome: 'it:pages.vulnerabilities.updates.tab',
   epss: 'it:pages.vulnerabilities.columns.epss',
   technology: 'it:pages.vulnerabilities.columns.technology',
   kind: 'it:pages.vulnerabilities.columns.kind',
@@ -2170,6 +2171,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     included: 'it:pages.vulnerabilities.alerts.included',
     excluded: 'it:pages.vulnerabilities.alerts.excluded',
     all: 'it:pages.vulnerabilities.alerts.all',
+  },
+  outcome: {
+    partly_closed: 'it:pages.vulnerabilities.outcomeFilter.partly_closed.label',
+    not_closed: 'it:pages.vulnerabilities.outcomeFilter.not_closed.label',
   },
   exploited: {
     yes: 'auditLogs.values.yes',

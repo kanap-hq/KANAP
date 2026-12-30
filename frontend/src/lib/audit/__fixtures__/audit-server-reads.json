@@ -9033,6 +9033,10 @@
       "contributors",
       "skills"
     ],
+    "outcome": [
+      "partly_closed",
+      "not_closed"
+    ],
     "outside_interface_instance_environment": [
       "true",
       "false"

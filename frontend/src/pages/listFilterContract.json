@@ -661,6 +661,7 @@
       "summary",
       "technology",
       "version",
+      "verdict_fixed_version",
       "match_sources",
       "editor",
       "state",

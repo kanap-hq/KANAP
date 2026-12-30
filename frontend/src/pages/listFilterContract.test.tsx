@@ -83,7 +83,7 @@ vi.mock('../tenant/TenantContext', () => {
 import CheckboxSetFilter from '../components/CheckboxSetFilter';
 import { KanapDialogProvider } from '../components/design/KanapDialogProvider';
 
-type Page = { name: string; load: () => Promise<{ default: React.ComponentType<any> }> };
+type Page = { name: string; load: () => Promise<{ default: React.ComponentType<any> }>; at?: string };
 const PAGES: Page[] = [
   { name: 'TasksPage', load: () => import('./TasksPage') },
   { name: 'BusinessProcessesPage', load: () => import('./BusinessProcessesPage') },
@@ -105,7 +105,8 @@ const PAGES: Page[] = [
   { name: 'AssetsPage', load: () => import('./it/AssetsPage') },
   { name: 'TechnologiesPage', load: () => import('./it/TechnologiesPage') },
   { name: 'UtilitiesPage', load: () => import('./it/UtilitiesPage') },
-  { name: 'VulnerabilitiesPage', load: () => import('./it/VulnerabilitiesPage') },
+  // Its first tab shows the updates to make.
+  { name: 'VulnerabilitiesPage', load: () => import('./it/VulnerabilitiesPage'), at: '/?view=list' },
   { name: 'AdministrationViewPage', load: () => import('./it/AdministrationViewPage') },
   { name: 'BudgetListPage', load: () => import('./budget/BudgetListPage') },
   { name: 'AuditLogsPage', load: () => import('./admin/AuditLogsPage') },
@@ -168,7 +169,7 @@ describe('list filter contract', () => {
       try {
         render(
           <QueryClientProvider client={client}>
-            <ThemeProvider theme={appTheme}><KanapDialogProvider><MemoryRouter><Component /></MemoryRouter></KanapDialogProvider></ThemeProvider>
+            <ThemeProvider theme={appTheme}><KanapDialogProvider><MemoryRouter initialEntries={[page.at ?? '/']}><Component /></MemoryRouter></KanapDialogProvider></ThemeProvider>
           </QueryClientProvider>,
         );
       } catch (error) {
