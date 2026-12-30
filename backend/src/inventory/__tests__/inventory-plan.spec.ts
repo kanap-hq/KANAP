@@ -125,6 +125,8 @@ for (const [read, label, more] of [
 // Filled, it follows its inventory, and a connection when a file filled it.
 assert.deepEqual([number('13.2.9', '13.2.9', 'file', ['13.2.10']), number('13.2.9', '13.2.9', 'file', ['13.2.9']), number('13.2.9', '13.2.9', 'file', ['12.4.1']), number('13.2.9', '13.2.9', 'file', ['13.2'])], ['13.2.10', null, 'differs', null]);
 assert.deepEqual([number('13.2.9', '13.2.9', 'glpi', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'file', ['13.2.10'], glpi), number('13.2.9', '13.2.9', 'file', ['13.2.10'], { ...glpi, decided: true }), number('13.2.9', '13.2.9', 'glpi', ['13.2.10'])], ['13.2.10', '13.2.10', null, 'differs']);
+// Less of the same number, read by the inventory that follows it or by another, never takes a part away.
+assert.deepEqual([number('13.2.9', '13.2.9', 'file', ['13.2']), number('13.2.9.1', '13.2.9.1', 'file', ['13.2.9']), number('13.2.9.1', '13.2.9.1', 'file', ['13.2.9'], glpi), number('13.2.9', '13.2.9', 'glpi', ['13.2.9.1'], glpi)], [null, null, null, '13.2.9.1']);
 // A person wrote on it since: another number is a difference, the same one is nothing to say.
 assert.deepEqual([number('13.2.8', '13.2.9', null, ['13.2.9']), number('13.2.8', null, null, ['13.2.9']), number(null, '13.2.9', null, ['13.2.9']), number(null, '13.2.9', null, ['13.2.10'])], ['differs', 'differs', null, 'differs']);
 assert.equal(number('13.2.8', null, 'glpi', ['13.2.9'], glpi, 'import'), 'differs', 'a file named as an inventory filled nothing');
@@ -144,6 +146,8 @@ for (const [number, build, kept] of [
   ['10.0.20348.2402', '20348.2402', '10.0.20348.2402'], ['21H2', '20348', '10.0.20348'], ['10.0.20348', null, '10.0.20348'], ['21H2 (OS Build 20348.2402)', '20348', '10.0.20348.2402'],
 ] as const) assert.deepEqual([os('Microsoft Windows Server 2022 Standard', number, build)![1], os('Microsoft Windows 11 Pro', number, build)![1]], [kept, kept], `${number} and ${build}`);
 assert.equal(os('Microsoft Windows Server 2012 R2 Standard', '6.3.9600', '9600.21620')![1], '6.3.9600.21620');
+// .NET and Ansible write a level of zero for a Windows whose level they do not read.
+assert.deepEqual([os('Windows Server 2022 Standard', '10.0.20348.0', '20348.2402')![1], os('Windows Server 2022 Standard', '10.0.20348.0')![1]], ['10.0.20348.2402', '10.0.20348']);
 // Two levels, or two branches: none is taken, both are said.
 for (const [number, build, both] of [['10.0.20348.2402', '20348.2500', ['10.0.20348.2500', '10.0.20348.2402']], ['10.0.17763.5000', '20348', ['10.0.20348', '10.0.17763.5000']]] as const) {
   assert.deepEqual(operatingSystemOf({ name: 'Windows Server 2022 Standard', version: number, build }), { label: 'Windows Server 2022', installed_version: null, numbers: both });

@@ -273,6 +273,20 @@ async function testTwoWorkspaces(world: World) {
   assert.deepEqual([await numbers(other, theirs.srv), await names(other, 'ready')], [[null, null], ['Grafana']]);
 }
 
+/** One link, a file that reads its exact number and GLPI that reads less: the number stays, whichever is applied last. */
+async function testLessFromAnother(world: World) {
+  const srv = await asset(world, 'houat-1');
+  const made = await technology(world, 'Grafana', 'Grafana Labs', ['13']);
+  await world.mg.query(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, source) VALUES ($1, $2, $3, $4, 'manual')`, [world.tenantId, srv, made.id, made.versions[0]]);
+  const grafana = (version: string) => [host('houat-1', [software('Grafana Labs', 'Grafana', version)])];
+  await read(world, grafana('13.2.9'));
+  await read(world, grafana('13.2'), true, 'glpi');
+  for (const time of ['first', 'second']) {
+    await apply(world);
+    assert.deepEqual([(await linksOf(world, srv)).map((row) => [row.number, row.source]), await kinds(world)], [[['13.2.9', 'manual:file']], []], `${time} Apply`);
+  }
+}
+
 /** The number of a Windows, in one field or the other of an inventory: the most precise stays, and two that contradict each other are a question. */
 async function testWindowsLevels(world: World) {
   const windows = (version: string, build: string, source: 'file' | 'glpi') => read(world, [host('groix-1', [], {}, { name: 'Microsoft Windows Server 2022 Standard', version, build })], true, source);
@@ -305,6 +319,40 @@ async function testWindowsLevels(world: World) {
     await world.mg.query('DELETE FROM assets WHERE tenant_id = $1', [world.tenantId]);
   }
 
+  // A number typed another way is the same one; one that is neither of the two read is a question.
+  const other = await asset(world, 'groix-1');
+  const type = async (number: string) => world.mg.query(`UPDATE asset_technologies SET installed_version = $3, source = 'manual', source_ref = NULL, observed_at = NULL WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, other, number]);
+  await windows('21H2', '20348.2402', 'file');
+  await apply(world);
+  for (const number of ['20348.2402', 'OS Build 20348.2402']) {
+    await type(number);
+    assert.deepEqual([await toUpdate(world), await questions()], [[], []], number);
+  }
+  await type('10.0.20348.2500');
+  await windows('10.0.20348.2700', '20348.2900', 'file');
+  assert.deepEqual(await questions(), [['numbers_differ', '10.0.20348.2500', '10.0.20348.2900, 10.0.20348.2700']]);
+  await world.mg.query('DELETE FROM asset_external_links WHERE tenant_id = $1', [world.tenantId]);
+  await world.mg.query('DELETE FROM assets WHERE tenant_id = $1', [world.tenantId]);
+
+  // Two inventories on one machine: the one that reads the level holds the number, whichever came first, and goes on following it.
+  for (const order of [['file', 'glpi'], ['glpi', 'file']] as const) {
+    const both = await asset(world, 'groix-1');
+    const readBy = { file: (level: string) => windows('21H2', level, 'file'), glpi: () => windows('21H2', '20348', 'glpi') };
+    for (const source of order) {
+      await readBy[source]('20348.2402');
+      await apply(world);
+    }
+    const link = async () => (await linksOf(world, both)).map((row) => [row.number, row.source]);
+    assert.deepEqual([await link(), await questions()], [[['10.0.20348.2402', 'agent:file']], []], order.join(' then '));
+    await readBy.file('20348.2700');
+    await apply(world);
+    await readBy.glpi();
+    await apply(world);
+    assert.deepEqual([await link(), await questions()], [[['10.0.20348.2700', 'agent:file']], []], `${order.join(' then ')}: followed`);
+    await world.mg.query('DELETE FROM asset_external_links WHERE tenant_id = $1', [world.tenantId]);
+    await world.mg.query('DELETE FROM assets WHERE tenant_id = $1', [world.tenantId]);
+  }
+
   // A new server whose two fields disagree takes its version alone, and the question follows.
   const srv = await asset(world, 'groix-1');
   await windows('10.0.20348.2402', '20348.2500', 'file');
@@ -322,4 +370,4 @@ async function testOtherAuthors(world: World) {
   }
 }
 
-void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testWindowsLevels, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
+void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testLessFromAnother, testWindowsLevels, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);

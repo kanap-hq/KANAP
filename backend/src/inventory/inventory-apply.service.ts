@@ -679,19 +679,23 @@ export class InventoryApplyService {
     const written = new Set(once.map(({ id }) => id));
     const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
     const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (!!taken?.has(systemKey(host.id)) && isPersons(current)) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
+    // The number of the record, as an inventory writes it: a person types the build of a Windows with or without its `10.0`.
+    const ownNumber = ({ installed_version }: Mark) => publishedNumber(installed_version ?? '', ['o:microsoft:windows']);
     const numberOf = (said: SystemRead, current: Mark) => {
       const system = besideRecord(said, current);
       if (!current.version || !system.installed_version || !sameSystem(this.operatingSystems, system, current) || !saysMore(system.installed_version, current.version)) return null;
-      return current.installed_version && lessPrecise(system.installed_version, publishedNumber(current.installed_version, ['o:microsoft:windows'])) ? null : system.installed_version;
+      return lessPrecise(system.installed_version, ownNumber(current)) ? null : system.installed_version;
     };
-    // A number a person typed answers it.
-    const contradicts = (system: SystemRead, current: Mark) => !!system.numbers && !!current.id && (!current.installed_version || current.source === INVENTORY_LINK_SOURCE || numberFromInventory(current));
+    // A person who typed one of the two has answered.
+    const contradicts = (system: SystemRead, current: Mark) => !!system.numbers && !!current.id && (current.source === INVENTORY_LINK_SOURCE || numberFromInventory(current) || !system.numbers.includes(ownNumber(current)));
+    // Of two inventories on one machine, the one that reads the exact number holds it: the other neither takes the link nor hides what it says.
+    const saysNumber = (system: SystemRead, current: Mark) => current.source === INVENTORY_LINK_SOURCE && !!system.installed_version && (!current.installed_version || lessPrecise(current.installed_version, system.installed_version));
     return read.map(({ host, ...said }): System => {
       const key = hostKey(host);
       const current = byAsset.get(key) ?? null;
       const system = besideRecord(said, current);
       const same = !!current && sameSystem(this.operatingSystems, system, current);
-      if (current && same && !speaks(host, current)) {
+      if (current && same && !speaks(host, current) && !saysNumber(system, current)) {
         const number = numberOf(said, current);
         const base = { host, label: current.label, installed_version: current.installed_version, current };
         if (contradicts(system, current)) return { ...base, state: 'contested', numbers: system.numbers };
@@ -704,8 +708,7 @@ export class InventoryApplyService {
         }
         if (answer && 'numbers' in answer) return { ...base, state: 'contested', numbers: answer.numbers };
         const follows = numberFromInventory(current) && current.filled && speaksFor(host.source, { source: INVENTORY_LINK_SOURCE, source_ref: current.source_ref });
-        // The build of a Windows is typed with or without its `10.0`.
-        const differs = !!answer || (!!current.installed_version && !follows && ![current.installed_version, `10.0.${current.installed_version}`].includes(number));
+        const differs = !!answer || (!!current.installed_version && !follows && ![current.installed_version, `10.0.${current.installed_version}`, ownNumber(current)].includes(number));
         return { ...base, installed_version: differs ? number : current.installed_version, state: differs ? 'differs' : 'unchanged' };
       }
       // The record keeps the name it has for the same system, and a number the source does not give.
@@ -714,8 +717,8 @@ export class InventoryApplyService {
       const installed_version = given ?? (same ? current.installed_version : null);
       // One inventory speaks for a record: the one that wrote its operating system, else the first, a connection before a file.
       const outcome = !current ? (written.has(key) && !taken?.has(systemKey(host.id)) ? 'removed' : 'write')
-        : !speaks(host, current) ? 'differs'
-          : same && current.installed_version === installed_version && current.source_ref === host.source ? 'unchanged' : 'write';
+        : !speaks(host, current) && !(same && saysNumber(system, current)) ? 'differs'
+          : same && current.installed_version === installed_version && (current.source_ref === host.source || (!given && !!installed_version && current.source === INVENTORY_LINK_SOURCE)) ? 'unchanged' : 'write';
       if (outcome === 'unchanged' && contradicts(system, current!)) return { host, label, installed_version, current, state: 'contested', numbers: system.numbers };
       const state = outcome === 'write' && decided && !system.known ? 'waits' : outcome;
       if (state === 'write') byAsset.set(key, { asset_id: key, label, technology: system.technology, version: null, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });

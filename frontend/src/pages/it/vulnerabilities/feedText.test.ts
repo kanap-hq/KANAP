@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../../i18n';
 import { formatShortDate } from '../../../lib/dateFormat';
 import { describeCveOrgMatch, describeFeedAges, describeMatch, describeNvdMatch, feedAges, groupMatchesByCpe, nvdState, type CveOrgMatch, type CveOrgVersion, type FeedSourceStatus } from './feedText';
+import { verdictText } from './vulnerabilityTypes';
 
 const en = i18n.getFixedT('en', 'it');
 const fr = i18n.getFixedT('fr', 'it');
@@ -289,5 +290,13 @@ describe('describeFeedAges', () => {
       expect(described!.warnings).toEqual([failing, stale]);
     }
     expect(describeFeedAges([row({ source: 'nvd', enabled: false })], en, 'en', now)).toBeNull();
+  });
+});
+
+describe('verdictText', () => {
+  it('names each distribution the NVD limits a vulnerability to once, whatever source keeps the row', () => {
+    const on = (cpe: string) => ({ source: 'nvd' as const, cpe, versions: [{}], platforms: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'] });
+    const row = { matching: true, match_basis: 'version_not_comparable', match_sources: ['nvd', 'cve_org'], verdict_source: 'cve_org', verdict_at: '2026-12-30T10:00:00Z', verdict_fixed_version: null, matches: [on('a:redis:redis'), on('a:redislabs:redis')] };
+    expect(verdictText(row as unknown as Parameters<typeof verdictText>[0], en, 'en')).toMatch(/^To confirm since 30 Dec 26: the NVD limits it to Debian 9, 10, 11 · Ubuntu 20\.04, 21\.10$/);
   });
 });

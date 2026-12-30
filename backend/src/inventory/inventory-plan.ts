@@ -271,7 +271,7 @@ export function numberFor({ source, decided }: Pick<PlanGroup, 'source' | 'decid
   // Another inventory says the same with a part more: the number is its to fill.
   if (numbers.length === 1 && said.length > 1 && !read.some(({ number, own }) => own && number === numbers[0])) return null;
   if (numbers.length > 1) return { numbers: numbers.sort((a, b) => compareVersions(packagedNumber(a) ?? a, packagedNumber(b) ?? b) ?? 0) };
-  if (numbers.length === 0 || numbers[0] === link.installed_version || (decided && (!follows || link.source_ref !== source))) return null;
+  if (numbers.length === 0 || numbers[0] === link.installed_version || lessPrecise(numbers[0], link.installed_version ?? '') || (decided && (!follows || link.source_ref !== source))) return null;
   return { number: numbers[0] };
 }
 
@@ -401,13 +401,14 @@ const mostPrecise = (numbers: string[]): string[] => numbers.filter((number) => 
 
 /**
  * The exact number of a Windows, in its build or in its version: an inventory fills one or the other, and often
- * one of them with the branch alone. The most precise is kept, as the last part alone tells which fixes are installed.
+ * one of them with the branch alone (or a level of zero, as .NET writes it). The most precise is kept, as the last
+ * part alone tells which fixes are installed.
  */
 function windowsNumber(os: ObservedHost['os']): { installed_version: string | null; numbers?: string[] } {
   const read = [os.build, os.version].flatMap((value) => {
     const number = publishedNumber(String(value ?? '').trim(), ['o:microsoft:windows']);
     const [, build] = /^(?:10\.0\.)?(\d{5}(?:\.\d+)*)$/.exec(number) ?? [];
-    return build ? [`10.0.${build}`] : /^6\.[0-3]\.\d{4}\.\d+$/.test(number) ? [number] : [];
+    return build ? [`10.0.${build.replace(/\.0$/, '')}`] : /^6\.[0-3]\.\d{4}\.\d+$/.test(number) ? [number] : [];
   });
   const numbers = mostPrecise(Array.from(new Set(read)));
   return numbers.length > 1 ? { installed_version: null, numbers } : { installed_version: numbers[0] ?? null };
