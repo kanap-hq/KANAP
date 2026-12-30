@@ -313,7 +313,11 @@ export const rewrites = (source: string, versionId: string | null, number: strin
 function agrees({ source, versions }: Pick<PlanGroup, 'source' | 'versions'>, item: PlanInstallation, link: PlanLink): boolean {
   const { number, word } = versionRead(versions, item);
   if (!number) return !word || isNumbered(link) || isVersionName(link.label ? [{ label: link.label }] : [], word);
-  if (link.installed_version && !followsNumber(source, link)) return (packagedNumber(link.installed_version) ?? link.installed_version) === (packagedNumber(item.version) ?? item.version);
+  if (link.installed_version && !followsNumber(source, link)) {
+    const [known, read] = [link.installed_version, item.version].map((text) => packagedNumber(text) ?? text);
+    // `13.2` beside `13.2.9` says the same with a part less: there is nothing to ask.
+    return known === read || lessPrecise(read, known);
+  }
   // A link without a number, or whose number follows: a difference is said when the number is one of another version.
   return !!link.label && installedVersionFollows(number, true, { label: link.label, cpe_version: link.cpe_version, build_prefixes: link.build_prefixes });
 }

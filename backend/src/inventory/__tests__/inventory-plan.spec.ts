@@ -100,6 +100,8 @@ for (const more of [{ link_id: 'l', applied_version: '13.2.1' }, {}]) assert.dee
 assert.deepEqual(written(seen('i', 'latest', { link_id: 'l', applied_version: '13.2.1' }), [link('l', '13.2', null)]), [['l', '13.2', null]], 'a version without its exact number is one too');
 assert.deepEqual(written(seen('i', 'latest'), undefined, { source: 'glpi' }), [['l', '13.2', '13.2.1']], 'nor the one a file wrote, for a connection');
 assert.deepEqual(plan([seen('i', 'latest')], [link('l', '13.2', '13.2.1', 'manual', null)], stored).held, [{ installation_id: 'i', link_id: 'l', differs: false }]);
+// A part less is the same number (`13.2` beside `13.2.9`); a part more, or another one, is a question.
+assert.deepEqual(['13.2', '13', '13.2.1', '13.2.1.4', '13.2.10', '13.1'].map((text) => plan([seen('i', text)], [link('l', '13.2', '13.2.1', 'manual', null)], stored).held[0].differs), [false, false, false, true, true, true]);
 assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: 'latest' })], [numberedLink], stored).unchanged, 1);
 assert.deepEqual([written(seen('i', 'latest'), []), written(seen('i', '13.2.4', { link_id: 'l', applied_version: 'latest' }), [link('l', 'latest', null)])], [[[null, 'latest', null]], [['l', '13.2', '13.2.4']]], 'a new link takes the name, and a number takes its place');
 // The release its name gives is no reason to empty a number either.
