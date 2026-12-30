@@ -9035,7 +9035,8 @@
     ],
     "outcome": [
       "partly_closed",
-      "not_closed"
+      "not_closed",
+      "out_of_alerts"
     ],
     "outside_interface_instance_environment": [
       "true",

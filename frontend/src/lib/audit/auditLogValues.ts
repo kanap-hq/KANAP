@@ -2174,6 +2174,7 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   },
   outcome: {
     partly_closed: 'it:pages.vulnerabilities.outcomeFilter.partly_closed.label',
+    out_of_alerts: 'it:pages.vulnerabilities.outcomeFilter.out_of_alerts.label',
     not_closed: 'it:pages.vulnerabilities.outcomeFilter.not_closed.label',
   },
   exploited: {

@@ -499,7 +499,10 @@ function argumentReads(fn: Located, index: number, carrier: string | null, index
   const read = (node: ts.Node) => {
     const held = (expression: ts.Expression) => isQuery(expression) && (ts.isIdentifier(bare(expression)) || ts.isPropertyAccessExpression(bare(expression)));
     if ((ts.isPropertyAccessExpression(node) || ts.isPropertyAccessChain(node)) && held(node.expression)) out.keys.add(node.name.text);
-    if (ts.isElementAccessExpression(node) && held(node.expression)) {
+    // A key built with `Symbol(…)` is the server's own: no address can send it.
+    const own = ts.isElementAccessExpression(node) && ts.isIdentifier(node.argumentExpression) ? index_.constantOf(node.argumentExpression.text, fn.file)?.value : undefined;
+    const ownKey = !!own && ts.isCallExpression(own) && own.expression.getText() === 'Symbol';
+    if (ts.isElementAccessExpression(node) && !ownKey && held(node.expression)) {
       const literals = keyLiterals(node.argumentExpression, fn, callArgs);
       if (literals) for (const key of literals) out.keys.add(key);
       else out.unresolved.push(`${label}: reads ${node.getText()}`);
@@ -757,7 +760,7 @@ const CLOSED_LISTS: Declared = {
   exploited: ['yes', 'no'],
   estate: ['1', '0'],
   // What the updates to make leave open, behind the figures of their summary.
-  outcome: ['partly_closed', 'not_closed'],
+  outcome: ['partly_closed', 'not_closed', 'out_of_alerts'],
   // The id of an email: the detail says only that the list was that of one email.
   digest: null,
   severity: null,
