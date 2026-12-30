@@ -220,7 +220,7 @@ export function fixByLastNumber(
 ): { fix: string; order: number } | null {
   if (!written) return null;
   const release = written.replace(/\+[\s\S]*$/, '');
-  // From `uncertain_from` on, the robot does not know: 7.6 has the beginning of 7.4, and may lack its fix.
+  // From `uncertain_from` on, the robot does not know: a later number that begins alike may lack the fix.
   if (uncertain_from && [written, release].some((text) => (compareLastNumber(text, uncertain_from) ?? -1) >= 0)) return null;
   return fixed.reduce<{ fix: string; order: number } | null>((last, fix) => {
     const dotted = VERSION.test(fix);

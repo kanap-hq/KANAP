@@ -81,9 +81,9 @@ function testVendorNumbering() {
   const read = (patch: Record<string, unknown>) => parseFeed(JSON.stringify({ ...document, fixes: [...document.fixes, { ...document.fixes[1], product: 'vendor-numbered', uncertain_from: undefined, ...patch }] }));
   const untouched = parseFeed(TEXT).fixes;
   const versions = ['1', '3.3', '9.4', '9.4.5', '14', '14.2', '15', '15.5.3', '15.5.21', '16', '16.0.1', '99.1', '15SU4', '15SU5', 'X15.5.20', '3.3 Patch 4', null];
-  // The only pairs of the lists below whose order is certain; for dotted numbers, without a branch to read.
+  // The only pairs of the lists below whose order is certain.
   const concluded: Record<string, FixVerdict> = {
-    '15SU5 < 15SU4': 'affected', '15SU5 < 15SU5': 'fixed', 'X15.5.20 < X15.5.20': 'fixed', '3.3 Patch 12 < 3.3 Patch 4': 'affected', '14.2 < 14.2': 'fixed',
+    '15SU5 < 15SU4': 'affected', '15SU5 < 15SU5': 'fixed', 'X15.5.20 < X15.5.20': 'fixed', '3.3 Patch 12 < 3.3 Patch 4': 'affected',
   };
   const branches = ['1', '3.3', '9.4', '14', '14.2', '15', '15.5', '16', '99', '15SU5', null];
   for (const patch of [
@@ -98,8 +98,7 @@ function testVendorNumbering() {
     for (const installed of versions) for (const branch of branches) for (const branchReleased of ['2020-01-01', '2030-01-01', null]) {
       const version = { installed, branch, branchReleased };
       const at = `${said} ${JSON.stringify(version)}`;
-      const readable = branch !== null && branch !== '15SU5';
-      const fix = patch.fixed.find((number) => concluded[`${number} < ${installed}`] && !(number === '14.2' && readable));
+      const fix = patch.fixed.find((number) => concluded[`${number} < ${installed}`]);
       assert.deepEqual(fixVerdict(entry, version, document.generated_at), { verdict: fix ? concluded[`${fix} < ${installed}`] : 'to_confirm', fixedVersion: fix ?? null }, at);
       assert.equal(fixVerdict({ ...entry, status: 'on_hold' }, version, document.generated_at).verdict, 'to_confirm', `not reviewed: ${at}`);
       assert.deepEqual(branchWithoutFix(entry, version), { newer: false, above: null }, at);
@@ -140,6 +139,8 @@ function testLastNumber() {
     ['15SU1234567890', ['15SU5'], 'to_confirm', null], ['15SU4', ['15SU1234567890'], 'to_confirm', null], ['7.4.1234567890', ['7.4.3'], 'to_confirm', null], ['15SU123456789', ['15SU5'], 'fixed', '15SU5'],
     // A single number says no branch: 21c is not a later 19c.
     ['21c', ['19c'], 'to_confirm', null], ['16', ['15'], 'to_confirm', null], ['Patch 14', ['Patch 12'], 'to_confirm', null],
+    // Nor do two with a dot between them: 7.6 may be another branch than 7.4, and lack its fix.
+    ['7.6', ['7.4'], 'to_confirm', null], ['7.3', ['7.4'], 'to_confirm', null], ['7.4', ['7.4'], 'to_confirm', null], ['X15.6', ['X15.5'], 'to_confirm', null], ['15.6a', ['15.5a'], 'to_confirm', null], ['15 SU 6', ['15 SU 5'], 'fixed', '15 SU 5'],
     ['#SU6', ['15SU5'], 'to_confirm', null], ['latest', ['15SU5'], 'to_confirm', null], [null, ['15SU5'], 'to_confirm', null],
   ];
   // Cisco's products have no version in the catalog, hence no branch, or one written `9.24(x)`.
@@ -149,8 +150,8 @@ function testLastNumber() {
     assert.equal(fixFor({ fixed, uncertain_from: null }, version), fixedVersion);
   }
   // From `uncertain_from` on, a version that begins as a fix is no proof of it.
-  const doubt = (installed: string, uncertain_from: string) => fixVerdict({ fixed: ['7.4', '15SU5'], uncertain_from, status: 'confirmed' }, { installed, branch: null, branchReleased: null }, '2026-12-26T10:00:00Z').verdict;
-  assert.deepEqual([doubt('7.3', '7.6'), doubt('7.5', '7.6'), doubt('7.6', '7.6'), doubt('7.6+1', '7.6'), doubt('7.7', '7.6'), doubt('15SU6', '7.6'), doubt('15SU8', '15SU7')], ['affected', 'fixed', 'to_confirm', 'to_confirm', 'to_confirm', 'fixed', 'to_confirm']);
+  const doubt = (installed: string, uncertain_from: string) => fixVerdict({ fixed: ['7.4.3', '15SU5'], uncertain_from, status: 'confirmed' }, { installed, branch: null, branchReleased: null }, '2026-12-26T10:00:00Z').verdict;
+  assert.deepEqual([doubt('7.4.2', '7.4.6'), doubt('7.4.5', '7.4.6'), doubt('7.4.6', '7.4.6'), doubt('7.4.6+1', '7.4.6'), doubt('7.4.7', '7.4.6'), doubt('15SU6', '7.4.6'), doubt('15SU8', '15SU7')], ['affected', 'fixed', 'to_confirm', 'to_confirm', 'to_confirm', 'fixed', 'to_confirm']);
   // With a branch to read, the dotted numbers of a mixed list decide nothing, and an entry of them alone keeps the table.
   const inBranch = { installed: '7.4.2', branch: '7.4', branchReleased: '2020-01-01' };
   assert.equal(fixByLastNumber({ fixed: ['7.4.3', '15SU5'] }, inBranch), null);
