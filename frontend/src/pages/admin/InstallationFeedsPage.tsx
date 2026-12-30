@@ -28,6 +28,7 @@ import {
   type FeedSwitchKey,
   type InstallationFeedsState,
   type KadratisReadState,
+  type WaitingEmails,
 } from './installationFeedsApi';
 
 /** The queries of the page; only the operator of the installation reads them. */
@@ -37,7 +38,7 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
 
-type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis' | 'distributions'>;
+type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis' | 'distributions' | 'emails'>;
 
 /** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
 const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: FeedSwitchKeyReading; firstReading: boolean }> = [
@@ -118,6 +119,23 @@ function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | und
         </Typography>
       ) : null}
       {scheduledTask && !reading.task_enabled ? <Typography sx={LINE_SX}>{t('feedsSettings.reading.taskDisabled')}</Typography> : null}
+    </Box>
+  );
+}
+
+/** The vulnerability emails that wait for the next reading, with the cause of the last failure. Nothing while none waits. */
+function WaitingEmailsLines({ emails }: { emails: WaitingEmails | undefined }) {
+  const { t } = useTranslation(['admin', 'errors']);
+  const when = useWhen();
+  if (!emails?.waiting) return null;
+  return (
+    <Box data-testid="waiting-emails" sx={{ pl: 4.5 }}>
+      <Typography sx={LINE_SX}>{t('feedsSettings.waitingEmails', { count: emails.waiting })}</Typography>
+      {emails.last_failure_at && emails.last_error ? (
+        <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>
+          {t('feedsSettings.reading.lastFailure', { ...when(emails.last_failure_at), cause: t([`errors:${emails.last_error}`, 'errors:email_test_failed']) })}
+        </Typography>
+      ) : null}
     </Box>
   );
 }
@@ -404,6 +422,7 @@ export default function InstallationFeedsPage() {
                     onChange={(value) => void choose(key, value, firstReading)}
                   >
                     <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
+                    {key === 'vulnerability_feed_enabled' ? <WaitingEmailsLines emails={status.data?.emails} /> : null}
                   </FeedSwitch>
                   {kadratis ? <KadratisReading reading={kadratis} /> : null}
                   {key === 'cve_list_feed_enabled' && vulnerabilitiesOn && status.data?.distributions?.length ? <DistributionReadings readings={status.data.distributions} /> : null}

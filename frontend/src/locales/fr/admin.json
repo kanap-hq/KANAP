@@ -4279,6 +4279,8 @@
     "loadFailed": "Le fichier de configuration n'a pas pu être chargé."
   },
   "feedsSettings": {
+    "waitingEmails_one": "{{count, count}} e-mail en attente d'envoi",
+    "waitingEmails_other": "{{count, count}} e-mails en attente d'envoi",
     "title": "Flux externes",
     "cloudScope": "Ces flux servent tous les espaces de travail de la plateforme.",
     "sourcesSection": "Sources",

@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Optional, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { EntityManager } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.service';
 import { NvdKeyTestResult, testNvdKey as runNvdKeyTest } from '../vulnerabilities/nvd-key-test';
 import { VULNERABILITY_SIGNALS_TASK } from '../vulnerabilities/vulnerability-signals.service';
@@ -10,6 +10,7 @@ import type { SecretSettingState, ValueSettingState } from './installation-setti
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BraveSearchService } from '../ai/web-search/brave-search.service';
 import { Tenant, TenantRequest } from '../common/decorators';
+import { waitingMails, type WaitingMails } from '../vulnerabilities/vulnerability-mail-log';
 import { createRequestCommitThenRun } from '../common/import-connection';
 import { PROCESS_STARTED_AT } from '../common/process-start';
 import { Features } from '../config/features';
@@ -53,6 +54,8 @@ export class InstallationSettingsController {
     private readonly email: EmailService,
     /** Starts the first reading of a feed switched on. */
     @Optional() private readonly scheduledTasks?: ScheduledTasksService,
+    /** Counts the vulnerability e-mails that wait, on connections of its own. */
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   @Get('ai')
@@ -164,10 +167,19 @@ export class InstallationSettingsController {
     return this.settings.getState('feeds', requestManager(ctx));
   }
 
-  /** The reading of each feed beside its switch: last success, last failure and its cause, the task's state. */
+  /**
+   * The reading of each feed beside its switch: last success, last failure and its cause, the task's state; and
+   * the vulnerability e-mails that wait to be sent, with the cause of the last failure. They are counted in
+   * every workspace once the request's connection is given back: a number, that names none of them.
+   */
   @Get('feeds/status')
-  async getFeedsStatus(@Tenant() ctx: TenantRequest): Promise<FeedReadStates> {
-    return feedReadStates(requestManager(ctx));
+  async getFeedsStatus(@Tenant() ctx: TenantRequest, @Req() req: any): Promise<FeedReadStates & { emails?: WaitingMails }> {
+    const states = await feedReadStates(requestManager(ctx));
+    let emails: WaitingMails | undefined;
+    await createRequestCommitThenRun(req)(async () => {
+      if (this.dataSource) emails = await waitingMails(this.dataSource);
+    });
+    return { ...states, ...(emails ? { emails } : {}) };
   }
 
   /**

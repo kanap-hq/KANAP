@@ -752,6 +752,7 @@
   "prtg_unreachable": "No se pudo contactar con el servidor PRTG.",
   "AI_LIMIT_OUT_OF_RANGE": "Introduzca un número entero de {{min}} a {{max}}.",
   "email_test_recipient_not_real": "Su dirección de inicio de sesión no es una dirección real: el mensaje no se envió.",
+  "email_app_address_missing": "La dirección de la aplicación no está configurada.",
   "email_test_incomplete": "La configuración no está completa: no se envió nada.",
   "email_test_host_not_found": "No se encuentra la dirección del servidor.",
   "email_test_connection_refused": "El servidor rechazó la conexión o no responde en este puerto.",

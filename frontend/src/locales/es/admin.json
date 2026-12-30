@@ -4279,6 +4279,8 @@
     "loadFailed": "No se pudo cargar el archivo de configuración."
   },
   "feedsSettings": {
+    "waitingEmails_one": "{{count, count}} correo pendiente de envío",
+    "waitingEmails_other": "{{count, count}} correos pendientes de envío",
     "title": "Fuentes externas",
     "cloudScope": "Estas fuentes sirven a todos los espacios de trabajo de la plataforma.",
     "sourcesSection": "Fuentes",

@@ -217,6 +217,25 @@ describe('InstallationFeedsPage', () => {
     expect(block).not.toHaveTextContent('Debian,');
   });
 
+  it('says how many vulnerability emails wait and why the last one failed, and nothing when none waits', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true });
+    status = { ...status, emails: { waiting: 2, last_failure_at: '2026-12-30T08:15:00.000Z', last_error: 'email_test_connection_refused' } };
+    renderPage();
+    const line = await screen.findByTestId('waiting-emails');
+    expect(line).toHaveTextContent('2 emails waiting to be sent');
+    expect(line).toHaveTextContent(/Failed on .*: The server refused the connection or cannot be reached on this port\./);
+    cleanup();
+    status = { ...status, emails: { waiting: 1, last_failure_at: '2026-12-30T08:15:00.000Z', last_error: 'email_app_address_missing' } };
+    renderPage();
+    expect(await screen.findByTestId('waiting-emails')).toHaveTextContent(/1 email waiting to be sent.*The application address is not configured\./);
+    cleanup();
+    status = { ...status, emails: { waiting: 0, last_failure_at: null, last_error: null } };
+    renderPage();
+    await vulnerabilities();
+    await waitFor(() => expect(screen.getAllByText('Not read yet').length).toBeGreaterThan(0));
+    expect(screen.queryByTestId('waiting-emails')).toBeNull();
+  });
+
   it('shows nothing of the Linux distributions when none was read', async () => {
     state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
     status = { ...status, distributions: [] };

@@ -752,6 +752,7 @@
   "prtg_unreachable": "Der PRTG-Server war nicht erreichbar.",
   "AI_LIMIT_OUT_OF_RANGE": "Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.",
   "email_test_recipient_not_real": "Ihre Anmeldeadresse ist keine echte Adresse: Die Nachricht wurde nicht gesendet.",
+  "email_app_address_missing": "Die Adresse der Anwendung ist nicht konfiguriert.",
   "email_test_incomplete": "Die Einstellungen sind nicht vollständig: Es wurde nichts gesendet.",
   "email_test_host_not_found": "Die Serveradresse wurde nicht gefunden.",
   "email_test_connection_refused": "Der Server hat die Verbindung abgelehnt oder ist über diesen Port nicht erreichbar.",

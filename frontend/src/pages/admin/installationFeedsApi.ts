@@ -44,9 +44,13 @@ export type FeedReadState = {
 /** The Kadratis feed: when the file last read was written; `stale` past a day. */
 export type KadratisReadState = FeedReadState & { generated_at: string | null; stale: boolean };
 
+export type WaitingEmails = { waiting: number; last_failure_at: string | null; last_error: string | null };
+
 export type FeedReadStates = Record<'vulnerabilities' | 'cve_list' | 'technology_catalog', FeedReadState> & {
   /** Absent where the feed does not exist. */
   kadratis?: KadratisReadState;
+  /** The vulnerability emails still to send, and why the last one failed (a code of `errors.json`). */
+  emails?: WaitingEmails;
   /** The Linux distributions read: those of at least one server whose inventory lists its packages, or of one container. `undated`: from a mirror that does not date its files. */
   distributions?: Array<Pick<FeedReadState, 'last_success_at' | 'last_failure_at' | 'last_error'> & { source: 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine'; undated?: boolean }>;
 };
