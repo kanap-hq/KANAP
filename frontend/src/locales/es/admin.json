@@ -544,6 +544,7 @@
       "operating_systems": "Sistemas operativos",
       "mail_min_severity": "Correos electrónicos a partir de esta gravedad",
       "mail_to_confirm": "Correos electrónicos para las vulnerabilidades por confirmar",
+      "mail_without_owner": "Personas avisadas por correo cuando no hay responsable",
       "kad_checks_imports": "{{agent}} comprueba cada importación de inventario",
       "default_column": "Columna por defecto",
       "deprecated": "Retirado",

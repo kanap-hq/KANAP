@@ -544,6 +544,7 @@
       "operating_systems": "Operating systems",
       "mail_min_severity": "Emails from this severity",
       "mail_to_confirm": "Emails for vulnerabilities to confirm",
+      "mail_without_owner": "People emailed when nobody is responsible",
       "kad_checks_imports": "{{agent}} checks each inventory import",
       "default_column": "Default column",
       "deprecated": "Retired",
