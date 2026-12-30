@@ -53,6 +53,7 @@ const content: OfferContent = {
           features: [
             'Online-Abschluss.',
             'Über 20 % Rabatt auf Beratung.',
+            'Sie können Weiterentwicklungen des Produkts anfragen.',
             { label: 'Gemeinsame Cloud mit Hosting in Deutschland und verschlüsselten Sicherungen in Frankreich.', href: '/security#cloud' },
             'Mit Ihrem eigenen Schlüssel senden Sie unbegrenzt viele Kad-Nachrichten.',
             'Ihr Abonnement unterstützt das Open-Source-Projekt.',
@@ -95,6 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
+            'Vorrangige Aufnahme Ihrer Anfragen zur Weiterentwicklung in die Roadmap',
             { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
             'Support für Produktion und Abnahmeumgebung',
             'Telefonische Eskalation und Diagnose per Video',

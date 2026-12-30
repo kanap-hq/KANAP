@@ -53,6 +53,7 @@ const content: OfferContent = {
           features: [
             'Souscription en ligne.',
             'Plus de 20 % de remise sur le conseil.',
+            'Vous pouvez demander des évolutions du produit.',
             { label: 'En cloud mutualisé, hébergement en Allemagne et sauvegardes chiffrées en France.', href: '/security#cloud' },
             'Avec votre propre clé, les messages Kad sont illimités.',
             'Votre abonnement soutient le projet open source.',
@@ -95,6 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
+            'Intégration prioritaire de vos demandes d’évolution à la feuille de route',
             { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
             'Production et recette couvertes',
             'Escalade par téléphone et diagnostic en visioconférence',

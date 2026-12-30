@@ -53,6 +53,7 @@ const content: OfferContent = {
           features: [
             'Suscripción en línea.',
             'Más del 20 % de descuento en consultoría.',
+            'Puede solicitar mejoras del producto.',
             { label: 'Nube compartida con alojamiento en Alemania y copias cifradas en Francia.', href: '/security#cloud' },
             'Con su propia clave, los mensajes de Kad son ilimitados.',
             'Su suscripción contribuye a financiar el proyecto de código abierto.',
@@ -95,6 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
+            'Incorporación prioritaria de sus solicitudes de mejora a la hoja de ruta',
             { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
             'Cobertura de producción y del entorno de pruebas de aceptación',
             'Escalado telefónico y diagnóstico por videollamada',
