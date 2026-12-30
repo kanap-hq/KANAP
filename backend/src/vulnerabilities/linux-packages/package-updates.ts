@@ -28,6 +28,16 @@ export type PackageFilters = {
 
 export type FlawFigures = { total: number; exploited: number; severe: number };
 
+/**
+ * Where an update stands among those to make, and the figures that sort it there: it closes an exploited flaw
+ * (0), it leaves one open and closes none (1), another update (2), or nothing to move to (3). What closes
+ * nothing is sorted by what is open.
+ */
+export function urgencyOf(hasTarget: boolean, open: FlawFigures, closed: FlawFigures): FlawFigures & { rank: number } {
+  const rank = hasTarget && closed.exploited > 0 ? 0 : open.exploited > 0 ? 1 : hasTarget ? 2 : 3;
+  return { ...(rank === 1 || rank === 3 ? open : closed), rank };
+}
+
 /** What says which package a line is about. */
 export type UpdatedPackage = {
   /** The distribution and its version, `Ubuntu 24.04`. */
@@ -97,10 +107,12 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
      )`;
 }
 
-/** Of one server, what to update first: exploited flaws closed, then severe ones, then all of them; what has no version to install last. */
-export const firstPackage = (a: PackageLine, b: PackageLine): number => Number(a.target_version === null) - Number(b.target_version === null)
-  || b.closed.exploited - a.closed.exploited || b.closed.severe - a.closed.severe || b.closed.total - a.closed.total || b.to_confirm - a.to_confirm
-  || (a.package.name < b.package.name ? -1 : 1);
+/** Of one server, what to update first (`urgencyOf`): exploited flaws, then severe ones, then all of them. */
+export function firstPackage(a: PackageLine, b: PackageLine): number {
+  const [x, y] = [a, b].map((line) => urgencyOf(line.target_version !== null, line.open, line.closed));
+  return x.rank - y.rank || y.exploited - x.exploited || y.severe - x.severe || y.total - x.total || b.to_confirm - a.to_confirm
+    || (a.package.name < b.package.name ? -1 : 1);
+}
 
 const KINDS = [['cves', 'cves'], ['doubtful', 'doubtful_cves'], ['reserved', 'reserved_cves']] as const;
 /** Each flaw of each line kept, under the filters: `p` (the line, the kind, the flaw) and `f` (the flaw). */
