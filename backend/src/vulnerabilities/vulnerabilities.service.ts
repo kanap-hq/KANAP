@@ -1194,7 +1194,7 @@ export class VulnerabilitiesService {
       const entry = fix ? catalog?.get(fix.product) : undefined;
       const named = criteria.filter(({ product }) => products.includes(product));
       const platforms = (await readDistributions(mg, products, named.map((row) => ({ ...row, cve_id: cveId })))).get(cveId);
-      map.set(tech.id, { nvd: nvdMatches(criteria, products).map((match) => (platforms ? { ...match, platforms } : match)), cve_org: orgMatches(blocks, names, products), vendor: fix && entry ? { fix, catalog: entry } : null });
+      map.set(tech.id, { nvd: nvdMatches(criteria, products).map((match) => (platforms ? { ...match, platforms: platforms.names } : match)), cve_org: orgMatches(blocks, names, products), vendor: fix && entry ? { fix, catalog: entry } : null });
     }
     return map;
   }

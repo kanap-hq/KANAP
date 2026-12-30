@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { distributionsOf, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
+import { distributionsOf, inPackages, onDistributions, readDistributions, runsOn, serverSystem } from '../distribution-platforms';
 
 // A vulnerability of the packaging of a distribution, that the NVD tells of the software itself.
 
@@ -16,8 +16,9 @@ assert.equal(said('a:redhat:satellite', on('o:redhat:enterprise_linux', '8.0')),
 assert.equal(said('a:redis:redis', []), null);
 
 const reading = { source: 'nvd' as const, verdict: 'affected' as const, bounded: false, fixedVersion: null };
-assert.equal(onDistributions(reading, ['Debian 9'])!.verdict, 'unknown');
-assert.deepEqual([onDistributions({ ...reading, bounded: true }, ['Debian 9'])!.verdict, onDistributions(reading, undefined)!.verdict, onDistributions(null, ['Debian 9'])], ['affected', 'affected', null], 'a bound decides');
+const debian = { names: ['Debian 9'], packaging: true };
+assert.equal(onDistributions(reading, debian)!.verdict, 'unknown');
+assert.deepEqual([onDistributions({ ...reading, bounded: true }, debian)!.verdict, onDistributions(reading, undefined)!.verdict, onDistributions(null, debian)], ['affected', 'affected', null], 'a bound decides');
 
 // CVE-2022-0543 on Ubuntu 22.04: a later release than those named. An earlier one, or a system that is not known, may be concerned.
 const named = ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'];
@@ -27,15 +28,21 @@ for (const system of [ubuntu('22.04 LTS'), serverSystem(['o:debian:debian_linux'
 for (const system of [ubuntu('20.04.6'), ubuntu('21.04'), ubuntu('18.04'), ubuntu(null), serverSystem(['o:debian:debian_linux'], '11')]) assert.equal(runsOn(system!, named), true, JSON.stringify(system));
 assert.equal(runsOn(ubuntu('22.04')!, ['Debian 9, 10, 11']), true, 'Ubuntu takes the packages of Debian');
 assert.equal(runsOn(redhat!, ['Red Hat Enterprise Linux']), true, 'no version named: every one');
+// CVE-2022-0543, CVE-2008-3844, CVE-2016-5425, then CVE-2023-6228: Red Hat files a flaw of libtiff itself under its own products.
+assert.deepEqual([
+  'due to a packaging issue, is prone to a (Debian-specific) Lua sandbox escape', 'Certain Red Hat Enterprise Linux (RHEL) 4 and 5 packages for OpenSSH, as signed in August 2008',
+  'The Tomcat package on Red Hat Enterprise Linux (RHEL) 7, Fedora, and possibly other Linux distributions uses weak permissions', 'An issue was found in the tiffcp utility distributed by the libtiff package', null,
+].map(inPackages), [true, true, false, false, false]);
 assert.equal(serverSystem(['o:linux:linux_kernel'], null), null);
-const verdictOn = (...systems: Array<ReturnType<typeof ubuntu>>) => onDistributions(reading, named, systems)!.verdict;
+const verdictOn = (...systems: Array<ReturnType<typeof ubuntu>>) => onDistributions(reading, { names: named, packaging: true }, systems)!.verdict;
 assert.deepEqual([verdictOn(ubuntu('22.04')), verdictOn(ubuntu('22.04'), ubuntu('20.04')), verdictOn(ubuntu('22.04'), null), verdictOn()], ['not_affected', 'unknown', 'unknown', 'unknown']);
+assert.equal(onDistributions(reading, { names: named, packaging: false }, [ubuntu('22.04')])!.verdict, 'unknown', 'a flaw of the software itself');
 
 void (async () => {
   const asked: unknown[][] = [];
-  const mg = { query: async (_sql: string, params: unknown[]) => { asked.push(params); return [{ cve_id: 'CVE-1', platforms: redis }]; } } as any;
+  const mg = { query: async (_sql: string, params: unknown[]) => { asked.push(params); return [{ cve_id: 'CVE-1', platforms: redis, summary: 'Debian-specific' }]; } } as any;
   const of = (cve_id: string, more: object = {}) => ({ cve_id, version_exact: null, version_start: null, start_including: null, version_end: null, end_including: null, ...more });
-  assert.deepEqual(Array.from(await readDistributions(mg, ['a:redis:redis'], [of('CVE-1'), of('CVE-2'), of('CVE-2', { version_end: '7.2' }), of('CVE-3', { version_exact: '7.0' })])), [['CVE-1', ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10']]]);
+  assert.deepEqual(Array.from(await readDistributions(mg, ['a:redis:redis'], [of('CVE-1'), of('CVE-2'), of('CVE-2', { version_end: '7.2' }), of('CVE-3', { version_exact: '7.0' })])), [['CVE-1', { names: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'], packaging: true }]]);
   assert.deepEqual(asked, [[['CVE-1'], ['a:redis:redis']]], 'only the CVE no criterion bounds are asked for');
   // A system runs on no distribution: nothing is read.
   await readDistributions(mg, ['o:linux:linux_kernel'], [of('CVE-1')]);

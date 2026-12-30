@@ -8,9 +8,16 @@ import { compareSegments, versionSegments, type MatchCriterion, type MatchVersio
  * The cache keeps the platforms (criteria that are not `vulnerable`) without the "running on" that ties
  * them to a product, so they are read only where they can be of nothing else: the CVE names this
  * product alone, and every system beside it is a distribution somebody else publishes. The row is to
- * confirm, with the distributions the NVD names, unless the servers that hold the version are known to run
- * another one (`runsOn`): those are not concerned.
+ * confirm, with the distributions the NVD names. When its description names one too, the fault is in their
+ * packages (`packaging`), and servers known to run another one (`runsOn`) are not concerned. When it names none,
+ * the flaw is the software's, told by the publisher of a distribution (CVE-2023-6228: Red Hat, of libtiff).
  */
+export type Distributions = { names: string[]; packaging: boolean };
+
+const NAMED = /\b(?:debian|ubuntu|red hat enterprise linux|rhel|fedora|centos|oracle linux|rocky linux|almalinux|amazon linux|suse|opensuse|gentoo|alpine linux)\b/i;
+/** Whether a description says that the fault is in the packages of a distribution, and not maybe in those of others (CVE-2016-5425). */
+export const inPackages = (summary: string | null): boolean => !!summary && NAMED.test(summary) && !/\bother (?:\w+ )?distributions\b/i.test(summary);
+
 const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:debian:debian_linux$/, 'Debian'],
   [/^o:canonical:ubuntu_linux$/, 'Ubuntu'],
@@ -88,30 +95,30 @@ const isUnbounded = (criterion: MatchCriterion): boolean => [criterion.version_e
 /** The distributions the NVD ties each of these CVE to, for a software of these products. `criteria`: its vulnerable criteria. */
 export async function readDistributions(
   mg: Pick<EntityManager, 'query'>, products: readonly string[], criteria: ReadonlyArray<MatchCriterion & { cve_id: string }>,
-): Promise<Map<string, string[]>> {
-  const found = new Map<string, string[]>();
+): Promise<Map<string, Distributions>> {
+  const found = new Map<string, Distributions>();
   if (products.length === 0 || !products.every((product) => product.startsWith('a:'))) return found;
   const bounded = new Set(criteria.filter((criterion) => !isUnbounded(criterion)).map(({ cve_id }) => cve_id));
   const asked = Array.from(new Set(criteria.map(({ cve_id }) => cve_id))).filter((id) => !bounded.has(id));
   if (asked.length === 0) return found;
-  const rows: Array<{ cve_id: string; platforms: Platform[] }> = await mg.query(
-    `SELECT cve_id, jsonb_agg(jsonb_build_object('product', product, 'version_exact', version_exact)) FILTER (WHERE NOT vulnerable AND product LIKE 'o:%') AS platforms
+  const rows: Array<{ cve_id: string; platforms: Platform[]; summary: string | null }> = await mg.query(
+    `SELECT cve_id, (SELECT v.summary FROM vulnerability_cves v WHERE v.cve_id = vulnerability_cve_matches.cve_id) AS summary, jsonb_agg(jsonb_build_object('product', product, 'version_exact', version_exact)) FILTER (WHERE NOT vulnerable AND product LIKE 'o:%') AS platforms
        FROM vulnerability_cve_matches
       WHERE cve_id = ANY($1::text[])
       GROUP BY cve_id
      HAVING bool_and(NOT vulnerable OR product = ANY($2::text[])) AND bool_or(NOT vulnerable AND product LIKE 'o:%')`,
     [asked, products],
   );
-  for (const { cve_id, platforms } of rows) {
-    const named = distributionsOf(products, platforms);
-    if (named) found.set(cve_id, named);
+  for (const { cve_id, platforms, summary } of rows) {
+    const names = distributionsOf(products, platforms);
+    if (names) found.set(cve_id, { names, packaging: inPackages(summary) });
   }
   return found;
 }
 
-/** The reading of the NVD when it holds on distributions alone: to confirm, or not concerned when every server of the version runs another one. */
-export function onDistributions(reading: SourceReading | null, distributions: readonly string[] | undefined, systems?: MatchVersion['systems']): SourceReading | null {
+/** The reading of the NVD when it holds on distributions alone: to confirm, or not concerned when the fault is in their packages and every server of the version runs another one. */
+export function onDistributions(reading: SourceReading | null, distributions: Distributions | undefined, systems?: MatchVersion['systems']): SourceReading | null {
   if (!distributions || reading?.verdict !== 'affected' || reading.bounded) return reading;
-  const elsewhere = !!systems?.length && systems.every((system) => !!system && !runsOn(system, distributions));
+  const elsewhere = distributions.packaging && !!systems?.length && systems.every((system) => !!system && !runsOn(system, distributions.names));
   return { ...reading, verdict: elsewhere ? 'not_affected' : 'unknown' };
 }
