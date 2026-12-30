@@ -89,6 +89,30 @@ const { question, selfHosted, cloud } = Astro.props;
     .mk-hosting > .mk-hosting__path {
       margin-top: 0;
     }
+
+    /* Both cards share this row: a description with no link under it sits midway
+       between its title and the separator. */
+    .mk-hosting > div {
+      display: flex;
+      flex-direction: column;
+      align-self: stretch;
+    }
+
+    .mk-hosting > div > .mk-hosting__path {
+      flex: 1;
+    }
+
+    .mk-hosting > div > .mk-hosting__path > div {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .mk-hosting > div p:last-child {
+      margin-block: auto;
+      /* Offsets the row gap above the separator. */
+      padding-top: 16px;
+    }
   }
 
   .mk-hosting__path svg {

@@ -53,6 +53,7 @@ const content: OfferContent = {
           features: [
             'Online signup.',
             'Over 20% off consulting days.',
+            'You can request product enhancements.',
             { label: 'Shared cloud hosting in Germany with encrypted backups in France.', href: '/security#cloud' },
             'Use your own key for unlimited Kad messages.',
             'Your subscription helps fund the open source project.',
@@ -95,6 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Quarterly review of our support commitments, upcoming releases and your development priorities',
+            'Priority review of your enhancement requests',
             { label: 'Release notes written specifically for your installation', highlight: true },
             'Coverage for production and user acceptance testing',
             'Phone escalation and video diagnostics',
