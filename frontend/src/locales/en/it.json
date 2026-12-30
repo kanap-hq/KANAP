@@ -1262,6 +1262,10 @@
           "label": "Not fixed",
           "hint": "Vulnerabilities no update to make fixes for certain: no fix is named, only a later version fixes them, the version is not recorded, or the sources disagree."
         },
+        "out_of_alerts": {
+          "label": "Out of the alerts only",
+          "hint": "Vulnerabilities whose rows are all out of the alerts. Those that another software has in the alerts are left out."
+        },
         "actions": "To do: {{actions}}"
       }
     },

@@ -55,7 +55,7 @@ export class VulnerabilitiesController {
     private readonly reach: VulnerabilityReachService,
   ) {}
 
-  /** `outcome`: the CVE one of the totals of the updates counts, where no update closes them. */
+  /** `outcome`: the CVE one of the totals of the updates counts, where no update closes them, or those none counts. */
   @RequireLevel('infrastructure', 'reader')
   @Get()
   async list(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {

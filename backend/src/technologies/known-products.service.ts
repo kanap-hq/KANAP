@@ -9,7 +9,7 @@ import { NameIndex, onlyNamed, recognize } from '../inventory/software-recogniti
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
 import { closeProductsFor, count, type CloseProductChoice } from '../vulnerabilities/close-products';
-import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
+import { publisherOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { entryOfShortName, suggestCatalogEntry } from './catalog/catalog-suggestion';
 import { entryBearers } from './catalog/entry-bearer';

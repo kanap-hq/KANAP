@@ -65,6 +65,8 @@ export type VulnerabilitySubjectOption = { id: string; reference: string | null;
 export const ROWS_LEFT = Symbol('rows left');
 /** `rows`: their ids. `packages`: how many of the CVE are left on Linux packages alone, which the list does not hold. */
 export type RowsLeft = { rows: string[]; packages: number };
+/** The CVE a list of what is out of the alerts leaves aside, another row or a package having them in the alerts. As `ROWS_LEFT`, no request writes it. */
+export const CVES_ALERTED = Symbol('cves alerted');
 
 export type VulnerabilityFilters = {
   severity?: unknown;
@@ -119,11 +121,13 @@ export type VulnerabilityFilters = {
   /**
    * `partly_closed` or `not_closed`: the CVE one of the totals of the updates to make counts, on the rows where
    * no update closes them. The controller reads those rows (`VulnerabilityUpdatesService.withRowsLeft`) into `ROWS_LEFT`.
+   * `out_of_alerts`: the CVE no total counts, every row of theirs being out of the alerts (`CVES_ALERTED`).
    */
   outcome?: unknown;
   /** With `outcome`: what the updates counted have to do (`update`, `version`, `restart`, `none`, comma separated), as their own filter says it. */
   action?: unknown;
   [ROWS_LEFT]?: RowsLeft;
+  [CVES_ALERTED]?: string[];
 };
 
 /** At most this many rows (technology version and CVE) in one change of state in bulk (`common/bulk-edit`). */
@@ -942,6 +946,7 @@ export class VulnerabilitiesService {
     if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }, 'tv', link));
     if (estateChoice(filters.estate)) where.push(technologyInEstateSql('tv'));
     if (filters[ROWS_LEFT]) where.push(`tv.id = ANY(${push(filters[ROWS_LEFT].rows)}::uuid[])`);
+    if (filters[CVES_ALERTED]) where.push(`NOT tv.cve_id = ANY(${push(filters[CVES_ALERTED])}::text[])`);
     const inMail = announcedInMailSql('tv', filters.digest, push);
     if (inMail) where.push(inMail);
     const q = String(filters.q ?? '').trim();
@@ -1457,6 +1462,16 @@ export class VulnerabilitiesService {
       packages_updates,
       without_identifier: total > 0 ? [] : await this.withoutIdentifier(filters, opts, applications),
     };
+  }
+
+  /** The distinct CVE in the alerts under these filters, on the rows and on the packages to update. */
+  async alertedCves(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<string[]> {
+    const params: unknown[] = [opts.tenantId];
+    const where = await this.filterSql(opts.manager, opts.tenantId, { ...filters, alerts: 'included' }, params, applications);
+    const rows: Array<{ cve_id: string }> = await opts.manager.query(`SELECT DISTINCT tv.cve_id ${this.rowsFrom} WHERE tv.tenant_id = $1 ${where}`, params);
+    const packages = asksToReview(filters) ? await this.packageFilters(filters, opts, applications) : null;
+    const packaged = packages ? (await readPackageCves(opts.manager, opts.tenantId, packages)).cves : [];
+    return Array.from(new Set([...rows.map((row) => row.cve_id), ...packaged]));
   }
 
   private async listRows(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, paging: boolean) {

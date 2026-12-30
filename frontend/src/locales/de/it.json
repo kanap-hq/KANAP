@@ -1262,6 +1262,10 @@
           "label": "Nicht behoben",
           "hint": "Schwachstellen, die kein anstehendes Update sicher behebt: Es ist keine Korrektur genannt, erst eine spätere Version behebt sie, die Version ist nicht erfasst, oder die Quellen widersprechen sich."
         },
+        "out_of_alerts": {
+          "label": "Nur außerhalb der Warnungen",
+          "hint": "Schwachstellen, deren Zeilen alle nicht in den Warnungen sind. Solche, die eine andere Software in den Warnungen hat, werden nicht angezeigt."
+        },
         "actions": "Zu tun: {{actions}}"
       }
     },

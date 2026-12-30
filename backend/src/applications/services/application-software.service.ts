@@ -8,7 +8,7 @@ import { InventoryNamesService } from '../../inventory/inventory-names.service';
 import { branchOf, type PlanVersion } from '../../inventory/inventory-plan';
 import type { SoftwareTarget } from '../../inventory/inventory.types';
 import { softwareIdentity } from '../../inventory/software-name';
-import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
+import { productOf } from '../../inventory/software-recognition';
 import { closeProductsFor, type CloseProductChoice } from '../../vulnerabilities/close-products';
 import { entryOfShortName } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';

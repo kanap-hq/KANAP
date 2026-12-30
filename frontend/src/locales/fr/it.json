@@ -1262,6 +1262,10 @@
           "label": "Non corrigées",
           "hint": "Vulnérabilités qu'aucune mise à jour à faire ne corrige avec certitude : aucun correctif n'est nommé, seule une version suivante les corrige, la version n'est pas renseignée, ou les sources se contredisent."
         },
+        "out_of_alerts": {
+          "label": "Hors des alertes seulement",
+          "hint": "Vulnérabilités dont toutes les lignes sont hors des alertes. Celles qu'un autre logiciel a dans les alertes ne sont pas affichées."
+        },
         "actions": "À faire : {{actions}}"
       }
     },

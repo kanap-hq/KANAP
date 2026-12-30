@@ -245,7 +245,7 @@ There is one line per technology, version and exact number installed. Two server
 |---|---|
 | **Software or package** | The software or the [package](#packages-of-linux-servers) to update. The filter of the column lists both |
 | **Installed** | The version in place, with its [exact number](#exact-version) when it is recorded, for example `13.2.1` or `10.0.20348.2000 (2022)`. **Not recorded** when no version is named |
-| **To do** | `13.2.9`: the number to install, in the same version. **Move to 8.2 (8.2.37)**: another version, then its number. **After 2.4.71**: the sources name 2.4.71 as the last version affected, so install a later one. **Update the package**: the software was installed from a package, with a number such as `1.24.0-2ubuntu7` (see [Linux packages](#what-to-keep-in-mind)). **Restart**: the fixed kernel is installed and does not run yet. Otherwise, why there is nothing to install, such as **No fix named**. The filter offers **Update**, **Change of version**, **Restart** and **No fix** |
+| **To do** | `13.2.9`: the number to install, in the same version. **Move to 8.2.37**: a number of another version. **After 2.4.71**: the sources name 2.4.71 as the last version affected, so install a later one. **Update the package**: the software was installed from a package, with a number such as `1.24.0-2ubuntu7` (see [Linux packages](#what-to-keep-in-mind)). **Restart**: the fixed kernel is installed and does not run yet. Otherwise, why there is nothing to install, such as **No fix named**. The filter offers **Update**, **Change of version**, **Restart** and **No fix** |
 | **Exploited**, **Critical or high** | "5 of 7": the update closes 5 of the 7 to review. A number alone: it closes them all |
 | **Servers**, **Applications** | As in [the list](#the-list) |
 | **End of support** | The end of support of the version in place |
@@ -259,7 +259,7 @@ A line above the grid sums up what the updates do, for example "225 exploited: 1
 
 Click one of the last two numbers to open **Vulnerabilities** on what it counts: only the rows still open or to confirm. A line above the list names this filter, for example **Fixed in part · remove**, and **remove** clears it. The back button of your browser returns to the updates.
 
-These numbers leave out what is out of the alerts, such as the utilities and most operating systems by default. When some of it is exploited, another line gives the number under your filters, for example "Out of the alerts: 47 exploited vulnerabilities". Click it to open them in **Vulnerabilities**, with **Alerts** on **Excluded** and **Exploited only** on.
+These numbers leave out what is out of the alerts, such as the utilities and most operating systems by default. When exploited vulnerabilities are found there and nowhere in the alerts, another line gives their number under your filters, for example "Out of the alerts: 47 exploited vulnerabilities". Click it to open them in **Vulnerabilities**, with **Alerts** on **Excluded** and **Exploited only** on.
 
 The list does not hold the vulnerabilities that are on Linux packages only. A line gives their number, for example "33 CVE in all, 12 of them on Linux packages only", and **See them** opens them in a side panel. Each one says where it stays, for example "Left: openssl on SRV-1 + 3", or what is to confirm.
 

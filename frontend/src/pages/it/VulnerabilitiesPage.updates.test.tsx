@@ -143,7 +143,9 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const build = { ...UPDATE, version: '2022', installed_version: '10.0.20348.2000', target: { ...UPDATE.target, version: '2022', number: '10.0.20348.6019' } };
     expect([cell('version', build), cell('target', build)]).toEqual(['10.0.20348.2000 (2022)', '10.0.20348.6019']);
     const other = { ...UPDATE, installed_version: null, target: { ...UPDATE.target, version: '10.1', number: '10.1.57', same_version: false } };
-    expect([cell('version', other), cell('target', other)]).toEqual(['9.0', 'Move to 10.1 (10.1.57)']);
+    expect([cell('version', other), cell('target', other)]).toEqual(['9.0', 'Move to 10.1.57']);
+    // A number that does not begin with its version leaves it beside.
+    expect(cell('target', { ...other, target: { ...other.target!, version: '2022', number: '16.0.4155' } })).toBe('Move to 2022 (16.0.4155)');
     const none = { ...UPDATE, target: null, reason: 'no_fix', action: 'none', next: null, closed: { total: 0, exploited: 0, severe: 0 } };
     expect([cell('target', none), cell('closed', none), cell('exploited', none)]).toEqual(['No fix named', '', '0 of 1']);
     expect(cell('target', { ...none, reason: 'version_unknown' })).toBe('Version not recorded');
@@ -426,13 +428,18 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(line).toHaveTextContent('Out of the alerts: 47 exploited vulnerabilities');
     // The filters of the updates, but the one on what there is to do, and what is to review alone.
     const { params } = getMock.mock.calls.find(([url]) => url === '/vulnerabilities')![1] as any;
-    expect(params).toMatchObject({ alerts: 'excluded', exploited: 'yes', limit: 1 });
+    expect(params).toMatchObject({ alerts: 'excluded', exploited: 'yes', outcome: 'out_of_alerts', limit: 1 });
     expect(JSON.parse(params.filters)).toEqual({ ...SEVERITY, state: { filterType: 'set', values: ['to_review'] } });
     fireEvent.click(within(line).getByRole('button'));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities'));
-    expect(grid.props!.extraParams).toEqual({ alerts: 'excluded', exploited: 'yes' });
+    expect(grid.props!.extraParams).toEqual({ alerts: 'excluded', exploited: 'yes', outcome: 'out_of_alerts' });
+    const mention = screen.getByTestId('vulnerabilities-outcome');
+    expect(mention).toHaveTextContent('Out of the alerts only');
     expect(grid.props!.initialState.filter.filterModel).toEqual({ ...SEVERITY, state: { filterType: 'set', values: ['to_review'] } });
     expect(screen.queryByTestId('updates-out-of-alerts')).toBeNull();
+    // Taken off, every row out of the alerts comes back.
+    fireEvent.click(within(mention).getByRole('button'));
+    await waitFor(() => expect(grid.props!.extraParams).toEqual({ alerts: 'excluded', exploited: 'yes' }));
     page.unmount();
     // None: no line.
     cves = 0;

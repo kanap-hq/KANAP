@@ -198,10 +198,14 @@ export function digestFromSearch(search: string): string | null {
   return new URLSearchParams(search).get('digest')?.trim() || null;
 }
 
+/** What the list opens on from the updates: one of their totals, or the CVE none of them counts, all of their rows being out of the alerts. */
+type ListedOutcome = UpdateOutcome | typeof OUT_OF_ALERTS;
+const OUT_OF_ALERTS = 'out_of_alerts';
+
 /** `outcome=<total>` on the address: the CVE one of the totals of the updates counts, where no update closes them. The updates themselves do not read it. */
-export function outcomeFromSearch(search: string): UpdateOutcome | null {
+export function outcomeFromSearch(search: string): ListedOutcome | null {
   const value = new URLSearchParams(search).get('outcome');
-  return UPDATE_OUTCOMES.find((outcome) => outcome === value) ?? null;
+  return [...UPDATE_OUTCOMES, OUT_OF_ALERTS].find((outcome): outcome is ListedOutcome => outcome === value) ?? null;
 }
 
 /** `action=<what to do>` beside `outcome`: the updates that total was counted on, comma separated. */
@@ -249,7 +253,7 @@ function AddressMention({ filter, name = `${filter}Filter`, also, onRemove }: { 
 
 /** The filters without a control on screen, on one quiet line: the email and the estate of the address, and in the updates those of the other view's columns. */
 function AddressFilterLine({ outcome, actions, onRemoveOutcome, digest, onRemoveDigest, estate, onRemoveEstate, columns = [], onRemoveColumns }: {
-  outcome: UpdateOutcome | null;
+  outcome: ListedOutcome | null;
   /** What the updates had to do, when the total was counted under that filter. */
   actions: string[];
   onRemoveOutcome: () => void;
@@ -373,10 +377,10 @@ function excludedProbeOf(request: ListRequest): Record<string, unknown> {
   return { ...rest, alerts: 'excluded', page: 1, limit: 1 };
 }
 
-/** What the filters of the updates say of the exploited vulnerabilities kept out of the alerts, which no update counts. */
+/** What the filters of the updates say of the exploited vulnerabilities that are out of the alerts everywhere: no total counts them. */
 function exploitedOutOfAlertsOf(request: ListRequest): Record<string, unknown> {
   const { target: _target, ...filters } = parseListFilters(String(request.params?.filters ?? '')) ?? {};
-  return { ...excludedProbeOf(request), exploited: 'yes', filters: JSON.stringify({ ...filters, ...OPENING_FILTER_MODEL }) };
+  return { ...excludedProbeOf(request), exploited: 'yes', outcome: OUT_OF_ALERTS, filters: JSON.stringify({ ...filters, ...OPENING_FILTER_MODEL }) };
 }
 
 /** Long-form description, off the drawer surface in light and dark. */
@@ -1782,14 +1786,15 @@ export default function VulnerabilitiesPage() {
    * `left`: the list opens on what one of the totals of the updates counts, or on the exploited ones kept out of the
    * alerts, and the way back returns to the updates.
    */
-  const openView = (next: 'list' | 'updates', left?: UpdateOutcome | 'exploited_out_of_alerts') => {
+  const openView = (next: 'list' | 'updates', left?: ListedOutcome) => {
     const params = new URLSearchParams(location.search);
     params.set('view', next);
     for (const key of ['outcome', 'action']) params.delete(key);
     const shown: Record<string, unknown> | null = gridApiRef.current?.getFilterModel?.() ?? null;
     const { target, ...model }: Record<string, unknown> = shown ?? {};
     viewFiltersRef.current = shown || left ? { view: next, model } : null;
-    if (left === 'exploited_out_of_alerts') {
+    if (left === OUT_OF_ALERTS) {
+      params.set('outcome', left);
       params.set('alerts', 'excluded');
       params.set('exploited', '1');
       Object.assign(model, OPENING_FILTER_MODEL);
@@ -1824,6 +1829,7 @@ export default function VulnerabilitiesPage() {
     if (next.digest === null) params.delete('digest');
     if (next.outcome === null) for (const key of ['outcome', 'action']) params.delete(key);
     if (next.alerts !== undefined) {
+      if (params.get('outcome') === OUT_OF_ALERTS) params.delete('outcome');
       // Absent, it reads "all" beside an email: "included" is then written.
       if (next.alerts === 'included' && !params.has('digest')) params.delete('alerts');
       else params.set('alerts', next.alerts);
@@ -2046,12 +2052,12 @@ export default function VulnerabilitiesPage() {
       />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', '&:not(:empty)': { mb: 1 } }}>
         {updates && said.figures && <UpdateSummaryLine figures={said.figures} exploitedOnly={exploitedOnly} onOpen={(left) => openView('list', left)} />}
-        {updates && <OutOfAlertsLine exploited={exploitedOut.data ?? 0} onOpen={() => openView('list', 'exploited_out_of_alerts')} />}
+        {updates && <OutOfAlertsLine exploited={exploitedOut.data ?? 0} onOpen={() => openView('list', OUT_OF_ALERTS)} />}
         {!updates && said.packageCves > 0 && !onPackages && (
           <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {t(`pages.vulnerabilities.packages.${outcome ? 'onlyOnPackages' : 'inUpdates'}`, { count: said.packageCves, total: said.allCves })}
             {' · '}
-            <MLink component="button" type="button" underline="hover" onClick={() => (outcome ? setOpenOutcome(outcome) : openView('updates'))} sx={mentionRemoveSx}>
+            <MLink component="button" type="button" underline="hover" onClick={() => (outcome && outcome !== OUT_OF_ALERTS ? setOpenOutcome(outcome) : openView('updates'))} sx={mentionRemoveSx}>
               {t(`pages.vulnerabilities.packages.${outcome ? 'seeCves' : 'seeUpdates'}`, { count: said.packageCves })}
             </MLink>
           </Typography>

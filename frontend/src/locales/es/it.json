@@ -1262,6 +1262,10 @@
           "label": "Sin corregir",
           "hint": "Vulnerabilidades que ninguna actualización pendiente corrige con certeza: no se indica ninguna corrección, solo una versión posterior las corrige, la versión no está registrada o las fuentes se contradicen."
         },
+        "out_of_alerts": {
+          "label": "Solo fuera de las alertas",
+          "hint": "Vulnerabilidades cuyas filas están todas fuera de las alertas. Las que otro software tiene en las alertas no se muestran."
+        },
         "actions": "Por hacer: {{actions}}"
       }
     },
