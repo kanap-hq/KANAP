@@ -101,7 +101,7 @@ Mientras no haya personalizado la página, esta muestra **Mis tareas**, **Proyec
 
 ### Mosaicos sin contenido
 
-Con **Ocultar los mosaicos sin contenido** activado (por defecto), un mosaico que no tiene nada que mostrar queda fuera de la página. Es el caso de una lista vacía, de contadores todos a cero (por ejemplo **Calidad de datos** con todos los controles a cero, o **Vulnerabilidades del parque** con todas las líneas a cero), de **Conformidad** sin ninguna aplicación y de **Sincronización con Netbox** cuando Netbox no está conectado o no hay nada que decidir. Un mosaico vuelve en cuanto tiene algo que mostrar. Un mosaico que todavía se está cargando o cuya carga ha fallado sigue visible. Una sección sin ningún mosaico restante desaparece.
+Con **Ocultar los mosaicos sin contenido** activado (por defecto), un mosaico que no tiene nada que mostrar queda fuera de la página. Es el caso de una lista vacía, de contadores todos a cero (por ejemplo **Calidad de datos** con todos los controles a cero, o **Vulnerabilidades del parque** con todas las líneas a cero, nada sin verificar y ningún aviso), de **Conformidad** sin ninguna aplicación y de **Sincronización con Netbox** cuando Netbox no está conectado o no hay nada que decidir. Un mosaico vuelve en cuanto tiene algo que mostrar. Un mosaico que todavía se está cargando o cuya carga ha fallado sigue visible. Una sección sin ningún mosaico restante desaparece.
 
 Cuando todas las secciones están vacías, la página de inicio muestra una sola línea: «Sus mosaicos todavía no tienen nada que mostrar.» Desactive la opción para ver los mosaicos vacíos con su mensaje habitual.
 
@@ -227,10 +227,15 @@ Muestra las vulnerabilidades que requieren atención en su parque, bajo el subt�
 
 - **Aplicaciones de la criticidad más alta con una CVE crítica o alta**, por ejemplo «2 aplicaciones de criticidad Crítica con una CVE crítica o alta»: las aplicaciones en el nivel de criticidad de negocio más alto de su catálogo que alcanza una vulnerabilidad crítica o alta. Abre la lista de aplicaciones filtrada por ese nivel y por **Con vulnerabilidades graves**. Requiere `applications:reader` y cuenta las aplicaciones que usted puede leer.
 - **CVE críticas publicadas en los últimos 7 días** y **en los últimos 30 días**, en software en uso en el parque: instalado en un activo en servicio o usado por una aplicación en servicio. Abre la página [Vulnerabilidades](vulnerabilities.md) en esas vulnerabilidades, con el filtro **En uso en el parque**.
-- **CVE explotadas**, en software en uso en el parque. Abre la página Vulnerabilidades en las explotadas, con el mismo filtro.
+- **CVE explotadas**, en software en uso en el parque, paquetes Linux incluidos. Abre [Por actualizar](vulnerabilities.md#to-update) con **Solo explotadas** activado.
 - **Activos con una CVE crítica o alta**. Abre la lista de activos filtrada por **Con vulnerabilidades graves**.
 
-Una línea en cero se oculta. Cuando todas las líneas están en cero, el mosaico muestra «Ninguna vulnerabilidad crítica por revisar.». Aparece un aviso cuando una fuente no se ha leído desde hace más de 3 días, por ejemplo «La NVD no se ha leído desde hace 4 días»: las cifras pueden estar desactualizadas. **Ver todo** abre la página Vulnerabilidades.
+Una línea en cero se oculta. Cuando todas las líneas están en cero, el mosaico muestra «Ninguna vulnerabilidad crítica por revisar.». **Ver todo** abre la página Vulnerabilidades.
+
+Pueden seguir dos tipos de líneas:
+
+- **Sin verificar**: el software, los servidores y los contenedores que Kadratis no ha podido verificar, por ejemplo «Sin verificar: 14 software · 12 servidores». Haga clic en un número para ver los nombres y qué hacer. Consulte [Sin verificar](vulnerabilities.md#not-verified).
+- **Un aviso sobre las fuentes**, en naranja: la última lectura ha fallado, la fuente no se ha leído desde hace más de 3 días o nunca se ha leído, por ejemplo «Sin leer desde hace 4 días: NVD». Las cifras pueden estar entonces incompletas.
 
 El mosaico está activado por defecto. Solo existe cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](vulnerabilities.md#disponibilidad).
 
