@@ -66,7 +66,9 @@ function ownWords({ words }: ReadProductName, brands: ReadonlySet<string>): stri
 /**
  * How close two names are, from 0 to 1. One has to say the other: `Temurin JDK with Hotspot` says `Temurin`, and
  * `RDS for MySQL` says `RDS`, while `Planning Caves` and `Planning Analytics` share a word and nothing else. Words
- * that only tell a kind of software (`Database Client`) count between two products of one publisher.
+ * that only tell a kind of software (`Database Client`) count between two products of one publisher, or in a name
+ * that is whole in the other (`GLPI Agent` of Teclib, published by the GLPI project). Another number is another
+ * product: `Sage 100` is no `Sage 1410`, nor `Power BI Desktop` a `POWER 8L`.
  * `brands`: the publishers' words, those of a name typed with its publisher in front included.
  */
 export function closeness(software: ReadProductName, other: ReadProductName, brands: ReadonlySet<string>): number {
@@ -77,8 +79,12 @@ export function closeness(software: ReadProductName, other: ReadProductName, bra
   // Between two publishers, the whole name: the `Active Directory` of one is no `Active Backup` of another.
   const telling = software.brand.length > 0 && other.brand.length > 0 && !onePublisher ? [] : mine.filter(tells);
   if (!says(its, here) && !says(telling.length > 0 ? telling : mine, there)) return 0;
+  const numbers = (name: ReadProductName) => name.words.filter((word) => /^\d/.test(word));
+  const [mineNumbers, itsNumbers] = [numbers(software), numbers(other)];
+  if (itsNumbers.length > 0 && !itsNumbers.some((word) => mineNumbers.includes(word)) && (mineNumbers.length > 0 || !says(mine, there))) return 0;
   const shared = [...mine.filter((word) => there.has(word)), ...its.filter((word) => here.has(word))];
-  if (shared.length === 0 || (!shared.some(tells) && !onePublisher)) return 0;
+  const whole = says(software.words.filter(counts), there) && software.words.some(tells);
+  if (shared.length === 0 || (!shared.some(tells) && !onePublisher && !whole)) return 0;
   const sum = (words: Iterable<string>) => Array.from(new Set(words)).filter(counts).reduce((total, word) => total + (tells(word) ? brands.has(word) ? 0.5 : 1 : 0.25), 0);
   const likeness = (2 * sum(Array.from(here).filter((word) => there.has(word)))) / (sum(here) + sum(there));
   return likeness < LIKENESS ? 0 : likeness;
