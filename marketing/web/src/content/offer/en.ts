@@ -96,7 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Quarterly review of our support commitments, upcoming releases and your development priorities',
-            'Your enhancement requests get priority on the product roadmap',
+            'Priority review of your enhancement requests',
             { label: 'Release notes written specifically for your installation', highlight: true },
             'Coverage for production and user acceptance testing',
             'Phone escalation and video diagnostics',

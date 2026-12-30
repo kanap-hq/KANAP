@@ -96,7 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
-            'Incorporación prioritaria de sus solicitudes de mejora a la hoja de ruta',
+            'Estudio prioritario de sus solicitudes de mejora',
             { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
             'Cobertura de producción y del entorno de pruebas de aceptación',
             'Escalado telefónico y diagnóstico por videollamada',

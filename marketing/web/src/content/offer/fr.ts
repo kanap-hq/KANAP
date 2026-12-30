@@ -96,7 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
-            'Intégration prioritaire de vos demandes d’évolution à la feuille de route',
+            'Vos demandes d’évolution étudiées en priorité',
             { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
             'Production et recette couvertes',
             'Escalade par téléphone et diagnostic en visioconférence',

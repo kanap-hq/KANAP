@@ -96,7 +96,7 @@ const content: OfferContent = {
         {
           features: [
             'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
-            'Vorrangige Aufnahme Ihrer Anfragen zur Weiterentwicklung in die Roadmap',
+            'Vorrangige Prüfung Ihrer Entwicklungswünsche',
             { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
             'Support für Produktion und Abnahmeumgebung',
             'Telefonische Eskalation und Diagnose per Video',
