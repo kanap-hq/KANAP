@@ -83,6 +83,7 @@ const cell = (id: string, row: unknown = UPDATE) => {
 const NONE = { total: 0, items: [] };
 const NOT_VERIFIED = {
   software: { total: 14, items: [{ id: 't-9', kind: 'technology', name: 'Ansible', reference: 'TEC-9', applications: [] }, { id: 't-8', kind: 'application', name: 'Grafana', reference: null, applications: [{ id: 'a-4', reference: 'APP-4', name: 'Watch' }] }] },
+  search_failed: { total: 1, items: [{ id: 't-7', kind: 'technology', name: 'Valkey', reference: 'TEC-7', applications: [] }] },
   windows_servers: { total: 10, items: [{ id: 'a-7', name: 'WIN-7', reference: 'AST-7' }] },
   linux_servers: { total: 2, items: [{ id: 'a-8', name: 'LNX-8', reference: null }] },
   containers: { total: 1, items: [{ id: 'c-1', name: 'nginx', version: '1.27', application: { id: 'a-4', name: 'Watch', reference: 'APP-4' } }] },
@@ -99,7 +100,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     getMock.mockImplementation(async (url: string) => {
       if (url === '/vulnerabilities/updates/detail') return { data: UPDATE_DETAIL } as any;
       if (url === `/vulnerabilities/${CVE}`) return { data: CVE_DETAIL } as any;
-      if (url === '/vulnerabilities/not-verified') return { data: { software: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE } } as any;
+      if (url === '/vulnerabilities/not-verified') return { data: { software: NONE, search_failed: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE } } as any;
       if (url === '/vulnerabilities/updates/export') return { data: new Blob(['x']), headers: {} } as any;
       return { data: { items: [] } } as any;
     });
@@ -358,10 +359,10 @@ describe('VulnerabilitiesPage, the updates to make', () => {
   });
 
   it('says in one line what the updates close, and where the rest stays', async () => {
-    const place = (more: object) => ({ id: 'u-1', technology: UPDATE.technology, software_of: [], package: null, version: '9.0', installed_version: '9.0.80', server_names: ['PAR-APP-01'], ...more });
+    const place = (more: object) => ({ id: 'u-1', technology: UPDATE.technology, software_of: [], package: null, version: '9.0', installed_version: '9.0.80', servers: 1, server_names: ['PAR-APP-01'], ...more });
     const openssl = { release: 'Ubuntu 24.04', name: 'openssl' };
     const answers: Record<string, unknown> = {
-      partly_closed: { total: 8, items: [{ ...cve(1001), exploited: true, updates: [place({ outcome: 'left' }), place({ id: 'u-2', server_names: ['SRV-2'], outcome: 'closed' }), place({ id: 'u-3', technology: null, package: openssl, server_names: [], installed_version: '3.0.13', version: null, outcome: 'to_confirm' })] }] },
+      partly_closed: { total: 8, items: [{ ...cve(1004), updates: [place({ outcome: 'to_confirm' }), place({ id: 'u-2', server_names: ['SRV-2'], outcome: 'closed' })] }, { ...cve(1001), exploited: true, updates: [place({ outcome: 'left', servers: 3 }), place({ id: 'u-2', server_names: ['SRV-2'], outcome: 'closed' }), place({ id: 'u-3', technology: null, package: openssl, server_names: [], installed_version: '3.0.13', version: null, outcome: 'to_confirm' })] }] },
       not_closed: { total: 33, items: [{ ...cve(1002), updates: [place({ outcome: 'to_confirm' })] }, { ...cve(1003), updates: [place({ outcome: 'to_confirm' }), place({ id: 'u-4', server_names: ['SRV-9'], outcome: 'left' })] }] },
     };
     const answer = getMock.getMockImplementation()!;
@@ -375,7 +376,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     fireEvent.click(within(line).getByRole('button', { name: '8 in part' }));
     expect(await screen.findByRole('heading', { name: '8 exploited vulnerabilities closed in part' })).toBeInTheDocument();
     const rows = () => within(screen.getByTestId('update-cves')).getAllByRole('listitem').map((row) => row.lastElementChild!.textContent);
-    expect(rows()).toEqual(['Left: Tomcat on PAR-APP-01, openssl 3.0.13']);
+    expect(rows()).toEqual(['To confirm: Tomcat on PAR-APP-01', 'Left: Tomcat on PAR-APP-01 + 2, openssl 3.0.13 (to confirm)']);
     expect(getMock.mock.calls.find(([url]) => url === '/vulnerabilities/updates/cves')![1]).toMatchObject({ params: { filters: JSON.stringify(SEVERITY), alerts: 'included', outcome: 'partly_closed' } });
     // A CVE opens over the list, and closes on it.
     fireEvent.click(screen.getByRole('button', { name: CVE }));
@@ -385,7 +386,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     await waitFor(() => expect(screen.queryByTestId('update-cves')).toBeNull());
     fireEvent.click(within(line).getByRole('button', { name: '33 with no fix established' }));
     expect(await screen.findByRole('heading', { name: '33 exploited vulnerabilities with no fix established' })).toBeInTheDocument();
-    await waitFor(() => expect(rows()).toEqual(['Tomcat on PAR-APP-01 · to confirm', 'Tomcat on PAR-APP-01, Tomcat on SRV-9']));
+    await waitFor(() => expect(rows()).toEqual(['Tomcat on PAR-APP-01 · to confirm', 'Tomcat on PAR-APP-01 (to confirm), Tomcat on SRV-9']));
     fireEvent.keyDown(document, { key: 'Escape' });
     // Nothing to say, no line.
     act(() => grid.props!.onListAnswer({ total: 0, cves: 0 }));
@@ -405,7 +406,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.queryByTestId('not-verified')).toBeNull();
     listed(SEVERITY, 49);
     const line = await screen.findByTestId('not-verified');
-    expect(line).toHaveTextContent('Not verified: 14 software products · 12 servers · 1 container');
+    expect(line).toHaveTextContent('Not verified: 15 software products · 12 servers · 1 container');
     expect(getMock.mock.calls.find(([url]) => url === '/vulnerabilities/not-verified')![1]).toMatchObject({ params: { filters: JSON.stringify(SEVERITY), alerts: 'included' } });
     const servers = within(line).getByRole('button', { name: '12 servers' });
     expect(servers).toHaveAttribute('aria-description', '10 Windows servers without a patch level\n2 Linux servers whose packages are not examined');
@@ -415,8 +416,9 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(links()).toEqual([['WIN-7', '/it/assets/AST-7'], ['LNX-8', '/it/assets/a-8']]);
     expect(panel()).toHaveTextContent('10 Windows servers without a patch levelWIN-7and 9 more');
     fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.click(within(line).getByRole('button', { name: '14 software products' }));
-    expect(links()).toEqual([['Ansible', '/it/technologies/TEC-9#vulnerability-identifiers'], ['Watch', '/it/applications/APP-4#vulnerability-identifiers']]);
+    fireEvent.click(within(line).getByRole('button', { name: '15 software products' }));
+    expect(links()).toEqual([['Ansible', '/it/technologies/TEC-9#vulnerability-identifiers'], ['Watch', '/it/applications/APP-4#vulnerability-identifiers'], ['Valkey', '/it/technologies/TEC-7#vulnerability-identifiers']]);
+    expect(panel()).toHaveTextContent('1 software product whose search failed');
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(within(line).getByRole('button', { name: '1 container' }));
     expect(panel()).toHaveTextContent('nginx:1.27 · Watch');
@@ -426,7 +428,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     listed(SEVERITY, 4);
     expect(await screen.findByTestId('not-verified')).toHaveTextContent('12 servers');
     // Nothing to say: no line.
-    data = { software: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE };
+    data = { software: NONE, search_failed: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE };
     listed(EPSS, 4);
     await waitFor(() => expect(screen.queryByTestId('not-verified')).toBeNull());
   });

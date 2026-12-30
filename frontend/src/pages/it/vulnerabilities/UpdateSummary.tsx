@@ -4,6 +4,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
+import { useLocale } from '../../../i18n/useLocale';
 import { getWithListContext } from '../../../lib/listContext';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, listSx, quietSx } from './detailParts';
@@ -41,7 +42,7 @@ export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures:
   );
 }
 
-type Place = Pick<VulnerabilityUpdate, 'id' | 'technology' | 'software_of' | 'version' | 'installed_version' | 'server_names'> & {
+type Place = Pick<VulnerabilityUpdate, 'id' | 'technology' | 'software_of' | 'version' | 'installed_version' | 'servers' | 'server_names'> & {
   package: { release: string; name: string } | null;
   outcome: 'closed' | 'to_confirm' | 'left';
 };
@@ -58,6 +59,7 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
   onClose: () => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
+  const locale = useLocale();
   const query = useQuery({
     queryKey: ['vulnerabilities', 'update-cves', outcome, params, refreshKey],
     queryFn: async () => (await getWithListContext<{ items: PlacedCve[]; total: number }>('/vulnerabilities/updates/cves', { ...params, outcome, limit: SHOWN })).data,
@@ -66,13 +68,17 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
   const partly = outcome === 'partly_closed';
   const nameOf = (place: Place) => {
     const name = place.package ? place.package.name : updateName({ technology: place.technology, software_of: place.software_of });
-    return place.server_names[0] ? t(`${K}.cves.place`, { name, server: place.server_names[0] }) : `${name} ${installedText(place, t)}`;
+    if (!place.server_names[0]) return `${name} ${installedText(place, t)}`;
+    const others = place.servers - 1;
+    return `${t(`${K}.cves.place`, { name, server: place.server_names[0] })}${others > 0 ? ` + ${others.toLocaleString(locale)}` : ''}`;
   };
   const whereOf = ({ updates }: PlacedCve) => {
     const places = updates.filter((place) => place.outcome !== 'closed');
-    const names = Array.from(new Set(places.map(nameOf))).join(', ');
-    if (partly) return t(`${K}.cves.left`, { places: names });
-    return places.some((place) => place.outcome === 'left') ? names : `${names} · ${t(`${K}.cves.toConfirm`)}`;
+    // What is only to confirm is not said to be left: once for all of them, else beside each.
+    const allToConfirm = places.every((place) => place.outcome === 'to_confirm');
+    const names = Array.from(new Set(places.map((place) => (place.outcome === 'to_confirm' && !allToConfirm ? t(`${K}.cves.placeToConfirm`, { place: nameOf(place) }) : nameOf(place))))).join(', ');
+    if (partly) return t(`${K}.cves.${allToConfirm ? 'leftToConfirm' : 'left'}`, { places: names });
+    return allToConfirm ? `${names} · ${t(`${K}.cves.toConfirm`)}` : names;
   };
   const { data } = query;
   return (

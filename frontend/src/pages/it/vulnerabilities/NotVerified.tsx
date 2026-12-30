@@ -14,11 +14,14 @@ const K = 'pages.vulnerabilities.notVerified';
 
 type Subject = { id: string; name: string; reference: string | null };
 type Some<T> = { total: number; items: T[] };
-/** A software Kadratis has no identifier to look up. `applications`: those it is, among those the person reads. */
+/** A software Kadratis did not look up. `applications`: those it is, among those the person reads. */
 export type SoftwareWithoutIdentifier = Subject & { kind: SoftwareKind; applications: SoftwareApplication[] };
 /** What was not verified (`GET /vulnerabilities/not-verified`, and `not_verified` of the records). */
 export type NotVerified = {
+  /** Without an identifier to look up. */
   software: Some<SoftwareWithoutIdentifier>;
+  /** With identifiers, whose search could not be completed. */
+  search_failed: Some<SoftwareWithoutIdentifier>;
   windows_servers: Some<Subject>;
   linux_servers: Some<Subject>;
   containers: Some<{ id: string; name: string; version: string | null; application: Subject }>;
@@ -35,7 +38,7 @@ export function unverifiedFromSearch(search: string): NotVerifiedKind | null {
 
 /** Each reason of a kind, with how many it holds: "10 Windows servers without a patch level". */
 const reasonsOf = (data: NotVerified) => ({
-  software: [['software', data.software.total]],
+  software: [['software', data.software.total], ['failed', data.search_failed.total]],
   servers: [['windows', data.windows_servers.total], ['linux', data.linux_servers.total]],
   containers: [['containers', data.containers.total]],
 } satisfies Record<NotVerifiedKind, Array<[string, number]>>);
@@ -121,6 +124,18 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
   const said = data ? (reasonsOf(data)[kind] as Array<[string, number]>).filter(([, count]) => count > 0) : [];
   const text = ([reason, count]: [string, number]) => t(`${K}.reasons.${reason}`, { count });
   const server = (one: Subject) => <li key={one.id}><RecordLink to={`/it/assets/${one.reference || one.id}`}>{one.name}</RecordLink></li>;
+  const software = (one: SoftwareWithoutIdentifier) => {
+    const record = softwareRecord(one, one.applications);
+    const page = identifiersPage(one);
+    const others = otherApplications(record);
+    return (
+      <li key={one.id}>
+        {page ? <RecordLink to={page}>{record.name}</RecordLink> : record.name}
+        {others && <TextTooltip title={others}><Box component="span" sx={{ ml: 0.5, color: 'kanap.text.tertiary' }}>{`+ ${record.others.length}`}</Box></TextTooltip>}
+        <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${t(`pages.vulnerabilities.kinds.${one.kind}`)}`}</Box>
+      </li>
+    );
+  };
   const several = said.length > 1;
   const count = said.reduce((sum, [, some]) => sum + some, 0);
   return (
@@ -133,20 +148,10 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
       </Stack>
       <Box sx={detailDrawerBodySx} data-testid="not-verified-panel">
         {data && kind === 'software' && (
-          <Rows some={data.software}>
-            {(one) => {
-              const record = softwareRecord(one, one.applications);
-              const page = identifiersPage(one);
-              const others = otherApplications(record);
-              return (
-                <li key={one.id}>
-                  {page ? <RecordLink to={page}>{record.name}</RecordLink> : record.name}
-                  {others && <TextTooltip title={others}><Box component="span" sx={{ ml: 0.5, color: 'kanap.text.tertiary' }}>{`+ ${record.others.length}`}</Box></TextTooltip>}
-                  <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${t(`pages.vulnerabilities.kinds.${one.kind}`)}`}</Box>
-                </li>
-              );
-            }}
-          </Rows>
+          <>
+            <Rows title={several ? text(['software', data.software.total]) : undefined} some={data.software}>{software}</Rows>
+            <Rows title={several ? text(['failed', data.search_failed.total]) : undefined} some={data.search_failed}>{software}</Rows>
+          </>
         )}
         {data && kind === 'servers' && (
           <>

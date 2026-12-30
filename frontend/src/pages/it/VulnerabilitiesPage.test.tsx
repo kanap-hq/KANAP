@@ -109,7 +109,7 @@ const column = (key: string) => (grid.props!.columns as any[]).find((col) => (co
 const FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['to_review'] } });
 const OTHER_FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['handled'] } });
 const listed = (total: number, filters = FILTERS, sort = 'severity:DESC') => act(() => grid.props!.onListRequestChange({ params: { page: 1, limit: 50, sort, filters }, total }));
-const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'windows_servers', 'linux_servers', 'containers'].map((key) => [key, { total: 0, items: [] }]));
+const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'search_failed', 'windows_servers', 'linux_servers', 'containers'].map((key) => [key, { total: 0, items: [] }]));
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 const ROW_BOX = 'Select CVE-2026-1001, Tomcat 9.0.80';
 const ROW_NONE_BOX = 'Select CVE-2026-1001, Tomcat Not recorded';
@@ -269,9 +269,22 @@ describe('VulnerabilitiesPage', () => {
     ]);
   });
 
+  it('gives its new columns to whoever never chose any, and keeps the others', () => {
+    renderPage();
+    const { migrate } = grid.props!.columnLayoutStamp;
+    const hidden = ['exploited', 'cvss_score', 'editor', 'note'];
+    const former = ['select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'source', 'editor', 'asset', 'application', 'state', 'note', 'published_at']
+      .map((colId) => ({ colId, hide: hidden.includes(colId), width: 100 }));
+    expect(migrate(former, null)).toEqual([]);
+    expect(migrate(former.filter(({ colId }) => colId !== 'application' && colId !== 'select'), null)).toEqual([]);
+    const shown = former.map((col) => (col.colId === 'editor' ? { ...col, hide: false } : col));
+    const moved = [former[0], former[2], former[1], ...former.slice(3)];
+    expect([migrate(shown, null), migrate(moved, null)]).toEqual([shown, moved]);
+  });
+
   it('says beside the state of a version how many servers it holds for', async () => {
     const server = (asset_id: string, version_label: string | null, via_asset_name: string | null = null) => ({ asset_id, name: asset_id, reference: null, technology_id: 'tech-1', technology_name: 'Tomcat', version_label, via_asset_name });
-    getMock.mockImplementation(async () => ({ data: { ...DETAIL, servers_list: [server('a-1', '9.0.80'), server('a-2', '9.0.80'), server('a-2', '9.0.80'), server('a-3', '9.0.80', 'ESX-01'), server('a-4', null), { ...server('a-5', '9.0.80'), technology_id: 'tech-2' }] } }) as any);
+    getMock.mockImplementation(async () => ({ data: { ...DETAIL, servers_list: [server('a-1', '9.0.80'), server('a-2', '9.0.80'), server('a-2', '9.0.80'), server('a-3', '9.0.80', 'ESX-01'), server('a-4', null), { ...server('a-5', '9.0.80'), technology_id: 'tech-2' }, { ...server('a-6', '9.0.80'), is_cluster: true }] } }) as any);
     const scopes = () => screen.queryAllByTestId('vulnerability-state-scope').map((line) => line.textContent);
     const open = () => act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
     const page = renderPage();

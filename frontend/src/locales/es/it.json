@@ -890,6 +890,10 @@
           "no_identifier": {
             "asset": "Las tecnologías de este activo no tienen identificador: no se ha buscado ninguna vulnerabilidad.",
             "application": "Las tecnologías de esta aplicación no tienen identificador: no se ha buscado ninguna vulnerabilidad."
+          },
+          "retired": {
+            "asset": "Las tecnologías de este activo están retiradas: no se ha buscado ninguna vulnerabilidad.",
+            "application": "Las tecnologías de esta aplicación están retiradas: no se ha buscado ninguna vulnerabilidad."
           }
         },
         "indirect": {
@@ -1056,8 +1060,10 @@
           "partlyHint": "Corregidas aquí, aún por tratar en otro lugar",
           "openHint": "Ninguna actualización propuesta las corrige con certeza",
           "left": "Queda: {{places}}",
+          "leftToConfirm": "Por confirmar: {{places}}",
           "toConfirm": "por confirmar",
           "place": "{{name}} en {{server}}",
+          "placeToConfirm": "{{place}} (por confirmar)",
           "failed": "No se pudieron cargar las vulnerabilidades. Inténtelo de nuevo."
         }
       },
@@ -1167,6 +1173,7 @@
           "many_versions": "Paquetes sin examinar: el archivo incluye más de 20 versiones de un mismo paquete, así que no puede ser el de una sola imagen.",
           "failed": "Paquetes sin examinar: el examen de este contenedor falló. Añada un archivo nuevo de su imagen.",
           "no_system": "Paquetes sin examinar: el archivo no indica ninguna distribución Linux.",
+          "no_system_server": "Paquetes sin examinar: el inventario no indica la distribución Linux de este servidor.",
           "not_examined": "Paquetes sin examinar: esta versión de Kadratis no cubre {{release}}.",
           "incomplete_advisories": "Paquetes sin examinar: los avisos públicos que lee Kadratis (OSV) no tienen todas las actualizaciones publicadas para {{release}}.",
           "not_read": "Paquetes aún sin examinar: avisos aún por leer ({{release}}).",
@@ -1195,6 +1202,8 @@
         "reasons": {
           "software_one": "{{count, count}} software sin identificador",
           "software_other": "{{count, count}} software sin identificador",
+          "failed_one": "{{count, count}} software cuya búsqueda ha fallado",
+          "failed_other": "{{count, count}} software cuya búsqueda ha fallado",
           "windows_one": "{{count, count}} servidor Windows sin nivel de parche",
           "windows_other": "{{count, count}} servidores Windows sin nivel de parche",
           "linux_one": "{{count, count}} servidor Linux cuyos paquetes no se examinan",

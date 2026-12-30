@@ -104,7 +104,7 @@ export type ReachVulnerabilities = {
    */
   search_failed?: boolean;
   /** Why nothing was searched: no technology linked, or none that can be looked up. Absent or null otherwise. */
-  not_searched?: 'no_technology' | 'no_identifier' | null;
+  not_searched?: 'no_technology' | 'no_identifier' | 'retired' | null;
 };
 
 /** How often a record reads its vulnerabilities again while `pending` is true. */

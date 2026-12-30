@@ -19,7 +19,7 @@ import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilte
 import PageHeader from '../../components/PageHeader';
 import ReportDataStatus from '../../components/reports/ReportDataStatus';
 import { reportFilterMenuProps } from '../../components/reports/ReportLayout';
-import ServerDataGrid, { EnhancedColDef, type ListRequest } from '../../components/ServerDataGrid';
+import ServerDataGrid, { EnhancedColDef, type ColumnLayoutStamp, type ListRequest } from '../../components/ServerDataGrid';
 import { SELECT_CELL_STYLE } from '../../components/bulk-edit/bulkSelection';
 import { KanapDialog, PropertyRow } from '../../components/design';
 import { RelationRef } from '../../components/workspace/RelationsTable';
@@ -853,7 +853,7 @@ function VulnerabilityDetailPanel({ cveId, canEdit, onClose, onChanged }: {
                     technologyId={tech.technology_id}
                     cveId={d.cve_id}
                     version={version}
-                    servers={new Set(d.servers_list.filter((server) => isDirectServer(server) && server.technology_id === tech.technology_id && server.version_label === version.version_label).map((server) => server.asset_id)).size}
+                    servers={new Set(d.servers_list.filter((server) => isDirectServer(server) && !server.is_cluster && server.technology_id === tech.technology_id && server.version_label === version.version_label).map((server) => server.asset_id)).size}
                     canEdit={canEdit}
                     onSaved={onSaved}
                   />
@@ -1252,6 +1252,21 @@ function askedCve(request: ListRequest | null): string | null {
 
 /** The column of the row boxes: its header ticks every row of the filter. */
 const SELECTION_COLUMN = 'select';
+/** The columns of the list until 26.12.4, in the order it opened with; `hidden`: chosen by the person. */
+const FORMER_COLUMNS = ['cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'source', 'editor', 'asset', 'application', 'state', 'note', 'published_at'];
+const FORMER_HIDDEN = ['exploited', 'cvss_score', 'editor', 'note'];
+/**
+ * A list saves its columns as soon as it opens, chosen or not. A layout that is still the former one is nobody's
+ * choice: the list opens with its columns of today. Any other stays as it is.
+ */
+export const LIST_LAYOUT: ColumnLayoutStamp = {
+  value: '26.12.5',
+  migrate: (saved) => {
+    const former = saved.filter(({ colId }) => FORMER_COLUMNS.includes(colId));
+    const order = FORMER_COLUMNS.filter((id) => former.some(({ colId }) => colId === id));
+    return former.length > 0 && former.every(({ colId, hide }, at) => colId === order[at] && !!hide === FORMER_HIDDEN.includes(colId)) ? [] : saved;
+  },
+};
 /** Stable: a new function would have AG Grid draw its rows again. */
 const rowId = (row: { id: string }) => row.id;
 
@@ -1975,7 +1990,7 @@ export default function VulnerabilitiesPage() {
         initialState={{ filter: { filterModel: viewFiltersRef.current ?? initialModel } }}
         requiredColumns={['technology', 'target']}
         enableColumnChooser
-        columnPreferencesKey="it-vulnerability-updates"
+        columnPreferencesKey="it-updates-to-make"
         refreshKey={refreshKey}
         enableSearch
         onGridApiReady={onGridApiReady}
@@ -2014,6 +2029,7 @@ export default function VulnerabilitiesPage() {
         requiredColumns={['cve_id']}
         enableColumnChooser
         columnPreferencesKey="it-vulnerabilities"
+        columnLayoutStamp={LIST_LAYOUT}
         refreshKey={refreshKey}
         enableSearch
         onGridApiReady={onGridApiReady}

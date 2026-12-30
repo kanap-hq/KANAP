@@ -890,6 +890,10 @@
           "no_identifier": {
             "asset": "Die Technologien dieses Assets haben keine Kennung: Es wurde nach keiner Schwachstelle gesucht.",
             "application": "Die Technologien dieser Anwendung haben keine Kennung: Es wurde nach keiner Schwachstelle gesucht."
+          },
+          "retired": {
+            "asset": "Die Technologien dieses Assets sind außer Betrieb: Es wurde nach keiner Schwachstelle gesucht.",
+            "application": "Die Technologien dieser Anwendung sind außer Betrieb: Es wurde nach keiner Schwachstelle gesucht."
           }
         },
         "indirect": {
@@ -1056,8 +1060,10 @@
           "partlyHint": "Hier behoben, anderswo noch zu prüfen",
           "openHint": "Kein angezeigtes Update behebt sie mit Sicherheit",
           "left": "Verbleibt: {{places}}",
+          "leftToConfirm": "Zu bestätigen: {{places}}",
           "toConfirm": "zu bestätigen",
           "place": "{{name}} auf {{server}}",
+          "placeToConfirm": "{{place}} (zu bestätigen)",
           "failed": "Die Schwachstellen konnten nicht geladen werden. Versuchen Sie es erneut."
         }
       },
@@ -1167,6 +1173,7 @@
           "many_versions": "Pakete nicht untersucht: Die Datei führt mehr als 20 Versionen eines Pakets auf und kann daher nicht die Datei eines einzigen Images sein.",
           "failed": "Pakete nicht untersucht: Die Untersuchung dieses Containers ist fehlgeschlagen. Fügen Sie eine neue Datei seines Images hinzu.",
           "no_system": "Pakete nicht untersucht: Die Datei nennt keine Linux-Distribution.",
+          "no_system_server": "Pakete nicht untersucht: Das Inventar nennt die Linux-Distribution dieses Servers nicht.",
           "not_examined": "Pakete nicht untersucht: Diese Version von Kadratis deckt {{release}} nicht ab.",
           "incomplete_advisories": "Pakete nicht untersucht: Die öffentlichen Hinweise, die Kadratis liest (OSV), enthalten nicht jedes für {{release}} veröffentlichte Update.",
           "not_read": "Pakete noch nicht untersucht: Hinweise noch zu lesen ({{release}}).",
@@ -1195,6 +1202,8 @@
         "reasons": {
           "software_one": "{{count, count}} Software ohne Kennung",
           "software_other": "{{count, count}} Software ohne Kennung",
+          "failed_one": "{{count, count}} Software, deren Suche fehlgeschlagen ist",
+          "failed_other": "{{count, count}} Software, deren Suche fehlgeschlagen ist",
           "windows_one": "{{count, count}} Windows-Server ohne Patchstand",
           "windows_other": "{{count, count}} Windows-Server ohne Patchstand",
           "linux_one": "{{count, count}} Linux-Server, dessen Pakete nicht untersucht werden",

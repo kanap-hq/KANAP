@@ -456,7 +456,7 @@ describe('ReachVulnerabilitiesSection', () => {
 
   it('says that nothing was searched on a server without a technology, or whose technologies have no identifier', () => {
     const none = { rows: [], packages: [], totals: { open: 0, severe: 0, exploited_severe: 0 } };
-    for (const [not_searched, text] of [['no_technology', 'No technology is recorded on this asset: no vulnerability was searched.'], ['no_identifier', 'The technologies of this asset have no identifier: no vulnerability was searched.']] as const) {
+    for (const [not_searched, text] of [['no_technology', 'No technology is recorded on this asset: no vulnerability was searched.'], ['no_identifier', 'The technologies of this asset have no identifier: no vulnerability was searched.'], ['retired', 'The technologies of this asset are retired: no vulnerability was searched.']] as const) {
       const { unmount } = renderSection({ data: { ...none, not_searched } });
       expect(screen.getByText(text)).toBeInTheDocument();
       expect(screen.queryByText('No vulnerability to review on this asset.')).toBeNull();
@@ -476,6 +476,9 @@ describe('ReachVulnerabilitiesSection', () => {
       expect(screen.queryByText(NOTHING)).toBeNull();
       unmount();
     }
+    const unnamed = renderSection({ data: { ...none, package_check: { ...CHECK, state: 'not_examined', release: null } } });
+    expect(screen.getByRole('status')).toHaveTextContent('the inventory does not name the Linux distribution of this server.');
+    unnamed.unmount();
     const { unmount } = renderSection({ data: { ...none, package_check: { ...CHECK, state: 'not_examined', reason: 'incomplete_advisories', release: 'SUSE Linux Enterprise Server 16' } } });
     expect(screen.getByRole('status')).toHaveTextContent('(OSV) do not have every update published for SUSE Linux Enterprise Server 16.');
     expect(screen.queryByText(NOTHING)).toBeNull();
@@ -519,14 +522,14 @@ describe('ReachVulnerabilitiesSection', () => {
   it('says what was not verified on the record, each part opening its list on the page', () => {
     const none = { total: 0, items: [] };
     const some = (total: number) => ({ total, items: [] });
-    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: { software: some(2), windows_servers: some(1), linux_servers: none, containers: some(1) } } as ReachVulnerabilities;
+    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: { software: some(2), search_failed: some(0), windows_servers: some(1), linux_servers: none, containers: some(1) } } as ReachVulnerabilities;
     const show = (one: ReachVulnerabilities) => render(<MemoryRouter><ReachVulnerabilitiesSection data={one} kind="asset" subjectReference="AST-1" /></MemoryRouter>);
     const { unmount } = show(data);
     // The containers are listed on their application, each with its reason.
     expect(screen.getByTestId('not-verified')).toHaveTextContent(/^Not verified: 2 software products without an identifier · 1 Windows server without a patch level$/);
     expect(within(screen.getByTestId('not-verified')).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['software', 'servers'].map((kind) => `/it/vulnerabilities?view=updates&asset=AST-1&unverified=${kind}`));
     unmount();
-    show({ ...data, not_verified: { software: none, windows_servers: none, linux_servers: none, containers: some(1) } });
+    show({ ...data, not_verified: { software: none, search_failed: none, windows_servers: none, linux_servers: none, containers: some(1) } });
     expect(screen.queryByTestId('not-verified')).toBeNull();
   });
 

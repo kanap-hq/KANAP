@@ -890,6 +890,10 @@
           "no_identifier": {
             "asset": "Les technologies de cet actif n'ont pas d'identifiant : aucune vulnérabilité n'a été recherchée.",
             "application": "Les technologies de cette application n'ont pas d'identifiant : aucune vulnérabilité n'a été recherchée."
+          },
+          "retired": {
+            "asset": "Les technologies de cet actif sont retirées : aucune vulnérabilité n'a été recherchée.",
+            "application": "Les technologies de cette application sont retirées : aucune vulnérabilité n'a été recherchée."
           }
         },
         "indirect": {
@@ -1056,8 +1060,10 @@
           "partlyHint": "Corrigées ici, encore à traiter ailleurs",
           "openHint": "Aucune mise à jour proposée ne les corrige avec certitude",
           "left": "Reste : {{places}}",
+          "leftToConfirm": "À confirmer : {{places}}",
           "toConfirm": "à confirmer",
           "place": "{{name}} sur {{server}}",
+          "placeToConfirm": "{{place}} (à confirmer)",
           "failed": "Les vulnérabilités n'ont pas pu être chargées. Réessayez."
         }
       },
@@ -1167,6 +1173,7 @@
           "many_versions": "Paquets non examinés : le fichier liste plus de 20 versions d'un même paquet, il ne peut donc pas être celui d'une seule image.",
           "failed": "Paquets non examinés : l'examen de ce conteneur a échoué. Ajoutez un nouveau fichier de son image.",
           "no_system": "Paquets non examinés : le fichier ne nomme pas de distribution Linux.",
+          "no_system_server": "Paquets non examinés : l'inventaire ne nomme pas la distribution Linux de ce serveur.",
           "not_examined": "Paquets non examinés : cette version de Kadratis ne couvre pas {{release}}.",
           "incomplete_advisories": "Paquets non examinés : les avis publics que Kadratis lit (OSV) n'ont pas toutes les mises à jour publiées pour {{release}}.",
           "not_read": "Paquets pas encore examinés : avis encore à lire ({{release}}).",
@@ -1195,6 +1202,8 @@
         "reasons": {
           "software_one": "{{count, count}} logiciel sans identifiant",
           "software_other": "{{count, count}} logiciels sans identifiant",
+          "failed_one": "{{count, count}} logiciel dont la recherche a échoué",
+          "failed_other": "{{count, count}} logiciels dont la recherche a échoué",
           "windows_one": "{{count, count}} serveur Windows sans niveau de correctif",
           "windows_other": "{{count, count}} serveurs Windows sans niveau de correctif",
           "linux_one": "{{count, count}} serveur Linux dont les paquets ne sont pas examinés",

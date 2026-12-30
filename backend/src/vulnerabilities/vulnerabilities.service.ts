@@ -37,7 +37,7 @@ import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 import { cumulativeMonthSql } from './windows-cumulative-updates';
 import { firstApplications, firstNames, namedServers, readableApplications, topCriticality, type ReadableApplication } from './vulnerability-reach-names';
-import { notVerified, softwareWithoutIdentifier, type NotVerified, type NotVerifiedScope } from './vulnerability-not-verified';
+import { notVerified, softwareAskedAbout, softwareWithoutIdentifier, type NotVerified, type NotVerifiedScope } from './vulnerability-not-verified';
 import { everyKind, isSoftwareKind, softwareReference, softwareReferenceSql, SOFTWARE_KINDS, type SoftwareKind } from '../technologies/software-kind';
 import { applicationsOfSoftware, type SoftwareApplication } from '../technologies/software-applications';
 import { announcedInMailSql } from './vulnerability-mail-log';
@@ -998,6 +998,11 @@ export class VulnerabilitiesService {
     return notVerified(opts.manager, opts.tenantId, applications, await this.notVerifiedScope(filters, opts, applications));
   }
 
+  /** The software an empty list is about, under its filters. */
+  async softwareAskedAbout(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess): Promise<string[]> {
+    return softwareAskedAbout(opts.manager, opts.tenantId, await this.notVerifiedScope(filters, opts, applications));
+  }
+
   /** Of an empty list: the software its search or its filter names, for which nothing can be looked up. */
   async withoutIdentifier(filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess) {
     return softwareWithoutIdentifier(opts.manager, opts.tenantId, applications, await this.notVerifiedScope(filters, opts, applications));
@@ -1625,13 +1630,13 @@ export class VulnerabilitiesService {
     const [installedOn, declaredBy] = [directIds(direct.installed), directIds(direct.apps)];
     // The names of the servers, of the carriers they are reached through, and of the applications' servers, in one query.
     const assetIds = Array.from(new Set([...[...reachedAssets, ...reachedApps].flatMap((a) => [a.asset_id, a.via_asset_id]), ...packaged.servers].filter((id): id is string => !!id)));
-    const assetRows: Array<{ id: string; name: string; asset_reference: string | null; environment: string | null }> = assetIds.length
-      ? await mg.query(`SELECT id, name, asset_reference, environment FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, assetIds])
+    const assetRows: Array<{ id: string; name: string; asset_reference: string | null; environment: string | null; is_cluster: boolean }> = assetIds.length
+      ? await mg.query(`SELECT id, name, asset_reference, environment, COALESCE(is_cluster, false) AS is_cluster FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, assetIds])
       : [];
     const assetsById = new Map(assetRows.map((a) => [a.id, a]));
     const serverOf = (id: string) => {
       const asset = assetsById.get(id);
-      return { asset_id: id, name: asset?.name ?? null, reference: asset?.asset_reference ?? null, environment: asset?.environment ?? null };
+      return { asset_id: id, name: asset?.name ?? null, reference: asset?.asset_reference ?? null, environment: asset?.environment ?? null, is_cluster: asset?.is_cluster === true };
     };
     // A package takes the place of the technology and its version: the server has it installed.
     const packageLink = (line: (typeof packages)[number]) => ({

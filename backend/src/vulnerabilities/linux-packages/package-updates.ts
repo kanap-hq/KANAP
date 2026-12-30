@@ -210,23 +210,26 @@ export async function readPackageFlaws(mg: EntityManager, tenantId: string, filt
   return { closed: row?.cves ?? [], to_confirm: row?.doubtful ?? [], reserved: row?.reserved ?? [] };
 }
 
-/** A Linux server or a container whose packages are known and were not examined. */
+/** A Linux server or a container whose packages were not examined. */
 export type ServerNotExamined = { id: string; name: string; reference: string | null };
 export type ContainerNotExamined = { id: string; name: string; version: string | null; application: { id: string; name: string; reference: string | null } };
 
 /**
- * The Linux servers and the containers in service whose packages are known and were not examined, by name, among `on` or
- * all of them. `readable`: whose containers are given: none without it, those of the applications of a
+ * The Linux servers and the containers in service whose packages were not examined, by name, among `on` or all of them.
+ * A server is one whose list says so, or one without a list that has a distribution installed (`distributions`: the
+ * technologies that are one). `readable`: whose containers are given: none without it, those of the applications of a
  * participant, or all of them.
  */
-export async function carriersNotExamined(mg: Pick<EntityManager, 'query'>, tenantId: string, on: PackageCarriers[], readable: { userId: string | null } | null): Promise<{ servers: ServerNotExamined[]; containers: ContainerNotExamined[] }> {
+export async function carriersNotExamined(mg: Pick<EntityManager, 'query'>, tenantId: string, on: PackageCarriers[], readable: { userId: string | null } | null, distributions: string[]): Promise<{ servers: ServerNotExamined[]; containers: ContainerNotExamined[] }> {
   const params: unknown[] = [tenantId, ...on.flatMap(({ servers, containers }) => [servers, containers])];
   const own = !readable ? ' AND false' : readable.userId === null ? '' : (params.push(readable.userId), ` AND ${applicationParticipantCondition('ap', `$${params.length}`)}`);
+  const linux = `$${params.push(distributions)}`;
   const among = (column: string, first: number) => on.map((_, at) => ` AND ${column} = ANY($${at * 2 + first}::uuid[])`).join('');
   const [row] = await mg.query(
     `SELECT (SELECT json_agg(json_build_object('id', a.id, 'name', a.name, 'reference', a.asset_reference) ORDER BY lower(a.name), a.id) FROM assets a
-              WHERE a.tenant_id = $1 AND ${assetInServiceSql('a')} AND EXISTS (
-                SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.asset_id = a.id AND h.package_check->>'state' <> 'examined')${among('a.id', 2)}) AS servers,
+              WHERE a.tenant_id = $1 AND ${assetInServiceSql('a')} AND a.is_cluster IS NOT TRUE AND COALESCE(
+                (SELECT bool_or(h.package_check->>'state' <> 'examined') FROM asset_external_links h WHERE h.tenant_id = $1 AND h.asset_id = a.id AND h.package_check IS NOT NULL),
+                EXISTS (SELECT 1 FROM asset_technologies l WHERE l.tenant_id = $1 AND l.asset_id = a.id AND l.technology_id = ANY(${linux}::uuid[])))${among('a.id', 2)}) AS servers,
             (SELECT json_agg(json_build_object('id', s.id, 'name', s.name, 'version', s.version, 'application', json_build_object('id', ap.id, 'name', ap.name, 'reference', ap.sequential_id)) ORDER BY lower(s.name), s.id)
                FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
               WHERE s.tenant_id = $1 AND COALESCE(s.package_check->>'state', '') <> 'examined'${among('s.id', 3)}${own}) AS containers`,

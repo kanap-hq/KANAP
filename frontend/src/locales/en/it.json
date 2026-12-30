@@ -890,6 +890,10 @@
           "no_identifier": {
             "asset": "The technologies of this asset have no identifier: no vulnerability was searched.",
             "application": "The technologies of this application have no identifier: no vulnerability was searched."
+          },
+          "retired": {
+            "asset": "The technologies of this asset are retired: no vulnerability was searched.",
+            "application": "The technologies of this application are retired: no vulnerability was searched."
           }
         },
         "indirect": {
@@ -1056,8 +1060,10 @@
           "partlyHint": "Closed in one place, still to review in another",
           "openHint": "No update shown closes them for certain",
           "left": "Left: {{places}}",
+          "leftToConfirm": "To confirm: {{places}}",
           "toConfirm": "to confirm",
           "place": "{{name}} on {{server}}",
+          "placeToConfirm": "{{place}} (to confirm)",
           "failed": "The vulnerabilities could not be loaded. Try again."
         }
       },
@@ -1167,6 +1173,7 @@
           "many_versions": "Packages not examined: the file lists more than 20 versions of one package, so it cannot be the file of a single image.",
           "failed": "Packages not examined: the examination of this container failed. Add a new file of its image.",
           "no_system": "Packages not examined: the file does not name a Linux distribution.",
+          "no_system_server": "Packages not examined: the inventory does not name the Linux distribution of this server.",
           "not_examined": "Packages not examined: this version of Kadratis does not cover {{release}}.",
           "incomplete_advisories": "Packages not examined: the public advisories Kadratis reads (OSV) do not have every update published for {{release}}.",
           "not_read": "Packages not examined yet: advisories still to be read ({{release}}).",
@@ -1195,6 +1202,8 @@
         "reasons": {
           "software_one": "{{count, count}} software product without an identifier",
           "software_other": "{{count, count}} software products without an identifier",
+          "failed_one": "{{count, count}} software product whose search failed",
+          "failed_other": "{{count, count}} software products whose search failed",
           "windows_one": "{{count, count}} Windows server without a patch level",
           "windows_other": "{{count, count}} Windows servers without a patch level",
           "linux_one": "{{count, count}} Linux server whose packages are not examined",

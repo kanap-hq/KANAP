@@ -27,6 +27,9 @@ const DISTRIBUTIONS: ReadonlyArray<[RegExp, string]> = [
   [/^o:alpinelinux:alpine_linux$/, 'Alpine Linux'],
 ];
 
+/** Whether a CPE product is a Linux distribution. */
+export const isLinuxDistribution = (product: string): boolean => DISTRIBUTIONS.some(([pattern]) => pattern.test(product));
+
 type Platform = { product: string; version_exact: string | null };
 
 /** `Debian 9, 10, 11`, `Ubuntu 20.04, 21.10`; null when one of the systems is no distribution, or is the product's own publisher's. */

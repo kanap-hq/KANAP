@@ -600,6 +600,13 @@ async function testWhatIsNotExamined(world: World) {
   await s.packages.judge(world.mg, world.tenantId);
   const sixteen = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
   assert.deepEqual([rocky.reason, sixteen.state, sixteen.reason, sixteen.release], [undefined, 'not_examined', 'incomplete_advisories', 'SUSE Linux Enterprise Server 16']);
+
+  // A system the inventory does not name: its packages are known, and nothing says which advisories are theirs.
+  await read(world, [host('SRV-1', LIST, {}, NOBLE), host('SRV-2', LIST, {}, { name: null, version: null, build: null })]);
+  await s.packages.judge(world.mg, world.tenantId);
+  const unnamed = (await s.reach.ofAsset(s.servers[1], s.opts)).package_check!;
+  assert.deepEqual([unnamed.state, unnamed.release, unnamed.packages], ['not_examined', null, LIST.length]);
+  assert.deepEqual((await s.list.notVerified({}, s.opts, ALL)).linux_servers.items.map(({ name }) => name), ['SRV-2']);
 }
 
 async function testTwoWorkspaces(world: World) {

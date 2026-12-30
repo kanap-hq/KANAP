@@ -37,7 +37,7 @@ export type PackageCheck = {
    * - `many_versions`: partial, as the file has more versions of a package than are kept.
    */
   reason?: 'incomplete_advisories' | 'many_versions';
-  /** Null: the list of components of a container does not name its system. */
+  /** Null: the inventory of a server, or the list of components of a container, does not name its system. */
   release: string | null;
   packages: number;
   /** Packages the advisories do not cover, or not in these versions, and the first of their names. */
@@ -246,7 +246,7 @@ export class LinuxPackagesService {
     const hosts = pass.servers ? await this.hosts(mg, tenantId) : [];
     const checks = new Map<string, { check: PackageCheck; links: string[] }>();
     const said = (one: Host | Container, state: PackageCheck['state'], reason?: PackageCheck['reason']) => checks.set(one.id, {
-      links: [], check: { state, ...(reason ? { reason } : {}), release: one.label, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
+      links: [], check: { state, ...(reason ? { reason } : {}), release: one.label || null, packages: one.packages, unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: null },
     });
     const byRelease = new Map<LinuxRelease, Carriers>();
     let waiting = false;
@@ -262,7 +262,7 @@ export class LinuxPackagesService {
         byRelease.set(one.release, carriers);
       }
     };
-    for (const host of hosts) if (host.label) place(host, (carriers) => carriers.hosts);
+    for (const host of hosts) place(host, (carriers) => carriers.hosts);
     for (const container of pass.failed) said(container, 'failed');
     for (const container of pass.containers) {
       // Another image than a system's, or a list that lacks most of it: what it does not name is not known.
