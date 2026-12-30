@@ -1,6 +1,6 @@
-import { sameBranch, type SourceReading } from './vulnerability-arbitration';
+import type { SourceReading } from './vulnerability-arbitration';
 import type { ParsedAffected } from './cve-record';
-import { compareSegments, cpeVersionAndUpdate, parseVersion, withoutEpoch, type MatchCriterion, type MatchVersion } from './vulnerability-rules';
+import { compareSegments, cpeVersionAndUpdate, parseVersion, sameBranch, withoutEpoch, type MatchCriterion, type MatchVersion } from './vulnerability-rules';
 
 /**
  * Oracle names one version for each branch, the last one it supports: `21.0.12.1` stands for Java 21
