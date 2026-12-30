@@ -1,6 +1,6 @@
 # Fuentes externas
 
-La página Fuentes externas activa o desactiva las fuentes públicas que Kadratis lee: las vulnerabilidades publicadas, la lista CVE.org y el catálogo de tecnologías. Indica cuándo se leyó cada una por última vez y contiene la clave de la NVD.
+La página Fuentes externas activa o desactiva las fuentes públicas que Kadratis lee: las vulnerabilidades publicadas, la lista CVE.org, las correcciones anunciadas por los editores y el catálogo de tecnologías. Indica cuándo se leyó cada una por última vez y contiene la clave de la NVD.
 
 ## Dónde encontrarlo
 
@@ -37,11 +37,26 @@ En el servicio alojado, desactivar las vulnerabilidades pide primero una confirm
 
 Consulte [Paquetes Linux](vulnerabilities.md#linux-packages) para el efecto en sus vulnerabilidades.
 
+### Correcciones anunciadas por los editores { #vendor-fixes }
+
+**Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)** se lee cada 6 horas con las vulnerabilidades, en la nube y en local. Esta fuente no tiene interruptor propio: mientras las vulnerabilidades están activadas, aparece debajo de la lista CVE.org.
+
+- **Qué lee**: un solo archivo público, publicado y firmado por Kadratis. Para un producto y una vulnerabilidad, el archivo dice en qué versiones la corrigió el editor, con la página y el pasaje de las notas de versión que lo anuncian.
+- **Qué cubre**: solo algunos productos, cuyos editores publican sus notas de versión en GitHub. Un producto o una vulnerabilidad ausentes no dicen nada: su versión puede estar afectada o no.
+- **Qué se envía**: nada sobre sus tecnologías. Kadratis descarga el archivo entero y después lo compara con sus versiones en su propio servidor.
+- **De dónde viene**: `raw.githubusercontent.com`. En una instalación local, `KADRATIS_FEED_URL` indica una réplica (consulte [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities)).
+- **Qué se rechaza**: un archivo dañado, mal firmado, más antiguo que el último leído o fechado más de un día en el futuro. Las correcciones ya leídas se conservan, y una línea da el motivo.
+- **Licencia**: cualquiera puede reutilizar el archivo con la licencia CC BY-SA 4.0, citando a Kadratis. Es público, en el repositorio de GitHub [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories).
+
+Consulte [Cómo las encuentra Kadratis](vulnerabilities.md#como-las-encuentra-kanap) para el efecto en sus vulnerabilidades.
+
 ### Estado de las lecturas
 
 Bajo cada interruptor, una línea da la fecha y la hora de la última lectura correcta, o **Aún no leído**. Cuando una lectura posterior ha fallado, una segunda línea da su fecha y su causa. Mientras una lectura está en marcha, la línea indica **Lectura en curso…**. Las líneas se actualizan cada 30 segundos.
 
-Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org y los paquetes Linux no tienen tarea propia; los lee la tarea `vulnerability-feed`.
+Las correcciones anunciadas por los editores tienen una línea más: la fecha y la hora en que se generó su archivo. Pasadas 24 horas, la línea se pone naranja e indica que ya no llegan correcciones nuevas: la publicación del archivo, o su réplica, se ha detenido. Las correcciones ya leídas siguen contando.
+
+Cuando la tarea programada de una fuente está desactivada en [Tareas programadas](scheduled-tasks.md), una línea lo indica: solo se hacen las lecturas iniciadas a petición. La lista CVE.org, los paquetes Linux y las correcciones anunciadas por los editores no tienen tarea propia; los lee la tarea `vulnerability-feed`.
 
 ## Clave de la NVD
 
@@ -67,6 +82,7 @@ Una fuente activada necesita HTTPS saliente, puerto 443, desde la API hacia esta
 | Vulnerabilidades | `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com`, `euvdservices.enisa.europa.eu` |
 | Lista CVE.org | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` |
 | Paquetes Linux | `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` |
+| Correcciones anunciadas por los editores | `raw.githubusercontent.com` |
 | Catálogo de tecnologías | `endoflife.date` |
 
 Consulte [Reglas de cortafuegos](on-premise/configuration.md#reglas-de-cortafuegos) para la lista completa.

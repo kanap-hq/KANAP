@@ -158,13 +158,13 @@ describe('InstallationFeedsPage', () => {
     state = stateWith({ vulnerability_feed_enabled: true });
     renderPage();
     await screen.findAllByText('Not read yet');
-    expect(screen.queryByText('Fixes announced by vendors (Kadratis)')).toBeNull();
+    expect(screen.queryByText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)')).toBeNull();
     cleanup();
     const kadratis = { ...READ_NEVER, last_success_at: '2026-12-26T08:15:00.000Z', generated_at: '2026-12-26T07:30:00Z', stale: false };
     status = { ...status, kadratis };
     renderPage();
     const reading = within(await screen.findByTestId('kadratis-reading'));
-    expect(reading.getByText('Fixes announced by vendors (Kadratis)')).toBeInTheDocument();
+    expect(reading.getByText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)')).toBeInTheDocument();
     expect(reading.getByText(/^File written on 26 Dec 26 at \d\d:\d\d( [AP]M)?$/)).toBeInTheDocument();
     cleanup();
     status = { ...status, kadratis: { ...kadratis, generated_at: '2026-12-24T07:30:00Z', stale: true } };
