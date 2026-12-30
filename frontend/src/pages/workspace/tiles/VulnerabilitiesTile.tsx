@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Box, Button, Stack, Typography, useTheme } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -9,11 +10,8 @@ import DashboardTile from './DashboardTile';
 
 const VULNERABILITIES_PAGE = '/it/vulnerabilities';
 
-const STALE_LABELS = {
-  nvd: 'dashboard.tiles.vulnerabilitiesStaleNvd',
-  cve_org: 'dashboard.tiles.vulnerabilitiesStaleCveOrg',
-  kadratis: 'dashboard.tiles.vulnerabilitiesStaleKadratis',
-} as const;
+/** Why a source warns, in the order the tile says it. */
+const SOURCE_STATES = ['failing', 'stale', 'never'] as const;
 
 /** `GET /vulnerabilities/home-summary`. */
 export type VulnerabilityHomeSummary = {
@@ -22,8 +20,13 @@ export type VulnerabilityHomeSummary = {
   critical_published: { last_7_days: number; last_30_days: number };
   exploited: number;
   assets_with_severe: number;
-  stale_sources: Array<{ source: keyof typeof STALE_LABELS; last_success_at: string; days: number }>;
+  /** The sources that fail, were not read for more than 3 days, or never were (`days` null). */
+  stale_sources: Array<{ source: string; state: (typeof SOURCE_STATES)[number]; last_success_at: string | null; days: number | null }>;
+  /** What was not verified, by what it is on. */
+  not_verified?: Record<(typeof NOT_VERIFIED)[number], number>;
 };
+
+const NOT_VERIFIED = ['software', 'servers', 'containers'] as const;
 
 const linkSx = {
   display: 'flex',
@@ -45,13 +48,13 @@ const countSx = { minWidth: '3ch', textAlign: 'right', fontWeight: 500, fontVari
 /**
  * Home tile of the vulnerabilities that touch the estate: only the points that need attention, each
  * linking to the filtered view, the count first (in the severity colour for the critical and exploited
- * lines, as on the Vulnerabilities page); one line when there are none. A source not read for more
- * than 3 days warns at the bottom, set apart. Shown with the vulnerability feed on and the
+ * lines, as on the Vulnerabilities page); one line when there are none. What was not verified follows, then a
+ * source that fails, was not read for more than 3 days or never was, set apart. Shown with the vulnerability feed on and the
  * infrastructure read right.
  */
 export default function VulnerabilitiesTile() {
   const navigate = useNavigate();
-  const { t } = useTranslation('common');
+  const { t } = useTranslation(['common', 'it']);
   const { data: settings } = useLocalizedItOpsSettings();
   const mode = useTheme().palette.mode;
   const severeColor = getDotColor(VULNERABILITY_SEVERITY_COLORS.critical, mode);
@@ -93,7 +96,7 @@ export default function VulnerabilitiesTile() {
       count: data.exploited,
       label: t('dashboard.tiles.vulnerabilitiesLines.exploited', { count: data.exploited }),
       attention: true,
-      to: `${VULNERABILITIES_PAGE}?exploited=1&estate=1`,
+      to: `${VULNERABILITIES_PAGE}?view=updates&exploited=1`,
     },
     {
       key: 'assets',
@@ -103,17 +106,22 @@ export default function VulnerabilitiesTile() {
       to: '/it/assets?vulnerabilities=severe',
     },
   ].filter((item) => item.count > 0) : [];
-  const warnings = (data?.stale_sources ?? []).map((item) => ({
-    key: item.source,
-    label: t(STALE_LABELS[item.source], { count: item.days }),
-  }));
+  const sources = data?.stale_sources ?? [];
+  const warnings = SOURCE_STATES.flatMap((state) => {
+    const those = sources.filter((item) => item.state === state);
+    if (those.length === 0) return [];
+    const names = those.map((item) => t(`it:pages.vulnerabilities.feeds.age.${item.source}`)).join(', ');
+    // The least of their ages holds for all of them.
+    return [{ key: state, label: t(`dashboard.tiles.vulnerabilitiesSources.${state}`, { sources: names, count: Math.min(...those.map((item) => item.days ?? 0)) }) }];
+  });
+  const notVerified = NOT_VERIFIED.filter((kind) => (data?.not_verified?.[kind] ?? 0) > 0);
 
   return (
     <DashboardTile
       title={t('dashboard.tiles.vulnerabilities')}
       subtitle={t('dashboard.tiles.vulnerabilitiesSubtitle')}
       icon="GppMaybe"
-      isEmpty={lines.length === 0 && warnings.length === 0}
+      isEmpty={lines.length === 0 && warnings.length === 0 && notVerified.length === 0}
       isLoading={isLoading}
       isError={isError}
       onRetry={() => { void refetch(); }}
@@ -130,6 +138,19 @@ export default function VulnerabilitiesTile() {
           </Typography>
         ))}
       </Stack>
+      {notVerified.length > 0 && (
+        <Typography data-testid="vulnerabilities-tile-not-verified" variant="caption" component="p" sx={{ m: 0, mt: 1.5, color: 'text.secondary' }}>
+          {t('it:pages.vulnerabilities.notVerified.label')}{' '}
+          {notVerified.map((kind, index) => (
+            <Fragment key={kind}>
+              {index > 0 && ' · '}
+              <Typography component="button" type="button" variant="caption" onClick={() => navigate(`${VULNERABILITIES_PAGE}?view=updates&unverified=${kind}`)} sx={{ ...linkSx, display: 'inline', color: 'inherit', '&:hover': { textDecoration: 'underline' } }}>
+                {t(`it:pages.vulnerabilities.notVerified.${kind}`, { count: data!.not_verified![kind] })}
+              </Typography>
+            </Fragment>
+          ))}
+        </Typography>
+      )}
       {warnings.length > 0 && (
         <Box data-testid="vulnerabilities-tile-warnings" sx={{ mt: 1.5, pt: 1, borderTop: 1, borderColor: 'kanap.border.soft' }}>
           {warnings.map((item) => (

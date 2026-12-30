@@ -532,12 +532,12 @@
         "assets_other": "assets with a critical or high CVE"
       },
       "vulnerabilitiesNone": "No critical vulnerability to review.",
-      "vulnerabilitiesStaleNvd_one": "The NVD has not been read for {{count}} day",
-      "vulnerabilitiesStaleNvd_other": "The NVD has not been read for {{count}} days",
-      "vulnerabilitiesStaleCveOrg_one": "CVE.org has not been read for {{count}} day",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org has not been read for {{count}} days",
-      "vulnerabilitiesStaleKadratis_one": "The Kadratis advisories have not been read for {{count}} day",
-      "vulnerabilitiesStaleKadratis_other": "The Kadratis advisories have not been read for {{count}} days"
+      "vulnerabilitiesSources": {
+        "stale_one": "Not read for {{count}} day: {{sources}}",
+        "stale_other": "Not read for {{count}} days: {{sources}}",
+        "failing": "Last read failed: {{sources}}",
+        "never": "Not read yet: {{sources}}"
+      }
     },
     "welcome": "Welcome",
     "budgetSettings": {
