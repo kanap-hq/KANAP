@@ -18,7 +18,8 @@ import { drawerAutocompleteListboxSx, drawerMenuItemSx, drawerSelectSx } from '.
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { softwarePath } from '../../../utils/softwareKind';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../../utils/supportState';
-import { editorBeside } from '../components/knownProducts';
+import { editorBeside, type CloseProduct } from '../components/knownProducts';
+import CloseProducts from './CloseProducts';
 import SoftwareIdentifiers from './SoftwareIdentifiers';
 import { VersionWithNumberMark } from '../vulnerabilities/ExactNumberMark';
 import { applicationSoftwareKey, isSearchable, shownVersion, type ApplicationSoftware, type ApplicationSoftwareVersion, type SoftwareChoice, type SoftwareTarget } from './applicationSoftware';
@@ -146,11 +147,13 @@ export function ApplicationSoftwareIdentifiers({ applicationId, data, canManage,
  * versions on the application's servers, their end of support and their vulnerabilities, and whether it is
  * in the alerts. An application made in house has none. Everything is under the rights of the application.
  */
-export default function ApplicationSoftwareSection({ applicationId, applicationReference, data, canManage }: {
+export default function ApplicationSoftwareSection({ applicationId, applicationReference, data, canManage, identify = false }: {
   applicationId: string;
   applicationReference: string;
   data: ApplicationSoftware;
   canManage: boolean;
+  /** Beside its vulnerabilities: a software without identifier asks which product it is. */
+  identify?: boolean;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
@@ -205,6 +208,12 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
     await run(() => api.put(base, body), inHouse && !software ? { message: t('it:applicationSoftware.inHouseSaved'), undo: () => run(() => api.put(base, { none: true })) } : undefined);
   };
 
+  /** What its vulnerabilities are searched on, from the product a person says it is. */
+  const identifyAs = ({ name, cpe_products, cve_names }: CloseProduct) => run(() => api.put(`${base}/identifiers`, { cpe_products, cve_names }), {
+    message: t('it:workspace.technology.suggestion.linked', { name }),
+    undo: () => run(() => api.put(`${base}/identifiers`, { cpe_products: [], cve_names: [] })),
+  });
+
   const search = async (q: string, signal?: AbortSignal): Promise<RelationOption[]> => {
     if (q.trim().length < 2) return [];
     const { items } = (await api.get<{ items: SoftwareChoice[] }>(`${base}/choices`, { params: { q }, signal })).data;
@@ -225,6 +234,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
     <Button key={label} variant={variant} size="small" disabled={saving} onClick={onClick} sx={variant === 'text' ? actionSx : undefined}>{label}</Button>
   );
   const pick = (label: string, variant?: 'action') => button(label, (event) => setPicker(event.currentTarget), variant);
+  const inHouse = button(t('it:applicationSoftware.markInHouse'), () => { void leave({ in_house: true }); }, 'action');
   const addVersion = () => setDraft({ linkId: null, server: data.servers[0]?.id ?? NO_SERVER, version: '' });
 
   const columns: Array<RelationsColumn<ApplicationSoftwareVersion>> = [
@@ -311,6 +321,18 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
       )}
     >
       {error && <Typography role="alert" sx={{ mb: 1, fontSize: 13, color: 'kanap.danger' }}>{error}</Typography>}
+      {identify && canManage && state === 'tracked' && !searchable && config.features.vulnerabilityFeed === true && (
+        <Box sx={{ mb: 1.5 }}>
+          {(data.close_products ?? []).length > 0 ? (
+            <CloseProducts products={data.close_products!} busy={saving} onChoose={(product) => { void identifyAs(product); }}>{inHouse}</CloseProducts>
+          ) : (
+            <Box data-testid="application-no-product" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, rowGap: 0.5 }}>
+              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('it:workspace.technology.suggestion.noneClose')}</Typography>
+              {inHouse}
+            </Box>
+          )}
+        </Box>
+      )}
       {state === 'in_house' && <RelationsEmpty>{t('it:applicationSoftware.inHouse')}</RelationsEmpty>}
       {(state === 'suggested' || state === 'untracked') && (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 2, rowGap: 1 }}>
@@ -327,7 +349,7 @@ export default function ApplicationSoftwareSection({ applicationId, applicationR
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
               {suggestion && button(t('it:applicationSoftware.confirm'), () => { void follow(suggestion.target, suggestion.name); }, 'action-primary')}
               {pick(t(suggestion ? 'it:applicationSoftware.other' : 'it:applicationSoftware.choose'), 'action')}
-              {button(t('it:applicationSoftware.markInHouse'), () => { void leave({ in_house: true }); }, 'action')}
+              {inHouse}
             </Box>
           )}
         </Box>

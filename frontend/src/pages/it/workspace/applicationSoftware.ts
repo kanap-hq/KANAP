@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../../../api';
 import type { SameProduct } from '../../../components/software/SameProductLine';
+import type { CloseProduct } from '../components/knownProducts';
 import type { TechnologyCveName } from './TechnologyCveNames';
 
 type RecordName = { id: string; reference: string | null; name: string };
@@ -34,6 +35,8 @@ export type ApplicationSoftware = {
   servers: RecordName[];
   /** The technology or the utility that is the same product, which can become one with it. */
   same_product?: SameProduct | null;
+  /** The products it may be, while nothing identifies it. */
+  close_products?: CloseProduct[];
 };
 
 export type SoftwareChoice = { target: SoftwareTarget; name: string; editor: string | null; applications: RecordName[] };

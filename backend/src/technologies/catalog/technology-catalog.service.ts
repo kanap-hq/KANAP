@@ -147,6 +147,11 @@ export function shippedKeysWithoutPlannedEnd(): readonly string[] {
   return keys;
 }
 
+/** The entries checked by hand under whose name nothing is published (`noCpe`): there is no identifier to add to them. */
+export function shippedKeysWithNothingPublished(): readonly string[] {
+  return SHIPPED_PRODUCTS.filter((product) => product.noCpe && product.cpe_products.length === 0 && !product.cve_names?.length).map((product) => product.key);
+}
+
 /**
  * The entries of the living catalog by key: the shipped ones, with the versions and dates of the
  * platform cache (`mergeProduct`) when it holds them. `keys` limits the read to those entries; a key

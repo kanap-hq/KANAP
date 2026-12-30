@@ -9,6 +9,7 @@ import { branchOf, type PlanVersion } from '../../inventory/inventory-plan';
 import type { SoftwareTarget } from '../../inventory/inventory.types';
 import { softwareIdentity } from '../../inventory/software-name';
 import { NameIndex, productOf, recognize } from '../../inventory/software-recognition';
+import { closeProductsFor, type CloseProductChoice } from '../../vulnerabilities/close-products';
 import { entryOfShortName } from '../../technologies/catalog/catalog-suggestion';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf } from '../../technologies/installed-version';
@@ -64,6 +65,8 @@ export type ApplicationSoftware = {
   servers: Array<{ id: string; reference: string | null; name: string }>;
   /** The technology or the utility that is the same product: the two can become one (`/software-types`). Null without one, and for who does not read them. */
   same_product: SameProductRecord | null;
+  /** The products it may be, while nothing identifies it. */
+  close_products: CloseProductChoice[];
 };
 
 export type ApplicationSoftwareChoice = { target: ApplicationSoftwareTarget; name: string; editor: string | null; applications: ApplicationName[] };
@@ -350,7 +353,7 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     if (!software) {
       const [{ in_house }]: Array<{ in_house: boolean }> = await mg.query(`SELECT in_house FROM applications WHERE tenant_id = $1 AND id = $2`, [tenantId, app.id]);
       const suggestion = in_house ? null : await this.suggestion(app, opts);
-      return { state: in_house ? 'in_house' : suggestion ? 'suggested' : 'untracked', software: null, suggestion, versions: [], servers: [], same_product: null };
+      return { state: in_house ? 'in_house' : suggestion ? 'suggested' : 'untracked', software: null, suggestion, versions: [], servers: [], same_product: null, close_products: [] };
     }
     const { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts } = software;
     const shared_with = ((await this.applicationsOf([id], opts)).get(id) ?? []).filter((other) => other.id !== app.id);
@@ -360,7 +363,9 @@ export class ApplicationSoftwareService extends ApplicationsBaseService {
     );
     const servers = (await this.links.deploymentServersOfApplication(app.id, this.linkOpts(opts))).map(({ asset_id, name: server, asset_reference }) => ({ id: asset_id, reference: asset_reference, name: server }));
     return { state: 'tracked', software: { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts, shared_with, shared_with_hidden: others - shared_with.length }, suggestion: null, versions: await this.versionsOf(app.id, software, opts), servers,
-      same_product: opts.readsInfrastructure ? await sameProductRecord(mg, tenantId, software, app.id) : null };
+      same_product: opts.readsInfrastructure ? await sameProductRecord(mg, tenantId, software, app.id) : null,
+      close_products: cpe_products.length > 0 || cve_names.length > 0 ? []
+        : await closeProductsFor(mg, tenantId, software, this.catalog.all().filter((entry) => entry.family !== 'operating_system'), !!opts.readsInfrastructure) };
   }
 
   /** The applications that follow each of these software, among those the person sees. */

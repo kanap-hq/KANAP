@@ -313,7 +313,7 @@ export default function UtilityWorkspacePage() {
         {utility ? (
           // Keyed by utility: drafts start afresh on the next record.
           <Stack key={utility.id} spacing={3.5}>
-            <TechnologyCatalogSuggestion technology={utility} canManage={canManage} onAttached={refresh} onError={setError} />
+            <TechnologyCatalogSuggestion base="/utilities" technology={utility} canManage={canManage} onAttached={refresh} onError={setError} />
             <VersionsTable technology={utility} canManage={canManage} onChanged={refresh} onError={setError} />
             {canManage && utility.versions.some((version) => version.catalog_key) && utility.versions.some((version) => !version.catalog_key) && (
               <TechnologyVersionMoves

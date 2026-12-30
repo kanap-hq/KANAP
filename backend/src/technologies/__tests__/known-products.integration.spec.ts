@@ -84,6 +84,53 @@ async function testAfterCreation() {
   });
 }
 
+async function testClosest() {
+  await inSpace('known-close', async ({ technologies, products, opts, asked, runner }) => {
+    const answer = async (name: string, editor: string | null = null, kind: 'technology' | 'utility' = 'technology') => {
+      const typed = await technologies.create({ name, editor } as any, { ...opts, kind });
+      return { typed, ...(await products.answer(typed.id, opts)) };
+    };
+    // The NVD names it alone, as its identifiers do.
+    await runner.query(`INSERT INTO vulnerability_cves (cve_id, summary) VALUES ('CVE-2095-79001', 'Spec'), ('CVE-2095-79002', 'Spec')`);
+    await runner.query(`INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, vulnerable) VALUES
+      ('CVE-2095-79001', 'a:zorbium:zorbium_console', 'x', true), ('CVE-2095-79002', 'a:zorbium:zorbium_console', 'x', true), ('CVE-2095-79002', 'h:zorbium:zorbium_box', 'x', true)`);
+    const nvd = await answer('Zorbium console 4');
+    assert.deepEqual(nvd.close.map(({ name, editor, cpe_products, vulnerabilities, record }) => ({ name, editor, cpe_products, vulnerabilities, record })), [
+      { name: 'Zorbium Console', editor: 'Zorbium', cpe_products: ['a:zorbium:zorbium_console'], vulnerabilities: 2, record: null },
+    ], 'a device alone is not a software');
+    assert.equal(nvd.suggestion, null);
+    // The person says yes: its identifiers are written, and its vulnerabilities looked for.
+    asked.length = 0;
+    await technologies.update(nvd.typed.id, { cpe_products: nvd.close[0].cpe_products, cve_names: nvd.close[0].cve_names } as any, { ...opts, kind: 'technology' });
+    assert.deepEqual(asked, [nvd.typed.id]);
+    assert.deepEqual((await products.answer(nvd.typed.id, opts)).close, [], 'nothing left to ask');
+    const again = await answer('Zorbium console agent', 'Zorbium');
+    assert.deepEqual([again.close[0].name, again.close[0].record?.name], ['Zorbium Console', 'Zorbium console 4'], 'the record that has it is said');
+
+    // A name typed with more words than the product, and one with less.
+    assert.deepEqual((await answer('Widgetspec for the sites')).close.map(({ name, editor, vulnerabilities }) => [name, editor, vulnerabilities]), [['Widgetspec', 'Spectwo', 2], ['Widgetspec', 'Specone', 1]]);
+    const database = await answer('Oracle Database 19c Client', 'Oracle Corporation', 'utility');
+    assert.deepEqual(database.close.map(({ catalog_key }) => catalog_key).slice(0, 1), ['oracle-database']);
+    // An entry another record has is not proposed as an entry again.
+    await technologies.create({ name: 'Our databases', catalog_key: 'oracle-database' } as any, opts);
+    await runner.query(`UPDATE technologies SET catalog_key = 'oracle-database' WHERE tenant_id = $1 AND name = 'Our databases'`, [opts.tenantId]);
+    assert.ok(!(await products.answer(database.typed.id, opts)).close.some(({ catalog_key }) => catalog_key === 'oracle-database'));
+
+    // One word in common says nothing.
+    for (const name of ['Planning of the widgets', 'Pesage des meules', 'Server']) assert.deepEqual((await answer(name)).close, [], name);
+    // An entry checked by hand: nothing to add, and nothing to ask.
+    const directory = await answer('Directory of the group');
+    await runner.query(`UPDATE technologies SET catalog_key = 'active-directory' WHERE tenant_id = $1 AND id = $2`, [opts.tenantId, directory.typed.id]);
+    assert.deepEqual(await products.answer(directory.typed.id, opts), { suggestion: null, close: [], nothing_published: true });
+    // Another workspace: its records are not read.
+    const other = await seedTenant(runner, 'known-close-b');
+    await setTenant(runner, other);
+    const alone = await technologies.create({ name: 'Zorbium console agent' } as any, { ...opts, tenantId: other });
+    assert.equal((await products.answer(alone.id, { ...opts, tenantId: other })).close[0].record, null);
+    await setTenant(runner, opts.tenantId);
+  });
+}
+
 async function testInDoubt() {
   await inSpace('known-doubt', async ({ technologies, products, opts }) => {
     for (const [name, editor] of [['Widgetspec', null], ['Dashboard', null], ['Penpad', null], ['Gadgetspec', 'Another'], ['Internal tool', null]] as const) {
@@ -189,6 +236,7 @@ async function testWithoutTheList() {
 
 runSpecs('known-products.integration.spec', [
   ['a record typed by hand is asked about its product, and linked', testAfterCreation],
+  ['the closest products are proposed when none is clear', testClosest],
   ['in doubt nothing is asked, and the search answers', testInDoubt],
   ['a record is created complete, or the one that is there opened', testCreation],
   ['without the published names the catalog answers alone', testWithoutTheList],

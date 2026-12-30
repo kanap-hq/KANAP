@@ -8,11 +8,12 @@ import { softwareIdentity } from '../inventory/software-name';
 import { NameIndex, recognize } from '../inventory/software-recognition';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { CveNamesService, type CveNameOffer } from '../vulnerabilities/cve-names.service';
+import { closeProductsFor, type CloseProductChoice } from '../vulnerabilities/close-products';
 import { publisherOf, readProductName, sameReadProduct, signsOf, technologyNameOf } from '../vulnerabilities/cve-product-name';
 import { cveNameKey } from '../vulnerabilities/cve-record';
 import { entryOfShortName, suggestCatalogEntry } from './catalog/catalog-suggestion';
 import { entryBearers } from './catalog/entry-bearer';
-import { matchesSearch, TechnologyCatalogService, type CatalogProduct } from './catalog/technology-catalog.service';
+import { matchesSearch, shippedKeysWithNothingPublished, TechnologyCatalogService, type CatalogProduct } from './catalog/technology-catalog.service';
 import { kindAnd, RECORD_KINDS, softwareReference, type RecordKind } from './software-kind';
 import { TechnologiesService } from './technologies.service';
 import { optionalText, readSoftware, type TechnologyRow } from './technology-rows';
@@ -67,6 +68,18 @@ export class KnownProductsService {
   async suggestion(idOrRef: string, opts: Opts): Promise<{ record: TechnologyRow; suggestion: KnownProduct | null }> {
     const record = await readSoftware(opts.manager, opts.tenantId, idOrRef, RECORD_KINDS);
     return { record, suggestion: record.catalog_key || record.lifecycle === 'retired' ? null : await this.proposal({ ...record, kind: record.kind as RecordKind }, opts) };
+  }
+
+  /**
+   * What a record is answered: the product it clearly is (`suggestion`), else the closest ones for a person to choose
+   * (`close`), when nothing identifies it. `nothing_published`: its entry of the catalog has no vulnerability under its name.
+   */
+  async answer(idOrRef: string, opts: Opts): Promise<{ suggestion: KnownProduct | null; close: CloseProductChoice[]; nothing_published: boolean }> {
+    const { record, suggestion } = await this.suggestion(idOrRef, opts);
+    const identified = (record.cpe_products ?? []).length > 0 || (record.cve_names ?? []).length > 0;
+    const nothing_published = !identified && !!record.catalog_key && shippedKeysWithNothingPublished().includes(record.catalog_key);
+    const asks = !identified && !record.catalog_key && !suggestion && record.lifecycle !== 'retired';
+    return { suggestion, nothing_published, close: asks ? await closeProductsFor(opts.manager, opts.tenantId, record, this.catalog.all().filter((entry) => fits(entry, record.kind as RecordKind))) : [] };
   }
 
   /**

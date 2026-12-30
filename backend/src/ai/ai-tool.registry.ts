@@ -14,6 +14,7 @@ import type { RecordKind } from '../technologies/software-kind';
 import { InventoryApplyService } from '../inventory/inventory-apply.service';
 import { InventoryListsService } from '../inventory/inventory-lists.service';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
+import { closeProducts } from '../vulnerabilities/close-products';
 import { CveNamesService } from '../vulnerabilities/cve-names.service';
 import { VulnerabilityReachService } from '../vulnerabilities/vulnerability-reach.service';
 import { VulnerabilityUpdatesService } from '../vulnerabilities/vulnerability-updates.service';
@@ -865,6 +866,7 @@ export class AiToolRegistry {
             + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null; `kind` is what the entry is, a technology or a utility (a browser, an office suite, a common tool), and the entity type to create it as unless the person says otherwise. '
             + 'A name that belongs to a catalog entry, or is another spelling of one that matches, is left out of `items`, and two spellings of one product are one item. In `items`, `name` is what the created technology is called and `publisher` its publisher, null when the records name none (`vendor` is then a placeholder such as n/a); `technology` is the technology of the workspace that already carries the name or is that product; the creation of a second one is refused, and one typed by hand without any identifier is linked to the name instead (its `name` with `cve_name`). '
             + 'create_business_record takes the `vendor` and `product` of one item as `cve_name`: the vulnerabilities of the technology it creates are followed at once, without support dates. '
+            + 'When nothing holds every word, `close_products` gives the products whose name shares the words that tell the product, from the catalog, CVE.org and the NVD: a question for the person, who confirms one in the Vulnerabilities tab of the software. '
             + '`enabled` false: this installation does not receive the CVE.org list, so nothing was searched there, which does not mean that no name exists.',
           inputSchema: SearchCveNamesInputSchema,
           inputSummary: fieldDescriptions(SearchCveNamesInputSchema),
@@ -882,6 +884,7 @@ export class AiToolRegistry {
             const offers = enabled
               ? (await this.cveNames!.offers(manager, tenantId, input.query, () => this.technologyCatalog!.cveNames(manager, input.query))).items
               : [];
+            const close = offers.length + catalogEntries.length === 0 ? await closeProducts(manager, { name: input.query, editor: null }, this.technologyCatalog!.all()) : [];
             return {
               enabled,
               items: offers.map(({ name, editor, vendor, product, cve_count, technology }) => ({
@@ -889,6 +892,7 @@ export class AiToolRegistry {
               })),
               catalog_entries: catalogEntries.slice(0, CVE_NAMES_CATALOG_LIMIT),
               catalog_entries_total: catalogEntries.length,
+              ...(close.length > 0 ? { close_products: close.map(({ name, editor, vulnerabilities, cpe_products }) => ({ name, publisher: editor, vulnerabilities_at_least: vulnerabilities, cpe_products })) } : {}),
               ...(enabled ? {} : { note: 'The CVE.org list is not received on this installation: no published name was searched. This is not "none".' }),
             };
           },

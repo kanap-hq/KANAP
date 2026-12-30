@@ -21,15 +21,15 @@ const NOTEPAD = { target: { kind: 'cve_name', vendor: 'Notepad++', product: 'Not
 const VSPHERE = { target: { kind: 'catalog', key: 'vsphere' }, name: 'VMware vSphere', editor: 'Broadcom' };
 const linked = (kind: string) => ({ data: { ok: true, technology: { id: 'tech-1', kind, reference: 'X-1', name: 'x' } } }) as any;
 
-function serve(suggestion: unknown, items: unknown[] = []) {
-  getMock.mockImplementation(async (url: string) => ({ data: url === '/technologies/known-products' ? { items } : { suggestion } }) as any);
+function serve(suggestion: unknown, items: unknown[] = [], more: Record<string, unknown> = {}) {
+  getMock.mockImplementation(async (url: string) => ({ data: url === '/technologies/known-products' ? { items } : { suggestion, ...more } }) as any);
 }
 
 function Address() {
   return <div data-testid="address">{useLocation().pathname}</div>;
 }
 
-function renderLine(extra: Record<string, unknown> = {}, canManage = true) {
+function renderLine(extra: Record<string, unknown> = {}, canManage = true, props: { quiet?: boolean; base?: '/utilities' } = {}) {
   const onAttached = vi.fn(async () => undefined);
   const onError = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -39,7 +39,7 @@ function renderLine(extra: Record<string, unknown> = {}, canManage = true) {
       <Address />
       <ThemeProvider theme={createAppTheme('light')}>
         <QueryClientProvider client={client}>
-          <TechnologyCatalogSuggestion technology={{ id: 'tech-1', name: 'vSphere', editor: null, ...extra }} canManage={canManage} onAttached={onAttached} onError={onError} />
+          <TechnologyCatalogSuggestion technology={{ id: 'tech-1', name: 'vSphere', editor: null, ...extra }} canManage={canManage} onAttached={onAttached} onError={onError} {...props} />
         </QueryClientProvider>
       </ThemeProvider>
     </MemoryRouter>,
@@ -98,12 +98,54 @@ describe('TechnologyCatalogSuggestion', () => {
     serve(null, [{ ...NOTEPAD, record: null }]);
     postMock.mockResolvedValue(linked('utility'));
     renderLine();
-    expect(await screen.findByText('No product linked: no vulnerability is looked for')).toBeTruthy();
+    expect(await screen.findByText('No known product resembles this name: no vulnerability is looked for')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Choose the product' }));
     await search('note');
     fireEvent.click(await screen.findByRole('option', { name: /Notepad\+\+/ }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith('/technologies/tech-1/catalog-link', { target: NOTEPAD.target, language: expect.any(String) }));
     expect(getMock).toHaveBeenCalledWith('/technologies/known-products', expect.objectContaining({ params: { q: 'note', record: 'tech-1' } }));
+  });
+
+  it('asks which of the closest products it is, and looks for its vulnerabilities on that word', async () => {
+    const ESXI = {
+      name: 'ESXi', editor: 'VMware', catalog_key: null, cpe_products: ['o:vmware:esxi'], cve_names: [{ vendor: 'VMware', product: 'ESXi' }], vulnerabilities: 1250,
+      record: { id: 't', kind: 'technology', reference: 'TEC-21', name: 'VMware vSphere' },
+    };
+    const ENTRY = { name: 'Grafana', editor: 'Grafana', catalog_key: 'grafana', cpe_products: [], cve_names: [], vulnerabilities: 0, record: null };
+    serve(null, [], { close: [ESXI, ENTRY] });
+    postMock.mockResolvedValue(linked('technology'));
+    patchMock.mockResolvedValue({ data: {} } as any);
+    const { onAttached } = renderLine({ name: 'Hypervisor' }, true, { base: '/utilities' });
+    expect(await screen.findByText('Is it one of these products?')).toBeTruthy();
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'ESXi · VMwareAt least 1,250 published vulnerabilities · already tracked on VMware vSphereChoose', 'GrafanaNo published vulnerability knownChoose',
+    ]);
+    expect(screen.getByRole('link', { name: 'VMware vSphere' })).toHaveAttribute('href', '/it/technologies/TEC-21');
+    expect(screen.getByRole('button', { name: 'Another product' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose ESXi' }));
+    await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: 'Linked to ESXi.', undo: expect.any(Function) }));
+    expect(patchMock).toHaveBeenLastCalledWith('/utilities/tech-1', { cpe_products: ['o:vmware:esxi'], cve_names: [{ vendor: 'VMware', product: 'ESXi' }], editor: 'VMware' });
+    await act(async () => { await notify.mock.calls[0][0].undo(); });
+    expect(patchMock).toHaveBeenLastCalledWith('/utilities/tech-1', { cpe_products: [], cve_names: [], editor: null });
+    expect(onAttached).toHaveBeenCalledTimes(2);
+    // An entry of the catalog is linked, with its versions and its dates.
+    fireEvent.click(screen.getByRole('button', { name: 'Choose Grafana' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith('/technologies/tech-1/catalog-link', { target: { kind: 'catalog', key: 'grafana' }, language: expect.any(String) }));
+  });
+
+  it('leaves the closest products to the search away from the vulnerabilities', async () => {
+    serve(null, [], { close: [{ name: 'ESXi', editor: null, catalog_key: null, cpe_products: ['o:vmware:esxi'], cve_names: [], vulnerabilities: 1, record: null }] });
+    renderLine({}, true, { quiet: true });
+    expect(await screen.findByText('No product linked: no vulnerability is looked for')).toBeTruthy();
+    expect(screen.queryByTestId('close-products')).toBeNull();
+  });
+
+  it('says of a catalog entry that nothing is published under its name', async () => {
+    serve(null, [], { nothing_published: true });
+    renderLine({ catalog_key: 'active-directory', cpe_products: [], cve_names: [] }, false);
+    expect(await screen.findByText('No vulnerability is published under the name of this product.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('opens the record that is this product already', async () => {

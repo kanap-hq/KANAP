@@ -32,6 +32,7 @@ const tracked: ApplicationSoftware = {
 };
 
 let found: (answer: unknown) => void;
+let identify = false;
 function Section({ canManage }: { canManage: boolean }) {
   const { data } = useApplicationSoftware('app-1');
   const [vulnerabilities, setVulnerabilities] = React.useState<unknown>({ pending: true });
@@ -39,7 +40,7 @@ function Section({ canManage }: { canManage: boolean }) {
   useSoftwareCountsWith('app-1', vulnerabilities);
   return data ? (
     <>
-      <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} />
+      <ApplicationSoftwareSection applicationId="app-1" applicationReference="APP-1" data={data} canManage={canManage} identify={identify} />
       <ApplicationSoftwareIdentifiers applicationId="app-1" data={data} canManage={canManage} onError={onError} />
     </>
   ) : null;
@@ -62,7 +63,7 @@ async function show(data: ApplicationSoftware, canManage = true) {
 }
 
 describe('ApplicationSoftwareSection', () => {
-  beforeEach(() => { vi.clearAllMocks(); });
+  beforeEach(() => { vi.clearAllMocks(); identify = false; });
 
   it('asks whether the application is the product recognised, follows it on yes, and takes it back', async () => {
     await show(suggested);
@@ -87,6 +88,27 @@ describe('ApplicationSoftwareSection', () => {
     expect(within(section).getByRole('link', { name: 'Print site B' })).toHaveAttribute('href', '/it/applications/APP-9');
     fireEvent.click(within(section).getByRole('checkbox', { name: 'Include in vulnerability alerts' }));
     await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/alerts', { enabled: false }));
+  });
+
+  it('asks beside its vulnerabilities which product a software without identifier is', async () => {
+    const unknown: ApplicationSoftware = { ...tracked, software: { ...tracked.software!, shared_with: [], cpe_products: [], cve_names: [] } };
+    const close = { name: 'PaperCut NG', editor: 'PaperCut', catalog_key: 'papercut', cpe_products: ['a:papercut:papercut_ng'], cve_names: [], vulnerabilities: 12, record: null };
+    identify = true;
+    await show({ ...unknown, close_products: [close] });
+    expect(screen.getByText('Is it this product?')).toBeInTheDocument();
+    answer = tracked;
+    fireEvent.click(screen.getByRole('button', { name: 'Choose PaperCut NG' }));
+    // The versions of the application stay: only what is looked for changes.
+    await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/identifiers', { cpe_products: ['a:papercut:papercut_ng'], cve_names: [] }));
+    expect(await screen.findByText('Linked to PaperCut NG.')).toBeInTheDocument();
+    answer = unknown;
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software/identifiers', { cpe_products: [], cve_names: [] }));
+    // Nothing resembles it: it may be made in house, and is then no gap any more.
+    expect(await screen.findByText('No known product resembles this name: no vulnerability is looked for')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId('application-no-product')).getByRole('button'));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(mocked.put).toHaveBeenLastCalledWith('/applications/app-1/software', { in_house: true }));
   });
 
   it('counts what the search has just found, without a reload', async () => {

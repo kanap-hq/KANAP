@@ -145,7 +145,11 @@ async function testIdentifiersAndKnownVersions(harness: Harness) {
     }
     assert.deepEqual((await svc.knownVersions(app, opts)).versions, [{ label: '23.4' }]);
 
+    // Nothing identifies it: the products it may be are proposed, and no more once one is chosen.
+    const asked = (await svc.get(app, opts)).close_products;
+    assert.deepEqual(asked.map(({ name, cpe_products, vulnerabilities, record }) => [name, cpe_products, vulnerabilities, record]), [['Kanapspec monitor', ['a:kanapspec:monitor'], 2, null]]);
     const named = await svc.setIdentifiers(app, { cpe_products: ['a:kanapspec:monitor'] }, opts);
+    assert.deepEqual(named.close_products, []);
     assert.deepEqual([named.software?.cpe_products, named.software?.cve_names], [['a:kanapspec:monitor'], []]);
     // The version already there is said once, the one the vulnerabilities cite beside it, newest first.
     assert.deepEqual((await svc.knownVersions(app, opts)).versions, [{ label: '24.1' }, { label: '23.4' }]);

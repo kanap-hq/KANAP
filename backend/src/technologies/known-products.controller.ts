@@ -42,12 +42,11 @@ export class KnownProductsController {
     return this.products.create(body?.target, { ...this.opts(ctx), language: body?.language, kind: 'utility' });
   }
 
-  /** The product a hand-typed technology or utility looks like, when it is clear: `{ suggestion }`, null otherwise. */
+  /** The product a hand-typed technology or utility looks like: `{ suggestion, close, nothing_published }` (`KnownProductsService.answer`). */
   @RequireLevel('infrastructure', 'reader')
   @Get('technologies/:id/catalog-suggestion')
-  async suggestion(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
-    const { suggestion } = await this.products.suggestion(id, this.opts(ctx));
-    return { suggestion };
+  suggestion(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.products.answer(id, this.opts(ctx));
   }
 
   /** Links it to a product, `{ target }`, under its own name. */

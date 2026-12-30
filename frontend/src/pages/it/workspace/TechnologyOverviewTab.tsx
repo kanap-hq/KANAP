@@ -990,7 +990,7 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
   const vulnerabilityFeed = useFeatures().config.features.vulnerabilityFeed === true;
   return (
     <Stack spacing={3.5}>
-      <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
+      <TechnologyCatalogSuggestion quiet technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
       <Box>
         <SectionLabel>{t('workspace.technology.fields.description')}</SectionLabel>
         <AutosaveText

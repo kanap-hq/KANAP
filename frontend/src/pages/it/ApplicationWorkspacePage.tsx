@@ -1000,7 +1000,7 @@ export function VulnerabilitiesTab({ app, canManage, vulnerabilities, failed, so
   const reference = app.sequential_id || app.id;
   return (
     <Stack spacing={3.5}>
-      {software && <ApplicationSoftwareSection key={app.id} applicationId={app.id} applicationReference={reference} data={software} canManage={canManage} />}
+      {software && <ApplicationSoftwareSection key={app.id} identify applicationId={app.id} applicationReference={reference} data={software} canManage={canManage} />}
       {vulnerabilities?.totals ? (
         <ApplicationTechnologiesSection
           id={app.id}
