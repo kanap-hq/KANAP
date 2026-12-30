@@ -1674,6 +1674,7 @@ export default function VulnerabilitiesPage() {
         <MenuItem value="excluded" sx={drawerMenuItemSx}>{t('pages.vulnerabilities.alerts.excluded')}</MenuItem>
         <MenuItem value="all" sx={drawerMenuItemSx}>{t('pages.vulnerabilities.alerts.all')}</MenuItem>
       </TextField>
+      <InfoHint text={t('pages.vulnerabilities.alerts.hint')} />
     </Stack>
   );
 

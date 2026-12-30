@@ -681,7 +681,8 @@
         "label": "Warnungen",
         "included": "Eingeschlossen",
         "excluded": "Ausgeschlossen",
-        "all": "Alle"
+        "all": "Alle",
+        "hint": "Diese Seite zeigt die Schwachstellen der Software, die mit Ihren Servern und Ihren Anwendungen verknüpft ist. Software, die nicht zu Ihrem Bestand gehört, erscheint hier nicht."
       },
       "published": {
         "label": "Veröffentlicht",

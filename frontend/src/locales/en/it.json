@@ -681,7 +681,8 @@
         "label": "Alerts",
         "included": "Included",
         "excluded": "Excluded",
-        "all": "All"
+        "all": "All",
+        "hint": "This page shows the vulnerabilities of the software linked to your servers and your applications. Software that is not in your estate does not appear here."
       },
       "published": {
         "label": "Published",

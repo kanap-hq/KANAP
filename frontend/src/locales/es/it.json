@@ -681,7 +681,8 @@
         "label": "Alertas",
         "included": "Incluidas",
         "excluded": "Excluidas",
-        "all": "Todas"
+        "all": "Todas",
+        "hint": "Esta página muestra las vulnerabilidades del software vinculado a sus servidores y a sus aplicaciones. El software que no forma parte de su parque no aparece aquí."
       },
       "published": {
         "label": "Publicada",
