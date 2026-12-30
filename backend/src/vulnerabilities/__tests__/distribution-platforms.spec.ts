@@ -1,0 +1,33 @@
+import * as assert from 'node:assert/strict';
+import { distributionsOf, onDistributions, readDistributions } from '../distribution-platforms';
+
+// A vulnerability of the packaging of a distribution, that the NVD tells of the software itself.
+
+const on = (product: string, ...versions: string[]) => versions.map((version_exact) => ({ product, version_exact }));
+const redis = [...on('o:debian:debian_linux', '10.0', '9.0', '11.0'), ...on('o:canonical:ubuntu_linux', '21.10', '20.04')];
+const said = (product: string, platforms: Array<{ product: string; version_exact: string | null }>) => distributionsOf([product], platforms);
+
+assert.deepEqual(said('a:redis:redis', redis), ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10']);
+assert.deepEqual(said('a:apache:tomcat', [...on('o:redhat:enterprise_linux_server_aus', '7.2'), ...on('o:redhat:enterprise_linux_desktop', '7.0', '7.2'), ...on('o:oracle:linux', '7')]), ['Oracle Linux 7', 'Red Hat Enterprise Linux 7, 7.2'], 'one line for the variants of a distribution');
+assert.deepEqual(said('a:libtiff:libtiff', [{ product: 'o:redhat:enterprise_linux', version_exact: '-' }, { product: 'o:gentoo:linux', version_exact: null }]), ['Gentoo', 'Red Hat Enterprise Linux']);
+// A system that is no distribution, or the one its own publisher sells it for: the software itself is concerned.
+for (const product of ['o:microsoft:windows', 'o:linux:linux_kernel', 'o:apple:macos', 'o:ibm:aix']) assert.equal(said('a:redis:redis', [...redis, ...on(product, '-')]), null, product);
+assert.equal(said('a:redhat:satellite', on('o:redhat:enterprise_linux', '8.0')), null);
+assert.equal(said('a:redis:redis', []), null);
+
+const reading = { source: 'nvd' as const, verdict: 'affected' as const, bounded: false, fixedVersion: null };
+assert.equal(onDistributions(reading, ['Debian 9'])!.verdict, 'unknown');
+assert.deepEqual([onDistributions({ ...reading, bounded: true }, ['Debian 9'])!.verdict, onDistributions(reading, undefined)!.verdict, onDistributions(null, ['Debian 9'])], ['affected', 'affected', null], 'a bound decides');
+
+void (async () => {
+  const asked: unknown[][] = [];
+  const mg = { query: async (_sql: string, params: unknown[]) => { asked.push(params); return [{ cve_id: 'CVE-1', platforms: redis }]; } } as any;
+  const of = (cve_id: string, more: object = {}) => ({ cve_id, version_exact: null, version_start: null, start_including: null, version_end: null, end_including: null, ...more });
+  assert.deepEqual(Array.from(await readDistributions(mg, ['a:redis:redis'], [of('CVE-1'), of('CVE-2'), of('CVE-2', { version_end: '7.2' }), of('CVE-3', { version_exact: '7.0' })])), [['CVE-1', ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10']]]);
+  assert.deepEqual(asked, [[['CVE-1'], ['a:redis:redis']]], 'only the CVE no criterion bounds are asked for');
+  // A system runs on no distribution: nothing is read.
+  await readDistributions(mg, ['o:linux:linux_kernel'], [of('CVE-1')]);
+  await readDistributions(mg, ['a:redis:redis'], [of('CVE-3', { version_exact: '7.0' })]);
+  assert.equal(asked.length, 1);
+  console.log('distribution platforms: ok');
+})();

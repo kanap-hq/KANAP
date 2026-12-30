@@ -23,6 +23,7 @@ import { productsOf, readCveNames, VulnerabilityMatchService, type JudgedVersion
 import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { mayBeFixedRowSql, numbersInUse, withoutNumber, type WithoutNumber } from './exact-number';
 import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
+import { readDistributions } from './distribution-platforms';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
 import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
@@ -1099,7 +1100,9 @@ export class VulnerabilitiesService {
       const names = readCveNames(tech.cve_names);
       const fix = tech.catalog_key ? byProduct.get(tech.catalog_key)?.get(cveId) : undefined;
       const entry = fix ? catalog?.get(fix.product) : undefined;
-      map.set(tech.id, { nvd: nvdMatches(criteria, products), cve_org: orgMatches(blocks, names, products), vendor: fix && entry ? { fix, catalog: entry } : null });
+      const named = criteria.filter(({ product }) => products.includes(product));
+      const platforms = (await readDistributions(mg, products, named.map((row) => ({ ...row, cve_id: cveId })))).get(cveId);
+      map.set(tech.id, { nvd: nvdMatches(criteria, products).map((match) => (platforms ? { ...match, platforms } : match)), cve_org: orgMatches(blocks, names, products), vendor: fix && entry ? { fix, catalog: entry } : null });
     }
     return map;
   }

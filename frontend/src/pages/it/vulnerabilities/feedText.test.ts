@@ -15,6 +15,11 @@ const block = (entry: Partial<CveOrgMatch>): CveOrgMatch => ({
 });
 
 describe('describeNvdMatch', () => {
+  it('names the distributions the NVD limits a vulnerability to', () => {
+    const match = { source: 'nvd' as const, cpe: 'a:redis:redis', versions: [{}], platforms: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'] };
+    expect(describeNvdMatch(match, en)).toBe('CPE identifier a:redis:redis: all versions; only on Debian 9, 10, 11 · Ubuntu 20.04, 21.10');
+    expect(groupMatchesByCpe([match])).toEqual([match]);
+  });
   it('names the CPE and each bound, included or excluded', () => {
     const match = {
       source: 'nvd' as const,

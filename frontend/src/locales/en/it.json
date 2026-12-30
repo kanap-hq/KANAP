@@ -764,7 +764,8 @@
             "fromToIncluded": "versions from {{start}} to {{end}} included",
             "fromToExcluded": "versions from {{start}} to {{end}} excluded",
             "afterToIncluded": "versions after {{start}} up to {{end}} included",
-            "afterToExcluded": "versions after {{start}} and before {{end}}"
+            "afterToExcluded": "versions after {{start}} and before {{end}}",
+            "onlyOn": "only on {{list}}"
           },
           "org": {
             "range": "versions {{start}} to {{end}}",
@@ -930,6 +931,7 @@
         "disagree": "To confirm since {{date}}: concerned according to {{source}}, {{other}} says it is not",
         "disagreeOther": "To confirm since {{date}}: concerned according to {{source}}, another source says it is not",
         "notComparable": "To confirm since {{date}}: what {{source}} publishes does not settle this version",
+        "distributions": "To confirm since {{date}}: {{source}} limits it to {{list}}",
         "vendorOlder": "To confirm since {{date}}: fixed from {{version}}, and this version is older",
         "vendorSilent": "To confirm since {{date}}: the vendor's announcements do not say whether this version has the fix",
         "versionUnknown": "Potentially concerned according to {{source}}, since {{date}}: no version recorded",

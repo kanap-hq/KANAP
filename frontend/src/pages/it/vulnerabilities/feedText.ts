@@ -23,7 +23,8 @@ export type NvdBound = {
   end_including?: boolean;
 };
 
-export type NvdMatch = { source: 'nvd'; cpe: string; versions: NvdBound[] };
+/** `platforms`: the Linux distributions the NVD limits the vulnerability to, when it says so. */
+export type NvdMatch = { source: 'nvd'; cpe: string; versions: NvdBound[]; platforms?: string[] };
 
 /** One version entry of a publisher block (CVE.org `affected[].versions[]`). */
 export type CveOrgVersion = {
@@ -133,7 +134,7 @@ export function groupMatchesByCpe(matches: FeedMatch[]): FeedMatch[] {
       existing.versions = dedupeNvdBounds([...(existing.versions ?? []), ...(match.versions ?? [])]);
       continue;
     }
-    const copy: NvdMatch = { source: 'nvd', cpe: match.cpe, versions: dedupeNvdBounds(match.versions) };
+    const copy: NvdMatch = { ...match, versions: dedupeNvdBounds(match.versions) };
     grouped.set(key, copy);
     out.push(copy);
   }
@@ -143,6 +144,7 @@ export function groupMatchesByCpe(matches: FeedMatch[]): FeedMatch[] {
 /** "CPE identifier a:apache:tomcat: versions before 9.0.99; versions from 10.1.1 to 10.1.35 excluded". */
 export function describeNvdMatch(match: NvdMatch, t: Translate): string {
   const bounds = dedupeNvdBounds(match.versions).map((bound) => nvdBound(bound, t));
+  if (match.platforms?.length) bounds.push(t(`${K}.why.nvd.onlyOn`, { list: match.platforms.join(' · ') }));
   const cpe = t(`${K}.why.cpe`, { cpe: match.cpe });
   if (bounds.length === 0) return cpe;
   return t(`${K}.why.withVersions`, { subject: cpe, versions: bounds.join(t(`${K}.why.separator`)) });

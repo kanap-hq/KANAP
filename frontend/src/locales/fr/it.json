@@ -764,7 +764,8 @@
             "fromToIncluded": "versions de {{start}} à {{end}} incluse",
             "fromToExcluded": "versions de {{start}} à {{end}} exclue",
             "afterToIncluded": "versions postérieures à {{start}} jusqu'à {{end}} incluse",
-            "afterToExcluded": "versions postérieures à {{start}} et antérieures à {{end}}"
+            "afterToExcluded": "versions postérieures à {{start}} et antérieures à {{end}}",
+            "onlyOn": "seulement sur {{list}}"
           },
           "org": {
             "range": "versions {{start}} à {{end}}",
@@ -930,6 +931,7 @@
         "disagree": "À confirmer depuis le {{date}} : concernée selon {{source}}, {{other}} dit que non",
         "disagreeOther": "À confirmer depuis le {{date}} : concernée selon {{source}}, une autre source dit que non",
         "notComparable": "À confirmer depuis le {{date}} : ce que publie {{source}} ne permet pas de trancher pour cette version",
+        "distributions": "À confirmer depuis le {{date}} : {{source}} la limite à {{list}}",
         "vendorOlder": "À confirmer depuis le {{date}} : corrigée à partir de {{version}}, et cette version est plus ancienne",
         "vendorSilent": "À confirmer depuis le {{date}} : les annonces de l'éditeur ne disent pas si cette version a le correctif",
         "versionUnknown": "Potentiellement concernée selon {{source}}, depuis le {{date}} : aucune version renseignée",

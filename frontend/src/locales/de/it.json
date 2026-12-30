@@ -764,7 +764,8 @@
             "fromToIncluded": "Versionen von {{start}} bis einschließlich {{end}}",
             "fromToExcluded": "Versionen von {{start}} bis ausschließlich {{end}}",
             "afterToIncluded": "Versionen nach {{start}} bis einschließlich {{end}}",
-            "afterToExcluded": "Versionen nach {{start}} und vor {{end}}"
+            "afterToExcluded": "Versionen nach {{start}} und vor {{end}}",
+            "onlyOn": "nur auf {{list}}"
           },
           "org": {
             "range": "Versionen {{start}} bis {{end}}",
@@ -930,6 +931,7 @@
         "disagree": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut {{other}} nicht",
         "disagreeOther": "Zu bestätigen seit {{date}}: laut {{source}} betroffen, laut einer anderen Quelle nicht",
         "notComparable": "Zu bestätigen seit {{date}}: Die Angaben von {{source}} geben für diese Version keine klare Antwort",
+        "distributions": "Zu bestätigen seit {{date}}: {{source}} beschränkt sie auf {{list}}",
         "vendorOlder": "Zu bestätigen seit {{date}}: behoben ab {{version}}, und diese Version ist älter",
         "vendorSilent": "Zu bestätigen seit {{date}}: Die Ankündigungen des Herstellers sagen nicht, ob diese Version die Korrektur enthält",
         "versionUnknown": "Laut {{source}} potenziell betroffen, seit {{date}}: keine Version erfasst",
