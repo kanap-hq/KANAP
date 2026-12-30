@@ -436,17 +436,17 @@ async function testOrderByApplication(world: World) {
 
 /** Nothing to install is known, and the fixes are for everybody: the line is to be confirmed, and every reader says what is missing. */
 async function testToConfirmAlone(world: World) {
-  const s = await estate(world, NOBLE, [...LIST, deb('bsdutils', '1:2.39.3-9ubuntu6')]);
-  s.host.files.set(indexAddress(releaseOf('Ubuntu 24.04').indexes[1]), packageList([['bsdutils', '1:2.39.3-9ubuntu6.6', 'util-linux (2.39.3-9ubuntu6.6)']]));
-  const advisories = tarXz([1, 2].map((n) => ubuntuRecord(cve(n), [{ name: 'util-linux', ecosystem: U, fixed: '2.39.3-9ubuntu6.1' }])).concat(ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }])));
+  const s = await estate(world, NOBLE, [...LIST, deb('dmsetup', '2:1.02.185-3ubuntu3')]);
+  s.host.files.set(indexAddress(releaseOf('Ubuntu 24.04').indexes[1]), packageList([['dmsetup', '2:1.02.185-3ubuntu3.2', 'lvm2 (2.03.16-3ubuntu3.2)']]));
+  const advisories = tarXz([1, 2].map((n) => ubuntuRecord(cve(n), [{ name: 'lvm2', ecosystem: U, fixed: '2.03.16-3ubuntu3.1' }])).concat(ubuntuRecord(cve(4), [{ name: 'tomcat9', ecosystem: PRO, fixed: '9.0.70-2ubuntu0.1+esm1', versions: ['9.0.70-2ubuntu0.1'] }])));
   s.host.files.set(ADVISORY_FILES.ubuntu, advisories);
   await s.feed.collect(await estateOf(world, s), runtimeOf(s.host));
   await s.packages.judge(world.mg, world.tenantId);
   const { items } = await s.updates.list({}, s.opts, ALL);
-  assert.deepEqual(items.map((item) => [item.package!.name, item.target, item.reason, item.to_confirm, item.package!.reasons]), [['bsdutils', null, 'to_confirm', 2, ['source_version']], ['tomcat9', null, 'reserved', 0, []]]);
-  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).packages.map((line) => [line.package.name, line.reason]), [['bsdutils', 'to_confirm'], ['tomcat9', 'reserved']]);
+  assert.deepEqual(items.map((item) => [item.package!.name, item.target, item.reason, item.to_confirm, item.package!.reasons]), [['dmsetup', null, 'to_confirm', 2, ['source_version']], ['tomcat9', null, 'reserved', 0, []]]);
+  assert.deepEqual((await s.reach.ofAsset(s.servers[0], s.opts)).packages.map((line) => [line.package.name, line.reason]), [['dmsetup', 'to_confirm'], ['tomcat9', 'reserved']]);
   const file = (await s.updates.exportCsv({}, 'en', s.opts, ALL)).content.toString();
-  assert.match(file, /bsdutils[^\n]*To confirm[^\n]*Source version of the installed package not known/);
+  assert.match(file, /dmsetup[^\n]*To confirm[^\n]*Source version of the installed package not known/);
   assert.match(file, /tomcat9[^\n]*Fixed by Ubuntu Pro only/);
   const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { limit: 5 }, s.opts, ALL, null) as any;
   assert.deepEqual(answer.items.map((item: any) => [item.rank, item.reason]), [[1, 'to_confirm'], [2, 'reserved']], 'the assistant numbers them as the page orders them');

@@ -651,7 +651,8 @@
         "stateScope_one": "Se aplica al servidor en {{version}}",
         "stateScope_other": "Se aplica a los {{count, count}} servidores en {{version}}",
         "stateScopeNoVersion_one": "Se aplica al servidor sin versión",
-        "stateScopeNoVersion_other": "Se aplica a los {{count, count}} servidores sin versión"
+        "stateScopeNoVersion_other": "Se aplica a los {{count, count}} servidores sin versión",
+        "installed": "Instalado: {{list}}"
       },
       "section": {
         "title": "Vulnerabilidades",
@@ -969,7 +970,8 @@
         "hint": "Falta el número exacto en {{names}}. La corrección ({{version}}) quizá ya esté instalada: indique el número para saberlo.",
         "hintUnnamed": "Falta el número exacto en algunas fichas. La corrección ({{version}}) quizá ya esté instalada: indique el número para saberlo.",
         "count_one": "{{count}} quizá ya corregida: indique el número exacto",
-        "count_other": "{{count}} quizá ya corregidas: indique el número exacto"
+        "count_other": "{{count}} quizá ya corregidas: indique el número exacto",
+        "without": "{{version}} (número exacto desconocido)"
       },
       "updates": {
         "view": "Vista",
@@ -1023,7 +1025,8 @@
           "left": "Siguen abiertas ({{count, count}})",
           "firstOnly": "Las {{shown, count}} primeras de {{count, count}}, primero las explotadas y luego las más graves.",
           "failed": "No se pudo cargar la actualización. Inténtelo de nuevo.",
-          "changeTo": "Cambio de versión: {{version}}"
+          "changeTo": "Cambio de versión: {{version}}",
+          "moveToLater": "Actualizar a una versión posterior a {{version}}"
         },
         "actions": {
           "update": "Actualización",
@@ -1041,8 +1044,8 @@
           "exploited_other": "{{count, count}} explotadas:",
           "all_one": "{{count, count}} vulnerabilidad:",
           "all_other": "{{count, count}} vulnerabilidades:",
-          "closed_one": "{{count, count}} corregida en todas partes",
-          "closed_other": "{{count, count}} corregidas en todas partes",
+          "closed_one": "{{count, count}} corregida o no aplicable",
+          "closed_other": "{{count, count}} corregidas o no aplicables",
           "partly_one": "{{count, count}} en parte",
           "partly_other": "{{count, count}} en parte",
           "open_one": "{{count, count}} sin corrección establecida",
@@ -1057,15 +1060,17 @@
           "openExploited_other": "{{count, count}} vulnerabilidades explotadas sin corrección establecida",
           "open_one": "{{count, count}} vulnerabilidad sin corrección establecida",
           "open_other": "{{count, count}} vulnerabilidades sin corrección establecida",
-          "partlyHint": "Corregidas aquí, aún por tratar en otro lugar",
-          "openHint": "Ninguna actualización propuesta las corrige con certeza",
           "left": "Queda: {{places}}",
           "leftToConfirm": "Por confirmar: {{places}}",
           "toConfirm": "por confirmar",
           "place": "{{name}} en {{server}}",
           "placeToConfirm": "{{place}} (por confirmar)",
-          "failed": "No se pudieron cargar las vulnerabilidades. Inténtelo de nuevo."
-        }
+          "failed": "No se pudieron cargar las vulnerabilidades. Inténtelo de nuevo.",
+          "onPackages": "Solo en paquetes de Linux: la lista no las contiene."
+        },
+        "later": "después de {{version}}",
+        "laterCell": "Después de {{version}}",
+        "laterHint": "Las fuentes indican que la versión {{version}} sigue afectada: instale una versión más reciente."
       },
       "packages": {
         "title": "Paquetes Linux",
@@ -1184,7 +1189,11 @@
             "not_published": "Kernel sin examinar: esta distribución no publica casi nada sobre su kernel."
           },
           "kernelUnknown": "El inventario no indica qué kernel está en ejecución: se examina el más reciente de los instalados ({{version}})."
-        }
+        },
+        "seeCves_one": "Verla",
+        "seeCves_other": "Verlas",
+        "onlyOnPackages_one": "{{total, count}} CVE en total, {{count, count}} solo en paquetes Linux",
+        "onlyOnPackages_other": "{{total, count}} CVE en total, {{count, count}} solo en paquetes Linux"
       },
       "kinds": {
         "technology": "Tecnología",
@@ -1210,9 +1219,37 @@
           "linux_other": "{{count, count}} servidores Linux cuyos paquetes no se examinan",
           "containers_one": "{{count, count}} contenedor cuyos paquetes no se examinan",
           "containers_other": "{{count, count}} contenedores cuyos paquetes no se examinan"
+        },
+        "why": {
+          "no_inventory": "ningún inventario importado",
+          "no_list": "sin lista de paquetes en el inventario",
+          "no_system_server": "distribución no indicada en el inventario",
+          "no_system": "distribución no indicada en el archivo",
+          "partial": "lista de paquetes incompleta",
+          "partial_container": "lista de paquetes incompleta",
+          "many_versions": "varias imágenes en un archivo",
+          "failed": "el examen ha fallado",
+          "not_examined": "{{release}} no compatible",
+          "incomplete_advisories": "avisos públicos incompletos para {{release}}",
+          "not_read": "avisos aún por leer"
+        },
+        "whyHint": {
+          "no_inventory": "Paquetes no examinados: no se ha importado ningún inventario de este servidor. Importe uno que enumere sus paquetes.",
+          "no_list": "Paquetes no examinados: el inventario de este servidor no incluye la lista de sus paquetes de Linux. Importe uno que la contenga."
         }
       },
-      "internetFacing": "Accesible desde Internet"
+      "internetFacing": "Accesible desde Internet",
+      "outcomeFilter": {
+        "partly_closed": {
+          "label": "Corregidas en parte",
+          "hint": "Vulnerabilidades que una actualización corrige en algunas filas y deja abiertas en otras. Solo se muestran las filas que siguen abiertas."
+        },
+        "not_closed": {
+          "label": "Sin corrección establecida",
+          "hint": "Vulnerabilidades que ninguna actualización pendiente corrige con certeza: no se indica ninguna corrección, la versión no está registrada o las fuentes se contradicen."
+        },
+        "actions": "Por hacer: {{actions}}"
+      }
     },
     "inventory": {
       "title": "Importación del inventario",
@@ -3536,6 +3573,17 @@
         "other": "Otro producto",
         "hint": "A partir de entonces se buscan sus vulnerabilidades y se añade lo que el catálogo sabe de él. El nombre sigue siendo el que ha escrito.",
         "none": "Ningún producto vinculado: no se busca ninguna vulnerabilidad",
+        "noneClose": "Ningún producto conocido se parece a este nombre: no se busca ninguna vulnerabilidad",
+        "close_one": "¿Es este producto?",
+        "close_other": "¿Es uno de estos productos?",
+        "closeHint": "Los nombres más parecidos en el catálogo, en CVE.org y en la NVD. Una vez elegido el producto, se buscan sus vulnerabilidades. El nombre sigue siendo el que ha escrito.",
+        "pick": "Elegir",
+        "pickNamed": "Elegir {{name}}",
+        "published_one": "Al menos {{count, count}} vulnerabilidad publicada",
+        "published_other": "Al menos {{count, count}} vulnerabilidades publicadas",
+        "publishedNone": "Ninguna vulnerabilidad publicada conocida",
+        "tracked": "ya seguido en",
+        "nothingPublished": "No hay ninguna vulnerabilidad publicada con el nombre de este producto.",
         "choose": "Elegir el producto",
         "linked": "Vinculado a {{name}}.",
         "known": "Productos conocidos"

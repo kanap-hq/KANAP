@@ -17,9 +17,11 @@ const SHOWN = 200;
 
 /** The distinct CVE of the updates, by what they do of them (`GET /vulnerabilities/updates`). */
 export type UpdateFigures = { cves: number; cves_closed: number; cves_partly_closed: number; cves_not_closed: number };
-export type UpdateOutcome = 'partly_closed' | 'not_closed';
+/** The totals that open in the list of the vulnerabilities, on what no update closes. */
+export const UPDATE_OUTCOMES = ['partly_closed', 'not_closed'] as const;
+export type UpdateOutcome = (typeof UPDATE_OUTCOMES)[number];
 
-/** "225 exploited: 184 closed everywhere · 8 in part · 33 with no fix established": the last two open their CVE. */
+/** "225 exploited: 184 fixed or not applicable · 8 in part · 33 with no fix established": the last two open their CVE in the list. */
 export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures: UpdateFigures; exploitedOnly: boolean; onOpen: (outcome: UpdateOutcome) => void }) {
   const { t } = useTranslation('it');
   if (figures.cves === 0) return null;
@@ -48,7 +50,7 @@ type Place = Pick<VulnerabilityUpdate, 'id' | 'technology' | 'software_of' | 've
 };
 type PlacedCve = { cve_id: string; severity: string | null; cvss_score: number | null; exploited: boolean; updates: Place[] };
 
-/** The side panel of one of these numbers: each CVE, and where it stays. */
+/** Of one of these numbers, the CVE left on Linux packages alone, which the list does not hold: each, and where it stays. */
 export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, onOpenCve, onClose }: {
   outcome: UpdateOutcome;
   exploitedOnly: boolean;
@@ -62,7 +64,7 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
   const locale = useLocale();
   const query = useQuery({
     queryKey: ['vulnerabilities', 'update-cves', outcome, params, refreshKey],
-    queryFn: async () => (await getWithListContext<{ items: PlacedCve[]; total: number }>('/vulnerabilities/updates/cves', { ...params, outcome, limit: SHOWN })).data,
+    queryFn: async () => (await getWithListContext<{ items: PlacedCve[]; total: number }>('/vulnerabilities/updates/cves', { ...params, outcome, on: 'packages', limit: SHOWN })).data,
     retry: false,
   });
   const partly = outcome === 'partly_closed';
@@ -88,7 +90,7 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
           <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', lineHeight: 1.3, minHeight: 18 }}>
             {data && t(`${K}.cves.${partly ? 'partly' : 'open'}${exploitedOnly ? 'Exploited' : ''}`, { count: data.total })}
           </Typography>
-          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: 0.5 }}>{t(`${K}.cves.${partly ? 'partlyHint' : 'openHint'}`)}</Typography>
+          <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: 0.5 }}>{t(`${K}.cves.onPackages`)}</Typography>
         </Box>
         <IconButton aria-label={t('pages.vulnerabilities.panel.close')} onClick={onClose} sx={detailCloseButtonSx}><CloseIcon fontSize="small" /></IconButton>
       </Stack>

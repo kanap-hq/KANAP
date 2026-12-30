@@ -54,6 +54,12 @@ export type ApplicationContainer = {
   imported_by: string | null;
 };
 
+/** The sentence that says why these packages were not examined (`packages.check.*`). */
+export const packageCheckKey = ({ state, reason, release }: Pick<PackageCheck, 'state' | 'reason' | 'release'>, of: 'server' | 'container'): string => {
+  if (!release) return of === 'server' ? 'no_system_server' : 'no_system';
+  return reason ?? (state === 'partial' && of === 'container' ? 'partial_container' : state);
+};
+
 /** The image and its tag, "registry.example.com/web/nginx:1.27-alpine". */
 export const containerName = ({ name, version }: { name: string; version: string | null }) => (version ? `${name}:${version}` : name);
 

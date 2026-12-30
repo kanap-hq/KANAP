@@ -55,11 +55,13 @@ export class VulnerabilitiesController {
     private readonly reach: VulnerabilityReachService,
   ) {}
 
+  /** `outcome`: the CVE one of the totals of the updates counts, where no update closes them. */
   @RequireLevel('infrastructure', 'reader')
   @Get()
   async list(@Query() query: VulnerabilityFilters, @Tenant() ctx: TenantRequest) {
     const searching = await this.reach.searching(opts(ctx));
-    return { ...(await this.svc.list(query ?? {}, opts(ctx), await applicationsAccess(ctx))), searching };
+    const applications = await applicationsAccess(ctx);
+    return { ...(await this.svc.list(await this.toUpdate.withRowsLeft(query ?? {}, opts(ctx), applications), opts(ctx), applications)), searching };
   }
 
   /** The list as a CSV file or a workbook (`format`); a path ending with /export: recorded as an export in the audit log. */
@@ -71,7 +73,8 @@ export class VulnerabilitiesController {
     @Tenant() ctx: TenantRequest,
   ) {
     const format = parseExportFormat(query?.format);
-    const file = await this.svc.exportCsv(query ?? {}, query?.language, opts(ctx), await applicationsAccess(ctx), format);
+    const applications = await applicationsAccess(ctx);
+    const file = await this.svc.exportCsv(await this.toUpdate.withRowsLeft(query ?? {}, opts(ctx), applications), query?.language, opts(ctx), applications, format);
     res.send(await csvExportBody(res, file));
   }
 
@@ -79,14 +82,17 @@ export class VulnerabilitiesController {
   @RequireLevel('infrastructure', 'reader')
   @Get('filter-values')
   async filterValues(@Query() query: VulnerabilityFilters & { fields?: string }, @Tenant() ctx: TenantRequest) {
-    return this.svc.filterValues(query ?? {}, opts(ctx), await applicationsAccess(ctx));
+    const applications = await applicationsAccess(ctx);
+    return this.svc.filterValues(await this.toUpdate.withRowsLeft(query ?? {}, opts(ctx), applications), opts(ctx), applications);
   }
 
   /** The state (and a common note) of many rows at once: chosen ones, or all of the filter. */
   @RequireLevel('infrastructure', 'member')
   @Post('bulk-state')
   async bulkState(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
-    return this.svc.bulkState(body ?? {}, opts(ctx), await applicationsAccess(ctx));
+    const applications = await applicationsAccess(ctx);
+    const filters = body?.filters && typeof body.filters === 'object' ? await this.toUpdate.withRowsLeft(body.filters as VulnerabilityFilters, opts(ctx), applications) : body?.filters;
+    return this.svc.bulkState({ ...body, filters }, opts(ctx), applications);
   }
 
   /** Published CVE.org vendor and product names. A static path, declared before `:cveId`. */
@@ -135,7 +141,7 @@ export class VulnerabilitiesController {
   /** The CVE one of the totals counts (`outcome`), with the updates they are in: where they stay open. */
   @RequireLevel('infrastructure', 'reader')
   @Get('updates/cves')
-  async updateCves(@Query() query: VulnerabilityFilters & { outcome?: string }, @Tenant() ctx: TenantRequest) {
+  async updateCves(@Query() query: VulnerabilityFilters & { on?: string }, @Tenant() ctx: TenantRequest) {
     return this.toUpdate.cvesOf(query ?? {}, opts(ctx), await applicationsAccess(ctx));
   }
 

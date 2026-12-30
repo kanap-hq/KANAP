@@ -6,14 +6,15 @@ import { Link as RouterLink } from 'react-router-dom';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import { otherApplications, softwareRecord, type SoftwareApplication } from '../../../utils/softwareRecord';
 import type { SoftwareKind } from '../../../utils/softwareKind';
-import { SOFTWARE_IDENTIFIERS_ANCHOR } from '../workspace/SoftwareIdentifiers';
 import { DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, listSx, quietSx } from './detailParts';
-import { containerName } from './linuxPackages';
+import { containerName, packageCheckKey, type PackageCheck } from './linuxPackages';
 
 const K = 'pages.vulnerabilities.notVerified';
 
 type Subject = { id: string; name: string; reference: string | null };
 type Some<T> = { total: number; items: T[] };
+/** Why the packages of a server or of a container were not examined: the states of `PackageCheck`, or no list, or no inventory. */
+type WhyNotExamined = Pick<PackageCheck, 'reason' | 'release'> & { state: PackageCheck['state'] | 'no_list' | 'no_inventory' };
 /** A software Kadratis did not look up. `applications`: those it is, among those the person reads. */
 export type SoftwareWithoutIdentifier = Subject & { kind: SoftwareKind; applications: SoftwareApplication[] };
 /** What was not verified (`GET /vulnerabilities/not-verified`, and `not_verified` of the records). */
@@ -23,8 +24,8 @@ export type NotVerified = {
   /** With identifiers, whose search could not be completed. */
   search_failed: Some<SoftwareWithoutIdentifier>;
   windows_servers: Some<Subject>;
-  linux_servers: Some<Subject>;
-  containers: Some<{ id: string; name: string; version: string | null; application: Subject }>;
+  linux_servers: Some<Subject & { why?: WhyNotExamined }>;
+  containers: Some<{ id: string; name: string; version: string | null; application: Subject; why?: WhyNotExamined }>;
 };
 
 const NOT_VERIFIED_KINDS = ['software', 'servers', 'containers'] as const;
@@ -80,11 +81,25 @@ export function NotVerifiedLine(props: { data: NotVerified | null | undefined; k
   );
 }
 
-/** The record where the identifiers of a software are chosen; null when the person reads none. */
+/** Where a software is told which product it is, on its vulnerabilities (a utility has one page); null when the person reads none. */
 const identifiersPage = (software: SoftwareWithoutIdentifier) => {
-  const { path } = softwareRecord(software, software.applications);
-  return path && `${path}#${SOFTWARE_IDENTIFIERS_ANCHOR}`;
+  const { path, kind } = softwareRecord(software, software.applications);
+  return path && `${path}${kind === 'utility' ? '' : '/vulnerabilities'}`;
 };
+
+/** "no inventory imported", with the whole sentence and what to do on hover. */
+function Why({ why, of }: { why: WhyNotExamined | undefined; of: 'server' | 'container' }) {
+  const { t } = useTranslation('it');
+  if (!why) return null;
+  const { state, reason, release } = why;
+  const without = state === 'no_list' || state === 'no_inventory';
+  const key = without ? state : packageCheckKey({ state, reason, release }, of);
+  return (
+    <TextTooltip asChild title={t(without ? `${K}.whyHint.${key}` : `pages.vulnerabilities.packages.check.${key}`, { release })}>
+      <Box component="span" data-testid="not-verified-why" sx={{ color: 'kanap.text.tertiary' }}>{` · ${t(`${K}.why.${key}`, { release })}`}</Box>
+    </TextTooltip>
+  );
+}
 
 /** An empty list about a software nothing can be looked up for: it says so, with the way to link it. */
 export function CannotLookUp({ software }: { software: SoftwareWithoutIdentifier[] }) {
@@ -123,7 +138,12 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
   const { t } = useTranslation('it');
   const said = data ? (reasonsOf(data)[kind] as Array<[string, number]>).filter(([, count]) => count > 0) : [];
   const text = ([reason, count]: [string, number]) => t(`${K}.reasons.${reason}`, { count });
-  const server = (one: Subject) => <li key={one.id}><RecordLink to={`/it/assets/${one.reference || one.id}`}>{one.name}</RecordLink></li>;
+  const server = (one: Subject & { why?: WhyNotExamined }) => (
+    <li key={one.id}>
+      <RecordLink to={`/it/assets/${one.reference || one.id}/vulnerabilities`}>{one.name}</RecordLink>
+      <Why why={one.why} of="server" />
+    </li>
+  );
   const software = (one: SoftwareWithoutIdentifier) => {
     const record = softwareRecord(one, one.applications);
     const page = identifiersPage(one);
@@ -165,7 +185,8 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
               <li key={one.id}>
                 {containerName(one)}
                 <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{' · '}</Box>
-                <RecordLink to={`/it/applications/${one.application.reference || one.application.id}`}>{one.application.name}</RecordLink>
+                <RecordLink to={`/it/applications/${one.application.reference || one.application.id}/vulnerabilities`}>{one.application.name}</RecordLink>
+                <Why why={one.why} of="container" />
               </li>
             )}
           </Rows>

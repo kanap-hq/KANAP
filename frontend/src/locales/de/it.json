@@ -651,7 +651,8 @@
         "stateScope_one": "Gilt für den Server mit {{version}}",
         "stateScope_other": "Gilt für die {{count, count}} Server mit {{version}}",
         "stateScopeNoVersion_one": "Gilt für den Server ohne Version",
-        "stateScopeNoVersion_other": "Gilt für die {{count, count}} Server ohne Version"
+        "stateScopeNoVersion_other": "Gilt für die {{count, count}} Server ohne Version",
+        "installed": "Installiert: {{list}}"
       },
       "section": {
         "title": "Schwachstellen",
@@ -969,7 +970,8 @@
         "hint": "Die genaue Nummer fehlt bei {{names}}. Die Korrektur ({{version}}) ist dort vielleicht schon installiert: Die genaue Nummer gibt Auskunft.",
         "hintUnnamed": "Die genaue Nummer fehlt bei einigen Einträgen. Die Korrektur ({{version}}) ist dort vielleicht schon installiert: Die genaue Nummer gibt Auskunft.",
         "count_one": "{{count}} vielleicht schon behoben: genaue Nummer angeben",
-        "count_other": "{{count}} vielleicht schon behoben: genaue Nummer angeben"
+        "count_other": "{{count}} vielleicht schon behoben: genaue Nummer angeben",
+        "without": "{{version}} (genaue Nummer unbekannt)"
       },
       "updates": {
         "view": "Ansicht",
@@ -1023,7 +1025,8 @@
           "left": "Bleiben offen ({{count, count}})",
           "firstOnly": "Die ersten {{shown, count}} von {{count, count}}, zuerst die ausgenutzten, dann die schwersten.",
           "failed": "Das Update konnte nicht geladen werden. Versuchen Sie es erneut.",
-          "changeTo": "Versionswechsel: {{version}}"
+          "changeTo": "Versionswechsel: {{version}}",
+          "moveToLater": "Auf eine Version nach {{version}} aktualisieren"
         },
         "actions": {
           "update": "Update",
@@ -1041,8 +1044,8 @@
           "exploited_other": "{{count, count}} ausgenutzt:",
           "all_one": "{{count, count}} Schwachstelle:",
           "all_other": "{{count, count}} Schwachstellen:",
-          "closed_one": "{{count, count}} überall behoben",
-          "closed_other": "{{count, count}} überall behoben",
+          "closed_one": "{{count, count}} behoben oder nicht zutreffend",
+          "closed_other": "{{count, count}} behoben oder nicht zutreffend",
           "partly_one": "{{count, count}} teilweise",
           "partly_other": "{{count, count}} teilweise",
           "open_one": "{{count, count}} ohne gesicherte Korrektur",
@@ -1057,15 +1060,17 @@
           "openExploited_other": "{{count, count}} ausgenutzte Schwachstellen ohne gesicherte Korrektur",
           "open_one": "{{count, count}} Schwachstelle ohne gesicherte Korrektur",
           "open_other": "{{count, count}} Schwachstellen ohne gesicherte Korrektur",
-          "partlyHint": "Hier behoben, anderswo noch zu prüfen",
-          "openHint": "Kein angezeigtes Update behebt sie mit Sicherheit",
           "left": "Verbleibt: {{places}}",
           "leftToConfirm": "Zu bestätigen: {{places}}",
           "toConfirm": "zu bestätigen",
           "place": "{{name}} auf {{server}}",
           "placeToConfirm": "{{place}} (zu bestätigen)",
-          "failed": "Die Schwachstellen konnten nicht geladen werden. Versuchen Sie es erneut."
-        }
+          "failed": "Die Schwachstellen konnten nicht geladen werden. Versuchen Sie es erneut.",
+          "onPackages": "Nur in Linux-Paketen: Die Liste enthält sie nicht."
+        },
+        "later": "nach {{version}}",
+        "laterCell": "Nach {{version}}",
+        "laterHint": "Laut den Quellen ist {{version}} noch betroffen: Installieren Sie eine neuere Version."
       },
       "packages": {
         "title": "Linux-Pakete",
@@ -1184,7 +1189,11 @@
             "not_published": "Kernel nicht untersucht: Diese Distribution veröffentlicht fast nichts über ihren Kernel."
           },
           "kernelUnknown": "Das Inventar sagt nicht, welcher Kernel läuft: Der neueste installierte wird untersucht ({{version}})."
-        }
+        },
+        "seeCves_one": "Anzeigen",
+        "seeCves_other": "Anzeigen",
+        "onlyOnPackages_one": "{{total, count}} CVE insgesamt, davon {{count, count}} nur in Linux-Paketen",
+        "onlyOnPackages_other": "{{total, count}} CVE insgesamt, davon {{count, count}} nur in Linux-Paketen"
       },
       "kinds": {
         "technology": "Technologie",
@@ -1210,9 +1219,37 @@
           "linux_other": "{{count, count}} Linux-Server, deren Pakete nicht untersucht werden",
           "containers_one": "{{count, count}} Container, dessen Pakete nicht untersucht werden",
           "containers_other": "{{count, count}} Container, deren Pakete nicht untersucht werden"
+        },
+        "why": {
+          "no_inventory": "kein Inventar importiert",
+          "no_list": "keine Paketliste im Inventar",
+          "no_system_server": "Distribution im Inventar nicht genannt",
+          "no_system": "Distribution in der Datei nicht genannt",
+          "partial": "unvollständige Paketliste",
+          "partial_container": "unvollständige Paketliste",
+          "many_versions": "mehrere Images in einer Datei",
+          "failed": "die Prüfung ist fehlgeschlagen",
+          "not_examined": "{{release}} nicht unterstützt",
+          "incomplete_advisories": "unvollständige öffentliche Hinweise für {{release}}",
+          "not_read": "Hinweise noch einzulesen"
+        },
+        "whyHint": {
+          "no_inventory": "Pakete nicht geprüft: Für diesen Server wurde kein Inventar importiert. Importieren Sie eines, das seine Pakete auflistet.",
+          "no_list": "Pakete nicht geprüft: Das Inventar dieses Servers enthält keine Liste seiner Linux-Pakete. Importieren Sie eines mit dieser Liste."
         }
       },
-      "internetFacing": "Aus dem Internet erreichbar"
+      "internetFacing": "Aus dem Internet erreichbar",
+      "outcomeFilter": {
+        "partly_closed": {
+          "label": "Teilweise behoben",
+          "hint": "Schwachstellen, die ein Update in einigen Zeilen behebt und in anderen offen lässt. Nur die offenen Zeilen werden angezeigt."
+        },
+        "not_closed": {
+          "label": "Ohne gesicherte Korrektur",
+          "hint": "Schwachstellen, die kein anstehendes Update sicher behebt: Es ist keine Korrektur genannt, die Version ist nicht erfasst, oder die Quellen widersprechen sich."
+        },
+        "actions": "Zu tun: {{actions}}"
+      }
     },
     "inventory": {
       "title": "Inventarimport",
@@ -3536,6 +3573,17 @@
         "other": "Ein anderes Produkt",
         "hint": "Danach wird nach seinen Schwachstellen gesucht, und was der Katalog darüber weiß, wird ergänzt. Der Name bleibt, wie Sie ihn eingegeben haben.",
         "none": "Kein Produkt verknüpft: Es wird nach keiner Schwachstelle gesucht",
+        "noneClose": "Kein bekanntes Produkt ähnelt diesem Namen: Es wird nach keiner Schwachstelle gesucht",
+        "close_one": "Ist es dieses Produkt?",
+        "close_other": "Ist es eines dieser Produkte?",
+        "closeHint": "Die ähnlichsten Namen im Katalog, auf CVE.org und in der NVD. Sobald Sie das Produkt auswählen, wird nach seinen Schwachstellen gesucht. Der Name bleibt, wie Sie ihn eingegeben haben.",
+        "pick": "Auswählen",
+        "pickNamed": "{{name}} auswählen",
+        "published_one": "Mindestens {{count, count}} veröffentlichte Schwachstelle",
+        "published_other": "Mindestens {{count, count}} veröffentlichte Schwachstellen",
+        "publishedNone": "Keine veröffentlichte Schwachstelle bekannt",
+        "tracked": "bereits verfolgt unter",
+        "nothingPublished": "Unter dem Namen dieses Produkts ist keine Schwachstelle veröffentlicht.",
         "choose": "Produkt auswählen",
         "linked": "Mit {{name}} verknüpft.",
         "known": "Bekannte Produkte"

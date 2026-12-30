@@ -265,7 +265,7 @@ describe('VulnerabilitiesPage', () => {
     const nothing = empty();
     expect(nothing.container).toHaveTextContent('Kadratis cannot look up anything for these software products.');
     expect(within(nothing.container).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Link Ansible', '/it/technologies/TEC-9#vulnerability-identifiers'], ['Link Watch', '/it/applications/APP-4#vulnerability-identifiers'],
+      ['Link Ansible', '/it/technologies/TEC-9/vulnerabilities'], ['Link Watch', '/it/applications/APP-4/vulnerabilities'],
     ]);
   });
 
@@ -280,6 +280,27 @@ describe('VulnerabilitiesPage', () => {
     const shown = former.map((col) => (col.colId === 'editor' ? { ...col, hide: false } : col));
     const moved = [former[0], former[2], former[1], ...former.slice(3)];
     expect([migrate(shown, null), migrate(moved, null)]).toEqual([shown, moved]);
+  });
+
+  it('names what is installed by its exact number, and says where it is not recorded', async () => {
+    const version = { ...VERSION_980, version_label: '2.4', numbers: { names: ['2.4.52-1ubuntu4.6'], total: 1, unknown: true } };
+    const server = (asset_id: string, installed_version: string | null) => ({ asset_id, name: asset_id, reference: null, technology_id: 'tech-1', technology_name: 'Tomcat', version_label: '2.4', via_asset_name: null, installed_version });
+    const show = async (versions: object[]) => {
+      getMock.mockImplementation(async () => ({ data: { ...DETAIL, technologies: [{ ...DETAIL.technologies[0], versions }], servers_list: [server('SRV-1', '2.4.52-1ubuntu4.6'), server('SRV-2', null)] } }) as any);
+      const page = renderPage();
+      act(() => grid.props!.onCellClicked({ data: ROW, column: { getColId: () => 'cve_id' } }));
+      const panel = await screen.findByTestId('vulnerability-detail');
+      const said = [screen.queryByTestId('vulnerability-installed')?.textContent ?? null, ...within(screen.getByTestId('vulnerability-servers')).getAllByRole('listitem').map((row) => row.textContent)];
+      const text = panel.textContent;
+      page.unmount();
+      return { said, text };
+    };
+    expect((await show([version])).said).toEqual(['Installed: 2.4.52-1ubuntu4.6 · 2.4 (exact number unknown)', 'SRV-1 · Tomcat 2.4.52-1ubuntu4.6', 'SRV-2 · Tomcat 2.4 (exact number unknown)']);
+    // One number alone takes the place of the version; nothing else to say of it.
+    const alone = await show([{ ...version, numbers: { names: ['2.4.52-1ubuntu4.6'], total: 1, unknown: false } }]);
+    expect(alone.said[0]).toBeNull();
+    expect(alone.text).toContain('2.4.52-1ubuntu4.6');
+    expect(alone.said[2]).toBe('SRV-2 · Tomcat 2.4');
   });
 
   it('says beside the state of a version how many servers it holds for', async () => {
@@ -300,16 +321,14 @@ describe('VulnerabilitiesPage', () => {
     expect(scopes()).toEqual([]);
   });
 
-  it('drops the opening state filter when the address cleared it, and keeps a chosen state as today', () => {
+  it('opens again on the filters the list wrote on the address, a cleared opening one included', () => {
     const cleared = renderPage(`/it/vulnerabilities?filters=${encodeURIComponent(JSON.stringify({ state: null }))}`);
     expect(grid.props!.initialState.filter.filterModel.state).toBeUndefined();
     cleared.unmount();
-    const chosen = renderPage(`/it/vulnerabilities?filters=${encodeURIComponent(JSON.stringify({ state: { filterType: 'set', values: ['handled'] } }))}`);
-    expect(grid.props!.initialState.filter.filterModel.state).toEqual({ filterType: 'set', values: ['to_review'] });
+    const model = { state: { filterType: 'set', values: ['handled'] }, severity: { filterType: 'set', values: ['high'] } };
+    const chosen = renderPage(`/it/vulnerabilities?technology=TEC-1&filters=${encodeURIComponent(JSON.stringify(model))}`);
+    expect(grid.props!.initialState.filter.filterModel, 'the technology of the link was removed since').toEqual(model);
     chosen.unmount();
-    const none = renderPage(`/it/vulnerabilities?filters=${encodeURIComponent(JSON.stringify({ state: { filterType: 'set', values: [] } }))}`);
-    expect(grid.props!.initialState.filter.filterModel.state).toEqual({ filterType: 'set', values: ['to_review'] });
-    none.unmount();
   });
 
   it('shows a version not recorded in quiet text, potentially concerned, and filters by version', async () => {
@@ -317,6 +336,17 @@ describe('VulnerabilitiesPage', () => {
     const Version = column('version').cellRenderer;
     const { container } = render(<ThemeProvider theme={createAppTheme('light')}><Version data={ROW} /><Version data={ROW_NONE} /></ThemeProvider>);
     expect(container.textContent).toBe('9.0.80Not recorded');
+    // The exact numbers in place stand for the version, which stays where none is recorded.
+    const cell = (numbers: object, version = '2.4') => {
+      const { container: shown, unmount } = render(<ThemeProvider theme={createAppTheme('light')}><Version data={{ ...ROW, version, numbers }} /></ThemeProvider>);
+      const said = [shown.textContent, shown.querySelector('[aria-description]')?.getAttribute('aria-description') ?? null];
+      unmount();
+      return said;
+    };
+    expect(cell({ names: ['2.4.52-1ubuntu4.6'], total: 1, unknown: false })).toEqual(['2.4.52-1ubuntu4.6', null]);
+    expect(cell({ names: ['2.4.52-1ubuntu4.6'], total: 1, unknown: true })).toEqual(['2.4.52-1ubuntu4.6+ 1', '2.4.52-1ubuntu4.6\n2.4 (exact number unknown)']);
+    expect(cell({ names: ['10.0.14393.9784', '10.0.14393.9060'], total: 3, unknown: false }, '2016')).toEqual(['10.0.14393.9784 (2016)+ 2', '10.0.14393.9784 (2016)\n10.0.14393.9060 (2016)\nand 1 more']);
+    expect(cell({ names: [], total: 0, unknown: true })).toEqual(['2.4', null]);
     expect(screen.getByLabelText('No version recorded: potentially concerned').textContent).toBe('Not recorded');
     // The labels the other filters reach, then "Not recorded"; the column's own filter left out.
     const filters = { state: { filterType: 'set', values: ['to_review'] }, version: { filterType: 'set', values: ['9.0.80'] } };

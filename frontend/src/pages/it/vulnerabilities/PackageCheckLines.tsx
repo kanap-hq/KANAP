@@ -1,7 +1,7 @@
 import { Box, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import InfoHint from '../../../components/workspace/InfoHint';
-import type { PackageCheck } from './linuxPackages';
+import { packageCheckKey, type PackageCheck } from './linuxPackages';
 
 /** What was examined on a server or in a container, and what was not: what is not examined is never said to have nothing. */
 export default function PackageCheckLines({ check, of = 'server' }: { check: PackageCheck; of?: 'server' | 'container' }) {
@@ -9,7 +9,7 @@ export default function PackageCheckLines({ check, of = 'server' }: { check: Pac
   const K = 'pages.vulnerabilities.packages.check';
   const lineSx = { fontSize: 12, color: 'kanap.text.tertiary', mt: 0.5 } as const;
   if (check.state !== 'examined') {
-    return <Typography component="div" role="status" data-testid="reach-package-check" sx={{ ...lineSx, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}.${!check.release ? (of === 'server' ? 'no_system_server' : 'no_system') : check.reason ?? (check.state === 'partial' && of === 'container' ? 'partial_container' : check.state)}`, { release: check.release })}</Typography>;
+    return <Typography component="div" role="status" data-testid="reach-package-check" sx={{ ...lineSx, fontSize: 13, color: 'kanap.text.secondary' }}>{t(`${K}.${packageCheckKey(check, of)}`, { release: check.release })}</Typography>;
   }
   const more = check.unrecognised - check.unrecognised_names.length;
   // The kernel is counted apart: the line says the total, and its part.

@@ -651,7 +651,8 @@
         "stateScope_one": "Applies to the server on {{version}}",
         "stateScope_other": "Applies to the {{count, count}} servers on {{version}}",
         "stateScopeNoVersion_one": "Applies to the server without a version",
-        "stateScopeNoVersion_other": "Applies to the {{count, count}} servers without a version"
+        "stateScopeNoVersion_other": "Applies to the {{count, count}} servers without a version",
+        "installed": "Installed: {{list}}"
       },
       "section": {
         "title": "Vulnerabilities",
@@ -969,7 +970,8 @@
         "hint": "The exact number is missing on {{names}}. The fix ({{version}}) may already be there: enter the number to know.",
         "hintUnnamed": "The exact number is missing on some records. The fix ({{version}}) may already be there: enter the number to know.",
         "count_one": "{{count}} may already be fixed: enter the exact number",
-        "count_other": "{{count}} may already be fixed: enter the exact number"
+        "count_other": "{{count}} may already be fixed: enter the exact number",
+        "without": "{{version}} (exact number unknown)"
       },
       "updates": {
         "view": "View",
@@ -1023,7 +1025,8 @@
           "left": "Left open ({{count, count}})",
           "firstOnly": "The first {{shown, count}} of {{count, count}}, exploited then most severe first.",
           "failed": "The update could not be loaded. Try again.",
-          "changeTo": "Change of version: {{version}}"
+          "changeTo": "Change of version: {{version}}",
+          "moveToLater": "Update to a version later than {{version}}"
         },
         "actions": {
           "update": "Update",
@@ -1041,8 +1044,8 @@
           "exploited_other": "{{count, count}} exploited:",
           "all_one": "{{count, count}} vulnerability:",
           "all_other": "{{count, count}} vulnerabilities:",
-          "closed_one": "{{count, count}} closed everywhere",
-          "closed_other": "{{count, count}} closed everywhere",
+          "closed_one": "{{count, count}} fixed or not applicable",
+          "closed_other": "{{count, count}} fixed or not applicable",
           "partly_one": "{{count, count}} in part",
           "partly_other": "{{count, count}} in part",
           "open_one": "{{count, count}} with no fix established",
@@ -1057,15 +1060,17 @@
           "openExploited_other": "{{count, count}} exploited vulnerabilities with no fix established",
           "open_one": "{{count, count}} vulnerability with no fix established",
           "open_other": "{{count, count}} vulnerabilities with no fix established",
-          "partlyHint": "Closed in one place, still to review in another",
-          "openHint": "No update shown closes them for certain",
           "left": "Left: {{places}}",
           "leftToConfirm": "To confirm: {{places}}",
           "toConfirm": "to confirm",
           "place": "{{name}} on {{server}}",
           "placeToConfirm": "{{place}} (to confirm)",
-          "failed": "The vulnerabilities could not be loaded. Try again."
-        }
+          "failed": "The vulnerabilities could not be loaded. Try again.",
+          "onPackages": "On Linux packages only: the list does not hold them."
+        },
+        "later": "after {{version}}",
+        "laterCell": "After {{version}}",
+        "laterHint": "The sources say that {{version}} is still affected: install a later version."
       },
       "packages": {
         "title": "Linux packages",
@@ -1184,7 +1189,11 @@
             "not_published": "Kernel not examined: this distribution publishes almost nothing about its kernel."
           },
           "kernelUnknown": "The inventory does not say which kernel runs: the newest one installed is examined ({{version}})."
-        }
+        },
+        "seeCves_one": "See it",
+        "seeCves_other": "See them",
+        "onlyOnPackages_one": "{{total, count}} CVE in all, {{count, count}} of them on Linux packages only",
+        "onlyOnPackages_other": "{{total, count}} CVE in all, {{count, count}} of them on Linux packages only"
       },
       "kinds": {
         "technology": "Technology",
@@ -1210,9 +1219,37 @@
           "linux_other": "{{count, count}} Linux servers whose packages are not examined",
           "containers_one": "{{count, count}} container whose packages are not examined",
           "containers_other": "{{count, count}} containers whose packages are not examined"
+        },
+        "why": {
+          "no_inventory": "no inventory imported",
+          "no_list": "no package list in the inventory",
+          "no_system_server": "distribution not named in the inventory",
+          "no_system": "distribution not named in the file",
+          "partial": "only some of the packages listed",
+          "partial_container": "only some of the packages listed",
+          "many_versions": "several images in one file",
+          "failed": "the examination failed",
+          "not_examined": "{{release}} not covered",
+          "incomplete_advisories": "incomplete public advisories for {{release}}",
+          "not_read": "advisories still to be read"
+        },
+        "whyHint": {
+          "no_inventory": "Packages not examined: no inventory of this server was imported. Import one that lists its packages.",
+          "no_list": "Packages not examined: the inventory of this server gives no list of its Linux packages. Import one that does."
         }
       },
-      "internetFacing": "Open to the Internet"
+      "internetFacing": "Open to the Internet",
+      "outcomeFilter": {
+        "partly_closed": {
+          "label": "Fixed in part",
+          "hint": "Vulnerabilities an update fixes on some rows and leaves open on others. Only the rows left open are listed."
+        },
+        "not_closed": {
+          "label": "With no fix established",
+          "hint": "Vulnerabilities no update to make fixes for certain: no fix is named, the version is not recorded, or the sources disagree."
+        },
+        "actions": "To do: {{actions}}"
+      }
     },
     "inventory": {
       "title": "Inventory import",
@@ -3536,6 +3573,17 @@
         "other": "Another product",
         "hint": "Its vulnerabilities are then looked for, and what the catalog knows of it is added. The name stays as you wrote it.",
         "none": "No product linked: no vulnerability is looked for",
+        "noneClose": "No known product resembles this name: no vulnerability is looked for",
+        "close_one": "Is it this product?",
+        "close_other": "Is it one of these products?",
+        "closeHint": "The closest names in the catalog, on CVE.org and in the NVD. Once you choose the product, its vulnerabilities are looked for. The name stays as you wrote it.",
+        "pick": "Choose",
+        "pickNamed": "Choose {{name}}",
+        "published_one": "At least {{count, count}} published vulnerability",
+        "published_other": "At least {{count, count}} published vulnerabilities",
+        "publishedNone": "No published vulnerability known",
+        "tracked": "already tracked on",
+        "nothingPublished": "No vulnerability is published under the name of this product.",
         "choose": "Choose the product",
         "linked": "Linked to {{name}}.",
         "known": "Known products"
