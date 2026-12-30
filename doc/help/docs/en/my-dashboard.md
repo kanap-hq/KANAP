@@ -101,7 +101,7 @@ Until you customize the page, it shows **My Tasks**, **Projects I Lead**, **Comp
 
 ### Tiles without content
 
-With **Hide tiles without content** on (the default), a tile with nothing to show is left out of the page. That is the case for an empty list, counts all at zero (for example **Data hygiene** with every check at zero, or **Vulnerabilities in your estate** with every line at zero), **Compliance** with no application, and **Netbox synchronisation** when Netbox is not connected or there is nothing to decide. A tile comes back as soon as it has something to show. A tile that is still loading or that failed to load stays visible. A section with no tile left disappears.
+With **Hide tiles without content** on (the default), a tile with nothing to show is left out of the page. That is the case for an empty list, counts all at zero (for example **Data hygiene** with every check at zero, or **Vulnerabilities in your estate** with every line at zero, nothing left unverified and no warning), **Compliance** with no application, and **Netbox synchronisation** when Netbox is not connected or there is nothing to decide. A tile comes back as soon as it has something to show. A tile that is still loading or that failed to load stays visible. A section with no tile left disappears.
 
 When every section is empty, the home page shows one line: "Your tiles have nothing to show yet." Turn the option off to see the empty tiles with their usual empty message.
 
@@ -227,10 +227,15 @@ Shows the vulnerabilities that call for attention in your estate, under the subt
 
 - **Applications at the highest criticality with a critical or high CVE**, for example "2 Critical applications with a critical or high CVE": the applications at the highest business criticality level of your catalog that a critical or high vulnerability reaches. Opens the applications list filtered on that level and on **With severe vulnerabilities**. Needs `applications:reader`, and counts the applications you can read.
 - **Critical CVEs published in the last 7 days** and **in the last 30 days**, on software in use in the estate: installed on an asset in service or used by an application in service. Opens the [Vulnerabilities](vulnerabilities.md) page on those vulnerabilities, with the **In use in the estate** filter.
-- **CVEs known to be exploited**, on software in use in the estate. Opens the Vulnerabilities page on the exploited ones, with the same filter.
+- **CVEs known to be exploited**, on software in use in the estate, Linux packages included. Opens [To update](vulnerabilities.md#to-update) with **Exploited only** on.
 - **Assets with a critical or high CVE**. Opens the assets list filtered on **With severe vulnerabilities**.
 
-A line at zero is hidden. When every line is at zero, the tile says "No critical vulnerability to review." A warning follows when a source has not been read for more than 3 days, for example "The NVD has not been read for 4 days": the figures may then be out of date. **View all** opens the Vulnerabilities page.
+A line at zero is hidden. When every line is at zero, the tile says "No critical vulnerability to review." **View all** opens the Vulnerabilities page.
+
+Two kinds of lines can follow:
+
+- **Not verified**: the software products, servers and containers Kadratis could not check, for example "Not verified: 14 software products · 12 servers". Click a number for the names and what to do. See [Not verified](vulnerabilities.md#not-verified).
+- **A warning about the sources**, in orange: the last read failed, the source has not been read for more than 3 days, or it has never been read, for example "Not read for 4 days: NVD". The figures may then be incomplete.
 
 The tile is on by default. It exists only when vulnerabilities are followed. See [Vulnerabilities](vulnerabilities.md#availability).
 
