@@ -2,7 +2,7 @@
 
 La página Zonas de administración muestra quién administra qué. Sigue el modelo de administración por tiers, una buena práctica reconocida para administrar directorios como Active Directory: sus zonas de administración, los activos de cada una, los puntos que corregir, y después sus servicios de directorio y sus dominios. Ayuda a responder a las preguntas de una revisión NIS2 sobre los accesos privilegiados.
 
-Ábrala desde **Panorama IT > Zonas de administración**, en el grupo **Infraestructura**. Necesita `infrastructure:reader` para leerla, e `infrastructure:member` para asignar zonas desde ella.
+Ábrala desde **Panorama IT > Zonas de administración**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader` para leerla, e `infrastructure:member` para asignar zonas desde ella.
 
 ## Antes de empezar
 

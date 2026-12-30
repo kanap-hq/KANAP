@@ -2,7 +2,7 @@
 
 Die Seite Schwachstellen zeigt die veröffentlichten Schwachstellen (CVE), die die Versionen Ihrer eingesetzten Software betreffen, und was sie erreichen: die Server, die eine betroffene Version tragen, und die Anwendungen, die sie nutzen. Sie sagt, was zuerst zu aktualisieren ist. Sie prüfen jede Schwachstelle und halten fest, was Sie dagegen unternommen haben. Zu dieser Software zählen Ihre [Technologien](technologies.md), Ihre [Dienstprogramme](utilities.md) und die [verfolgte Software](applications.md#tracked-software) Ihrer Anwendungen.
 
-Öffnen Sie sie über **IT-Landschaft > Schwachstellen**, in der Gruppe **Betrieb**. Sie benötigen `infrastructure:reader` zum Ansehen und `infrastructure:member` zum Ändern eines Status. Die Anzahlen und Listen der Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen.
+Öffnen Sie sie über **IT-Landschaft > Schwachstellen**, in der Gruppe **Sicherheit und Risiken**. Sie benötigen `infrastructure:reader` zum Ansehen und `infrastructure:member` zum Ändern eines Status. Die Anzahlen und Listen der Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen.
 
 ## Verfügbarkeit
 

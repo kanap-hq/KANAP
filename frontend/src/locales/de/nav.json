@@ -62,8 +62,7 @@
       "sections": {
         "infrastructure": "Infrastruktur",
         "applications": "Anwendungen",
-        "operations": "Betrieb",
-        "referenceData": "Standorte und Technologien"
+        "securityAndRisks": "Sicherheit und Risiken"
       },
       "incidents": "Vorfälle",
       "locations": "Standorte",

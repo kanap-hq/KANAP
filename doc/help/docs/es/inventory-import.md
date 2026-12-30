@@ -13,7 +13,7 @@ Sus fichas solo cambian con este botón. Hay una excepción: la actualización a
 
 ## Dónde encontrarla
 
-- Ruta: **Panorama IT > Importación del inventario**, en el grupo **Infraestructura**, debajo de **Activos**
+- Ruta: **Panorama IT > Importación del inventario**, al final del menú, encima de **Configuración**
 - Dirección: `/it/inventory`
 - Permiso: `infrastructure:admin`, para ver la página y para todo lo que permite. Para vincular software a una de sus aplicaciones, también necesita `applications:member`. Para dejar de registrar las utilidades o volver a registrarlas, necesita `settings:admin`.
 

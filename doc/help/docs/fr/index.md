@@ -52,25 +52,22 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 **Infrastructure**
 
+- [Sites](locations.md): Suivez les datacenters et les régions cloud
 - [Actifs](assets.md): Gérez l'inventaire de l'infrastructure (serveurs, VM, conteneurs, instances cloud)
-- [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, répondez à quelques questions, puis mettez à jour Kadratis
+- [Technologies](technologies.md): Suivez les produits sur lesquels tournent vos applications, leurs versions et leur fin de support
 - [Connexions](connections.md): Suivez les connexions réseau et système
 - [Carte des connexions](connection-map.md): Visualisez la topologie des connexions
-- [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
 
-**Sites et technologies**
+**Sécurité et risques**
 
-- [Sites](locations.md): Suivez les datacenters et les régions cloud
-- [Technologies](technologies.md): Suivez les produits sur lesquels tournent vos applications, leurs versions et leur fin de support
-
-**Exploitation**
-
-- [Incidents](incidents.md): Enregistrez les incidents et ce qu'ils touchent
-- [Fins de support](end-of-support.md): Voyez ce qui atteint sa fin de support et ce que cela touche
 - [Vulnérabilités](vulnerabilities.md): Traitez les vulnérabilités publiées des logiciels en service
+- [Fins de support](end-of-support.md): Voyez ce qui atteint sa fin de support et ce que cela touche
+- [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
+- [Incidents](incidents.md): Enregistrez les incidents et ce qu'ils touchent
 
-**Paramètres**
+**Import de l'inventaire et paramètres**
 
+- [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, répondez à quelques questions, puis mettez à jour Kadratis
 - [Paramètres de la cartographie](it-ops-settings.md): Configurez les valeurs des listes déroulantes et les catalogues
 - [Synchronisation Netbox](netbox.md): Maintenez vos actifs alignés sur votre inventaire Netbox, à vérifier dans **Import de l'inventaire**
 

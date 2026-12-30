@@ -2,7 +2,7 @@
 
 The Administration zones page shows who administers what. It follows the tiered administration model, a recognized practice for administering directories such as Active Directory: your administration zones, the assets in each one, the points to correct, then your directory services and domains. It helps answer the questions of a NIS2 review about privileged access.
 
-Open it from **IT Landscape > Administration zones**, in the **Infrastructure** group. You need `infrastructure:reader` to read it, and `infrastructure:member` to assign zones from it.
+Open it from **IT Landscape > Administration zones**, in the **Security and risks** group. You need `infrastructure:reader` to read it, and `infrastructure:member` to assign zones from it.
 
 ## Before you start
 

@@ -2,7 +2,7 @@
 
 La page Vulnérabilités montre les vulnérabilités publiées (CVE) qui concernent les versions de vos logiciels en service, et ce qu'elles atteignent : les serveurs qui portent une version concernée et les applications qui l'utilisent. Elle dit que mettre à jour en premier. Vous traitez chaque vulnérabilité et notez ce que vous avez fait. Ces logiciels sont vos [technologies](technologies.md), vos [utilitaires](utilities.md) et les [logiciels suivis](applications.md#tracked-software) de vos applications.
 
-Ouvrez-la depuis **Cartographie > Vulnérabilités**, dans le groupe **Exploitation**. Il faut `infrastructure:reader` pour la consulter et `infrastructure:member` pour changer un état. Les nombres et les listes d'applications n'apparaissent que si vous pouvez aussi lire les applications.
+Ouvrez-la depuis **Cartographie > Vulnérabilités**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader` pour la consulter et `infrastructure:member` pour changer un état. Les nombres et les listes d'applications n'apparaissent que si vous pouvez aussi lire les applications.
 
 ## Disponibilité
 

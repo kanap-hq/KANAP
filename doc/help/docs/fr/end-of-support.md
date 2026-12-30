@@ -2,7 +2,7 @@
 
 Le rapport Fins de support liste ce qui a atteint, ou atteint bientôt, la fin de son support, et ce que chaque élément touche : les serveurs qui le font tourner et les applications qui en dépendent. Il nomme aussi les projets, les demandes et les tâches qui traitent chaque échéance, et permet d'en rattacher ou d'en créer. Une seconde vue liste les données manquantes qui empêchent le rapport de répondre.
 
-Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Exploitation**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
+Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
 
 ## Échéances
 

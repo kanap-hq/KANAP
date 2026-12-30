@@ -52,25 +52,22 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 **Infraestructura**
 
+- [Ubicaciones](locations.md): Seguimiento de centros de datos y regiones en la nube
 - [Activos](assets.md): Gestión del inventario de infraestructura (servidores, VMs, contenedores, instancias en la nube)
-- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, responder a unas preguntas y actualizar Kadratis
+- [Tecnologías](technologies.md): Seguimiento de los productos sobre los que funcionan sus aplicaciones, sus versiones y su fin de soporte
 - [Conexiones](connections.md): Seguimiento de conexiones de red y sistemas
 - [Mapa de conexiones](connection-map.md): Visualización de la topología de conexiones
-- [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
 
-**Ubicaciones y tecnologías**
+**Seguridad y riesgos**
 
-- [Ubicaciones](locations.md): Seguimiento de centros de datos y regiones en la nube
-- [Tecnologías](technologies.md): Seguimiento de los productos sobre los que funcionan sus aplicaciones, sus versiones y su fin de soporte
-
-**Operaciones**
-
-- [Incidentes](incidents.md): Registro de los incidentes y de lo que afectan
-- [Fin de soporte](end-of-support.md): Lo que llega a su fin de soporte y lo que afecta
 - [Vulnerabilidades](vulnerabilities.md): Revisión de las vulnerabilidades publicadas del software en uso
+- [Fin de soporte](end-of-support.md): Lo que llega a su fin de soporte y lo que afecta
+- [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
+- [Incidentes](incidents.md): Registro de los incidentes y de lo que afectan
 
-**Configuración**
+**Importación del inventario y configuración**
 
+- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, responder a unas preguntas y actualizar Kadratis
 - [Configuración del Panorama IT](it-ops-settings.md): Configuración de valores desplegables y catálogos
 - [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, con la revisión en **Importación del inventario**
 

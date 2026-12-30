@@ -2,7 +2,7 @@
 
 El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos, las solicitudes y las tareas que se ocupan de cada vencimiento, y permite asignarlos o crearlos. Una segunda vista lista los datos que faltan y que impiden al informe responder.
 
-Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Operaciones**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
+Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
 
 ## Vencimientos
 

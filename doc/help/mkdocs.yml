@@ -139,7 +139,7 @@ plugins:
             "Budget data model": "Modèle de données du budget"
             Reports: Rapports
             Master Data: Référentiel
-            Locations and technologies: Sites et technologies
+            Security and risks: Sécurité et risques
             Organization: Organisation
             Companies: Sociétés
             Departments: Départements
@@ -248,7 +248,7 @@ plugins:
             "Budget data model": "Datenmodell des Budgets"
             Reports: Berichte
             Master Data: Stammdaten
-            Locations and technologies: Standorte und Technologien
+            Security and risks: Sicherheit und Risiken
             Organization: Organisation
             Companies: Unternehmen
             Departments: Abteilungen
@@ -357,7 +357,7 @@ plugins:
             "Budget data model": "Modelo de datos del presupuesto"
             Reports: Informes
             Master Data: Datos maestros
-            Locations and technologies: Ubicaciones y tecnologías
+            Security and risks: Seguridad y riesgos
             Organization: Organización
             Companies: Empresas
             Departments: Departamentos
@@ -453,17 +453,17 @@ nav:
       - Interfaces: interfaces.md
       - Interface Map: interface-map.md
     - Infrastructure:
+      - Locations: locations.md
       - Assets: assets.md
-      - Inventory import: inventory-import.md
+      - Technologies: technologies.md
       - Connections: connections.md
       - Connection Map: connection-map.md
+    - Security and risks:
+      - Vulnerabilities: vulnerabilities.md
+      - End of support: end-of-support.md
       - Administration zones: administration-view.md
-    - Locations and technologies:
-      - Locations: locations.md
-      - Technologies: technologies.md
-    - Incidents: incidents.md
-    - End of support: end-of-support.md
-    - Vulnerabilities: vulnerabilities.md
+      - Incidents: incidents.md
+    - Inventory import: inventory-import.md
     - Settings: it-ops-settings.md
     - "Netbox synchronisation": netbox.md
 
