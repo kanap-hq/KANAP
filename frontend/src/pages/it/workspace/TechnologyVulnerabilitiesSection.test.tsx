@@ -323,12 +323,14 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect([readAgainAfter({ name: 'x' }, 'technology-catalog-suggestion'), readAgainAfter({ name: 'x' }, 'contracts')]).toEqual([true, false]);
   });
 
-  it('reads again until the lines of identifiers just taken off are gone', async () => {
-    getMock.mockResolvedValueOnce({ data: summary({ search: 'no_identifier', to_review: 3, cves: 3 }) } as any)
-      .mockResolvedValue({ data: summary({ search: 'no_identifier', to_review: 0, cves: 0, versions: [] }) } as any);
+  it('says it searches, and reads again, until the comparison that follows a change is done', async () => {
+    getMock.mockResolvedValueOnce({ data: summary({ search: 'searched', pending: true, to_review: 0, cves: 0, versions: [] }) } as any)
+      .mockResolvedValue({ data: summary({ search: 'searched', pending: false, to_review: 0, cves: 0, versions: [] }) } as any);
     renderSection(true);
-    await screen.findByRole('link', { name: 'Add one' });
-    await waitFor(() => expect(getMock.mock.calls.length).toBeGreaterThanOrEqual(2), { timeout: 4_000 });
+    expect((await screen.findByRole('status')).textContent).toBe('Searching for vulnerabilities…');
+    expect(screen.queryByText('No known vulnerability concerns this software.')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('Searching for vulnerabilities…')).toBeNull(), { timeout: 4_000 });
+    expect(getMock.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('gives a member the way to add the missing version', async () => {

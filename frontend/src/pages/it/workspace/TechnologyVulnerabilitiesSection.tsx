@@ -59,6 +59,8 @@ type VulnerabilitySectionData = {
   system_alerts?: 'when_known' | 'always' | null;
   versions_excluded?: number;
   versions_included?: number;
+  /** True from a change of the technology or of its links to the end of the comparison that follows. */
+  pending?: boolean;
   /** True while a CPE product of the technology has never been collected. */
   collecting?: boolean;
   products?: Array<{ product: string; status: 'collected' | 'pending' | 'failed' }>;
@@ -113,12 +115,11 @@ export const useTechnologyVulnerabilities = (technologyId: string, enabled: bool
   queryKey: ['vulnerabilities', 'technology', technologyId, 'summary'],
   queryFn: async () => (await api.get<VulnerabilitySectionData>(`/technologies/${technologyId}/vulnerabilities/summary`)).data,
   enabled: enabled && !!technologyId,
-  // While the feed collects a new product of the technology, read again every 10 seconds.
+  // The comparison that follows a change takes a few seconds; the collection of a new product, more.
   refetchInterval: (q) => {
     const data = q.state.data;
     if (!data) return false;
-    // Its identifiers were just taken off: its lines go with the comparison that follows. Not asked for ever, should it fail.
-    if (data.search === 'no_identifier' && (data.cves ?? 0) > 0 && q.state.dataUpdateCount < 60) return 2_000;
+    if (data.pending) return 2_000;
     return data.collecting || (data.products ?? []).some((product) => product.status === 'pending') ? 10_000 : false;
   },
 });
@@ -316,7 +317,7 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
     <RelationsSection
       title={t('pages.vulnerabilities.section.title')}
       // No "0" next to the title when nothing was looked up.
-      count={data && (search === 'searched' || toReview > 0) ? toReview.toLocaleString(i18n.language) : undefined}
+      count={data && ((search === 'searched' && !data.pending) || toReview > 0) ? toReview.toLocaleString(i18n.language) : undefined}
       actions={canEdit ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
           {result && <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{result}</Typography>}
@@ -380,7 +381,11 @@ export default function TechnologyVulnerabilitiesSection({ technologyId, canEdit
         </RelationsEmpty>
       )}
       {suggesting && <TechnologyVersionSuggestionsDialog technologyId={technologyId} onClose={() => setSuggesting(false)} />}
-      {search === 'searched' && cves === 0 && <RelationsEmpty>{t('pages.vulnerabilities.section.empty')}</RelationsEmpty>}
+      {search === 'searched' && cves === 0 && (
+        <RelationsEmpty>
+          {data?.pending ? <span role="status">{t(STATE_SENTENCES.collecting)}</span> : t('pages.vulnerabilities.section.empty')}
+        </RelationsEmpty>
+      )}
       {query.isError && <RelationsEmpty>{t('pages.vulnerabilities.section.loadFailed')}</RelationsEmpty>}
       {versions.length > 0 && (
         <>
