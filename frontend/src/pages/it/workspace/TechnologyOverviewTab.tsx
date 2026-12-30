@@ -36,7 +36,7 @@ import { useLookupPicker } from '../../../hooks/useLookupPicker';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
-import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, tealLinkSx } from '../../../theme/formSx';
+import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
 import TechnologyVersionMoves from './TechnologyVersionMoves';
@@ -44,6 +44,7 @@ import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDi
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
+import SecurityTrackerNote from './SecurityTrackerNote';
 import SoftwareIdentifiers from './SoftwareIdentifiers';
 import type { TechnologyCveName } from './TechnologyCveNames';
 import InfoHint from '../../../components/workspace/InfoHint';
@@ -502,29 +503,6 @@ function versionDeleteCopy(version: TechnologyVersion, t: TFunction): { warning:
   };
 }
 
-/** Known distributor trackers, keyed by their page without a trailing slash. */
-const SECURITY_TRACKER_KEYS: Record<string, string> = {
-  'https://ubuntu.com/security/cves': 'workspace.technology.versions.trackers.ubuntu',
-  'https://access.redhat.com/security/security-updates/cve': 'workspace.technology.versions.trackers.redhat',
-  'https://security-tracker.debian.org/tracker': 'workspace.technology.versions.trackers.debian',
-  'https://www.suse.com/security/cve': 'workspace.technology.versions.trackers.suse',
-  'https://errata.rockylinux.org': 'workspace.technology.versions.trackers.rocky',
-  'https://errata.almalinux.org': 'workspace.technology.versions.trackers.alma',
-  'https://linux.oracle.com/security': 'workspace.technology.versions.trackers.oracle',
-  'https://alas.aws.amazon.com': 'workspace.technology.versions.trackers.amazon',
-  'https://security.alpinelinux.org': 'workspace.technology.versions.trackers.alpine',
-};
-
-/** The link text of a distributor's tracker: its name, or "security tracker of <editor>". */
-function securityTrackerName(url: string, editor: string | null, t: TFunction): string {
-  const key = SECURITY_TRACKER_KEYS[url.replace(/\/+$/, '')];
-  if (key) return t(key);
-  const name = editor?.trim();
-  return name
-    ? t('workspace.technology.versions.securityTrackerOf', { editor: name })
-    : t('workspace.technology.versions.securityTracker');
-}
-
 /**
  * Products that file a service pack apart from the base release. The same set as
  * `SERVICE_PACK_PRODUCTS` in `backend/src/vulnerabilities/vulnerability-rules.ts`.
@@ -943,26 +921,7 @@ export function VersionsTable({ technology, canManage, onChanged, onError }: {
         </TableBody>
       </Table>
       {suggesting && <TechnologyVersionSuggestionsDialog technologyId={technology.id} onClose={() => setSuggesting(false)} />}
-      {technology.catalog_security_tracker && (
-        <Typography sx={(th) => ({ mt: 0.75, fontSize: 12, lineHeight: 1.4, color: th.palette.kanap.text.tertiary })}>
-          <Trans
-            t={t}
-            i18nKey="workspace.technology.versions.securityTrackerNote"
-            values={{ name: securityTrackerName(technology.catalog_security_tracker, technology.editor, t) }}
-            components={{
-              tracker: (
-                <Link
-                  href={technology.catalog_security_tracker}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="none"
-                  sx={tealLinkSx}
-                />
-              ),
-            }}
-          />
-        </Typography>
-      )}
+      {technology.catalog_security_tracker && <SecurityTrackerNote url={technology.catalog_security_tracker} editor={technology.editor} sx={{ mt: 0.75 }} />}
       <DeleteConfirmDialog
         open={pending != null}
         onClose={() => { if (!removing) setPending(null); }}

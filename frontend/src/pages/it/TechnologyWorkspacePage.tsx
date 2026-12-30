@@ -33,7 +33,8 @@ import TechnologyCatalogSuggestion from './workspace/TechnologyCatalogSuggestion
 import TechnologyComplianceTab from './workspace/TechnologyComplianceTab';
 import TechnologyOperationsTab from './workspace/TechnologyOperationsTab';
 import TechnologyRelationsTab, { fetchTechnologyRelations, technologyRelationsCount, technologyRelationsKey } from './workspace/TechnologyRelationsTab';
-import TechnologyVulnerabilitiesSection, { changesIdentifiers, useTechnologyVulnerabilities } from './workspace/TechnologyVulnerabilitiesSection';
+import TechnologyVulnerabilitiesSection, { readAgainAfter, useTechnologyVulnerabilities } from './workspace/TechnologyVulnerabilitiesSection';
+import SecurityTrackerNote from './workspace/SecurityTrackerNote';
 import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
@@ -204,7 +205,7 @@ export default function TechnologyWorkspacePage() {
       try {
         const res = await api.patch<TechnologyDetail>(`/technologies/${id}`, patch);
         setCache((prev) => ({ ...prev, ...res.data }));
-        await queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'technologies' || head === 'grid-filter-values' || (head === 'vulnerabilities' && changesIdentifiers(patch)) });
+        await queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'technologies' || head === 'grid-filter-values' || readAgainAfter(patch, head) });
       } catch (err) {
         setError(isDuplicateError(err)
           ? t('workspace.technology.messages.duplicateName')
@@ -348,6 +349,7 @@ export default function TechnologyWorkspacePage() {
         )}
         {routeTab === 'vulnerabilities' && (
           <Stack spacing={3.5}>
+            {technology.catalog_security_tracker && <SecurityTrackerNote url={technology.catalog_security_tracker} editor={technology.editor} />}
             <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={async () => { await technologyQuery.refetch(); }} onError={setError} />
             <TechnologyVulnerabilitiesSection technologyId={technology.id} canEdit={canManage} />
             <SoftwareIdentifiers software={technology} canManage={canManage} onChange={patchTechnology} />

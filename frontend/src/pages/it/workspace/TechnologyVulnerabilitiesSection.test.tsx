@@ -6,7 +6,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
 import { createAppTheme } from '../../../config/ThemeContext';
-import TechnologyVulnerabilitiesSection, { changesIdentifiers, type TechnologyVulnerabilityVersion } from './TechnologyVulnerabilitiesSection';
+import TechnologyVulnerabilitiesSection, { readAgainAfter, type TechnologyVulnerabilityVersion } from './TechnologyVulnerabilitiesSection';
 import { filterModelFromSearch } from '../VulnerabilitiesPage';
 
 vi.mock('../../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -318,8 +318,9 @@ describe('TechnologyVulnerabilitiesSection', () => {
     expect(link.getAttribute('href')).toBe('/it/technologies/TEC-7/vulnerabilities?sort=name#vulnerability-identifiers');
   });
 
-  it('says which changes of a record make its vulnerabilities other ones', () => {
-    expect([{ cpe_products: [] }, { cve_names: null }, { name: 'x' }].map(changesIdentifiers)).toEqual([true, true, false]);
+  it('says what is read again after a change of the record', () => {
+    expect([{ cpe_products: [] }, { cve_names: null }, { name: 'x' }].map((patch) => readAgainAfter(patch, 'vulnerabilities'))).toEqual([true, true, false]);
+    expect([readAgainAfter({ name: 'x' }, 'technology-catalog-suggestion'), readAgainAfter({ name: 'x' }, 'contracts')]).toEqual([true, false]);
   });
 
   it('reads again until the lines of identifiers just taken off are gone', async () => {

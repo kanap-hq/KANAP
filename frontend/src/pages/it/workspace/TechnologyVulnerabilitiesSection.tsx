@@ -101,8 +101,12 @@ const STATE_SENTENCES: Record<Exclude<VulnerabilitySearchState, 'searched'>, str
 /** A neutral table link: underline and teal on hover only. */
 const seeLinkSx = { color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } } as const;
 
-/** Whether a change of a record gives it identifiers, or takes them off: its vulnerabilities are other ones. */
-export const changesIdentifiers = (patch: object): boolean => 'cpe_products' in patch || 'cve_names' in patch;
+/**
+ * What is read again once a change of a record is saved, by the first word of its query: the product proposed for it,
+ * asked on screen before the change was written, and its vulnerabilities when its identifiers are other ones.
+ */
+export const readAgainAfter = (patch: object, head: unknown): boolean => head === 'technology-catalog-suggestion'
+  || (head === 'vulnerabilities' && ('cpe_products' in patch || 'cve_names' in patch));
 
 /** One read for the tab's badge and its section. */
 export const useTechnologyVulnerabilities = (technologyId: string, enabled: boolean) => useQuery({
