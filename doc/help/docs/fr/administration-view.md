@@ -2,7 +2,7 @@
 
 La page Zones d'administration montre qui administre quoi. Elle suit le modèle d'administration en tiers, une bonne pratique reconnue pour administrer les annuaires comme Active Directory : vos zones d'administration, les actifs de chacune, les points à corriger, puis vos services d'annuaire et vos domaines. Elle aide à répondre aux questions d'une revue NIS2 sur les accès à privilèges.
 
-Ouvrez-la depuis **Cartographie > Zones d'administration**, dans le groupe **Infrastructure**. Il faut `infrastructure:reader` pour la lire, et `infrastructure:member` pour y affecter des zones.
+Ouvrez-la depuis **Cartographie > Zones d'administration**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader` pour la lire, et `infrastructure:member` pour y affecter des zones.
 
 ## Avant de commencer
 

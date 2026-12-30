@@ -193,13 +193,13 @@ describe('module names', () => {
     }
   });
 
-  it('names the section of the IT landscape menu after the two entries it holds', () => {
-    const sections = Object.fromEntries(LANGUAGES.map((language) => [language, value(language, 'nav', 'sidebar.it.sections.referenceData')]));
+  it('names the IT landscape section of vulnerabilities, end of support, administration zones and incidents', () => {
+    const sections = Object.fromEntries(LANGUAGES.map((language) => [language, value(language, 'nav', 'sidebar.it.sections.securityAndRisks')]));
     expect(sections).toEqual({
-      en: 'Locations and technologies',
-      fr: 'Sites et technologies',
-      de: 'Standorte und Technologien',
-      es: 'Ubicaciones y tecnologías',
+      en: 'Security and risks',
+      fr: 'Sécurité et risques',
+      de: 'Sicherheit und Risiken',
+      es: 'Seguridad y riesgos',
     });
   });
 });

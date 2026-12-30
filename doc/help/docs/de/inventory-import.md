@@ -13,7 +13,7 @@ Ihre Datensätze ändern sich nur mit dieser Schaltfläche. Es gibt eine Ausnahm
 
 ## Wo Sie ihn finden
 
-- Pfad: **IT-Landschaft > Inventarimport**, in der Gruppe **Infrastruktur**, unter **Assets**
+- Pfad: **IT-Landschaft > Inventarimport**, unten im Menü, über **Einstellungen**
 - Route: `/it/inventory`
 - Berechtigung: `infrastructure:admin`, um die Seite zu sehen und für alles, was sie bietet. Um Software mit einer Ihrer Anwendungen zu verknüpfen, brauchen Sie außerdem `applications:member`. Um die Erfassung der Dienstprogramme zu beenden oder wieder aufzunehmen, brauchen Sie `settings:admin`.
 

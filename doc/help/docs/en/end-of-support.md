@@ -2,7 +2,7 @@
 
 The End of support report lists what has reached, or soon reaches, the end of its support, and what each item touches: the servers that run it and the applications that rely on it. It also names the projects, requests and tasks that deal with each deadline, and lets you attach or create one. A second view lists the missing data that keeps the report from answering.
 
-Open it from **IT Landscape > End of support**, in the **Operations** group. You need `infrastructure:reader`. The application columns and rows appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
+Open it from **IT Landscape > End of support**, in the **Security and risks** group. You need `infrastructure:reader`. The application columns and rows appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
 
 ## Deadlines
 

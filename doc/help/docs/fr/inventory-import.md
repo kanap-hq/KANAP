@@ -13,7 +13,7 @@ Vos fiches ne changent qu'avec ce bouton. Il y a une exception : la mise à jour
 
 ## Où le trouver
 
-- Chemin : **Cartographie > Import de l'inventaire**, dans le groupe **Infrastructure**, sous **Actifs**
+- Chemin : **Cartographie > Import de l'inventaire**, en bas du menu, au-dessus de **Paramètres**
 - Route : `/it/inventory`
 - Permission : `infrastructure:admin`, pour voir la page et pour tout ce qu'elle permet. Pour lier un logiciel à l'une de vos applications, il faut aussi `applications:member`. Pour arrêter ou reprendre le recensement des utilitaires, il faut `settings:admin`.
 

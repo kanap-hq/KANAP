@@ -1136,7 +1136,7 @@ describe('Layout IT menu', () => {
     return [...drawer.querySelectorAll('.MuiListSubheader-root, a')].map((node) => (node.textContent || '').trim());
   }
 
-  it('lists applications, infrastructure, reference data, then operations', () => {
+  it('lists applications, infrastructure, security and risks, then the import and the settings', () => {
     access.vulnerabilityFeed = true;
     const { container } = renderIt();
 
@@ -1147,18 +1147,17 @@ describe('Layout IT menu', () => {
       'nav:sidebar.it.interfaces',
       'nav:sidebar.it.interfaceMap',
       'nav:sidebar.it.sections.infrastructure',
+      'nav:sidebar.it.locations',
       'nav:sidebar.it.assets',
-      'nav:sidebar.it.inventory',
+      'nav:sidebar.it.technologies',
       'nav:sidebar.it.connections',
       'nav:sidebar.it.connectionMap',
-      'nav:sidebar.it.administrationView',
-      'nav:sidebar.it.sections.referenceData',
-      'nav:sidebar.it.locations',
-      'nav:sidebar.it.technologies',
-      'nav:sidebar.it.sections.operations',
-      'nav:sidebar.it.incidents',
-      'nav:sidebar.it.endOfSupport',
+      'nav:sidebar.it.sections.securityAndRisks',
       'nav:sidebar.it.vulnerabilities',
+      'nav:sidebar.it.endOfSupport',
+      'nav:sidebar.it.administrationView',
+      'nav:sidebar.it.incidents',
+      'nav:sidebar.it.inventory',
       'nav:sidebar.it.settings',
     ]);
     expect(screen.getByRole('link', { name: 'nav:sidebar.it.applications' })).toHaveAttribute('href', '/it/applications');
@@ -1195,7 +1194,7 @@ describe('Layout IT menu', () => {
     access.grants = { locations: 'reader' };
     const { container } = renderIt('/it/locations');
 
-    expect(navTexts(container)).toEqual(['nav:sidebar.it.sections.referenceData', 'nav:sidebar.it.locations']);
+    expect(navTexts(container)).toEqual(['nav:sidebar.it.sections.infrastructure', 'nav:sidebar.it.locations']);
   });
 
   it('shows the utilities, not the applications, to an infrastructure reader', () => {

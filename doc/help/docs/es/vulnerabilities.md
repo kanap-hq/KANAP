@@ -2,7 +2,7 @@
 
 La página Vulnerabilidades muestra las vulnerabilidades publicadas (CVE) que afectan a las versiones de su software en uso, y lo que alcanzan: los servidores que llevan una versión afectada y las aplicaciones que la usan. Dice qué actualizar primero. Usted revisa cada vulnerabilidad y anota lo que hizo al respecto. Este software son sus [tecnologías](technologies.md), sus [utilidades](utilities.md) y el [software seguido](applications.md#tracked-software) de sus aplicaciones.
 
-Ábrala desde **Panorama IT > Vulnerabilidades**, en el grupo **Operaciones**. Necesita `infrastructure:reader` para consultarla e `infrastructure:member` para cambiar un estado. Los recuentos y las listas de aplicaciones solo aparecen si también puede leer las aplicaciones.
+Ábrala desde **Panorama IT > Vulnerabilidades**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader` para consultarla e `infrastructure:member` para cambiar un estado. Los recuentos y las listas de aplicaciones solo aparecen si también puede leer las aplicaciones.
 
 ## Disponibilidad
 

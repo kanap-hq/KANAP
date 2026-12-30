@@ -13,7 +13,7 @@ Your records change only with this button. There is one exception: the automatic
 
 ## Where to find it
 
-- Path: **IT Landscape > Inventory import**, in the **Infrastructure** group, under **Assets**
+- Path: **IT Landscape > Inventory import**, at the bottom of the menu, above **Settings**
 - Route: `/it/inventory`
 - Permission: `infrastructure:admin`, to see the page and for everything it does. To link software to one of your applications, you also need `applications:member`. To stop or resume recording utilities, you need `settings:admin`.
 

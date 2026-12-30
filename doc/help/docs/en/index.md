@@ -52,25 +52,22 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 **Infrastructure**
 
+- [Locations](locations.md): Track datacenters and cloud regions
 - [Assets](assets.md): Manage infrastructure inventory (servers, VMs, containers, cloud instances)
-- [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, answer a few questions, then update Kadratis
+- [Technologies](technologies.md): Track the products your applications run on, their versions and their end of support
 - [Connections](connections.md): Track network and system connections
 - [Connection Map](connection-map.md): Visualize connection topology
-- [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers
 
-**Locations and technologies**
+**Security and risks**
 
-- [Locations](locations.md): Track datacenters and cloud regions
-- [Technologies](technologies.md): Track the products your applications run on, their versions and their end of support
-
-**Operations**
-
-- [Incidents](incidents.md): Record incidents and what they affect
-- [End of support](end-of-support.md): See what reaches its end of support and what it touches
 - [Vulnerabilities](vulnerabilities.md): Review the published vulnerabilities of the software in use
+- [End of support](end-of-support.md): See what reaches its end of support and what it touches
+- [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers
+- [Incidents](incidents.md): Record incidents and what they affect
 
-**Settings**
+**Inventory import and settings**
 
+- [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, answer a few questions, then update Kadratis
 - [IT Landscape Settings](it-ops-settings.md): Configure dropdown values and catalogs
 - [Netbox synchronisation](netbox.md): Keep your assets in step with your Netbox inventory, reviewed on **Inventory import**
 

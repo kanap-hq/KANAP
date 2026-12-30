@@ -2,7 +2,7 @@
 
 The Vulnerabilities page shows the published vulnerabilities (CVE) that concern the versions of the software you use, and what they reach: the servers that carry a concerned version and the applications that use it. It says what to update first. You review each vulnerability and record what you did about it. The software is your [technologies](technologies.md), your [utilities](utilities.md) and the [tracked software](applications.md#tracked-software) of your applications.
 
-Open it from **IT Landscape > Vulnerabilities**, in the **Operations** group. You need `infrastructure:reader` to view it and `infrastructure:member` to change a state. The application counts and lists appear only if you can also read applications.
+Open it from **IT Landscape > Vulnerabilities**, in the **Security and risks** group. You need `infrastructure:reader` to view it and `infrastructure:member` to change a state. The application counts and lists appear only if you can also read applications.
 
 ## Availability
 

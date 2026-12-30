@@ -2,7 +2,7 @@
 
 Der Bericht Supportende listet, was das Ende seines Supports erreicht hat oder bald erreicht, und was jedes Element betrifft: die Server, auf denen es läuft, und die Anwendungen, die davon abhängen. Er nennt auch die Projekte, Anfragen und Aufgaben, die jede Frist behandeln, und Sie können dort welche zuordnen oder erstellen. Eine zweite Ansicht listet die fehlenden Daten, die den Bericht an einer Antwort hindern.
 
-Öffnen Sie ihn über **IT-Landschaft > Supportende**, in der Gruppe **Betrieb**. Sie benötigen `infrastructure:reader`. Die Spalten und Zeilen zu Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen. Für das, was jede Frist behandelt, gelten eigene Rechte (siehe [Bearbeitet durch](#bearbeitet-durch)).
+Öffnen Sie ihn über **IT-Landschaft > Supportende**, in der Gruppe **Sicherheit und Risiken**. Sie benötigen `infrastructure:reader`. Die Spalten und Zeilen zu Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen. Für das, was jede Frist behandelt, gelten eigene Rechte (siehe [Bearbeitet durch](#bearbeitet-durch)).
 
 ## Fristen
 
