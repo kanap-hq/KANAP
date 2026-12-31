@@ -2,7 +2,7 @@
 
 The End of support report lists what has reached, or soon reaches, the end of its support, and what each item touches: the servers that run it and the applications that rely on it. It also names the projects, requests and tasks that deal with each deadline, and lets you attach or create one. A second list shows the missing data that keeps the report from answering.
 
-Open it from **IT Landscape > End of support**, in the **Security and risks** group. You need `infrastructure:reader`. The application columns and rows appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
+Open it from **IT Landscape > End of support**, in the **Security and risks** group. You need `infrastructure:reader`. The application columns, rows and filter choices appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
 
 ## Deadlines
 
@@ -27,9 +27,10 @@ Retired assets, disabled applications and versions nobody uses are left out. So 
 
 - **Type** and **State**: tick one or more values.
 - **Handled by**: tick one or more of **Nothing planned**, **Requested**, **Ends too late**, **Planned**, **Not visible to you** and **Servers not covered**.
-- **End date** filters on the date the column shows.
+- **End date** sorts and filters on the date the column shows.
+- **Server names**, **Application names** and **Servers not covered** can be filtered. They have no sort.
 
-The address of the page keeps the horizon, the filters and the sort: copy it to share the list as you see it.
+The address of the page keeps the horizon, the search, the filters and the sort. Copy it to share the list.
 
 **State**:
 
@@ -37,7 +38,7 @@ The address of the page keeps the horizon, the filters and the sort: copy it to 
 - **Extended support**: standard support has ended, extended support still runs. **End date** gives the end of standard support. Hover the state, or open the row, to see until when extended support runs.
 - **Ends soon**: support ends within the horizon.
 
-**What an item touches**: click a row to open a panel on the right, with the servers and the applications behind its counts, and the projects, requests and tasks that deal with it. Each name opens its record, the item's own at the top. Close the panel to go back to the list where you left it.
+**What an item touches**: click a row to open a panel on the right, with the servers and the applications behind its counts, and the projects, requests and tasks that deal with it. Each name opens its record. The name at the top opens the item's own record. Close the panel to go back to the list where you left it.
 
 - A technology version touches the servers it is installed on, and the applications that declare it or are hosted on a server that carries it (including the virtual machines inside such a server).
 - An operating system touches the servers that run that version, the applications deployed on them and on what they contain, and the applications that declare it on their **Operations** tab. The link at the top of its panel opens the technology.
@@ -128,7 +129,7 @@ The rows about applications need the right to read applications.
 
 ## Export
 
-**Export** downloads the list on screen as a CSV or Excel file: the rows its horizon, filters and search keep, in the order of the list, with the columns you see. Headers follow the language of your screen, and dates are real dates in the Excel file, which adds a **Parameters** sheet with the filters. A column that shows a reference and a name gives two in the file. **Handled by** gives four: **Handled by: references**, **Handled by: names**, **Not visible to you** (how many more you may not read) and **Handling** (the state). See [Reporting](reports.md#export-options).
+**Export** downloads the list on screen as a CSV or Excel file: the rows its horizon, filters and search keep, in the order of the list, with the columns you see. Headers follow the language of your screen, and dates are real dates in the Excel file, which adds a **Parameters** sheet with the filters. **Item** and **Record** give two columns each: the reference and the name. **Handled by** gives four columns: **Handled by: references**, **Handled by: names**, **Not visible to you** (how many more you may not read) and **Handling** (the state). The button is greyed out until the list on screen has loaded. See [CSV and Excel files](csv-files.md).
 
 ## Ask the assistant
 

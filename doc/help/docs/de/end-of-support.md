@@ -1,12 +1,12 @@
 # Supportende
 
-Der Bericht Supportende listet, was das Ende seines Supports erreicht hat oder bald erreicht, und was jedes Element betrifft: die Server, auf denen es läuft, und die Anwendungen, die davon abhängen. Er nennt auch die Projekte, Anfragen und Aufgaben, die jede Frist behandeln, und Sie können dort welche zuordnen oder erstellen. Eine zweite Ansicht listet die fehlenden Daten, die den Bericht an einer Antwort hindern.
+Der Bericht Supportende listet, was das Ende seines Supports erreicht hat oder bald erreicht, und was jedes Element betrifft: die Server, auf denen es läuft, und die Anwendungen, die davon abhängen. Er nennt auch die Projekte, Anfragen und Aufgaben, die jede Frist behandeln, und Sie können dort welche zuordnen oder erstellen. Eine zweite Liste zeigt die fehlenden Daten, die den Bericht an einer Antwort hindern.
 
-Öffnen Sie ihn über **IT-Landschaft > Supportende**, in der Gruppe **Sicherheit und Risiken**. Sie benötigen `infrastructure:reader`. Die Spalten und Zeilen zu Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen. Für das, was jede Frist behandelt, gelten eigene Rechte (siehe [Bearbeitet durch](#bearbeitet-durch)).
+Öffnen Sie ihn über **IT-Landschaft > Supportende**, in der Gruppe **Sicherheit und Risiken**. Sie benötigen `infrastructure:reader`. Die Spalten, Zeilen und Filterwerte zu Anwendungen erscheinen nur, wenn Sie auch Anwendungen lesen dürfen. Für das, was jede Frist behandelt, gelten eigene Rechte (siehe [Bearbeitet durch](#bearbeitet-durch)).
 
 ## Fristen
 
-Die Ansicht **Fristen** zeigt eine Zeile pro Element, dessen Support beendet ist oder innerhalb des Zeitraums endet.
+Die Liste **Fristen** zeigt eine Zeile pro Element, dessen Support beendet ist oder innerhalb des Zeitraums endet.
 
 Was der Bericht überwacht:
 
@@ -19,24 +19,29 @@ Was der Bericht überwacht:
 
 Ausgemusterte Assets, deaktivierte Anwendungen und Versionen, die niemand nutzt, bleiben außen vor. Das gilt auch für [Dienstprogramme](utilities.md): Ihre Supportenden stehen in ihren eigenen Datensätzen.
 
-**Filter**:
+**Zeitraum**, über der Liste: 6, 12, 24 oder 36 Monate. Standardmäßig 12 Monate.
 
-- **Typ**: Haken Sie einen oder mehrere der vier Typen an. **Alle Typen** entfernt den Filter.
-- **Zeitraum**: 6, 12, 24 oder 36 Monate. Standardmäßig 12 Monate.
-- **Bearbeitet durch**: Haken Sie einen oder mehrere der Werte **Nichts geplant**, **Anfrage offen**, **Endet zu spät** und **Nicht abgedeckte Server** an. **Alle** entfernt den Filter.
+**Spalten**: **Typ**, **Element** (seine Referenz und sein Name), **Version**, **Enddatum**, **Status**, **Bearbeitet durch**, **Server** und **Anwendungen** (wie viele jedes Element betrifft). **Spalten auswählen** fügt **Erweiterter Support bis**, **Servernamen**, **Anwendungsnamen**, **Spätestes geplantes Ende** (das späteste Datum unter dem, was die Frist behandelt) und **Nicht abgedeckte Server** (ihre Namen) hinzu.
 
-**Spalten**: **Typ**, **Element** (öffnet den Datensatz), **Version**, **Enddatum**, **Status**, **Bearbeitet durch**, **Server** und **Anwendungen** (wie viele jedes Element betrifft).
+**Sortieren, filtern und suchen** Sie wie in jeder Liste: Klicken Sie zum Sortieren auf eine Spaltenüberschrift, filtern Sie mit dem Feld darunter, und finden Sie ein Element über das Suchfeld nach Name, Version oder Referenz.
+
+- **Typ** und **Status**: Haken Sie einen oder mehrere Werte an.
+- **Bearbeitet durch**: Haken Sie einen oder mehrere der Werte **Nichts geplant**, **Anfrage offen**, **Endet zu spät**, **Geplant**, **Für Sie nicht sichtbar** und **Nicht abgedeckte Server** an.
+- **Enddatum** sortiert und filtert nach dem Datum, das die Spalte zeigt.
+- **Servernamen**, **Anwendungsnamen** und **Nicht abgedeckte Server** lassen sich filtern. Eine Sortierung haben diese Spalten nicht.
+
+Die Adresse der Seite behält den Zeitraum, die Suche, die Filter und die Sortierung. Kopieren Sie sie, um die Liste zu teilen.
 
 **Status**:
 
 - **Ohne Support**: Alle Enddaten sind überschritten.
-- **Erweiterter Support**: Der Standardsupport ist beendet, der erweiterte Support läuft noch. **Enddatum** nennt das Ende des Standardsupports, und der Status sagt, bis wann der erweiterte Support läuft.
+- **Erweiterter Support**: Der Standardsupport ist beendet, der erweiterte Support läuft noch. **Enddatum** nennt das Ende des Standardsupports. Fahren Sie mit der Maus über den Status oder öffnen Sie die Zeile, um zu sehen, bis wann der erweiterte Support läuft.
 - **Endet bald**: Der Support endet innerhalb des Zeitraums.
 
-**Was ein Element betrifft**: Klicken Sie auf eine Zeile, um die Server und Anwendungen hinter ihren Zählern sowie die Projekte, Anfragen und Aufgaben aufzuklappen, die sie behandeln. Jeder Name öffnet seinen Datensatz.
+**Was ein Element betrifft**: Klicken Sie auf eine Zeile, um rechts einen Bereich mit den Servern und Anwendungen hinter ihren Zählern sowie den Projekten, Anfragen und Aufgaben zu öffnen, die sie behandeln. Jeder Name öffnet seinen Datensatz. Der Name oben im Bereich öffnet den Datensatz des Elements. Schließen Sie den Bereich, um zur Liste an derselben Stelle zurückzukehren.
 
 - Eine Technologieversion betrifft die Server, auf denen sie installiert ist, und die Anwendungen, die sie deklarieren oder auf einem Server gehostet werden, der sie trägt (einschließlich der virtuellen Maschinen in einem solchen Server).
-- Ein Betriebssystem betrifft die Server, die diese Version nutzen, die Anwendungen, die auf ihnen und auf dem, was sie enthalten, bereitgestellt sind, und die Anwendungen, die es in ihrem Reiter **Betrieb** angeben. Seine Zeile öffnet die Technologie.
+- Ein Betriebssystem betrifft die Server, die diese Version nutzen, die Anwendungen, die auf ihnen und auf dem, was sie enthalten, bereitgestellt sind, und die Anwendungen, die es in ihrem Reiter **Betrieb** angeben. Der Link oben in seinem Bereich öffnet die Technologie.
 - Eine Hardware betrifft ihre Server, was diese enthalten, und die Anwendungen, die auf all diesen bereitgestellt sind. Die Hardware selbst ist keiner ihrer Server.
 - Eine Anwendung betrifft die Server, auf denen sie bereitgestellt ist. Bei einem Cluster sind das der Cluster und seine Mitglieder in Betrieb.
 
@@ -52,7 +57,7 @@ Was Sie wählen:
 - **Eine Anfrage**: wenn die Arbeit durch die Genehmigung und die Roadmap gehen muss.
 - **Ein Projekt**: wenn die Arbeit bereits beschlossen ist.
 
-**Zuordnen**: Klicken Sie in der Spalte auf **+**. Dann haben Sie zwei Möglichkeiten:
+**Zuordnen**: Klicken Sie in der Spalte oder im Bereich auf **+**. Dann haben Sie zwei Möglichkeiten:
 
 - Suchen Sie unter den offenen Projekten, Anfragen und Aufgaben nach Name oder Referenz und wählen Sie einen Eintrag.
 - Oder wählen Sie unter der Liste **Neue Aufgabe**, **Neue Anfrage** oder **Neues Projekt**. Der Name lautet zum Beispiel „Supportende: PostgreSQL 14“ oder so, wie Sie ihn eingegeben haben.
@@ -70,6 +75,8 @@ Ordnen Sie so viele zu, wie Sie brauchen, gleich welcher Art: zum Beispiel ein P
 
 **Umwandlungen werden für Sie verfolgt**: Wenn eine zugeordnete Anfrage genehmigt und [in ein Projekt umgewandelt](portfolio-requests.md#eine-anfrage-in-ein-projekt-umwandeln) wird, ersetzt das Projekt sie im Bericht, mit dem Hinweis „Aus REQ-12“. Ist die Anfrage mit mehreren Projekten verknüpft, erscheinen alle. Eine [in eine Anfrage umgewandelte](tasks.md#eine-aufgabe-in-eine-anfrage-umwandeln) Aufgabe wird ebenso verfolgt. Sie müssen nichts erneut zuordnen.
 
+Die Spalte nennt den Datensatz, der die Frist behandelt, oder zählt sie nach Art, wenn es mehrere sind. Fahren Sie mit der Maus darüber, um Namen und Daten zu sehen.
+
 **Was die Spalte sagt**:
 
 - **Nichts geplant**: Nichts Offenes behandelt die Frist.
@@ -81,12 +88,12 @@ Ein Projekt oder eine Aufgabe im Status **Erledigt** oder **Abgebrochen** zählt
 
 **Nicht abgedeckte Server**: Bei einer Technologie oder einem Betriebssystem vergleicht Kadratis die Server der Zeile mit denen, die mit den zugeordneten Projekten, Anfragen und Aufgaben verknüpft sind. Sind Server mit keinem dieser Einträge verknüpft, nennt die Spalte ihre Anzahl, zum Beispiel „2 Server nicht abgedeckt“. So decken Sie sie ab:
 
-- Verknüpfen Sie sie mit einem der bereits zugeordneten Projekte, Anfragen oder Aufgaben: Klappen Sie die Zeile auf und klicken Sie am Ende des Eintrags auf das Verknüpfungssymbol. Die noch fehlenden Server und Anwendungen sind im Fenster angehakt, die bereits verknüpften bleiben unverändert.
+- Verknüpfen Sie sie mit einem der bereits zugeordneten Projekte, Anfragen oder Aufgaben: Öffnen Sie die Zeile und klicken Sie am Ende des Eintrags auf das Verknüpfungssymbol. Die noch fehlenden Server und Anwendungen sind im Fenster angehakt, die bereits verknüpften bleiben unverändert.
 - Oder ordnen Sie ihnen ein weiteres Projekt, eine weitere Anfrage oder eine weitere Aufgabe zu, oder erstellen Sie sie.
 
 Verknüpfungen, die Sie auf der Seite des Projekts, der Anfrage oder der Aufgabe hinzufügen oder entfernen, zählen ebenfalls. Auch was Sie nicht lesen dürfen, zählt mit. Eine Anwendung und eine Hardware werden als Ganzes behandelt: Für sie werden keine Server gezählt.
 
-**Klappen Sie die Zeile auf**, um Folgendes zu sehen:
+**Öffnen Sie die Zeile**, um Folgendes zu sehen:
 
 - **Bearbeitet durch**: jedes Projekt, jede Anfrage oder jede Aufgabe mit Status, Datum und, bei einer Technologie oder einem Betriebssystem, der Anzahl der verknüpften Server, zum Beispiel „3 von 8 Servern“. Das Verknüpfungssymbol verknüpft weitere Server und Anwendungen damit. Das Kreuz am Ende der Zeile hebt die Zuordnung auf. Bei einem Projekt, das aus einer Anfrage stammt, hebt das Kreuz die Zuordnung der Anfrage auf.
 - **Weitere verknüpfte Projekte und Anfragen**: diejenigen, die aus einem anderen Grund mit dem Element oder mit den in der Zeile gezählten Servern verknüpft sind. Bei Servern nennt die Zeile deren Anzahl. Sie zählen nicht in der Spalte. Wenn einer dieser Einträge die Frist behandelt, klicken Sie in seiner Zeile auf **Zuordnen**.
@@ -105,7 +112,7 @@ Das Zuordnen und das Aufheben erscheinen im Verlauf des Elements und in dem des 
 
 ## Fehlende Daten
 
-Die Ansicht **Fehlende Daten** listet die Datensätze, die zu ergänzen sind, damit die Fristen stimmen. Klicken Sie auf eine Zeile, um den Datensatz zu öffnen.
+Die Liste **Fehlende Daten** zeigt die Datensätze, die zu ergänzen sind, damit die Fristen stimmen. Sie lässt sich nach **Fehlende Daten**, **Datensatz**, **Verknüpft mit** und **Version** sortieren und filtern; **Spalten auswählen** fügt **Datensatztyp** hinzu. Klicken Sie auf eine Zeile, um den Datensatz zu öffnen.
 
 | Fehlende Daten | Was es bedeutet |
 |---|---|
@@ -120,13 +127,13 @@ Die Ansicht **Fehlende Daten** listet die Datensätze, die zu ergänzen sind, da
 
 Die Zeilen zu Anwendungen erfordern das Recht, Anwendungen zu lesen.
 
-## Export und Druck
+## Export
 
-**Tabelle exportieren** lädt die angezeigte Liste als CSV- oder Excel-Datei herunter: die Fristen mit dem aktuellen Zeitraum und den Filtern **Typ** und **Bearbeitet durch** oder die fehlenden Daten. Die Spaltenköpfe folgen der Sprache Ihres Bildschirms, und Datumsangaben sind in der Excel-Datei echte Datumswerte; sie fügt ein Blatt **Parameter** hinzu. Wenn Sie die Spalte **Bearbeitet durch** sehen, enden die Fristen mit sechs weiteren Spalten: **Bearbeitet durch: Referenzen**, **Bearbeitet durch: Namen**, **Für Sie nicht sichtbar** (wie viele weitere Sie nicht lesen dürfen), **Spätestes geplantes Ende** (das späteste Datum), **Bearbeitung** (der Stand) und **Nicht abgedeckte Server** (ihre Namen). Siehe [Berichte](reports.md#export-options). **Drucken / Als PDF speichern** druckt den Bericht.
+**Exportieren** lädt die angezeigte Liste als CSV- oder Excel-Datei herunter: die Zeilen, die Zeitraum, Filter und Suche übrig lassen, in der Reihenfolge der Liste und mit den Spalten, die Sie sehen. Die Spaltenköpfe folgen der Sprache Ihres Bildschirms, und Datumsangaben sind in der Excel-Datei echte Datumswerte; sie fügt ein Blatt **Parameter** mit den Filtern hinzu. **Element** und **Datensatz** ergeben je zwei Spalten: die Referenz und den Namen. **Bearbeitet durch** ergibt vier Spalten: **Bearbeitet durch: Referenzen**, **Bearbeitet durch: Namen**, **Für Sie nicht sichtbar** (wie viele weitere Sie nicht lesen dürfen) und **Bearbeitung** (der Stand). Die Schaltfläche ist ausgegraut, bis die angezeigte Liste geladen ist. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
 ## Den Assistenten fragen
 
-[Kad](ai-assistant.md) liest beide Ansichten, **Fristen** und **Fehlende Daten**, mit denselben Rechten wie der Bericht. Es nennt jedes Element mit seiner Referenz (`APP-4`, `AST-12`, `TEC-3`) und liest einen Zeitraum auf einmal: 6, 12, 24 oder 36 Monate. Kad listet die Fristen 30 auf einmal und kann die folgenden Seiten lesen; seine Anzahlen und Summen decken jede Frist ab. Wenn Sie keine Anwendungen lesen dürfen, sagt Kad, dass es die Zeilen der Anwendungen ausgelassen hat.
+[Kad](ai-assistant.md) liest beide Listen, **Fristen** und **Fehlende Daten**, mit denselben Rechten wie der Bericht. Es nennt jedes Element mit seiner Referenz (`APP-4`, `AST-12`, `TEC-3`) und liest einen Zeitraum auf einmal: 6, 12, 24 oder 36 Monate. Kad listet die Fristen 30 auf einmal und kann die folgenden Seiten lesen; seine Anzahlen und Summen decken jede Frist ab. Wenn Sie keine Anwendungen lesen dürfen, sagt Kad, dass es die Zeilen der Anwendungen ausgelassen hat.
 
 Kad liest auch, was jede Frist behandelt: die Projekte, Anfragen und Aufgaben, ihre Referenzen und Namen, den Stand der Frist und die nicht abgedeckten Server. Die weiteren verknüpften Projekte und Anfragen nennt es getrennt. Es kann die Fristen danach filtern und zählen. Es sagt, wenn einige davon außerhalb Ihrer Rechte liegen.
 
