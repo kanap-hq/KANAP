@@ -77,7 +77,7 @@ describe('ConnectionOverviewTab risk derivation', () => {
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
     const hr = rows.find((row) => row.textContent?.includes('INT-1'))!;
-    expect(hr.textContent).toContain('PROD, QA');
+    expect(hr.textContent).toContain('Prod, QA');
   });
 });
 

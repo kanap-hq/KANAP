@@ -31,6 +31,7 @@ import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 import { classificationText } from '../../../utils/applicationClassification';
+import { environmentLabel } from '../../../utils/applicationEnvironments';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import ConnectionInterfaceLinksTable from '../components/connection-interface-links/ConnectionInterfaceLinksTable';
 import { usagesOf, type InterfaceLinksReading } from '../components/connection-interface-links/connectionInterfaceLinks';
@@ -465,7 +466,7 @@ export default function ConnectionOverviewTab({
                       </Typography>
                       <Typography component="span" sx={{ fontSize: 13 }}>{row.interface_name}</Typography>
                       <Typography component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>
-                        {row.environments.map((env) => env.toUpperCase()).join(', ')}
+                        {row.environments.map((env) => environmentLabel((key) => t(`it:${key}`), env)).join(', ')}
                       </Typography>
                     </Stack>
                   </TableCell>
