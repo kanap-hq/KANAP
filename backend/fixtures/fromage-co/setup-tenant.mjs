@@ -60,7 +60,7 @@ import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFix
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
 import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams, workdayReviews } from './portfolio-story.mjs';
-import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
+import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, createDemoAgent, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -2533,8 +2533,12 @@ async function ensureDemoAgent(serviceDeskLibrary) {
     agent = updated?.agent_definition ?? agent;
     ok(`Updated agent '${AGENT_NAME}'`);
   } else {
-    const created = await apiPost(`${cp}/agents`, agentBody);
-    agent = created?.agent_definition ?? created;
+    agent = await createDemoAgent(() => apiPost(`${cp}/agents`, agentBody));
+    if (!agent) {
+      info(`The mock ticketing tool is not connected in this workspace: '${AGENT_NAME}' is not created`);
+      await turnAssistantOn();
+      return;
+    }
     ok(`Created agent '${AGENT_NAME}'`);
   }
 

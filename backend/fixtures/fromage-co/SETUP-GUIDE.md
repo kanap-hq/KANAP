@@ -3,7 +3,7 @@
 Fromage & Co is the KANAP demo tenant: a European cheese group with four legal
 entities, ~50 applications, spend/CAPEX budgets, a project portfolio, an IT
 landscape with interfaces and connections, a Service Desk knowledge library,
-and a demo AI agent working mock helpdesk tickets.
+and, where the mock ticketing connection exists, a demo AI agent working mock helpdesk tickets.
 
 On a KANAP cloud workspace you do not need the runner: an Administrator loads the same
 set from **Admin** → **Sample data** and erases it from the same page.
@@ -174,7 +174,10 @@ its own: load the current dataset on a new tenant instead.
    knowledge search finds them during triage. The runner turns the assistant
    on and triggers one ingestion poll and one mock triage so the Activity and
    Approvals pages have content immediately (on the KANAP included model, once
-   it is confirmed: see "AI prerequisites").
+   it is confirmed: see "AI prerequisites"). An agent is created on a connection
+   that is set up only, and a new workspace has no mock connection: the runner
+   then says so, creates no agent, turns the assistant on and goes on. A
+   workspace that already has the agent keeps it.
 
 Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
 `--shift-years`, `--today` (see "Dates and years"), `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
