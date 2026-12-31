@@ -60,10 +60,18 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
   const committedRef = React.useRef(normalizedYmd);
   React.useEffect(() => { committedRef.current = normalizedYmd; }, [normalizedYmd]);
 
-  // sync from value (skip while the user is editing, and keep an invalid typed text on screen)
+  // sync from value (skip while the user is editing, and keep an invalid typed text on screen). A
+  // focused field nobody typed in follows the value: a date that arrives after the focus would
+  // otherwise be missing from the text, and leaving the field would clear it.
+  const syncedYmdRef = React.useRef(normalizedYmd);
   React.useEffect(() => {
-    if (!focused && !invalid) setText(ymdToEu(normalizedYmd, sep));
-  }, [normalizedYmd, focused, sep, invalid]);
+    const untouched = text === ymdToEu(syncedYmdRef.current, sep);
+    const arrived = syncedYmdRef.current !== normalizedYmd;
+    syncedYmdRef.current = normalizedYmd;
+    if (invalid || (focused && !(untouched && arrived))) return;
+    if (focused) justFocusedRef.current = true;
+    setText(ymdToEu(normalizedYmd, sep));
+  }, [normalizedYmd, focused, sep, invalid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // At rest the field shows the charter display format; numeric dd/mm/yyyy (dd.mm.yyyy) only while editing.
   const restText = normalizedYmd ? formatShortDate(normalizedYmd, locale) : '';
@@ -130,7 +138,7 @@ export default function DateEUField({ label, valueYmd = '', onChangeYmd, disable
     if (!focused || !justFocusedRef.current) return;
     justFocusedRef.current = false;
     inputRef.current?.select();
-  }, [focused]);
+  }, [focused, text]);
 
   // Put the caret back where the edited digit now sits, once the formatted text is rendered.
   React.useLayoutEffect(() => {

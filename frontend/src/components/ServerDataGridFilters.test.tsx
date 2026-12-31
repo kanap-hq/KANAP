@@ -532,6 +532,56 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     await waitFor(() => expect(document.querySelector('.ag-popup input[inputmode="numeric"]')).not.toBeNull());
   }, 30_000);
 
+  it('date filter: Escape closes the menu opened from the cell, whose date field has the focus', async () => {
+    layoutPopups();
+    await mount({ withDateColumn: true, withDateMenu: true });
+    const button = floatingFilterCell('due').querySelector('button')!;
+    // The first opening builds the filter, the next one shows it again.
+    for (const opening of ['first', 'second']) {
+      button.focus();
+      fireEvent.click(button);
+      const input = await waitFor(() => {
+        const field = document.querySelector('.ag-popup .ag-filter-date-from input');
+        expect(field, opening).not.toBeNull();
+        return field!;
+      });
+      await waitFor(() => expect(document.activeElement, opening).toBe(input));
+      await quiet();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      await waitFor(() => expect(document.querySelector('.ag-popup'), opening).toBeNull());
+    }
+  }, 30_000);
+
+  it('date filter: a page that rebuilds its columns under the open menu keeps the filter', async () => {
+    layoutPopups();
+    const { api } = await mount({ withDateColumn: true, withDateMenu: true });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    const field = () => document.querySelector('.ag-popup .ag-filter-date-from input') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    fireEvent.change(field(), { target: { value: '02012025' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    await waitFor(() => expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00'));
+    const before = field();
+    act(() => { api().setGridOption('columnDefs', api().getColumnDefs()!.map((col: object) => ({ ...col }))); });
+    await waitFor(() => expect(field()).not.toBe(before));
+    await quiet();
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toBe('02/01/2025');
+    act(() => field().blur());
+    await quiet();
+    expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00');
+  }, 30_000);
+
+  it('date filter: Escape closes the menu on a condition that takes no date', async () => {
+    layoutPopups();
+    await mount({ withDateColumn: true, withDateMenu: true, initialFilterModel: { due: { filterType: 'date', type: 'blank', dateFrom: null, dateTo: null } } });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    await waitFor(() => expect(document.querySelector('.ag-popup')?.contains(document.activeElement)).toBe(true));
+    await quiet();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('.ag-popup')).toBeNull());
+  }, 30_000);
+
   it('a date column opens wide enough for its filter, and keeps the width the person saved', async () => {
     const first = await mount({ withDateColumn: true, columnPreferencesKey: 'things' });
     expect(first.api().getColumn('due').getActualWidth()).toBe(160);

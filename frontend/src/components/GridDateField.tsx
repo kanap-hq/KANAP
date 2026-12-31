@@ -1,5 +1,6 @@
+import React from 'react';
 import type { IFilterParams } from 'ag-grid-community';
-import type { CustomDateProps } from 'ag-grid-react';
+import { useGridDate, type CustomDateProps } from 'ag-grid-react';
 import DateEUField from './fields/DateEUField';
 
 /**
@@ -33,16 +34,33 @@ export function ymdToDate(ymd: string): Date | null {
 }
 
 export default function GridDateField({ date, onDateChange, filterParams, api }: CustomDateProps) {
+  // An opened filter menu takes the focus, as with the grid's own date input: a date can be typed at
+  // once, and Escape closes the menu, which the grid does only while the focus is in it.
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const takeFocus = React.useCallback(() => {
+    const popup = rootRef.current?.closest('.ag-popup');
+    if (!popup || popup.contains(document.activeElement)) return;
+    // The first date of the menu does it, not the end of a range nor a second condition added later.
+    const first = popup.querySelector<HTMLElement>('.ag-filter-date-from');
+    if (!first?.contains(rootRef.current)) return;
+    // Blank and Not blank hide the date: the focus goes to the choice of the condition.
+    popup.querySelector<HTMLElement>(first.classList.contains('ag-hidden') ? '.ag-picker-field-wrapper' : '.ag-filter-date-from input')?.focus();
+  }, []);
+  useGridDate({ afterGuiAttached: takeFocus });
+  // The opening that builds the filter calls the above before this field is drawn.
+  React.useEffect(takeFocus, [takeFocus]);
   // The filter menu hands the column it filters, which names the field.
   const column = (filterParams as Partial<IFilterParams> | undefined)?.column;
   return (
-    <DateEUField
-      label={(column && api.getDisplayNameForColumn(column, 'header')) || ''}
-      hideLabel
-      valueYmd={dateToYmd(date)}
-      onChangeYmd={(ymd) => onDateChange(ymd ? ymdToDate(ymd) : null)}
-      popoverClassName={GRID_POPUP_CLASS}
-    />
+    <div ref={rootRef}>
+      <DateEUField
+        label={(column && api.getDisplayNameForColumn(column, 'header')) || ''}
+        hideLabel
+        valueYmd={dateToYmd(date)}
+        onChangeYmd={(ymd) => onDateChange(ymd ? ymdToDate(ymd) : null)}
+        popoverClassName={GRID_POPUP_CLASS}
+      />
+    </div>
   );
 }
 
