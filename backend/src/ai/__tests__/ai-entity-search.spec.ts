@@ -36,24 +36,6 @@ function createContext(query: (sql: string, params?: unknown[]) => Promise<unkno
   };
 }
 
-async function withFlag<T>(value: string | undefined, run: () => Promise<T>): Promise<T> {
-  const previous = process.env.AI_SEARCH_INDEX_ENABLED;
-  if (value === undefined) {
-    delete process.env.AI_SEARCH_INDEX_ENABLED;
-  } else {
-    process.env.AI_SEARCH_INDEX_ENABLED = value;
-  }
-  try {
-    return await run();
-  } finally {
-    if (previous === undefined) {
-      delete process.env.AI_SEARCH_INDEX_ENABLED;
-    } else {
-      process.env.AI_SEARCH_INDEX_ENABLED = previous;
-    }
-  }
-}
-
 const isIndexSearch = (sql: string) => sql.includes('FROM search_index');
 
 async function testIndexedSearchAllReadsBothBudgetNatureTypes() {
@@ -85,51 +67,6 @@ async function testIndexedSearchAllReadsBothBudgetNatureTypes() {
   assert.equal(sqlStatements.some((sql) => sql.includes('SAVEPOINT')), false);
   assert.equal(searchStatements[0].includes(`websearch_to_tsquery('kanap_fr'`), true);
   assert.equal(searchStatements[0].includes('similarity(label,'), true);
-}
-
-/** The historical per-nature budget search is gone: with the flag off the family still reads the index. */
-async function testNoLegacyBudgetSearch() {
-  await withFlag('false', async () => {
-    const sqlStatements: string[] = [];
-    const service = createService();
-    const context = createContext(async (sql) => {
-      sqlStatements.push(sql);
-      return [];
-    });
-
-    await service.searchAll(context as any, {
-      query: 'Eva Fried task',
-      entity_types: ['budget_lines'],
-      limit: 10,
-    });
-
-    assert.equal(sqlStatements.some(isIndexSearch), true, 'budget lines read the index');
-    assert.equal(sqlStatements.some((sql) => sql.includes('FROM spend_items')), false, 'no legacy budget search');
-  });
-}
-
-/** A failing legacy search is reported, not fatal: contracts still use the historical path. */
-async function testLegacySearchAllReportsPartialEntityFailures() {
-  await withFlag('false', async () => {
-    const service = createService();
-    const context = createContext(async (sql) => {
-      if (sql.includes('FROM contracts c')) {
-        throw new Error('invalid input value for enum status_state: ""');
-      }
-      return [];
-    });
-
-    const result = await service.searchAll(context as any, {
-      query: 'contract',
-      entity_types: ['contracts', 'applications'],
-      limit: 10,
-    });
-
-    assert.equal(result.complete, false);
-    assert.equal(result.truncated, false);
-    assert.deepEqual((result as any).failed_entity_types, ['contracts']);
-    assert.equal((result as any).warnings[0].entity_type, 'contracts');
-  });
 }
 
 async function testIndexedSearchAllAppliesParticipationScope() {
@@ -341,26 +278,6 @@ async function testOverflowNumberBindsNullInt() {
   assert.equal(bound[0][4], 12, 'a record number that fits is still matched exactly');
 }
 
-async function testLegacyOverflowNumberBindsNullInt() {
-  await withFlag('false', async () => {
-    const bound: unknown[][] = [];
-    const service = createService();
-    const context = createContext(async (sql, params) => {
-      if (sql.includes('i.item_number = $1')) bound.push(params ?? []);
-      return [];
-    });
-    const result = await service.searchAll(context as any, {
-      query: 'INC-8149356107',
-      entity_types: ['incidents'],
-      limit: 10,
-    });
-    assert.deepEqual(result.failed_entity_types, [], JSON.stringify(result.warnings));
-    assert.equal(bound.length, 1);
-    assert.equal(bound[0][0], null);
-    assert.equal(bound[0][1], '8149356107');
-  });
-}
-
 async function testIndexedBudgetLineReferences() {
   const service = createService();
   const context = createContext(async (sql) => {
@@ -409,7 +326,7 @@ async function testIndexedBusinessReferences() {
         label: 'Record', summary: null, status: 'enabled', extra_json: null, source_updated_at: null, total_count: 1, score: 4,
       }];
     });
-    const result = await withFlag(undefined, () => service.searchAll(context as any, { query, limit: 10 }));
+    const result = await service.searchAll(context as any, { query, limit: 10 });
     assert.ok(asked.includes(number), `${query}: the index is asked for number ${number}`);
     assert.ok(asked.includes(prefix), `${query}: ranked on the prefix ${prefix}`);
     assert.deepEqual((result.items as any[]).map((item) => [item.type, item.ref]), [[entityType, `${prefix}-${number}`]], query);
@@ -422,7 +339,7 @@ async function testIndexedBusinessReferences() {
       if (isIndexSearch(sql)) asked = params ?? [];
       return [];
     });
-    await withFlag(undefined, () => service.searchAll(context as any, { query, limit: 10 }));
+    await service.searchAll(context as any, { query, limit: 10 });
     const number = Number(query.split('-')[1]);
     assert.ok(asked.includes(query), `${query}: searched as text`);
     assert.ok(!asked.includes(number), `${query}: no reference number asked`);
@@ -533,70 +450,40 @@ async function testApplicationSearchAndListCarryClassificationLabels() {
   assert.equal(tenantReads.length, 1, 'the catalog is read once per search');
   assert.equal(codeReads.length, 1, 'the codes are read once for the page');
 
-  await withFlag('false', async () => {
-    const legacyCatalogReads: string[] = [];
-    const legacy = createContext(async (sql) => {
-      if (sql.includes('FROM tenants')) {
-        legacyCatalogReads.push(sql);
-        return [{ metadata: {} }];
-      }
-      if (sql.includes('FROM applications a')) {
-        return [{
-          id: 'app-1',
-          item_ref: 'APP-7',
-          label: 'Billing App',
-          summary: null,
-          status: 'enabled',
-          updated_at: null,
-          lifecycle: 'production',
-          criticality: 'high',
-          cyber_criticality: 'moderate',
-          recovery_wave: 'priority',
-          rto_minutes: 60,
-          rpo_minutes: 0,
-          category: null,
-          hosting_model: null,
-          data_class: 'internal',
-          version: '1',
-          supplier_name: null,
-          business_owner_names: '',
-          it_owner_names: '',
-          total_count: 1,
-          score: 3,
-        }];
-      }
-      return [];
-    });
-    const result = await service.searchAll(legacy as any, {
-      query: 'billing',
-      entity_types: ['applications'],
-      limit: 10,
-    });
-    assert.deepEqual((result as any).failed_entity_types, []);
-    const legacyMetadata = (result.items[0] as any).metadata;
-    assert.equal(legacyMetadata.criticality, 'high');
-    assert.equal(legacyMetadata.business_criticality_label, 'High');
-    assert.equal(legacyMetadata.business_criticality_rank, 3);
-    assert.equal(legacyMetadata.cyber_criticality_label, 'Moderate');
-    assert.equal(legacyMetadata.cyber_criticality_rank, 2);
-    assert.equal(legacyMetadata.recovery_wave_label, 'V2 — Priority activities');
-    assert.equal(legacyMetadata.recovery_wave_order, 2);
-    assert.equal(legacyMetadata.data_class_label, 'Internal');
-    assert.equal(legacyCatalogReads.length, 1, 'the legacy search reads the catalog once');
-
-    const listed = await service.listEntities(legacy as any, { entity_type: 'applications' });
-    const listedMetadata = (listed.items[0] as any).metadata;
-    assert.equal(listedMetadata.business_criticality_label, 'High');
-    assert.equal(listedMetadata.cyber_criticality_label, 'Moderate');
-    assert.equal(listedMetadata.recovery_wave_order, 2);
-    assert.equal(legacyCatalogReads.length, 2, 'the list reads the catalog once, on its own call');
+  const catalogReads: string[] = [];
+  const listContext = createContext(async (sql) => {
+    if (sql.includes('FROM tenants')) {
+      catalogReads.push(sql);
+      return [{ metadata: {} }];
+    }
+    if (!sql.includes('FROM applications a')) return [];
+    return [{
+      id: 'app-1',
+      item_ref: 'APP-7',
+      label: 'Billing App',
+      summary: null,
+      status: 'enabled',
+      updated_at: null,
+      criticality: 'high',
+      cyber_criticality: 'moderate',
+      recovery_wave: 'priority',
+      data_class: 'internal',
+    }];
   });
+  const listed = await service.listEntities(listContext as any, { entity_type: 'applications' });
+  const listedMetadata = (listed.items[0] as any).metadata;
+  assert.equal(listedMetadata.business_criticality_label, 'High');
+  assert.equal(listedMetadata.business_criticality_rank, 3);
+  assert.equal(listedMetadata.cyber_criticality_label, 'Moderate');
+  assert.equal(listedMetadata.cyber_criticality_rank, 2);
+  assert.equal(listedMetadata.recovery_wave_label, 'V2 — Priority activities');
+  assert.equal(listedMetadata.recovery_wave_order, 2);
+  assert.equal(listedMetadata.data_class_label, 'Internal');
+  assert.equal(catalogReads.length, 1, 'the list reads the catalog once');
 }
 
 async function run() {
   await testIndexedSearchAllReadsBothBudgetNatureTypes();
-  await testNoLegacyBudgetSearch();
-  await testLegacySearchAllReportsPartialEntityFailures();
   await testIndexedSearchAllAppliesParticipationScope();
   await testIndexedSearchAllAppliesDocumentLibraryAcl();
   await testIndexedRowsMapToTheBudgetLineFamily();
@@ -612,7 +499,6 @@ async function run() {
   await testIndexedBudgetLineReferences();
   await testIndexedBusinessReferences();
   await testOverflowNumberBindsNullInt();
-  await testLegacyOverflowNumberBindsNullInt();
   await testEntityContextsDoNotOverlapQueries();
 }
 

@@ -336,21 +336,14 @@ async function searchPlaid(runner: QueryRunner, tenantId: string, query: string)
   );
 }
 
-async function testPlaid(indexEnabled: boolean) {
-  const previous = process.env.AI_SEARCH_INDEX_ENABLED;
-  process.env.AI_SEARCH_INDEX_ENABLED = indexEnabled ? 'true' : 'false';
-  try {
-    await inRolledBackTransaction(async (runner) => {
-      const seeded = await seed(runner);
-      for (const query of [OVERFLOW, `T-${OVERFLOW}`]) {
-        const result = await searchPlaid(runner, seeded.tenantId, query);
-        assert.deepEqual(result.failed_entity_types, [], JSON.stringify(result.warnings));
-      }
-    });
-  } finally {
-    if (previous === undefined) delete process.env.AI_SEARCH_INDEX_ENABLED;
-    else process.env.AI_SEARCH_INDEX_ENABLED = previous;
-  }
+async function testPlaid() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    for (const query of [OVERFLOW, `T-${OVERFLOW}`]) {
+      const result = await searchPlaid(runner, seeded.tenantId, query);
+      assert.deepEqual(result.failed_entity_types, [], JSON.stringify(result.warnings));
+    }
+  });
 }
 
 runSpecs('item-number-overflow.integration.spec', [
@@ -363,8 +356,7 @@ runSpecs('item-number-overflow.integration.spec', [
   ['requests: REQ-1 keeps REQ-1, REQ-10 and REQ-11, not REQ-2, and no other tenant', testRequestsReferenceStart],
   ['documents: DOC-1 keeps DOC-1, DOC-10 and DOC-11, not DOC-2, and no other tenant', testDocumentsReferenceStart],
   ['incident, budget and technology references beyond int4 answer 404', testOtherReferences],
-  ['Plaid indexed search does not fail the families', () => testPlaid(true)],
-  ['Plaid legacy search does not fail the families', () => testPlaid(false)],
+  ['Plaid search does not fail the families', testPlaid],
 ]).catch((err) => {
   console.error(err);
   process.exit(1);

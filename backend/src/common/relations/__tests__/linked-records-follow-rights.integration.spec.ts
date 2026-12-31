@@ -607,9 +607,13 @@ async function testTaskParticipation(h: Harness, runner: QueryRunner, s: Seed) {
   hasNot(await h.executor.executeDetail(ctx(runner, s, 'e'), { entity_type: 'tasks', entity_id: 'T-3' }), hidden, 'E, get_entity_detail(tasks)');
   const eFiltered = await h.executor.execute(ctx(runner, s, 'e'), { entity_type: 'tasks', filters: { project_name: { op: 'contains', value: DEPENDENCY } } });
   assert.equal(eFiltered.total, 0, 'E: query_entities does not match the project outside their participation');
-  // The per-type search (`searchTasks`), called directly: the dispatcher swallows its errors.
-  assert.equal((await h.entities.searchTasks(ctx(runner, s, 'e'), DEPENDENCY, 10)).items.length, 0, 'E: the task search does not match the project');
-  assert.equal((await h.entities.searchTasks(ctx(runner, s, 'full'), DEPENDENCY, 10)).items.length, 1, 'full: the task search matches the project');
+  const searchTasks = async (profile: Profile) => {
+    const result = await h.entities.searchAll(ctx(runner, s, profile), { query: DEPENDENCY, entity_types: ['tasks'], limit: 10 });
+    assert.deepEqual(result.failed_entity_types, [], `${profile}: the task search answered`);
+    return result;
+  };
+  assert.equal((await searchTasks('e')).items.length, 0, 'E: the task search does not match the project');
+  assert.equal((await searchTasks('full')).items.length, 1, 'full: the task search matches the project');
   const full = await h.entities.getEntityContext(ctx(runner, s, 'full'), { entity_type: 'tasks', entity_id: 'T-3' });
   assert.equal(full.entity.metadata.related_object_name, DEPENDENCY, 'full: the project name');
   assert.deepEqual(relations(full), ['converted_request', 'linked_applications', 'related_project'], 'full: the project, the request, the application');

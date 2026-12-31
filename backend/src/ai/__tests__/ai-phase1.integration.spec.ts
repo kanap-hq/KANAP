@@ -2446,7 +2446,7 @@ async function testAiEntityServicePhase1TenantDefenseInDepth() {
       limit: 10,
     });
     assert.deepEqual(applicationSearch.items.map((item: any) => item.id), [graphA.applicationId]);
-    assert.equal(applicationSearch.items[0].metadata.version, graphA.applicationVersion);
+    assert.equal(applicationSearch.items[0].metadata?.version, graphA.applicationVersion);
 
     const assetSearch = await entityService.searchAll(tenantAContext, {
       query: 'Shared Boundary Asset',

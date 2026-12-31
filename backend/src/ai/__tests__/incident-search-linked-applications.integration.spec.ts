@@ -14,9 +14,8 @@ import { runSpecs, seedTenant, withRollback } from '../../analytics/__tests__/an
  * technologies (migration 1856030000000). The asset text of 1855300000000 stays.
  *
  * Global search goes through `AiEntityService.searchAll` (the index used by
- * Plaid, the @-mention picker and the MCP server). The legacy incident search
- * (`AI_SEARCH_INDEX_ENABLED=false`) and the incidents list quick search are
- * checked on the same rows. Each scenario runs in its own transaction.
+ * Plaid, the @-mention picker and the MCP server). The incidents list quick
+ * search is checked on the same rows. Each scenario runs in its own transaction.
  */
 
 const TITLE = 'Disk full on the tracker';
@@ -188,17 +187,6 @@ async function weightCOnly(
   return row?.weight_c === true && row?.weight_higher !== true;
 }
 
-async function withLegacySearch<T>(run: () => Promise<T>): Promise<T> {
-  const previous = process.env.AI_SEARCH_INDEX_ENABLED;
-  process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-  try {
-    return await run();
-  } finally {
-    if (previous === undefined) delete process.env.AI_SEARCH_INDEX_ENABLED;
-    else process.env.AI_SEARCH_INDEX_ENABLED = previous;
-  }
-}
-
 async function linkedApplicationAndTechnology() {
   await withRollback(async (runner) => {
     const tenantId = await seedTenant(runner, 'inc-linked-catalog');
@@ -245,19 +233,6 @@ async function linkedApplicationAndTechnology() {
       true,
       'the global search finds the incident by the technology reference',
     );
-
-    await withLegacySearch(async () => {
-      assert.equal(
-        (await searchItems(service, runner, tenantId, userId, 'CheeseTrack')).some((item) => item.id === incidentId),
-        true,
-        'the legacy incident search finds the incident by the linked application',
-      );
-      assert.equal(
-        (await searchItems(service, runner, tenantId, userId, 'PostgreSQL')).some((item) => item.id === incidentId),
-        true,
-        'the legacy incident search finds the incident by the linked technology',
-      );
-    });
 
     const incidents = new IncidentsService(
       runner.manager.getRepository(Incident),
