@@ -51,7 +51,7 @@ export type TypeChangeOpts = {
 
 /** A record to change: a technology or a utility by its id or reference, an application by its id or `APP-n`. */
 export type TypeChangeItem = { kind: SoftwareKind; id: string };
-/** A record to change, with the family it takes as a technology when it has none of its own. */
+/** A record to change, with its own family: the one it takes as a technology, or takes back as a utility. */
 export type AskedItem = TypeChangeItem & { family?: string };
 /** `application`: the one a record alone joins, which follows the same product already, whatever its name (the duplicate its page shows). */
 export type TypeChangeBody = { to?: unknown; items?: unknown; family?: unknown; application?: unknown };
@@ -292,10 +292,10 @@ export class SoftwareTypeChangeService {
             ? await this.fromApplication(subject, to as RecordKind, item.family ?? asked.family, preview, own, opts)
             : to === 'application'
               ? await this.toApplication(subject.row, preview, own, opts)
-              : await this.withinRecords(subject.row, to, preview.family, opts);
+              : await this.withinRecords(subject.row, to, item.family ?? preview.family, opts);
           if (subject.kind === 'application') become.add(changed.id);
           result.changed.push(changed);
-          if (preview.undoable) this.addUndo(result.undo, changed, subject.kind === 'technology' && to === 'utility' ? subject.row.family : null);
+          if (preview.undoable) this.addUndo(result.undo, changed, subject.kind !== 'application' && to !== 'application' ? subject.row.family : null);
         });
         files.copies.push(...own.copies);
         files.originals.push(...own.originals);

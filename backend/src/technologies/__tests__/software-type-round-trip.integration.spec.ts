@@ -178,6 +178,19 @@ async function testFamilyOfAUtility(harness: Harness) {
     assert.deepEqual([refused, await familyOf(known), await familyOf(typed)], [[], 'database', 'other']);
     const { undo } = await svc.change({ to: 'utility', items: [{ kind: 'technology', id: typed }] }, opts);
     assert.deepEqual((await svc.change(undo[0], opts)).refused, [], 'the family it had');
+
+    // Taken back to a utility: neither the family chosen nor the one of the catalog stays, and the next change asks again.
+    await svc.change({ to: 'utility', items: [known, typed].map((id) => ({ kind: 'technology', id })) }, opts);
+    await runner.query(`UPDATE technologies SET family = 'other' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, [known, typed]]);
+    const alone = await svc.change({ to: 'technology', items: [items[1]], family: 'monitoring' }, opts);
+    assert.equal(await familyOf(typed), 'monitoring');
+    assert.deepEqual((await svc.change(alone.undo[0], opts)).refused, []);
+    assert.equal(await familyOf(typed), 'other');
+    assert.deepEqual((await svc.preview({ to: 'technology', items: [items[1]] }, opts)).items[0].to_complete, ['family']);
+    const several = await svc.change({ to: 'technology', items: [items[0], { ...items[1], family: 'monitoring' }] }, opts);
+    assert.deepEqual([await familyOf(known), await familyOf(typed)], ['database', 'monitoring']);
+    for (const body of several.undo) assert.deepEqual((await svc.change(body, opts)).refused, []);
+    assert.deepEqual([await familyOf(known), await familyOf(typed)], ['other', 'other']);
   });
 }
 
