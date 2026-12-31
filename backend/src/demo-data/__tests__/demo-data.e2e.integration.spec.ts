@@ -18,6 +18,7 @@ import {
 import { TENANT_RESETTING_CODE } from '../../common/tenancy/request-tenancy.middleware';
 import {
   checkCompanyDeployments,
+  checkLandscapeStory,
   checkContactSuppliers,
   checkDimensions,
   checkExchangeRates,
@@ -91,8 +92,8 @@ async function testLoadResetAndFailure() {
 
     const expected = {
       app_instances: fixtureRows('20-app-instances.csv').length,
-      interfaces: fixtureRows('21-interfaces.csv').length + 1, // Shop prices
-      interface_bindings: fixtureRows('22-interface-bindings.csv').length + 4, // Two extracts and two loads
+      interfaces: fixtureRows('21-interfaces.csv').length + 6, // Shop prices and the five of interface-story.mjs
+      interface_bindings: fixtureRows('22-interface-bindings.csv').length + 16, // Shop prices: 4 in production, 2 in QA; the five others: 3, 2, 3, 1 and 1
       connections: fixtureRows('23-connections.csv').length,
       users: fixtureRows('10-users.csv').length,
     };
@@ -124,7 +125,9 @@ async function testLoadResetAndFailure() {
     await checkCustomerMapping(a.tenantId, 'en');
     const detail = await request(served.port, { method: 'GET', path: `/interfaces/${prices[0].id}?include=instances`, host: hostA, token });
     assert.equal(detail.status, 200);
-    assert.deepEqual(detail.body.instances.map((flow: { id: string }) => flow.id).sort(), prices.map((row) => row.flow).sort());
+    const production = detail.body.instances.filter((flow: { environment: string }) => flow.environment === 'prod');
+    assert.deepEqual(production.map((flow: { id: string }) => flow.id).sort(), prices.map((row) => row.flow).sort());
+    await checkLandscapeStory(a.tenantId);
     const exported = await request(served.port, { method: 'GET', path: '/interface-files/export?format=csv&language=en&q=Shop%20prices', host: hostA, token });
     assert.equal(exported.status, 200);
     for (const value of ['IF-FROMAGE-014', 'SAP_PRICES', 'Retail', 'Trade']) {
@@ -146,6 +149,7 @@ async function testLoadResetAndFailure() {
     lap('idempotence load ended');
     assert.deepEqual(await vmwareSnapshot(a.tenantId), snapshot, 'a second load changes nothing');
     await checkCompanyDeployments(a.tenantId);
+    await checkLandscapeStory(a.tenantId);
     assert.deepEqual(await checkShopPrices(a.tenantId, 'en'), prices, 'the same bindings after both replays');
     await checkCustomerMapping(a.tenantId, 'en');
     assert.deepEqual(await portfolioFingerprint(a.tenantId), portfolio, 'a second load changes nothing in the portfolio story');

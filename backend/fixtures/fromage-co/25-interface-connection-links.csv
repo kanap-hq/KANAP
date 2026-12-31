@@ -1,12 +1,18 @@
 interface_id;environment;leg_order;connection_ref;notes
-IF-FROMAGE-001;prod;3;CONN-FROMAGE-001;SAP to Salesforce production routed via Paris-Gouda WAN
-IF-FROMAGE-001;qa;3;CONN-FROMAGE-001;SAP to Salesforce QA routed via Paris-Gouda WAN
-IF-FROMAGE-002;prod;3;CONN-FROMAGE-001;BW feed to Power BI via Paris-Gouda WAN
-IF-FROMAGE-003;prod;1;CONN-FROMAGE-002;Salesforce to HubSpot business link
-IF-FROMAGE-004;prod;1;CONN-FROMAGE-002;CheeseTrack to SAP production link
-IF-FROMAGE-005;prod;1;CONN-FROMAGE-004;Cave telemetry to Datadog via AWS VPN
-IF-FROMAGE-006;prod;1;CONN-FROMAGE-004;Cave telemetry to dashboard via AWS VPN
-IF-FROMAGE-007;prod;1;CONN-FROMAGE-003;Okta provisioning path to US-facing stack
-IF-FROMAGE-008;prod;1;CONN-FROMAGE-003;Workday to Okta path
-IF-FROMAGE-009;prod;1;CONN-FROMAGE-003;Datadog alerts to PagerDuty path
-IF-FROMAGE-010;prod;3;CONN-FROMAGE-004;Talend load to Snowflake via AWS VPN
+IF-FROMAGE-001;prod;1;CONN-FROMAGE-007;Extract from SAP, inside the Paris data center
+IF-FROMAGE-001;prod;3;CONN-FROMAGE-006;Load into Salesforce over the Internet
+IF-FROMAGE-001;qa;3;CONN-FROMAGE-006;Load into the Salesforce QA org over the Internet
+IF-FROMAGE-002;prod;1;CONN-FROMAGE-008;Extract from SAP BW, inside the Paris data center
+IF-FROMAGE-002;prod;3;CONN-FROMAGE-006;Load into Power BI over the Internet
+IF-FROMAGE-004;prod;1;CONN-FROMAGE-010;Batch files between the two servers in Paris
+IF-FROMAGE-005;prod;1;CONN-FROMAGE-006;Cave telemetry to Datadog over the Internet
+IF-FROMAGE-006;prod;1;CONN-FROMAGE-013;Measurements shown by the dashboard on the edge node
+IF-FROMAGE-010;prod;3;CONN-FROMAGE-006;Load into Snowflake over the Internet
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-001;From Gouda to Paris
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-006;From Paris to Snowflake over the Internet
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-002;From Parma to Paris
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-006;From Paris to Snowflake over the Internet
+IF-FROMAGE-013;prod;1;CONN-FROMAGE-006;Closing balances received from QuickBooks over the Internet
+IF-FROMAGE-014;prod;1;CONN-FROMAGE-007;Extract from SAP, inside the Paris data center
+IF-FROMAGE-014;prod;3;CONN-FROMAGE-004;Load into the online shop on AWS
+IF-FROMAGE-014;qa;3;CONN-FROMAGE-004;Load into the test shop on AWS

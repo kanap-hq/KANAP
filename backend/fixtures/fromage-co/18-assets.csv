@@ -4,7 +4,7 @@ PAR-ESX-02;PAR-DC1;Physical Server;prod;false;active;2023-06-01;;par-esx-02.from
 PAR-ESX-03;PAR-DC1;Physical Server;prod;false;active;2021-03-01;2026-12-31;par-esx-03.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R640 — 32 cores, 256GB RAM — aging, scheduled for DC refresh
 PAR-ESX-04;PAR-DC1;Physical Server;prod;false;active;2021-03-01;2026-12-31;par-esx-04.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R640 — 32 cores, 256GB RAM — aging, scheduled for DC refresh
 PAR-SAN-01;PAR-DC1;Storage;prod;false;active;2023-06-01;;par-san-01.fromage-co.local;;NetApp FAS2750 — 50TB usable, shared storage of the Paris vSphere cluster hosts
-PAR-SAN-02;PAR-DC1;Storage;prod;false;active;2021-03-01;2026-12-31;par-san-02.fromage-co.local;;NetApp FAS2720 — 20TB usable, backup target — end of life Dec 2026
+PAR-SAN-02;PAR-DC1;Storage;prod;false;active;2021-03-01;2026-12-31;par-san-02.fromage-co.local;;NetApp FAS2720 — 20TB usable, backup target, close to its end of life
 PAR-ERP-01;PAR-DC1;Virtual Machine;prod;false;active;2018-04-01;;par-erp-01.fromage-co.local;SUSE Linux Enterprise 15;SAP S/4HANA application server — 16 vCPU, 128GB RAM
 PAR-ERP-02;PAR-DC1;Virtual Machine;prod;false;active;2020-09-01;;par-erp-02.fromage-co.local;SUSE Linux Enterprise 15;SAP BW/4HANA server — 8 vCPU, 64GB RAM
 PAR-DB-01;PAR-DC1;Virtual Machine;prod;false;active;2021-03-01;;par-db-01.fromage-co.local;Ubuntu 22.04 LTS;PostgreSQL database server — B2B Portal and internal apps
@@ -31,9 +31,9 @@ CAVE-SW-01;PAR-CAVE;Network Switch;prod;false;active;2025-06-01;;;Cisco Meraki;M
 NYC-FW-01;NYC-OFF;Firewall;prod;false;active;2025-01-01;;nyc-fw-01.fromage-co.local;FortiOS 7.4;FortiGate 40F — NYC office firewall with VPN to Paris DC
 NYC-SW-01;NYC-OFF;Network Switch;prod;false;active;2025-01-01;;;Cisco Meraki;Meraki MS210-24 — office core switch
 NYC-AP-01;NYC-OFF;Access Point;prod;false;active;2025-01-01;;;Cisco Meraki;Meraki MR46 — wireless AP for NYC office floor
-AWS-EC2-BOUTIQUE;AWS-EU;Cloud Instance;prod;true;active;2025-06-15;;;Amazon Linux 2023;La Boutique web tier — 3x EC2 m6i.xlarge behind ALB in eu-west-1
+AWS-EC2-BOUTIQUE;AWS-EU;Cloud Instance;prod;true;active;2025-06-15;;;;La Boutique web tier: two EC2 nodes behind a load balancer in eu-west-1
 AWS-RDS-BOUTIQUE;AWS-EU;Cloud Database;prod;false;active;2025-06-15;;;Amazon RDS;La Boutique database — RDS PostgreSQL 16 Multi-AZ in eu-west-1
-AWS-ECS-API;AWS-EU;Cloud Instance;dev;true;active;2025-09-01;;;Amazon Linux 2023;API microservices — ECS Fargate cluster for La Boutique backend
+AWS-ECS-API;AWS-EU;Cloud Instance;dev;true;active;2025-09-01;;;;API microservices of La Boutique: ECS cluster of two container hosts
 PAR-AD-02;PAR-DC1;Virtual Machine;prod;false;active;2022-01-10;;par-ad-02.fromage-co.local;Windows Server 2022;Second Active Directory domain controller + DNS
 PAR-VCENTER-01;PAR-DC1;Virtual Machine;prod;false;active;2023-06-01;;par-vcenter-01.fromage-co.local;;vCenter Server appliance — manages the Paris vSphere cluster
 PAR-VSPHERE-CL01;PAR-DC1;Other;prod;true;active;2023-06-01;;;;Paris vSphere cluster (HA and DRS), managed by PAR-VCENTER-01 — its VMs move between the hosts
@@ -43,3 +43,7 @@ PAR-SQL-CL01;PAR-DC1;Other;prod;true;active;2020-02-01;;;;SQL Server Always On c
 PAR-ETL-01;PAR-DC1;Virtual Machine;prod;false;active;2022-09-01;;par-etl-01.fromage-co.local;Ubuntu 22.04 LTS;Talend runtime server — 8 vCPU, 32GB RAM — still on PAR-ESX-03, moves with the DC refresh
 PAR-ERP-QA-01;PAR-DC1;Virtual Machine;qa;false;active;2023-09-01;;par-erp-qa-01.fromage-co.local;SUSE Linux Enterprise 15;SAP S/4HANA QA application server — 8 vCPU, 64GB RAM — still on PAR-ESX-04, moves with the DC refresh
 PAR-ESX-05;PAR-DC1;Physical Server;prod;false;active;2025-09-01;;par-esx-05.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R750 — 64 cores, 512GB RAM — third host of the Paris vSphere cluster, added for N+1 capacity
+AWS-EC2-BOUTIQUE-1;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;La Boutique web node, EC2 m6i.xlarge, first availability zone
+AWS-EC2-BOUTIQUE-2;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;La Boutique web node, EC2 m6i.xlarge, second availability zone
+AWS-ECS-API-1;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Container host of the La Boutique API, first availability zone
+AWS-ECS-API-2;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Container host of the La Boutique API, second availability zone

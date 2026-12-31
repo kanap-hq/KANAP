@@ -40,6 +40,10 @@ export const CONTRACT_APPLICATIONS = {
   'SAP Maintenance & Support': ['SAP S/4HANA', 'SAP BW/4HANA', 'SAP Concur'],
   'Broadcom VMware ELA': ['VMware vSphere'],
   'Nearshore Digital — development': ['Cornerstone OnDemand'],
+  'Banque Montclar: payment services': ['Montclar Connect'],
+  'Facturion: electronic invoices': ['Facturion'],
+  'Frigolane: refrigerated transport': ['Frigolane Tracking'],
+  'Salariane: payroll services': ['Salariane Payroll'],
 };
 
 /**

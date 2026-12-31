@@ -59,7 +59,10 @@ import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
+import { ensureInterfaceMessages, ensurePartnerInterfaces } from './interface-story.mjs';
+import { ensureDeadlineProjects, ensureServerSoftware } from './lifecycle-story.mjs';
 import { ensureLoggedTime } from './logged-time.mjs';
+import { assetAddresses, ensureSubnets } from './network-plan.mjs';
 import { ensureDepartmentHeadcounts, ensureSkills } from './people-story.mjs';
 import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, WORKDAY_CONTRACTORS, portfolioTeams } from './portfolio-story.mjs';
 import { ensureProjectMilestones, projectPhases } from './project-timeline.mjs';
@@ -362,13 +365,24 @@ function firstBy(list, predicate) {
   return list.find(predicate)?.id ?? '';
 }
 
+// The ids already read, by list and name: a list is read again only for a name it did not have.
+const idsByName = new Map();
+
 async function idByName(route, name, field = 'name') {
   const needle = normalizeValue(name);
-  return firstBy(await getAll(route), (item) => normalizeValue(item[field]) === needle);
+  if (!needle) return '';
+  const found = idsByName.get(`${route} ${needle}`);
+  if (found) return found;
+  // The first row of a name wins, as in the list.
+  for (const item of (await getAll(route)).reverse()) idsByName.set(`${route} ${normalizeValue(item[field])}`, item.id);
+  return idsByName.get(`${route} ${needle}`) ?? '';
 }
 
 /** What the modules beside this file need to write their part of the story. */
-const loader = { t, readCsv, portfolioDate, apiGet, apiPost, apiPatch, getAll, warn, ok };
+const loader = {
+  t, readCsv, portfolioDate, request, apiGet, apiPost, apiPatch, getAll, warn, ok,
+  appIdByName, interfaceIdByCode, instanceIdByAppEnv, processIdByName,
+};
 
 // ── API prefix detection + tenant bootstrap ─────────────────────────────────
 
@@ -465,8 +479,7 @@ async function departmentIdByName(name, companyName = '') {
 }
 
 async function userIdByEmail(email) {
-  const needle = lower(email);
-  return firstBy(await getAll('/users?limit=1000'), (item) => lower(item.email) === needle);
+  return idByName('/users?limit=1000', lower(email), 'email');
 }
 
 async function appIdByName(name) {
@@ -497,12 +510,16 @@ async function locationIdByName(name) {
   return idByName('/locations?limit=500', name);
 }
 
+async function processIdByName(name) {
+  return idByName('/business-processes?limit=500', name);
+}
+
 async function assetIdByName(name) {
   return idByName('/assets?limit=1000', name);
 }
 
 async function interfaceIdByCode(code) {
-  return firstBy(await getAll('/interfaces?limit=1000'), (item) => item.interface_id === code);
+  return idByName('/interfaces?limit=1000', code, 'interface_id');
 }
 
 async function connectionIdByName(name) {
@@ -1393,6 +1410,7 @@ async function ensureAssets(locationIdByFixtureCode) {
       end_of_life_date: row.end_of_life_date || null,
       ...splitFqdn(row.hostname),
       operating_system,
+      ip_addresses: assetAddresses(row.name),
       notes: row.notes || null,
     });
   }
@@ -1606,43 +1624,6 @@ async function ensureInterfaces() {
   ok('Interfaces ensured');
 }
 
-/** The message of the first interface and its rules: what the Data mapping tab is for, on an interface people know. */
-async function ensureCustomerMapping() {
-  info('Ensuring the customer mapping');
-  const interfaceId = await interfaceIdByCode('IF-FROMAGE-001');
-  const name = t('Customer');
-  if (!interfaceId || items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).some((set) => set.name === name)) return;
-  const change = async (command) => {
-    const { fingerprint } = await apiPost('/interfaces/changes/preview', { command });
-    return apiPost('/interfaces/changes/apply', { command, fingerprint });
-  };
-  const legs = items(await apiGet(`/interfaces/${interfaceId}/legs`));
-  const [source, target] = ['extract', 'load'].map((type) => legs.find((leg) => leg.leg_type === type).id);
-  await change({ operation: 'edit_message', interface_id: interfaceId,
-    change: { action: 'create', name, route: { output_leg_id: target, interface_instance_id: null } } });
-  const set = items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).find((item) => item.name === name);
-  const groups = items(await apiGet(`/interfaces/mapping-sets/${set.id}/groups`));
-  const rules = [
-    ['Head', t('Customer number'), 'direct', ['KNA1.KUNNR'], ['Account.AccountNumber'], null],
-    ['Head', t('Customer name'), 'merge', ['KNA1.NAME1', 'KNA1.NAME2'], ['Account.Name'], t('Both names, separated by a space')],
-    ['Head', t('Country'), 'lookup', ['KNA1.LAND1'], ['Account.BillingCountryCode'], t('ISO country code')],
-    ['Head', t('Account owner'), 'default', [], ['Account.OwnerId'], t('The regional sales manager until a sales person is named')],
-    ['Item', t('Price list'), 'lookup', ['KNVV.PLTYP'], ['PricebookEntry.Pricebook2Id'], t('One price book per SAP price list')],
-    ['Item', t('Net price'), 'direct', ['KONP.KBETR'], ['PricebookEntry.UnitPrice'], null],
-  ];
-  for (const [index, [group, title, operation, from, to, remarks]] of rules.entries()) {
-    const { revision_number: revision } = await apiGet(`/interfaces/mapping-sets/${set.id}`);
-    await change({ operation: 'edit_mapping', interface_id: interfaceId, mapping_set_id: set.id, rule_id: null, revision,
-      field_legs: { source: from.map(() => source), target: to.map(() => target), place: null },
-      value: { title, rule_key: null, group_id: groups.find((item) => item.title === group)?.id ?? null, order_index: index + 1,
-        lifecycle: 'active', applies_to_leg_id: null, environment_scope: null, operation_kind: operation,
-        source_bindings: from.map((path) => ({ path })), target_bindings: to.map((path) => ({ path })),
-        condition_text: null, business_rule_text: null, middleware_rule_text: null, remarks,
-        example_input: null, example_output: null, implementation_status: null, test_status: null } });
-  }
-  ok('Customer mapping ensured');
-}
-
 // ── Connections (current model: entity endpoints + intermediary hops) ────────
 
 async function ensureConnections() {
@@ -1737,7 +1718,7 @@ async function instanceIdByAppEnv(appName, environment, { name = '', company = '
   return found[0]?.id ?? '';
 }
 
-// The same SAP prices feed both production deployments of the shop. The interface file
+// The same SAP prices feed both production deployments of the shop, and its test one. The interface file
 // matches the business code, pair of deployments and instance names on a rerun.
 async function ensureShopPrices() {
   const apps = await getAll('/applications?limit=1000&include_inactive=true');
@@ -1760,6 +1741,14 @@ async function ensureShopPrices() {
     { row_type: 'leg', interface: '#prices', leg_type: 'load', ...technical },
     { row_type: 'job', ref: '#extract', name: 'SAP_PRICES', runs_on: `${middleware} prod`, roles: 'extract', ...technical },
   ];
+  rows.push(
+    { row_type: 'job', ref: '#extractqa', name: 'SAP_PRICES', runs_on: `${middleware} qa`, roles: 'extract', ...technical },
+    { row_type: 'instance', ref: '#shopqa', interface: '#prices', environment: 'qa', lifecycle: 'active' },
+    { row_type: 'usage', instance: '#shopqa', leg_type: 'extract', source_deployment: `${source} qa`,
+      target_deployment: `${middleware} qa`, status: 'active', jobs: '#extractqa' },
+    { row_type: 'usage', instance: '#shopqa', leg_type: 'load', source_deployment: `${middleware} qa`,
+      target_deployment: `${target} qa`, status: 'active' },
+  );
   for (const [index, store] of stores.entries()) {
     const instance = `#shop${index}`;
     rows.push(
@@ -1840,15 +1829,15 @@ async function ensureInterfaceConnectionLinks(refToId) {
     const bindings = items(await apiGet(`/interfaces/${interfaceId}/bindings`));
     const legs = items(await apiGet(`/interfaces/${interfaceId}/legs`));
     const leg = legs.find((item) => Number(item.order_index ?? 1) === Number(row.leg_order || 1));
-    const binding = bindings.find((item) => item.environment === row.environment && item.interface_leg_id === leg?.id);
-    if (!binding) {
+    // Every flow of the leg in this environment takes the same path (the two shops of the price interface).
+    const linked = bindings.filter((item) => item.environment === row.environment && item.interface_leg_id === leg?.id);
+    if (!linked.length) {
       warn(`Skipping connection link for '${row.interface_id}' (${row.environment}); binding missing`);
       continue;
     }
-    await apiPost(`/interface-bindings/${binding.id}/connection-links`, {
-      connection_id: connectionId,
-      notes: row.notes || null,
-    });
+    for (const binding of linked) {
+      await apiPost(`/interface-bindings/${binding.id}/connection-links`, { connection_id: connectionId, notes: row.notes || null });
+    }
   }
   ok('Interface connection links ensured');
 }
@@ -2582,6 +2571,7 @@ async function runImports(language) {
   await scoreProjects();
   step('assets');
   const locationIdByFixtureCode = await ensureLocations();
+  await ensureSubnets(loader, locationIdByFixtureCode);
   await ensureAssets(locationIdByFixtureCode);
   // The hardware info and the two cases below only serve the Netbox sync tests (dev).
   if (!serverMode) await ensureAssetHardwareInfo();
@@ -2610,6 +2600,8 @@ async function runImports(language) {
 const ASSET_CLUSTERS = {
   'PAR-VSPHERE-CL01': ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05'],
   'PAR-SQL-CL01': ['PAR-SQL-01', 'PAR-SQL-02'],
+  'AWS-EC2-BOUTIQUE': ['AWS-EC2-BOUTIQUE-1', 'AWS-EC2-BOUTIQUE-2'],
+  'AWS-ECS-API': ['AWS-ECS-API-1', 'AWS-ECS-API-2'],
 };
 
 /**
@@ -2681,7 +2673,8 @@ const APP_SERVERS = [
 /**
  * Technologies adopted from the shipped catalog (`catalog`) or typed (`create`), where they are
  * installed ([server, version label or null, notes]), the applications that declare them, their
- * contracts and their owners ([email, type]).
+ * contracts and their owners ([email, type]). PostgreSQL on PAR-DB-01 and Veeam on PAR-BKP-01 come
+ * with their exact version from the software inventory (lifecycle-story.mjs).
  */
 const TECHNOLOGIES = [
   {
@@ -2711,8 +2704,8 @@ const TECHNOLOGIES = [
     ],
   },
   { catalog: 'tomcat', installed: [['PAR-APP-01', '9.0', null]] },
-  { catalog: 'postgresql', installed: [['AWS-RDS-BOUTIQUE', '16', t('Amazon RDS, Multi-AZ')], ['PAR-DB-01', '13', null]] },
-  { catalog: 'veeam-backup-and-replication', installed: [['PAR-BKP-01', '12', null]] },
+  { catalog: 'postgresql', installed: [['AWS-RDS-BOUTIQUE', '16', t('Amazon RDS, Multi-AZ')]] },
+  { catalog: 'veeam-backup-and-replication' },
 ];
 
 // Installations an older fixture wrote and the list above no longer declares, by the entry of their
@@ -2722,8 +2715,10 @@ const REMOVED_INSTALLATIONS = {
 };
 
 const PROCESS_APPLICATIONS = {
-  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal'],
-  'Procure-to-Pay': ['SAP S/4HANA', 'Coupa Procurement'],
+  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal', 'Facturion'],
+  'Procure-to-Pay': ['SAP S/4HANA', 'Coupa Procurement', 'Montclar Connect'],
+  'Supply Chain Management': ['SAP S/4HANA', 'CheeseTrack', 'Frigolane Tracking'],
+  'Employee Lifecycle Management': ['Workday HCM', 'Salariane Payroll'],
   'Quality Control & Certification': ['QualityLab LIMS'],
   'Cheese Aging & Maturation': ['CaveGuard IoT', 'CheeseTrack'],
 };
@@ -3090,12 +3085,15 @@ async function runRelations() {
   const refToId = await ensureConnections();
   await ensureConnectionLegs(refToId);
   await ensureInterfaceBindings();
-  await ensureCustomerMapping();
-  await ensureInterfaceConnectionLinks(refToId);
   await ensureShopPrices();
+  await ensureInterfaceConnectionLinks(refToId);
+  await ensurePartnerInterfaces(loader, refToId);
+  await ensureInterfaceMessages(loader);
   await ensureAssetGraph();
   await ensureApplicationServers();
   await ensureTechnologies();
+  await ensureServerSoftware(loader);
+  await ensureDeadlineProjects(loader);
   await linkProcessesToApplications();
   await ensureIncidents();
   step('incident-tasks');

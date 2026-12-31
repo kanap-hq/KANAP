@@ -4,7 +4,7 @@ PAR-ESX-02;PAR-DC1;Physical Server;prod;false;active;2023-06-01;;par-esx-02.from
 PAR-ESX-03;PAR-DC1;Physical Server;prod;false;active;2021-03-01;2026-12-31;par-esx-03.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R640 — 32 núcleos, 256GB RAM — antiguo, previsto en la renovación del CPD
 PAR-ESX-04;PAR-DC1;Physical Server;prod;false;active;2021-03-01;2026-12-31;par-esx-04.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R640 — 32 núcleos, 256GB RAM — antiguo, previsto en la renovación del CPD
 PAR-SAN-01;PAR-DC1;Storage;prod;false;active;2023-06-01;;par-san-01.fromage-co.local;;NetApp FAS2750 — 50TB útiles, almacenamiento compartido de los hosts del clúster vSphere de París
-PAR-SAN-02;PAR-DC1;Storage;prod;false;active;2021-03-01;2026-12-31;par-san-02.fromage-co.local;;NetApp FAS2720 — 20TB útiles, destino de copias — fin de vida dic. 2026
+PAR-SAN-02;PAR-DC1;Storage;prod;false;active;2021-03-01;2026-12-31;par-san-02.fromage-co.local;;NetApp FAS2720 — 20 TB útiles, destino de copias de seguridad, cerca del fin de su vida útil
 PAR-ERP-01;PAR-DC1;Virtual Machine;prod;false;active;2018-04-01;;par-erp-01.fromage-co.local;SUSE Linux Enterprise 15;Servidor de aplicaciones SAP S/4HANA — 16 vCPU, 128GB RAM
 PAR-ERP-02;PAR-DC1;Virtual Machine;prod;false;active;2020-09-01;;par-erp-02.fromage-co.local;SUSE Linux Enterprise 15;Servidor SAP BW/4HANA — 8 vCPU, 64GB RAM
 PAR-DB-01;PAR-DC1;Virtual Machine;prod;false;active;2021-03-01;;par-db-01.fromage-co.local;Ubuntu 22.04 LTS;Servidor de bases de datos PostgreSQL — B2B Portal y aplicaciones internas
@@ -31,9 +31,9 @@ CAVE-SW-01;PAR-CAVE;Network Switch;prod;false;active;2025-06-01;;;Cisco Meraki;M
 NYC-FW-01;NYC-OFF;Firewall;prod;false;active;2025-01-01;;nyc-fw-01.fromage-co.local;FortiOS 7.4;FortiGate 40F — cortafuegos de la oficina de Nueva York con VPN al CPD de París
 NYC-SW-01;NYC-OFF;Network Switch;prod;false;active;2025-01-01;;;Cisco Meraki;Meraki MS210-24 — conmutador troncal de oficina
 NYC-AP-01;NYC-OFF;Access Point;prod;false;active;2025-01-01;;;Cisco Meraki;Meraki MR46 — punto de acceso inalámbrico de la planta de oficinas de Nueva York
-AWS-EC2-BOUTIQUE;AWS-EU;Cloud Instance;prod;true;active;2025-06-15;;;Amazon Linux 2023;Capa web de La Boutique — 3x EC2 m6i.xlarge detrás de un ALB en eu-west-1
+AWS-EC2-BOUTIQUE;AWS-EU;Cloud Instance;prod;true;active;2025-06-15;;;;Capa web de La Boutique: dos nodos EC2 tras un balanceador de carga en eu-west-1
 AWS-RDS-BOUTIQUE;AWS-EU;Cloud Database;prod;false;active;2025-06-15;;;Amazon RDS;Base de datos de La Boutique — RDS PostgreSQL 16 Multi-AZ en eu-west-1
-AWS-ECS-API;AWS-EU;Cloud Instance;dev;true;active;2025-09-01;;;Amazon Linux 2023;Microservicios API — clúster ECS Fargate para el backend de La Boutique
+AWS-ECS-API;AWS-EU;Cloud Instance;dev;true;active;2025-09-01;;;;Microservicios de API de La Boutique: clúster ECS de dos hosts de contenedores
 PAR-AD-02;PAR-DC1;Virtual Machine;prod;false;active;2022-01-10;;par-ad-02.fromage-co.local;Windows Server 2022;Segundo controlador de dominio Active Directory + DNS
 PAR-VCENTER-01;PAR-DC1;Virtual Machine;prod;false;active;2023-06-01;;par-vcenter-01.fromage-co.local;;Appliance vCenter Server — gestiona el clúster vSphere de París
 PAR-VSPHERE-CL01;PAR-DC1;Other;prod;true;active;2023-06-01;;;;"Clúster vSphere de París (HA y DRS), gestionado por PAR-VCENTER-01; sus VM se desplazan entre los hosts"
@@ -43,3 +43,7 @@ PAR-SQL-CL01;PAR-DC1;Other;prod;true;active;2020-02-01;;;;Clúster SQL Server Al
 PAR-ETL-01;PAR-DC1;Virtual Machine;prod;false;active;2022-09-01;;par-etl-01.fromage-co.local;Ubuntu 22.04 LTS;Servidor de runtime Talend — 8 vCPU, 32GB RAM — aún en PAR-ESX-03, se traslada con la renovación del CPD
 PAR-ERP-QA-01;PAR-DC1;Virtual Machine;qa;false;active;2023-09-01;;par-erp-qa-01.fromage-co.local;SUSE Linux Enterprise 15;Servidor de aplicaciones SAP S/4HANA QA — 8 vCPU, 64GB RAM — aún en PAR-ESX-04, se traslada con la renovación del CPD
 PAR-ESX-05;PAR-DC1;Physical Server;prod;false;active;2025-09-01;;par-esx-05.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R750 — 64 núcleos, 512GB RAM — tercer host del clúster vSphere de París, añadido para tener capacidad N+1
+AWS-EC2-BOUTIQUE-1;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;Nodo web de La Boutique, EC2 m6i.xlarge, primera zona de disponibilidad
+AWS-EC2-BOUTIQUE-2;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;Nodo web de La Boutique, EC2 m6i.xlarge, segunda zona de disponibilidad
+AWS-ECS-API-1;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Host de contenedores de la API de La Boutique, primera zona de disponibilidad
+AWS-ECS-API-2;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Host de contenedores de la API de La Boutique, segunda zona de disponibilidad

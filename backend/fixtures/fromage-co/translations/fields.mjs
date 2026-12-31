@@ -71,5 +71,5 @@ export const TRANSLATED_DOCS = [
 /** The runner, whose `t('…')` texts are translated too. */
 export const RUNNER_FILES = [
   'setup-tenant.mjs', 'demand-scores.mjs', 'sample-story.mjs', 'portfolio-story.mjs',
-  'project-timeline.mjs', 'logged-time.mjs', 'people-story.mjs',
+  'project-timeline.mjs', 'logged-time.mjs', 'people-story.mjs', 'network-plan.mjs', 'interface-story.mjs',
 ];

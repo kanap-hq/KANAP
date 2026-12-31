@@ -230,7 +230,7 @@ export async function checkContactSuppliers(tenantId: string) {
  * The deployments per company of the data set (20-app-instances.csv, 22-interface-bindings.csv): Sage
  * X3, of three companies, has a production for each subsidiary, a shared production named
  * Consolidation and a shared QA; La Boutique du Fromage two productions of the parent company told
- * apart by their names; the Sage X3 database cluster serves both subsidiaries' productions; the two
+ * apart by their names, and a shared QA; the Sage X3 database cluster serves both subsidiaries' productions; the two
  * interfaces restricted to a subsidiary are bound to its production; QuickBooks (Fromage & Co Inc.)
  * feeds SAP (Fromage & Co SA), a flow between companies. Every other application keeps one deployment
  * per environment.
@@ -246,7 +246,7 @@ export async function checkCompanyDeployments(tenantId: string) {
   const of = (app: string) => deployments.filter((row) => row.app === app).map((row) => `${row.environment}|${row.name ?? ''}|${row.companies}`).sort();
   assert.deepEqual(of('Sage X3'), ['prod|Consolidation|', 'prod||Formaggio Supremo SRL', 'prod||Kaasmeester BV', 'qa||'],
     'a production per subsidiary, a shared production named Consolidation, a shared QA');
-  assert.deepEqual(of('La Boutique du Fromage'), ['prod|Retail|Fromage & Co SA', 'prod|Trade|Fromage & Co SA'], 'two productions of one company, told apart by their names');
+  assert.deepEqual(of('La Boutique du Fromage'), ['prod|Retail|Fromage & Co SA', 'prod|Trade|Fromage & Co SA', 'qa||'], 'two productions of one company, told apart by their names, and a QA');
   const several = new Map<string, number>();
   for (const row of deployments) several.set(`${row.app}|${row.environment}`, (several.get(`${row.app}|${row.environment}`) ?? 0) + 1);
   assert.deepEqual([...several].filter(([, count]) => count > 1).map(([key]) => key).sort(), ['La Boutique du Fromage|prod', 'Sage X3|prod'],
@@ -1140,6 +1140,30 @@ export async function checkShopPrices(tenantId: string, language: string) {
   return rows;
 }
 
+/**
+ * The landscape added by the runner: an interface of each type, one with two sources and one with two
+ * destinations; the addresses of the main assets; a project on five ends of support,
+ * PostgreSQL 13 included; the software of three servers written on their records, three utilities
+ * among it, with a few programs left to decide.
+ */
+export async function checkLandscapeStory(tenantId: string) {
+  const count = (sql: string) => tenantCount(tenantId, sql);
+  const several = (column: string) => count(
+    `SELECT count(*) AS n FROM (SELECT l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.leg_type = '${column === 'source' ? 'extract' : 'load'}'
+      GROUP BY l.interface_id HAVING count(DISTINCT l.${column}_application_id) > 1) x`);
+  assert.deepEqual({
+    interfaceTypes: await count(`SELECT count(DISTINCT interface_type) AS n FROM interfaces WHERE tenant_id = $1`),
+    twoSources: await several('source'),
+    twoDestinations: await several('target'),
+    addressed: await count(`SELECT count(*) AS n FROM assets WHERE tenant_id = $1 AND jsonb_array_length(COALESCE(ip_addresses, '[]'::jsonb)) > 0`),
+    deadlineProjects: await count(`SELECT count(*) AS n FROM end_of_support_actions WHERE tenant_id = $1`),
+    utilities: await count(`SELECT count(*) AS n FROM technologies WHERE tenant_id = $1 AND kind = 'utility'`),
+    installations: await count(`SELECT count(*) AS n FROM inventory_installations WHERE tenant_id = $1`),
+    linkedInstallations: await count(`SELECT count(*) AS n FROM inventory_installations WHERE tenant_id = $1 AND link_id IS NOT NULL`),
+    toDecide: await count(`SELECT count(*) AS n FROM inventory_software WHERE tenant_id = $1 AND state = 'to_decide'`),
+  }, { interfaceTypes: 8, twoSources: 1, twoDestinations: 1, addressed: 45, deadlineProjects: 5, utilities: 3, installations: 20, linkedInstallations: 12, toDecide: 4 });
+}
+
 /** The contracts that cover an application are linked to it, by the contract's translated name. */
 async function assertContractApplications(tenantId: string, language: string) {
   const rows: Array<{ contract: string; application: string }> = await inTenant(tenantId, (m) => m.query(
@@ -1160,6 +1184,10 @@ async function assertContractApplications(tenantId: string, language: string) {
     { contract: sap, application: 'SAP S/4HANA' },
     { contract: vmware, application: 'VMware vSphere' },
     { contract: nearshore, application: 'Cornerstone OnDemand' },
+    { contract: await datasetText(language, 'Banque Montclar: payment services'), application: 'Montclar Connect' },
+    { contract: await datasetText(language, 'Facturion: electronic invoices'), application: 'Facturion' },
+    { contract: await datasetText(language, 'Frigolane: refrigerated transport'), application: 'Frigolane Tracking' },
+    { contract: await datasetText(language, 'Salariane: payroll services'), application: 'Salariane Payroll' },
   ];
   const key = (row: { contract: string; application: string }) => `${row.contract} > ${row.application}`;
   assert.deepEqual(rows.map(key).sort(), expected.map(key).sort(), `${language}: contracts linked to applications`);

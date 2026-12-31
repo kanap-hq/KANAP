@@ -1,12 +1,18 @@
 interface_id;environment;leg_order;connection_ref;notes
-IF-FROMAGE-001;prod;3;CONN-FROMAGE-001;SAP vers Salesforce production acheminé via le WAN Paris-Gouda
-IF-FROMAGE-001;qa;3;CONN-FROMAGE-001;SAP vers Salesforce QA acheminé via le WAN Paris-Gouda
-IF-FROMAGE-002;prod;3;CONN-FROMAGE-001;Flux BW vers Power BI via le WAN Paris-Gouda
-IF-FROMAGE-003;prod;1;CONN-FROMAGE-002;Lien métier Salesforce vers HubSpot
-IF-FROMAGE-004;prod;1;CONN-FROMAGE-002;Lien de production CheeseTrack vers SAP
-IF-FROMAGE-005;prod;1;CONN-FROMAGE-004;Télémétrie des caves vers Datadog via le VPN AWS
-IF-FROMAGE-006;prod;1;CONN-FROMAGE-004;Télémétrie des caves vers le tableau de bord via le VPN AWS
-IF-FROMAGE-007;prod;1;CONN-FROMAGE-003;Chemin de provisionnement Okta vers la pile américaine
-IF-FROMAGE-008;prod;1;CONN-FROMAGE-003;Chemin Workday vers Okta
-IF-FROMAGE-009;prod;1;CONN-FROMAGE-003;Chemin des alertes Datadog vers PagerDuty
-IF-FROMAGE-010;prod;3;CONN-FROMAGE-004;Chargement Talend vers Snowflake via le VPN AWS
+IF-FROMAGE-001;prod;1;CONN-FROMAGE-007;Extraction de SAP, dans le datacenter de Paris
+IF-FROMAGE-001;prod;3;CONN-FROMAGE-006;Chargement dans Salesforce par Internet
+IF-FROMAGE-001;qa;3;CONN-FROMAGE-006;Chargement dans l'org Salesforce QA par Internet
+IF-FROMAGE-002;prod;1;CONN-FROMAGE-008;Extraction de SAP BW, dans le datacenter de Paris
+IF-FROMAGE-002;prod;3;CONN-FROMAGE-006;Chargement dans Power BI par Internet
+IF-FROMAGE-004;prod;1;CONN-FROMAGE-010;Fichiers batch entre les deux serveurs de Paris
+IF-FROMAGE-005;prod;1;CONN-FROMAGE-006;Télémétrie des caves vers Datadog par Internet
+IF-FROMAGE-006;prod;1;CONN-FROMAGE-013;Mesures affichées par le tableau de bord sur le nœud de périphérie
+IF-FROMAGE-010;prod;3;CONN-FROMAGE-006;Chargement dans Snowflake par Internet
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-001;De Gouda à Paris
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-006;De Paris à Snowflake par Internet
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-002;De Parme à Paris
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-006;De Paris à Snowflake par Internet
+IF-FROMAGE-013;prod;1;CONN-FROMAGE-006;Soldes de clôture reçus de QuickBooks par Internet
+IF-FROMAGE-014;prod;1;CONN-FROMAGE-007;Extraction de SAP, dans le datacenter de Paris
+IF-FROMAGE-014;prod;3;CONN-FROMAGE-004;Chargement dans la boutique en ligne sur AWS
+IF-FROMAGE-014;qa;3;CONN-FROMAGE-004;Chargement dans la boutique de test sur AWS

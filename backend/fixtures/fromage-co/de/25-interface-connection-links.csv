@@ -1,12 +1,18 @@
 interface_id;environment;leg_order;connection_ref;notes
-IF-FROMAGE-001;prod;3;CONN-FROMAGE-001;SAP zu Salesforce Produktion über das WAN Paris-Gouda
-IF-FROMAGE-001;qa;3;CONN-FROMAGE-001;SAP zu Salesforce QA über das WAN Paris-Gouda
-IF-FROMAGE-002;prod;3;CONN-FROMAGE-001;BW-Feed zu Power BI über das WAN Paris-Gouda
-IF-FROMAGE-003;prod;1;CONN-FROMAGE-002;Geschäftsverbindung Salesforce zu HubSpot
-IF-FROMAGE-004;prod;1;CONN-FROMAGE-002;Produktionsverbindung CheeseTrack zu SAP
-IF-FROMAGE-005;prod;1;CONN-FROMAGE-004;Keller-Telemetrie zu Datadog über AWS VPN
-IF-FROMAGE-006;prod;1;CONN-FROMAGE-004;Keller-Telemetrie zum Dashboard über AWS VPN
-IF-FROMAGE-007;prod;1;CONN-FROMAGE-003;Provisioning-Pfad von Okta zum US-Stack
-IF-FROMAGE-008;prod;1;CONN-FROMAGE-003;Pfad von Workday zu Okta
-IF-FROMAGE-009;prod;1;CONN-FROMAGE-003;Alarmpfad von Datadog zu PagerDuty
-IF-FROMAGE-010;prod;3;CONN-FROMAGE-004;Talend-Laden nach Snowflake über AWS VPN
+IF-FROMAGE-001;prod;1;CONN-FROMAGE-007;Extraktion aus SAP, im Pariser Rechenzentrum
+IF-FROMAGE-001;prod;3;CONN-FROMAGE-006;Laden in Salesforce über das Internet
+IF-FROMAGE-001;qa;3;CONN-FROMAGE-006;Laden in die Salesforce-QA-Org über das Internet
+IF-FROMAGE-002;prod;1;CONN-FROMAGE-008;Extraktion aus SAP BW, im Pariser Rechenzentrum
+IF-FROMAGE-002;prod;3;CONN-FROMAGE-006;Laden in Power BI über das Internet
+IF-FROMAGE-004;prod;1;CONN-FROMAGE-010;Batch-Dateien zwischen den beiden Servern in Paris
+IF-FROMAGE-005;prod;1;CONN-FROMAGE-006;Keller-Telemetrie zu Datadog über das Internet
+IF-FROMAGE-006;prod;1;CONN-FROMAGE-013;Messwerte, die das Dashboard auf dem Edge-Knoten anzeigt
+IF-FROMAGE-010;prod;3;CONN-FROMAGE-006;Laden in Snowflake über das Internet
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-001;Von Gouda nach Paris
+IF-FROMAGE-011;prod;1;CONN-FROMAGE-006;Von Paris zu Snowflake über das Internet
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-002;Von Parma nach Paris
+IF-FROMAGE-012;prod;1;CONN-FROMAGE-006;Von Paris zu Snowflake über das Internet
+IF-FROMAGE-013;prod;1;CONN-FROMAGE-006;Abschlusssalden aus QuickBooks über das Internet
+IF-FROMAGE-014;prod;1;CONN-FROMAGE-007;Extraktion aus SAP, im Pariser Rechenzentrum
+IF-FROMAGE-014;prod;3;CONN-FROMAGE-004;Laden in den Onlineshop auf AWS
+IF-FROMAGE-014;qa;3;CONN-FROMAGE-004;Laden in den Test-Shop auf AWS
