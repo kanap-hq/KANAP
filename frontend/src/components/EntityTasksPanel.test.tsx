@@ -332,6 +332,6 @@ describe('the status and phase filters of the tasks tab', () => {
     await screen.findByText('Cancelled task');
     expect(shown()).toEqual(['Cancelled task']);
     expect(field('Phase').textContent).toContain('Build');
-    expect(field('Phase').textContent).toContain('Value no longer available');
+    expect(field('Phase').textContent).toContain('Value you cannot view');
   });
 });

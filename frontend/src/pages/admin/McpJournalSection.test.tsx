@@ -85,10 +85,10 @@ describe('McpJournalSection filters', () => {
     fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     const held = screen.getByRole('combobox', { name: 'Key or connection' });
-    await waitFor(() => expect(held.textContent).toBe('Value no longer available'));
+    await waitFor(() => expect(held.textContent).toBe('Value you cannot view'));
 
     fireEvent.mouseDown(held);
-    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Value no longer available' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Value you cannot view' }));
     await waitFor(() => expect(lastParams()).not.toHaveProperty('api_key_id'));
     expect(lastParams()).toMatchObject({ result: 'refused' });
   });

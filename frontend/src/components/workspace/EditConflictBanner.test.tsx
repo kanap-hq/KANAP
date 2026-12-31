@@ -125,10 +125,10 @@ describe('EditConflictBanner', () => {
       conflict({ field: 'account_id', current: { id: 'x' }, mine: '8f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', mineEdited: true }),
     ]);
     const supplier = screen.getByTestId('edit-conflict-supplier_id');
-    expect(within(supplier).getAllByText('Valeur plus disponible')).toHaveLength(2);
+    expect(within(supplier).getAllByText('Valeur que vous ne pouvez pas afficher')).toHaveLength(2);
     expect(supplier).not.toHaveTextContent('6f1c2a3b');
     const account = screen.getByTestId('edit-conflict-account_id');
-    expect(within(account).getByText('Valeur plus disponible')).toBeInTheDocument();
+    expect(within(account).getByText('Valeur que vous ne pouvez pas afficher')).toBeInTheDocument();
     expect(within(account).getByText('Votre nouveau choix, affiché dans le champ')).toBeInTheDocument();
   });
 

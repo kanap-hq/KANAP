@@ -328,7 +328,7 @@ type AnalyticsDimensionFilter = {
 /**
  * One dimension's choice of values, then "No value" last. A value picked in the address that none of
  * the lines holds (a link made on the other item type, a value no longer used) is named from the value
- * itself so the field can show it; one that cannot be read reads "Value no longer available".
+ * itself so the field can show it; one that cannot be read reads "Value you cannot view".
  */
 function AnalyticsValueSelect({
   filter,
