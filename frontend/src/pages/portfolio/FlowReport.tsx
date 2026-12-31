@@ -37,6 +37,7 @@ import {
   FilterModel,
   ProjectTeamScope,
   projectsPath,
+  shiftDay,
   requestsPath,
   tasksPath,
 } from './components/portfolioListLinks';
@@ -209,13 +210,6 @@ const store = (key: string, value: number) => {
   } catch {
     // Remembering the period is a convenience, never a requirement.
   }
-};
-
-/** `day` shifted by a whole number of calendar days, both sides `YYYY-MM-DD`. */
-const shiftDay = (day: string, offset: number): string => {
-  const shifted = new Date(`${day}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() + offset);
-  return shifted.toISOString().slice(0, 10);
 };
 
 /**
