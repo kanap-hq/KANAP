@@ -17,7 +17,7 @@ export default function NetboxSyncTile() {
   const navigate = useNavigate();
   const { t } = useTranslation('common');
   const locale = useLocale();
-  const relativeTime = useRelativeTime();
+  const relativeTime = useRelativeTime({ inSentence: true });
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['netbox-status', 'dashboard'],
