@@ -481,6 +481,9 @@ export function PortfolioGantt({
       return false; // Prevent default editor
     });
 
+    // Milestones are display-only.
+    ganttApi.intercept('drag-task', (ev: { id: string | number }) => !String(ev.id).startsWith('milestone-'));
+
     // Handle task update (after drag) - use api.on for reliable event handling
     ganttApi.on('update-task', async (ev: { id: string | number; task: Partial<ITask>; inProgress?: boolean }) => {
       // Only process when drag is complete
@@ -531,6 +534,7 @@ export function PortfolioGantt({
       // Validate end >= start
       if (plannedEnd < plannedStart) {
         await dialogs.alert(t('workspace.project.timeline.messages.invalidDateRange'));
+        resetRenderedChart();
         onUpdateRef.current?.();
         return;
       }
@@ -546,6 +550,7 @@ export function PortfolioGantt({
           message: getApiErrorMessage(e, t, t('workspace.project.timeline.messages.updatePhaseFailed')),
           intent: 'danger',
         });
+        resetRenderedChart();
         onUpdateRef.current?.();
       }
     });
