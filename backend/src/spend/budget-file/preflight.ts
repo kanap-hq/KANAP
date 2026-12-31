@@ -2083,7 +2083,7 @@ function noteMatch<T extends Listed>(bag: Bag, line: number, found: ListedMatch<
  * names in the workspace's list (`rows`: a reference list, never other budget lines, and empty for a
  * list the person may not read), once per value. A value created is keyed as its creation is
  * (`created`: two spellings, one value created, one entry), so that the entries of outcome create are
- * the values the load creates.
+ * the values the load creates. The closest names are taken for the entries the result lists only.
  */
 function noteCandidates(
   bag: Bag,
@@ -2098,7 +2098,7 @@ function noteCandidates(
   const key = created === undefined ? cellKey(column, value) : `${column}\u0000create\u0000${created}`;
   const entry = bag.matching.candidates.get(key) ?? {
     column, name: dimensionName, value: value.trim(), outcome, lines: [], count: 0,
-    candidates: closestNames(value, rows.map((row) => row.name)),
+    candidates: bag.matching.candidates.size < MATCH_LIST_LIMIT ? closestNames(value, rows) : [],
   };
   addLine(entry, line);
   bag.matching.candidates.set(key, entry);
