@@ -16,6 +16,9 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
 
 @Injectable()
 export class RemoteInlineImageImportService {
+  /** Replaced in specs. */
+  fetchTimeoutMs = REMOTE_IMAGE_FETCH_TIMEOUT_MS;
+
   async importFromUrl(sourceUrl: string): Promise<Express.Multer.File> {
     // Always block private targets for user-supplied image URLs, in both deployment
     // modes, and connect to the validated addresses only. The connection is
@@ -43,27 +46,31 @@ export class RemoteInlineImageImportService {
 
   private async download(url: URL, boundFetch: typeof fetch): Promise<Express.Multer.File> {
     let response: Response;
+    let buffer: Buffer;
     try {
+      // The time covers the whole image: a server that sends it byte by byte ends too.
       response = await boundFetch(url.toString(), {
         redirect: 'error',
-        signal: AbortSignal.timeout(REMOTE_IMAGE_FETCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.fetchTimeoutMs),
       });
+      if (!response.ok) {
+        throw new BadRequestException(`Unable to fetch remote image: HTTP ${response.status}`);
+      }
+
+      const declaredLength = Number(response.headers.get('content-length') || 0);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_INLINE_IMAGE_BYTES) {
+        throw new BadRequestException('Image size exceeds 20 MB limit');
+      }
+
+      buffer = await this.readResponseBuffer(response, MAX_REMOTE_INLINE_IMAGE_BYTES);
     } catch (error: any) {
-      throw new BadRequestException(
-        `Unable to fetch remote image: ${String(error?.message || error || 'request failed')}`,
-      );
+      if (error instanceof BadRequestException) throw error;
+      const reason = error?.name === 'TimeoutError'
+        ? 'the server did not send it in time'
+        : String(error?.message || error || 'request failed');
+      throw new BadRequestException(`Unable to fetch remote image: ${reason}`);
     }
 
-    if (!response.ok) {
-      throw new BadRequestException(`Unable to fetch remote image: HTTP ${response.status}`);
-    }
-
-    const declaredLength = Number(response.headers.get('content-length') || 0);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_INLINE_IMAGE_BYTES) {
-      throw new BadRequestException('Image size exceeds 20 MB limit');
-    }
-
-    const buffer = await this.readResponseBuffer(response, MAX_REMOTE_INLINE_IMAGE_BYTES);
     if (buffer.length === 0) {
       throw new BadRequestException('Remote image is empty');
     }
