@@ -6,14 +6,22 @@ import { useTenant } from '../../tenant/TenantContext';
 import { resetBudgetList } from '../../pages/budget/listContextStorage';
 import { stepsWithinRights } from './onboardingPaths';
 import { onboardingApi, type OnboardingState } from './onboardingApi';
+import type { SampleDataWork } from './sampleDataWork';
 
 export const ONBOARDING_QUERY_KEY = ['onboarding'] as const;
 
 const statusOf = (error: unknown): number | undefined => (error as { response?: { status?: number } })?.response?.status;
 
+/** The work running on the content of the workspace: a reset, a load of the sample data, or none. */
+export function sampleDataWork(state: OnboardingState | undefined): SampleDataWork {
+  if (!state) return false;
+  if (state.reset_in_progress || state.sample_data.status === 'resetting') return 'resetting';
+  return state.sample_data.status === 'loading' ? 'loading' : false;
+}
+
 /** A load or a reset of the sample data is running: the state is read again every 3 s. */
 export function sampleDataRunning(state: OnboardingState | undefined): boolean {
-  return !!state && (state.reset_in_progress || state.sample_data.status === 'loading' || state.sample_data.status === 'resetting');
+  return sampleDataWork(state) !== false;
 }
 
 /** Onboarding exists for the users of a cloud workspace (trial workspaces are cloud only). */

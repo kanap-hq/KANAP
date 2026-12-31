@@ -76,6 +76,8 @@ import FirstOpenDialog from './onboarding/FirstOpenDialog';
 import NavigationTracker from './navigation/NavigationTracker';
 import { workspaceOfPath, type WorkspaceKey } from './navigation/workspaces';
 import StepHint from './onboarding/StepHint';
+import { SampleDataWorkContext } from './onboarding/sampleDataWork';
+import { sampleDataWork, useOnboarding } from './onboarding/useOnboarding';
 import { focusPageScroller } from './appScroll';
 import { useAiCapabilities } from '../ai/useAiCapabilities';
 import { chatAwaitsIncludedModelConfirmation, chatTurnedOffByAdmin } from '../ai/includedModel';
@@ -181,6 +183,7 @@ export default function Layout() {
   const { isPlatformHost, organisationName } = tenant;
   const { config, isSingleTenant } = useFeatures();
   const { mode, resolvedMode, setMode } = useThemeMode();
+  const { state: onboarding } = useOnboarding();
   const aiCapabilities = useAiCapabilities();
   const canShowAgents = config.features.aiSettings
     && hasLevel('ai_agents', 'reader')
@@ -841,7 +844,9 @@ export default function Layout() {
               </Box>
             }
           >
-            <Outlet />
+            <SampleDataWorkContext.Provider value={sampleDataWork(onboarding)}>
+              <Outlet />
+            </SampleDataWorkContext.Provider>
           </React.Suspense>
         </Box>
       </Box>

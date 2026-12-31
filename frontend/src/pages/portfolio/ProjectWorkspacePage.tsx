@@ -10,6 +10,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import api from '../../api';
 import { formatShortDate } from '../../lib/dateFormat';
+import { viewerTimeZone } from '../../lib/viewerTimeZone';
 import { useProjectNav } from '../../hooks/useProjectNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useAuth } from '../../auth/AuthContext';
@@ -611,13 +612,14 @@ export default function ProjectWorkspacePage() {
     setSaveError(null);
 
     try {
+      // The zone dates the actual start or end the status sets.
       await api.patch(`/portfolio/projects/${id}`, {
         status: pendingStatus,
         is_decision: options.isDecision,
         decision_outcome: options.outcome,
         decision_context: options.context,
         decision_rationale: options.rationale,
-      });
+      }, { params: { tz: viewerTimeZone() } });
       await refetch();
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
       refreshCosts();
@@ -640,7 +642,7 @@ export default function ProjectWorkspacePage() {
     decision_outcome?: string;
     new_status?: string;
   }) => {
-    await api.post(`/portfolio/projects/${id}/comments`, data);
+    await api.post(`/portfolio/projects/${id}/comments`, data, { params: { tz: viewerTimeZone() } });
     await refetch();
     queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
     // A decision may carry a new status.

@@ -37,6 +37,7 @@ vi.mock('react-router-dom', async () => {
 });
 vi.mock('@svar-ui/react-gantt/style.css', () => ({}));
 vi.mock('@svar-ui/react-gantt', () => ({
+  registerScaleUnit: () => undefined,
   Gantt: (props: { readonly?: boolean; init?: (api: unknown) => void }) => {
     gantt.readonly = props.readonly;
     const chart = {
@@ -107,7 +108,8 @@ async function dragBar() {
     await gantt.onUpdateTask?.({
       id: 'prj-1',
       inProgress: false,
-      task: { start: new Date(2026, 2, 2), end: new Date(2026, 3, 10) },
+      // The chart gives an exclusive end: the last day of this bar is 10 April.
+      task: { start: new Date(2026, 2, 2), end: new Date(2026, 3, 11) },
     });
   });
 }
