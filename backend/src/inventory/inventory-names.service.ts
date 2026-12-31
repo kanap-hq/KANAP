@@ -118,14 +118,20 @@ export class InventoryNamesService {
   /** Those of these applications whose product is clear, asked to nobody: one product alone, not an operating system, and whose vulnerabilities are published under its name. */
   async clearApplications(mg: EntityManager, tenantId: string, applications: readonly NamedApplication[]): Promise<Set<string>> {
     const now = Date.now();
-    const known = (app: NamedApplication) => { const answer = this.clear.get(clearKey(tenantId, app)); return answer && now - answer.at < CLEAR_MS ? answer : undefined; };
-    const unread = applications.filter((app) => !known(app));
+    const found = new Set<string>();
+    const unread: NamedApplication[] = [];
+    for (const app of applications) {
+      const answer = this.clear.get(clearKey(tenantId, app));
+      if (!answer || now - answer.at >= CLEAR_MS) unread.push(app);
+      else if (answer.clear) found.add(app.id);
+    }
     if (unread.length > 0) {
       const clear = await this.readClear(mg, tenantId, unread);
       if (this.clear.size + unread.length > CLEAR_KEPT) this.clear.clear();
       for (const app of unread) this.clear.set(clearKey(tenantId, app), { clear: clear.has(app.id), at: now });
+      for (const id of clear) found.add(id);
     }
-    return new Set(applications.filter((app) => known(app)?.clear).map(({ id }) => id));
+    return found;
   }
 
   private async readClear(mg: EntityManager, tenantId: string, applications: readonly NamedApplication[]): Promise<Set<string>> {

@@ -331,4 +331,17 @@ assert.deepEqual(summary(read({ name: 'Ubuntu 24.04.4 LTS', version: '24.04.4 LT
 // The agent of the inventory, whose package the distribution did not build: a utility.
 assert.deepEqual(summary(read({ publisher: 'Ubuntu', name: 'glpi-agent', version: '1:1.22-1' })), ['ready', 'rule', 1]);
 
-testCommonTools().then(() => console.log('software recognition: ok')).catch((err) => { console.error(err); process.exit(1); });
+/** What was read is kept for an hour, up to a number of applications: starting over takes nothing from the answer in hand. */
+async function testClearApplicationsKept() {
+  const service = new InventoryNamesService({} as never, {} as never) as any;
+  const asked: number[] = [];
+  service.readClear = async (_mg: unknown, _tenantId: string, unread: Array<{ id: string }>) => { asked.push(unread.length); return new Set(unread.map(({ id }) => id)); };
+  const named = (name: string) => ({ id: name, name, editor: 'Editor', version: null });
+  const mine = ['Confluence', 'GitLab', 'Grafana'].map(named);
+  await service.clearApplications(null, 'a', mine);
+  await service.clearApplications(null, 'b', Array.from({ length: 19_997 }, (_, i) => named(`x${i}`)));
+  assert.deepEqual([...(await service.clearApplications(null, 'a', [...mine, named('Jenkins')]))].sort(), ['Confluence', 'GitLab', 'Grafana', 'Jenkins']);
+  assert.deepEqual(asked, [3, 19_997, 1]);
+}
+
+testCommonTools().then(testClearApplicationsKept).then(() => console.log('software recognition: ok')).catch((err) => { console.error(err); process.exit(1); });

@@ -74,6 +74,9 @@ void (async () => {
   assert.equal(await read('on Windows and Mac OS X'), undefined, 'the description names another system');
   assert.equal(await read('on Windows', [...windows, { product: 'o:linux:linux_kernel', version_exact: '-' }]), undefined, 'the NVD names another system');
   assert.equal(await read('on Windows', windows, 'a:microsoft:sql_server'), undefined, 'the platform of its own publisher');
+  // CVE-2021-21683: a Jenkins controller on Linux is concerned by its agents on Windows.
+  assert.equal(await read('paths to files as absolute on Windows, with Overall/Read permission (Windows controller) or Job/Workspace permission (Windows agents)'), undefined, 'another machine');
+  assert.equal(await read('sessions opened by clients on Windows'), undefined, 'another machine');
   assert.deepEqual([[ubuntu('22.04')], [ubuntu('22.04'), serverSystem(['o:microsoft:windows_server_2022'], null)], [ubuntu('22.04'), null], []].map((systems) => notOnWindows(alone, systems)), [true, false, false, false]);
   assert.equal(notOnWindows({ names: ['Debian 9'], packaging: true }, [ubuntu('22.04')]), false);
   // Neither the bounds of the NVD nor those of the publisher keep the row on Ubuntu; both do on Windows.

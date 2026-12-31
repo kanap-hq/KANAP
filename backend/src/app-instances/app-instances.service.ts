@@ -16,6 +16,7 @@ import {
   ParticipationAccessScope,
 } from '../auth/business-contributor-scope';
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
+import { matchDeclaredAgain } from '../applications/application-software';
 import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
 import {
@@ -668,6 +669,13 @@ export class AppInstancesService {
     );
     await this.writeCompanies(mg, saved, storedCompanies, nextCompanies, userId, audit);
     await this.checkKeysNow(mg, { environment, name });
+    // Stopped or back: its servers stop, or start again, saying the versions of the application.
+    if (saved.status !== before.status || saved.disabled_at?.getTime() !== before.disabled_at?.getTime()) {
+      const servers: Array<{ asset_id: string }> = await mg.query(
+        `SELECT DISTINCT asset_id FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = $2`, [tenantId, saved.id],
+      );
+      await matchDeclaredAgain(mg, tenantId, servers.map(({ asset_id }) => asset_id), this.cpeEvents);
+    }
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;
   }

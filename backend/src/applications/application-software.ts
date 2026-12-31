@@ -145,6 +145,24 @@ export async function deployedServers(mg: EntityManager, tenantId: string, appli
 }
 
 /**
+ * The deployments of these servers changed (a cluster: of its members too). What an application declares without a number
+ * counts only while none of its servers says it (`saidByOwnServersSql`): the software these servers have, and that an
+ * application declares so, is matched again. `leaveServers` calls it; the paths that add a deployment, or stop one, do too.
+ */
+export async function matchDeclaredAgain(mg: EntityManager, tenantId: string, assetIds: readonly string[], cpeEvents?: TechnologyCpeEvents): Promise<void> {
+  if (!cpeEvents || assetIds.length === 0) return;
+  const rows: Array<{ technology_id: string }> = await mg.query(
+    `SELECT DISTINCT l.technology_id FROM asset_technologies l
+      WHERE l.tenant_id = $1
+        AND (l.asset_id = ANY($2::uuid[]) OR l.asset_id IN (SELECT m.asset_id FROM asset_cluster_members m WHERE m.tenant_id = $1 AND m.cluster_id = ANY($2::uuid[])))
+        AND EXISTS (SELECT 1 FROM application_technologies d WHERE d.tenant_id = $1 AND d.technology_id = l.technology_id AND d.installed_version IS NULL)
+      ORDER BY 1`,
+    [tenantId, assetIds],
+  );
+  for (const { technology_id } of rows) await cpeEvents.emit({ manager: mg, tenantId, technologyId: technology_id, products: [] });
+}
+
+/**
  * These servers may have lost a deployment (a cluster: its members too): the software of an application leaves those
  * where no application that follows it is deployed any more. Every path that takes a deployment, a server or a software
  * away calls it once that is written. The import writes the version again where the application comes back
@@ -152,6 +170,7 @@ export async function deployedServers(mg: EntityManager, tenantId: string, appli
  */
 export async function leaveServers(mg: EntityManager, tenantId: string, assetIds: readonly string[], write: SoftwareWrite): Promise<void> {
   if (assetIds.length === 0) return;
+  await matchDeclaredAgain(mg, tenantId, assetIds, write.cpeEvents);
   const left: Array<{ id: string }> = await mg.query(
     `WITH held AS MATERIALIZED (
        SELECT l.id, l.asset_id, l.technology_id FROM asset_technologies l

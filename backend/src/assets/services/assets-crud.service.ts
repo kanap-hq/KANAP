@@ -17,7 +17,7 @@ import { operatingSystemLabelSql } from '../../technologies/operating-system-cod
 import { installedVersionNeedsSystem, installedVersionOf, operatingSystemNumbersOf } from '../../technologies/installed-version';
 import { inventoryDisagreements } from '../../inventory/server-disagreements';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
-import { leaveServers } from '../../applications/application-software';
+import { leaveServers, matchDeclaredAgain } from '../../applications/application-software';
 import { assertAssetFqdnFree, assertAssetNameFree, assetBadRequest, assetNameKey, lockAssetNames } from '../asset-rules';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { AssetsValidationService } from './assets-validation.service';
@@ -631,6 +631,7 @@ export class AssetsCrudService extends AssetsBaseService {
         { manager: trx },
       );
       await leaveServers(trx, tenant, existingMembers.filter((id) => !normalizedIds.includes(id)), { audit: this.audit, userId, cpeEvents: this.cpeEvents, source: this.auditSource(opts) });
+      await matchDeclaredAgain(trx, tenant, normalizedIds.filter((id) => !existingMembers.includes(id)), this.cpeEvents);
     });
 
     return this.listClusterMembers(clusterId, { manager: mg, tenantId: tenant });

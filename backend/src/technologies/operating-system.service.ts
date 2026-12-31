@@ -360,6 +360,7 @@ export class OperatingSystemService {
     if (!resolved) {
       if (!marked) return { ok: true, link_id: null, changed: false };
       await this.deleteLink(mg, tenantId, marked, userId, audit);
+      await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
       return { ok: true, link_id: null, changed: true };
     }
 
@@ -399,10 +400,14 @@ export class OperatingSystemService {
       ? given
       : same?.installed_version ?? await installedVersionKept(mg, tenantId, previous, versionId, !!blank?.installed_version || marked?.technology_version_id === null);
     if (marked && marked.id !== target?.id) await this.deleteLink(mg, tenantId, marked, userId, audit);
+    // Some flaws of its other software hold on one system alone (`distribution-platforms.ts`): they are judged again under the new one.
+    // A first system only takes some away, which the next run of the feed does.
+    const another = !!marked && (marked.technology_id !== resolved.technology_id || marked.technology_version_id !== versionId);
 
     if (target) {
       await this.markLink(mg, tenantId, target, versionId, installedVersion, provenance, userId, audit);
-      if (target.technology_version_id !== versionId || target.installed_version !== installedVersion) {
+      if (another) await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
+      else if (target.technology_version_id !== versionId || target.installed_version !== installedVersion) {
         await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
       }
       return { ok: true, link_id: target.id, changed: true };
@@ -427,7 +432,8 @@ export class OperatingSystemService {
       userId: userId ?? null,
       ...auditSource(audit),
     }, { manager: mg });
-    await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
+    if (another) await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
+    else await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
     return { ok: true, link_id: inserted.id, changed: true };
   }
 
@@ -478,6 +484,7 @@ export class OperatingSystemService {
     }
     const result = await remove();
     if (!result.changed || !wasMarked || is_cluster) return result;
+    await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [lockedId]);
     const [next]: Array<LinkRow> = await mg.query(
       `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, at.is_operating_system, at.source, at.source_ref, at.notes
          FROM asset_technologies at

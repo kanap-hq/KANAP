@@ -16,13 +16,15 @@ export type Distributions = { names: string[]; packaging: boolean; /** The flaw 
 
 /**
  * A flaw a software has on Windows alone: the NVD names no other system beside the product, and the description
- * says so (CVE-2022-3734: Redis, `C:/Program Files/Redis/dbghelp.dll`). One that names another system too is left out.
+ * says so (CVE-2022-3734: Redis, `C:/Program Files/Redis/dbghelp.dll`). One that names another system too is left out,
+ * and one of the Windows machines a server of any system works with (CVE-2021-21683: a Jenkins controller, `Windows agents`).
  */
 const ON_WINDOWS = /\b(?:windows|win32|win64|cygwin)\b|\w\.(?:dll|exe)\b/i;
 const ON_ANOTHER = /\b(?:linux|unix|mac ?os|os x|solaris|aix|freebsd|android|ios)\b/i;
+const WINDOWS_PEERS = /\bwindows (?:\w+ )?(?:agent|client|node|runner|worker)s?\b|\b(?:agent|client|node|runner|worker)s? (?:\w+ )?on (?:microsoft )?windows\b/i;
 const onWindowsAlone = (products: readonly string[], platforms: readonly Platform[], summary: string | null): boolean => !!summary
   && !products.some((product) => product.startsWith('a:microsoft:')) && platforms.every(({ product }) => /^o:microsoft:windows/.test(product))
-  && ON_WINDOWS.test(summary) && !ON_ANOTHER.test(summary);
+  && ON_WINDOWS.test(summary) && !ON_ANOTHER.test(summary) && !WINDOWS_PEERS.test(summary);
 
 const NAMED = /\b(?:debian|ubuntu|red hat enterprise linux|rhel|fedora|centos|oracle linux|rocky linux|almalinux|amazon linux|suse|opensuse|gentoo|alpine linux)\b/i;
 /** Whether a description says that the fault is in the packages of a distribution, and not maybe in those of others (CVE-2016-5425). */
