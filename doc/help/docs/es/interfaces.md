@@ -77,7 +77,7 @@ Encima de la cuadrícula, dos filtros se aplican a las [instancias](#instances) 
 
 - **Entorno** es el entorno de la instancia (**Todos** por defecto)
 - **Despliegues** se refiere al lugar donde están los despliegues de la instancia (**Todos** por defecto)
-    - **Al menos uno en otro entorno** encuentra, por ejemplo, una instancia de QA que lee datos de un origen de producción
+    - **Al menos uno fuera del entorno de la instancia** encuentra, por ejemplo, una instancia de QA que lee datos de un origen de producción
     - **Flujo entre dos entornos** encuentra una instancia con un flujo que va de un entorno a otro
     - **Al menos uno en Prod**, y lo mismo para cada entorno, encuentra las instancias que usan allí un despliegue
 
@@ -315,7 +315,7 @@ Para vincular una conexión, pulse **Añadir** en las conexiones de red de la ve
 
 ### Mapeo de datos { #data-mapping }
 
-Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Un mensaje que todavía contiene reglas se conserva: elimine primero sus reglas. Al eliminar un mensaje, se quita de todos los flujos a los que estaba vinculado.
+Un mensaje representa un tipo de intercambio, por ejemplo, un pedido o una cancelación. Cada mensaje tiene sus propios grupos y reglas. Seleccione un mensaje en la banda situada encima de las reglas o pulse **Crear un mensaje**. Puede elegir el destino ahora o vincular el mensaje más adelante en **Flujo**. Un mismo mensaje puede tener varios destinos. La línea bajo la banda indica el mensaje abierto y sus destinos. Use el lápiz para cambiarle el nombre y la papelera para eliminarlo. Al eliminar un mensaje, se eliminan sus reglas y se quita de todos los flujos a los que estaba vinculado. Si contiene reglas, la ventana muestra primero lo que pierde cada salida: el número de reglas, las instancias afectadas y las entradas que deja de recibir. Con o sin reglas, indica los grupos que usted añadió, que se eliminan con el mensaje, y los trabajos que dejan de estar vinculados a él. **Eliminar de todos modos** elimina el mensaje con todo lo que se muestra.
 
 Lea cada regla desde el campo de origen hasta el de destino, pasando por la operación. Puede desplegar o contraer cada grupo por separado. Utilice las flechas de la cabecera para ver más reglas.
 
@@ -412,7 +412,7 @@ Use esto al actualizar una aplicación a una nueva versión y necesite migrar in
 | Dependencias | Copiadas | No copiadas |
 | Instancias | Opcional (despliegues sin cambios, o los de la empresa elegida) | Opcional (despliegues mapeados a la nueva app) |
 | Ciclo de vida | Preservado | Restablecido a Propuesto |
-| Sufijo de nombre | " - copia" | " (nueva versión)" |
+| Sufijo de nombre | " - copia" | " (nueva versión)", en su idioma |
 
 ---
 
