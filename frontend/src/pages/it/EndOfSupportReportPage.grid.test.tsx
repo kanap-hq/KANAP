@@ -29,9 +29,9 @@ const settle = (ms = 800) => act(async () => { await new Promise((resolve) => se
 const Address = () => <div data-testid="address">{useLocation().search}</div>;
 
 let wait: Promise<unknown> = Promise.resolve();
-async function open(path: string, types: string[]) {
+async function open(path: string, types: string[], applicationsVisible = true) {
   get.mockImplementation(async (url: string) => (url === LIST && !(await wait.catch(() => { throw new Error('down'); }))
-    ? { data: { items: [ROW], total: 1, page: 1, limit: 50, applications_visible: true, action_types: types } }
+    ? { data: { items: [ROW], total: 1, page: 1, limit: 50, applications_visible: applicationsVisible, action_types: types } }
     : { data: { items: [], total: 0 } }) as any);
   const { container } = render(
     <ThemeProvider theme={createAppTheme('light')}>
@@ -145,5 +145,29 @@ describe('EndOfSupportReportPage on the real grid', () => {
     expect(headers()).toContain('application_count');
     expect(asked()[asked().length - 1].filters).toBeUndefined();
     expect(new URLSearchParams(screen.getByTestId('address').textContent!).get('filters')).toBeNull();
+  }, 20_000);
+
+  // The level lets through, the first answer says less (a Business Contributor): the filter goes with the choice.
+  it('drops the filter on a choice the first answer takes away, without a word from the grid', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const { headers, asked, cell } = await open('/it/technologies/end-of-support?type=application&handling=none&horizon=24', [], false);
+    await settle();
+    expect(headers()).not.toContain('action_state');
+    expect(asked()[asked().length - 1].filters).toBeUndefined();
+    expect(Object.fromEntries(new URLSearchParams(screen.getByTestId('address').textContent!))).toEqual({ sort: 'date:ASC', horizon: '24' });
+    expect(screen.queryByText(/selected/)).toBeNull();
+    expect(cell('subject_name')).toBeTruthy();
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('no column found');
+  }, 20_000);
+
+  it('keeps the total when the first column is hidden', async () => {
+    const { headers } = await open('/it/technologies/end-of-support', ['project']);
+    const total = () => Array.from(document.querySelectorAll('.ag-floating-bottom .ag-cell')).map((shown) => [shown.getAttribute('col-id'), shown.textContent]);
+    expect(total()).toEqual([['subject_type', 'Total (1)']]);
+    fireEvent.click(screen.getByRole('button', { name: /choose columns/i }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Type' }));
+    await settle();
+    expect(headers()).not.toContain('subject_type');
+    expect(total()).toEqual([['subject_name', 'Total (1)']]);
   }, 20_000);
 });

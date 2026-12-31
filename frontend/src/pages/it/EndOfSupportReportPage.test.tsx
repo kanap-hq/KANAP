@@ -1,6 +1,6 @@
 import React from 'react';
 import '../../i18n';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -12,9 +12,9 @@ import EndOfSupportReportPage, { type DeadlineRow, type GapRow, type ActionRef }
 
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
-const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
+const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[], unread: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ profile: { id: 'me' }, hasLevel: (resource: string, level: string) => auth.allowed && !(level === 'member' && auth.denied.includes(resource)) }),
+  useAuth: () => ({ profile: { id: 'me' }, hasLevel: (resource: string, level: string) => auth.allowed && !auth.unread.includes(resource) && !(level === 'member' && auth.denied.includes(resource)) }),
 }));
 const grid = vi.hoisted(() => ({ columns: [] as any[] }));
 // The common grid as a plain table: it asks the page's endpoint and draws the page's own columns.
@@ -259,6 +259,7 @@ describe('EndOfSupportReportPage', () => {
     deleteMock.mockReset().mockResolvedValue({ data: {} } as any);
     auth.allowed = true;
     auth.denied = [];
+    auth.unread = [];
   });
 
   const LIST = '/technologies/reports/end-of-support';
@@ -301,7 +302,7 @@ describe('EndOfSupportReportPage', () => {
     await rowOf('SQL Server');
     const { filters, ...others } = address();
     expect(others).toEqual({ horizon: '24' });
-    expect(JSON.parse(filters)).toEqual({ subject_type: set(['technology', 'operating_system']), action_state: set(['late', 'uncovered']) });
+    expect(JSON.parse(filters)).toEqual({ subject_type: set(['operating_system', 'technology']), action_state: set(['uncovered', 'late']) });
     expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: 24, filters } });
     expect(getMock.mock.calls.filter(([url]) => url === LIST)).toHaveLength(1);
     // The horizon keeps the filters of the address.
@@ -309,6 +310,27 @@ describe('EndOfSupportReportPage', () => {
     fireEvent.click(await screen.findByRole('option', { name: '36 months' }));
     await waitFor(() => expect(address()).toEqual({ horizon: '36', filters }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: 36, filters } }));
+  });
+
+  it('keeps in the address only the choices this person can make', async () => {
+    auth.unread = ['applications', 'portfolio_projects', 'portfolio_requests', 'tasks'];
+    respond({ applicationsVisible: false });
+    const opened = async (search: string, row = 'SQL Server') => {
+      renderPage(`/it/technologies/end-of-support${search}`);
+      await rowOf(row);
+      const { filters, ...others } = address();
+      cleanup();
+      return { ...others, ...(filters ? { filters: JSON.parse(filters) } : {}) };
+    };
+    const inline = (filters: object) => encodeURIComponent(JSON.stringify(filters));
+    expect(await opened('?type=application&handling=none')).toEqual({});
+    expect(await opened('?type=application,hardware&horizon=24')).toEqual({ horizon: '24', filters: { subject_type: set(['hardware']) } });
+    const name = { subject_name: { filterType: 'text', type: 'contains', filter: 'a' } };
+    expect(await opened(`?filters=${inline({ ...name, subject_type: set(['application']), application_count: { filterType: 'number', type: 'greaterThan', filter: 1 } })}`)).toEqual({ filters: name });
+    expect(await opened(`?view=gaps&type=hardware&filters=${inline({ ...name, gap: set(['application_without_server', 'vm_without_host']) })}`, 'VM-ORPHAN'))
+      .toEqual({ view: 'gaps', filters: { ...name, gap: set(['vm_without_host']) } });
+    // Nothing went to the server that the list does not follow.
+    expect(getMock.mock.calls.filter(([, config]) => /application/.test(String((config as any)?.params?.filters)))).toEqual([]);
   });
 
   it.each([

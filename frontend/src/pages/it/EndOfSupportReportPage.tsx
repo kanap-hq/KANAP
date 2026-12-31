@@ -69,21 +69,30 @@ const GAP_KINDS = [
 ] as const;
 
 /**
- * An address of before the list (`?type=hardware,application`, `?handling=none,late`, `?horizon_months=24`) as the
- * page writes it now, the choices as column filters. Null when there is nothing to change.
+ * The address the page writes for this one, or null when it is already so: the choices of before the list
+ * (`?type=hardware,application`, `?handling=none,late`, `?horizon_months=24`) as column filters, and of the filters
+ * only what this person can choose. The server ignores the rest: a filter shown must be one the list follows.
  */
-function listAddress(params: URLSearchParams): string | null {
-  if (!['type', 'handling', 'horizon_months'].some((key) => params.has(key))) return null;
+function listAddress(params: URLSearchParams, columns: EnhancedColDef<any>[]): string | null {
   const next = new URLSearchParams(params);
-  const filters: Record<string, unknown> = { ...parseListFilters(params.get('filters')) };
-  for (const [key, column, options] of [['type', 'subject_type', DEADLINE_TYPES], ['handling', 'action_state', HANDLING_FILTER]] as const) {
-    const named = (params.get(key) ?? '').split(',').map((part) => part.trim());
-    const values = options.filter((option) => named.includes(option));
-    if (values.length > 0 && params.get('view') !== 'gaps') filters[column] = { filterType: 'set', values };
+  const asked: Record<string, any> = { ...parseListFilters(params.get('filters')) };
+  for (const [key, column] of [['type', 'subject_type'], ['handling', 'action_state']]) {
+    const values = (params.get(key) ?? '').split(',').map((part) => part.trim());
+    if (params.has(key) && params.get('view') !== 'gaps') asked[column] = { filterType: 'set', values };
     next.delete(key);
   }
-  if (Object.keys(filters).length > 0) next.set('filters', JSON.stringify(filters));
   next.delete('horizon_months');
+  const filters = Object.entries(asked).flatMap(([id, model]) => {
+    const column = columns.find(({ colId, field }) => (colId ?? field) === id);
+    const choices: readonly string[] | undefined = column?.filterParams?.choices;
+    if (!column || !choices || !Array.isArray(model?.values)) return column ? [[id, model]] : [];
+    const values = model.values.filter((value: string) => choices.includes(value));
+    if (values.length === model.values.length) return [[id, model]];
+    return values.length > 0 ? [[id, { ...model, values }]] : [];
+  });
+  const known = ['type', 'handling', 'horizon_months'].every((key) => !params.has(key));
+  if (known && JSON.stringify(filters) === JSON.stringify(Object.entries(asked))) return null;
+  if (filters.length > 0) next.set('filters', JSON.stringify(Object.fromEntries(filters))); else next.delete('filters');
   next.delete('horizon');
   if (horizonFromSearch(params) !== 12) next.set('horizon', String(horizonFromSearch(params)));
   return `?${next}`;
@@ -597,7 +606,7 @@ function useDeadlineActions(onChanged: () => void) {
 const choiceColumn = <T extends string>(options: readonly T[], label: (option: T) => string) => ({
   filter: CheckboxSetFilter,
   floatingFilterComponent: CheckboxSetFloatingFilter,
-  filterParams: { getValues: async () => options.map((value) => ({ value, label: label(value) })), searchable: false },
+  filterParams: { choices: options, getValues: async () => options.map((value) => ({ value, label: label(value) })), searchable: false },
 });
 /** The choices of a reader of the applications, or those that say nothing of them: a choice that finds nothing would read as "none". */
 const readChoices = <T extends string>(options: readonly T[], applicationsVisible: boolean) =>
@@ -612,24 +621,26 @@ function useDeadlineColumns(applicationsVisible: boolean, handlingVisible: boole
     const state = (option: DeadlineRow['state']) => t(`pages.endOfSupport.states.${option}`);
     const header = (key: string) => t(`pages.endOfSupport.columns.${key}`);
     const date = { ...DATE_COLUMN_FILTER, valueFormatter: ({ value }: { value?: string | null }) => (value ? formatShortDate(value, locale) : '') };
-    const number = { filter: 'agNumberColumnFilter', type: 'rightAligned', width: 90 };
+    const number = { filter: 'agNumberColumnFilter', type: 'rightAligned', width: 82 };
     const names = { sortable: false, defaultHidden: true, width: 260 };
     const lastEnd = (row?: DeadlineRow) => (row?.actions ?? []).reduce<string | null>((last, { end }) => (end && (!last || end > last) ? end : last), null);
+    // The columns shown by default fit a window of 1,280 px (1,027 px of list), headers, types, states and dates whole
+    // in the four languages: the item and what handles it share the rest.
     return [
-      { colId: 'subject_type', field: 'type', headerName: header('type'), width: 132, ...choiceColumn(readChoices(DEADLINE_TYPES, applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => type(data!.type) },
-      { colId: 'subject_name', field: 'item_name', headerName: header('item'), width: 168, required: true, cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => named(data!.item_reference, data!.item_name) },
+      { colId: 'subject_type', field: 'type', headerName: header('type'), width: 164, ...choiceColumn(readChoices(DEADLINE_TYPES, applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => type(data!.type) },
+      { colId: 'subject_name', field: 'item_name', headerName: header('item'), flex: 3, minWidth: 134, required: true, cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => named(data!.item_reference, data!.item_name) },
       {
-        field: 'version', headerName: header('version'), width: 105,
+        field: 'version', headerName: header('version'), width: 92,
         cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => (data!.version ?? (data!.milestone && <Box component="span" sx={quietSx}>{t(`pages.endOfSupport.milestones.${data!.milestone}`)}</Box>)),
       },
-      { field: 'date', headerName: header('date'), width: 115, ...date, valueGetter: ({ data }) => data && shownEnd(data) },
-      { field: 'state', headerName: header('state'), width: 165, ...choiceColumn(DEADLINE_STATES, state), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => <StateMark row={data!} /> },
+      { field: 'date', headerName: header('date'), width: 160, ...date, valueGetter: ({ data }) => data && shownEnd(data) },
+      { field: 'state', headerName: header('state'), width: 159, ...choiceColumn(DEADLINE_STATES, state), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => <StateMark row={data!} /> },
       ...(handlingVisible ? [{
-        field: 'action_state' as const, headerName: header('handling'), width: 300, cellRenderer: HandlingCell,
+        field: 'action_state' as const, headerName: header('handling'), flex: 5, minWidth: 134, cellRenderer: HandlingCell,
         ...choiceColumn(HANDLING_FILTER, (option) => t(`pages.endOfSupport.actionStates.${option}`)),
       }] : []),
       { field: 'server_count', headerName: header('servers'), ...number },
-      ...(applicationsVisible ? [{ field: 'application_count' as const, headerName: header('applications'), ...number, width: 110 }] : []),
+      ...(applicationsVisible ? [{ field: 'application_count' as const, headerName: header('applications'), ...number, width: 102 }] : []),
       { field: 'extended_support_end', headerName: header('extendedEnd'), width: 180, defaultHidden: true, ...date },
       { colId: 'servers', headerName: header('serverNames'), ...names, valueGetter: ({ data }) => data && namesOf(data.servers) },
       ...(applicationsVisible ? [{ colId: 'applications', headerName: header('applicationNames'), ...names, valueGetter: ({ data }: { data?: DeadlineRow }) => data && namesOf(data.applications) }] : []),
@@ -649,8 +660,8 @@ function useGapColumns(applicationsVisible: boolean): EnhancedColDef<GapRow>[] {
     const header = (key: string) => t(`pages.endOfSupport.columns.${key}`);
     return [
       { field: 'gap', headerName: header('missing'), width: 380, ...choiceColumn(readChoices(GAP_KINDS, applicationsVisible), gap), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => gap(data!.gap) },
-      { field: 'subject_name', headerName: header('record'), width: 320, required: true, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.subject_reference, data!.subject_name) },
-      { colId: 'related', field: 'related_name', headerName: header('linkedTo'), width: 260, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.related_reference, data!.related_name) },
+      { field: 'subject_name', headerName: header('record'), flex: 4, minWidth: 250, required: true, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.subject_reference, data!.subject_name) },
+      { colId: 'related', field: 'related_name', headerName: header('linkedTo'), flex: 3, minWidth: 200, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.related_reference, data!.related_name) },
       { field: 'version', headerName: header('version'), width: 140 },
       {
         field: 'subject_type', headerName: header('recordType'), width: 150, defaultHidden: true,
@@ -777,7 +788,8 @@ export default function EndOfSupportReportPage() {
   };
 
   if (!allowed) return <ForbiddenPage resource="infrastructure" level="reader" />;
-  const current = listAddress(params);
+  // Read again after each answer: what a Business Contributor does not read is known from the first one only.
+  const current = listAddress(params, view === 'gaps' ? gapColumns : columns);
   if (current) return <Navigate to={{ search: current }} replace />;
 
   /** The other list has its own columns: its search, sort and filters start anew. */
