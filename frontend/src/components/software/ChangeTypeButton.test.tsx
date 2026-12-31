@@ -97,7 +97,7 @@ describe('ChangeTypeButton', () => {
     expect(row(dialog, 'Lost')).toMatch(/^deployments and environments \(2\), the fields specific to applications/);
     const save = within(dialog).getByRole('button', { name: 'Change to technology' });
     expect(save).toBeDisabled();
-    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'family' }));
+    fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: 'Family' }));
     // An operating system is never the software of an application.
     expect(screen.queryByRole('option', { name: 'Operating system' })).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: 'Database' }));
@@ -114,7 +114,8 @@ describe('ChangeTypeButton', () => {
       { changed: [changed(zip, ZIP), changed(papercut, PAPERCUT)], undo: [{ to: 'utility', items: [{ kind: 'technology', id: 't-5' }] }] });
     const { dialog, onChanged } = open([zip, papercut], true);
     fireEvent.click(within(dialog).getByRole('radio', { name: /Technology/ }));
-    fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name: 'family' }));
+    fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name: 'Family' }));
+    expect(within(dialog).getByText('For TEC-4 PaperCut')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: 'Database' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change to technology' }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());

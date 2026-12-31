@@ -5417,6 +5417,7 @@
       "utility": "Change to utility"
     },
     "familyPlaceholder": "Choose a family",
+    "familyFor": "For {{names}}",
     "rows": {
       "together": "One record",
       "name": "Name",

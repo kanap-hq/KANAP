@@ -5417,6 +5417,7 @@
       "utility": "Changer en utilitaire"
     },
     "familyPlaceholder": "Choisir une famille",
+    "familyFor": "Pour {{names}}",
     "rows": {
       "together": "Une seule fiche",
       "name": "Nom",

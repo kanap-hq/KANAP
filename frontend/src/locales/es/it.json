@@ -5417,6 +5417,7 @@
       "utility": "Cambiar a utilidad"
     },
     "familyPlaceholder": "Elegir una familia",
+    "familyFor": "Para {{names}}",
     "rows": {
       "together": "Una sola ficha",
       "name": "Nombre",

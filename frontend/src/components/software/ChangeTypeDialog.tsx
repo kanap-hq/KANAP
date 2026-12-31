@@ -199,7 +199,8 @@ export default function ChangeTypeDialog({ items, initialType, application, open
   const previews = to ? query.data : undefined;
   const refused = previews?.filter(({ refusals }) => refusals.length > 0) ?? [];
   const accepted = previews?.filter(({ refusals }) => refusals.length === 0) ?? [];
-  const needsFamily = accepted.some(({ to_complete }) => to_complete.includes('family'));
+  const waiting = accepted.filter(({ to_complete }) => to_complete.includes('family'));
+  const needsFamily = waiting.length > 0;
   const deletesApplications = accepted.filter(({ kind }) => kind === 'application').length;
   const joins = accepted.filter((preview) => preview.joins).length;
 
@@ -298,7 +299,7 @@ export default function ChangeTypeDialog({ items, initialType, application, open
       {to && accepted.length > 0 && (
         <>
           {needsFamily && (
-            <PropertyRow label={<span id={familyId}>{t('it:softwareType.parts.family')}</span>} required sx={{ mt: 2 }}>
+            <PropertyRow label={<span id={familyId}>{t('it:workspace.technology.fields.family')}</span>} required sx={{ mt: 2 }}>
               <Select
                 variant="standard"
                 fullWidth
@@ -312,6 +313,12 @@ export default function ChangeTypeDialog({ items, initialType, application, open
                 <MenuItem value="" disabled sx={drawerMenuItemSx}>{t('it:softwareType.familyPlaceholder')}</MenuItem>
                 {families.map((option) => <MenuItem key={option.code} value={option.code} sx={drawerMenuItemSx}>{catalogOptionLabel(option, t)}</MenuItem>)}
               </Select>
+              {/* The others keep the family they have. */}
+              {waiting.length < accepted.length && (
+                <Typography sx={{ mt: 0.5, fontSize: 12, color: 'kanap.text.secondary', overflowWrap: 'anywhere' }}>
+                  {t('it:softwareType.familyFor', { names: waiting.map(({ reference, name }) => [reference, name].filter(Boolean).join(' ')).join(', ') })}
+                </Typography>
+              )}
             </PropertyRow>
           )}
           <Effects previews={accepted} to={to} t={t} />

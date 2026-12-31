@@ -5417,6 +5417,7 @@
       "utility": "In Dienstprogramm ändern"
     },
     "familyPlaceholder": "Familie wählen",
+    "familyFor": "Für {{names}}",
     "rows": {
       "together": "Ein Eintrag",
       "name": "Name",
