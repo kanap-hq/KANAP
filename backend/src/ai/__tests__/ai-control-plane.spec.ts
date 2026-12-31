@@ -12728,56 +12728,6 @@ async function testQueuedTriageUsesWorkItemTicketingProviderBinding() {
   assert.equal(prepared.every((action: AiActionRequest) => action.provider_key === 'mock'), true);
 }
 
-async function testHelpdeskWorkItemContextUsesWorkItemTicketingProviderBinding() {
-  const { manager } = createMemoryManager();
-  const context = createContext(manager);
-  const queue = new AiAgentWorkQueueService();
-  const definition = await enableHelpdeskNewTicketsOnly(context, queue, {
-    providerKey: 'mock',
-    categoryId: null,
-  });
-  const enqueued = await queue.enqueueTicketingScopedTicket(context, {
-    definition,
-    ticket: {
-      id: 'mock-ticket-1001',
-      createdAt: '2026-06-09T08:00:00.000Z',
-      updatedAt: '2026-06-09T09:00:00.000Z',
-      scope: { entityId: null, categoryId: null },
-    },
-    providerKind: 'ticketing',
-    providerKey: 'mock',
-  });
-
-  const calls: Array<{ capabilityName: string; providerKey: string | null }> = [];
-  const dispatcher = {
-    execute: async (_context: unknown, request: any) => {
-      calls.push({
-        capabilityName: request.capabilityName,
-        providerKey: typeof request.input?.provider_key === 'string' ? request.input.provider_key : null,
-      });
-      return {
-        run_id: 'run-context-read',
-        step_id: `step-${calls.length}`,
-        tool_execution_id: `tool-${calls.length}`,
-        output: { ok: true, data: {}, evidence: [] },
-      };
-    },
-  };
-  const service = new AiAgentControlService(
-    {} as any,
-    {} as any,
-    dispatcher as any,
-    {} as any,
-    {} as any,
-    queue,
-  );
-
-  const result = await service.getHelpdeskWorkItemContext(context, enqueued.workItem.id);
-  assert.equal(result.work_item.source_provider_key, 'mock');
-  assert.equal(calls.length, 4);
-  assert.equal(calls.every((call) => call.providerKey === 'mock'), true);
-}
-
 function isRecordLike(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -18947,7 +18897,6 @@ async function run() {
   await testGlpiTriageReranksKnowledgeAfterRequesterPreferenceChange();
   await testTicketingTriageProposalsShareOneApprovalWindow();
   await testQueuedTriageUsesWorkItemTicketingProviderBinding();
-  await testHelpdeskWorkItemContextUsesWorkItemTicketingProviderBinding();
   await testApprovalPolicyResolverDeniesByDefaultDisabledDraftAndMalformedPolicies();
   await testApprovalPolicyResolverScopeEvidenceAndEvaluationDenials();
   await testApprovalPolicyResolverMockOnlyAndStrictCeilings();

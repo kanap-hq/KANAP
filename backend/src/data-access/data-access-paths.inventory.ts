@@ -155,7 +155,6 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
       'getAttentionSummary',
       'getBadges',
       'getHelpdeskEvaluationDaily',
-      'getHelpdeskWorkItemContext',
       'getQueueOverview',
       'getRun',
       'listActions',

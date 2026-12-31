@@ -527,15 +527,6 @@ export class AiAgentControlController {
     return this.revokeEmergencyPauseByScope(context, id);
   }
 
-  @Get('queue/work-items/:id/helpdesk-context')
-  async getHelpdeskWorkItemContext(
-    @Req() req: any,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    const context = this.buildContext(req);
-    return this.runRead(context, (tenantContext) => this.control.getHelpdeskWorkItemContext(tenantContext, id));
-  }
-
   // Clearing a "Needs attention" row. Operator-gated like the approve/reject
   // decisions — it is a judgement call on the agent's output, not a read.
   @Post('queue/attention/:kind/:id/acknowledge')

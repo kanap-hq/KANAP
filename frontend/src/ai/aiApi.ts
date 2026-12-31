@@ -765,24 +765,6 @@ export type AiAgentControlQueueOverview = {
   emergency_pause?: AiAgentControlEmergencyPause | null;
 };
 
-export type AiAgentControlHelpdeskContextRead = {
-  run_id: string;
-  step_id: string;
-  tool_execution_id: string;
-  evidence_ids: string[];
-  output: unknown;
-};
-
-export type AiAgentControlHelpdeskContextResult = {
-  work_item: AiAgentControlWorkItem;
-  target_state: AiAgentControlTargetState | null;
-  run_id: string;
-  classification: AiAgentControlHelpdeskContextRead;
-  lifecycle: AiAgentControlHelpdeskContextRead;
-  routing: AiAgentControlHelpdeskContextRead;
-  participants: AiAgentControlHelpdeskContextRead;
-};
-
 export type AiAgentControlApproval = {
   id: string;
   action_request_id: string;
@@ -1713,10 +1695,6 @@ export const aiAgentControlApi = {
   },
   async getQueueOverview(params?: { limit?: number }): Promise<AiAgentControlQueueOverview> {
     const res = await api.get('/ai/admin/control-plane/queue', { params });
-    return res.data;
-  },
-  async getHelpdeskWorkItemContext(id: string): Promise<AiAgentControlHelpdeskContextResult> {
-    const res = await api.get(`/ai/admin/control-plane/queue/work-items/${id}/helpdesk-context`);
     return res.data;
   },
   async runMockTriage(payload?: {
