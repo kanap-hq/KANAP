@@ -15,6 +15,7 @@ import {
   type LexicalNode,
 } from 'lexical';
 import { vi } from 'vitest';
+import { KanapDialogProvider } from './design/KanapDialogProvider';
 import MarkdownEditor from './MarkdownEditor';
 import { isRichTextImageAttribute } from '../lib/richTextHtmlElements';
 import { richTextLinkAddress } from '../lib/richTextLinkAddress';
@@ -307,6 +308,8 @@ function Harness({
   onChange,
   setValueRef,
   onImageUpload,
+  onImageUrlImport,
+  withDialogs,
   page,
   onLeaveText,
   onTyping,
@@ -317,6 +320,8 @@ function Harness({
   onChange: (markdown: string) => void;
   setValueRef: { current: (markdown: string, refresh?: boolean) => void };
   onImageUpload?: (file: File) => Promise<string>;
+  onImageUrlImport?: (sourceUrl: string) => Promise<string>;
+  withDialogs?: boolean;
   page?: boolean;
   onLeaveText?: () => void;
   onTyping?: () => void;
@@ -328,23 +333,27 @@ function Harness({
     setValue(markdown);
     if (refresh) setRefreshNonce((nonce) => nonce + 1);
   };
+  const editor = (
+    <MarkdownEditor
+      value={value}
+      disabled={disabled}
+      refreshNonce={refreshNonce}
+      onImageUpload={onImageUpload}
+      onImageUrlImport={onImageUrlImport}
+      page={page}
+      fullToolbar={page}
+      onLeaveText={onLeaveText}
+      onTyping={onTyping}
+      onModSave={onModSave}
+      onChange={(markdown) => {
+        onChange(markdown);
+        setValue(markdown);
+      }}
+    />
+  );
   return (
     <ThemeProvider theme={theme}>
-      <MarkdownEditor
-        value={value}
-        disabled={disabled}
-        refreshNonce={refreshNonce}
-        onImageUpload={onImageUpload}
-        page={page}
-        fullToolbar={page}
-        onLeaveText={onLeaveText}
-        onTyping={onTyping}
-        onModSave={onModSave}
-        onChange={(markdown) => {
-          onChange(markdown);
-          setValue(markdown);
-        }}
-      />
+      {withDialogs ? <KanapDialogProvider>{editor}</KanapDialogProvider> : editor}
     </ThemeProvider>
   );
 }
@@ -365,13 +374,18 @@ export async function mountEditor(
   {
     disabled = false,
     onImageUpload,
+    onImageUrlImport,
+    withDialogs = false,
     page,
     onLeaveText,
     onTyping,
     onModSave,
   }: {
     disabled?: boolean;
-      onImageUpload?: (file: File) => Promise<string>;
+    onImageUpload?: (file: File) => Promise<string>;
+    onImageUrlImport?: (sourceUrl: string) => Promise<string>;
+    /** Inside the provider of the app's dialogs, as the record pages are. */
+    withDialogs?: boolean;
     page?: boolean;
     onLeaveText?: () => void;
     onTyping?: () => void;
@@ -385,6 +399,8 @@ export async function mountEditor(
       initial={text}
       disabled={disabled}
       onImageUpload={onImageUpload}
+      onImageUrlImport={onImageUrlImport}
+      withDialogs={withDialogs}
       page={page}
       onLeaveText={onLeaveText}
       onTyping={onTyping}
@@ -494,6 +510,30 @@ export async function mountEditor(
       const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'clipboardData', {
         value: { getData: (type: string) => (type === format ? payload : ''), types: [format], files: [] },
+      });
+      await act(async () => {
+        content().dispatchEvent(event);
+      });
+      await settle();
+    },
+    /** A paste from a web page or of image files, at the end of the text. */
+    async pasteRich({ html = '', text = '', images = [] }: { html?: string; text?: string; images?: File[] }) {
+      const editor = (content() as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+      await act(async () => {
+        content().focus();
+        editor.update(() => {
+          $getRoot().selectEnd();
+        }, { tag: SKIP_SCROLL_INTO_VIEW_TAG });
+      });
+      const data: Record<string, string> = { 'text/html': html, 'text/plain': text };
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', {
+        value: {
+          getData: (type: string) => data[type] ?? '',
+          types: Object.keys(data).filter((type) => data[type]),
+          files: images,
+          items: images.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
+        },
       });
       await act(async () => {
         content().dispatchEvent(event);
