@@ -17,6 +17,8 @@ import { importCell, noteChange, noteCleared, refuseClear, removedEntries } from
 import { numberedColumns } from '../common/csv/csv-numbered-lists';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { richTextCell } from '../common/csv/rich-text-cell';
+import { foldedNameKeys, isSharedTargetError } from '../common/import-targets';
+import { foldedNameSql, foldKey } from '../common/name-matching';
 import { sameApplicationDescription } from './application-description';
 import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
@@ -112,15 +114,15 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     const cell = importCell(row.raw, column);
     return cell.kind === 'value' ? cell.text : '';
   };
-  const keys = [...new Set(rows.map((row) => applicationNameKey(cellText(row, 'name'))).filter(Boolean))];
-  const holders: Array<{ id: string; name: string; sequential_id: string | null; key: string }> = keys.length === 0 ? [] : await context.manager.query(
-    `SELECT id::text AS id, name, sequential_id, lower(btrim(name)) AS key
-       FROM applications WHERE tenant_id = $1 AND lower(btrim(name)) = ANY($2)
+  const keys = [...new Set(rows.flatMap((row) => foldedNameKeys(cellText(row, 'name'))).filter(Boolean))];
+  const holders: Array<{ id: string; name: string; sequential_id: string | null }> = keys.length === 0 ? [] : await context.manager.query(
+    `SELECT id::text AS id, name, sequential_id
+       FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2)
       ORDER BY created_at ASC, id ASC`,
     [context.tenantId, keys],
   );
   const holdersByKey = new Map<string, typeof holders>();
-  for (const holder of holders) holdersByKey.set(holder.key, [...(holdersByKey.get(holder.key) ?? []), holder]);
+  for (const holder of holders) holdersByKey.set(foldKey(holder.name), [...(holdersByKey.get(foldKey(holder.name)) ?? []), holder]);
   const unchecked = rows.filter((row) => row.existingEntity?.etl_enabled && row.parsed.etl_enabled === false);
   const inUse = await middlewareUseErrors(context.manager, context.tenantId, unchecked.map((row) => row.existingEntity.id), !!context.access?.isAdmin);
   for (const row of unchecked) {
@@ -137,7 +139,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
   for (const row of rows) {
     const name = cellText(row, 'name');
     const existing = row.existingEntity;
-    const named = holdersByKey.get(applicationNameKey(name)) ?? [];
+    const named = holdersByKey.get(foldKey(name)) ?? [];
     if (name.length > APPLICATION_NAME_MAX) {
       fail(row, 'name_too_long', `name must be at most ${APPLICATION_NAME_MAX} characters`, { max: APPLICATION_NAME_MAX }, 'name');
     } else if (name && !existing && named.length) {
@@ -145,7 +147,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     } else if (name && existing) {
       const matchedById = cellText(row, 'id') === String(existing.id);
       const others = named.filter((holder) => holder.id !== String(existing.id));
-      if (!matchedById && named.length > 1) {
+      if (!matchedById && named.length > 1 && !row.errors.some(isSharedTargetError)) {
         fail(row, 'name_ambiguous', `${named.length} applications are named "${name}"; add the id column to choose one`, { name, count: named.length }, 'name');
       } else if (matchedById && others.length && applicationNameKey(name) !== applicationNameKey(existing.name)) {
         fail(row, 'name_taken', `Another application is already named "${others[0].name}"`, { name: others[0].name, ref: others[0].sequential_id || others[0].name }, 'name');
@@ -461,8 +463,6 @@ export const applicationCsvConfig: CsvEntityConfig = {
   upsertKey: ['name'],
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: entity.sequential_id || null, name: String(entity.name ?? '') }),
-  // Same rule as the unique names: `lower(btrim(name))`.
-  upsertKeyIgnoresOuterSpaces: true,
   fields: [
     // === IDENTITY ===
     {

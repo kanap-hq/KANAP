@@ -38,6 +38,7 @@ import {
 import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attach.util';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
+import { ImportTargets, matchedNameWarning, sharedTargetError } from '../common/import-targets';
 import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, undoneMatch } from '../common/name-matching';
 import { contractTermFields, contractTermsSql, passedTermEnd, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields, type ContractTermsInput } from './contract-terms';
 import { readDecisionWindowDays } from './contract-settings.service';
@@ -1615,6 +1616,12 @@ export class ContractsService {
         .map((row) => [Number(row.item_number), row]),
     );
 
+    // A row without a reference updates the contract of its name with its supplier, case and runs of
+    // spaces aside; a name several contracts of the supplier share refuses the row.
+    const targets = new ImportTargets<{ id: string; name: string; supplier_id: string | null; item_number: number }>(
+      await mg.query(`SELECT id, name, supplier_id, item_number FROM contracts WHERE tenant_id = app_current_tenant() ORDER BY created_at DESC, id`),
+      (contract) => contract.name, (contract) => contract.supplier_id ?? '',
+    );
     // A row's values. A link the row leaves blank or clears with `-` is null: `keepsStoredValue`
     // tells a kept value from a cleared one on a stored contract.
     type ContractRow = {
@@ -1701,8 +1708,10 @@ export class ContractsService {
       const company = company_name ? recordOf('company_name', company_name, line, target?.company_id) : null;
       if (!supplier_name && !(target && keeps(r, 'supplier_name'))) errors.push(rowError(line, 'supplier_name', 'CSV_VALUE_REQUIRED', 'supplier_name is required'));
       const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
-      const exists = target
-        ?? (name && supplier ? await repo.findOne({ where: { tenant_id: sessionTenant(), name: name as any, supplier_id: supplier.id as any } }) : null);
+      const named = !target && name && supplier ? targets.find(name, supplier.id) : { kind: 'none' as const };
+      if (named.kind === 'many' && !named.identical) errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
+      const namedId = named.kind === 'one' ? named.row.id : named.kind === 'many' ? named.rows[named.rows.length - 1].id : null;
+      const exists = target ?? (namedId ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: namedId } }) : null);
       if (owner_email && !uByEmail.has(owner_email.toLowerCase())) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
       if (!start_date && !keeps(r, 'start_date')) errors.push(rowError(line, 'start_date', 'CSV_VALUE_REQUIRED', 'start_date is required'));
@@ -1758,6 +1767,12 @@ export class ContractsService {
         });
         if (moved) warnings.push(moved);
       }
+      if (exists && !item.target && item.name !== exists.name) {
+        // Found by its name: the stored spelling stays, and the report says which contract the row updates.
+        const warning = matchedNameWarning(item.line, 'name', item.name, exists.name);
+        if (warning) warnings.push(warning);
+        item.name = exists.name;
+      }
       if (exists) {
         // One row per contract: a reference and a name may name the same one.
         const firstRow = firstLineOfContract.get(exists.id);
@@ -1774,8 +1789,8 @@ export class ContractsService {
           for (const column of missing) errors.push(rowError(item.line, column, 'CSV_VALUE_REQUIRED', `${column} is required`));
           continue;
         }
-        // A new contract takes one row: its name and supplier again, whatever the case, are refused.
-        const key = `${String(item.name).toLowerCase()}||${supplierId}`;
+        // A new contract takes one row: its name and supplier again, case and runs of spaces aside, are refused.
+        const key = `${foldKey(String(item.name))}||${supplierId}`;
         const firstRow = firstLineOfNewContract.get(key);
         if (firstRow !== undefined) {
           errors.push(rowError(item.line, 'name', 'CSV_DUPLICATE_KEY', `Same name and supplier as row ${firstRow}.`, { columns: 'name, supplier_name', firstRow }));

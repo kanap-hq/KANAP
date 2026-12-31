@@ -20,6 +20,7 @@ import { DIFFERENCE_ANSWERS, withAnswers, type DeploymentChoice } from './differ
 import { newServerDefaults, onSite, type NewServerProposal } from './new-server';
 import { isWithin, placeAndAbove, placeKey, sitesOf, type NewSite, type Site, type SiteAnswer, type SiteFound } from './server-places';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
+import { foldKey } from '../common/name-matching';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, PROPOSED_PLACE, type DeploymentChoices, type Difference, type Placement, type ServerUpdate } from './inventory-apply.service';
@@ -1039,7 +1040,7 @@ export class InventoryListsService {
       const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
       if (!name) throw new BadRequestException('A name is required.');
       if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot create an application.');
-      const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(name.toLowerCase());
+      const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(foldKey(name));
       return known ? { kind: 'application', id: known, ...product } : { kind: 'new_application', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher), ...product };
     }
     if (given.kind === 'application') {

@@ -183,6 +183,28 @@ async function testCreateAndSuppliers(runner: { query: Function; manager: Entity
  * load read the suppliers (here, just before its insert) is linked and burns no number, so the
  * numbers stay without a hole.
  */
+/** Two spacings of one new name, on lines with different ERP ids, create one supplier. */
+async function testSupplierSpacings(runner: { query: Function; manager: EntityManager }, service: BudgetFileService) {
+  const tenantId = await seedTenant(runner as any, 'csv-sup-spaces');
+  const [chart] = await runner.query(
+    `INSERT INTO chart_of_accounts (tenant_id, code, name, country_iso) VALUES ($1, 'CSV', 'Chart', 'FR') RETURNING id`,
+    [tenantId],
+  );
+  await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city, coa_id) VALUES ($1, 'Acme', 'FR', 'Lyon', $2)`, [tenantId, chart.id]);
+  await runner.query(`INSERT INTO accounts (tenant_id, coa_id, account_number, account_name) VALUES ($1, $2, 6000, 'Account')`, [tenantId, chart.id]);
+  const caller = { manager: runner.manager, tenantId, userId: null };
+  const file = 'item_number,name,company_name,account_number,currency,supplier_name,supplier_erp_id,budget_2026\n'
+    + ',Widget,Acme,6000,EUR,New co,E1,120.00\n,Gadget,Acme,6000,EUR,New  co,E2,120.00\n';
+  const options = { language: 'en', dateOrder: '', createSuppliers: true, canCreateSuppliers: true };
+  const preflight = await service.preflight('opex', Buffer.from(file), caller, options);
+  assert.equal(preflight.ok, true, JSON.stringify(preflight.errors));
+  const audit = dbAudit(runner.manager);
+  await service.importFile('opex', Buffer.from(file), preflight.snapshot, caller, options, { items: opexItems(audit), audit, freeze: noFreeze });
+  const suppliers = await runner.query(
+    `SELECT s.name, count(i.id)::int AS lines FROM suppliers s LEFT JOIN spend_items i ON i.supplier_id = s.id WHERE s.tenant_id = $1 GROUP BY s.id`, [tenantId]);
+  assert.deepEqual(suppliers, [{ name: 'New co', lines: 2 }]);
+}
+
 async function testSupplierNumbersWithoutHoles(runner: { query: Function; manager: EntityManager }, service: BudgetFileService) {
   const tenantId = await seedTenant(runner as any, 'csv-sup-num');
   const [chart] = await runner.query(
@@ -1645,6 +1667,7 @@ async function main() {
 
     await testCreateAndSuppliers(runner, service);
     await testSupplierNumbersWithoutHoles(runner, service);
+    await testSupplierSpacings(runner, service);
     await testCapexSpread(runner, service, audit);
     await testGroupedMatchesPayload(runner, service, audit);
     await testMonthCells(runner);

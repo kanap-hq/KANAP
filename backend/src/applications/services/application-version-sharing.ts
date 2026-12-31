@@ -1,7 +1,8 @@
 import { lockCopyOwners } from '../../interfaces/interface-copy';
 import { businessEndSql, endNamesSql } from '../../interfaces/interface-business';
 import type { EntityManager } from 'typeorm';
-import { applicationConflict, applicationNameKey } from '../application-rules';
+import { applicationConflict } from '../application-rules';
+import { foldKey } from '../../common/name-matching';
 
 export async function lockVersionSharing(mg: EntityManager, tenantId: string, ids: string[], sourceId: string) {
   await lockCopyOwners(mg, tenantId, ids);
@@ -33,11 +34,11 @@ export async function versionInterfaces(mg: EntityManager, tenant: string, app: 
 
 /** Reserve the names used as natural keys on import, including earlier copies of this selection. */
 function reserve(values: string[]) {
-  const taken = new Set(values.map(applicationNameKey));
+  const taken = new Set(values.map(foldKey));
   return (base: string) => {
     let name = base;
-    for (let i = 2; taken.has(applicationNameKey(name)); i++) name = `${base} (${i})`;
-    taken.add(applicationNameKey(name));
+    for (let i = 2; taken.has(foldKey(name)); i++) name = `${base} (${i})`;
+    taken.add(foldKey(name));
     return name;
   };
 }

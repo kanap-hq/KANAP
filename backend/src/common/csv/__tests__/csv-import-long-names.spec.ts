@@ -10,7 +10,6 @@ const config: CsvEntityConfig = {
   tableName: 'applications',
   displayName: 'Applications',
   upsertKey: ['name'],
-  upsertKeyIgnoresOuterSpaces: true,
   fields: [{ csvColumn: 'name', entityProperty: 'name', type: CsvFieldType.STRING, required: true }],
 };
 

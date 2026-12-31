@@ -42,8 +42,10 @@ function manager() {
   return {
     query: async (sql: string, params: unknown[] = []) => {
       if (!sql.includes('FROM incidents')) return [];
-      const wanted = Array.isArray(params[1]) ? (params[1] as unknown[]).map(String) : [];
-      return INCIDENTS.filter((incident) => wanted.includes(String(incident.item_number)));
+      // The numbers of the workspace first, then the rows of the ones the file names.
+      if (!Array.isArray(params[1])) return INCIDENTS;
+      const wanted = (params[1] as unknown[]).map(String);
+      return INCIDENTS.filter((incident) => wanted.includes(incident.id));
     },
   };
 }

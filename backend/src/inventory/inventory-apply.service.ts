@@ -19,6 +19,7 @@ import { OperatingSystemService } from '../technologies/operating-system.service
 import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { everyKind, kindAnd, softwareReference, softwareReferenceSql, type RecordKind, type SoftwareKind } from '../technologies/software-kind';
 import { deploymentIdentity, deploymentToday, fieldKey, forgetAnswers, keptAnswers, linkKey, missingKey, netboxSystemKey, numbersKey, softwareKey, systemKey, valueOf, type DeploymentChoice, type DifferenceAnswer, type KeptAnswer, type NewDeployment } from './difference-answers';
+import { foldKey } from '../common/name-matching';
 import { applicationsBearing, applicationsNamed, type ApplicationRights } from './inventory-applications';
 import { followingNothing, forgetLinks, lockInventory } from './inventory-memory';
 import { InventoryNamesService, isProduct } from './inventory-names.service';
@@ -306,7 +307,7 @@ export class InventoryApplyService {
     const nameOf = ({ target }: (typeof rows)[number]) => (target && 'name' in target ? target.name : '');
     const borne = await applicationsBearing(mg, tenantId, rows.filter(({ id }) => named.has(id)).map(nameOf));
     const changes = rows.map((row) => {
-      const application = named.has(row.id) ? borne.get(nameOf(row).trim().toLowerCase()) : undefined;
+      const application = named.has(row.id) ? borne.get(foldKey(nameOf(row))) : undefined;
       if (!application) return { id: row.id, state: 'to_decide', reason: 'refused', note: noted(said.get(`software|${row.id}`)!), ...targetColumns(null) };
       const candidates = [...row.candidates.filter((target) => target.kind !== 'application' || target.id !== application), { kind: 'application' as const, id: application }];
       return { id: row.id, state: 'to_decide', reason: 'also_application', note: null, candidates, ...targetColumns(null) };
@@ -377,7 +378,7 @@ export class InventoryApplyService {
       }
       const known = await applicationsNamed(mg, tenantId, rows.flatMap(({ target }) => (target.kind === 'new_application' ? [target.name] : [])), rights);
       for (const row of rows) {
-        const id = row.target.kind === 'new_application' && known.get(row.target.name.trim().toLowerCase());
+        const id = row.target.kind === 'new_application' && known.get(foldKey(row.target.name));
         const product = productOf(row.target);
         if (id) row.target = { kind: 'application', id, ...(product ? { product } : {}) };
       }
@@ -959,7 +960,7 @@ export class InventoryApplyService {
       const [key, kind, product] = [productKey(group), createdKind(group.target), productOf(group.target)];
       if (!kind || !product || made.has(key)) continue;
       const asking = rows.filter((row) => targetKey(row.target) === key);
-      if (borne.has(product.name.trim().toLowerCase()) && !chosen.has(key)) {
+      if (borne.has(foldKey(product.name)) && !chosen.has(key)) {
         refused.push(...aboutSoftware(asking).map((row) => ({ ...row, code: APPLICATION_NAMED, message: 'An application has this name.' })));
         made.set(key, null);
         continue;

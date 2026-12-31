@@ -23,6 +23,7 @@ import { TechnologyCatalogService } from '../technologies/catalog/technology-cat
 import { OperatingSystemService, type OperatingSystemPreview } from '../technologies/operating-system.service';
 import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, operatingSystemNumbersOf, type VersionPrefixes } from '../technologies/installed-version';
 import { hasLevel } from '../common/relations/relations-access';
+import { isSharedTargetError } from '../common/import-targets';
 import { accentFreeKey, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { isValidHostname } from './hostname.util';
@@ -802,7 +803,7 @@ async function assertAssetIdentityRows(rows: CsvImportRow[], context: CsvImportC
   const settings = await requireImportCatalogs(context);
   const fail = (row: CsvImportRow, code: string, message: string, params: Record<string, string | number>, column: string) =>
     row.errors.push({ row: row.rowNumber, column, message, code, params });
-  const nameKeys = [...new Set(rows.map((row) => assetNameKey(cellText(row, 'name'))).filter(Boolean))];
+  const nameKeys = [...new Set(rows.map((row) => cellText(row, 'name')).filter(Boolean))];
   const fqdns = new Map<CsvImportRow, string | null | undefined>();
   for (const row of rows) fqdns.set(row, rowFqdn(row, settings));
   const fqdnKeys = [...new Set([...fqdns.values()].filter((fqdn): fqdn is string => !!fqdn).map((fqdn) => assetNameKey(fqdn)))];
@@ -818,11 +819,11 @@ async function assertAssetIdentityRows(rows: CsvImportRow[], context: CsvImportC
   for (const row of rows) {
     const name = cellText(row, 'name');
     const existing = row.existingEntity;
-    const named = namesByKey.get(assetNameKey(name)) ?? [];
+    const named = namesByKey.get(foldKey(name)) ?? [];
     const others = named.filter((holder) => holder.id !== String(existing?.id ?? ''));
     if (name && !existing && named.length) {
       fail(row, 'asset_name_taken', `An asset already has this name: ${named[0].ref}`, { name: named[0].name, ref: named[0].ref }, 'name');
-    } else if (name && existing && others.length && assetNameKey(name) !== assetNameKey(existing.name)) {
+    } else if (name && existing && others.length && assetNameKey(name) !== assetNameKey(existing.name) && !row.errors.some(isSharedTargetError)) {
       fail(row, 'asset_name_taken', `An asset already has this name: ${others[0].ref}`, { name: others[0].name, ref: others[0].ref }, 'name');
     }
 
@@ -991,8 +992,6 @@ export const assetCsvConfig: CsvEntityConfig = {
   upsertKey: ['name'],
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: entity.asset_reference || null, name: String(entity.name ?? '') }),
-  // Same rule as the unique names: `lower(btrim(name))`.
-  upsertKeyIgnoresOuterSpaces: true,
   fields: [
     // === IDENTITY ===
     {

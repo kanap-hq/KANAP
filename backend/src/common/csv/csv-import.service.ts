@@ -31,6 +31,7 @@ import {
 } from './csv-field.types';
 import { CsvResolverService, type FkNameLookup } from './csv-resolver.service';
 import { checkImportMembership, settlePendingNames } from './csv-membership';
+import { FiledNames, ImportTargets, matchedNameWarning, sameSpelling, sharedTargetError } from '../import-targets';
 import { foldKey, listedMatches, listedRefusedProposals, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch } from '../name-matching';
 import { CsvExportService, denormalizeCsvFormulaValue } from './csv-export.service';
 import { CsvJsonValidators } from './csv-json-validators';
@@ -39,15 +40,6 @@ import { markdownWorkBudget } from '../markdown-worker';
 import { uploadedBytes } from '../upload';
 import { UPDATE_LIST_LIMIT, listedUpdates, type ImportUpdate } from '../csv-sheet/master-data';
 import { changeText, type ImportFieldChange } from '../csv-sheet/import-changes';
-
-/** `text` without the space characters around it, as SQL's `btrim` leaves it (a tab stays): one reading of the text. */
-function withoutOuterSpaces(text: string): string {
-  let start = 0;
-  let end = text.length;
-  while (start < end && text[start] === ' ') start += 1;
-  while (end > start && text[end - 1] === ' ') end -= 1;
-  return text.slice(start, end);
-}
 
 /** The fields by the zone their date-times are written in: the one the file's header names. */
 function groupByZone(fields: CsvFieldDefinition[], context: CsvImportContext): Map<string, CsvFieldDefinition[]> {
@@ -134,6 +126,15 @@ interface ClearRules {
   columns: Map<string, StoredColumn>;
   cleared: WeakMap<CsvImportRow, Map<string, ClearedProperty>>;
   nestedCleared: WeakMap<CsvImportRow, number>;
+}
+
+/** The stored records the file finds: by id (`id:<id>`) and by its key as a row writes it (`key:<key>`). */
+interface FoundRecords {
+  entities: Map<string, any>;
+  /** The ids a delete took since the first read (`lockExistingEntities`). */
+  deleted: Set<string>;
+  /** The keys several records share, spaces and case aside, with their references: no row may update one of them by it. */
+  shared: Map<string, Array<string | null>>;
 }
 
 const NUMERIC_TYPES = new Set(['smallint', 'integer', 'bigint', 'numeric', 'real', 'double precision']);
@@ -668,7 +669,7 @@ export class CsvImportService {
     }
 
     // Load existing entities for identity resolution
-    const { entities: existingEntities, deleted } = await this.loadExistingEntities(config, rows, context);
+    const { entities: existingEntities, deleted, shared } = await this.loadExistingEntities(config, rows, context);
     // The record each row updates, by its id or key, before any cell is read; then as the config
     // settles it (another record, or the row left out: lot I3 of 26.11.9).
     const found = rows.map((raw) => this.resolveIdentity(config, raw, existingEntities));
@@ -719,6 +720,7 @@ export class CsvImportService {
       }
 
       if (existingEntity) this.keepStoredRichText(importFields, raw, parsedRow, existingEntity);
+      if (existingEntity && String(existingEntity.id) === String(found[i]?.id)) this.settleKey(config, raw, parsedRow, shared, context);
 
       // NESTED fields (`ip_1_type`, ...), applied onto the stored list.
       this.applyNestedFields(importFields, raw, parsedRow, rules);
@@ -744,6 +746,46 @@ export class CsvImportService {
     }
 
     return parsedRows;
+  }
+
+  /** The matching key of a row as the file writes it, its columns joined; null when a cell of it is blank. */
+  private keyOf(config: CsvEntityConfig, raw: Record<string, string>): string | null {
+    const values: string[] = [];
+    for (const property of config.upsertKey) {
+      const field = config.fields.find((f) => f.entityProperty === property);
+      if (field) values.push(this.keyText(raw, field.csvColumn));
+    }
+    return values.length > 0 && values.length === config.upsertKey.length && values.every((value) => value) ? values.join('|') : null;
+  }
+
+  /** Whether the row names the record it updates by its id. */
+  private matchedById(config: CsvEntityConfig, row: CsvImportRow): boolean {
+    const idField = config.fields.find((f) => f.isIdentityColumn);
+    return !!idField && !!row.existingEntity && this.keyText(row.raw, idField.csvColumn) === String(row.existingEntity.id);
+  }
+
+  /**
+   * On a row that finds its record by the key: refused when several records share that key, spaces and
+   * case aside; else the record keeps its name when the file writes it with other spaces, and it is said.
+   */
+  private settleKey(config: CsvEntityConfig, raw: Record<string, string>, row: CsvImportRow, shared: FoundRecords['shared'], context: CsvImportContext): void {
+    const key = this.keyOf(config, raw);
+    if (key === null || this.matchedById(config, row)) return;
+    const columnOf = (property: string) => config.fields.find((f) => f.entityProperty === property)!.csvColumn;
+    const several = shared.get(key);
+    if (several) {
+      // An import that only adds skips the row, whichever record has the name.
+      if (context.params.operation !== 'insert_only') row.errors.push(sharedTargetError(row.rowNumber, columnOf(config.upsertKey[0]), key, several));
+      return;
+    }
+    for (const property of config.upsertKey) {
+      const stored = row.existingEntity[property];
+      const cell = this.keyText(raw, columnOf(property));
+      if (sameSpelling(cell, stored)) continue;
+      const warning = matchedNameWarning(row.rowNumber, columnOf(property), cell, String(stored));
+      if (warning) row.warnings.push(warning);
+      row.parsed[property] = stored;
+    }
   }
 
   /**
@@ -1492,90 +1534,60 @@ export class CsvImportService {
   }
 
   /**
-   * Load existing entities for identity resolution.
+   * The stored records the rows name, by their id or by the key. The key is compared as a reference
+   * is (`ImportTargets`, `foldKey`): the keys of the workspace's records are read once and indexed.
    */
   private async loadExistingEntities(
     config: CsvEntityConfig,
     rows: Record<string, string>[],
     context: CsvImportContext,
-  ): Promise<{ entities: Map<string, any>; deleted: Set<string> }> {
+  ): Promise<FoundRecords> {
     const entities = new Map<string, any>();
+    const shared: FoundRecords['shared'] = new Map();
 
-    // Get ID field
     const idField = config.fields.find((f) => f.isIdentityColumn);
-
-    // Collect IDs and upsert keys from rows
-    const ids: string[] = [];
-    const upsertKeys: string[][] = [];
-
+    const ids = new Set<string>();
+    const keys = new Set<string>();
     for (const row of rows) {
-      // Check for ID
-      if (idField) {
-        const id = this.keyText(row, idField.csvColumn);
-        if (id) {
-          ids.push(id);
-        }
-      }
-
-      // Build upsert key values
-      if (config.upsertKey.length > 0) {
-        const keyValues: string[] = [];
-        for (const keyField of config.upsertKey) {
-          const field = config.fields.find((f) => f.entityProperty === keyField);
-          if (field) {
-            keyValues.push(this.keyText(row, field.csvColumn).toLowerCase());
-          }
-        }
-        if (keyValues.length === config.upsertKey.length && keyValues.every((v) => v)) {
-          upsertKeys.push(keyValues);
-        }
-      }
+      const id = idField ? this.keyText(row, idField.csvColumn) : '';
+      if (id) ids.add(id);
+      const key = this.keyOf(config, row);
+      if (key !== null) keys.add(key);
     }
 
-    // Load by ID
-    if (ids.length > 0) {
-      const byId = await context.manager.query(
+    // The records of each key, then the whole rows of those the file names, in one query.
+    const named = new Map<string, { rows: any[]; several: boolean }>();
+    if (keys.size > 0) {
+      const stored: any[] = await context.manager.query(
+        `SELECT id, ${config.upsertKey.join(', ')} FROM ${config.tableName} WHERE tenant_id = $1`,
+        [context.tenantId],
+      );
+      const targets = new ImportTargets(stored, (entity) => config.upsertKey.map((property) => String(entity[property] ?? '')).join('|'));
+      for (const key of keys) {
+        const target = targets.find(key);
+        if (target.kind === 'one') named.set(key, { rows: [target.row], several: false });
+        // Records of one spelling: the last one read.
+        else if (target.kind === 'many') named.set(key, target.identical ? { rows: target.rows.slice(-1), several: false } : { rows: target.rows, several: true });
+      }
+    }
+    const wanted = new Set([...ids, ...[...named.values()].flatMap((found) => found.rows.map((entity) => String(entity.id)))]);
+    if (wanted.size > 0) {
+      const found: any[] = await context.manager.query(
         `SELECT * FROM ${config.tableName} WHERE tenant_id = $1 AND id = ANY($2)`,
-        [context.tenantId, ids],
+        [context.tenantId, [...wanted]],
       );
-      for (const entity of byId) {
-        entities.set(`id:${entity.id}`, entity);
-      }
-    }
-
-    // Load by upsert key
-    if (upsertKeys.length > 0 && config.upsertKey.length > 0) {
-      // Build query dynamically based on upsert key fields
-      const column = (key: string) => (config.upsertKeyIgnoresOuterSpaces ? `BTRIM(${key}::text)` : `${key}::text`);
-      const conditions = config.upsertKey
-        .map((key, i) => `LOWER(${column(key)}) = ANY($${i + 2})`)
-        .join(' AND ');
-
-      const params: any[] = [context.tenantId];
-      for (let i = 0; i < config.upsertKey.length; i++) {
-        const values = upsertKeys.map((k) => k[i]);
-        params.push(values);
-      }
-
-      const byKey = await context.manager.query(
-        `SELECT * FROM ${config.tableName} WHERE tenant_id = $1 AND ${conditions}`,
-        params,
-      );
-
-      for (const entity of byKey) {
-        // The stored value read as the query compared it (`BTRIM` removes the space character only).
-        const keyStr = config.upsertKey
-          .map((k) => {
-            const value = String(entity[k] ?? '');
-            return (config.upsertKeyIgnoresOuterSpaces ? withoutOuterSpaces(value) : value).toLowerCase();
-          })
-          .join('|');
-        entities.set(`key:${keyStr}`, entity);
+      const byId = new Map(found.map((entity) => [String(entity.id), entity]));
+      for (const id of ids) if (byId.has(id)) entities.set(`id:${id}`, byId.get(id));
+      for (const [key, { rows: records, several }] of named) {
+        const read = records.flatMap((record) => byId.get(String(record.id)) ?? []);
+        if (read.length === 0) continue;
+        entities.set(`key:${key}`, read[0]);
+        if (several && read.length > 1) shared.set(key, read.map((entity) => recordLabelOf(config, entity).ref));
       }
     }
 
     const deleted = context.params.dryRun ? new Set<string>() : await this.lockExistingEntities(config, entities, rows, context);
-    return { entities, deleted };
+    return { entities, deleted, shared };
   }
 
   /**
@@ -1674,54 +1686,33 @@ export class CsvImportService {
       }
     }
 
-    // Check upsert key
-    if (config.upsertKey.length > 0) {
-      const keyValues: string[] = [];
-      for (const keyField of config.upsertKey) {
-        const field = config.fields.find((f) => f.entityProperty === keyField);
-        if (field) {
-          keyValues.push(this.keyText(raw, field.csvColumn).toLowerCase());
-        }
-      }
-
-      if (keyValues.length === config.upsertKey.length && keyValues.every((v) => v)) {
-        const keyStr = keyValues.join('|');
-        const byKey = existingEntities.get(`key:${keyStr}`);
-        if (byKey) {
-          return byKey;
-        }
-      }
-    }
-
-    return null;
+    const key = this.keyOf(config, raw);
+    return (key !== null && existingEntities.get(`key:${key}`)) || null;
   }
 
   /**
-   * Check for duplicate upsert keys within the import file.
+   * The rows that repeat the key of an earlier one, spaces and case aside. Two rows that each name
+   * their own record by its id may differ by their spaces alone: the export of a workspace that holds
+   * both names reads back.
    */
   private checkDuplicateKeys(
     config: CsvEntityConfig,
     rows: CsvImportRow[],
   ): CsvImportError[] {
     const errors: CsvImportError[] = [];
-    const seen = new Map<string, number>();
-
     if (config.upsertKey.length === 0) {
       return errors;
     }
+    const names = new FiledNames();
     const keyColumns = config.upsertKey
       .map((key) => config.fields.find((f) => f.entityProperty === key)?.csvColumn ?? key)
       .join(', ');
 
     for (const row of rows) {
-      const keyValues: string[] = [];
-      for (const keyField of config.upsertKey) {
-        const value = row.parsed[keyField];
-        keyValues.push(String(value ?? '').toLowerCase());
-      }
-
-      const keyStr = keyValues.join('|');
-      const firstRow = seen.get(keyStr);
+      const values = config.upsertKey.map((property) => String(row.parsed[property] ?? ''));
+      if (!values.every((value) => value)) continue;
+      const keepsKey = this.matchedById(config, row) && values.every((value, i) => sameSpelling(value, row.existingEntity[config.upsertKey[i]]));
+      const firstRow = names.repeats(values.join('|'), row.rowNumber, keepsKey);
 
       if (firstRow !== undefined) {
         errors.push({
@@ -1730,8 +1721,6 @@ export class CsvImportService {
           code: 'CSV_DUPLICATE_KEY',
           params: { columns: keyColumns, firstRow },
         });
-      } else if (keyValues.every((v) => v)) {
-        seen.set(keyStr, row.rowNumber);
       }
     }
 

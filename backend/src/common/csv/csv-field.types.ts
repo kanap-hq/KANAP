@@ -128,13 +128,11 @@ export interface CsvEntityConfig {
   tableName: string;
   /** Human-readable display name (e.g., 'Tasks') */
   displayName: string;
-  /** Fields used for upsert matching (beyond id) */
-  upsertKey: string[];
   /**
-   * Match the upsert key without the spaces around the stored value as well, as
-   * `lower(btrim(column))` (the uniqueness rule of application names). Off: `lower(column)`.
+   * Fields used for upsert matching (beyond id), compared as a reference's name is (`ImportTargets`):
+   * case and outer spaces aside, a run of inner spaces being one space.
    */
-  upsertKeyIgnoresOuterSpaces?: boolean;
+  upsertKey: string[];
   /** Field definitions */
   fields: CsvFieldDefinition[];
   /**

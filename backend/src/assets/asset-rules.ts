@@ -1,5 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { foldedNameKeys } from '../common/import-targets';
+import { foldedNameSql, foldKey } from '../common/name-matching';
 import { operatingSystemLabelSql } from '../technologies/operating-system-codes';
 
 type Params = Record<string, string | number>;
@@ -257,44 +259,46 @@ function holderOf(row: { id: string; name: string; asset_reference?: string | nu
   return { id: String(row.id), name: row.name, ref: row.asset_reference || row.name };
 }
 
-/** Assets of the tenant whose name or FQDN key is one of `keys`. */
+/** Assets of the tenant whose name (a run of spaces being one space) or FQDN key is one of `keys`. */
 export async function assetIdentityHolders(
   manager: { query: (sql: string, params?: unknown[]) => Promise<any[]> },
   tenantId: string,
   column: 'name' | 'fqdn',
   keys: string[],
 ): Promise<Array<AssetIdentityHolder & { key: string }>> {
-  const wanted = [...new Set(keys.map((key) => assetNameKey(key)).filter(Boolean))];
-  if (wanted.length === 0) return [];
-  const rows: Array<{ id: string; name: string; asset_reference?: string | null; name_key?: string; fqdn?: string | null }> = await manager.query(
-    `SELECT id::text AS id, name, asset_reference, lower(btrim(${column})) AS name_key
+  const keyOf = column === 'name' ? foldKey : assetNameKey;
+  const compared = column === 'name' ? foldedNameSql('name') : 'lower(btrim(fqdn))';
+  const wanted = new Set(keys.map((key) => keyOf(key)).filter(Boolean));
+  if (wanted.size === 0) return [];
+  const rows: Array<{ id: string; name: string; asset_reference?: string | null; fqdn?: string | null }> = await manager.query(
+    `SELECT id::text AS id, name, asset_reference, fqdn
        FROM assets
-      WHERE tenant_id = $1 AND lower(btrim(${column})) = ANY($2::text[])
+      WHERE tenant_id = $1 AND ${compared} = ANY($2::text[])
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, wanted],
+    [tenantId, column === 'name' ? [...new Set(keys.flatMap(foldedNameKeys))] : [...wanted]],
   );
   return rows
-    .filter((row) => wanted.includes(assetNameKey(row.name_key ?? (column === 'name' ? row.name : row.fqdn))))
-    .map((row) => ({ ...holderOf(row), key: assetNameKey(row.name_key ?? (column === 'name' ? row.name : row.fqdn)) }));
+    .map((row) => ({ ...holderOf(row), key: keyOf(String(row[column] ?? '')) }))
+    .filter((row) => wanted.has(row.key));
 }
 
-/** Assets of the tenant that carry this name, except `excludeId`. */
+/** Assets of the tenant that carry this name (any case, a run of spaces being one space), except `excludeId`. */
 export async function assetsNamed(
   manager: { query: (sql: string, params?: unknown[]) => Promise<any[]> },
   tenantId: string,
   name: string,
   excludeId?: string | null,
 ): Promise<AssetIdentityHolder[]> {
-  const key = assetNameKey(name);
+  const key = foldKey(name);
   if (!key) return [];
   const rows: Array<{ id: string; name: string; asset_reference?: string | null }> = await manager.query(
     `SELECT id::text AS id, name, asset_reference
        FROM assets
-      WHERE tenant_id = $1 AND lower(btrim(name)) = $2 AND ($3::uuid IS NULL OR id <> $3::uuid)
+      WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2::text[]) AND ($3::uuid IS NULL OR id <> $3::uuid)
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, key, excludeId ?? null],
+    [tenantId, foldedNameKeys(name), excludeId ?? null],
   );
-  return rows.filter((row) => assetNameKey(row.name) === key && String(row.id) !== String(excludeId ?? '')).map(holderOf);
+  return rows.filter((row) => foldKey(row.name) === key && String(row.id) !== String(excludeId ?? '')).map(holderOf);
 }
 
 /** Assets of the tenant that carry this FQDN, except `excludeId`. An empty FQDN matches nothing. */

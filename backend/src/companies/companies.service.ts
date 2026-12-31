@@ -37,6 +37,8 @@ import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util
 import { CompanyUpsertDto } from './dto/company.dto';
 import { createCompanyStandardCalendar } from '../working-day-profiles/company-standard-calendar';
 import { duplicateNameException } from '../common/duplicate-name';
+import { FiledNames, foldedNameKeys, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { foldedNameSql } from '../common/name-matching';
 import {
   cellOf,
   cellText,
@@ -58,7 +60,6 @@ import {
   ImportReportError,
   keepsStoredValue,
   MasterDataImportResult,
-  nameMatchedWarning,
   referenceRenameWarning,
   readMasterDataFile,
   rowError,
@@ -767,16 +768,17 @@ export class CompaniesService {
   }
 
   /**
-   * Company names are unique in the tenant whatever their case ("acme" when "Acme" exists): refused
-   * with the same answer as the database's unique key (409 `duplicate`).
+   * Company names are unique in the tenant whatever their case and their runs of inner spaces ("acme
+   * corp" when "Acme  Corp" exists): refused with the same answer as the database's unique key (409
+   * `duplicate`). An import checked the names of its file already (`namesChecked`).
    */
   private async assertNameFree(manager: EntityManager, name: string | null | undefined, exceptId?: string) {
     if (!name) return;
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT id FROM companies
-        WHERE tenant_id = app_current_tenant() AND lower(name) = lower($1) AND ($2::uuid IS NULL OR id <> $2)
+        WHERE tenant_id = app_current_tenant() AND ${foldedNameSql('name')} = ANY($1::text[]) AND ($2::uuid IS NULL OR id <> $2)
         LIMIT 1`,
-      [name, exceptId ?? null],
+      [foldedNameKeys(name), exceptId ?? null],
     );
     if (rows.length > 0) throw duplicateNameException('Another company already has this name.');
   }
@@ -808,11 +810,11 @@ export class CompaniesService {
     }
   }
 
-  async create(body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async create(body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     this.assertRequiredFields(body ?? {}, 'create');
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
-    await this.assertNameFree(repo.manager, rest.name);
+    if (!opts?.namesChecked) await this.assertNameFree(repo.manager, rest.name);
     const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
     const entity = repo.create({
       ...rest,
@@ -863,13 +865,13 @@ export class CompaniesService {
     return saved;
   }
 
-  async update(id: string, body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async update(id: string, body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const existing = await this.get(id, { manager: opts?.manager });
     const before = { ...existing };
     this.assertRequiredFields(body ?? {}, 'update');
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
-    if (rest.name !== undefined && rest.name !== before.name) await this.assertNameFree(repo.manager, rest.name, id);
+    if (!opts?.namesChecked && rest.name !== undefined && !sameSpelling(rest.name, before.name)) await this.assertNameFree(repo.manager, rest.name, id);
     Object.assign(existing, rest);
     // Auto-assign or adjust CoA when country changes or missing
     try {
@@ -1109,8 +1111,8 @@ export class CompaniesService {
     // `reference`: the number of the company the row names in the reference column (`COMP-12` or
     // `12`), null when the cell is empty: the row then matches by name.
     const normalized: { line: number; row: CsvDataRow; reference: number | null; company: CompanyUpsertDto; rowMetrics: Map<number, RowMetric>; metrics: Map<number, Metric>; lifecycle: CsvLifecycle }[] = [];
-    // The first line of each name, whatever its case: a company takes one row.
-    const firstLineByName = new Map<string, number>();
+    // The first line of each name, whatever its case and its runs of spaces: a company takes one row.
+    const filedNames = new FiledNames();
     const firstLineByReference = new Map<number, number>();
     read.rows.forEach((row) => {
       const line = row.line;
@@ -1154,9 +1156,8 @@ export class CompaniesService {
           errors.push(rowError(line, 'name', 'CSV_VALUE_REQUIRED', 'name is required'));
         }
       } else {
-        const firstRow = firstLineByName.get(name.toLowerCase());
-        if (firstRow === undefined) firstLineByName.set(name.toLowerCase(), line);
-        else {
+        const firstRow = filedNames.repeats(name, line, reference !== null);
+        if (firstRow !== undefined) {
           errors.push(rowError(
             line,
             'name',
@@ -1287,8 +1288,14 @@ export class CompaniesService {
         .getMany();
       found.forEach((company) => byReference.set(company.item_number, company));
     }
-    // Otherwise a row matches the company of the same name whatever its case ("acme" updates "Acme").
-    // The stored spelling stays, and the report says which company the row matched.
+    // Otherwise a row matches the company of the same name, case and runs of spaces aside ("acme" updates
+    // "Acme"). The stored spelling stays, and the report says which company the row matched; a name two
+    // companies share refuses the row.
+    const targets = new ImportTargets<{ id: string; name: string; item_number: number }>(
+      await repo.manager.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`), (company) => company.name,
+    );
+    const companyById = await recordsById(repo, normalized.flatMap(({ reference, company }) => (
+      reference === null ? targets.named(company.name as string).map(({ id }) => id) : [])));
     const existingOf = new Map<(typeof normalized)[number], Company>();
     // The stored values the rows clear with `-`, a year's IT users included (a `-` on an empty value is not counted).
     let cleared = 0;
@@ -1296,28 +1303,37 @@ export class CompaniesService {
     const warnings: ImportReportError[] = [];
     for (const item of normalized) {
       const name = item.company.name as string;
-      const sameName = name
-        ? await repo.createQueryBuilder('c')
-          .where('c.tenant_id = app_current_tenant() AND lower(c.name) = lower(:name)', { name })
-          .getOne()
-        : null;
-      let existing: Company | null = sameName;
+      let existing: Company | null = null;
       if (item.reference !== null) {
         existing = byReference.get(item.reference) ?? null;
         if (!existing) {
           errors.push(rowError(item.line, 'reference', 'CSV_RECORD_REFERENCE_NOT_FOUND', `"COMP-${item.reference}" is no reference in this workspace.`, { value: `COMP-${item.reference}` }));
           continue;
         }
-        if (sameName && sameName.id !== existing.id) {
-          errors.push(rowError(item.line, 'name', 'CSV_VALUE_TAKEN', `"${name}" already belongs to COMP-${sameName.item_number}.`, { value: name, reference: `COMP-${sameName.item_number}` }));
+        const holder = name ? targets.takenBy(name, existing) : undefined;
+        if (holder) {
+          errors.push(rowError(item.line, 'name', 'CSV_VALUE_TAKEN', `"${name}" already belongs to COMP-${holder.item_number}.`, { value: name, reference: `COMP-${holder.item_number}` }));
+          continue;
+        }
+        const otherLine = name && !sameSpelling(name, existing.name) ? filedNames.otherLine(name, item.line) : undefined;
+        if (otherLine !== undefined) {
+          errors.push(rowError(item.line, 'name', 'CSV_COMPANY_NAME_DUPLICATE', `'${name}' is already on row ${otherLine}. Keep one row per company.`, { name, firstRow: otherLine }));
           continue;
         }
         const renamed = name ? referenceRenameWarning(item.line, { family: 'company', reference: `COMP-${existing.item_number}`, stored: existing.name, next: name }) : null;
         if (renamed) warnings.push(renamed);
-      } else if (existing) {
-        const warning = nameMatchedWarning(item.line, 'name', name, existing.name);
-        if (warning) warnings.push(warning);
-        item.company = { ...item.company, name: existing.name };
+      } else {
+        const target = targets.find(name);
+        if (target.kind === 'many') {
+          errors.push(sharedTargetError(item.line, 'name', name, target.rows.map((row) => numberedReference('COMP', row.item_number))));
+          continue;
+        }
+        existing = target.kind === 'one' ? companyById.get(target.row.id) ?? null : null;
+        if (existing) {
+          const warning = matchedNameWarning(item.line, 'name', name, existing.name);
+          if (warning) warnings.push(warning);
+          item.company = { ...item.company, name: existing.name };
+        }
       }
       // A required value the row leaves blank: refused for a new company, and for a stored one
       // unless the row completes it (the column absent, or `enrich`).
@@ -1419,9 +1435,9 @@ export class CompaniesService {
       const lifecycle = csvItemLifecycle(item.lifecycle.status, item.lifecycle.disabled_at, !!existing);
       const body = { ...item.company, ...withClearedEndOfValidity(lifecycle, !!existing && item.lifecycle.clearsEnd) };
       if (existing) {
-        saved = await this.update(existing.id, body as any, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        saved = await this.update(existing.id, body as any, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
       } else {
-        saved = await this.create(body as any, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        saved = await this.create(body as any, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
       }
       if (saved) {
         processed += 1;
