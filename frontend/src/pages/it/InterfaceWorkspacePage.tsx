@@ -51,6 +51,7 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
 import { noteCreationWrite } from '../../components/workspace/creation/creationFieldFocus';
+import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
@@ -601,6 +602,7 @@ export default function InterfaceWorkspacePage() {
   // The draft creates the interface once it has its title and both applications:
   // the page moves to it, every tab open, with Done and Cancel. Create on a complete draft creates it
   // the same way.
+  const onDraft = useCreationPresence(isCreate);
   const creation = useDraftCreation({
     isCreate,
     family: 'interfaces',
@@ -622,37 +624,40 @@ export default function InterfaceWorkspacePage() {
           setError(t('workspace.interface.create.noIdentifier'));
           return null;
         }
-        await persistAdditionalState(created.id, draft);
-        // The page moves to the interface with its data in hand; without it, the page loads it.
+        // From here the interface exists: whatever is refused, the page moves to it and says why.
+        // It moves with its data in hand; without it, the page loads it. A person who has left for
+        // another interface keeps that one on screen.
         const read = async () => {
           const response = await api.get<InterfaceDetail>(`/interfaces/${created.id}`, { params: { include: 'relations,legs' } }).catch(() => null);
+          if (!onDraft()) return;
           dataRef.current = response?.data ?? null;
           setData(dataRef.current);
         };
+        let refusal: unknown = null;
+        const keepRefusal = (error: unknown) => { refusal ??= error; };
+        await persistAdditionalState(created.id, draft).catch(keepRefusal);
         await read();
         // What was typed since the draft was sent (the next field, while the interface was written)
         // is saved on the interface.
-        try {
-          await saveEditsSince({
-            sent: draft,
-            now: () => createFormRef.current,
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const state = { ...draft, ...edits };
-              const { specification_markdown: specification, ...payload } = buildCreatePayload(state);
-              const patch = Object.fromEntries(Object.entries(payload).filter(([field]) => field in edits));
-              if (Object.keys(patch).length > 0) await api.patch(`/interfaces/${created.id}`, patch);
-              await persistAdditionalState(created.id, state, edits);
-              if ('specification_markdown' in edits) await writeSpecification(created.id, specification ?? '');
-              await read();
-            },
-          });
-        } catch (editError) {
-          setError(getApiErrorMessage(editError, t, t('messages.saveInterfaceFailed')));
-        }
+        await saveEditsSince({
+          sent: draft,
+          now: () => createFormRef.current,
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const state = { ...draft, ...edits };
+            const { specification_markdown: specification, ...payload } = buildCreatePayload(state);
+            const patch = Object.fromEntries(Object.entries(payload).filter(([field]) => field in edits));
+            // The text first: a field refused after it does not lose it.
+            if ('specification_markdown' in edits) await writeSpecification(created.id, specification ?? '');
+            if (Object.keys(patch).length > 0) await api.patch(`/interfaces/${created.id}`, patch);
+            await persistAdditionalState(created.id, state, edits);
+            await read();
+          },
+        }).catch(keepRefusal);
+        if (refusal) setError(getApiErrorMessage(refusal, t, t('messages.saveInterfaceFailed')));
         // The specification being typed goes on in the interface's own editor: the cursor waits for it
         // where the keys are kept.
-        if (document.activeElement?.closest('[data-creation-description]')) noteCreationWrite();
+        if (onDraft() && document.activeElement?.closest('[data-creation-description]')) noteCreationWrite();
         setCreateDirty(false);
         const qs = searchParams.toString();
         return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
@@ -749,13 +754,14 @@ export default function InterfaceWorkspacePage() {
     creation.attempt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, createForm, isCreate]);
-  // The draft written, the page has moved to its interface: the next new interface starts empty.
+  // The draft written, the page has moved to an interface: the next new interface starts empty. While
+  // it is being written, the draft stays as it is: what changed in it since is read from it.
   React.useEffect(() => {
-    if (isCreate || !triedFormRef.current) return;
+    if (isCreate || creation.writing || !triedFormRef.current) return;
     triedFormRef.current = null;
     createFormRef.current = createInitialForm();
     setCreateForm(createFormRef.current);
-  }, [isCreate]);
+  }, [creation.writing, isCreate]);
 
   // Create marks what is missing and focuses the title or the first field; on a complete draft it
   // creates the interface and opens it. Done on an interface being created marks what the screen sees
