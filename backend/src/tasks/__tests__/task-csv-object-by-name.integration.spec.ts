@@ -276,13 +276,16 @@ async function testRelatedObjectNameInnerSpaces() {
     const [build] = await runner.query(
       `INSERT INTO portfolio_project_phases (tenant_id, project_id, name) VALUES ($1, $2, 'Build') RETURNING id`, [tenantId, alpha],
     );
+    const first = await seedTask(runner, tenantId, 901, 'Deux espaces', alpha);
+    const second = await seedTask(runner, tenantId, 902, 'Un espace', beta);
     const csv = [
-      'title;related_object_type;related_object_name;phase_name',
-      'Deux espaces;project;Projet  Alpha;Build',
-      'Un espace;project;Projet Beta;',
+      'id;title;related_object_type;related_object_name;phase_name',
+      `${first};Deux espaces;project;Projet  Alpha;Build`,
+      `${second};Un espace;project;Projet Beta;`,
     ].join('\n');
-    // A person who does not read the portfolio finds no name accents aside: the lookup reads the names
-    // of the file only, so the query compares them itself, on both sides (lot N2).
+    // A person who does not read the portfolio names the project a task has, and finds no name accents
+    // aside: the lookup reads the names of the file only, so the query compares them itself, on both
+    // sides (lot N2).
     const limited: CsvCallerAccess = { isAdmin: false, permissions: { tasks: 'admin' } };
     const check = await importCsv(runner.manager, tenantId, csv, {}, limited);
     assert.deepEqual(codes(check), [], 'the project is found, however its name is written');
@@ -313,9 +316,13 @@ async function testRelatedObjectNameInnerSpaces() {
     // A budget line, whose name lives in another column (`product_name`): the query folds it the
     // same way, and the row takes the type of the line it finds.
     const line = await seedItem(runner, 'opex', tenantId, 990601, 'Ligne  Budget');
+    const [onLine] = await runner.query(
+      `INSERT INTO tasks (tenant_id, item_number, title, status, related_object_type, related_object_id, viewer_ids, owner_ids)
+       VALUES ($1, 903, 'Ligne', 'open', 'spend_item', $2, '[]'::jsonb, '[]'::jsonb) RETURNING id`, [tenantId, line],
+    );
     const budget = await importCsv(
       runner.manager, tenantId,
-      ['title;related_object_type;related_object_name', 'Ligne;spend_item;Ligne Budget'].join('\n'),
+      ['id;title;related_object_type;related_object_name', `${onLine.id};Ligne;spend_item;Ligne Budget`].join('\n'),
       { dryRun: false }, limited,
     );
     assert.deepEqual(codes(budget), [], 'the line is found, however its name is written');
