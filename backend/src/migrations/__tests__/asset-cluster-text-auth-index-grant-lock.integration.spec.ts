@@ -6,8 +6,9 @@ import { asset } from '../../technologies/__tests__/technologies.fixtures';
 
 // Migration 1856940000000 against a real database, in a transaction that is rolled back: the cluster
 // text left on an asset goes to its notes, tenant by tenant, and the column goes; the purge of the
-// sign-in events has its index; the sync of the limited access policies locks each table before its
-// GRANT. The two functions keep everything else. Played down, up, up again, down.
+// sign-in events has its index; the sync of the limited access policies locks the tables of its
+// policies, and no other, before its first GRANT. The two functions keep everything else. Played
+// down, up, up again, down.
 
 const migration = new AssetClusterTextAuthIndexGrantLock1856940000000();
 
@@ -140,7 +141,7 @@ async function testUnexpectedFunction() {
   await inRolledBackTransaction(async (runner) => {
     await play(runner, 'down');
     const [, sync] = await definitions(runner);
-    await runner.query(sync.replace('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I', 'GRANT SELECT ON TABLE public.%I'));
+    await runner.query(sync.replace('FOR r IN SELECT t.relname, t.is_sequence FROM', 'FOR r IN SELECT t.is_sequence, t.relname FROM'));
     await assert.rejects(play(runner, 'up'), /data_access_sync_policies\(\) is not the expected one: nothing was changed/);
   });
 }
@@ -155,13 +156,38 @@ async function testFunctionsOtherwiseUnchanged() {
     assert.match(assets, /SET search_path TO/);
     const added = sync.split('\n').filter((line) => !syncBefore.split('\n').includes(line));
     assert.match(added.join('\n'), /LOCK TABLE public\.%I IN SHARE UPDATE EXCLUSIVE MODE/);
-    assert.equal(sync.split('\n').length - syncBefore.split('\n').length, 5, 'the lock, its condition and its comment');
+    assert.equal(sync.split('\n').length - syncBefore.split('\n').length, 12, 'the loop of the locks and its comment');
     assert.ok(sync.indexOf('IN SHARE UPDATE EXCLUSIVE MODE') < sync.indexOf('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I'));
+  });
+}
+
+/** The tables the sync locks: those of the policies, expected or present, and no other. */
+async function testLockedTables() {
+  await inRolledBackTransaction(async (runner) => {
+    const [{ present: installed }] = await runner.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`);
+    if (!installed) {
+      if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
+      console.log('  skip - kanap_data_limited not installed');
+      return;
+    }
+    // A policy of the role that is no longer expected: the sync drops it, so it needs its table.
+    await runner.query('CREATE POLICY zz_former ON currencies AS RESTRICTIVE FOR SELECT TO kanap_data_limited USING (true)');
+    const expected: Array<{ name: string }> = await runner.query(
+      `SELECT DISTINCT table_name::text AS name FROM data_access_expected_policies() UNION SELECT 'currencies' ORDER BY 1`,
+    );
+    await runner.query('SELECT data_access_sync_policies()');
+    const locked: Array<{ name: string }> = await runner.query(
+      `SELECT DISTINCT relation::regclass::text AS name FROM pg_locks
+        WHERE pid = pg_backend_pid() AND mode = 'ShareUpdateExclusiveLock' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+        ORDER BY 1`,
+    );
+    assert.deepEqual(locked.map((row) => row.name).sort(), expected.map((row) => row.name).sort());
   });
 }
 
 runSpecs('asset-cluster-text-auth-index-grant-lock.integration.spec.ts', [
   ['down, up, up again, down: the text left goes to the notes, the column goes, the index is there', testMigration],
-  ['the two functions keep everything else', testFunctionsOtherwiseUnchanged],
+  ['the functions keep everything else', testFunctionsOtherwiseUnchanged],
   ['a function that is not the expected one stops the migration', testUnexpectedFunction],
+  ['the sync locks the tables of the policies, no other', testLockedTables],
 ]);

@@ -11,13 +11,20 @@ const VECTOR_WITH_CLUSTER = 'a.domain, a.cluster, a.region';
 const VECTOR_WITHOUT_CLUSTER = 'a.domain, a.region';
 
 const SYNC_POLICIES = 'data_access_sync_policies()';
-const TABLE_GRANT = `          EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO kanap_data_limited', r.relname);\n`;
-const TABLE_LOCK_THEN_GRANT = `          -- An ANALYZE holds its table while it waits for the pg_class row a GRANT has written, and the
-          -- policies below wait for that table: the table locked first, one of the two waits, never both.
-          IF EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = to_regclass(format('public.%I', r.relname)) AND c.relkind IN ('r', 'p')) THEN
-            EXECUTE format('LOCK TABLE public.%I IN SHARE UPDATE EXCLUSIVE MODE', r.relname);
-          END IF;
-${TABLE_GRANT}`;
+const GRANT_LOOP = `      FOR r IN SELECT t.relname, t.is_sequence FROM data_access_grant_targets() t LOOP\n`;
+const POLICY_LOCKS_THEN_GRANT_LOOP = `      -- An ANALYZE holds its table while it waits for the pg_class row a GRANT has written, and the
+      -- policies below wait for that table: the tables of the policies locked before any GRANT, one
+      -- of the two waits, never both. The other tables are granted on, never locked.
+      FOR r IN
+        SELECT c.relname FROM pg_class c
+        WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
+          AND (c.relname IN (SELECT e.table_name FROM data_access_expected_policies() e)
+            OR EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid AND v_role = ANY (p.polroles)))
+        ORDER BY c.relname
+      LOOP
+        EXECUTE format('LOCK TABLE public.%I IN SHARE UPDATE EXCLUSIVE MODE', r.relname);
+      END LOOP;
+${GRANT_LOOP}`;
 
 /**
  * - `assets.cluster`, the former text of the clusters of an asset, goes: 1855000000000 turned it into
@@ -28,9 +35,10 @@ ${TABLE_GRANT}`;
  * - The purge of the sign-in events (`cleanup/auth-event-retention.service.ts`) gets its index. Plain
  *   CREATE INDEX, as the pending migrations share one transaction: the audit log takes no write
  *   meanwhile (it is read once, whatever the number of sign-in events).
- * - `data_access_sync_policies()` locks each table before its GRANT: it used to write the table's
- *   `pg_class` row, then wait for the lock an ANALYZE (autovacuum) held while waiting for that row.
- *   The lock is the one ANALYZE takes: it blocks neither the reads nor the writes.
+ * - `data_access_sync_policies()` locks the tables of its policies before its first GRANT: it used
+ *   to write a table's `pg_class` row, then wait for the lock an ANALYZE (autovacuum) held while
+ *   waiting for that row. The lock is the one ANALYZE takes: it blocks neither the reads nor the
+ *   writes. The other tables are not locked: a VACUUM or an index build there does not hold the sync.
  *
  * Both functions are read back and patched: nothing else of them changes. Idempotent. down() puts
  * back the column (empty: its last texts stay in the notes), the functions, and drops the index.
@@ -47,11 +55,11 @@ export class AssetClusterTextAuthIndexGrantLock1856940000000 implements Migratio
       await syncUpdatedAtTrigger(queryRunner, 'assets');
     }
     await queryRunner.query(`CREATE INDEX IF NOT EXISTS ${AUTH_INDEX} ON audit_log (tenant_id, created_at) WHERE table_name = 'auth'`);
-    await patchFunction(queryRunner, SYNC_POLICIES, TABLE_GRANT, TABLE_LOCK_THEN_GRANT);
+    await patchFunction(queryRunner, SYNC_POLICIES, GRANT_LOOP, POLICY_LOCKS_THEN_GRANT_LOOP);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await patchFunction(queryRunner, SYNC_POLICIES, TABLE_LOCK_THEN_GRANT, TABLE_GRANT);
+    await patchFunction(queryRunner, SYNC_POLICIES, POLICY_LOCKS_THEN_GRANT_LOOP, GRANT_LOOP);
     await queryRunner.query(`DROP INDEX IF EXISTS ${AUTH_INDEX}`);
     await queryRunner.query('ALTER TABLE assets ADD COLUMN IF NOT EXISTS cluster text');
     await syncUpdatedAtTrigger(queryRunner, 'assets');
@@ -108,7 +116,7 @@ async function patchFunction(queryRunner: QueryRunner, signature: string, from: 
     [`public.${signature}`],
   );
   if (!body) throw new Error(`${LOG} ${signature} is missing`);
-  // The text of the grant is in both of its forms: the longer one says which.
+  // The head of the loop is in both of its forms: the longer one says which.
   const done = to.includes(from) ? body.includes(to) : !body.includes(from) && body.includes(to);
   if (done) return;
   if (body.split(from).length !== 2) throw new Error(`${LOG} ${signature} is not the expected one: nothing was changed`);

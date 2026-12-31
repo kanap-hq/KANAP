@@ -193,8 +193,9 @@ async function bootstrap() {
 
   // Data-scoped access (data-access/data-access-availability.ts): once per start, after the
   // migrations, the lead process restores the limited role's missing grants and policies (5 s lock
-  // timeout, retried at the next start on failure) and logs the availability. Never throws. The
-  // other processes check the availability when they first need it.
+  // timeout; retried in the background after a lock, at the next start after another failure) and
+  // logs the availability. Never throws. The other processes check the availability when they first
+  // need it.
   if (isLeadProcess()) await runDataAccessStartup(ds);
 
   // The encryption key is missing while encrypted secrets are stored (installation tables; on

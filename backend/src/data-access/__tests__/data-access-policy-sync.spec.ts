@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import {
   DataAccessSession,
   checkDataAccessAvailability,
+  dataAccessAvailability,
   runDataAccessStartup,
   synchroniseDataAccess,
 } from '../data-access-availability';
@@ -27,7 +28,7 @@ import {
  * - one expected policy missing: a limited person is refused with KDA01, an unscoped person is
  *   served; the availability reports `policies` and the startup routine creates it again;
  * - a policy drop committed on this spec's own database: the startup routine on the application
- *   pool recreates it;
+ *   pool recreates it, also when its table is in use at first, without another start;
  * - EXECUTE missing on a function the policies call (a SECURITY DEFINER access function, and one
  *   PUBLIC holds by default): a limited person's statement fails, the availability reports
  *   `grants` and the startup routine grants it again.
@@ -133,8 +134,11 @@ async function testPolicyMissing(admin: PgClient): Promise<void> {
   console.log('  one policy missing: limited refused (KDA01), unscoped served, recreated at start: OK');
 }
 
-/** The production path: the drop is committed, then the startup routine runs on the application pool. */
-async function testCommittedDrop(admin: PgClient): Promise<void> {
+/**
+ * The production path: the drop is committed, then the startup routine runs on the application pool.
+ * `holder`: a connection that holds the table past the lock timeout, as a VACUUM does, then lets it go.
+ */
+async function testCommittedDrop(admin: PgClient, holder?: PgClient): Promise<void> {
   await admin.query(`DROP POLICY ${COMMITTED.policy} ON ${COMMITTED.table}`);
   try {
     assert.equal(await policyPresent(admin, COMMITTED.table, COMMITTED.policy), false, 'the drop is committed');
@@ -142,9 +146,23 @@ async function testCommittedDrop(admin: PgClient): Promise<void> {
     await dataSource.initialize();
     try {
       const lines: string[] = [];
-      const availability = await runDataAccessStartup(dataSource, { log: (l) => lines.push(l), warn: (l) => lines.push(l) });
-      assert.deepEqual(availability, { available: true, missing: [] });
-      assert.match(lines[0] ?? '', /synchronised$/, lines.join(' | '));
+      const logger = { log: (l: string) => lines.push(l), warn: (l: string) => lines.push(l) };
+      if (holder) {
+        await holder.query('BEGIN');
+        await holder.query(`LOCK TABLE ${COMMITTED.table} IN SHARE UPDATE EXCLUSIVE MODE`);
+        const refused = await runDataAccessStartup(dataSource, logger, [200, 200]);
+        await holder.query('ROLLBACK');
+        assert.deepEqual(refused, { available: false, missing: ['policies'] }, lines.join(' | '));
+        assert.match(lines[0] ?? '', /lock timeout/);
+        for (const started = Date.now(); !(await dataAccessAvailability(dataSource)).available;) {
+          assert.ok(Date.now() - started < 20000, `available without another start: ${lines.join(' | ')}`);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      } else {
+        const availability = await runDataAccessStartup(dataSource, logger);
+        assert.deepEqual(availability, { available: true, missing: [] });
+        assert.match(lines[0] ?? '', /synchronised$/, lines.join(' | '));
+      }
     } finally {
       await dataSource.destroy();
     }
@@ -156,7 +174,7 @@ async function testCommittedDrop(admin: PgClient): Promise<void> {
       await admin.query('RESET ROLE');
     }
   }
-  console.log('  policy drop committed: recreated by the startup routine on the application pool: OK');
+  console.log(`  policy drop committed${holder ? ', its table in use at first' : ''}: recreated by the startup routine on the application pool: OK`);
 }
 
 async function hasExecute(client: PgClient, signature: string): Promise<boolean> {
@@ -236,6 +254,12 @@ async function main(): Promise<void> {
 
     await testPolicyMissing(admin);
     await testCommittedDrop(admin);
+    const holder = await connect(adminUrl);
+    try {
+      await testCommittedDrop(admin, holder);
+    } finally {
+      await holder.end();
+    }
     await testExecuteMissing(admin);
     assert.equal(await policyPresent(admin, DROPPED.table, DROPPED.policy), true, 'nothing left dropped');
     console.log('data-access-policy-sync.spec: all passed');

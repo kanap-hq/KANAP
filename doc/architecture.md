@@ -1025,11 +1025,14 @@ restrictive RLS policies that target one role only, so nothing changes for anyon
   application role owns and recreates a policy only when it is missing or different: it compares
   the `COMMENT ON POLICY`
   `kda:<fingerprint>:<md5 of the deparsed expressions>`. A healthy database therefore starts without
-  policy DDL and its exclusive table locks. It takes `SHARE UPDATE EXCLUSIVE` on each table before its
-  `GRANT` (migration `1856940000000`): a `GRANT` writes the table's `pg_class` row, which an `ANALYZE`
-  writes last while it holds the table, and the policy DDL then needs the table. Locked in the order of
-  `ANALYZE`, one waits for the other. That lock blocks neither reads nor writes: the sync waits for an
-  `ANALYZE` or a `VACUUM` in progress, up to its lock timeout. A migration that changes the set redefines both
+  policy DDL and its exclusive table locks. It takes `SHARE UPDATE EXCLUSIVE` on the tables
+  of the policies, and on no other, before its first `GRANT` (migration `1856940000000`): a `GRANT`
+  writes the table's `pg_class` row, which an `ANALYZE` writes last while it holds the table, and the
+  policy DDL then needs the table. Locked in the order of `ANALYZE`, one waits for the other. That lock
+  blocks neither reads nor writes: the sync waits for an `ANALYZE` or a `VACUUM` in progress on one of
+  these tables, up to its lock timeout. A startup sync that met a lock (deadlock, lock timeout) is tried
+  again in the background, four times over about thirteen minutes; any other failure waits for the next
+  start. A migration that changes the set redefines both
   functions with the complete list and calls the sync. Without the role, the sync does nothing. When
   the application role inherits the limited role, the sync drops every policy on the role and
   creates none (a warning): without that, the policies would apply to every request, migrations

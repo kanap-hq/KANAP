@@ -312,12 +312,12 @@ async function testLockTimeout(admin: PgClient, holder: PgClient): Promise<void>
       const started = Date.now();
       const outcome = await synchroniseDataAccess(savepointSession(admin), logger);
       const elapsed = Date.now() - started;
-      assert.equal(outcome.sync, 'failed', 'the lock timeout fails the synchronisation');
+      assert.equal(outcome.sync, 'locked', 'the lock timeout fails the synchronisation, worth another try');
       assert.ok(elapsed >= 4500 && elapsed < 30000, `gave up after the 5 s lock timeout (${elapsed} ms)`);
       assert.deepEqual(outcome.availability, { available: false, missing: ['grants'] });
       assert.equal(lines.length, 2);
       assert.match(lines[0], /lock timeout/);
-      assert.match(lines[0], /retried at next start/);
+      assert.doesNotMatch(lines[0], /next start/, 'the startup routine says when it is tried again');
     });
   } finally {
     await holder.query('ROLLBACK');
