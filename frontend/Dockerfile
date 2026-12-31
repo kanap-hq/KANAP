@@ -6,7 +6,8 @@
 FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 COPY package.json package-lock.json* ./
-RUN apk add --no-cache libc6-compat && npm ci
+# No install script of a dependency runs: none is needed (`hasInstallScript` in package-lock.json).
+RUN apk add --no-cache libc6-compat && npm ci --ignore-scripts
 COPY tsconfig*.json vite.config.ts ./
 COPY index.html ./
 COPY public ./public
