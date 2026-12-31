@@ -11,6 +11,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import CloseIcon from '@mui/icons-material/Close';
@@ -77,6 +78,15 @@ const GANTT_CONTAINER_SX = {
   // Constrain the SVAR Gantt root to the container so its internal chart area is
   // bounded and renders its own horizontal scrollbar (mirrors PortfolioGantt).
   '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
+  // The chart's stylesheet leaves out the layout of its table: without these rules the names
+  // do not follow the scroll of the bars, and the bars show through the header.
+  '--wx-background': (theme: Theme) => theme.palette.background.paper,
+  '& .wx-table .wx-grid .wx-body': { position: 'relative' },
+  '& .wx-table .wx-grid .wx-header': {
+    position: 'relative',
+    zIndex: 1,
+    backgroundColor: 'background.paper',
+  },
   // Slightly smaller chart typography, matching the roadmap (PortfolioGantt) Gantt.
   '& .wx-table .wx-grid .wx-body .wx-cell': { fontSize: '12px' },
   '& .wx-table .wx-grid .wx-header .wx-cell': { fontSize: '11px' },
