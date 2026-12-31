@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { buildMatcherIndex, type ExistingAsset } from '../../netbox/netbox-matcher';
-import { branchOf, filledNumber, filledNumbers, isPending, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion, saysMore, withoutNumber } from '../inventory-plan';
+import { branchOf, filledNumber, filledNumbers, isPending, lessPrecise, operatingSystemOf, planGroup, renamedVersions, type PlanGroup, type PlanInstallation, type PlanLink, type PlanVersion, saysMore, withoutNumber } from '../inventory-plan';
 import { isWorkstation, recognizeServer, usableSerial, type KnownAsset, type ObservedHost } from '../server-recognition';
 
 // What an application would write, and which record a machine is (lot V6a of 26.12.5). Pure: no database.
@@ -109,8 +109,10 @@ assert.deepEqual(plan([seen('i', 'latest', { link_id: 'l', applied_version: '10.
 
 // ---- The exact number of a link somebody else wrote ----------------------------------------------------
 /** Its number: what is written, `differs`, or the several numbers read. */
+const ESXI: Partial<PlanGroup> = {};
 const number = (stored: string | null, filled: string | null, mark: string | null, numbers: string[], more: Partial<PlanGroup> = {}, author = 'manual') => {
-  const { writes, held, fills } = plan(numbers.map((text, index) => seen(`i${index}`, text)), [{ ...link('l', '13.2', stored, author, mark), filled }], [version('13.2'), version('12.4')], more);
+  const versions = more === ESXI ? ['8.0', '7.0'] : ['13.2', '12.4'];
+  const { writes, held, fills } = plan(numbers.map((text, index) => seen(`i${index}`, text)), [{ ...link('l', versions[0], stored, author, mark), filled }], versions.map((label) => version(label)), more);
   assert.deepEqual(writes, []);
   return fills[0]?.number ?? held.find((item) => item.numbers)?.numbers ?? (held.some(({ differs }) => differs) ? 'differs' : null);
 };
@@ -164,7 +166,17 @@ for (const [name, number] of [['SUSE Linux Enterprise Server 15 SP5', '15.5'], [
   assert.deepEqual(os(name, number), ['SUSE Linux Enterprise Server 15 SP5', null], `${name} ${number}`);
 }
 assert.deepEqual([os('SUSE Linux Enterprise Server 16.0', '16.0'), os('SLES', '12')], [['SUSE Linux Enterprise Server 16', null], ['SUSE Linux Enterprise Server 12', null]]);
-assert.deepEqual([os('VMware ESXi', '8.0.3 build-24022510'), os('VMware ESXi 7.0.3', '7.0.3'), os('ESXi 6.7'), os('VMware ESXi')], [['VMware ESXi 8.0', '8.0.3'], ['VMware ESXi 7.0', '7.0.3'], ['VMware ESXi 6.7', null], ['VMware ESXi', null]]);
+assert.deepEqual([os('VMware ESXi', '8.0.3 build-24022510'), os('VMware ESXi 7.0.3', '7.0.3'), os('ESXi 6.7'), os('VMware ESXi')], [['VMware ESXi 8.0', '8.0.3-24022510'], ['VMware ESXi 7.0', '7.0.3'], ['VMware ESXi 6.7', null], ['VMware ESXi', null]]);
+// The build of an ESXi stays: 8.0.3 alone does not tell which patch it has. Before 7.0 no fix is read by its build.
+for (const [name, version, build] of [['VMware ESXi', '8.0.3', '24022510'], ['VMware ESXi', '8.0.3', 'Releasebuild-24022510'], ['VMware ESXi 8.0.3 build-24022510', null, null], ['VMware ESXi', '8.0.3 (24022510)', null], ['ESXi', '8.0.3.24022510', null]] as const) {
+  assert.deepEqual(os(name, version, build), ['VMware ESXi 8.0', '8.0.3-24022510'], `${name}, ${version}, ${build}`);
+}
+assert.deepEqual([os('VMware ESXi', '9.0.2.0100', '25595025'), os('VMware ESXi', '6.7.0', '17499825'), os('VMware ESXi', '8.0', '24022510')], [['VMware ESXi 9.0', '9.0.2-25595025'], ['VMware ESXi 6.7', '6.7.0'], ['VMware ESXi 8.0', null]]);
+assert.deepEqual([lessPrecise('8.0.3', '8.0.3-24022510'), lessPrecise('8.0', '8.0.3-24022510'), lessPrecise('8.0.3-24022510', '8.0.3-24784735'), lessPrecise('2.4.57', '2.4.57-2')], [true, true, false, false], 'a package revision is no build');
+// 8.0.3 written before is completed; read again without its build, nothing is taken away.
+assert.deepEqual([number('8.0.3', '8.0.3', 'file', ['8.0.3-24022510'], ESXI), number('8.0.3-24022510', '8.0.3-24022510', 'file', ['8.0.3'], ESXI), number('8.0.3-24022510', '8.0.3-24022510', 'file', ['8.0.3-24784735'], ESXI), number(null, null, null, ['8.0.3', '8.0.3-24022510'], ESXI)],
+  ['8.0.3-24022510', null, '8.0.3-24784735', '8.0.3-24022510']);
+assert.deepEqual([number('8.0.3-24022510', null, null, ['8.0.3'], ESXI), number('8.0.3-24022510', null, null, ['8.0.3-24784735'], ESXI)], [null, 'differs'], 'what a person wrote is theirs');
 assert.deepEqual([os('Microsoft Windows Server Datacenter', '23H2', '25398.1189'), os('Windows Server Standard', '10.0.17134'), os('Windows Server 2022 Datacenter', '21H2')], [['Windows Server 23H2', '10.0.25398.1189'], ['Windows Server', '10.0.17134'], ['Windows Server 2022', null]]);
 assert.deepEqual([os('Appliance', 'n/a'), os('FortiOS', '7.4'), os('FortiOS', 'latest'), os('Ubuntu', 'installed')], [['Appliance', null], ['FortiOS 7.4', null], ['FortiOS', null], ['Ubuntu', null]]);
 const long = os('x'.repeat(300), '9'.repeat(90))![0]!;

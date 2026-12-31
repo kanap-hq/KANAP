@@ -287,6 +287,24 @@ async function testLessFromAnother(world: World) {
   }
 }
 
+/** The build of an ESXi completes the 8.0.3 written before it was read, and a reading without it takes nothing away. */
+async function testEsxiBuild(world: World) {
+  const esxi = (version: string, build: string | null) => read(world, [host('hoedic-1', [], {}, { name: 'VMware ESXi', version, build })]);
+  const srv = await asset(world, 'hoedic-1');
+  const applied = async () => { await apply(world); return [await numbers(world, srv), await kinds(world)]; };
+  await esxi('8.0.3', null);
+  assert.deepEqual(await applied(), [['8.0.3'], []]);
+  await esxi('8.0.3 build-24022510', null);
+  assert.deepEqual(await applied(), [['8.0.3-24022510'], []], 'no question');
+  await esxi('8.0.3', null);
+  assert.deepEqual(await applied(), [['8.0.3-24022510'], []]);
+  await esxi('8.0.3', '24784735');
+  assert.deepEqual(await applied(), [['8.0.3-24784735'], []]);
+  // Typed as its console shows it, the same number is nothing to ask.
+  await world.mg.query(`UPDATE asset_technologies SET installed_version = '8.0.3 build-24784735', source = 'manual', source_ref = NULL, observed_at = NULL WHERE tenant_id = $1 AND asset_id = $2`, [world.tenantId, srv]);
+  assert.deepEqual(await applied(), [['8.0.3 build-24784735'], []]);
+}
+
 /** The number of a Windows, in one field or the other of an inventory: the most precise stays, and two that contradict each other are a question. */
 async function testWindowsLevels(world: World) {
   const windows = (version: string, build: string, source: 'file' | 'glpi') => read(world, [host('groix-1', [], {}, { name: 'Microsoft Windows Server 2022 Standard', version, build })], true, source);
@@ -370,4 +388,4 @@ async function testOtherAuthors(world: World) {
   }
 }
 
-void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testLessFromAnother, testWindowsLevels, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);
+void runInventorySpec('inventory numbers', [testAskedThenWritten, testEndsWithZero, testServerNotLinked, testReadyAgain, testFollows, testPersonsNumber, testEmptied, testSeveralNumbers, testLessFromAnother, testWindowsLevels, testEsxiBuild, testTakenBack, testScheduled, testTwoWorkspaces, testOtherAuthors]);

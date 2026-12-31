@@ -3,6 +3,7 @@ import { packagedNumber, packageVersion } from '../technologies/package-version'
 import { numberFromInventory } from '../common/link-provenance';
 import { matchVersionLabel } from '../technologies/version-label-match';
 import { publishedNumber } from '../vulnerabilities/installer-number';
+import { withEsxiBuild } from '../vulnerabilities/vmware-versions';
 import { compareVersions, versionOrder, versionSegments } from '../vulnerabilities/vulnerability-rules';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 import { boundedText, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
@@ -325,7 +326,7 @@ function agrees({ source, versions }: Pick<PlanGroup, 'source' | 'versions'>, it
 /** The older of two numbers, and of `8.3` and `8.3.6` the one that says more. */
 function older(a: string, b: string): boolean {
   const [one, other] = [packagedNumber(a) ?? a, packagedNumber(b) ?? b];
-  if (one.startsWith(`${other}.`) || other.startsWith(`${one}.`)) return one.length > other.length;
+  if (lessPrecise(other, one) || lessPrecise(one, other)) return one.length > other.length;
   return (versionOrder(one, other) ?? 0) < 0;
 }
 
@@ -399,8 +400,12 @@ const LINUX: ReadonlyArray<readonly [RegExp, string, number]> = [
 /** The development branch of Alpine, named after a release to come (`3.20.0_alpha20240329`): it is none. */
 export const ALPINE_EDGE = /_alpha|\bedge\b/i;
 
-/** Whether a number is the other with fewer parts: `10.0.20348`, the branch, beside `10.0.20348.2402`. */
-export const lessPrecise = (number: string, than: string): boolean => than.startsWith(`${number}.`);
+/** The build of an ESXi, in its build, its version or its name: seven to nine digits, alone or after a word. */
+const esxiBuild = (os: ObservedHost['os']): string | null => (
+  [os.build, os.version, os.name].flatMap((text) => /(?<![\d.])\d{7,9}(?![\d.])/.exec(text ?? '')?.[0] ?? [])[0] ?? null);
+
+/** Whether a number is the other with fewer parts: `10.0.20348`, the branch, beside `10.0.20348.2402`; 8.0.3 beside `8.0.3-24022510`, an ESXi with its build. */
+export const lessPrecise = (number: string, than: string): boolean => than.startsWith(`${number}.`) || (than.startsWith(`${number}-`) && /^\d+(?:\.\d+)+-\d{7,9}$/.test(than));
 const mostPrecise = (numbers: string[]): string[] => numbers.filter((number) => !numbers.some((other) => lessPrecise(number, other)));
 
 /**
@@ -446,11 +451,11 @@ export function operatingSystemOf(os: ObservedHost['os']): { label: string; inst
     const release = named ?? major;
     return { label: `SUSE Linux Enterprise Server${release ? ` ${release}${service && service !== '0' ? ` SP${service}` : ''}` : ''}`, installed_version: null };
   }
-  // `VMware ESXi 8.0.3 build-24022510` is ESXi 8.0, 8.0.3.
+  // `VMware ESXi 8.0.3 build-24022510` is ESXi 8.0, 8.0.3-24022510: only the build tells which patch 8.0.3 has.
   if (/^(?:vmware )?esxi?\b/i.test(name)) {
     const number = /\d+(?:\.\d+)+/.exec(version)?.[0] ?? /\d+(?:\.\d+)+/.exec(name)?.[0] ?? null;
     const release = number?.split('.').slice(0, 2).join('.');
-    return { label: `VMware ESXi${release ? ` ${release}` : ''}`, installed_version: number && number !== release ? number : null };
+    return { label: `VMware ESXi${release ? ` ${release}` : ''}`, installed_version: number && number !== release ? withEsxiBuild(number, esxiBuild(os)) : null };
   }
   const linux = LINUX.find(([pattern]) => pattern.test(name));
   const number = /\d+(?:\.\d+)*/.exec(version)?.[0] ?? /\d+(?:\.\d+)*/.exec(name)?.[0] ?? null;
