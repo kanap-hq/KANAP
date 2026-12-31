@@ -1,4 +1,6 @@
 import * as assert from 'node:assert/strict';
+import * as http from 'node:http';
+import { AddressInfo } from 'node:net';
 import { Features } from '../../config/features';
 import { LookupFn } from '../../common/ssrf-guard';
 import {
@@ -71,7 +73,36 @@ async function expectError(promise: Promise<unknown>): Promise<NetboxApiError> {
   throw new Error('expected the call to fail');
 }
 
+/** A server that sends its answer drop by drop is given up at the total time of the call, never silent as it is. */
+async function aSlowAnswerEndsAtTheTotalTime() {
+  const server = http.createServer(async (_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    for (let sent = 0; sent < 40 && !res.destroyed; sent += 1) {
+      res.write(' ');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    res.end('{}');
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const allowed = process.env.SSRF_ALLOWED_HOSTS;
+  process.env.SSRF_ALLOWED_HOSTS = '127.0.0.1';
+  try {
+    const connection: NetboxConnection = { baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token: SECRET_TOKEN, insecureTls: false, requestTimeoutMs: null };
+    const startedAt = Date.now();
+    await assert.rejects(
+      () => new NetboxClient().getVersion({ ...connection, until: Date.now() + 300 }),
+      (error: any) => error.errorCode === 'reading_too_long',
+    );
+    assert.ok(Date.now() - startedAt < 1_500);
+  } finally {
+    process.env.SSRF_ALLOWED_HOSTS = allowed;
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 async function main() {
+  await aSlowAnswerEndsAtTheTotalTime();
   // --- authorization header --------------------------------------------------
 
   assert.equal(netboxAuthorizationHeader('abcdef'), 'Token abcdef');

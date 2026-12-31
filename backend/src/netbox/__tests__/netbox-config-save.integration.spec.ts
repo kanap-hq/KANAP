@@ -304,7 +304,7 @@ async function main() {
     await inTransaction('the matches route passes the person and the request to the save', async () => {
       let received: unknown[] = [];
       const config = { saveMapping: async (...args: unknown[]) => { received = args; return {}; } };
-      const controller = new NetboxController(config as any, {} as any);
+      const controller = new NetboxController(config as any, {} as any, {} as any);
       const body = { role_map: {}, site_map: {} };
       await controller.saveMapping(body, { tenant: { id: 'tenant-1' }, user: { sub: 'user-1' }, id: 'req-9', queryRunner: { manager: 'manager' } });
       assert.deepEqual(received, ['manager', 'tenant-1', body, { userId: 'user-1', sourceRef: 'req-9' }]);

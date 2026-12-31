@@ -12,6 +12,7 @@ import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.en
 import { AssetsService } from '../assets/services';
 import { writeAuditLogs } from '../audit/audit.service';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
+import type { ReleaseConnectionFn } from '../common/import-connection';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../common/tenant-run-lock';
 import { withTenantExecution } from '../common/tenant-runner';
@@ -67,7 +68,7 @@ import {
   resolveSubLocation,
   subLocationUpkeepNotices,
 } from './netbox-planner';
-import { NetboxApiError, NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } from './netbox.types';
+import { NetboxApiError, NetboxConnection, NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } from './netbox.types';
 import { LocationsService, SubItemExternal } from '../locations/locations.service';
 import { operatingSystemLabelSql } from '../technologies/operating-system-codes';
 import { OperatingSystemService } from '../technologies/operating-system.service';
@@ -106,6 +107,10 @@ const DECISION_LIMIT = 1000;
 const PREVIEW_INVENTORY_TTL_MS = 2 * 60 * 1000;
 /** What one reading of a Netbox may take, all its pages together. */
 const READING_MAX_MS = 20 * 60 * 1000;
+/** The same, for a preview: the proxies in front of the application give up after five minutes. */
+const PREVIEW_READING_MAX_MS = 5 * 60 * 1000;
+/** The same, for the short lists a screen needs (the matches, the locations of one object). */
+const LISTS_READING_MAX_MS = 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -417,6 +422,8 @@ export class NetboxSyncService {
     baseUrl: string;
     fetched: FetchedInventory;
   }>();
+  /** The inventory a preview is reading, per tenant: a second preview waits for it instead of reading Netbox beside it. */
+  private readonly previewReadings = new Map<string, { connection: string; reading: Promise<FetchedInventory> }>();
 
   constructor(
     private readonly dataSource: DataSource,
@@ -587,6 +594,7 @@ export class NetboxSyncService {
     manager: EntityManager,
     tenantId: string,
     input: { base_url?: unknown; api_token?: unknown; insecure_tls?: unknown; request_timeout_seconds?: unknown },
+    releaseConnection?: ReleaseConnectionFn,
   ): Promise<{ ok: boolean; code?: string; message: string; netbox_version?: string }> {
     const config = await this.config.getConfig(manager, tenantId);
     const baseUrlRaw = typeof input.base_url === 'string' && input.base_url.trim() ? input.base_url.trim() : null;
@@ -611,15 +619,45 @@ export class NetboxSyncService {
       return this.finishConnectionTest(manager, tenantId, testsStoredValues ? config : null, this.connectionFailure(tenantId, 'connection test', error));
     }
 
+    const { result, manager: current } = await this.outsideCall(manager, releaseConnection, () => this.client.getVersion(connection));
+    if (!result.ok) {
+      return this.finishConnectionTest(current, tenantId, testsStoredValues ? config : null, this.connectionFailure(tenantId, 'connection test', result.error));
+    }
+    const version = result.value;
+    return this.finishConnectionTest(current, tenantId, testsStoredValues ? config : null, {
+      ok: true,
+      ...(version ? { netbox_version: version } : {}),
+      message: version ? `Connected to Netbox ${version}.` : 'Connected to Netbox.',
+    });
+  }
+
+  /**
+   * Calls Netbox with the request's connection given back (`releaseConnection`, absent in the
+   * specs that hold their own transaction). The failure of Netbox is a value, so that the failure
+   * to take a connection back is never told as one. `manager` is the one to go on with: what was
+   * read before the call may have changed.
+   */
+  private async outsideCall<T>(
+    manager: EntityManager,
+    releaseConnection: ReleaseConnectionFn | undefined,
+    call: () => Promise<T>,
+  ): Promise<{ result: { ok: true; value: T } | { ok: false; error: unknown }; manager: EntityManager }> {
+    const settled = () => call().then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error }),
+    );
+    return releaseConnection ? releaseConnection(settled) : { result: await settled(), manager };
+  }
+
+  /** The connection of a reading a screen waits for, and its failure when the time is over. */
+  private async screenReading<T>(connection: NetboxConnection, maxMs: number, read: (connection: NetboxConnection) => Promise<T>): Promise<T> {
     try {
-      const version = await this.client.getVersion(connection);
-      return this.finishConnectionTest(manager, tenantId, testsStoredValues ? config : null, {
-        ok: true,
-        ...(version ? { netbox_version: version } : {}),
-        message: version ? `Connected to Netbox ${version}.` : 'Connected to Netbox.',
-      });
+      return await read({ ...connection, until: Date.now() + maxMs });
     } catch (error) {
-      return this.finishConnectionTest(manager, tenantId, testsStoredValues ? config : null, this.connectionFailure(tenantId, 'connection test', error));
+      if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') {
+        throw new NetboxApiError('timeout', 'The Netbox server did not answer in time.', true);
+      }
+      throw error;
     }
   }
 
@@ -670,51 +708,29 @@ export class NetboxSyncService {
    * matched with, plus a suggestion for every entry whose name already points
    * at one.
    */
-  async mappingOptions(manager: EntityManager, tenantId: string) {
-    const config = await this.config.getConfig(manager, tenantId);
-    const view = this.config.toView(config);
-    if (!view.configured) {
-      throw new BadRequestException('Set up the Netbox connection first, then choose the matches.');
-    }
-    const connection = this.config.buildConnection(config);
-    let deviceRoles;
-    let sites;
-    let platforms;
-    let virtualMachineCount;
-    let clusters;
-    try {
-      [deviceRoles, sites, platforms, virtualMachineCount, clusters] = await Promise.all([
-        this.client.listRoles(connection),
-        this.client.listSites(connection),
-        // Netbox permissions are granted per object type: a token that reads
-        // devices, roles and sites may still be refused the platforms. That
-        // must cost the operating systems alone — failing the whole tab would
-        // take the role and site matches down with it, on a setup that works.
-        this.client.listPlatforms(connection).catch((error) => {
-          this.logger.warn(
-            `Netbox platforms could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
-          );
-          return null;
-        }),
-        this.client.countVirtualMachines(connection),
-        // Clusters are optional the same way: the import of devices and virtual
-        // machines does not need them, and a token that cannot read them must
-        // not take the rest of the tab down.
-        this.client.listClusters(connection).catch((error) => {
-          this.logger.warn(
-            `Netbox clusters could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
-          );
-          return null;
-        }),
-      ]);
-    } catch (error) {
-      const failure = netboxFailureOf(error);
+  async mappingOptions(requestManager: EntityManager, tenantId: string, releaseConnection?: ReleaseConnectionFn) {
+    const configured = async (mg: EntityManager) => {
+      const found = await this.config.getConfig(mg, tenantId);
+      if (!this.config.toView(found).configured) {
+        throw new BadRequestException('Set up the Netbox connection first, then choose the matches.');
+      }
+      return found;
+    };
+    const { result, manager } = await this.outsideCall(
+      requestManager,
+      releaseConnection,
+      this.readMappingLists(tenantId, this.config.buildConnection(await configured(requestManager))),
+    );
+    if (!result.ok) {
+      const failure = netboxFailureOf(result.error);
       if (failure.detail) {
         this.logger.warn(`Netbox mapping options failed for tenant ${tenantId}: ${failure.detail}`);
       }
       throw netboxBadRequest(failure.code);
     }
-
+    const [deviceRoles, sites, platforms, virtualMachineCount, clusters] = result.value;
+    // The matches as they stand now: some may have been saved while Netbox answered.
+    const config = await configured(manager);
     // Every virtual machine is matched through one reserved entry, listed
     // first: their Netbox roles are not used, so a single decision covers them.
     const roles = [
@@ -810,6 +826,34 @@ export class NetboxSyncService {
     };
   }
 
+  /** The lists the matches are chosen from, read together. */
+  private readMappingLists(tenantId: string, target: NetboxConnection) {
+    return () => this.screenReading(target, LISTS_READING_MAX_MS, (connection) => Promise.all([
+      this.client.listRoles(connection),
+      this.client.listSites(connection),
+      // Netbox permissions are granted per object type: a token that reads
+      // devices, roles and sites may still be refused the platforms. That
+      // must cost the operating systems alone — failing the whole tab would
+      // take the role and site matches down with it, on a setup that works.
+      this.client.listPlatforms(connection).catch((error) => {
+        this.logger.warn(
+          `Netbox platforms could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
+        );
+        return null;
+      }),
+      this.client.countVirtualMachines(connection),
+      // Clusters are optional the same way: the import of devices and virtual
+      // machines does not need them, and a token that cannot read them must
+      // not take the rest of the tab down.
+      this.client.listClusters(connection).catch((error) => {
+        this.logger.warn(
+          `Netbox clusters could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
+        );
+        return null;
+      }),
+    ]));
+  }
+
   // ==========================================================================
   // Plan
   // ==========================================================================
@@ -819,8 +863,8 @@ export class NetboxSyncService {
     return this.operatingSystems?.mappingChoices(manager, tenantId) ?? Promise.resolve([]);
   }
 
-  /** Everything the plan needs from the database, read in a handful of queries. */
-  private async loadLocalContext(manager: EntityManager, tenantId: string): Promise<LocalContext> {
+  /** The saved connection, refused when it is not set up or turned off. */
+  private async usableConfig(manager: EntityManager, tenantId: string): Promise<{ config: AiAdapterConfig; defaultEnvironment: string }> {
     const config = await this.config.getConfig(manager, tenantId);
     const view = this.config.toView(config);
     if (!config || !view.configured) {
@@ -829,7 +873,12 @@ export class NetboxSyncService {
     if (!view.enabled) {
       throw new BadRequestException('The Netbox connection is turned off. Turn it on, then run a synchronisation.');
     }
+    return { config, defaultEnvironment: view.default_environment };
+  }
 
+  /** Everything the plan needs from the database, read in a handful of queries. */
+  private async loadLocalContext(manager: EntityManager, tenantId: string): Promise<LocalContext> {
+    const { config, defaultEnvironment } = await this.usableConfig(manager, tenantId);
     const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
     const locations: Array<{ id: string; name: string; provider: string | null }> = await manager.query(
       `SELECT id, name, provider FROM locations WHERE tenant_id = $1`,
@@ -884,7 +933,7 @@ export class NetboxSyncService {
       links,
       subLocations,
       strayedSubLocations: [...strayed],
-      defaultEnvironment: view.default_environment,
+      defaultEnvironment,
       roleMap: mapping.role_map,
       siteMap: mapping.site_map,
       osMap: mapping.os_map,
@@ -966,9 +1015,7 @@ export class NetboxSyncService {
    * equipment still imports, nothing touches a sub-location, and the preview
    * says why. A partial assignment would be worse than none.
    */
-  private async fetchObjects(local: LocalContext): Promise<FetchedInventory> {
-    // The scheduled run reads one workspace after the other: a slow Netbox does not hold the next ones back for longer.
-    const connection = { ...this.config.buildConnection(local.config), until: Date.now() + READING_MAX_MS };
+  private async fetchObjects(tenantId: string, connection: NetboxConnection): Promise<FetchedInventory> {
     const [devices, virtualMachines, locations] = await Promise.all([
       this.client.listDevices(connection),
       this.client.listVirtualMachines(connection),
@@ -977,7 +1024,7 @@ export class NetboxSyncService {
         .catch((error) => {
           if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') throw error;
           this.logger.warn(
-            `Netbox locations could not be read for tenant ${local.config.tenant_id}: ${plainErrorMessage(error)}`,
+            `Netbox locations could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
           );
           return null;
         }),
@@ -1053,50 +1100,81 @@ export class NetboxSyncService {
     }
   }
 
+  /** The inventory a preview shows, read once when several previews of the workspace ask for it together. */
+  private readForPreview(tenantId: string, connection: NetboxConnection): Promise<FetchedInventory> {
+    const key = JSON.stringify(connection);
+    const running = this.previewReadings.get(tenantId);
+    if (running?.connection === key) return running.reading;
+    const reading = this.screenReading(connection, PREVIEW_READING_MAX_MS, (bounded) => this.fetchObjects(tenantId, bounded)).finally(() => {
+      if (this.previewReadings.get(tenantId)?.reading === reading) this.previewReadings.delete(tenantId);
+    });
+    this.previewReadings.set(tenantId, { connection: key, reading });
+    return reading;
+  }
+
+  /** A preview that read nothing: the reason, in place of the figures. */
+  private failedPreview(tenantId: string, config: AiAdapterConfig, error: unknown): NetboxPreviewResult {
+    const failure = this.connectionFailure(tenantId, 'preview', error);
+    return {
+      ok: false,
+      code: failure.code,
+      message: failure.message,
+      counts: { create: 0, update: 0, unchanged: 0, ambiguous: 0, skipped: 0, missing: 0, error: 0 },
+      rows: [],
+      rows_truncated: false,
+      batch: { listed: 0, remaining: 0 },
+      skipped_by_reason: {},
+      skipped_names: {},
+      missing: [],
+      back: [],
+      saved_matches: this.savedMatches(config),
+      // Nothing was read, so nothing is known about the sub-locations either.
+      sub_locations: { available: true, changes: [] },
+      notices: [],
+    };
+  }
+
+  private savedMatches(config: AiAdapterConfig): NetboxPreviewResult['saved_matches'] {
+    const mapping = this.config.getMapping(config);
+    return { roles: Object.keys(mapping.role_map).length, sites: Object.keys(mapping.site_map).length };
+  }
+
   /**
    * Read-only preview, run inside the request. Never writes, never throws for
    * a connection problem: the dialog shows the reason instead.
    */
-  async preview(manager: EntityManager, tenantId: string, input: NetboxSyncInput = {}): Promise<NetboxPreviewResult> {
+  async preview(
+    requestManager: EntityManager,
+    tenantId: string,
+    input: NetboxSyncInput = {},
+    releaseConnection?: ReleaseConnectionFn,
+  ): Promise<NetboxPreviewResult> {
     const decisions = parseNetboxDecisions(input.decisions);
-    const local = await this.loadLocalContext(manager, tenantId);
-    const savedMatches = {
-      roles: Object.keys(local.roleMap).length,
-      sites: Object.keys(local.siteMap).length,
-    };
+    const { config } = await this.usableConfig(requestManager, tenantId);
+    const baseUrl = String(config.base_url ?? '');
+    const kept = this.previewInventory.get(tenantId);
+    let manager = requestManager;
     let fetched: FetchedInventory;
-    try {
-      const baseUrl = String(local.config.base_url ?? '');
-      const kept = this.previewInventory.get(tenantId);
-      if (
-        input.reuse_inventory === true
-        && kept && kept.baseUrl === baseUrl
-        && Date.now() - kept.at < PREVIEW_INVENTORY_TTL_MS
-      ) {
-        fetched = kept.fetched;
-      } else {
-        fetched = await this.fetchObjects(local);
-        this.previewInventory.set(tenantId, { at: Date.now(), baseUrl, fetched });
-      }
-    } catch (error) {
-      const failure = this.connectionFailure(tenantId, 'preview', error);
-      return {
-        ok: false,
-        code: failure.code,
-        message: failure.message,
-        counts: { create: 0, update: 0, unchanged: 0, ambiguous: 0, skipped: 0, missing: 0, error: 0 },
-        rows: [],
-        rows_truncated: false,
-        batch: { listed: 0, remaining: 0 },
-        skipped_by_reason: {},
-        skipped_names: {},
-        missing: [],
-        back: [],
-        saved_matches: savedMatches,
-        // Nothing was read, so nothing is known about the sub-locations either.
-        sub_locations: { available: true, changes: [] },
-        notices: [],
-      };
+    if (
+      input.reuse_inventory === true
+      && kept && kept.baseUrl === baseUrl
+      && Date.now() - kept.at < PREVIEW_INVENTORY_TTL_MS
+    ) {
+      fetched = kept.fetched;
+    } else {
+      const read = await this.outsideCall(manager, releaseConnection, async () =>
+        this.readForPreview(tenantId, this.config.buildConnection(config)));
+      if (!read.result.ok) return this.failedPreview(tenantId, config, read.result.error);
+      manager = read.manager;
+      fetched = read.result.value;
+      this.previewInventory.set(tenantId, { at: Date.now(), baseUrl, fetched });
+    }
+    // Everything the figures and the lists stand on is read here, after Netbox answered: a record
+    // changed during the reading is counted and listed as it is now.
+    const local = await this.loadLocalContext(manager, tenantId);
+    if (String(local.config.base_url ?? '') !== baseUrl) {
+      // The inventory of an address that is not the saved one any more says nothing about it.
+      return this.failedPreview(tenantId, local.config, netboxBadRequest('netbox_sync_failed'));
     }
     this.assertDecisionsApply(
       local,
@@ -1146,7 +1224,7 @@ export class NetboxSyncService {
       skipped_names: batch.skipped_names,
       missing: missingRows,
       back: back.map(({ id }) => id),
-      saved_matches: savedMatches,
+      saved_matches: this.savedMatches(local.config),
       sub_locations: {
         available: plan.subLocationsAvailable,
         changes: plan.subLocations,
@@ -1323,7 +1401,8 @@ export class NetboxSyncService {
       (manager) => this.loadLocalContext(manager, tenantId),
       { transaction: false },
     );
-    const fetched = await this.fetchObjects(local);
+    // The scheduled run reads one workspace after the other: a slow Netbox does not hold the next ones back for longer.
+    const fetched = await this.fetchObjects(tenantId, { ...this.config.buildConnection(local.config), until: Date.now() + READING_MAX_MS });
     // The inventory a preview kept is older than what this run is about to write.
     this.previewInventory.delete(tenantId);
     const { plan } = this.buildPlan(local, fetched, decisions);
@@ -1947,25 +2026,36 @@ export class NetboxSyncService {
   }
 
   /** "Ignore", kept at once for an object no run has recorded yet. That object is read again: its name and its address come from Netbox. */
-  async ignoreObject(manager: EntityManager, tenantId: string, input: { external_type?: unknown; external_id?: unknown }): Promise<NetboxRecordRow> {
+  async ignoreObject(
+    requestManager: EntityManager,
+    tenantId: string,
+    input: { external_type?: unknown; external_id?: unknown },
+    releaseConnection?: ReleaseConnectionFn,
+  ): Promise<NetboxRecordRow> {
     const [{ external_type, external_id }] = parseNetboxDecisions([{ ...input, action: 'ignore' }]);
-    const connection = this.config.buildConnection((await this.loadLocalContext(manager, tenantId)).config);
-    let object: NetboxObject;
-    try {
-      object = external_type === 'device'
-        ? await this.client.getDevice(connection, external_id)
-        : await this.client.getVirtualMachine(connection, external_id);
-    } catch (error) {
-      const failure = netboxFailureOf(error);
-      if (failure.detail) this.logger.warn(`Netbox object ${external_id} could not be read: ${failure.detail}`);
-      throw netboxBadRequest(failure.code);
-    }
+    const connection = this.config.buildConnection((await this.usableConfig(requestManager, tenantId)).config);
+    const { result, manager } = await this.outsideCall(requestManager, releaseConnection, () => this.readObject(connection, external_type, external_id));
+    if (!result.ok) throw this.unreadObject(external_id, result.error);
+    const object = result.value;
+    const { config } = await this.usableConfig(manager, tenantId);
+    if (fromAnotherNetbox(object.url, config.base_url)) throw netboxBadRequest('netbox_record_from_another_address');
     await this.saveIgnored(manager, tenantId, { external_type, external_id, external_name: object.name, external_url: object.url, external_status: object.status });
     const [saved] = await manager.query(
       `SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_type = $3 AND external_id = $4`,
       [tenantId, NETBOX_LINK_SOURCE, external_type, external_id],
     );
     return this.findRecord(manager, tenantId, saved.id);
+  }
+
+  private readObject(connection: NetboxConnection, type: NetboxObjectType, id: string): Promise<NetboxObject> {
+    return type === 'device' ? this.client.getDevice(connection, id) : this.client.getVirtualMachine(connection, id);
+  }
+
+  /** The refusal of an action on an object Netbox did not give. */
+  private unreadObject(id: string, error: unknown): BadRequestException {
+    const failure = netboxFailureOf(error);
+    if (failure.detail) this.logger.warn(`Netbox object ${id} could not be read: ${failure.detail}`);
+    return netboxBadRequest(failure.code);
   }
 
   private async touchIgnored(tenantId: string, row: NetboxPlanRow): Promise<void> {
@@ -2015,8 +2105,9 @@ export class NetboxSyncService {
     tenantId: string,
     id: string,
     input: NetboxResolveInput,
+    releaseConnection?: ReleaseConnectionFn,
   ): Promise<NetboxRecordRow> {
-    const record = await this.findRecord(manager, tenantId, id);
+    const found = await this.findRecord(manager, tenantId, id);
     const action = String(input.action || '').trim();
 
     if (action === 'ignore') {
@@ -2032,69 +2123,43 @@ export class NetboxSyncService {
       throw new BadRequestException('Choose whether to link this object to an asset, create a new asset, or ignore it.');
     }
 
-    let assetId: string | null = null;
-    if (action === 'link') {
-      assetId = String(input.asset_id || '').trim() || null;
-      if (!assetId) {
-        throw new BadRequestException('Choose the asset this object belongs to.');
-      }
-      const found = await manager.query(
-        `SELECT id FROM assets WHERE tenant_id = $1 AND id = $2`,
-        [tenantId, assetId],
-      );
-      if (found.length === 0) {
-        throw new NotFoundException('That asset does not exist any more.');
-      }
-      // One asset, one Netbox object. A record whose object disappeared from
-      // Netbox does not hold the asset: the new object may take it over.
-      const claimed = await manager.query(
-        `SELECT external_name FROM asset_external_links
-         WHERE tenant_id = $1 AND source = $2 AND asset_id = $3 AND state = 'linked' AND id <> $4
-         LIMIT 1`,
-        [tenantId, NETBOX_LINK_SOURCE, assetId, id],
-      );
-      if (claimed.length > 0) {
-        throw new ConflictException({
-          statusCode: 409,
-          code: 'NETBOX_ASSET_ALREADY_LINKED',
-          message: claimed[0].external_name
-            ? `This asset is already linked to the Netbox object "${claimed[0].external_name}". Pick another asset, or create a new one.`
-            : 'This asset is already linked to another Netbox object. Pick another asset, or create a new one.',
-        });
-      }
+    const assetId = action === 'link' ? String(input.asset_id || '').trim() || null : null;
+    if (action === 'link' && !assetId) {
+      throw new BadRequestException('Choose the asset this object belongs to.');
     }
+    if (assetId) await this.assertAssetFree(manager, tenantId, assetId, id);
 
     // Applying the Netbox values right away means reading the object again —
     // that one object, not the whole inventory.
-    const local = await this.loadLocalContext(manager, tenantId);
+    const { config } = await this.usableConfig(manager, tenantId);
+    if (fromAnotherNetbox(found.external_url, config.base_url)) throw netboxBadRequest('netbox_record_from_another_address');
+    const connection = this.config.buildConnection(config);
+    const read = await this.outsideCall(manager, releaseConnection, async () => {
+      const object = await this.readObject(connection, found.external_type, found.external_id);
+      // Same isolated read as a full run: resolving one object must place it in
+      // the same sub-location the next run would. Unavailable locations are not
+      // worth failing the action over — the object is still linked or created,
+      // and the following run fills the sub-location in.
+      // A virtual machine, or a device outside any Location, has nothing to walk.
+      let locations: NetboxLocationIndex | null = null;
+      if (object.locationId) {
+        try {
+          const page = await this.screenReading(connection, LISTS_READING_MAX_MS, (bounded) => this.client.listLocations(bounded));
+          locations = page.complete ? indexNetboxLocations(page.locations) : null;
+        } catch (error) {
+          this.logger.warn(`Netbox locations could not be read while resolving one object: ${plainErrorMessage(error)}`);
+        }
+      }
+      return { object, locations };
+    });
+    if (!read.result.ok) throw this.unreadObject(found.external_id, read.result.error);
+    const { object, locations: locationIndex } = read.result.value;
+    // What was checked before the call is checked again on what the database holds now.
+    const current = read.manager;
+    const record = await this.findRecord(current, tenantId, id);
+    if (assetId) await this.assertAssetFree(current, tenantId, assetId, id);
+    const local = await this.loadLocalContext(current, tenantId);
     if (fromAnotherNetbox(record.external_url, local.config.base_url)) throw netboxBadRequest('netbox_record_from_another_address');
-    const connection = this.config.buildConnection(local.config);
-    let object: NetboxObject;
-    let locationIndex: NetboxLocationIndex | null = null;
-    try {
-      object = record.external_type === 'device'
-        ? await this.client.getDevice(connection, record.external_id)
-        : await this.client.getVirtualMachine(connection, record.external_id);
-    } catch (error) {
-      const failure = netboxFailureOf(error);
-      if (failure.detail) {
-        this.logger.warn(`Netbox object ${record.external_id} could not be read: ${failure.detail}`);
-      }
-      throw netboxBadRequest(failure.code);
-    }
-    // Same isolated read as a full run: resolving one object must place it in
-    // the same sub-location the next run would. Unavailable locations are not
-    // worth failing the action over — the object is still linked or created,
-    // and the following run fills the sub-location in.
-    // A virtual machine, or a device outside any Location, has nothing to walk.
-    if (object.locationId) {
-      try {
-        const page = await this.client.listLocations(connection);
-        locationIndex = page.complete ? indexNetboxLocations(page.locations) : null;
-      } catch (error) {
-        this.logger.warn(`Netbox locations could not be read while resolving one object: ${plainErrorMessage(error)}`);
-      }
-    }
     // The role and site matches still decide what the object may become.
     const mapping = mapNetboxObject(object, {
       roleMap: local.roleMap,
@@ -2141,22 +2206,49 @@ export class NetboxSyncService {
       warnings: [...mapping.warnings, ...attachment.warnings],
     };
     if (attachment.diff) row.diffs.push(attachment.diff);
-    const outcome = await this.applyRow(
-      tenantId,
-      row,
-      {
-        asset: mapping.asset,
-        hardware: mapping.hardware,
-        assetId,
-        subLocation: mapping.subLocation,
-        cluster: attachment.target,
-      },
-      local.defaultEnvironment,
-    );
+    const write: NetboxPlanWrite = {
+      asset: mapping.asset,
+      hardware: mapping.hardware,
+      assetId,
+      subLocation: mapping.subLocation,
+      cluster: attachment.target,
+    };
+    // The row is written in a transaction of its own: the request holds no second connection meanwhile.
+    const applied = await this.outsideCall(current, releaseConnection, () => this.applyRow(tenantId, row, write, local.defaultEnvironment));
+    if (!applied.result.ok) throw applied.result.error;
+    const outcome = applied.result.value;
     if (outcome.action === 'error') {
       throw new BadRequestException(outcome.notice.text);
     }
-    return this.findRecord(manager, tenantId, id);
+    return this.findRecord(applied.manager, tenantId, id);
+  }
+
+  /** One asset, one Netbox object: refuses an asset that is gone, or that another object holds. */
+  private async assertAssetFree(manager: EntityManager, tenantId: string, assetId: string, recordId: string): Promise<void> {
+    const existing = await manager.query(
+      `SELECT id FROM assets WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, assetId],
+    );
+    if (existing.length === 0) {
+      throw new NotFoundException('That asset does not exist any more.');
+    }
+    // One asset, one Netbox object. A record whose object disappeared from
+    // Netbox does not hold the asset: the new object may take it over.
+    const claimed = await manager.query(
+      `SELECT external_name FROM asset_external_links
+       WHERE tenant_id = $1 AND source = $2 AND asset_id = $3 AND state = 'linked' AND id <> $4
+       LIMIT 1`,
+      [tenantId, NETBOX_LINK_SOURCE, assetId, recordId],
+    );
+    if (claimed.length > 0) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'NETBOX_ASSET_ALREADY_LINKED',
+        message: claimed[0].external_name
+          ? `This asset is already linked to the Netbox object "${claimed[0].external_name}". Pick another asset, or create a new one.`
+          : 'This asset is already linked to another Netbox object. Pick another asset, or create a new one.',
+      });
+    }
   }
 
   /**

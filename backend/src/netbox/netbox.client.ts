@@ -59,7 +59,10 @@ export type NetboxHttpResponse = {
 
 export type NetboxHttpRequest = {
   headers: Record<string, string>;
+  /** The longest silence of the server. */
   timeoutMs: number;
+  /** The whole call, the answer included: a server that sends its answer drop by drop ends too. */
+  totalMs: number;
   insecureTls: boolean;
   // Connects to the addresses validated before the request (multi-tenant mode).
   lookup?: LookupFunction;
@@ -133,6 +136,9 @@ function connectionTimeoutMs(connection: NetboxConnection): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : NETBOX_TIMEOUT_MS;
 }
 
+/** A call that reached its total time, whatever it was doing. */
+const TOTAL_TIMEOUT_CODE = 'ETOTALTIMEOUT';
+
 // Default transport. Redirects are never followed: node:http does not follow
 // them on its own, and a 3xx is reported as an invalid response instead.
 const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve, reject) => {
@@ -144,6 +150,10 @@ const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve
     return;
   }
   const transport = parsed.protocol === 'http:' ? http : https;
+  const total = setTimeout(() => {
+    reject(Object.assign(new Error('total timeout'), { code: TOTAL_TIMEOUT_CODE }));
+    req.destroy();
+  }, request.totalMs);
   const req = transport.request(
     parsed,
     {
@@ -167,6 +177,7 @@ const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve
         chunks.push(chunk);
       });
       res.on('end', () => {
+        clearTimeout(total);
         resolve({
           status: res.statusCode ?? 0,
           body: Buffer.concat(chunks).toString('utf8'),
@@ -180,6 +191,7 @@ const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve
     req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
   });
   req.on('error', reject);
+  req.on('close', () => clearTimeout(total));
   req.end();
 });
 
@@ -390,9 +402,8 @@ export class NetboxClient {
     params: Record<string, string>,
     timeoutMs: number,
   ): Promise<unknown> {
-    if (connection.until != null && Date.now() >= connection.until) {
-      throw new NetboxApiError('reading_too_long', 'Netbox took too long to give its inventory.');
-    }
+    const tooLong = () => new NetboxApiError('reading_too_long', 'Netbox took too long to give its inventory.');
+    if (connection.until != null && Date.now() >= connection.until) throw tooLong();
     const url = new URL(`${normalizeNetboxBaseUrl(connection.baseUrl)}${path}`);
     for (const [key, value] of Object.entries(params)) {
       url.searchParams.set(key, value);
@@ -414,6 +425,8 @@ export class NetboxClient {
           Accept: 'application/json',
         },
         timeoutMs,
+        // One page of a reading has what is left of the reading; a single call has its timeout.
+        totalMs: connection.until != null ? Math.max(1, connection.until - Date.now()) : timeoutMs,
         insecureTls: connection.insecureTls === true,
         ...(target.addresses ? { lookup: pinnedLookup(url.hostname, target.addresses) } : {}),
       });
@@ -425,7 +438,8 @@ export class NetboxClient {
       if (TLS_ERROR_CODES.has(code)) {
         throw new NetboxApiError('tls_untrusted', TLS_MESSAGE);
       }
-      if (code === 'ETIMEDOUT' || code === 'ESOCKETTIMEDOUT' || error?.name === 'AbortError') {
+      if (code === TOTAL_TIMEOUT_CODE && connection.until != null) throw tooLong();
+      if (code === TOTAL_TIMEOUT_CODE || code === 'ETIMEDOUT' || code === 'ESOCKETTIMEDOUT' || error?.name === 'AbortError') {
         throw new NetboxApiError('timeout', `The Netbox server did not answer within ${Math.round(timeoutMs / 1000)} seconds.`, true);
       }
       // The syscall and the address stay in the log. The thrown sentence does not
