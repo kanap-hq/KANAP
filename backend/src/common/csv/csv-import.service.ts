@@ -40,6 +40,15 @@ import { uploadedBytes } from '../upload';
 import { UPDATE_LIST_LIMIT, listedUpdates, type ImportUpdate } from '../csv-sheet/master-data';
 import { changeText, type ImportFieldChange } from '../csv-sheet/import-changes';
 
+/** `text` without the space characters around it, as SQL's `btrim` leaves it (a tab stays): one reading of the text. */
+function withoutOuterSpaces(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && text[start] === ' ') start += 1;
+  while (end > start && text[end - 1] === ' ') end -= 1;
+  return text.slice(start, end);
+}
+
 /** The fields by the zone their date-times are written in: the one the file's header names. */
 function groupByZone(fields: CsvFieldDefinition[], context: CsvImportContext): Map<string, CsvFieldDefinition[]> {
   const zones = new Map<string, CsvFieldDefinition[]>();
@@ -1558,7 +1567,7 @@ export class CsvImportService {
         const keyStr = config.upsertKey
           .map((k) => {
             const value = String(entity[k] ?? '');
-            return (config.upsertKeyIgnoresOuterSpaces ? value.replace(/^ +| +$/g, '') : value).toLowerCase();
+            return (config.upsertKeyIgnoresOuterSpaces ? withoutOuterSpaces(value) : value).toLowerCase();
           })
           .join('|');
         entities.set(`key:${keyStr}`, entity);
