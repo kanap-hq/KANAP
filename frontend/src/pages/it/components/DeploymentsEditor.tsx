@@ -388,6 +388,8 @@ export default function DeploymentsEditor({
       await onRefresh();
       void invalidateTechnologyLinks(queryClient);
     } catch (err: any) {
+      // What was added meanwhile and keeps it appears with the refusal.
+      await loadAssignments();
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.removeFailed')));
     }
   }, [dialogs, labelOf, loadAssignments, locale, onRefresh, queryClient, t]);

@@ -162,6 +162,19 @@ describe('DeploymentsEditor servers', () => {
     expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' })).toBeVisible();
   });
 
+  it('shows the server that made the deletion of a deployment refused', async () => {
+    apiGet.mockImplementation(() => Promise.resolve({ data: { items: [], interface_flows: {} } }));
+    renderEditor(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Prod deployment' }));
+    const dialog = await screen.findByRole('dialog');
+    // A colleague adds a server before the confirmation.
+    apiGet.mockImplementation((url: string) => routeGets(url));
+    apiDelete.mockRejectedValue({ response: { status: 409, data: { code: 'DEPLOYMENT_IN_USE', usages: [{ type: 'server_assignments', total: 1 }] } } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByRole('link', { name: 'CAVE-EDGE-01' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('This deployment still has');
+  });
+
   it('keeps the row actions and opens no dialog on a link click', async () => {
     renderEditor(false);
     const link = await screen.findByRole('link', { name: 'CAVE-EDGE-01' });
