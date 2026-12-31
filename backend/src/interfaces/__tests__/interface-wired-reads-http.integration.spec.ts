@@ -32,6 +32,7 @@ import { createBodyParsers } from '../../common/body-parsers';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { StorageService } from '../../common/storage/storage.service';
+import { versionInterfaces } from '../../applications/services/application-version-sharing';
 import { AssetsController } from '../../assets/assets.controller';
 import { AssetsService } from '../../assets/services/assets.service';
 import { AssetsListService } from '../../assets/services/assets-list.service';
@@ -87,6 +88,7 @@ import { InterfacesService } from '../services';
 import { InterfacesListService, readHistoricalMapRows } from '../services/interfaces-list.service';
 import { seedRoute, services } from './interface-instance.fixtures';
 import { applicationAsBefore, historicalAsBefore } from './application-read-before';
+import { endsAsBefore, linkOptionsAsBefore, listEndsAsBefore } from './ends-read-before';
 import { assertNoScanPerRow, holdStatistics, type Statement } from './plan-scans';
 import { readLinkRows } from '../../connections/services/connections-list.service';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
@@ -185,6 +187,8 @@ let w: World;
 let queries = 0;
 /** The statements run, with their parameters, while it is an array. */
 let captured: Statement[] | null = null;
+/** Lets the statistics be refreshed again, once `run` has taken them. */
+let release = async () => 0;
 /** Interfaces of the volume workspace at the end of the volume scenario. */
 const VOLUME = 4000;
 
@@ -774,6 +778,14 @@ async function addVolume(n: number) {
   });
 }
 
+/** Every interface of the volume workspace restricted to a company its applications do not have. */
+async function restrictVolume() {
+  await seed(w.volume, async (runner) => {
+    const company = await one(runner, "INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Volume SA', 'FR', 'Brest') RETURNING id", [w.volume]);
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) SELECT $1, id, $2 FROM interfaces WHERE tenant_id = $1', [w.volume, company.id]);
+  });
+}
+
 /** The applications and deployments every interface of the volume workspace runs between, and their connection. */
 async function volumeEnds(runner: QueryRunner): Promise<Record<'source' | 'hub' | 'target' | 'connection' | 'source_instance' | 'hub_instance' | 'target_instance', string>> {
   return one(runner, `SELECT s.id AS source, h.id AS hub, t.id AS target, c.id AS connection,
@@ -789,7 +801,7 @@ async function volumeEnds(runner: QueryRunner): Promise<Record<'source' | 'hub' 
 
 /** Statistics taken now, before the volume is written: they are stale for every row added after. */
 const STATISTICS_TABLES = ['interfaces', 'interface_legs', 'interface_instances', 'interface_bindings',
-  'interface_companies', 'interface_middleware_applications', 'app_instances', 'applications', 'interface_connection_links'];
+  'interface_companies', 'interface_middleware_applications', 'app_instances', 'applications', 'interface_connection_links', 'companies'];
 const analyzed = () => dataSource.query(`ANALYZE ${STATISTICS_TABLES.join(', ')}`);
 
 async function volume() {
@@ -820,8 +832,6 @@ async function volume() {
   // of the hub with and without view. The proof is
   // the plan's, counted in rows whatever the load: no read scans a table of the model per row; none runs the
   // selection's SQL nor a joined aggregate. The times are printed, not bounded.
-  // Held until the stale reads are proven: autovacuum would analyze the bulk write within a minute.
-  const release = await holdStatistics(STATISTICS_TABLES);
   try {
     await bulkVolume(VOLUME - 30, 'a');
     // 300 restrictions of another workspace written after the statistics: a read of the companies for each interface or
@@ -834,6 +844,9 @@ async function volume() {
     });
     const volumeIds: string[] = (await seed(w.volume, (runner) => runner.query('SELECT id FROM interfaces WHERE tenant_id = $1', [w.volume])))
       .map((row: { id: string }) => row.id);
+    await restrictVolume();
+    const hubReference: string = (await seed(w.volume, (runner) => one(runner, 'SELECT sequential_id AS ref FROM applications WHERE tenant_id = $1 AND id = $2',
+      [w.volume, hub]))).ref;
     const filter = 'environment=prod&used_environment=prod';
     const reads: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
       ['list', `/interfaces?view=usages&${filter}`], ['list by usages, page 3', `/interfaces?view=usages&${filter}&sort=usage_count:DESC&page=3&limit=50`],
@@ -846,9 +859,18 @@ async function volume() {
       ['connection links of an interface', `/interfaces/${volumeIds[0]}/connection-links`],
       ['list by a flow code', `/interfaces?filters=${encodeURIComponent(JSON.stringify({ integration_pattern: { filterType: 'set', values: ['batch'] } }))}`],
       ['list by a flow code with view', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ data_format: { filterType: 'text', type: 'contains', filter: 's' } }))}`],
-      // The volume's applications have no company: every interface is under None.
-      ['list by a company', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ companies: { filterType: 'set', values: [randomUUID(), null] } }))}`],
+      ['list by a company', `/interfaces?view=usages&filters=${encodeURIComponent(JSON.stringify({ companies: { filterType: 'set', values: ['Volume SA', null] } }))}`],
       ['companies of the filter', '/interfaces/filter-values/companies'],
+      // The columns of the ends, searched, sorted and filtered, and the other columns read from the tables around.
+      ['list of a search', '/interfaces?q=Volume&sort=integration_route_type:ASC'],
+      ['list by its ends', `/interfaces?sort=source_application_name:ASC&filters=${encodeURIComponent(JSON.stringify({
+        source_application_name: { filterType: 'set', values: ['Source'] }, target_application_name: { filterType: 'text', type: 'notContains', filter: 'Hub' },
+        integration_route_type: { filterType: 'set', values: ['via_middleware'] }, environment: { filterType: 'set', values: ['prod'] } }))}`],
+      ['list by a middleware', `/interfaces?sort=target_application_name:DESC&filters=${encodeURIComponent(JSON.stringify({
+        middleware: { filterType: 'set', values: [hubReference] }, restricted_companies: { filterType: 'set', values: ['Volume SA'] } }))}`],
+      ['interfaces of a version', (mg) => versionInterfaces(mg, w.volume, hub)],
+      ['connections', '/connections?view=usages'], ['map of the connections', '/connections/map?view=usages'],
+      ['usages offered to the connection', `/connections/${connection}/interface-link-options?q=Bulk`],
     ];
     // Measured and printed, not held to the proof: the assistant's reads still run the selection's SQL.
     const measured: Array<[string, string | ((mg: EntityManager) => Promise<unknown>)]> = [
@@ -1192,6 +1214,74 @@ async function flowVariety(tenantId: string) {
 }
 
 /**
+ * The same workspace with routes of several sources, routes known by their legs or their header alone, stale middlewares,
+ * restrictions, mappings, jobs and links: what the list searches, filters and sorts on the ends, the interfaces of a new
+ * version, the restrictions, the usages a connection may take and its risk, as the SQL of before.
+ */
+async function endsVariety(tenantId: string) {
+  const { person, connection } = await seed(tenantId, async (runner) => {
+    const reader = await seedPerson(runner, tenantId, { first: 'Eve', last: 'Ends' }, { applications: 'reader', infrastructure: 'reader' });
+    const id = async (sql: string, ...params: unknown[]) => (await one(runner, sql, [tenantId, ...params])).id as string;
+    const app = Object.fromEntries((await runner.query('SELECT id, name FROM applications WHERE tenant_id = $1', [tenantId])).map((row: any) => [row.name, row.id]));
+    await runner.query('UPDATE applications SET etl_enabled = true WHERE tenant_id = $1 AND id = $2', [tenantId, app.Hub]);
+    app.delta = await id("INSERT INTO applications (tenant_id, name) VALUES ($1, 'élan') RETURNING id");
+    const flows: string[] = (await runner.query('SELECT id FROM interfaces WHERE tenant_id = $1 ORDER BY name', [tenantId])).map((row: any) => row.id);
+    const route = async (name: string, source: string | null, target: string | null, type: string, legs: Array<[string | null, string | null]>, relay: string | null) => {
+      const intf = await id(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category,
+        integration_route_type, criticality, data_class, contains_pii) VALUES ($1, $2, 'Ends', $3, $4, 'operational', $5, 'high', 'public', true) RETURNING id`, name, source, target, type);
+      if (relay) await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $3)', [tenantId, intf, relay]);
+      for (const [k, [from, to]] of legs.entries()) {
+        await runner.query(`INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format,
+          order_index, source_application_id, target_application_id, from_relay_id, to_relay_id, sources_confirmed, flow_label)
+          VALUES ($1, $2, $3, $4, $5, 'event', 'api', 'json', $6, $7, $8, $9, $10, $11, $12)`,
+        [tenantId, intf, from && to ? 'direct' : from ? 'extract' : 'load', from ? 'source' : 'middleware', to ? 'target' : 'middleware', k, from, to,
+          from ? null : relay, to ? null : relay, from ? null : false, `Label ${k}`]);
+      }
+      return intf;
+    };
+    await route('Ends 1', app.A, app.B, 'via_middleware', [[app.A, null], [app.delta, null], [null, app.B]], app.Hub);
+    await route('Ends 2', app.A, app.A, 'direct', [[app.B, null], [null, app.delta], [null, app.B]], app.Hub);
+    await route('Ends 3', app.delta, app.B, 'direct', [[app.delta, app.B], [app.delta, app.A]], null);
+    // A middleware left on a direct route, a restriction inside the rule and outside it, a mapping.
+    await runner.query('INSERT INTO interface_middleware_applications (tenant_id, interface_id, application_id) VALUES ($1, $2, $4), ($1, $3, $4)', [tenantId, flows[1], flows[2], app.Hub]);
+    const [alpha, beta] = [await id("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Alpha', 'FR', 'Brest') RETURNING id"),
+      await id("INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'beta', 'FR', 'Brest') RETURNING id")];
+    await runner.query('INSERT INTO application_companies (tenant_id, application_id, company_id) VALUES ($1, $2, $3)', [tenantId, app.A, alpha]);
+    await runner.query('INSERT INTO interface_companies (tenant_id, interface_id, company_id) VALUES ($1, $2, $5), ($1, $2, $4), ($1, $3, $4)', [tenantId, flows[1], flows[2], alpha, beta]);
+    const mapping = await id("INSERT INTO interface_mapping_sets (tenant_id, interface_id, name) VALUES ($1, $2, 'Payroll set') RETURNING id", flows[3]);
+    await runner.query(`INSERT INTO interface_mapping_rules (tenant_id, interface_id, mapping_set_id, title, source_bindings)
+      VALUES ($1, $2, $3, 'Net pay', '[{"path": "slip/amount"}]')`, [tenantId, flows[3], mapping]);
+    // Usages of three routes in two environments; a job of the first runs on another application.
+    const deployment: Record<string, string> = {};
+    for (const name of ['A', 'B', 'Hub', 'delta']) {
+      deployment[name] = await id("INSERT INTO app_instances (tenant_id, application_id, environment) VALUES ($1, $2, 'prod') RETURNING id", app[name]);
+    }
+    const usages: string[] = [];
+    for (const intf of flows.slice(1, 4)) {
+      for (const environment of ['prod', 'qa']) {
+        const path = await id("INSERT INTO interface_instances (tenant_id, interface_id, environment, name, lifecycle) VALUES ($1, $2, $3, $4, 'active') RETURNING id", intf, environment, `Path ${environment}`);
+        for (const { id: leg, leg_type } of await runner.query('SELECT id, leg_type FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index', [tenantId, intf])) {
+          usages.push(await id(`INSERT INTO interface_bindings (tenant_id, interface_id, interface_instance_id, environment, interface_leg_id, source_instance_id,
+            target_instance_id, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'active') RETURNING id`, intf, path, environment, leg,
+          leg_type === 'load' ? deployment.Hub : deployment.A, leg_type === 'extract' ? deployment.Hub : deployment.B));
+        }
+      }
+    }
+    await giveJob(runner, tenantId, usages[0], { name: 'Runner', source_addresses: 'sftp://ends', runner_instance_id: deployment.delta });
+    const link = await seedConnection(runner, tenantId, 'Ends link');
+    for (const usage of usages.slice(0, 3)) await seedConnectionLink(runner, tenantId, link, { interface_binding_id: usage });
+    return { person: reader, connection: link };
+  });
+  const kept = await listEndsAsBefore((path) => get(path, person), tenantId, ['élan', 'A', 'B'],
+    ['A, él', 'lan', 'Label 1', 'hub', 'payroll', 'net pay', 'slip/', 'Runner', 'Ends 3', 'nowhere', '%']);
+  assert.ok(new Set(kept).size > 4, 'varied filters and searches');
+  const { roles, restricted } = await seed(tenantId, (runner) => endsAsBefore(runner.manager, tenantId));
+  assert.deepEqual([roles, restricted], [['both', 'runner', 'source', 'target', 'via_middleware'], 2]);
+  const options = await linkOptionsAsBefore((path) => get(path, person), tenantId, connection, ['Flow 2', 'qa', 'load', 'hub', 'sftp://', 'nowhere']);
+  console.log(`  list by its ends: ${kept.length} filters and searches as the SQL of before, kept ${kept.join(' ')}; link options ${options.join(' ')}`);
+}
+
+/**
  * The interfaces of each application without view, for an administrator and a reader, against their SQL of before
  * (`historicalAsBefore`).
  */
@@ -1419,8 +1509,17 @@ async function run() {
   const tenants = [await createRaceTenant('interface-wired'), await createRaceTenant('interface-wired-other'), await createRaceTenant('interface-wired-volume'),
     await createRaceTenant('interface-wired-flows')];
   try {
-    // Statistics taken before the sets are written, as for a new workspace before the autoanalyze.
+    // Statistics taken before the sets are written, as for a new workspace before the autoanalyze, on tables that held rows
+    // before: PostgreSQL then counts on no row, whatever their size since (an empty table never written is estimated by its size).
+    const spare = await createRaceTenant('interface-wired-spare');
+    tenants.push(spare);
+    w = { volume: spare } as World;
+    await addVolume(1);
+    await restrictVolume();
+    await dropRaceTenant(spare);
     await analyzed();
+    // Held until the stale reads are proven: autovacuum would analyze the bulk write within a minute.
+    release = await holdStatistics(STATISTICS_TABLES);
     w = await setup(tenants[0], tenants[1], tenants[2]);
     app = await NestFactory.create(WiredReadsProbeModule, { logger: false, bodyParser: false, abortOnError: false });
     app.use(...createBodyParsers());
@@ -1444,6 +1543,7 @@ async function run() {
         ['usage_count:DESC', 'interface_instance_count:ASC', 'environment_count:DESC', 'name:ASC'])],
       ['the reads rewritten one table at a time as their SQL of before', () => rewrittenAsBefore(w.tenantId, w.member)],
       ['the list filtered on a flow code as the SQL of before, on varied routes', () => flowVariety(tenants[3])],
+      ['the list by its ends, the restrictions and the links as the SQL of before, on varied routes', () => endsVariety(tenants[3])],
       ['the rights of each profile, another workspace', rights],
       ['another workspace\'s ids read as unknown ones', isolation],
       ['as many queries for 1 and 30 interfaces; at 4,000 on stale then fresh statistics and for the file of 10,000, no scan per row', volume],
@@ -1453,6 +1553,7 @@ async function run() {
       console.log(`ok - ${name}`);
     }
   } finally {
+    await release();
     PostgresQueryRunner.prototype.query = original;
     if (app) await app.close();
     for (const tenantId of tenants) await dropRaceTenant(tenantId);
