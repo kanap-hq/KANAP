@@ -194,6 +194,10 @@ describe('BillingCenter subscription summary', () => {
     expect(screen.queryByText(/49[.,]90/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Monthly/)).not.toBeInTheDocument();
     expect(screen.queryByText(/renews/)).not.toBeInTheDocument();
+    // No plan is left to change; the portal stays open for the past invoices.
+    expect(screen.getByRole('button', { name: 'Choose plan' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Change plan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Manage payment' })).toBeInTheDocument();
   });
 
   it('hides the stored plan and amount for a tenant that never subscribed', async () => {
@@ -363,6 +367,13 @@ describe('BillingCenter unpaid invoice', () => {
     expect(screen.getByRole('button', { name: 'Change plan' })).toBeDisabled();
     expect(screen.getByLabelText(PENDING_PAYMENT)).toBeInTheDocument();
     expect(screen.queryByText('Choose a plan')).not.toBeInTheDocument();
+  });
+
+  it('keeps the plan change of a subscription left unpaid', async () => {
+    renderPage({ ...CARD_REFUSED, status: 'unpaid' });
+    expect(await screen.findByText('Unpaid')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change plan' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Choose plan' })).not.toBeInTheDocument();
   });
 
   it('names an unknown refusal reason in plain words', async () => {
