@@ -6,6 +6,11 @@ export { SHIPPED_CATALOG_LABELS, type ShippedLabels, type ShippedLabelText } fro
 const CATALOG_LANGUAGES = ['en', 'fr', 'de', 'es'] as const;
 type CatalogLanguage = (typeof CATALOG_LANGUAGES)[number];
 
+/** A screen language the catalogs are shipped in; undefined for anything else. */
+export function catalogLanguage(raw: unknown): CatalogLanguage | undefined {
+  return CATALOG_LANGUAGES.find((language) => language === raw);
+}
+
 /** The shipped text of a value whose stored label is still the shipped source, or a former source. */
 function shippedTextOf(list: string, option: { code?: string | null; label?: string | null }): ShippedLabelText | undefined {
   const shipped = option.code ? SHIPPED_CATALOG_LABELS[list]?.[option.code] : undefined;
@@ -24,6 +29,24 @@ export function shippedLabelIn(
   language: CatalogLanguage,
 ): string | null {
   return shippedTextOf(list, option)?.[language] ?? null;
+}
+
+/**
+ * The label each code of a catalog is sorted by. With a language: the shipped label in that language
+ * while the tenant still stores the shipped source (or a former one), otherwise the tenant's own
+ * label. Without a language: the stored label. An empty label stays the code.
+ */
+export function displayedCatalogLabels(
+  list: string,
+  options: ReadonlyArray<{ code: string; label?: string | null }>,
+  language: CatalogLanguage | undefined,
+): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const option of options) {
+    if (!option.code || option.code in labels) continue;
+    labels[option.code] = (language && shippedLabelIn(list, option, language)) || option.label || option.code;
+  }
+  return labels;
 }
 
 /** The labels a catalog value is shown with in any language, while the tenant keeps the shipped label or a former one; none otherwise. */

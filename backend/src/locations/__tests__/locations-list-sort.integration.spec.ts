@@ -7,9 +7,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spe
 
 /**
  * The locations list sorts on the columns its screen shows: the reference by its number
- * (LOC-2 before LOC-10), the asset count, and the country by its name in the language of the
- * screen. The rows and the ids the
- * navigation reads follow the same order, in both directions, whatever the creation dates say.
+ * (LOC-2 before LOC-10), the asset count, the country by its name and the hosting type and provider
+ * by their label, in the language of the screen. The rows and the ids the navigation reads follow the same order, in both directions, whatever the creation dates say.
  */
 
 async function seedLocation(runner: QueryRunner, tenantId: string, reference: string, createdAt: string) {
@@ -86,9 +85,50 @@ async function testSortByCountryName() {
   });
 }
 
+async function testSortByCatalogLabels() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'loc-sort-label');
+    const settings = {
+      hostingTypes: [{ code: 'on_prem', label: 'On-prem' }, { code: 'public_cloud', label: 'Public Cloud' }, { code: 'colocation', label: 'Colocation' }, { code: 'x9', label: 'Bunker' }],
+      serverProviders: [{ code: 'aws', label: 'AWS' }, { code: 'other', label: 'Other' }, { code: 'z1', label: 'Azur maison' }],
+    };
+    const [company] = await runner.query(
+      `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Bacon', 'FR', 'Paris') RETURNING id`, [tenantId],
+    );
+    const names = new Map<string, string>();
+    const site = async (hosting: string, provider: string | null, operator: string | null = null) => {
+      const [row] = await runner.query(
+        `INSERT INTO locations (tenant_id, name, hosting_type, provider, operating_company_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [tenantId, `${hosting} ${provider}`, hosting, provider, operator],
+      );
+      names.set(row.id, `${hosting}/${provider ?? 'Bacon'}`);
+    };
+    await site('on_prem', null, company.id);
+    await site('public_cloud', 'aws');
+    await site('colocation', 'other');
+    await site('x9', 'z1');
+    const svc = new LocationsService(undefined as any, undefined as any, { getSettings: async () => settings } as any, undefined as any);
+    const opts = { manager: runner.manager, tenantId };
+    const order = async (sort: string, part: 0 | 1, lang?: string) => {
+      const rows = (await svc.list({ page: 1, limit: 50, sort, lang }, opts)).items.map((row: any) => names.get(row.id)!.split('/')[part]);
+      const ids = (await svc.listIds({ sort, lang }, opts)).ids.map((id) => names.get(id)!.split('/')[part]);
+      assert.deepEqual(ids, rows, `${sort} ${lang}: the ids follow the rows`);
+      return rows;
+    };
+    // Bunker (the tenant's own label), Cloud public, Colocation, Sur site.
+    assert.deepEqual(await order('hosting_type:ASC', 0, 'fr'), ['x9', 'public_cloud', 'colocation', 'on_prem']);
+    // Bunker, Colocation, On-prem, Public Cloud.
+    assert.deepEqual(await order('hosting_type:ASC', 0), ['x9', 'colocation', 'on_prem', 'public_cloud']);
+    // Autre, AWS, Azur maison, Bacon (the operating company of an internal site).
+    assert.deepEqual(await order('provider:ASC', 1, 'fr'), ['other', 'aws', 'z1', 'Bacon']);
+    assert.deepEqual(await order('provider:DESC', 1, 'fr'), ['Bacon', 'z1', 'aws', 'other']);
+  });
+}
+
 void runSpecs('locations-list-sort', [
   ['testSortByReferenceAndServersCount', testSortByReferenceAndServersCount],
   ['testSortByCountryName', testSortByCountryName],
+  ['testSortByCatalogLabels', testSortByCatalogLabels],
 ]);
 
 void dataSource;

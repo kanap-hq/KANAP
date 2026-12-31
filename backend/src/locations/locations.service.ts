@@ -23,6 +23,7 @@ import { assertWebLinkUrl } from '../common/web-link-url';
 import { duplicateNameException } from '../common/duplicate-name';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
 import { englishList, RecordInUseException } from '../common/record-in-use';
+import { catalogLanguage, displayedCatalogLabels } from '../it-ops-settings/catalog-shipped-labels';
 import { countryName, holidayLanguage } from '../working-day-profiles/public-holidays';
 import {
   readLocationRelationCounts,
@@ -220,9 +221,9 @@ export class LocationsService {
 
   /**
    * Orders a list query built from find options, shared by `list` and `listIds`: the reference
-   * sorts by its number (LOC-2 before LOC-10), the asset count by its count, the provider by what its
-   * column shows (the operating company of an internal site), the country by its name in `lang` (the
-   * language of the screen, English without one), text columns alphabetically, and the id
+   * sorts by its number (LOC-2 before LOC-10), the asset count by its count, the hosting type and the
+   * provider by the label their column shows (the operating company of an internal site), the country
+   * by its name, both in `lang` (the language of the screen), text columns alphabetically, and the id
    * breaks ties. Called after any `select`, which would
    * replace the sort key.
    */
@@ -241,8 +242,12 @@ export class LocationsService {
       expression = `CAST(NULLIF(substring(location.location_reference FROM '([0-9]+)$'), '') AS integer)`;
     } else if (sortField === 'servers_count') {
       expression = `(SELECT COUNT(*) FROM assets a WHERE a.location_id = location.id AND a.tenant_id = location.tenant_id)`;
-    } else if (sortField === 'provider') {
-      expression = (await textSortKey(repo.manager))(`COALESCE(location.provider, ${OPERATING_COMPANY_NAME_SQL})`);
+    } else if (sortField === 'provider' || sortField === 'hosting_type') {
+      const list = sortField === 'provider' ? 'serverProviders' : 'hostingTypes';
+      const settings = tenantId ? await this.itOpsSettings?.getSettings(tenantId, { manager: repo.manager }) : null;
+      qb.setParameter('sortLabels', JSON.stringify(displayedCatalogLabels(list, settings?.[list] ?? [], catalogLanguage(lang))));
+      const label = `COALESCE(CAST(:sortLabels AS jsonb) ->> location.${sortField}, location.${sortField})`;
+      expression = (await textSortKey(repo.manager))(sortField === 'provider' ? `COALESCE(${label}, ${OPERATING_COMPANY_NAME_SQL})` : label);
     } else if (sortField === 'country_iso') {
       // The database holds codes only: the names are put in order here, and the rows follow the
       // rank of their code.

@@ -7,7 +7,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { textSortKey, type TextSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { shippedLabelIn } from '../../it-ops-settings/catalog-shipped-labels';
+import { catalogLanguage, displayedCatalogLabels } from '../../it-ops-settings/catalog-shipped-labels';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Asset } from '../asset.entity';
 import { parsePagination, Sort } from '../../common/pagination';
@@ -71,23 +71,6 @@ const ASSET_NETWORK_ZONE_SQL = `(
   FROM asset_subnets sn
 )`;
 
-const CATALOG_LANGUAGES = ['en', 'fr', 'de', 'es'] as const;
-type CatalogLanguage = (typeof CATALOG_LANGUAGES)[number];
-
-/**
- * The label a catalog value is sorted by. With a language: the shipped label in that language
- * while the tenant still stores the shipped source (or a former one), otherwise the tenant's
- * own label. Without a language: the stored label. An empty label stays the code.
- */
-function displayedCatalogLabel(
-  list: string,
-  option: { code: string; label?: string | null },
-  language: CatalogLanguage | undefined,
-): string {
-  const shipped = language ? shippedLabelIn(list, option, language) : null;
-  return shipped || option.label || option.code;
-}
-
 /**
  * A catalog column sorted by the label the screen shows: the labels go as one jsonb parameter
  * (code to displayed label), pushed on `params`. An unknown code stays the code.
@@ -97,12 +80,9 @@ function catalogLabelSql(
   column: string,
   options: Array<{ code: string; label?: string | null }>,
   params: unknown[],
-  language: CatalogLanguage | undefined,
+  language: ReturnType<typeof catalogLanguage>,
 ): string {
-  const labels: Record<string, string> = {};
-  for (const option of options) {
-    if (option.code && !(option.code in labels)) labels[option.code] = displayedCatalogLabel(list, option, language);
-  }
+  const labels = displayedCatalogLabels(list, options, language);
   if (Object.keys(labels).length === 0) return column;
   params.push(JSON.stringify(labels));
   return `COALESCE(($${params.length}::jsonb ->> ${column}), ${column})`;
@@ -213,11 +193,6 @@ export class AssetsListService extends AssetsBaseService {
     super(assetRepo);
   }
 
-  /** A screen language the catalog sort understands. Anything else sorts by the stored label. */
-  private catalogLanguage(opts?: ServiceOpts): CatalogLanguage | undefined {
-    return CATALOG_LANGUAGES.find((language) => language === opts?.language);
-  }
-
   /**
    * The sort expression shared by the page and the id list, or null for an unknown column. Type,
    * hosting and administration zone sort by the label shown in `language` (the shipped translation
@@ -225,7 +200,7 @@ export class AssetsListService extends AssetsBaseService {
    * `params`. Without a language they sort by the stored label. The reference sorts by its number
    * (AST-2 before AST-10). Without the settings service, those three fall back to the code.
    */
-  private async sortExpression(mg: EntityManager, tenantId: string, field: string, params: unknown[], language: CatalogLanguage | undefined): Promise<string | null> {
+  private async sortExpression(mg: EntityManager, tenantId: string, field: string, params: unknown[], language: ReturnType<typeof catalogLanguage>): Promise<string | null> {
     const catalogs: Record<string, { list: string; column: string; options: (settings: any) => Array<{ code: string; label?: string | null }> | undefined }> = {
       kind: { list: 'serverKinds', column: 'a.kind', options: (settings) => settings?.serverKinds },
       admin_zone: { list: 'adminZones', column: 'a.admin_zone', options: (settings) => settings?.adminZones },
@@ -264,7 +239,7 @@ export class AssetsListService extends AssetsBaseService {
    * The list's ORDER BY: text alphabetically (case and accents ignored), else the raw value;
    * creation date by default. The Cluster column sorts by the first name of the asset's real clusters.
    */
-  private async listOrdering(mg: EntityManager, tenantId: string, sort: Sort, params: unknown[], language: CatalogLanguage | undefined): Promise<ReturnType<typeof listSort>> {
+  private async listOrdering(mg: EntityManager, tenantId: string, sort: Sort, params: unknown[], language: ReturnType<typeof catalogLanguage>): Promise<ReturnType<typeof listSort>> {
     if (sort.field === 'cluster') return listSort(sort, clusterSortValue(await textSortKey(mg)));
     const expression = await this.sortExpression(mg, tenantId, sort.field, params, language);
     const sortField = expression && ASSET_TEXT_SORTS.has(sort.field)
@@ -287,7 +262,7 @@ export class AssetsListService extends AssetsBaseService {
     // The count of a page past the end reads the filters' parameters only.
     const filterParams = [...params];
     // The id breaks ties.
-    const ordering = await this.listOrdering(mg, tenantId, sort, params, this.catalogLanguage(opts));
+    const ordering = await this.listOrdering(mg, tenantId, sort, params, catalogLanguage(opts?.language));
     const vulnerabilityJoin = joinsVulnerabilities || ordering.joinsVulnerabilities ? vulnerabilityCountsJoin(tenantParam) : '';
 
     const countsJoined = vulnerabilityJoin !== '';
@@ -376,7 +351,7 @@ export class AssetsListService extends AssetsBaseService {
     const { whereConditions, params, joinsVulnerabilities, tenantParam } = this.buildFilterWhereConditions(filters, q, undefined, tenantId);
 
     // The id breaks ties.
-    const ordering = await this.listOrdering(mg, tenantId, sort, params, this.catalogLanguage(opts));
+    const ordering = await this.listOrdering(mg, tenantId, sort, params, catalogLanguage(opts?.language));
     const vulnerabilityJoin = joinsVulnerabilities || ordering.joinsVulnerabilities ? vulnerabilityCountsJoin(tenantParam) : '';
 
     // The navigation reads at most 10,000 ids; the CSV export (`__export`, set by the server
