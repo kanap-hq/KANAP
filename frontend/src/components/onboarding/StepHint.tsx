@@ -29,6 +29,9 @@ const buttonsSx = {
   width: { xs: '100%', md: 'auto' },
 } as const;
 
+/** The address of a record without its tab: `/ops/budget/BL-7/overview` is `/ops/budget/BL-7`. */
+const recordPathOf = (pathname: string) => pathname.split('/').slice(0, 4).join('/');
+
 /**
  * The hint of a step opened from the first steps, a line of the page under the top bar: one
  * sentence says what to look at. On the example, opening the step marks it done; with your own
@@ -52,20 +55,23 @@ export default function StepHint({ workspace }: {
 
   const paramKey = new URLSearchParams(location.search).get(STEP_PARAM);
   const [active, setActive] = React.useState<ActiveStep | null>(readActiveStep);
-  // A step opened from the first steps becomes the open one.
+  const arrival = location.state as StepLocationState | null;
+  const recordPath = recordPathOf(location.pathname);
+  const arrivalRecord = arrival?.onboardingRecord;
+  // A step opened from the first steps becomes the open one, with the record it opened: a change of
+  // tab leaves the state of the first address behind.
   React.useEffect(() => {
     if (!paramKey) return;
     setActive((current) => {
-      if (current?.key === paramKey) return current;
-      const next = { key: paramKey };
+      if (current?.key === paramKey && (!arrivalRecord || (current.record?.name === arrivalRecord && current.record.path === recordPath))) return current;
+      const next: ActiveStep = arrivalRecord ? { key: paramKey, record: { name: arrivalRecord, path: recordPath } } : { key: paramKey };
       writeActiveStep(next);
       return next;
     });
-  }, [paramKey]);
+  }, [arrivalRecord, paramKey, recordPath]);
   // The step that found no record to open. Kept here: a list writes its filters in its address as
   // it opens, and the state of the first address goes with it.
   const [emptyStep, setEmptyStep] = React.useState<string | null>(null);
-  const arrival = location.state as StepLocationState | null;
   React.useEffect(() => {
     if (!paramKey || !arrival) return;
     if (arrival.onboardingEmpty) setEmptyStep(paramKey);
@@ -123,8 +129,8 @@ export default function StepHint({ workspace }: {
     });
   }, [guardedLeave, navigate]);
 
-  // A record opened by its step is named in the hint, when the step has a sentence for it.
-  const record = step ? (location.state as StepLocationState | null)?.onboardingRecord : undefined;
+  // A record opened by its step is named in the hint while it is on screen, when the step has a sentence for it.
+  const record = arrivalRecord ?? (active && active.key === key && active.record?.path === recordPath ? active.record.name : undefined);
   const emptyKey = step ? `onboarding.firstSteps.steps.${step.key}.hintEmpty` : '';
   const empty = !!step && emptyStep === step.key && i18n.exists(`common:${emptyKey}`);
   const recordKey = step ? `onboarding.firstSteps.steps.${step.key}.hintRecord` : '';

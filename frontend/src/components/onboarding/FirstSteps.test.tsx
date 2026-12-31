@@ -495,6 +495,29 @@ describe('StepHint', () => {
     expect(hint).toHaveTextContent('You are in the record of BL-7 Microsoft Enterprise. Explore the tabs.');
   });
 
+  it('keeps naming that line on its other tabs, and stops on another line or on the list', async () => {
+    env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
+    renderAt({ pathname: '/ops/budget/BL-7/overview', search: '?step=budget_line', state: { onboardingRecord: 'BL-7 Microsoft Enterprise' } }, (
+      <>
+        {page}
+        <Go to="/ops/budget/BL-7/budget?sort=x" />
+        <Go to="/ops/budget/BL-8/overview" />
+        <Go to="/ops/budget" />
+      </>
+    ));
+    const named = 'You are in the record of BL-7 Microsoft Enterprise.';
+    const hint = () => screen.getByRole('region', { name: 'A budget line' });
+    await waitFor(() => expect(hint()).toHaveTextContent(named));
+    fireEvent.click(screen.getByRole('button', { name: 'go /ops/budget/BL-7/budget?sort=x' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/budget/BL-7/budget'));
+    expect(hint()).toHaveTextContent(named);
+    fireEvent.click(screen.getByRole('button', { name: 'go /ops/budget/BL-8/overview' }));
+    await waitFor(() => expect(hint()).toHaveTextContent('Open a line and explore its tabs.'));
+    fireEvent.click(screen.getByRole('button', { name: 'go /ops/budget' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/ops\/budget$/));
+    expect(hint()).toHaveTextContent('Open a line and explore its tabs.');
+  });
+
   it('says to try the export for the data step', async () => {
     env.server = createFakeOnboardingServer({ angle: 'budget', mode: 'example' });
     renderAt('/ops/budget?step=budget_import', (
