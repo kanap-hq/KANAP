@@ -2453,6 +2453,9 @@ const AGENT = serviceDeskAgentTexts(t);
 const AGENT_NAME = AGENT.name;
 const SHARED_CONTEXT_NAME = AGENT.sharedContext.name;
 
+/** What the final summary says of the demo agent. */
+let demoAgentOutcome = 'not created, the agents of this workspace could not be read';
+
 async function ensureDemoAgent(serviceDeskLibrary) {
   info('Ensuring demo AI agent');
   const cp = '/ai/admin/control-plane';
@@ -2537,12 +2540,14 @@ async function ensureDemoAgent(serviceDeskLibrary) {
     agent = await createDemoAgent(() => apiPost(`${cp}/agents`, agentBody));
     if (!agent) {
       info(`The mock ticketing tool is not connected in this workspace: '${AGENT_NAME}' is not created`);
+      demoAgentOutcome = 'not created, the mock ticketing tool is not connected in this workspace';
       await turnAssistantOn();
       return;
     }
     ok(`Created agent '${AGENT_NAME}'`);
   }
 
+  demoAgentOutcome = `'${AGENT_NAME}' (mock ticketing) — check the Agents pages`;
   if (agent.status !== 'enabled') {
     await apiPost(`${cp}/agents/${agent.id}/status`, { status: 'enabled' });
     ok(`Agent '${AGENT_NAME}' enabled`);
@@ -3261,8 +3266,8 @@ async function main() {
     ? `  Demo users:   ${others}, password passed with --demo-password`
     : `  Demo users:   ${others}, no password set (--demo-password was empty)`);
   if (!options.skipAgents) {
-    console.log(`  Demo agent:   '${AGENT_NAME}' (mock ticketing) — check the Agents pages`);
-    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the demo tickets find their answers there`);
+    console.log(`  Demo agent:   ${demoAgentOutcome}`);
+    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the answers to the demo tickets`);
   }
 }
 
