@@ -1,5 +1,5 @@
 {
-  "essential": ["name", "description", "category", "lifecycle", "editor", "version", "go_live_date", "criticality", "external_facing", "contains_pii"],
+  "essential": ["name", "description", "category", "lifecycle", "editor", "version", "go_live_date", "criticality", "external_facing", "contains_pii", "companies", "deployments"],
   "advanced": [
     "supplier_name", "business_owner_email_1", "it_owner_email_1", "end_of_support_date", "access_methods", "data_class",
     "cyber_criticality", "recovery_wave", "rto_minutes", "rpo_minutes", "data_residency", "last_dr_test", "support_notes", "licensing", "notes"
@@ -21,6 +21,8 @@
       "criticality": "high",
       "external_facing": false,
       "contains_pii": false,
+      "companies": "{company1}",
+      "deployments": "prod; qa",
       "supplier_name": "Cavelogic Systems",
       "business_owner_email_1": "jacques.dubois@fromage-co.example",
       "it_owner_email_1": "sophie.laurent@fromage-co.example",
@@ -63,6 +65,8 @@
       "criticality": "business_critical",
       "external_facing": false,
       "contains_pii": false,
+      "companies": "{company1}; {company2}",
+      "deployments": "prod:{company1}; prod:{company2}; test",
       "supplier_name": "Fromatech Consulting",
       "business_owner_email_1": "jacques.dubois@fromage-co.example",
       "it_owner_email_1": "marc.petit@fromage-co.example",
@@ -105,6 +109,8 @@
       "criticality": "low",
       "external_facing": true,
       "contains_pii": true,
+      "companies": "__ALL__",
+      "deployments": "dev",
       "supplier_name": "",
       "business_owner_email_1": "",
       "it_owner_email_1": "",

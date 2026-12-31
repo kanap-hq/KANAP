@@ -25,6 +25,8 @@ export type ExampleColumn = { required?: boolean } & (
   | { kind: 'codes'; codes: readonly string[] }
   | { kind: 'environment' }
   | { kind: 'reference'; thing: ReferenceThing }
+  /** Entries separated by `; `, `{company1}` in one of them standing for a company of the workspace; `reserved`: the characters a name escapes there. */
+  | { kind: 'companyEntries'; reserved: string; hint: ColumnHint }
 );
 
 export const IMPORT_EXAMPLE_KEYS = ['applications', 'assets', 'portfolio-projects', 'suppliers', 'contracts', 'budget-lines', 'interfaces'] as const;
@@ -70,6 +72,8 @@ export const IMPORT_EXAMPLES: Record<ImportExampleKey, ImportExampleDefinition> 
       criticality: catalog('businessCriticalityLevels'),
       external_facing: bool,
       contains_pii: bool,
+      companies: { kind: 'companyEntries', reserved: ';', hint: 'applicationCompanies' },
+      deployments: { kind: 'companyEntries', reserved: ';:/|', hint: 'applicationDeployments' },
       supplier_name: reference('supplier'),
       business_owner_email_1: userEmail,
       it_owner_email_1: userEmail,

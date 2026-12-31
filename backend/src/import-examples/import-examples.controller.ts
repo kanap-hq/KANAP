@@ -10,8 +10,8 @@ import { ImportExamplesService } from './import-examples.service';
 
 /**
  * The example file of an import, offered next to its template in the import dialog. Each route asks
- * the level of the import it illustrates. The file holds sample rows and the workspace's catalogs, no
- * record of the workspace: it is not an export.
+ * the level of the import it illustrates. The file holds sample rows and the workspace's catalogs: it is
+ * not an export. The applications example also names two of its companies, which its reader sees on the applications.
  */
 @UseGuards(JwtAuthGuard)
 @Controller('import-examples')

@@ -16,6 +16,7 @@ import { ApplicationsCsvService } from '../applications-csv.service';
 import { ApplicationsCrudService } from '../services/applications-crud.service';
 import { ApplicationsListService } from '../services/applications-list.service';
 import { ApplicationsOwnersService } from '../services/applications-owners.service';
+import { ImportExamplesService } from '../../import-examples/import-examples.service';
 import { interfaceInstanceOf } from '../../interfaces/__tests__/interface-seed-helpers';
 
 // The Deployments column of the applications file (`application-deployments-csv.ts`). The export
@@ -276,7 +277,34 @@ async function testReservedCharactersInNames() {
   });
 }
 
+/** The example file of the import, as downloaded, loads without an error in each language. */
+async function testExampleImportsAsItIs() {
+  for (const language of ['en', 'fr', 'de', 'es'] as const) {
+    await inTenant(async (ctx) => {
+      const manager = ctx.runner.manager;
+      const settings = new ItOpsSettingsService(manager.getRepository(Tenant), manager.getRepository(Location), new AuditService(manager.getRepository(AuditLog)));
+      const file = await new ImportExamplesService(settings).build('applications', language, { manager, tenantId: ctx.tenantId });
+      const load = await ctx.csv.import(
+        { buffer: file.content, originalname: file.filename } as Express.Multer.File,
+        { dryRun: false, operation: 'upsert' },
+        { manager, tenantId: ctx.tenantId, access: { isAdmin: true, permissions: {} } },
+      );
+      assert.deepEqual([load.errors, load.inserted], [[], 3], language);
+      assert.deepEqual(await deploymentsOf(ctx, 'AffinOps'), ['prod/:', 'qa/:'], language);
+      assert.deepEqual(await deploymentsOf(ctx, 'LabTrack LIMS'), ['prod/:North', 'prod/:South', 'test/:'], language);
+      assert.deepEqual(await deploymentsOf(ctx, 'Expense Snap'), ['dev/:'], language);
+      const companies = await ctx.runner.query(`SELECT a.name, a.all_companies, array_agg(c.name ORDER BY c.name) AS companies
+          FROM applications a JOIN application_companies ac ON ac.tenant_id = a.tenant_id AND ac.application_id = a.id
+          JOIN companies c ON c.tenant_id = ac.tenant_id AND c.id = ac.company_id
+         WHERE a.tenant_id = $1 AND a.name IN ('AffinOps', 'LabTrack LIMS') GROUP BY 1, 2 ORDER BY 1`, [ctx.tenantId]);
+      assert.deepEqual(companies, [{ name: 'AffinOps', all_companies: false, companies: ['North'] },
+        { name: 'LabTrack LIMS', all_companies: false, companies: ['North', 'South'] }], language);
+    });
+  }
+}
+
 runSpecs('application-csv-deployments.integration.spec', [
+  ['the example file imports as it is', testExampleImportsAsItIs],
   ['reserved characters in names', testReservedCharactersInNames],
   ['export imports back unchanged', testExportImportsBackUnchanged],
   ['import creates and refuses row by row', testImportCreatesAndRefusesRowByRow],
