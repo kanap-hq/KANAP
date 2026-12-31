@@ -128,7 +128,7 @@ import { KnownProductsService } from '../../technologies/known-products.service'
 import { TechnologyLinksService } from '../../technologies/technology-links.service';
 import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
 import { publishedNamingCount, VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
-import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps } from './ai-support.query';
+import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, supportFilters } from './ai-support.query';
 import {
   findAiRole,
   listAiRolePermissions,
@@ -3093,8 +3093,7 @@ export class AiQueryExecutor {
         returned,
         truncated,
         complete: isCompleteQueryResult(result.page, truncated),
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
+        ...supportFilters(filtersApplied, filtersIgnored, result),
         scope: null,
       };
     }

@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { paged } from '../../common/list-rows';
-import { DEADLINE_FIELDS, deadlineRows, GAP_FIELDS, gapRows, type RowsQuery } from '../../technologies/reports/end-of-support-rows';
+import { DEADLINE_FIELDS, deadlineRows, GAP_FIELDS, gapRows, readFilters, unreadFields, type RowsQuery } from '../../technologies/reports/end-of-support-rows';
 import {
   DEFAULT_HORIZON,
   EndOfSupportService,
@@ -44,14 +44,14 @@ export type SupportRow = GapRow | DeadlineRow;
  * the report leaves those rows out and its application counts are null, which is not "none".
  */
 export const APPLICATIONS_UNREAD_NOTE =
-  'Application rows are left out and application counts are null because you do not read applications: this is not "none".';
+  'Application rows are left out and application counts are null because you do not read applications: this is not "none". A filter on application counts or names is left out.';
 
 /**
  * The sentence a deadlines result and its registry share when the caller reads neither every
  * project, nor every request, nor every task: the action fields are null, which is not "none".
  */
 export const ACTIONS_UNREAD_NOTE =
-  'Action fields (action_state, actions, action_count, hidden_action_count, other_actions, uncovered_servers, uncovered_server_count) are null because you read neither every project, nor every request, nor every task: this is not "none", and a filter or a group on them tells nothing about the deadlines that nothing deals with.';
+  'Action fields (action_state, actions, action_count, hidden_action_count, other_actions, uncovered_servers, uncovered_server_count) are null because you read neither every project, nor every request, nor every task: this is not "none". A filter on them is left out, as on the screen, and a group on them tells nothing about the deadlines that nothing deals with.';
 
 /** What a deadlines result says of the families of actions the caller does not read whole; null when they read the three. */
 export function actionsUnreadNote(read: readonly ActionType[]): string | null {
@@ -111,9 +111,20 @@ export async function listAiSupportDeadlines(
   reach: ActionReach,
   query: RowsQuery & Record<string, any>,
   readAll = false,
-): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean; action_types: ActionType[] }> {
+): Promise<{ items: DeadlineRow[]; total: number; page: number; limit: number; applications_visible: boolean; action_types: ActionType[]; unread_filters: string[] }> {
   const report = await service.deadlines({ horizon_months: supportHorizon(query.filters) }, opts, applications, reach);
-  return { ...paged(deadlineRows(report.items, query), query, readAll), applications_visible: report.applications_visible, action_types: report.action_types };
+  // As on the screen, a filter on what the caller does not read is left out: the result says which, with its notes.
+  const unread = unreadFields(report);
+  const rows = deadlineRows(report.items, { ...query, filters: readFilters(query.filters, unread) });
+  return {
+    ...paged(rows, query, readAll), applications_visible: report.applications_visible, action_types: report.action_types,
+    unread_filters: unread.filter((name) => query.filters?.[name]),
+  };
+}
+
+/** The filters a result applied and those it left out, the unread ones (`unread_filters`) among the second. */
+export function supportFilters(applied: string[], ignored: string[], { unread_filters: unread = [] }: { applications_visible: boolean; unread_filters?: string[] }) {
+  return { filters_applied: applied.filter((name) => !unread.includes(name)), filters_ignored: [...ignored, ...unread] };
 }
 
 /** The group key of a support row, for the in-memory aggregate. */

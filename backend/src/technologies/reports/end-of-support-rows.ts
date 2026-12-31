@@ -1,4 +1,4 @@
-import { dateMatch, filterRows, numberMatch, setMatch, sortRows, textMatch, type RowField } from '../../common/list-rows';
+import { dateMatch, eachCondition, filterRows, numberMatch, setMatch, sortRows, textMatch, type RowField } from '../../common/list-rows';
 import { parsePagination } from '../../common/pagination';
 import { ACTION_STATES } from './deadline-actions';
 import { DEADLINE_STATES, DEADLINE_TYPES, GAP_KINDS, shownEndDate, type DeadlineRow, type GapRow } from './end-of-support.service';
@@ -12,17 +12,29 @@ import { DEADLINE_STATES, DEADLINE_TYPES, GAP_KINDS, shownEndDate, type Deadline
 const REFERENCE_RE = /^(?:APP|AST|TEC|PRJ|REQ|T)-\d+$/i;
 type Named = { reference: string | null; name: string | null };
 
-/** A text filter on a record: a whole reference compares with the record's (`APP-1` never keeps `APP-12`), anything else with its name. */
+const isNegative = (one: any) => /^not(?!Blank)/.test(one?.type);
+
+/**
+ * A text filter on a record, by its name; a whole reference also finds the record that has it (`APP-1`,
+ * never `APP-12`), beside a server whose name reads as one.
+ */
 function namedMatch({ reference, name }: Named, model: any): boolean {
-  if (!REFERENCE_RE.test(String(model?.filter ?? '').trim())) return textMatch(name, model);
-  return textMatch(reference, { ...model, type: /^not/.test(model.type) ? 'notEqual' : 'equals' });
+  return eachCondition(model, (one) => {
+    const byName = textMatch(name, one);
+    if (/lank$/.test(one?.type) || !REFERENCE_RE.test(String(one?.filter ?? '').trim())) return byName;
+    return isNegative(one)
+      ? byName && textMatch(reference, { ...one, type: 'notEqual' })
+      : byName || textMatch(reference, { ...one, type: 'equals' });
+  });
 }
 
 /** A text filter on several records: one of them is enough; for "does not contain" and "not equal", none may be the one named. */
 function someNamedMatch(records: readonly Named[] | null, model: any): boolean {
-  if (/^(?:blank|notBlank)$/.test(model.type)) return (model.type === 'blank') === !records?.length;
-  if (/^not/.test(model.type)) return (records ?? []).every((record) => namedMatch(record, model));
-  return !String(model.filter ?? '').trim() || (records ?? []).some((record) => namedMatch(record, model));
+  return eachCondition(model, (one) => {
+    if (/lank$/.test(one?.type)) return (one.type === 'blank') === !records?.length;
+    if (isNegative(one)) return (records ?? []).every((record) => namedMatch(record, one));
+    return !String(one?.filter ?? '').trim() || (records ?? []).some((record) => namedMatch(record, one));
+  });
 }
 
 const rank = (order: readonly string[], value: string | null) => (value === null ? null : order.indexOf(value));
@@ -86,10 +98,21 @@ export const GAP_FIELDS: Record<string, RowField<GapRow>> = {
 export const APPLICATION_FIELDS = ['application_count', 'applications'] as const;
 export const ACTION_FIELDS = Object.keys(DEADLINE_FIELDS).filter((name) => /^(?:hidden_|other_)?action|^uncovered_/.test(name));
 
-export const unreadFields = (report: { applications_visible: boolean; action_types: readonly unknown[] }): string[] =>
-  [...(report.applications_visible ? [] : APPLICATION_FIELDS), ...(report.action_types.length > 0 ? [] : ACTION_FIELDS)];
+export const unreadFields = (report: { applications_visible: boolean; action_types?: readonly unknown[] }): string[] =>
+  [...(report.applications_visible ? [] : APPLICATION_FIELDS), ...(report.action_types?.length === 0 ? ACTION_FIELDS : [])];
 
-export type RowsQuery = { filters?: Record<string, any> | null; sort?: unknown; q?: unknown };
+/** The choices that speak of applications: a caller who reads none has no such row, which is not "none". */
+const APPLICATION_CHOICES: Record<string, readonly string[]> = {
+  subject_type: ['application'], related_type: ['application'], gap: ['application_without_server', 'sso_application_without_identity'],
+};
+
+export type Filters = Record<string, any>;
+
+/** The filters without those on fields the caller does not read: they would empty the list, which would read as "none". */
+export const readFilters = (filters: Filters | null | undefined, unread: readonly string[]): Filters =>
+  Object.fromEntries(Object.entries(filters ?? {}).filter(([name]) => !unread.includes(name)));
+
+export type RowsQuery = { filters?: Filters | null; sort?: unknown; q?: unknown };
 
 /** What the quick search reads: "PostgreSQL 13", as a deadline is named, and the references. */
 const searched = (values: ReadonlyArray<string | null>, q: unknown) => {
@@ -108,10 +131,17 @@ export function gapRows(rows: readonly GapRow[], { filters, sort, q }: RowsQuery
 }
 
 /**
- * What a request asks of the rows (`filters`, the grid's models as JSON, `sort` and `q`). A filter on what
- * the caller does not read is left out: it would empty the list, which would read as "none".
+ * What a request asks of the rows (`filters`, the grid's models as JSON, `sort` and `q`), less what the
+ * caller of `report` does not read: the fields (`readFilters`), and the choices about applications, a
+ * filter that ticks nothing else being left out.
  */
-export function rowsQueryOf(query: Record<string, unknown>, unread: readonly string[] = []): RowsQuery {
+export function rowsQueryOf(query: Record<string, unknown>, report: { applications_visible: boolean; action_types?: readonly unknown[] }): RowsQuery {
   const { filters, sort, q } = parsePagination(query);
-  return { sort: `${sort.field}:${sort.direction}`, q, filters: Object.fromEntries(Object.entries(filters ?? {}).filter(([name]) => !unread.includes(name))) };
+  const read = Object.entries(readFilters(filters, unreadFields(report))).flatMap(([name, model]) => {
+    const unread = report.applications_visible ? [] : APPLICATION_CHOICES[name] ?? [];
+    if (model?.mode === 'exclude' || !Array.isArray(model?.values) || !model.values.some((value: unknown) => unread.includes(String(value)))) return [[name, model]];
+    const values = model.values.filter((value: unknown) => !unread.includes(String(value)));
+    return values.length > 0 ? [[name, { ...model, values }]] : [];
+  });
+  return { sort: `${sort.field}:${sort.direction}`, q, filters: Object.fromEntries(read) };
 }

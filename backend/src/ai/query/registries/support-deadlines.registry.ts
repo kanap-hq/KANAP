@@ -60,7 +60,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       ai: 'date',
       grid: 'date',
       type: 'date',
-      description: 'The end date the report shows: the next end of support, or the one that passed (in extended support, the standard end; `extended_support_end` says until when it runs). For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
+      description: 'The end date the report shows: the next end of support, or the one that passed. While a version is in extended support, this is the end of standard support, already passed: to say when support really stops, read `extended_support_end`. For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
       sortable: true,
       groupable: false,
       aggregable: true,
@@ -79,7 +79,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       ai: 'end_of_support_year',
       grid: 'end_of_support_year',
       type: 'set',
-      description: 'Year (YYYY) of the deadline date. Grouping answers "which deadlines fall in a year"; filters take the year as a four-digit string.',
+      description: 'Year (YYYY) of `date`. Grouping answers "which deadlines fall in a year"; filters take the year as a four-digit string. While a version is in extended support, this is the year of the end of standard support: for the year support really stops, read `extended_support_end`. `end_of_support_year` of technology_versions differs there: it keeps the year of the extended end.',
       acceptedValueKind: 'year, as YYYY',
       examples: ['2027'],
       sortable: false,
@@ -161,7 +161,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       ai: 'action_state',
       grid: 'action_state',
       type: 'set',
-      description: 'What deals with this deadline, from the open projects, requests and tasks a person attached to it: none (nothing open), requested (a request, not converted into a project yet), late (one of them ends after the date; never on a date already passed), planned (a project or a task, in time as far as its dates say), hidden (only what you may not read). What is merely linked to the subject does not count: see `other_actions`. '
+      description: 'What deals with this deadline, from the open projects, requests and tasks a person attached to it: none (nothing open), requested (a request, not converted into a project yet), late (one of them ends after support does; while a version is in extended support, after `extended_support_end`, not after `date`, which is then the end of standard support; never once support has stopped), planned (a project or a task, in time as far as its dates say), hidden (only what you may not read). What is merely linked to the subject does not count: see `other_actions`. '
         + ACTIONS_UNREAD_NOTE,
       values: [...ACTION_STATES],
       discoverable: true,

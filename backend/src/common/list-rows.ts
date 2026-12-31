@@ -1,26 +1,27 @@
+import { parseDay } from './list-engine/list-filter-compiler';
 import { compareText } from './list-sort';
 
 /**
  * The filters, the order and the pages of a list whose rows are already in memory, with the meaning the
  * lists compiled in SQL give the same grid models (`list-engine/list-filter-compiler.ts`): a text
  * compares without case nor accents, a missing number or date matches no comparison ("not equal"
- * included), only a "blank" filter.
+ * included), only a "blank" filter. A number filter without its number filters nothing; a date
+ * filter without its date, or a range without its end, matches nothing.
  */
 
 type Model = any;
 
 /** A condition alone, or several of one column (`operator` + `conditions`). */
-function eachCondition(model: Model, matches: (condition: Model) => boolean): boolean {
+export function eachCondition(model: Model, matches: (condition: Model) => boolean): boolean {
   if (!model?.operator || !Array.isArray(model.conditions) || model.conditions.length === 0) return matches(model);
   return model.operator === 'OR' ? model.conditions.some(matches) : model.conditions.every(matches);
 }
 
-/** A set filter: include, or exclude with `mode: 'exclude'`. A row may hold several values: one of them is enough. */
+/** A set filter: include, or exclude with `mode: 'exclude'`. A row may hold several values: one that is ticked is enough, either way. */
 export function setMatch(value: string | null | readonly (string | null)[], model: Model): boolean {
   if (!model || model.filterType !== 'set' || !Array.isArray(model.values)) return true;
   const values = new Set(model.values.map((entry: unknown) => entry ?? null));
-  const matched = (Array.isArray(value) ? value : [value]).some((entry) => values.has(entry));
-  return model.mode === 'exclude' ? !matched : matched;
+  return (Array.isArray(value) ? value : [value]).some((entry) => values.has(entry) !== (model.mode === 'exclude'));
 }
 
 const folded = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -40,17 +41,13 @@ export function textMatch(value: string | null, model: Model): boolean {
     if (one?.type === 'blank') return !value;
     if (one?.type === 'notBlank') return !!value;
     const needle = folded(String(one?.filter ?? '').trim());
-    return !needle || (TEXT[one.type] ?? TEXT.contains)(folded(value ?? ''), needle);
+    return !needle || TEXT[Object.hasOwn(TEXT, one.type) ? one.type : 'contains'](folded(value ?? ''), needle);
   });
 }
 
-/** `compared` between a filter's bounds, both in one order (numbers, or days as `YYYY-MM-DD`). */
-function compares<T extends number | string>(value: T | null, type: string, from: T | null, to: T | null): boolean {
-  if (type === 'blank') return value === null;
-  if (type === 'notBlank') return value !== null;
-  if (value === null) return false;
-  if (type === 'inRange') return (from === null || value >= from) && (to === null || value <= to);
-  if (from === null) return true;
+/** A number, or a day as a number, against the bounds of a filter; `NaN`: a bound that is no number, or not given. */
+function compares(value: number | null, type: string, from: number, to: number): boolean {
+  if (value === null || !Number.isFinite(from)) return false;
   switch (type) {
     case 'equals': return value === from;
     case 'notEqual': return value !== from;
@@ -58,22 +55,29 @@ function compares<T extends number | string>(value: T | null, type: string, from
     case 'lessThanOrEqual': return value <= from;
     case 'greaterThan': return value > from;
     case 'greaterThanOrEqual': return value >= from;
+    case 'inRange': return value >= from && value <= to;
     default: return true;
   }
 }
 
 /** A number filter, against a count that may be missing. */
 export function numberMatch(value: number | null, model: Model): boolean {
-  const numberOf = (raw: unknown) => (raw == null || !Number.isFinite(Number(raw)) ? null : Number(raw));
-  return eachCondition(model, (one) => one?.filterType !== 'number'
-    || compares(numberOf(value), one.type, numberOf(one.filter), numberOf(one.filterTo)));
+  const read = value == null || !Number.isFinite(Number(value)) ? null : Number(value);
+  return eachCondition(model, (one) => {
+    if (one?.filterType !== 'number') return true;
+    if (one.type === 'blank' || one.type === 'notBlank') return (read === null) === (one.type === 'blank');
+    if (one.filter == null || one.filter === '') return true;
+    return compares(read, one.type, Number(one.filter), Number(one.filterTo ?? NaN));
+  });
 }
 
 /** A date filter, by day. */
 export function dateMatch(value: string | null, model: Model): boolean {
-  const dayOf = (raw: unknown) => (raw ? String(raw).slice(0, 10) : null);
-  return eachCondition(model, (one) => one?.filterType !== 'date'
-    || compares(dayOf(value), one.type, dayOf(one.dateFrom), dayOf(one.dateTo)));
+  return eachCondition(model, (one) => {
+    if (one?.filterType !== 'date') return true;
+    if (one.type === 'blank' || one.type === 'notBlank') return !value === (one.type === 'blank');
+    return compares(parseDay(value), one.type, parseDay(one.dateFrom) ?? NaN, parseDay(one.dateTo) ?? NaN);
+  });
 }
 
 /** One field of a list in memory: what its filter and its sort read of a row. */

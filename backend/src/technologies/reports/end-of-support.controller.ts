@@ -14,7 +14,7 @@ import { incidentViewerFromContext } from '../../incidents/incident-visibility';
 import type { ActionReach, ActionType } from './deadline-actions';
 import { ACTION_MODULES, actionTypeOf, DeadlineActionLinksService } from './deadline-action-links.service';
 import { deadlinesExport, gapsExport } from './end-of-support-export';
-import { deadlineRows, gapRows, rowsQueryOf, unreadFields } from './end-of-support-rows';
+import { deadlineRows, gapRows, rowsQueryOf } from './end-of-support-rows';
 import { EndOfSupportService, type ReportOpts } from './end-of-support.service';
 
 /**
@@ -63,7 +63,7 @@ export class EndOfSupportController {
   @Get()
   async deadlines(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Query('key') key?: string) {
     const report = await this.deadlineReport(query, ctx);
-    const rows = key ? report.items.filter((row) => row.key === key) : deadlineRows(report.items, rowsQueryOf(query, unreadFields(report)));
+    const rows = key ? report.items.filter((row) => row.key === key) : deadlineRows(report.items, rowsQueryOf(query, report));
     return { ...report, ...paged(rows, query) };
   }
 
@@ -109,7 +109,7 @@ export class EndOfSupportController {
   @Get('gaps')
   async gaps(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
     const report = await this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
-    return { ...report, ...paged(gapRows(report.items, rowsQueryOf(query)), query) };
+    return { ...report, ...paged(gapRows(report.items, rowsQueryOf(query, report)), query) };
   }
 
   /**
@@ -125,11 +125,11 @@ export class EndOfSupportController {
     if (list !== 'deadlines' && list !== 'gaps') throw new BadRequestException('list must be deadlines or gaps.');
     let exp: ReportExport;
     if (list === 'gaps') {
-      const { items } = await this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
-      exp = gapsExport(items, { ...rowsQueryOf(query), fields: query.fields }, request.language);
+      const report = await this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
+      exp = gapsExport(report.items, { ...rowsQueryOf(query, report), fields: query.fields }, request.language);
     } else {
       const report = await this.deadlineReport(query, ctx);
-      exp = deadlinesExport(report, { ...rowsQueryOf(query, unreadFields(report)), fields: query.fields }, request.language);
+      exp = deadlinesExport(report, { ...rowsQueryOf(query, report), fields: query.fields }, request.language);
     }
     res.send(await reportExportBody(res, writeReportExport(exp, request)));
   }

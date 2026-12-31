@@ -5,7 +5,7 @@ import { FxRateService } from '../../currency/fx-rate.service';
 import { convertTurnovers, turnoverMissingItems, TurnoverFxMissingItem, yearRateSetId } from '../../spend/allocation-distribution';
 import { listAiTechnologies, listAiTechnologyVersions, resolveAiActionReach, resolveAiApplicationsReach } from './ai-technologies.query';
 import { listAiVulnerabilities, readAiLinuxPackagesNote, readAiTechnologySearches, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
-import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, actionsVisibility } from './ai-support.query';
+import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, supportFilters, actionsVisibility } from './ai-support.query';
 import { EndOfSupportService } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService, type PermissionLevel, type Resource } from '../../permissions/permissions.service';
 import { RolesService } from '../../roles/roles.service';
@@ -2122,8 +2122,7 @@ export class AiAggregateExecutor {
         returned: groups.length,
         truncated: false,
         complete: isCompleteAggregateResult(scoped.scope),
-        filters_applied: adapted.applied,
-        filters_ignored: adapted.ignored,
+        ...supportFilters(adapted.applied, adapted.ignored, result),
         scope: scoped.scope,
       };
     }

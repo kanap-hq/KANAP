@@ -34,12 +34,17 @@ const text = (type: string, filter?: string) => ({ filterType: 'text', type, fil
 const number = (type: string, filter?: number, filterTo?: number) => ({ filterType: 'number', type, filter, filterTo });
 const date = (type: string, dateFrom?: string, dateTo?: string) => ({ filterType: 'date', type, dateFrom: dateFrom && `${dateFrom} 00:00:00`, dateTo });
 
+const either = (...conditions: unknown[]) => ({ filterType: 'text', operator: 'OR', conditions });
+const both = (...conditions: unknown[]) => ({ filterType: 'text', operator: 'AND', conditions });
+
 const kept = (field: string, model: unknown) => deadlineRows(DEADLINES, { filters: { [field]: model } }).map((row) => row.key);
 const FILTERS: Record<string, Array<[unknown, string[]]>> = {
   subject_type: [[set(['hardware', 'application']), ['app', 'hw']], [set(['hardware'], 'exclude'), ['db', 'os', 'app']], [set([]), []]],
   subject: [[text('contains', 'elan'), ['db', 'app']], [text('contains', 'tec-2'), ['db']]],
   subject_name: [
-    [text('contains', 'ELAN'), ['db', 'app']], [text('contains', 'TEC-1'), []], [text('contains', 'TEC-10'), ['os']], [text('notContains', 'elan'), ['os', 'hw']],
+    [text('contains', 'ELAN'), ['db', 'app']], [text('contains', 'TEC-1'), []], [text('contains', 'TEC-10'), ['os']],
+    [either(text('contains', 'TEC-2'), text('contains', 'host')), ['db', 'hw']], [both(text('notContains', 'TEC-2'), text('notEqual', 'APP-7')), ['os', 'hw']],
+    [text('notContains', 'elan'), ['os', 'hw']],
     [text('notEqual', 'APP-7'), ['db', 'os', 'hw']], [text('startsWith', 'ze'), ['os']], [text('endsWith', 'portal'), ['app']], [text('equals', 'host'), ['hw']],
   ],
   version: [[text('contains', '1'), ['os']], [text('blank'), ['app', 'hw']], [text('notBlank'), ['db', 'os']], [text('notEqual', '9'), ['os', 'app', 'hw']]],
@@ -57,8 +62,10 @@ const FILTERS: Record<string, Array<[unknown, string[]]>> = {
   application_count: [[number('equals', 3), ['db']]],
   applications: [[text('contains', 'pay'), ['db']]],
   // "Uncovered" beside the states: something is planned, and servers are left out of it.
-  action_state: [[set(['uncovered']), ['db']], [set(['none', 'uncovered']), ['db', 'os']], [set(['uncovered'], 'exclude'), ['os', 'app', 'hw']], [set(['hidden']), ['app']]],
-  actions: [[text('contains', 'PRJ-1'), ['db', 'hw']], [text('contains', 'wave'), ['db']], [text('notContains', 'PRJ-12'), ['os', 'app', 'hw']], [text('blank'), ['os', 'app']]],
+  action_state: [[set(['uncovered']), ['db']], [set(['none', 'uncovered']), ['db', 'os']], // Unticking it leaves the other states ticked, the one of a row beside it included.
+    [set(['uncovered'], 'exclude'), ['db', 'os', 'app', 'hw']], [set(['uncovered', 'planned'], 'exclude'), ['os', 'app', 'hw']], [set(['hidden']), ['app']]],
+  actions: [[text('contains', 'PRJ-1'), ['db', 'hw']], [text('contains', 'wave'), ['db']], [text('notContains', 'PRJ-12'), ['os', 'app', 'hw']], [text('blank'), ['os', 'app']],
+    [either(text('contains', 'PRJ-12'), text('blank')), ['db', 'os', 'app']]],
   action_count: [[number('equals', 2), ['db']]],
   action_end: [[date('equals', '2027-09-01'), ['db']], [date('blank'), ['os', 'app', 'hw']]],
   hidden_action_count: [[number('greaterThan', 0), ['app']]],
@@ -136,14 +143,29 @@ assert.equal(paged(rows, { limit: 10 }, true).items.length, 1200);
 // The meaning the lists compiled in SQL give the same models: a missing value matches no comparison.
 assert.deepEqual([numberMatch(null, number('notEqual', 1)), numberMatch(2, number('notEqual', 1)), numberMatch(1, number('notEqual', 1))], [false, true, false]);
 assert.deepEqual([dateMatch(null, date('notEqual', '2027-01-01')), dateMatch('2027-01-02', date('notEqual', '2027-01-01')), dateMatch('2027-01-01', date('notEqual', '2027-01-01'))], [false, true, false]);
-const either = { filterType: 'text', operator: 'OR', conditions: [text('equals', 'a'), text('equals', 'b')] };
-assert.deepEqual([textMatch('B', either), textMatch('c', either), setMatch(null, set([null])), setMatch(['a', 'b'], set(['b'], 'exclude'))], [true, false, true, false]);
+const aOrB = either(text('equals', 'a'), text('equals', 'b'));
+assert.deepEqual([textMatch('B', aOrB), textMatch('c', aOrB), setMatch(null, set([null])), setMatch(['a', 'b'], set(['b'], 'exclude')), setMatch(['b'], set(['b'], 'exclude'))], [true, false, true, true, false]);
+// A bound that is missing: a number filter without its number filters nothing; a date without its day, or a range without its end, matches nothing.
+assert.deepEqual([numberMatch(null, number('equals')), numberMatch(5, number('inRange', 1)), numberMatch(5, number('inRange', undefined, 9)), numberMatch(5, { ...number('equals'), filter: 'abc' })], [true, false, true, false]);
+assert.deepEqual([dateMatch('2027-01-01', date('equals')), dateMatch('2027-01-01', date('inRange', '2026-01-01')), dateMatch('2027-01-01', date('inRange', undefined, '2028-01-01')), dateMatch('2027-01-01', { ...date('equals'), dateFrom: 'soon' })], [false, false, false, false]);
+// A type the filters do not have reads as "contains", whatever an object inherits under that name.
+for (const type of ['__proto__', 'constructor', 'toString', 'nope']) assert.deepEqual([textMatch('abc', text(type, 'b')), textMatch('abc', text(type, 'z'))], [true, false], type);
+
+// A server named as a reference is found by its name, and the record of that reference as well.
+const lookalikes = [{ ...base, key: 'server', item_name: 'APP-01', item_reference: 'AST-4' }, { ...base, key: 'record', item_name: 'Portal', item_reference: 'APP-01' }, { ...base, key: 'other', item_name: 'Portal 2', item_reference: 'APP-012' }];
+const named = (model: unknown) => deadlineRows(lookalikes, { filters: { subject_name: model } }).map((row) => row.key).join(' ');
+assert.deepEqual([named(text('contains', 'app-01')), named(text('equals', 'APP-01')), named(text('notContains', 'APP-01')), named(text('notEqual', 'APP-01'))], ['server record', 'server record', 'other', 'other']);
 
 // A filter on what the caller does not read is left out: an empty list would read as "none".
 const unread = unreadFields({ applications_visible: false, action_types: [] });
 assert.deepEqual([...unread].sort(), ['application_count', 'applications', ...ACTION_FIELDS].sort());
 assert.deepEqual([...ACTION_FIELDS].sort(), ['action_count', 'action_end', 'action_state', 'actions', 'hidden_action_count', 'other_actions', 'uncovered_server_count', 'uncovered_servers']);
 const asked = { filters: JSON.stringify({ action_state: set(['none']), application_count: number('equals', 0), state: set(['upcoming']) }), sort: 'date:ASC' };
-assert.deepEqual(Object.keys(rowsQueryOf(asked, unread).filters!), ['state']);
-assert.deepEqual(Object.keys(rowsQueryOf(asked, unreadFields({ applications_visible: true, action_types: ['task'] })).filters!).length, 3);
+assert.deepEqual(Object.keys(rowsQueryOf(asked, { applications_visible: false, action_types: [] }).filters!), ['state']);
+assert.deepEqual(Object.keys(rowsQueryOf(asked, { applications_visible: true, action_types: ['task'] }).filters!).length, 3);
+// So is a choice about applications, for a caller who reads none, in the two lists (the missing data has no families of actions).
+const about = (filters: Record<string, unknown>, applications_visible = false) => rowsQueryOf({ filters: JSON.stringify(filters) }, { applications_visible }).filters;
+assert.deepEqual(about({ subject_type: set(['application', 'hardware']), gap: set(['application_without_server', 'sso_application_without_identity']) }), { subject_type: set(['hardware']) });
+assert.deepEqual(about({ subject_type: set(['application']) }, true), { subject_type: set(['application']) });
+assert.deepEqual([about({ subject_type: set([]) }), about({ subject_type: set(['application'], 'exclude') })], [{ subject_type: set([]) }, { subject_type: set(['application'], 'exclude') }]);
 console.log('end-of-support-rows.spec: ok');
