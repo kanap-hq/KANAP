@@ -36,7 +36,9 @@ server {
   # reason (/api/ passes the API's own headers through). __KANAP_API_ORIGIN__ is replaced at
   # image build time (Dockerfile): empty when VITE_API_URL is a path on this site, the API
   # origin when it is an absolute URL, " https:" when the host of that URL cannot be read.
-  set $csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.your-objectstorage.com; connect-src 'self'__KANAP_API_ORIGIN__; font-src 'self' data:; frame-ancestors $frame_ancestors; base-uri 'self';";
+  # img-src takes blob: for the pictures the app reads with the person's session before it shows
+  # them (the pictures attached to a conversation with the assistant).
+  set $csp "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'__KANAP_API_ORIGIN__; font-src 'self' data:; frame-ancestors $frame_ancestors; base-uri 'self';";
   add_header Content-Security-Policy $csp always;
   include security-headers.conf;
 
