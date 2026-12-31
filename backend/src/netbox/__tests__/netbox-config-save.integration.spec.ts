@@ -146,6 +146,15 @@ async function main() {
       assert.deepEqual(row.metadata_json.role_map, { server: 'physical_server' });
     });
 
+    await inTransaction('the dots of a masked field are not saved as a token', async (runner) => {
+      const { tenantId, configId } = await seed(runner);
+      await assert.rejects(
+        () => service().save(runner.manager, tenantId, { api_token: '\u2022'.repeat(8) }),
+        (error: any) => error.getStatus() === 400 && error.getResponse().code === 'netbox_token_invalid',
+      );
+      assert.deepEqual((await readRow(runner, configId)).credential_ref_json, STORED_TOKEN);
+    });
+
     await inTransaction('a token replaced at the same address says so in the audit entry, never the token', async (runner) => {
       const { tenantId, configId } = await seed(runner);
       await service().save(runner.manager, tenantId, { base_url: STORED_URL, api_token: 'nbt_rotated' }, { userId: null });
@@ -304,7 +313,7 @@ async function main() {
     await inTransaction('the matches route passes the person and the request to the save', async () => {
       let received: unknown[] = [];
       const config = { saveMapping: async (...args: unknown[]) => { received = args; return {}; } };
-      const controller = new NetboxController(config as any, {} as any);
+      const controller = new NetboxController(config as any, {} as any, {} as any);
       const body = { role_map: {}, site_map: {} };
       await controller.saveMapping(body, { tenant: { id: 'tenant-1' }, user: { sub: 'user-1' }, id: 'req-9', queryRunner: { manager: 'manager' } });
       assert.deepEqual(received, ['manager', 'tenant-1', body, { userId: 'user-1', sourceRef: 'req-9' }]);

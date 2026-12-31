@@ -17,6 +17,7 @@ export const NETBOX_ERROR_CODES = [
   'netbox_address_too_long',
   'netbox_timeout_invalid',
   'netbox_token_missing',
+  'netbox_token_invalid',
   'netbox_token_needed_for_address',
   'netbox_tls',
   'netbox_invalid_response',
@@ -27,6 +28,7 @@ export const NETBOX_ERROR_CODES = [
   'netbox_asset_seen_by_glpi',
   'netbox_reading_too_long',
   'netbox_record_from_another_address',
+  'netbox_record_changed',
 ] as const;
 
 export type NetboxErrorCode = (typeof NETBOX_ERROR_CODES)[number];
@@ -41,6 +43,7 @@ export const NETBOX_ERROR_MESSAGES: Record<NetboxErrorCode, string> = {
   netbox_address_too_long: 'The Netbox address must be at most 2048 characters long.',
   netbox_timeout_invalid: 'The request timeout must be a whole number of seconds between 5 and 120, or empty to use the default.',
   netbox_token_missing: 'No Netbox API token is saved yet. Add one in Netbox under your profile, API tokens, then paste it here.',
+  netbox_token_invalid: 'The API token holds a character that no token has, such as the dots of a masked field. Copy the token itself, then paste it again.',
   netbox_token_needed_for_address: 'The API token is only used with the address it was saved for. Enter it again for this address.',
   netbox_tls: 'The Netbox certificate could not be verified. Turn on Ignore certificate errors only if you trust this server.',
   netbox_invalid_response: 'The Netbox server returned an answer that could not be read. Check that the address points at Netbox.',
@@ -51,6 +54,7 @@ export const NETBOX_ERROR_MESSAGES: Record<NetboxErrorCode, string> = {
   netbox_asset_seen_by_glpi: 'GLPI still sees this server, so it cannot be retired from here.',
   netbox_reading_too_long: 'Netbox took more than 20 minutes to give its inventory, so nothing was synchronised.',
   netbox_record_from_another_address: 'This object was read at another Netbox address. Run a synchronisation, then decide.',
+  netbox_record_changed: 'This object was settled meanwhile. Check it, then decide.',
 };
 
 export type NetboxFailure = {

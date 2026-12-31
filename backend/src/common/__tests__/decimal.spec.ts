@@ -1,5 +1,6 @@
 import * as assert from 'node:assert/strict';
-import { Decimal, DECIMAL_SCALE_DIGITS, DecimalLimitError, DecimalLimits, parseLimitedDecimal } from '../decimal';
+import { storedAllocationPct } from '../../spend/budget-allocation-operations';
+import { Decimal, DECIMAL_SCALE_DIGITS, DECIMAL_TEXT_MAX_LENGTH, DecimalLimitError, DecimalLimits, parseDecimalLiteral, parseLimitedDecimal } from '../decimal';
 
 // Scaled-integer arithmetic: exact products, one rounding to cents at the end.
 
@@ -148,7 +149,23 @@ function testLimitedParser() {
   refusedWith('1.25', { label: 'Share', decimals: 1, maxAbs: '10' }, 'Share accepts at most 1 decimal.');
 }
 
+/** A text past the longest number is refused before its digits are read, and the refusal does not repeat it. */
+function testLongTexts() {
+  const longest = `1.${'0'.repeat(DECIMAL_TEXT_MAX_LENGTH - 2)}`;
+  assert.equal(parseLimitedDecimal(longest, QUANTITY).toString(), '1');
+  refusedWith(`${longest}0`, QUANTITY, 'Quantity must be a number.');
+  assert.throws(() => Decimal.from('9'.repeat(100_000)), (error: Error) => error.message.length < 100);
+  // Every double fits, written in full or as JavaScript writes it.
+  assert.equal(Number(Decimal.from(BigInt(Number.MAX_VALUE).toString()).toString()), Number.MAX_VALUE);
+  assert.equal(parseDecimalLiteral(Number.MIN_VALUE.toFixed(100)).mantissa, 0n);
+  // A share is stored as PostgreSQL rounds it; one that cannot be read stays as it is.
+  assert.equal(storedAllocationPct(0.30665), '0.3067');
+  assert.equal(storedAllocationPct('-12.5e1'), '-125.0000');
+  assert.equal(storedAllocationPct('1e999999999'), '1e999999999');
+}
+
 function main() {
+  testLongTexts();
   testProducts();
   testIndex();
   testRoundsOnceAtTheEnd();

@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { readBudgetCsv } from '../interpret';
 import { backendPath } from '../../../common/__tests__/backend-root';
 import {
-  closestNames,
+  closestNames as closestRecords,
   findFixtureDimensionsModule,
   fixtureValueKeysByName,
   parseBudgetFileChoices,
@@ -11,12 +11,14 @@ import {
   translationTableOf,
 } from '../matching';
 import { BudgetFileAccess, planBudgetFile } from '../preflight';
-import { BudgetCatalog, BudgetFileChoice, BudgetFileMatchOptions, CatalogDimension, emptyCatalog } from '../types';
+import { BudgetCatalog, BudgetFileChoice, BudgetFileMatchOptions, CatalogDimension, emptyCatalog, MATCH_LIST_LIMIT } from '../types';
 
 // Lot I1 of 26.11.9, "match before create": the budget file's check finds an existing supplier or
 // dimension value before it creates one (accents, the four languages of the recommended dimensions
 // and of the sample data's business domain, Kad's proposals checked against the list), lists every match beyond case, and follows the person's
 // choices (a match undone, the "Create missing suppliers" option). Pure: the check reads no database.
+
+const closestNames = (name: string, names: string[]) => closestRecords(name, names.map((each) => ({ name: each })));
 
 const value = (id: string, name: string, disabledAt: string | null = null) => ({ id, name, disabledAt });
 
@@ -515,6 +517,24 @@ async function testServerMatchBeforeKadsProposal() {
   console.log('  the server\'s own match before Kad\'s proposal: no "proposed by Kad" for what the server finds alone: OK');
 }
 
+/** Many unknown names against many suppliers: every one counted, the closest names taken for those the result lists. */
+async function testManyUnknownNames() {
+  const size = 1000;
+  const cat = frenchCatalog({
+    suppliers: Array.from({ length: size }, (_, index) => ({ id: `s${index}`, name: `Supplier company number ${index} SA`, erpId: null, disabledAt: null })),
+  });
+  const rows = Array.from({ length: size }, (_, index) => `,opex,Line ${index},Fromage & Co SA,612200,Supplier compagny number ${index} SAS,EUR,,,,`);
+  const started = performance.now();
+  const { report } = await check(rows, { cat });
+  const elapsed = performance.now() - started;
+  assert.equal(report.matching!.totals.candidates, size);
+  assert.equal(report.matching!.candidates.length, MATCH_LIST_LIMIT);
+  assert.ok(report.matching!.candidates.every((entry) => entry.candidates.length === 3), 'every listed entry has its closest names');
+  assert.equal(report.matching!.candidates[7].candidates[0].name, 'Supplier company number 7 SA');
+  assert.ok(elapsed < 3000, `${size} unknown names against ${size} suppliers took ${Math.round(elapsed)} ms`);
+  console.log('  many unknown names: counted, the first ones listed with their closest names, in a bounded time: OK');
+}
+
 async function main() {
   testRecommendedKeys();
   testCandidates();
@@ -532,6 +552,7 @@ async function main() {
   await testCompanyMatches();
   await testSupplierWithinThePersonsRights();
   await testServerMatchBeforeKadsProposal();
+  await testManyUnknownNames();
   console.log('budget-file-matching.spec: ok');
 }
 

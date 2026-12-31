@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { CsvImportContext, CsvImportRow } from '../../common/csv';
+import { CsvExportService, CsvImportContext, CsvImportRow, CsvResolverService } from '../../common/csv';
 import {
   hasPendingIncidentReview,
   incidentCsvConfig,
@@ -320,6 +320,41 @@ async function testDashOnAStoredIncident(): Promise<void> {
   assert.deepEqual(created.errors, []);
 }
 
+/**
+ * The duration of the page, exported in the file's language right after the closing date, empty on an
+ * open incident. It is computed: the example file for the import has no such column.
+ */
+async function testDurationIsExportedAndNotImported(): Promise<void> {
+  const service = new CsvExportService(new CsvResolverService());
+  const rows = [
+    { id: 'i1', item_number: 'INC-1', title: 'Solved', detected_at: '2026-03-10T08:00:00Z', resolved_at: '2026-03-10T10:35:00Z' },
+    { id: 'i2', item_number: 'INC-2', title: 'Running', detected_at: '2026-03-10T08:00:00Z', resolved_at: null },
+  ];
+  const expected = {
+    en: ['Duration', '2h 35m'],
+    fr: ['Durée', '2 h 35 min'],
+    de: ['Dauer', '2 Std. 35 Min.'],
+    es: ['Duración', '2 h 35 min'],
+  } as const;
+  for (const language of ['en', 'fr', 'de', 'es'] as const) {
+    const [header, text] = expected[language];
+    const options = { manager: { query: async () => [] } as any, tenantId: TENANT, language };
+    const cells = async (more: object) => {
+      const file = await service.export(incidentCsvConfig, rows, { ...options, ...more });
+      return (file.content as string).replace(/^\uFEFF/, '').trimEnd().split(/\r?\n/).map((line) => line.split(language === 'en' ? ',' : ';'));
+    };
+    const [headers, solved, running] = await cells({});
+    const at = headers.indexOf(header);
+    assert.ok(at > 0, `${language}: ${headers.join(' | ')}`);
+    assert.ok(headers[at - 1].startsWith(incidentCsvConfig.headerLabels!.closed_at[language]!), `${language}: after the closing date`);
+    assert.equal(solved[at], text, `${language}: a resolved incident`);
+    assert.equal(running[at], '', `${language}: an open incident`);
+    const [template] = await cells({ scope: 'template' });
+    assert.ok(template.length > 1);
+    assert.equal(template.includes(header), false, `${language}: not in the example file`);
+  }
+}
+
 async function run(): Promise<void> {
   assert.ok(incidentCsvConfig.beforeValidate);
   assert.ok(incidentCsvConfig.beforeCommit);
@@ -336,6 +371,7 @@ async function run(): Promise<void> {
   await testInsertOnlySkipsTheStatusGuard();
   await testReservedStatusMoveIsRefusedUnderTheCommitLock();
   await testDashOnAStoredIncident();
+  await testDurationIsExportedAndNotImported();
   console.log('incident-csv.config.spec.ts: ok');
 }
 

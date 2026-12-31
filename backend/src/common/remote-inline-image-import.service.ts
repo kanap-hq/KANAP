@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as path from 'path';
+import type { EntityManager } from 'typeorm';
+import type { ImportExecutionOptions } from './import-connection';
 import { openValidatedFetch } from './pinned-fetch';
 
 const MAX_REMOTE_INLINE_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -14,6 +16,9 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
 
 @Injectable()
 export class RemoteInlineImageImportService {
+  /** Replaced in specs. */
+  fetchTimeoutMs = REMOTE_IMAGE_FETCH_TIMEOUT_MS;
+
   async importFromUrl(sourceUrl: string): Promise<Express.Multer.File> {
     // Always block private targets for user-supplied image URLs, in both deployment
     // modes, and connect to the validated addresses only. The connection is
@@ -26,29 +31,46 @@ export class RemoteInlineImageImportService {
     }
   }
 
+  /**
+   * The image a route saves on a record: read with the request's connection given back
+   * (`releaseConnection`). `manager` is the one to save the image with.
+   */
+  async importForRequest(
+    sourceUrl: string,
+    opts?: ImportExecutionOptions,
+  ): Promise<{ file: Express.Multer.File; manager: EntityManager | undefined }> {
+    if (!opts?.releaseConnection) return { file: await this.importFromUrl(sourceUrl), manager: opts?.manager };
+    const { result: file, manager } = await opts.releaseConnection(() => this.importFromUrl(sourceUrl));
+    return { file, manager };
+  }
+
   private async download(url: URL, boundFetch: typeof fetch): Promise<Express.Multer.File> {
     let response: Response;
+    let buffer: Buffer;
     try {
+      // The time covers the whole image: a server that sends it byte by byte ends too.
       response = await boundFetch(url.toString(), {
         redirect: 'error',
-        signal: AbortSignal.timeout(REMOTE_IMAGE_FETCH_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.fetchTimeoutMs),
       });
+      if (!response.ok) {
+        throw new BadRequestException(`Unable to fetch remote image: HTTP ${response.status}`);
+      }
+
+      const declaredLength = Number(response.headers.get('content-length') || 0);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_INLINE_IMAGE_BYTES) {
+        throw new BadRequestException('Image size exceeds 20 MB limit');
+      }
+
+      buffer = await this.readResponseBuffer(response, MAX_REMOTE_INLINE_IMAGE_BYTES);
     } catch (error: any) {
-      throw new BadRequestException(
-        `Unable to fetch remote image: ${String(error?.message || error || 'request failed')}`,
-      );
+      if (error instanceof BadRequestException) throw error;
+      const reason = error?.name === 'TimeoutError'
+        ? 'the server did not send it in time'
+        : String(error?.message || error || 'request failed');
+      throw new BadRequestException(`Unable to fetch remote image: ${reason}`);
     }
 
-    if (!response.ok) {
-      throw new BadRequestException(`Unable to fetch remote image: HTTP ${response.status}`);
-    }
-
-    const declaredLength = Number(response.headers.get('content-length') || 0);
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_INLINE_IMAGE_BYTES) {
-      throw new BadRequestException('Image size exceeds 20 MB limit');
-    }
-
-    const buffer = await this.readResponseBuffer(response, MAX_REMOTE_INLINE_IMAGE_BYTES);
     if (buffer.length === 0) {
       throw new BadRequestException('Remote image is empty');
     }

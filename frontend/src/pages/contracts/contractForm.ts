@@ -71,10 +71,10 @@ export type ContractPatch = Partial<{
   notes: string | null;
 }>;
 
-/** A whole number of months typed in a field; null when it is not one. */
+/** A whole number of months typed in a field, nine digits at most; null when it is not one. The API refuses what is past its limit and says why. */
 export function parseMonths(text: string): number | null {
   const trimmed = text.trim();
-  if (!/^\d{1,4}$/.test(trimmed)) return null;
+  if (!/^\d{1,9}$/.test(trimmed)) return null;
   return Number(trimmed);
 }
 
