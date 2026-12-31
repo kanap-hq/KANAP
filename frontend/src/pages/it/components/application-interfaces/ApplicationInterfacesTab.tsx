@@ -229,12 +229,14 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
  * the interfaces without a binding on the application. The tab's count stays the page's: distinct interfaces. A failed
  * read is said above the rows it may leave outdated.
  */
-export default function ApplicationInterfacesTab({ appId, rows, loading, error, onRetry, interfaceHref, applicationHref }: {
+export default function ApplicationInterfacesTab({ appId, rows, loading, error, withheld = false, onRetry, interfaceHref, applicationHref }: {
   appId: string;
   rows: ApplicationInterfaceEntry[];
   loading: boolean;
   /** The read's error, if it failed: a refusal is said as such, anything else offers to try again. */
   error: unknown;
+  /** The person's role closes the interfaces to them: nothing was read, and the tab says so as for a refused read. */
+  withheld?: boolean;
   onRetry: () => void;
   interfaceHref: (id: string) => string;
   applicationHref: (id: string) => string;
@@ -247,14 +249,14 @@ export default function ApplicationInterfacesTab({ appId, rows, loading, error, 
   if (loading) {
     return <Box sx={{ display: 'flex', py: 2 }}><CircularProgress size={20} aria-label={t('common:selects.loadingEllipsis')} /></Box>;
   }
-  const failure = !error ? null : (error as { response?: { status?: number } }).response?.status === 403
+  const failure = !error && !withheld ? null : withheld || (error as { response?: { status?: number } }).response?.status === 403
     ? <Typography sx={muted}>{t('workspace.application.interfaces.instances.withheld')}</Typography>
     : (
       <Alert severity="error" action={<Button color="inherit" size="small" onClick={onRetry}>{t('common:buttons.retry')}</Button>}>
         {t('workspace.application.interfaces.loadFailed')}
       </Alert>
     );
-  if (failure && (rows.length === 0 || accessRefused(error))) return failure;
+  if (failure && (withheld || rows.length === 0 || accessRefused(error))) return failure;
   if (rows.length === 0) return <Typography sx={muted}>{t('workspace.application.interfaces.noInterfaces')}</Typography>;
 
   return (

@@ -14,12 +14,20 @@ type ApplicationProbeResponse = {
   total?: number;
 };
 
+const roleNames = (profile: BusinessContributorProfile) => [profile?.role, ...(profile?.roles || []).map((role) => role.name)]
+  .map((name) => String(name || '').trim().toLowerCase());
+
 export function isBusinessContributorProfile(profile: BusinessContributorProfile): boolean {
-  const names = [
-    profile?.role,
-    ...(profile?.roles || []).map((role) => role.name),
-  ];
-  return names.some((name) => String(name || '').trim().toLowerCase() === 'business contributor');
+  return roleNames(profile).some((name) => name === 'business contributor');
+}
+
+/**
+ * A person whose every role is Business Contributor: the server closes to them what it opens by application only.
+ * With another role, that role may open it, and only the server knows.
+ */
+export function hasOnlyBusinessContributorRole(profile: BusinessContributorProfile): boolean {
+  const names = roleNames(profile).filter(Boolean);
+  return names.length > 0 && names.every((name) => name === 'business contributor');
 }
 
 export function useBusinessContributorApplicationVisibility() {
