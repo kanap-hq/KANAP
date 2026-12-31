@@ -11,6 +11,7 @@ import {
   findMarkdownImageTargets,
   findMarkdownPathLinks,
   hasHtmlTag,
+  isEmailShape,
   isRegExpSpace,
   removeSpacesBeforeLineBreaks,
   removeSvgBlipElements,
@@ -28,6 +29,8 @@ import {
   untilLast,
   wordsInOrder,
 } from '../text-scan';
+import { readTimeZoneHeader } from '../csv-sheet/date';
+import { nameKey } from '../../interface-files/interface-file-classify';
 import { backendPath } from './backend-root';
 
 // The scans give the result of the regular expression they stand for on any text,
@@ -213,10 +216,32 @@ function run() {
   sameAsPattern('size', [...numberPieces, 'cm', 'px', ' '], (t) => t.match(/^([0-9]*\.?[0-9]+)\s*(cm|mm|in|pt|px)$/i), (t) => t.match(/^([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(cm|mm|in|pt|px)$/i));
   assertFast('size', ['1', '1.1'], (t) => /^([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(cm|mm|in|pt|px)$/i.test(`${t}x`));
 
+  // One address, a time zone after a column name, a name without its outer spaces.
+  const shapePieces = ['a', '@', '.', ' ', '\n', '@a', '.b', '\u00a0'];
+  sameAsPattern('isEmailShape', shapePieces, (t) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t), isEmailShape);
+  assertFast('isEmailShape', ['a', 'a.', '@', 'a@', '.'], (t) => [isEmailShape(t), isEmailShape(`a@${t}`), isEmailShape(`a@${t} `)]);
+  const zonePieces = ['(', ')', ' ', 'a', 'Europe/Paris', '\n', '\u00a0', ' (UTC)'];
+  sameAsPattern('readTimeZoneHeader', zonePieces, (t) => {
+    const match = /^\s*(.*?\S)\s*\(\s*([^()]*?)\s*\)\s*$/.exec(t);
+    return match ? { column: match[1], zone: match[2] } : null;
+  }, readTimeZoneHeader);
+  assertFast('readTimeZoneHeader', [' ', 'a ', '(', ' (', ')', ' )', '()'], (t) => [readTimeZoneHeader(`a${t}b`), readTimeZoneHeader(`a (${t})`)]);
+  sameAsPattern('nameKey', [' ', 'a', 'B', '\n', '\t'], (t) => t.replace(/^ +| +$/g, '').toLowerCase(), nameKey);
+  assertFast('nameKey', [' ', ' a'], (t) => nameKey(`a${t}b`));
+
   // DOCX.
   const svgPieces = ['<', 'svgBlip', 'asvg:', 'a1:', ':', '/>', '/', '>', ' ', 'x', '_', '<asvg:svgBlip '];
   sameAsPattern('removeSvgBlipElements', svgPieces, (t) => t.replace(/<(?:[a-zA-Z0-9]+:)?svgBlip\b[\s\S]*?\/>/g, ''), removeSvgBlipElements);
   assertFast('removeSvgBlipElements', ['<svgBlip ', '<asvg:svgBlip ', '<a', 'a:svgBlip ', '<svgBlip/>'], removeSvgBlipElements);
+}
+
+/** One address is checked with isEmailShape: the expression tries every dot of a long text again. */
+function testNoAddressExpressionInSources(): void {
+  const root = backendPath('src');
+  const found = (fs.readdirSync(root, { recursive: true }) as string[])
+    .filter((file) => file.endsWith('.ts') && !file.includes('__tests__') && !file.endsWith('text-scan.ts'))
+    .filter((file) => fs.readFileSync(path.join(root, file), 'utf8').includes('[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/'));
+  assert.deepEqual(found, [], 'use isEmailShape (common/text-scan.ts)');
 }
 
 /** An address is cut with TRAILING_SLASHES: the expression reads a long run of slashes again from each one. */
@@ -230,4 +255,5 @@ function testNoSlashExpressionInSources(): void {
 
 run();
 testNoSlashExpressionInSources();
+testNoAddressExpressionInSources();
 console.log('text-scan.spec OK');

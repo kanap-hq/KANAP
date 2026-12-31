@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { Features } from '../config/features';
 import { AiModelConfig } from './ai-model-config.entity';
+import { modelTimeoutMs } from './ai-limit-bounds';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
 import { AiSettings } from './ai-settings.entity';
 import { AiAgentDefinition } from './control-plane/entities/ai-agent-definition.entity';
@@ -349,7 +350,7 @@ export class AiModelResolverService {
       priceOutputEurPerMtok: parsePriceEurPerMtok(config.price_output_eur_per_mtok),
       priceCacheReadEurPerMtok: parsePriceEurPerMtok(config.price_cache_read_eur_per_mtok ?? null),
       reasoningEffort: reasoningEffortToSend(config.provider, config.model, config.reasoning_effort),
-      timeoutMs: config.llm_timeout_ms ?? null,
+      timeoutMs: modelTimeoutMs(config.llm_timeout_ms),
       builtinRateLimits: null,
     };
   }

@@ -6,6 +6,7 @@ import {
   Patch,
   Post,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
@@ -16,6 +17,7 @@ import {
   PROVIDER_TEST_MAX_RETRIES,
   PROVIDER_TEST_MAX_TOKENS,
   PROVIDER_TEST_TIMEOUT_MS,
+  providerTestTotalTime,
 } from '../provider-test.constants';
 import { AiProviderRegistry } from '../providers/ai-provider-registry.service';
 import { AiProviderTestResult, AiStreamEvent } from '../providers/ai-provider.types';
@@ -25,7 +27,9 @@ import { UpdateFreeMessageLimitDto } from './dto/update-free-message-limit.dto';
 import { AiBuiltinUsageService } from './ai-builtin-usage.service';
 import { BUILTIN_REASONING_EFFORT, PlatformAiConfigService } from './platform-ai-config.service';
 import { PLATFORM_AI_LIMIT_BOUNDS } from './platform-ai-limits';
-import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../../common/request-db-timeouts';
+import { createRequestCommitThenRun } from '../../common/import-connection';
+import { RATE_LIMITS } from '../../common/rate-limit';
+import { OutsideCallLimit } from '../../common/rate-limit.guard';
 
 @UseGuards(MultiTenantOnlyGuard, JwtAuthGuard, PlatformAdminGuard)
 @Controller('admin/ai')
@@ -60,10 +64,20 @@ export class PlatformAiAdminController {
     return { config };
   }
 
-  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
   @Post('config/test')
-  async testConfig(@Body() body: TestPlatformAiConfigDto): Promise<AiProviderTestResult> {
+  async testConfig(@Body() body: TestPlatformAiConfigDto, @Req() req: unknown): Promise<AiProviderTestResult> {
     const existing = await this.platformAiConfig.getRuntimeConfig().catch(() => null);
+    let result!: AiProviderTestResult;
+    // The request reads and writes nothing more: its connection is not held while the model answers.
+    await createRequestCommitThenRun(req)(async () => { result = await this.testValues(body, existing); });
+    return result;
+  }
+
+  private async testValues(
+    body: TestPlatformAiConfigDto,
+    existing: Awaited<ReturnType<PlatformAiConfigService['getRuntimeConfig']>> | null,
+  ): Promise<AiProviderTestResult> {
     const provider = body.provider ?? existing?.provider ?? null;
     const model = body.model ?? existing?.model ?? null;
     const endpointUrl = body.endpoint_url ?? existing?.endpoint_url ?? null;
@@ -92,6 +106,8 @@ export class PlatformAiAdminController {
     }
 
     const startedAt = Date.now();
+    const abort = new AbortController();
+    const total = providerTestTotalTime();
     try {
       const stream = adapter.createStream({
         model: model!,
@@ -106,11 +122,12 @@ export class PlatformAiAdminController {
         maxRetries: PROVIDER_TEST_MAX_RETRIES,
         // Test with the same capped effort production built-in calls use.
         reasoningEffort: BUILTIN_REASONING_EFFORT,
+        signal: abort.signal,
       });
 
       const iterator = stream[Symbol.asyncIterator]();
       try {
-        const first = await iterator.next();
+        const first = await Promise.race([iterator.next(), total.passed]);
         if (!first.done && (first.value as AiStreamEvent | undefined)?.type === 'error') {
           return {
             ok: false,
@@ -131,8 +148,11 @@ export class PlatformAiAdminController {
           validation_errors: [],
         };
       } finally {
-        // Only the first event is read: closing the stream releases its connection.
-        await iterator.return?.(undefined).catch(() => undefined);
+        // Only the first event is read: closing the stream releases its connection. A provider that
+        // does not hear the abort ends on its own: the answer to the screen does not wait for it.
+        total.clear();
+        abort.abort();
+        void iterator.return?.(undefined).catch(() => undefined);
       }
     } catch (error) {
       return {

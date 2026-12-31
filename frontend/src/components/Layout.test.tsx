@@ -7,6 +7,8 @@ import { ThemeProvider, type Theme } from '@mui/material/styles';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import Layout from './Layout';
 import { writeActiveStep } from './onboarding/activeStep';
+import { SampleDataWorkContext } from './onboarding/sampleDataWork';
+import { ONBOARDING_QUERY_KEY } from './onboarding/useOnboarding';
 import { aiAgentControlApi } from '../ai/aiApi';
 import { registerLeaveGuard } from '../hooks/leaveGuard';
 import { DeferredPageLocation } from '../lib/deferredPage';
@@ -1369,6 +1371,61 @@ describe('Layout agent badges', () => {
     access.subscription = null;
     renderShell();
     await waitFor(() => expect(aiAgentControlApi.getBadges).toHaveBeenCalled());
+  });
+});
+
+describe('Layout while the workspace is erased or loaded', () => {
+  afterEach(() => {
+    access.profile.id = null;
+    access.deploymentMode = 'multi-tenant';
+    onboardingGet.mockReset();
+  });
+
+  const state = (status: string) => ({
+    angle: null, mode: 'example', chosen_at: null, can_choose: true, steps: [], next_step: null, completed: false, dismissed_at: null,
+    sample_data: { status, step: null }, reset_in_progress: status === 'resetting',
+  });
+  function Page() {
+    return <div data-testid="work">{String(React.useContext(SampleDataWorkContext))}</div>;
+  }
+  function renderPage() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/it/applications']}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/it/*" element={<Page />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return client;
+  }
+
+  it('tells the page on screen what runs, then that it ended', async () => {
+    access.profile.id = 'user-1';
+    onboardingGet.mockResolvedValue(state('resetting'));
+    const client = renderPage();
+    expect(screen.getByTestId('work')).toHaveTextContent('false');
+    await waitFor(() => expect(screen.getByTestId('work')).toHaveTextContent('resetting'));
+    onboardingGet.mockResolvedValue(state('loading'));
+    await act(async () => { client.setQueryData(ONBOARDING_QUERY_KEY, state('loading')); });
+    await waitFor(() => expect(screen.getByTestId('work')).toHaveTextContent('loading'));
+    onboardingGet.mockResolvedValue(state('loaded'));
+    await act(async () => { client.setQueryData(ONBOARDING_QUERY_KEY, state('loaded')); });
+    await waitFor(() => expect(screen.getByTestId('work')).toHaveTextContent('false'));
+  });
+
+  it('says nothing on-premise, where there is no onboarding', async () => {
+    access.profile.id = 'user-1';
+    access.deploymentMode = 'single-tenant';
+    onboardingGet.mockResolvedValue(state('loading'));
+    renderPage();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.getByTestId('work')).toHaveTextContent('false');
+    expect(onboardingGet).not.toHaveBeenCalled();
   });
 });
 

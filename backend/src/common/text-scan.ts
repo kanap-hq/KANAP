@@ -550,6 +550,15 @@ export function findEmailAddresses(text: string): Span[] {
   return spans;
 }
 
+/** `/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)`: a value that has the shape of one e-mail address. */
+export function isEmailShape(text: string): boolean {
+  const at = text.indexOf('@');
+  if (at < 1 || text.indexOf('@', at + 1) !== -1 || /\s/.test(text)) return false;
+  // A "." with a character on each side of it, after the "@".
+  const dot = text.indexOf('.', at + 2);
+  return dot !== -1 && dot < text.length - 1;
+}
+
 /** `text.replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, replacement)`. */
 export function replaceEmailAddresses(text: string, replacement: string): string {
   return replaceSpans(text, findEmailAddresses(text), () => replacement);

@@ -4,6 +4,7 @@ import { EntityManager } from 'typeorm';
 import { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { parseExportPagination, parsePagination } from '../common/pagination';
 import { compareText } from '../common/list-sort';
+import { parentChains } from '../common/parent-chains';
 import { isActiveAt, parseEndOfValidityInput, resolveLifecycleState, StatusState } from '../common/status';
 import { COST_CENTER_KINDS, CostCenterKind } from './cost-center.entity';
 import { CostCenterTreeNode, loadCostCenterTree } from './cost-center-tree.util';
@@ -157,6 +158,7 @@ export function validateCostCenterGraph(input: {
     }
   }
 
+  const { loops } = parentChains(after.keys(), (id) => after.get(id)?.parent_id);
   for (const [id, node] of after) {
     const stored = before.get(id);
     const changed = !stored
@@ -206,15 +208,7 @@ export function validateCostCenterGraph(input: {
       issues.push({ id, field: 'parent_id', message: `Only a group can be a parent. ${parent.code} is a cost center.` });
       continue;
     }
-    // Walk up from the new parent; the bound stops on a loop that does not pass through this node.
-    let current: string | null = parent.id;
-    for (let hop = 0; current && hop <= after.size; hop += 1) {
-      if (current === id) {
-        issues.push({ id, field: 'parent_id', message: `${node.name} cannot move under ${parent.name}, which is inside it.` });
-        break;
-      }
-      current = after.get(current)?.parent_id ?? null;
-    }
+    if (loops.has(id)) issues.push({ id, field: 'parent_id', message: `${node.name} cannot move under ${parent.name}, which is inside it.` });
   }
   return issues;
 }

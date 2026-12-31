@@ -7,6 +7,7 @@ import { modelKeyDestination } from '../common/secret-destination';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
 import { textOrNull } from '../common/text-or-null';
 import { AiModelConfig, AiModelProvider } from './ai-model-config.entity';
+import { AI_MODEL_TIMEOUT_MS_BOUNDS, assertWholeNumberInBounds, modelTimeoutMs } from './ai-limit-bounds';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
 import { AiSettings } from './ai-settings.entity';
 import { AiAgentDefinition } from './control-plane/entities/ai-agent-definition.entity';
@@ -391,7 +392,7 @@ export class AiModelConfigService {
       price_output_eur_per_mtok: parsePrice(config.price_output_eur_per_mtok),
       price_cache_read_eur_per_mtok: parsePrice(config.price_cache_read_eur_per_mtok ?? null),
       reasoning_effort: config.reasoning_effort ?? null,
-      llm_timeout_ms: config.llm_timeout_ms ?? null,
+      llm_timeout_ms: modelTimeoutMs(config.llm_timeout_ms),
       status: config.status,
       is_default: config.is_default,
       used_by: usedBy,
@@ -510,9 +511,7 @@ export class AiModelConfigService {
     }
     if (Object.prototype.hasOwnProperty.call(input, 'llm_timeout_ms')) {
       const value = input.llm_timeout_ms;
-      if (value != null && (!Number.isInteger(value) || value <= 0)) {
-        throw new BadRequestException('llm_timeout_ms must be a positive integer.');
-      }
+      assertWholeNumberInBounds('llm_timeout_ms', value, AI_MODEL_TIMEOUT_MS_BOUNDS);
       config.llm_timeout_ms = value ?? null;
     }
   }

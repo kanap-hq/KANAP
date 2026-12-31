@@ -551,10 +551,17 @@ async function anchorPhases(rows: CsvImportRow[], context: CsvImportContext): Pr
     [context.tenantId, [...new Set(candidates.map((entry) => entry.projectId))], [...new Set(parsedIds)]],
   );
   const phaseById = new Map(phases.map((phase) => [phase.id.toLowerCase(), phase]));
+  const phasesOf = new Map<string, typeof phases>();
+  for (const phase of phases) {
+    const project = phase.project_id.toLowerCase();
+    const known = phasesOf.get(project);
+    if (known) known.push(phase);
+    else phasesOf.set(project, [phase]);
+  }
   const MISSING = new Set(['CSV_REFERENCE_NOT_FOUND_CLEARED', 'CSV_REFERENCE_NOT_FOUND_KEPT']);
   for (const { row, projectId } of candidates) {
     const cell = cellText(row, 'phase_name');
-    const own = phases.filter((phase) => phase.project_id.toLowerCase() === projectId);
+    const own = phasesOf.get(projectId) ?? [];
     const missing = row.warnings.find((warning) => warning.column === 'phase_name' && MISSING.has(String(warning.code)));
     const take = (phase: { id: string }) => {
       row.parsed.phase_id = phase.id;

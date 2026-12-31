@@ -29,7 +29,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { createRequestReleaseConnection } from '../common/import-connection';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import {
   CreateInterfaceInput,
   UpdateInterfaceInput,
@@ -344,6 +344,7 @@ export class InterfacesController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -351,6 +352,7 @@ export class InterfacesController {
     @Param('id') id: string,
     @Param('slotKey') slotKey: string,
     @Body() body: { source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
@@ -360,7 +362,7 @@ export class InterfacesController {
       slotKey,
       body?.source_url || '',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 

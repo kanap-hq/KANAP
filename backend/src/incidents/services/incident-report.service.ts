@@ -5,6 +5,7 @@ import { formatDateInWords } from '../../i18n/date-words';
 import { shippedLabelIn } from '../../it-ops-settings/catalog-shipped-labels';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { isIncidentReviewSystemTemplate } from '../../knowledge/integrated-document.constants';
+import { INCIDENT_DURATION_WORDS, incidentDurationText } from '../incident-duration';
 import { incidentRef } from './incidents-base.service';
 import { IncidentRecordOpts, IncidentRecordService } from './incident-record.service';
 import { PRODUCT_NAME } from '../../config/product';
@@ -22,6 +23,7 @@ export type ReportLabels = {
   detected: string;
   started: string;
   resolved: string;
+  duration: string;
   closed: string;
   properties: string;
   category: string;
@@ -164,6 +166,7 @@ const LABELS: Record<ReportLang, ReportLabels> = {
     detected: 'Detected',
     started: 'Started',
     resolved: 'Resolved',
+    duration: INCIDENT_DURATION_WORDS.en.label,
     closed: 'Closed',
     properties: 'Properties',
     category: 'Category',
@@ -236,6 +239,7 @@ const LABELS: Record<ReportLang, ReportLabels> = {
     detected: 'Détecté',
     started: 'Débuté',
     resolved: 'Résolu',
+    duration: INCIDENT_DURATION_WORDS.fr.label,
     closed: 'Clôturé',
     properties: 'Propriétés',
     category: 'Catégorie',
@@ -309,6 +313,7 @@ const LABELS: Record<ReportLang, ReportLabels> = {
     detected: 'Erkannt',
     started: 'Begonnen',
     resolved: 'Behoben',
+    duration: INCIDENT_DURATION_WORDS.de.label,
     closed: 'Geschlossen',
     properties: 'Eigenschaften',
     category: 'Kategorie',
@@ -381,6 +386,7 @@ const LABELS: Record<ReportLang, ReportLabels> = {
     detected: 'Detectado',
     started: 'Inicio',
     resolved: 'Resuelto',
+    duration: INCIDENT_DURATION_WORDS.es.label,
     closed: 'Cerrado',
     properties: 'Propiedades',
     category: 'Categoría',
@@ -807,10 +813,12 @@ export function buildMarkdown(
   const detected = when(incident.detected_at);
   const started = when(incident.started_at);
   const resolved = when(incident.resolved_at);
+  const duration = incidentDurationText(incident.detected_at, incident.resolved_at, lang);
   const closed = when(incident.closed_at);
   if (detected) headerLines.push(`- **${labels.detected}:** ${escapeMd(detected)}`);
   if (started) headerLines.push(`- **${labels.started}:** ${escapeMd(started)}`);
   if (resolved) headerLines.push(`- **${labels.resolved}:** ${escapeMd(resolved)}`);
+  if (duration) headerLines.push(`- **${labels.duration}:** ${escapeMd(duration)}`);
   if (closed) headerLines.push(`- **${labels.closed}:** ${escapeMd(closed)}`);
   sections.push(headerLines.join('\n'));
 

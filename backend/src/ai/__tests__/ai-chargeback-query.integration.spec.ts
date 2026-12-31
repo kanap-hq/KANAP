@@ -401,6 +401,28 @@ async function testACompanyThatOnlyPays(): Promise<void> {
   console.log('ok - chargeback: a company that only pays has its row');
 }
 
+/** Bravo has a cost and a turnover without a rate: a sentence says that only its ratio is missing. */
+async function testARatioWithoutARate(): Promise<void> {
+  await inTransaction(async (runner) => {
+    const s = await seed(runner);
+    await runner.query(`UPDATE companies SET base_currency = 'XTS' WHERE id = $1`, [s.bravo]);
+    const { query } = executors();
+    const ctx = context(runner, s, s.admin);
+    const sentence = `${s.bravoName} receives its share of the costs. Only its IT costs vs turnover ratio is missing: no exchange rate from XTS to EUR for ${Y}.`;
+    const listed: any = await query.execute(ctx, { entity_type: 'chargeback', filters: { level: ['company'] } });
+    const bravo = listed.items.find((item: any) => item.metadata.company === s.bravoName);
+    assert.ok(bravo.metadata.amount > 0, 'Bravo receives its share');
+    assert.equal(bravo.metadata.cost_vs_turnover_pct, null);
+    const lines: any = await query.execute(ctx, { entity_type: 'chargeback_lines', filters: { company: s.bravoName } });
+    for (const [family, result] of [['chargeback', listed], ['chargeback_lines', lines]] as const) {
+      const warnings: string[] = result.chargeback.warnings;
+      assert.ok(warnings.includes(sentence), `${family}: ${JSON.stringify(warnings)}`);
+      assert.ok(warnings.every((text) => !text.includes('fx_missing')), `${family}: no code`);
+    }
+  });
+  console.log('ok - chargeback: a missing ratio is a sentence');
+}
+
 /** The paid amount of each paying company equals the budget lines summed by paying company. */
 async function testPaidEqualsTheBudgetLines(): Promise<void> {
   await inTransaction(async (runner) => {
@@ -595,6 +617,7 @@ async function run(): Promise<void> {
       ['global as the report', testGlobalAsTheReport],
       ['company as the report', testCompanyAsTheReport],
       ['a company that only pays', testACompanyThatOnlyPays],
+      ['a ratio without a rate', testARatioWithoutARate],
       ['paid equals the budget lines', testPaidEqualsTheBudgetLines],
       ['departments of the same name', testDepartmentsOfTheSameName],
       ['reporting right', testReportingRight],

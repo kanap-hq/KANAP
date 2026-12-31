@@ -409,7 +409,9 @@ export class AiAgentLlmClient {
         ? {
           failure: {
             kind: 'timeout',
-            message: `LLM call timed out after ${response.timeoutMs}ms for task "${input.taskName}" before completing its output; increase ${input.timeoutEnvName} to allow more time.`,
+            message: `LLM call timed out after ${response.timeoutMs}ms for task "${input.taskName}" before completing its output; ${response.runtime.modelTimeoutMs != null
+              ? 'this is the timeout set on the model, in the AI settings.'
+              : `increase ${input.timeoutEnvName} to allow more time.`}`,
           },
         }
         : annotateTruncation(

@@ -110,7 +110,6 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/ai-model-configs.controller.ts', member: 'setDefault', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-model-configs.controller.ts', member: 'clearDefault', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-model-configs.controller.ts', member: 'test', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
-  { file: 'ai/ai-model-configs.controller.ts', member: 'test', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
 
   // AI settings and administration.
   { file: 'ai/ai-settings.controller.ts', member: 'AiSettingsController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['getBuiltinUsage', 'getSettings', 'testGlpi', 'updateSettings'] },
@@ -119,13 +118,11 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/ai-settings.controller.ts', member: 'getBuiltinUsage', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'getBuiltinUsage', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-settings.controller.ts', member: 'testGlpi', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
-  { file: 'ai/ai-settings.controller.ts', member: 'testGlpi', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-integrations.controller.ts', member: 'AiIntegrationsController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['listMonitoring', 'savePrtg', 'testPrtg'] },
   { file: 'ai/ai-integrations.controller.ts', member: 'listMonitoring', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-integrations.controller.ts', member: 'listMonitoring', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-integrations.controller.ts', member: 'savePrtg', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-integrations.controller.ts', member: 'testPrtg', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
-  { file: 'ai/ai-integrations.controller.ts', member: 'testPrtg', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-admin-overview.controller.ts', member: 'AiAdminOverviewController', site: 'skip_tenant_transaction', class: 'reserved', reason: AI_SETTINGS , routes: ['getOverview'] },
   { file: 'ai/ai-admin-overview.controller.ts', member: 'getOverview', site: 'tenant_executor_run', class: 'reserved', reason: AI_SETTINGS },
   { file: 'ai/ai-admin-overview.controller.ts', member: 'getOverview', site: 'transaction_false', class: 'reserved', reason: AI_SETTINGS },
@@ -187,6 +184,8 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runRead', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runRead', site: 'transaction_false', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runTransaction', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
+  { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'previewAgentTargeting', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; one short read before and after the calls to the connected tool` },
+  { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'getAgentTargetingOptions', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; one short read before and after the calls to the connected tool` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.service.ts', member: 'getAgentTargetingOptions', site: 'transaction_false', class: 'reserved', reason: `${AGENT_SCREENS}; background refresh through runWithContext, which refuses a limited person without a transaction` },
 
   // Exchange rates, Netbox and the GLPI inventory: no table of the budget block.

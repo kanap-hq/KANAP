@@ -1,4 +1,4 @@
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { AiExecutionContextWithManager, AiExecutionContextWithRun } from '../../ai.types';
 import {
   MONITORING_ACK_STATES,
   MONITORING_ALERT_STATUS_VALUES,
@@ -121,7 +121,8 @@ export type ProviderAdapterRuntime = {
   timeoutSeconds: number | null;
 };
 
-export type ProviderContext = AiExecutionContextWithManager & {
+/** An agent run holds its connection; a screen that reads the outside server takes one per read (`inTenant`). */
+export type ProviderContext = (AiExecutionContextWithManager | AiExecutionContextWithRun) & {
   adapterRuntime?: ProviderAdapterRuntime | null;
 };
 

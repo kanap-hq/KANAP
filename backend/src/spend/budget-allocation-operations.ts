@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { DeepPartial, EntityManager, In } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { parseDecimalLiteral, rescale } from '../common/decimal';
 import { AmountScope } from './amounts-write.util';
 import { currentTenantId, loadItemsValidIn, loadVersions } from './budget-column-operations';
 import { SpendAllocation } from './spend-allocation.entity';
@@ -452,23 +453,18 @@ const PCT_SCALE = 4;
  */
 export function storedAllocationPct(value: number | string | null | undefined): string {
   const text = String(value ?? 0).trim();
-  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(text);
-  if (!match || (!match[2] && !match[3])) return text;
-  const [, sign, whole = '', fraction = '', exponent = '0'] = match;
-  const digits = BigInt(`${whole}${fraction}` || '0');
-  // value × 10^4 = digits × 10^shift
-  const shift = Number(exponent) - fraction.length + PCT_SCALE;
-  let scaled = digits;
-  if (shift >= 0) {
-    scaled = digits * 10n ** BigInt(shift);
-  } else {
-    const divisor = 10n ** BigInt(-shift);
-    scaled = digits / divisor;
-    if ((digits % divisor) * 2n >= divisor) scaled += 1n;
+  let literal: { mantissa: bigint; scale: number };
+  try {
+    literal = parseDecimalLiteral(text);
+  } catch {
+    return text;
   }
+  const { mantissa, scale } = literal;
+  const negative = mantissa < 0n;
+  const scaled = rescale(negative ? -mantissa : mantissa, scale, PCT_SCALE);
   const padded = scaled.toString().padStart(PCT_SCALE + 1, '0');
   const stored = `${padded.slice(0, -PCT_SCALE)}.${padded.slice(-PCT_SCALE)}`;
-  return sign === '-' && scaled !== 0n ? `-${stored}` : stored;
+  return negative && scaled !== 0n ? `-${stored}` : stored;
 }
 
 /**

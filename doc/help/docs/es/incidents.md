@@ -262,10 +262,12 @@ Los plazos y umbrales dependen de su jurisdicción y de su sector. Kadratis regi
 - La evidencia en sí, como archivos adjuntos y documentos enlazados
 - La revisión del incidente, con la causa raíz, las acciones correctivas y las lecciones aprendidas, conservada versión a versión, y las tareas de seguimiento que demuestran que las acciones se llevaron a cabo
 - Vistas filtradas por periodo, gravedad, categoría o indicador de conformidad, directamente desde la lista
-- Una exportación del registro en CSV o Excel (**Exportar** en la lista), para los auditores y para su propio archivo. El archivo empieza por la referencia INC. Sigue los filtros, la búsqueda y el orden de la lista, y cuando hay un filtro activo el diálogo indica cuántos incidentes se exportan. Los incidentes restringidos se omiten salvo que tenga derecho a verlos; el archivo incluye una columna importable **Restringir a los administradores del registro**
+- Una exportación del registro en CSV o Excel (**Exportar** en la lista), para los auditores y para su propio archivo. El archivo empieza por la referencia INC e indica la **Duración** de cada incidente resuelto, tal como la muestra su página. Sigue los filtros, la búsqueda y el orden de la lista, y cuando hay un filtro activo el diálogo indica cuántos incidentes se exportan. Los incidentes restringidos se omiten salvo que tenga derecho a verlos; el archivo incluye una columna importable **Restringir a los administradores del registro**
 - Un informe PDF de un solo incidente (**Exportar PDF** en el espacio de trabajo), para el auditor que quiere una ficha en lugar de todo el registro
 
 **Importar un registro existente**: **Importar** en la lista acepta un archivo CSV o un libro de Excel (`.xlsx`). Deje la columna de referencia vacía para crear incidentes (Kadratis asigna los siguientes números INC), o conserve la referencia INC-N para actualizar los registros correspondientes. Una referencia que no corresponde a ningún incidente que usted pueda ver rechaza la fila, y la comprobación lo indica: vacíe la celda para crear el incidente. Con **Solo actualizar los existentes**, esa fila se omite. Cada incidente importado recibe una entrada de diario que indica que procede de un archivo. Exporte primero, o descargue la plantilla vacía, si quiere la disposición exacta de las columnas. La plantilla no tiene en cuenta los filtros de la lista.
+
+La columna **Duración** se calcula a partir de las fechas de detección y de resolución. La importación la ignora y lo indica en su informe.
 
 Los encabezados, la gravedad y el estado se escriben en el idioma de la exportación. La importación acepta encabezados y valores en cualquiera de los cuatro idiomas, así como los códigos técnicos (`major`, `in_progress`). Un valor desconocido se rechaza, y el mensaje lista los nombres aceptados.
 
@@ -289,7 +291,7 @@ Abra un incidente y haga clic en **Exportar PDF** en las acciones de la cabecera
 
 El informe sigue el idioma de la interfaz (inglés, francés, alemán o español). Se compone en este orden:
 
-1. Cabecera y propiedades del incidente
+1. Cabecera (gravedad, estado, fechas y, una vez resuelto el incidente, su duración) y propiedades del incidente
 2. La descripción breve
 3. La revisión del incidente tal como está redactada en ese momento, con su formato y sus imágenes
 4. El diario en orden cronológico, incluidas las versiones de la revisión a las que remiten las entradas
