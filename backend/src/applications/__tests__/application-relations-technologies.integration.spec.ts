@@ -126,8 +126,8 @@ async function testSupportEndMatchesTheReport() {
 
     const rows = (await relationsService().getRelations(seed.appId, context(runner.manager, seed))).technologies ?? [];
     const tab = (id: string) => rows.find((row) => row.id === id)!;
-    const report = await new EndOfSupportService(new TechnologyReachService(), {} as any)
-      .deadlines({ type: 'technology', horizon_months: 36 }, { manager: runner.manager, tenantId: t }, { scope: undefined });
+    const report = await new EndOfSupportService(new TechnologyReachService(), { getSettings: async () => ({ serverKinds: [] }) } as any)
+      .deadlines({ horizon_months: 36 }, { manager: runner.manager, tenantId: t }, { scope: undefined });
     const deadline = (versionId: string) => report.items.find((item) => item.version_id === versionId)!;
     const [{ id: sql2019 }] = await runner.query(`SELECT id FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [t, seed.tech.sql]);
 

@@ -1,17 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query, Res, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/permission.guard';
 import { RequireLevel } from '../../auth/require-level.decorator';
 import { resolveBusinessContributorScopeForUser } from '../../auth/business-contributor-scope';
 import { Tenant, TenantRequest } from '../../common/decorators/tenant.decorator';
-import { reportExportBody, reportExportRequest, writeReportExport } from '../../common/report-export';
+import { paged } from '../../common/list-rows';
+import { reportExportBody, reportExportRequest, writeReportExport, type ReportExport } from '../../common/report-export';
 import { hasLevel } from '../technologies.controller';
 import type { ApplicationsReach } from '../technology-links.service';
 import { requireManager } from '../technology-rows';
 import { incidentViewerFromContext } from '../../incidents/incident-visibility';
 import type { ActionReach, ActionType } from './deadline-actions';
 import { ACTION_MODULES, actionTypeOf, DeadlineActionLinksService } from './deadline-action-links.service';
+import { deadlinesExport, gapsExport } from './end-of-support-export';
+import { deadlineRows, gapRows, rowsQueryOf, unreadFields } from './end-of-support-rows';
 import { EndOfSupportService, type ReportOpts } from './end-of-support.service';
 
 /**
@@ -52,13 +55,19 @@ export class EndOfSupportController {
   }
 
   /**
-   * The deadlines: `?horizon_months=6|12|24|36` (12 by default), `?type=` optional (one type, or several
-   * comma separated), `?handling=none,requested,late,uncovered` optional.
+   * The deadlines within `?horizon_months=6|12|24|36` (12 by default), one page of a list (`page`, `limit`,
+   * `sort`, `filters`, `q`, on the fields of `DEADLINE_FIELDS`), or the one of `key` (the open row, read again).
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get()
-  async deadlines(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+  async deadlines(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Query('key') key?: string) {
+    const report = await this.deadlineReport(query, ctx);
+    const rows = key ? report.items.filter((row) => row.key === key) : deadlineRows(report.items, rowsQueryOf(query, unreadFields(report)));
+    return { ...report, ...paged(rows, query) };
+  }
+
+  private async deadlineReport(query: Record<string, unknown>, ctx: TenantRequest) {
     return this.svc.deadlines(query, this.opts(ctx), await this.applicationsReach(ctx), await this.actionReach(ctx));
   }
 
@@ -94,24 +103,34 @@ export class EndOfSupportController {
     };
   }
 
-  /** The missing data that keeps the report from answering. */
+  /** The missing data that keeps the report from answering, one page of a list (the fields of `GAP_FIELDS`). */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get('gaps')
-  async gaps(@Tenant() ctx: TenantRequest) {
-    return this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
+  async gaps(@Query() query: Record<string, unknown>, @Tenant() ctx: TenantRequest) {
+    const report = await this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
+    return { ...report, ...paged(gapRows(report.items, rowsQueryOf(query)), query) };
   }
 
   /**
-   * One list as a CSV or Excel file (`?list=deadlines|gaps`, `horizon_months`, `type`, `handling`, `format`, `language`),
-   * from the same calls as the screen; a path ending with /export: recorded as an export.
+   * One list as a CSV or Excel file (`?list=deadlines|gaps`, `horizon_months`, `format`, `language`): the rows of the
+   * screen (`filters`, `sort`, `q`) and the columns it shows (`fields`). A path ending with /export: recorded as an export.
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'reader')
   @Get('export')
   async export(@Query() query: Record<string, unknown>, @Res() res: Response, @Tenant() ctx: TenantRequest) {
-    const request = await reportExportRequest(query, ctx, ['list', 'horizon_months', 'type', 'handling']);
-    const exp = await this.svc.exportTable(query, request.language, this.opts(ctx), await this.applicationsReach(ctx), await this.actionReach(ctx));
+    const request = await reportExportRequest(query, ctx, ['list', 'horizon_months', 'filters', 'sort', 'q', 'fields']);
+    const list = query.list || 'deadlines';
+    if (list !== 'deadlines' && list !== 'gaps') throw new BadRequestException('list must be deadlines or gaps.');
+    let exp: ReportExport;
+    if (list === 'gaps') {
+      const { items } = await this.svc.gaps(this.opts(ctx), await this.applicationsReach(ctx));
+      exp = gapsExport(items, { ...rowsQueryOf(query), fields: query.fields }, request.language);
+    } else {
+      const report = await this.deadlineReport(query, ctx);
+      exp = deadlinesExport(report, { ...rowsQueryOf(query, unreadFields(report)), fields: query.fields }, request.language);
+    }
     res.send(await reportExportBody(res, writeReportExport(exp, request)));
   }
 }

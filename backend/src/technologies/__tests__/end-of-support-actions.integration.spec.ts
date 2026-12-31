@@ -10,18 +10,22 @@ import { deleteItemTasks } from '../../spend/item-delete-cleanup';
 import { DeadlineActionLinksService } from '../reports/deadline-action-links.service';
 import { deadlineTargetOf, type ActionReach, type ActionType } from '../reports/deadline-actions';
 import { EndOfSupportController } from '../reports/end-of-support.controller';
+import { deadlinesExport } from '../reports/end-of-support-export';
+import { deadlineRows } from '../reports/end-of-support-rows';
 import { EndOfSupportService } from '../reports/end-of-support.service';
 import { TechnologyReachService } from '../technology-reach.service';
 import { application, asset, assign, contains, installed, one, technology, version } from './technologies.fixtures';
 
 // What deals with a deadline of the "End of support" report, against a real database, in transactions
 // rolled back at the end: the projects, requests and tasks attached to it and those only linked, what
-// a converted request or task became, the states, the `handling` filter, attaching and detaching, and
+// a converted request or task became, the states, the "Handled by" filter, attaching and detaching, and
 // who may.
 
 const ALL = { scope: undefined };
 const REACH: ActionReach = { reads: { project: true, request: true, task: true }, viewer: { userId: null, isAdmin: true } };
 const reading = (...types: ActionType[]): ActionReach => ({ ...REACH, reads: { project: types.includes('project'), request: types.includes('request'), task: types.includes('task') } });
+
+const handledBy = (...values: string[]) => ({ action_state: { filterType: 'set', values } });
 
 function addMonths(day: string, months: number): string {
   const d = new Date(`${day}T00:00:00Z`);
@@ -99,9 +103,10 @@ async function seed(runner: QueryRunner, tag: string) {
   const set = (key: string, projectId: string, add: boolean, over: Record<string, unknown> = {}) => links.set(key, { type: 'project', id: projectId }, add, {
     manager: runner.manager, tenantId, userId: null, reach: REACH, writes: { infrastructure: true, applications: true }, ...over,
   });
-  const read = async (query: Record<string, unknown> = {}, reach: ActionReach = REACH) => {
-    const report = await service().deadlines(query, { manager: runner.manager, tenantId }, ALL, reach);
-    return new Map(report.items.map((row) => [row.key, row]));
+  /** `handling`: the values ticked in the "Handled by" filter. */
+  const read = async ({ handling }: { handling?: string[] } = {}, reach: ActionReach = REACH) => {
+    const report = await service().deadlines({}, { manager: runner.manager, tenantId }, ALL, reach);
+    return new Map(deadlineRows(report.items, { filters: handling ? handledBy(...handling) : null }).map((row) => [row.key, row]));
   };
   return {
     tenantId, today, end, project, request, task, convert, link, read, set, setAny,
@@ -285,15 +290,13 @@ async function testFilter() {
     const g = await seed(runner, 'eosa-filter');
     await g.attach(g.keys.app, await g.project('In time', g.before));
     await g.attach(g.keys.host, await g.project('Late', g.after));
-    const keys = async (handling: unknown) => Array.from((await g.read({ handling })).keys()).sort();
+    const keys = async (...handling: string[]) => Array.from((await g.read({ handling })).keys()).sort();
     const none = [g.keys.db1, g.keys.db2, g.keys.os];
     assert.deepEqual(await keys('none'), [...none].sort());
     assert.deepEqual(await keys('late'), [g.keys.host]);
-    assert.deepEqual(await keys('none,late'), [...none, g.keys.host].sort());
-    assert.equal((await keys('')).length, 5, 'empty: every deadline');
-    await assert.rejects(g.read({ handling: 'planned' }), /handling must be one of none, requested, late/);
-    await assert.rejects(g.read({ handling: 'none,none' }), /handling names a value twice/);
-    await assert.rejects(g.read({ handling: ['none'] }), /handling must be given once/);
+    assert.deepEqual(await keys('none', 'late'), [...none, g.keys.host].sort());
+    assert.equal((await g.read()).size, 5, 'no filter: every deadline');
+    assert.deepEqual(await keys(), [], 'none ticked: none');
   });
 }
 
@@ -305,7 +308,7 @@ async function testUncovered() {
     const row = async (key = g.keys.db1, reach: ActionReach = REACH) => (await g.read({}, reach)).get(key)!;
     const left = async () => (await row()).uncovered_servers!.map((server) => server.id).sort();
     const cover = (table: string, column: string, id: string, asset: string) => runner.query(`INSERT INTO ${table} (tenant_id, ${column}, asset_id) VALUES ($1, $2, $3)`, [g.tenantId, id, asset]);
-    const filtered = async (handling: string) => Array.from((await g.read({ handling })).keys()).sort();
+    const filtered = async (...handling: string[]) => Array.from((await g.read({ handling })).keys()).sort();
     assert.deepEqual(await left(), [s1, s2].sort(), 'nothing attached: every server');
     assert.deepEqual(await filtered('uncovered'), [], 'the filter wants something attached');
 
@@ -316,7 +319,7 @@ async function testUncovered() {
     await cover('task_assets', 'task_id', task, g.assets.s3);
     assert.deepEqual([await left(), (await row()).actions![0].server_count], [[s2], 1], 'a server of another version does not count');
     assert.deepEqual(await filtered('uncovered'), [g.keys.db1]);
-    assert.deepEqual(await filtered('none,uncovered'), [g.keys.db1, g.keys.db2, g.keys.os, g.keys.app, g.keys.host].sort());
+    assert.deepEqual(await filtered('none', 'uncovered'), [g.keys.db1, g.keys.db2, g.keys.os, g.keys.app, g.keys.host].sort());
 
     const request = await g.request('Second server', g.before);
     await cover('portfolio_request_assets', 'request_id', request, s2);
@@ -362,9 +365,9 @@ async function testRights() {
     const reader = await user('Report reader');
     const contributor = await user('Business Contributor');
     const controller = new EndOfSupportController(service(), new DeadlineActionLinksService(new AuditService(undefined as any)));
-    const get = (userId: string, permissions: Record<string, string>, query: Record<string, unknown> = {}) => controller.deadlines(query, {
+    const get = (userId: string, permissions: Record<string, string>, query: Record<string, unknown> = {}, key?: string) => controller.deadlines(query, {
       manager: runner.manager, tenantId: g.tenantId, userId, isAdmin: false, permissions: { infrastructure: 'reader', applications: 'reader', ...permissions },
-    } as any);
+    } as any, key);
 
     const full = await get(reader, { portfolio_projects: 'reader' });
     assert.deepEqual(full.action_types, ['project']);
@@ -394,8 +397,17 @@ async function testRights() {
     assert.equal(await attach(limited, g.keys.db1), true);
     assert.equal(await attach(reader, g.keys.app), true);
 
-    await assert.rejects(get(reader, {}, { handling: 'none' }), /right to read every project/);
-    await assert.rejects(get(contributor, { portfolio_projects: 'reader' }, { handling: 'none' }), /right to read every project/);
+    // A filter on what they do not read is left out: an empty list would read as "none".
+    const filters = JSON.stringify({ ...handledBy('none'), server_count: { filterType: 'number', type: 'greaterThan', filter: 1 } });
+    for (const report of [await get(reader, {}, { filters }), await get(contributor, { portfolio_projects: 'reader' }, { filters })]) {
+      assert.deepEqual(report.items.map((row) => row.key), [g.keys.db1], 'the other filter applies');
+    }
+    // One page of the list, with its total.
+    const page = await get(reader, { portfolio_projects: 'reader' }, { limit: '2', page: '2', sort: 'subject_name:DESC' });
+    assert.deepEqual([page.items.length, page.total, page.page, page.limit], [2, 5, 2, 2]);
+    // The open row read again, what the reader may not read still counted without its name.
+    const alone = await get(reader, {}, {}, g.keys.app);
+    assert.deepEqual(alone.items.map((row) => [row.key, row.actions, row.action_state]), [[g.keys.app, null, null]]);
   });
 }
 
@@ -407,31 +419,30 @@ async function testExport() {
     await g.attach(g.keys.app, await g.project('First', g.before));
     await g.attach(g.keys.host, await g.project('Late', g.after));
     const opts = { manager: runner.manager, tenantId: g.tenantId };
-    const exp = await service().exportTable({ list: 'deadlines' }, 'en', opts, ALL, REACH);
+    const exportOf = async (query: Record<string, unknown>, language: 'en' | 'fr', reach: ActionReach | null = REACH) =>
+      deadlinesExport(await service().deadlines({}, opts, ALL, reach), query, language);
+    const exp = await exportOf({ fields: 'subject_type,action_state,action_end,uncovered_servers' }, 'en');
     const [table] = exp.tables;
-    assert.deepEqual(table.columns.slice(-6).map((column) => [column.header, column.kind]), [
-      ['Handled by: references', 'text'], ['Handled by: names', 'text'], ['Not visible to you', 'number'], ['Latest planned end', 'date'], ['Handling', 'text'], ['Servers not covered', 'text'],
+    assert.deepEqual(table.columns.slice(1).map((column) => [column.header, column.kind]), [
+      ['Handled by: references', 'text'], ['Handled by: names', 'text'], ['Not visible to you', 'number'], ['Handling', 'text'], ['Latest planned end', 'date'], ['Servers not covered', 'text'],
     ]);
-    const cells = (type: string) => table.rows.find((row) => row[0] === type)!.slice(-6);
-    assert.deepEqual(cells('Application'), ['PRJ-2, PRJ-1', 'First, Second', null, { kind: 'date', iso: g.before }, 'Planned', '']);
-    assert.deepEqual(cells('Hardware'), ['PRJ-3', 'Late', null, { kind: 'date', iso: g.after }, 'Ends too late', '']);
-    assert.deepEqual(cells('Technology').slice(0, 5), ['', '', null, null, 'Nothing planned']);
+    const cells = (type: string) => table.rows.find((row) => row[0] === type)!.slice(1);
+    assert.deepEqual(cells('Application'), ['PRJ-2, PRJ-1', 'First, Second', null, 'Planned', { kind: 'date', iso: g.before }, '']);
+    assert.deepEqual(cells('Hardware'), ['PRJ-3', 'Late', null, 'Ends too late', { kind: 'date', iso: g.after }, '']);
+    assert.deepEqual(cells('Technology').slice(0, 5), ['', '', null, 'Nothing planned', null]);
     assert.match(String(cells('Technology')[5]), /^S\d eosa-export/, 'the servers nothing is linked to, by name');
-    assert.deepEqual(exp.parameters[3], ['Handled by', 'All']);
+    assert.deepEqual(exp.parameters.length, 2, 'the view and the horizon');
     const file = writeReportExport(exp, { format: 'csv', language: 'en', timeZone: 'UTC', generatedAt: new Date('2026-12-25T10:00:00Z'), generatedBy: 'Probe' });
-    assert.match(file.body.toString('utf8'), /Handled by: references,Handled by: names,Not visible to you,Latest planned end,Handling,Servers not covered/);
+    assert.match(file.body.toString('utf8'), /Handled by: references,Handled by: names,Not visible to you,Handling,Latest planned end,Servers not covered/);
 
-    const both = await service().exportTable({ list: 'deadlines', handling: 'none,late' }, 'fr', opts, ALL, REACH);
-    assert.deepEqual(both.parameters[3], ['Traité par', 'Rien de prévu, Finit trop tard']);
+    const both = await exportOf({ filters: handledBy('none', 'late') }, 'fr');
+    assert.deepEqual(both.parameters[2], ['Traité par', 'Rien de prévu, Finit trop tard']);
     assert.equal(both.tables[0].rows.length, 4);
     assert.ok(both.tables[0].rows.every((row) => row[0] !== 'Application'), 'the filter applies');
 
-    const hidden = await service().exportTable({ list: 'deadlines', handling: '' }, 'en', opts, ALL);
+    const hidden = await exportOf({}, 'en', null);
     assert.ok(!hidden.tables[0].columns.some((column) => /handl|planned/i.test(column.header)));
     assert.equal(hidden.tables[0].rows[0].length, hidden.tables[0].columns.length);
-    assert.equal(hidden.parameters.length, 3);
-    await assert.rejects(service().exportTable({ list: 'deadlines', handling: 'none' }, 'en', opts, ALL), /right to read every project/);
-    await assert.rejects(service().exportTable({ list: 'gaps', handling: 'none' }, 'en', opts, ALL, REACH), /deadlines list only/);
   });
 }
 
@@ -514,7 +525,7 @@ async function testTasks() {
     await g.setAny(g.keys.app, 'task', await g.task('Late step', g.after), true);
     now = await row();
     assert.deepEqual([now.action_state, now.actions!.length], ['late', 3]);
-    assert.deepEqual(Array.from((await g.read({ handling: 'requested' })).keys()), []);
+    assert.deepEqual(Array.from((await g.read({ handling: ['requested'] })).keys()), []);
   });
 }
 
@@ -562,7 +573,7 @@ async function testHidden() {
     const row = async (reach: ActionReach) => (await g.read({}, reach)).get(g.keys.app)!;
     let now = await row(reading('task'));
     assert.deepEqual([now.actions, now.hidden_actions, now.action_state], [[], 1, 'hidden']);
-    assert.ok(!Array.from((await g.read({ handling: 'none' }, reading('task'))).keys()).includes(g.keys.app));
+    assert.ok(!Array.from((await g.read({ handling: ['none'] }, reading('task'))).keys()).includes(g.keys.app));
 
     await g.convert(request, await g.project('Secret project', g.before));
     now = await row(reading('request'));

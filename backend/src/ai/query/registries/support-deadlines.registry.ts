@@ -11,7 +11,7 @@ import { AiEntityFilterRegistry } from '../ai-filter.types';
  * caller needs the report's `infrastructure` right; the application rows follow the caller's
  * application read scope, exactly as the service filters them. The service returns a complete,
  * small list: the list is filtered, grouped, sorted and paged in memory
- * (`query/ai-support.query.ts`), never by a second SQL formula. The `aggregate` block is
+ * (`technologies/reports/end-of-support-rows.ts`), never by a second SQL formula. The `aggregate` block is
  * descriptive: `aggregate_entities` groups the same rows in memory and never reads its empty base
  * table.
  *
@@ -60,7 +60,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       ai: 'date',
       grid: 'date',
       type: 'date',
-      description: 'The date that matters: the next end of support, or the one that passed. For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
+      description: 'The end date the report shows: the next end of support, or the one that passed (in extended support, the standard end; `extended_support_end` says until when it runs). For hardware, the end of life or the end of the support contract. YYYY-MM-DD.',
       sortable: true,
       groupable: false,
       aggregable: true,
@@ -102,7 +102,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'server_count',
       type: 'number',
       description: 'Number of servers the deadline reaches (in service, clusters excluded), as the report counts them.',
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     servers: {
@@ -118,7 +118,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'application_count',
       type: 'number',
       description: 'Number of applications the deadline reaches. Null when the caller does not read applications, which is not "none".',
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     applications: {
@@ -136,7 +136,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       description: 'For hardware, the date that matters: end_of_life (the asset end of life) or support_contract (the end of its support contract). Null for every other type.',
       values: ['end_of_life', 'support_contract'],
       discoverable: true,
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     standard_support_end: {
@@ -144,7 +144,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'standard_support_end',
       type: 'date',
       description: 'End of standard support of the technology version, or the application date for an application. YYYY-MM-DD; null when none is recorded.',
-      sortable: false,
+      sortable: true,
       groupable: false,
       blankable: true,
     },
@@ -153,7 +153,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'extended_support_end',
       type: 'date',
       description: 'End of extended support of the technology version. YYYY-MM-DD; null when none is recorded.',
-      sortable: false,
+      sortable: true,
       groupable: false,
       blankable: true,
     },
@@ -165,7 +165,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
         + ACTIONS_UNREAD_NOTE,
       values: [...ACTION_STATES],
       discoverable: true,
-      sortable: false,
+      sortable: true,
       groupable: true,
     },
     actions: {
@@ -181,15 +181,24 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'action_count',
       type: 'number',
       description: 'Number of `actions`. Null when you read no family of them whole, which is not "none".',
-      sortable: false,
+      sortable: true,
       groupable: false,
+    },
+    action_end: {
+      ai: 'action_end',
+      grid: 'action_end',
+      type: 'date',
+      description: 'The last end of `actions`: the work is planned to be over then. YYYY-MM-DD. Null when none of them has a date, or with `action_count` null, which is not "none".',
+      sortable: true,
+      groupable: false,
+      blankable: true,
     },
     hidden_action_count: {
       ai: 'hidden_action_count',
       grid: 'hidden_action_count',
       type: 'number',
       description: 'Number of attached projects, requests and tasks you may not read: they are not in `actions` nor in `action_count`. Above 0, say that something you cannot read is attached, never "none". Null when you read no family of them whole.',
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     other_actions: {
@@ -205,7 +214,7 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
       grid: 'uncovered_server_count',
       type: 'number',
       description: 'For a technology or an operating system, how many of its servers no attached project, request or task is linked to: nothing says that they are dealt with. All of them when nothing is attached. Null for an application or a piece of hardware, when you read no family of actions whole, or when it cannot be known: never "none".',
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     uncovered_servers: {
@@ -224,6 +233,16 @@ export const supportDeadlinesRegistry: AiEntityFilterRegistry = {
     version: 'version',
     date: 'date',
     state: 'state',
+    server_count: 'server_count',
+    application_count: 'application_count',
+    milestone: 'milestone',
+    standard_support_end: 'standard_support_end',
+    extended_support_end: 'extended_support_end',
+    action_state: 'action_state',
+    action_count: 'action_count',
+    hidden_action_count: 'hidden_action_count',
+    uncovered_server_count: 'uncovered_server_count',
+    action_end: 'action_end',
   },
   defaultSort: {
     field: 'date',

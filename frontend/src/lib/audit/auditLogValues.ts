@@ -1982,7 +1982,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   showUnused: 'portfolio:contributors.matrix.showUnused',
   hiddenCategories: 'auditLogs.exportParams.hiddenCategories',
   horizon_months: 'it:pages.endOfSupport.filters.horizon',
-  handling: 'it:pages.endOfSupport.filters.handling',
+  handling: 'it:pages.endOfSupport.columns.handling',
   entities: 'auditLogs.exportParams.entities',
   view: 'ops:reports.costPerFte.show',
   split: 'auditLogs.exportParams.split',
@@ -2146,7 +2146,7 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     none: 'it:pages.endOfSupport.actionStates.none',
     requested: 'it:pages.endOfSupport.actionStates.requested',
     late: 'it:pages.endOfSupport.actionStates.late',
-    uncovered: 'it:pages.endOfSupport.uncovered',
+    uncovered: 'it:pages.endOfSupport.actionStates.uncovered',
   },
   // A portfolio list's status scope: every status.
   status: {
@@ -2458,6 +2458,33 @@ const EXPORT_RESOURCE_CSV_FIELDS: Readonly<Record<string, string>> = {
 };
 const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string>>> = {
   contracts: { next_due_date: 'ops:contracts.columns.nextDue' },
+  'technologies/reports/end-of-support': {
+    subject_type: 'it:pages.endOfSupport.columns.type',
+    subject_name: 'it:pages.endOfSupport.columns.item',
+    version: 'it:pages.endOfSupport.columns.version',
+    date: 'it:pages.endOfSupport.columns.date',
+    state: 'it:pages.endOfSupport.columns.state',
+    action_state: 'it:pages.endOfSupport.columns.handling',
+    server_count: 'it:pages.endOfSupport.columns.servers',
+    application_count: 'it:pages.endOfSupport.columns.applications',
+    extended_support_end: 'it:pages.endOfSupport.columns.extendedEnd',
+    servers: 'it:pages.endOfSupport.columns.serverNames',
+    applications: 'it:pages.endOfSupport.columns.applicationNames',
+    action_end: 'it:pages.endOfSupport.columns.latestEnd',
+    uncovered_servers: 'it:pages.endOfSupport.actionStates.uncovered',
+    gap: 'it:pages.endOfSupport.columns.missing',
+    related: 'it:pages.endOfSupport.columns.linkedTo',
+  },
+};
+
+/** The choices of a column filter such a list has of its own: the texts they are named in. */
+const EXPORT_RESOURCE_VALUE_KEYS: Readonly<Record<string, Record<string, string>>> = {
+  'technologies/reports/end-of-support': {
+    subject_type: 'it:pages.endOfSupport.types',
+    state: 'it:pages.endOfSupport.states',
+    action_state: 'it:pages.endOfSupport.actionStates',
+    gap: 'it:pages.endOfSupport.gaps',
+  },
 };
 
 /** The export's context with the table of the list it holds, when it holds one. */
@@ -2597,6 +2624,10 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
  * (`hasClosedList`, as for the parameters).
  */
 function filterToken(field: string, value: string, context: AuditValueContext): ExportPiece {
+  const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : '';
+  const choices = own(own(EXPORT_RESOURCE_VALUE_KEYS, resource), field);
+  const choice = choices ? screenLabel(context, `${choices}.${value}`) : null;
+  if (choice) return plainPiece(choice);
   const family = familyContext(context);
   const label = enumerationLabel(field, value, family) ?? enumerationLabel(field, value, context);
   if (label) return plainPiece(label);

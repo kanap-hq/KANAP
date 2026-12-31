@@ -364,23 +364,13 @@
         "gaps": "Missing data"
       },
       "filters": {
-        "type": "Type",
-        "allTypes": "All types",
         "horizon": "Horizon",
         "months_one": "{{count}} month",
-        "months_other": "{{count}} months",
-        "handling": "Handled by",
-        "allHandling": "All"
+        "months_other": "{{count}} months"
       },
       "types": {
         "technology": "Technology",
         "operating_system": "Operating system",
-        "application": "Application",
-        "hardware": "Hardware"
-      },
-      "typesShort": {
-        "technology": "Technology",
-        "operating_system": "OS",
         "application": "Application",
         "hardware": "Hardware"
       },
@@ -394,7 +384,8 @@
         "requested": "Requested",
         "late": "Ends too late",
         "planned": "Planned",
-        "hidden": "Not visible to you"
+        "hidden": "Not visible to you",
+        "uncovered": "Servers not covered"
       },
       "extendedUntil": "until {{date}}",
       "milestones": {
@@ -412,7 +403,12 @@
         "applications": "Applications",
         "missing": "Missing data",
         "record": "Record",
-        "linkedTo": "Linked to"
+        "linkedTo": "Linked to",
+        "extendedEnd": "Extended support until",
+        "serverNames": "Server names",
+        "applicationNames": "Application names",
+        "latestEnd": "Latest planned end",
+        "recordType": "Record type"
       },
       "detail": {
         "servers": "Servers",
@@ -444,8 +440,7 @@
       },
       "empty": {
         "deadlines": "Nothing reaches its end of support within this horizon.",
-        "gaps": "No missing data.",
-        "filtered": "No deadline matches this filter."
+        "gaps": "No missing data."
       },
       "actions": {
         "attach": "Attach a project, a request or a task",
@@ -477,7 +472,6 @@
       },
       "hiddenCount_one": "{{count}} item you do not have access to",
       "hiddenCount_other": "{{count}} items you do not have access to",
-      "uncovered": "Servers not covered",
       "uncoveredCount_one": "{{count}} server not covered",
       "uncoveredCount_other": "{{count}} servers not covered",
       "dialog": {

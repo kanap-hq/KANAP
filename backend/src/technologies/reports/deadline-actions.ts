@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { taskIncidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
 
@@ -35,9 +34,6 @@ export type ActionType = (typeof ACTION_TYPES)[number];
  */
 export const ACTION_STATES = ['none', 'requested', 'late', 'planned', 'hidden'] as const;
 export type ActionState = (typeof ACTION_STATES)[number];
-/** What the `handling` filter takes: the states that call for something, and `uncovered`, a deadline dealt with that leaves servers out. */
-export const ACTION_FILTER_STATES = ['none', 'requested', 'late', 'uncovered'] as const;
-export type ActionFilter = (typeof ACTION_FILTER_STATES)[number];
 
 export type DeadlineAction = {
   type: ActionType;
@@ -74,26 +70,6 @@ type ActionOwner = {
   item_id: string | null;
   servers: ReadonlyArray<ServerRef>;
 };
-
-/** `handling`: one of `ACTION_FILTER_STATES`, or several comma separated; nothing: every deadline. Refused to a caller who reads no family of actions. */
-export function actionFiltersOf(value: unknown, actionsVisible: boolean): ActionFilter[] {
-  if (value === undefined || value === null || value === '') return [];
-  if (typeof value !== 'string') throw new BadRequestException('handling must be given once.');
-  if (!actionsVisible) throw new BadRequestException('handling needs the right to read every project, request or task.');
-  const states = value.split(',').map((part) => part.trim());
-  if (states.some((state) => !(ACTION_FILTER_STATES as readonly string[]).includes(state))) {
-    throw new BadRequestException(`handling must be one of ${ACTION_FILTER_STATES.join(', ')}.`);
-  }
-  if (new Set(states).size !== states.length) throw new BadRequestException('handling names a value twice.');
-  return states as ActionFilter[];
-}
-
-/** Whether a deadline is one of those `filters` names; none named: every one. */
-export function matchesActionFilters(row: { action_state: ActionState | null; uncovered_servers: ReadonlyArray<unknown> | null }, filters: readonly ActionFilter[]): boolean {
-  return filters.length === 0 || filters.some((filter) => (filter === 'uncovered'
-    ? row.action_state !== 'none' && (row.uncovered_servers?.length ?? 0) > 0
-    : row.action_state === filter));
-}
 
 /**
  * The state of a deadline (`ACTION_STATES`). The last one to end decides: the work is over then. The
@@ -149,7 +125,7 @@ type Found = Map<string, RecordRow & { readable: boolean }>;
 const unique = (ids: ReadonlyArray<string | null>) => Array.from(new Set(ids.filter((id): id is string => !!id)));
 const grouped = (rows: ReadonlyArray<{ from: string; to: string }>) => {
   const out = new Map<string, string[]>();
-  for (const { from, to } of rows) out.set(from, [...(out.get(from) ?? []), to]);
+  for (const { from, to } of rows) out.set(from, out.get(from) ?? []).get(from)!.push(to);
   return out;
 };
 
@@ -268,7 +244,7 @@ async function linkedActions(mg: EntityManager, tenantId: string, family: keyof 
         WHERE l.tenant_id = $1 AND l.${owner} = ANY($2::uuid[])`,
       [tenantId, wanted],
     );
-    for (const { owner_id, ...row } of rows) out.set(owner_id, [...(out.get(owner_id) ?? []), row]);
+    for (const { owner_id, ...row } of rows) out.set(owner_id, out.get(owner_id) ?? []).get(owner_id)!.push(row);
   }
   return out;
 }

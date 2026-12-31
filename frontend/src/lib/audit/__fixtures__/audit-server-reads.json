@@ -8961,12 +8961,6 @@
       "person",
       "type"
     ],
-    "handling": [
-      "none",
-      "requested",
-      "late",
-      "uncovered"
-    ],
     "hiddenCategories": null,
     "horizon_months": null,
     "id": null,

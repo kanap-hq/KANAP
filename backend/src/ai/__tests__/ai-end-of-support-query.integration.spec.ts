@@ -273,6 +273,7 @@ async function routeGaps(runner: QueryRunner, seedData: Seed, items: any[]) {
 }
 
 async function routeDeadlines(runner: QueryRunner, seedData: Seed, items: any[]) {
+  const { shownEndDate } = require('../../technologies/reports/end-of-support.service');
   const refs = await references(
     runner,
     seedData.tenantId,
@@ -282,6 +283,8 @@ async function routeDeadlines(runner: QueryRunner, seedData: Seed, items: any[])
   return items.map((row) => ({
     ...row,
     item_reference: row.item_reference ?? (row.type === 'hardware' ? refs.assets.get(row.item_id) ?? null : null),
+    // The date the screen shows, filters and sorts on.
+    date: shownEndDate(row),
   }));
 }
 
