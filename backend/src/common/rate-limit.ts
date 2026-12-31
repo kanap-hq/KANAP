@@ -36,8 +36,8 @@ export const RATE_LIMITS = {
   authPasswordChangeFailures: { limit: 5, ttl: 15 * 60_000 },
   /**
    * Sign-in with Microsoft or an OpenID Connect server (`GET /auth/{entra,oidc}/callback`,
-   * `POST /auth/{entra,oidc}/session`, `GET /auth/oidc/login`): every
-   * successful sign-in passes through both routes, and the staff of one organisation often share
+   * `POST /auth/{entra,oidc}/session`, `GET /auth/{entra,oidc}/login`): every
+   * successful sign-in passes through these routes, and the staff of one organisation often share
    * one outbound address, so this budget is a wide one.
    */
   ssoSignIn: { limit: 60, ttl: 60_000 },
