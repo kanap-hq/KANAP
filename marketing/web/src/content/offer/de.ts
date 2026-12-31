@@ -110,7 +110,7 @@ const content: OfferContent = {
         question: 'Wer betreibt Kadratis?',
         selfHosted: {
           title: 'Sie selbst auf Ihren Servern',
-          description: 'Wir begleiten Ihr Team bis zur Inbetriebnahme auf einer dedizierten virtuellen Maschine und stimmen unsere Zusagen auf Ihre Installation ab.',
+          description: 'Wir begleiten Ihr Team bis zur Inbetriebnahme nach der empfohlenen Installationsmethode.',
         },
         cloud: {
           title: 'Wir in der dedizierten Kadratis Cloud',

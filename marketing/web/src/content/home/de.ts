@@ -172,7 +172,7 @@ const content: HomeContent = {
         body: 'Jede Änderung protokolliert, auch die über Kad, mit Vorher und Nachher. Aktionen des Agenten haben einen eigenen Verlauf.',
       },
       {
-        title: 'SSO mit Microsoft Entra ID',
+        title: 'SSO mit Entra ID oder OpenID Connect',
         body: 'Single Sign-on für Unternehmen: eine Identität für die ganze Organisation.',
       },
     ],

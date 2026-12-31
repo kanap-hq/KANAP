@@ -98,7 +98,7 @@ const content: SecurityContent = {
     bullets: [
       'Stufen Leser, Mitwirkender, Mitglied und Admin pro Modul',
       'Admin-Rolle für den Arbeitsbereich, getrennt von den Modul-Admins',
-      'SSO über Microsoft Entra ID (OIDC) in Cloud und Self-Hosting',
+      'SSO über Microsoft Entra ID oder Ihren OpenID-Connect-Server, in Cloud und Self-Hosting',
       'Lokale Passwort-Authentifizierung mit Argon2 + optionale Passwort-Reset-Flows',
       'Anmeldeversuche werden pro IP-Adresse begrenzt: 60 Passwort-Anmeldeanfragen und 60 Microsoft-Anmeldeanfragen pro Minute. Nach 5 fehlgeschlagenen Passwortversuchen für ein Konto von einer IP-Adresse innerhalb von 15 Minuten wartet diese Adresse 15 Minuten, bevor sie dieses Konto erneut versuchen kann. Hinter einem Reverse Proxy zählen die Limits die IP-Adresse jedes Benutzers',
       'Sitzungstokens werden nur in dem einen Signaturverfahren akzeptiert, mit dem Kadratis sie ausstellt',
@@ -153,7 +153,7 @@ const content: SecurityContent = {
     title: 'Self-Hosting',
     body: 'Sie wählen und betreiben Ihre Infrastruktur selbst. Sowohl Standardsupport als auch Enterprise-Support sind vor Ort verfügbar.',
     bullets: [
-      'Der vollständige Quellcode ist öffentlich, und Sie bauen und betreiben ihn selbst mit Docker Compose',
+      'Der vollständige Quellcode ist öffentlich, und Sie betreiben Kadratis selbst mit Docker Compose oder Kubernetes, mit den veröffentlichten oder selbst gebauten Images',
       'Keine zwingenden ausgehenden Aufrufe für Kernfunktionen, Kadratis kann also ohne Internetzugang laufen',
       'Sie entscheiden, wo es läuft und wie es gesichert wird',
       'KI-Funktionen nutzen nur den Modellanbieter, den Ihr Administrator konfiguriert',

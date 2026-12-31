@@ -110,7 +110,7 @@ const content: OfferContent = {
         question: 'Qui héberge Kadratis ?',
         selfHosted: {
           title: 'Vous, sur vos serveurs',
-          description: 'Nous guidons votre équipe jusqu’à la mise en service, sur une machine virtuelle dédiée, et adaptons nos engagements à votre installation.',
+          description: 'Nous accompagnons votre équipe jusqu’à la mise en service, selon la méthode d’installation recommandée.',
         },
         cloud: {
           title: 'Nous, sur Kadratis Cloud dédié',

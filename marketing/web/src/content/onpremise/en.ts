@@ -33,7 +33,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Air-gap friendly',
-        body: 'Docker Compose deployment runs in restricted networks. You build the images from the public source, and once built they make no mandatory outbound calls for core functions.',
+        body: 'Docker Compose deployment runs in restricted networks. You download the published images or build them from the public source. Once installed, they make no mandatory outbound calls for core functions.',
       },
       {
         title: 'Your cadence',
@@ -58,13 +58,13 @@ const content: OnPremContent = {
 
   deploy: {
     eyebrow: 'Install in minutes',
-    title: 'One prompt.\nFifteen minutes.',
+    title: 'One prompt.\nUnder twenty minutes.',
     intro:
-      'A coding AI agent reads our documentation, installs every dependency, and configures the whole stack (Docker, PostgreSQL 16, MinIO, nginx, Let\'s Encrypt) on a clean Ubuntu server. You paste one prompt, confirm the steps, and log in.',
+      'A coding AI agent reads our documentation, installs every dependency, and configures the whole stack (Docker, PostgreSQL, RustFS, nginx and a TLS certificate) on a clean Ubuntu server. You paste one prompt, confirm the steps, and log in.',
     steps: [
       {
         title: 'Prepare a clean server',
-        body: 'A freshly provisioned Ubuntu 24.04 LTS host with sudo access, a DNS A record pointing your hostname at it, and outbound internet for packages and Let\'s Encrypt. Install your AI coding agent on the server (Claude Code, Codex, anything similar).',
+        body: 'A freshly provisioned Ubuntu 26.04 LTS server (24.04 works too) with at least 4 GB of RAM, sudo access and outbound internet access during the installation. You also need the name your users will open and its certificate: Let’s Encrypt for a public name, or one from your internal authority. Install your AI coding agent on the server (Claude Code, Codex or similar).',
       },
       {
         title: 'Grant temporary passwordless sudo',
@@ -73,7 +73,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Paste the install prompt',
-        body: 'Open your agent and paste the prompt template from our docs, then fill in your hostname, admin email and (optionally) your email transport (Resend or SMTP). The agent reads the linked install pages, installs Docker, PostgreSQL 16 with the required extensions, MinIO, nginx and certbot, clones Kadratis into /opt/kanap on the stable branch (always the latest published version), generates strong credentials, builds the images and starts the containers. It also wires up TLS and auto-renewal. The agent asks for confirmation before running each command.',
+        body: 'Open your agent and paste the prompt template from our docs. Fill in the Kadratis address, your administrator email, the type of certificate and, optionally, your email transport (Resend or SMTP). The agent follows the installation example of the manual: it installs Docker, PostgreSQL and the RustFS storage, clones Kadratis into /opt/kanap on the stable branch (always the latest published version), generates the secrets, downloads the images and starts the containers. It then configures nginx and TLS and checks the result. The agent asks for confirmation before running commands.',
       },
       {
         title: 'Sign in and harden',
@@ -85,7 +85,7 @@ const content: OnPremContent = {
     manualOption: {
       label: 'Prefer full control?',
       title: 'Manual install: your stack, your way.',
-      body: 'Bring your own PostgreSQL, S3-compatible storage and reverse proxy. Run on any Docker-capable Linux. Slot Kadratis into the architecture you already operate, with the configuration that fits your environment. Same platform, same code, every decision in your hands.',
+      body: 'Bring your own PostgreSQL, S3-compatible storage and reverse proxy. Run on any Docker-capable Linux, or on your Kubernetes cluster with our Helm chart. Slot Kadratis into the architecture you already operate, with the configuration that fits your environment. Same platform, same code, every decision in your hands.',
       ctaLabel: 'Manual install guide',
       ctaHref: 'https://doc.kadratis.com/on-premise/installation/',
     },
@@ -95,13 +95,13 @@ const content: OnPremContent = {
     title: 'What you\'ll need',
     intro: 'Modest requirements for a platform that runs the whole IT department.',
     items: [
-      { label: 'OS', value: 'Any Linux with Docker (Ubuntu 22+, Debian 12+, RHEL 9+ recommended)' },
+      { label: 'OS', value: 'Any Linux with Docker (Ubuntu 24.04+, Debian 12+, RHEL 9+ recommended)' },
       { label: 'CPU', value: '2 vCPU minimum · 4+ recommended for 50+ users' },
-      { label: 'RAM', value: '6 GB minimum · 8 GB recommended' },
-      { label: 'Storage', value: '20 GB for the platform + whatever your data grows to, plus S3-compatible object storage' },
-      { label: 'Database', value: 'PostgreSQL 16+ with citext, pgcrypto and uuid-ossp (you provide it)' },
+      { label: 'RAM', value: '4 GB minimum · 8 GB recommended when PostgreSQL runs on the same server' },
+      { label: 'Storage', value: '10 GB minimum for the platform + whatever your data grows to, plus S3-compatible object storage' },
+      { label: 'Database', value: 'PostgreSQL 16+ with citext, pgcrypto, uuid-ossp, pg_trgm and unaccent (you provide it)' },
       { label: 'Network', value: 'HTTPS terminator (your choice, nginx, Traefik, cloud LB)' },
-      { label: 'Outbound (optional)', value: 'FX rate APIs (World Bank, exchangerate-api.com) · LLM provider for Kad and agents · Microsoft Entra for SSO · Resend or your SMTP relay for email · Web search provider, if enabled' },
+      { label: 'Outbound (optional)', value: 'FX rate APIs (World Bank, exchangerate-api.com) · LLM provider for Kad and agents · Microsoft Entra for SSO · Resend or your SMTP relay for email · Web search provider · Vulnerability and end-of-support sources, if enabled' },
     ],
   },
 
@@ -111,7 +111,7 @@ const content: OnPremContent = {
     items: [
       {
         title: 'Updates on your schedule',
-        body: 'The stable branch always points to the latest published version. To upgrade, read the new changelog entries (those marked "Action required" first), then pull stable and rebuild. Pin a precise version by its tag, and roll back to the previous tag with your pre-upgrade backup. Migrations run on boot, idempotent by design.',
+        body: 'The stable branch always points to the latest published version. To upgrade, read the new changelog entries (those marked "Action required" first), take a backup, then pull stable and download the new images. Pin a precise version by its tag, and roll back to the previous tag with your pre-upgrade backup. Migrations run on boot, idempotent by design.',
       },
       {
         title: 'Backups with your own tools',
@@ -126,8 +126,8 @@ const content: OnPremContent = {
         body: 'Upload your logo, set your primary color. The admin branding page works the same in self-hosted as in cloud.',
       },
       {
-        title: 'SSO via Entra ID',
-        body: 'Enterprise SSO is part of the core platform. Add your Entra app registration to the configuration, then connect it from the admin console.',
+        title: 'SSO via Entra ID or OpenID Connect',
+        body: 'Enterprise SSO is part of the core platform. Connect Microsoft Entra ID, or your own OpenID Connect server, such as Keycloak.',
       },
       {
         title: 'Kad and agents, your way',
@@ -149,7 +149,7 @@ const content: OnPremContent = {
 
   cta: {
     title: 'Ready to self-host?',
-    body: 'Clone the repo, check out the stable branch and bring up the stack in under ten minutes. No account required, no trial countdown, just open source.',
+    body: 'Clone the repo, check out the stable branch and bring up the stack in under twenty minutes. No account required, no trial countdown, just open source.',
     primary: 'Deploy from GitHub',
     secondary: 'Talk to us',
   },

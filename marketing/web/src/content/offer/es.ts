@@ -110,7 +110,7 @@ const content: OfferContent = {
         question: '¿Quién aloja Kadratis?',
         selfHosted: {
           title: 'Usted, en sus servidores',
-          description: 'Guiamos a su equipo hasta la puesta en marcha en una máquina virtual dedicada y adaptamos nuestros compromisos a su instalación.',
+          description: 'Acompañamos a su equipo hasta la puesta en marcha, según el método de instalación recomendado.',
         },
         cloud: {
           title: 'Nosotros, en Kadratis Cloud dedicado',

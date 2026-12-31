@@ -33,7 +33,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Compatible air-gap',
-        body: 'Déploiement Docker Compose en réseau restreint. Vous construisez les images depuis le code source public, et une fois construites, elles ne font aucun appel sortant obligatoire pour les fonctions centrales.',
+        body: 'Déploiement Docker Compose en réseau restreint. Vous téléchargez les images publiées ou les construisez depuis le code source public. Une fois installées, elles ne font aucun appel sortant obligatoire pour les fonctions centrales.',
       },
       {
         title: 'Votre cadence',
@@ -58,13 +58,13 @@ const content: OnPremContent = {
 
   deploy: {
     eyebrow: 'Installation en quelques minutes',
-    title: 'Une seule invite.\nQuinze minutes.',
+    title: 'Une seule invite.\nMoins de vingt minutes.',
     intro:
-      "Un agent IA de codage lit notre documentation, installe toutes les dépendances et configure toute la pile (Docker, PostgreSQL 16, MinIO, nginx, Let's Encrypt) sur un serveur Ubuntu vierge. Vous collez une invite, vous validez chaque étape, vous vous connectez.",
+      "Un agent IA de codage lit notre documentation, installe toutes les dépendances et configure toute la pile (Docker, PostgreSQL, RustFS, nginx et certificat TLS) sur un serveur Ubuntu vierge. Vous collez une invite, vous validez chaque étape, vous vous connectez.",
     steps: [
       {
         title: 'Préparer un serveur vierge',
-        body: 'Un serveur Ubuntu 24.04 LTS fraîchement provisionné avec accès sudo, un enregistrement DNS A pointant votre nom de domaine vers ce serveur, et un accès Internet sortant pour les paquets et Let\'s Encrypt. Installez votre agent IA de codage sur le serveur (Claude Code, Codex, ou équivalent).',
+        body: 'Un serveur Ubuntu 26.04 LTS fraîchement provisionné (la version 24.04 convient aussi), avec au moins 4 Go de RAM, un accès sudo et un accès Internet sortant pendant l’installation. Prévoyez aussi le nom sous lequel vos utilisateurs ouvriront Kadratis et son certificat : Let’s Encrypt pour un nom public, ou celui de votre autorité interne. Installez votre agent IA de codage sur le serveur (Claude Code, Codex ou équivalent).',
       },
       {
         title: 'Activer temporairement sudo sans mot de passe',
@@ -73,7 +73,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Coller l\'invite d\'installation',
-        body: "Ouvrez votre agent et collez le modèle d'invite depuis notre documentation, renseignez votre nom de domaine, votre email admin et (en option) votre transport email (Resend ou SMTP). L'agent lit les pages d'installation référencées, installe Docker, PostgreSQL 16 avec les extensions requises, MinIO, nginx et certbot, clone Kadratis dans /opt/kanap sur la branche stable (toujours la dernière version publiée), génère des identifiants robustes, construit les images et démarre les conteneurs. Il configure aussi TLS et son renouvellement automatique. L'agent demande votre confirmation avant chaque commande.",
+        body: 'Ouvrez votre agent et collez le modèle d’invite de notre documentation. Renseignez l’adresse de Kadratis, votre e-mail d’administrateur, le type de certificat et, en option, votre transport d’e-mail (Resend ou SMTP). L’agent suit l’exemple d’installation du manuel : il installe Docker, PostgreSQL et le stockage RustFS, clone Kadratis dans /opt/kanap sur la branche stable (toujours la dernière version publiée), génère les secrets, télécharge les images et démarre les conteneurs. Il configure ensuite nginx et TLS, puis vérifie le résultat. L’agent demande votre confirmation avant d’exécuter des commandes.',
       },
       {
         title: 'Se connecter et durcir',
@@ -85,7 +85,7 @@ const content: OnPremContent = {
     manualOption: {
       label: 'Vous préférez tout maîtriser ?',
       title: 'Installation manuelle : votre stack, à votre main.',
-      body: 'Apportez votre PostgreSQL, votre stockage compatible S3 et votre reverse proxy. Hébergez-la sur n\'importe quel Linux compatible Docker. Intégrez Kadratis dans l\'architecture que vous opérez déjà, avec la configuration qui correspond à votre environnement. Même plateforme, même code, chaque décision entre vos mains.',
+      body: 'Apportez votre PostgreSQL, votre stockage compatible S3 et votre reverse proxy. Hébergez-la sur n\'importe quel Linux compatible Docker, ou sur votre cluster Kubernetes avec notre chart Helm. Intégrez Kadratis dans l\'architecture que vous opérez déjà, avec la configuration qui correspond à votre environnement. Même plateforme, même code, chaque décision entre vos mains.',
       ctaLabel: 'Guide d\'installation manuelle',
       ctaHref: 'https://doc.kadratis.com/on-premise/installation/',
     },
@@ -95,13 +95,13 @@ const content: OnPremContent = {
     title: 'Ce qu\'il vous faut',
     intro: 'Exigences modestes pour une plateforme qui pilote toute la DSI.',
     items: [
-      { label: 'OS', value: 'Tout Linux avec Docker (Ubuntu 22+, Debian 12+, RHEL 9+ recommandés)' },
+      { label: 'OS', value: 'Tout Linux avec Docker (Ubuntu 24.04+, Debian 12+, RHEL 9+ recommandés)' },
       { label: 'CPU', value: '2 vCPU minimum · 4+ recommandés pour 50+ utilisateurs' },
-      { label: 'RAM', value: '6 Go minimum · 8 Go recommandés' },
-      { label: 'Stockage', value: '20 Go pour la plateforme + la croissance de vos données, plus un stockage objet compatible S3' },
-      { label: 'Base de données', value: 'PostgreSQL 16+ avec citext, pgcrypto et uuid-ossp (à fournir)' },
+      { label: 'RAM', value: '4 Go minimum · 8 Go recommandés si PostgreSQL est sur le même serveur' },
+      { label: 'Stockage', value: '10 Go minimum pour la plateforme + la croissance de vos données, plus un stockage objet compatible S3' },
+      { label: 'Base de données', value: 'PostgreSQL 16+ avec citext, pgcrypto, uuid-ossp, pg_trgm et unaccent (à fournir)' },
       { label: 'Réseau', value: 'Terminateur HTTPS de votre choix, nginx, Traefik, LB cloud' },
-      { label: 'Sortant (optionnel)', value: 'API de taux de change (World Bank, exchangerate-api.com) · fournisseur LLM pour Kad et les agents · Microsoft Entra pour le SSO · Resend ou votre relais SMTP pour l\'email · fournisseur de recherche web, si activé' },
+      { label: 'Sortant (optionnel)', value: 'API de taux de change (World Bank, exchangerate-api.com) · fournisseur LLM pour Kad et les agents · Microsoft Entra pour le SSO · Resend ou votre relais SMTP pour l\'email · fournisseur de recherche web · sources de vulnérabilités et de fins de support, si activées' },
     ],
   },
 
@@ -111,7 +111,7 @@ const content: OnPremContent = {
     items: [
       {
         title: 'Mises à jour à votre rythme',
-        body: 'La branche stable pointe toujours sur la dernière version publiée. Pour mettre à jour, lisez les nouvelles entrées du changelog (celles marquées « Action required » d\'abord), puis récupérez stable et reconstruisez. Figez une version précise par son tag, et revenez au tag précédent avec la sauvegarde faite avant la mise à jour. Migrations au démarrage, idempotentes par conception.',
+        body: 'La branche stable pointe toujours sur la dernière version publiée. Pour mettre à jour, lisez les nouvelles entrées du changelog (celles marquées « Action required » d\'abord), sauvegardez, puis récupérez stable et téléchargez les nouvelles images. Figez une version précise par son tag, et revenez au tag précédent avec la sauvegarde faite avant la mise à jour. Migrations au démarrage, idempotentes par conception.',
       },
       {
         title: 'Des sauvegardes avec vos propres outils',
@@ -126,8 +126,8 @@ const content: OnPremContent = {
         body: 'Téléchargez votre logo, réglez votre couleur primaire. La page admin de branding fonctionne en auto-hébergé comme en cloud.',
       },
       {
-        title: 'SSO via Entra ID',
-        body: "Le SSO entreprise fait partie de la plateforme. Ajoutez l'enregistrement d'application Entra à la configuration, puis connectez-le depuis la console admin.",
+        title: 'SSO via Entra ID ou OpenID Connect',
+        body: "Le SSO entreprise fait partie de la plateforme. Connectez Microsoft Entra ID, ou votre propre serveur OpenID Connect, par exemple Keycloak.",
       },
       {
         title: 'Kad et agents, à votre façon',
@@ -149,7 +149,7 @@ const content: OnPremContent = {
 
   cta: {
     title: 'Prêt à auto-héberger ?',
-    body: 'Clonez le dépôt sur la branche stable et lancez la pile en moins de dix minutes. Pas de compte requis, pas de compte à rebours, juste de l\'open source.',
+    body: 'Clonez le dépôt sur la branche stable et lancez la pile en moins de vingt minutes. Pas de compte requis, pas de compte à rebours, juste de l\'open source.',
     primary: 'Déployer depuis GitHub',
     secondary: 'Nous contacter',
   },
