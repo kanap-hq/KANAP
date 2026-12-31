@@ -14,6 +14,18 @@ These packages have a known advisory and stay on their current major for now; ea
 - What fixes the advisories: `svgo` 4.1.0 still asks for `css-select` 6 and `css-what` 7. The `overrides` of `marketing/web/package.json` install `css-select` 7 and `css-what` 8.1, which bring the fixed `domutils`.
 - When to remove it: as soon as a published `svgo` asks for these versions itself (svg/svgo#2357).
 
+## glob, with typeorm (backend, fixed by an override)
+
+- Where it runs: `typeorm` 0.3 lists the migration files with it when the API starts. The patterns are ours and no `ignore` option is set, which is what the advisories are about.
+- What fixes the advisories: `typeorm` 0.3.31 still asks for `glob` 10. The `overrides` of `backend/package.json` install `glob` 15. Dependabot cannot raise a version set by an override: raise it by hand.
+- When to remove it: with the upgrade to `typeorm` 1.x.
+
+## js-yaml, with @mdxeditor/editor (frontend, fixed by an override)
+
+- Where it runs: the front matter dialog of the text editor, in the browser. No screen opens that dialog.
+- What fixes the advisory: `@mdxeditor/editor` asks for `js-yaml` 4.3.2 exactly, up to its version 5.1.1. The `overrides` of `frontend/package.json` install 4.3.3.
+- When to remove it: as soon as the installed `@mdxeditor/editor` asks for 4.3.3 or later itself.
+
 ## Planned major upgrades
 
 This table lists the major upgrades that are planned or queued for planning, including those with no known advisory. It covers every dependency the script reports and is reviewed at the start of each delivery with `node scripts/deps/outdated-majors.mjs`, which compares the majors resolved in the lockfiles of `backend`, `frontend` and `marketing/web` with the latest published ones and lists the Node and GitHub Actions versions in use.
