@@ -519,7 +519,8 @@ export class ManualRatesService {
    * Every year a change of reporting currency has to refresh for the new base:
    * budget version years (a frozen version is one of them), company metric years
    * with a turnover, the years contract amounts are read for, and the current
-   * calendar year with the year before and the year after it.
+   * calendar year with the year before and the year after it. A year no rate
+   * covers is left out: `rates/refresh` refuses it.
    */
   async reportingChangeYears(tenantId: string, manager: EntityManager): Promise<number[]> {
     await this.setTenant(manager, tenantId);
@@ -542,10 +543,10 @@ export class ManualRatesService {
     const years = new Set<number>([currentYear - 1, currentYear, currentYear + 1]);
     for (const row of rows) {
       const year = typeof row.year === 'number' ? row.year : Number(row.year);
-      if (Number.isInteger(year)) years.add(year);
+      years.add(year);
     }
     for (const year of await contractBudgetYears(manager, tenantId, currentYear)) years.add(year);
-    return Array.from(years).sort((a, b) => a - b);
+    return Array.from(years).filter(isRateYear).sort((a, b) => a - b);
   }
 
   /**
