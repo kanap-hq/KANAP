@@ -1,8 +1,8 @@
 // West of Greenwich, a day read at midnight UTC falls on the day before.
 (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ = 'America/New_York';
 
-import type { ReactNode } from 'react';
-import { act, render } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,8 @@ type GanttProps = { tasks: Task[]; taskTemplate: (arg: { data: Task }) => ReactN
 const gantt = vi.hoisted(() => ({
   props: undefined as unknown,
   update: undefined as undefined | ((ev: unknown) => Promise<void>),
+  mounts: 0,
+  guards: {} as Record<string, (ev: { id: string }) => boolean>,
 }));
 const api = vi.hoisted(() => ({ patch: vi.fn() }));
 
@@ -27,10 +29,11 @@ vi.mock('@svar-ui/react-gantt', () => ({
   registerScaleUnit: () => undefined,
   Gantt: (props: { init?: (chart: unknown) => void }) => {
     gantt.props = props;
+    useEffect(() => { gantt.mounts += 1; }, []);
     props.init?.({
       exec: () => undefined,
       getState: () => ({}),
-      intercept: () => undefined,
+      intercept: (event: string, guard: (ev: { id: string }) => boolean) => { gantt.guards[event] = guard; },
       on: (event: string, handler: (ev: unknown) => Promise<void>) => {
         if (event === 'update-task') gantt.update = handler;
       },
@@ -100,5 +103,25 @@ describe('Planning timeline days, west of Greenwich', () => {
     // Monday 14 to Friday 18: five days of twenty-one, seven days in.
     const gap = [...bar.container.querySelectorAll<HTMLElement>('div')].find((div) => div.style.width.startsWith('23.8'));
     expect(gap?.style.left).toMatch(/^33\.33/);
+  });
+
+  it('puts the bar back when the server refuses the dates', async () => {
+    api.patch.mockRejectedValue({ response: { status: 400, data: { message: 'The project is closed' } } });
+    gantt.mounts = 0;
+    renderChart();
+    expect(gantt.mounts).toBe(1);
+    let done: Promise<void> | undefined;
+    act(() => { done = gantt.update?.({ id: 'prj-1', task: { start: new Date(2026, 11, 21), end: new Date(2026, 11, 26) } }); });
+    expect(await screen.findByText('The project is closed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await act(async () => { await done; });
+    await waitFor(() => expect(gantt.mounts).toBe(2));
+    expect(tasks()[0]).toMatchObject({ start: new Date(2026, 11, 14), end: new Date(2026, 11, 19) });
+  });
+
+  it('keeps a milestone still, and lets a project move', () => {
+    renderChart();
+    expect(gantt.guards['drag-task']({ id: 'milestone-ms-1' })).toBe(false);
+    expect(gantt.guards['drag-task']({ id: 'prj-1' })).toBe(true);
   });
 });

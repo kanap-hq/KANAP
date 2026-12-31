@@ -97,6 +97,10 @@ const GANTT_CONTAINER_SX = {
   '& .wx-gantt-tooltip': {
     display: 'none !important',
   },
+  // Progress, links and deletion are not edited in this chart.
+  '& .wx-progress-marker, & .wx-link, & .wx-delete-button': {
+    display: 'none !important',
+  },
 } as const;
 
 // Date formatting helpers — locale-aware via Intl
@@ -125,6 +129,8 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   const [zoom, setZoom] = useState<ZoomLevel>('week');
   const [showMilestones, setShowMilestones] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  // Mounts the chart again: it keeps a dropped bar in place when the tasks have not changed.
+  const [chartVersion, setChartVersion] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const apiRef = useRef<IApi | null>(null);
 
@@ -273,9 +279,12 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
 
     const plannedStart = localTodayYmd(task.start);
     const plannedEnd = lastDayOf(task.end);
+    const phase = phases.find((p) => p.id === String(id));
+    if (phase?.planned_start?.slice(0, 10) === plannedStart && phase?.planned_end?.slice(0, 10) === plannedEnd) return;
     // Validate end >= start
     if (plannedEnd < plannedStart) {
       await dialogs.alert(t('workspace.project.timeline.messages.invalidDateRange'));
+      setChartVersion((current) => current + 1);
       onUpdate();
       return;
     }
@@ -290,9 +299,10 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
         message: getApiErrorMessage(e, t, t('workspace.project.timeline.messages.updatePhaseFailed')),
         intent: 'danger',
       });
+      setChartVersion((current) => current + 1);
       onUpdate();
     }
-  }, [canManage, dialogs, onUpdate, projectId, t]);
+  }, [canManage, dialogs, onUpdate, phases, projectId, t]);
 
   // --- Today marker (overlay line + scale highlight), ported from PortfolioGantt ---
   const getTodayChartPosition = useCallback(() => {
@@ -363,9 +373,10 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     return isToday ? 'today-highlight' : '';
   }, []);
 
-  // init only captures the api ref and primes the today marker — no update logic here.
+  // init captures the api ref, keeps milestones still and primes the today marker — no update logic here.
   const handleInit = useCallback((ganttApi: IApi) => {
     apiRef.current = ganttApi;
+    ganttApi.intercept('drag-task', (ev: { id: string | number }) => !String(ev.id).startsWith('milestone-'));
     window.setTimeout(syncTodayLine, 0);
     window.setTimeout(syncTodayLine, 140);
     window.setTimeout(scrollTodayIntoView, 0);
@@ -479,6 +490,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     return (
       <Box ref={attachRef ? containerRef : undefined} sx={GANTT_CONTAINER_SX}>
         <Gantt
+          key={chartVersion}
           tasks={ganttTasks}
           scales={scales}
           start={startDate}
@@ -495,7 +507,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
           highlightTime={highlightTime}
           taskTemplate={taskTemplate}
           readonly={!canManage}
-          onupdatetask={handleGanttUpdate}
+          onUpdateTask={handleGanttUpdate}
           init={handleInit}
         />
       </Box>
