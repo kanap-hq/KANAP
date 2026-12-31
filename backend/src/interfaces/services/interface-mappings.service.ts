@@ -216,7 +216,9 @@ export class InterfaceMappingsService {
     const repo = this.getSetRepo(manager);
     const existing = await repo.findOne({ where: { tenant_id: tenant(), interface_id: interfaceId, name } as any });
     if (existing && existing.id !== excludeId) {
-      throw new BadRequestException('A mapping set with this name already exists');
+      throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping set with this name already exists', {
+        code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', params: { name },
+      });
     }
   }
 

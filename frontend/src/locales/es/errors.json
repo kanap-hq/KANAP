@@ -311,6 +311,8 @@
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Dos instancias quedarían duplicadas: mismos despliegues, mismas empresas. Asigne otro trabajo a una de ellas o elimine una.",
   "INTERFACE_INSTANCE_DUPLICATE_BINDING": "Esta instancia ya enlaza estos despliegues. Elija otro despliegue o dé a cada uno su propio nombre de trabajo.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Una instancia está restringida a la empresa «{{name}}», a la que ya no atendería ninguna de sus salidas. Cambie primero las empresas de la instancia.",
+  "INTERFACE_MAPPING_SET_NAME_TAKEN": "Un mensaje de esta interfaz ya se llama {{name}}.",
+  "CONNECTION_HOP_ORDER_TAKEN": "Esta conexión ya tiene un salto {{order}}.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Ya existe un grupo con el título {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Ya existe una regla con la clave {{key}}.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Ya existe un tipo de documento con el nombre {{name}}.",

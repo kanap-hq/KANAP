@@ -1605,8 +1605,8 @@
           "removed": "Tâche de renouvellement retirée : {{label}}"
         },
         "instance": {
-          "added": "Environnement ajouté : {{label}}",
-          "removed": "Environnement retiré : {{label}}"
+          "added": "Déploiement ajouté : {{label}}",
+          "removed": "Déploiement retiré : {{label}}"
         },
         "assignment": {
           "added": "Serveur ajouté : {{label}}",
@@ -1725,7 +1725,7 @@
         "set": "un ensemble",
         "binding": "un flux",
         "person": "une personne",
-        "instance": "un environnement",
+        "instance": "un déploiement",
         "assignment": "un serveur",
         "phase": "une phase",
         "milestone": "un jalon",
@@ -1794,7 +1794,7 @@
         "set": "un ensemble supprimé",
         "binding": "un flux supprimé",
         "person": "une personne supprimée",
-        "instance": "un environnement supprimé",
+        "instance": "un déploiement supprimé",
         "assignment": "un serveur supprimé",
         "phase": "une phase supprimée",
         "milestone": "un jalon supprimé",
@@ -1844,7 +1844,7 @@
         "removed_one": "{{count}} ligne budgétaire hors de votre accès retirée",
         "removed_other": "{{count}} lignes budgétaires hors de votre accès retirées"
       },
-      "instance": "Environnement {{environment}}",
+      "instance": "Déploiement {{environment}}",
       "timeEntry": "Temps enregistré",
       "timeEntryCreated": "Temps enregistré",
       "timeEntryDeleted": "Temps enregistré supprimé",

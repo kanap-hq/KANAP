@@ -77,7 +77,7 @@ Two filters above the grid act on the [instances](#instances) of the interfaces.
 
 - **Environment**: the environment of the instance (**All** by default)
 - **Deployments**: where the deployments of the instance are (**All** by default)
-    - **At least one in another environment** finds, for example, a QA instance that reads a production source
+    - **At least one outside the instance's environment** finds, for example, a QA instance that reads a production source
     - **Flow across two environments** finds an instance with a flow that goes from one environment to another
     - **At least one in Prod**, and the same for each environment, finds the instances that use a deployment there
 
@@ -412,7 +412,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 | Dependencies | Copied | Not copied |
 | Instances | Optional (deployments unchanged, or those of the company chosen) | Optional (deployments mapped to new app) |
 | Lifecycle | Preserved | Reset to Proposed |
-| Name suffix | " - copy" | " (new version)" |
+| Name suffix | " - copy" | " (new version)", in your language |
 
 ---
 

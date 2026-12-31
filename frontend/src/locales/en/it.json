@@ -4840,7 +4840,7 @@
       "clear": "Clear these filters",
       "environment": "Environment",
       "allEnvironments": "All",
-      "outside": "At least one in another environment",
+      "outside": "At least one outside the instance's environment",
       "crossing": "Flow across two environments",
       "counted": "Counted on the instances the Environment and Deployments filters keep",
       "invalid": "These filters cannot be read.",

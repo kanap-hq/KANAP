@@ -4840,7 +4840,7 @@
       "clear": "Borrar estos filtros",
       "environment": "Entorno",
       "allEnvironments": "Todos",
-      "outside": "Al menos uno en otro entorno",
+      "outside": "Al menos uno fuera del entorno de la instancia",
       "crossing": "Flujo entre dos entornos",
       "counted": "Contado sobre las instancias que conservan los filtros Entorno y Despliegues",
       "invalid": "Estos filtros no se pueden leer.",

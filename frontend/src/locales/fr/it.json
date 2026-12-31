@@ -4840,7 +4840,7 @@
       "clear": "Effacer ces filtres",
       "environment": "Environnement",
       "allEnvironments": "Tous",
-      "outside": "Au moins un dans un autre environnement",
+      "outside": "Au moins un hors de l'environnement de l'instance",
       "crossing": "Flux entre deux environnements",
       "counted": "Compté sur les instances que gardent les filtres Environnement et Déploiements",
       "invalid": "Ces filtres ne peuvent pas être lus.",

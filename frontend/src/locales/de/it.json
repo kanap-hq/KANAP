@@ -4840,7 +4840,7 @@
       "clear": "Diese Filter löschen",
       "environment": "Umgebung",
       "allEnvironments": "Alle",
-      "outside": "Mindestens eine in einer anderen Umgebung",
+      "outside": "Mindestens eine außerhalb der Umgebung der Instanz",
       "crossing": "Fluss zwischen zwei Umgebungen",
       "counted": "Gezählt über die Instanzen, die die Filter Umgebung und Bereitstellungen behalten",
       "invalid": "Diese Filter können nicht gelesen werden.",

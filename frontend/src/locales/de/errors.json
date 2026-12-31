@@ -311,6 +311,8 @@
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Zwei Instanzen wären Duplikate: gleiche Bereitstellungen, gleiche Unternehmen. Geben Sie einer davon einen anderen Job oder löschen Sie eine.",
   "INTERFACE_INSTANCE_DUPLICATE_BINDING": "Diese Instanz verknüpft diese Bereitstellungen bereits. Wählen Sie eine andere Bereitstellung oder geben Sie jeder einen eigenen Jobnamen.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Eine Instanz ist auf das Unternehmen „{{name}}“ beschränkt, das von keinem ihrer Ausgänge mehr bedient würde. Ändern Sie zuerst die Unternehmen der Instanz.",
+  "INTERFACE_MAPPING_SET_NAME_TAKEN": "Eine Nachricht dieser Schnittstelle heißt bereits {{name}}.",
+  "CONNECTION_HOP_ORDER_TAKEN": "Diese Verbindung hat bereits einen Hop {{order}}.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Eine Gruppe mit dem Titel {{title}} existiert bereits.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Eine Regel mit dem Schlüssel {{key}} existiert bereits.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Ein Dokumenttyp mit dem Namen {{name}} existiert bereits.",

@@ -311,6 +311,8 @@
   "INTERFACE_INSTANCE_DUPLICATE_PATH": "Deux instances feraient doublon : mêmes déploiements, mêmes sociétés. Donnez un autre job à l'une d'elles, ou supprimez-en une.",
   "INTERFACE_INSTANCE_DUPLICATE_BINDING": "Cette instance relie déjà ces déploiements. Choisissez un autre déploiement, ou donnez à chacun son propre nom de job.",
   "INTERFACE_INSTANCE_COMPANIES_OUT_OF_SCOPE": "Une instance est restreinte à la société « {{name}} », qu'aucune de ses sorties ne servirait plus. Modifiez d'abord les sociétés de l'instance.",
+  "INTERFACE_MAPPING_SET_NAME_TAKEN": "Un message porte déjà le nom {{name}} sur cette interface.",
+  "CONNECTION_HOP_ORDER_TAKEN": "Cette connexion a déjà un saut {{order}}.",
   "INTERFACE_MAPPING_GROUP_TITLE_TAKEN": "Un groupe porte déjà le titre {{title}}.",
   "INTERFACE_MAPPING_RULE_KEY_TAKEN": "Une règle porte déjà la clé {{key}}.",
   "DOCUMENT_TYPE_NAME_TAKEN": "Un type de document porte déjà le nom {{name}}.",
