@@ -8,7 +8,8 @@ import { assertThrowawayConnection, assertThrowawayDatabase } from './throwaway-
 
 // `withRlsDisabled`, the helper of the migrations, on a real database: the error of the migration
 // always comes out, and the row level security found comes back, by the helper outside a transaction
-// and with the rollback inside one that the error aborted.
+// (also when the function leaves behind a transaction of its own) and with the rollback inside one
+// that the error aborted.
 
 const SPEC = 'migration-rls.integration.spec.ts';
 const FIRST = 'zz_migration_rls_first';
@@ -77,6 +78,29 @@ async function testRestoreFailure(runner: QueryRunner) {
   }
 }
 
+/** The function opens a transaction and leaves it behind, aborted or not: RLS was switched off before it. */
+async function testOwnTransactionLeftBehind(runner: QueryRunner) {
+  const begin = { typeorm: () => runner.startTransaction(), sql: () => runner.query('BEGIN') };
+  for (const [name, open] of Object.entries(begin)) {
+    await assert.rejects(withRlsDisabled(runner, TABLES, async () => { await open(); await failingRepair(runner)(); }), REPAIR_ERROR);
+    await assertLeft(runner, `${name}, aborted`);
+    await assert.rejects(withRlsDisabled(runner, TABLES, async () => { await open(); throw new Error('refused by the code'); }), /refused by the code/);
+    await assertLeft(runner, `${name}, still open`);
+    await assert.rejects(
+      withRlsDisabled(runner, TABLES, async () => { await open(); await runner.query('SELECT 1/0').catch(() => undefined); }),
+      /current transaction is aborted/,
+    );
+    await assertLeft(runner, `${name}, aborted and said to have succeeded`);
+  }
+}
+
+/** What the caller does after an error (a rollback) changes nothing: the protections are committed. */
+async function assertLeft(runner: QueryRunner, label: string) {
+  assert.equal(runner.isTransactionActive, false, label);
+  await runner.query('ROLLBACK');
+  assert.deepEqual(await protections(runner), PROTECTED, label);
+}
+
 async function main() {
   assertThrowawayDatabase(SPEC);
   await dataSource.initialize();
@@ -93,7 +117,7 @@ async function main() {
     assert.deepEqual(await protections(runner), PROTECTED);
     for (const test of [
       testSuccess, testFailureOutsideTransaction, testTableMissingOutsideTransaction,
-      testQueryFailureInTransaction, testCodeFailureInTransaction, testRestoreFailure,
+      testQueryFailureInTransaction, testCodeFailureInTransaction, testRestoreFailure, testOwnTransactionLeftBehind,
     ]) {
       try {
         await test(runner);
@@ -101,6 +125,8 @@ async function main() {
       } catch (error) {
         failed += 1;
         console.error(`  ✗ ${test.name}: ${(error as Error).message}`);
+        if (runner.isTransactionActive) await runner.rollbackTransaction();
+        await runner.query('ROLLBACK');
         await runner.query(`ALTER TABLE ${FIRST} ENABLE ROW LEVEL SECURITY`);
         await runner.query(`ALTER TABLE ${SECOND} ENABLE ROW LEVEL SECURITY`);
       }
