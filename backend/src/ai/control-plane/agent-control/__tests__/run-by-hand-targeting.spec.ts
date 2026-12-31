@@ -21,7 +21,9 @@ function definition(type: 'helpdesk' | 'sre', scope: Record<string, unknown>) {
   return { ...defaults, id: 'agent-1', tenant_id: TENANT, agent_key: 'agent', agent_type: type, status: 'enabled', scope_policy_json: { targeting: { predicates: [] }, ...scope } };
 }
 
-function harness(agent: Record<string, any>, level: 'contributor' | 'admin') {
+type Setup = { queued?: Array<Record<string, any>>; readError?: string };
+
+function harness(agent: Record<string, any>, level: 'contributor' | 'admin', setup: Setup = {}) {
   const calls: string[] = [];
   const manager = {
     getRepository: (entity: unknown) => ({
@@ -31,6 +33,7 @@ function harness(agent: Record<string, any>, level: 'contributor' | 'admin') {
         }
         return entity === AiAgentTargetState ? null : agent;
       },
+      find: async ({ where }: any) => (setup.queued ?? []).filter((row) => Object.entries(where).every(([key, value]) => row[key] === value)),
     }),
   };
   const tickets: Record<string, any> = {
@@ -41,7 +44,9 @@ function harness(agent: Record<string, any>, level: 'contributor' | 'admin') {
     10: { id: '10', status: 'down', deviceName: 'srv-1' },
     11: { id: '11', status: 'up', deviceName: 'srv-2' },
   };
-  const read = (rows: Record<string, any>, id: string) => (rows[id]
+  const read = (rows: Record<string, any>, id: string) => (setup.readError
+    ? { ok: false, errorCode: setup.readError, message: 'The tool did not answer.', retryable: true }
+    : rows[id]
     ? { ok: true, data: rows[id], evidence: [] }
     : { ok: false, errorCode: 'not_found', message: `Nothing at ${id}.`, retryable: false });
   const providers = {
@@ -88,6 +93,29 @@ async function run() {
   assert.ok(!JSON.stringify(outside.body).includes('Salary'), 'nothing of the ticket is told');
   assert.deepEqual(await harness(definition('helpdesk', newTickets), 'contributor').ticket('999'), outside, 'an unknown ticket gets the same answer');
   assert.deepEqual(await harness(definition('helpdesk', newTickets), 'contributor').queued(), outside, 'a queued item follows the same rule by hand');
+
+  // A ticket the poll queued for this agent was watched when it was new: it can be analysed again.
+  const row = {
+    tenant_id: TENANT, agent_definition_id: 'agent-1', source_provider_kind: 'ticketing', source_provider_key: 'glpi',
+    source_object_type: 'ticket', source_object_ref: '7', metadata_json: { source: 'scheduled_new_tickets_only' },
+  };
+  assert.equal(await harness(definition('helpdesk', newTickets), 'contributor', { queued: [row] }).ticket('7'), 'started', 'a ticket the poll queued');
+  for (const other of [
+    { agent_definition_id: 'agent-2' }, { source_provider_key: 'other' }, { source_object_ref: '8' }, { metadata_json: { source: 'manual_safe_target' } },
+  ]) {
+    const refused = await harness(definition('helpdesk', newTickets), 'contributor', { queued: [{ ...row, ...other }] }).ticket('7');
+    assert.deepEqual(refused, outside, JSON.stringify(other));
+  }
+
+  // A tool that does not answer says so; a refused read stays the answer of an unwatched ticket.
+  for (const readError of ['timeout', 'provider_unavailable', 'unauthorized']) {
+    const ticket: any = await harness(definition('helpdesk', newTickets), 'contributor', { readError }).ticket('4');
+    assert.equal(ticket.body.code, 'AGENT_PROVIDER_UNAVAILABLE', readError);
+    assert.deepEqual(ticket.calls, []);
+    const alert: any = await harness(definition('sre', {}), 'contributor', { readError }).alert('10');
+    assert.equal(alert.body.code, 'AGENT_PROVIDER_UNAVAILABLE', readError);
+  }
+  assert.deepEqual(await harness(definition('helpdesk', newTickets), 'contributor', { readError: 'forbidden' }).ticket('4'), outside);
 
   assert.equal(await harness(definition('helpdesk', newTickets), 'contributor').polled(), 'started', 'the poller is unchanged');
   assert.equal(await harness(definition('helpdesk', newTickets), 'admin').ticket('7'), 'started', 'an agent administrator names any ticket');

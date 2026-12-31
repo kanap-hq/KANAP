@@ -44,6 +44,7 @@ import {
   monitoringAlertDedupKey,
   monitoringAlertTouchedForOccurrence,
   resolveAuditEventLinks,
+  TICKET_POLL_WORK_ITEM_SOURCE,
   withOrphanedAuditLinks,
 } from '../agent/ai-agent-work-queue.service';
 import { alertMatchesMonitoringTargeting, normalizeMonitoringTargeting } from '../agent/monitoring-targeting';
@@ -118,6 +119,7 @@ import { AiProviderRegistryService } from '../providers/provider-registry.servic
 import {
   MonitoringReferenceCatalogKind,
   ProviderActionExecutionReadiness,
+  AdapterResult,
   MonitoringAlert,
   ProviderActionPlannerProfile,
   RefItem,
@@ -4061,10 +4063,30 @@ export class AiAgentControlService {
     const provider = await this.providers.ticketing(context, providerKey);
     const read = await provider.getTicket(context, { ticketId: ticketRef });
     const watched = read.ok !== false
-      && (await this.ticketTargetingEligibility(context, definition, read.data, providerKey)).matched;
+      && ((await this.ticketTargetingEligibility(context, definition, read.data, providerKey)).matched
+        || await this.ticketQueuedByPoll(context, definition, providerKey, ticketRef));
     if (!watched) {
       throw codedForbidden('AGENT_TICKET_NOT_WATCHED', 'This agent does not watch this ticket. Choose a ticket it watches, or ask an agent administrator to run it.');
     }
+  }
+
+  private async ticketQueuedByPoll(
+    context: AiExecutionContextWithManager,
+    definition: AiAgentDefinition,
+    providerKey: string,
+    ticketRef: string,
+  ): Promise<boolean> {
+    const queued = await context.manager.getRepository(AiAgentWorkItem).find({
+      where: {
+        tenant_id: context.tenantId,
+        agent_definition_id: definition.id,
+        source_provider_kind: 'ticketing',
+        source_provider_key: providerKey,
+        source_object_type: 'ticket',
+        source_object_ref: ticketRef,
+      },
+    });
+    return queued.some((item) => isRecord(item.metadata_json) && item.metadata_json.source === TICKET_POLL_WORK_ITEM_SOURCE);
   }
 
   /** The same refusal for an alert, read by the caller. */
@@ -4072,8 +4094,10 @@ export class AiAgentControlService {
     context: AiExecutionContextWithManager,
     definition: AiAgentDefinition,
     providerKey: string,
-    alert: MonitoringAlert | null,
+    read: AdapterResult<MonitoringAlert>,
   ): Promise<void> {
+    this.assertProviderAnswered(read, 'Monitoring provider');
+    const alert = read.ok === false ? null : read.data;
     const state = alert
       ? await context.manager.getRepository(AiAgentTargetState).findOne({
         where: {
@@ -4185,7 +4209,7 @@ export class AiAgentControlService {
     const provider = await this.providers.monitoring(context, binding.providerKey);
     const fetched = await provider.getAlert(context, { alertId });
     if (options.watchedOnly) {
-      await this.assertAlertWatched(context, definition, binding.providerKey, fetched.ok === false ? null : fetched.data);
+      await this.assertAlertWatched(context, definition, binding.providerKey, fetched);
     }
     const alert = adapterData<MonitoringAlertLike>(fetched);
     if (!alert) {
@@ -5458,6 +5482,8 @@ export class AiAgentControlService {
       estimated_cost_eur: 0,
       latency_ms: 0,
     };
+    // Whether the account of the connection was refused the images, and whether it read one.
+    const imageReads = { refused: false, read: false };
     if (this.ticketEvidenceExtractor) {
       const evidenceProjection = estimateTicketEvidenceExtractionUsage({
         systemPrompt: plannerSystemPrompt,
@@ -5530,6 +5556,12 @@ export class AiAgentControlService {
                 },
               });
               allEvidenceIds.push(...await this.evidenceIdsForTool(context, result.tool_execution_id));
+              const failure = adapterFailureMessage(result.output);
+              if (failure) {
+                imageReads.refused ||= (result.output as { errorCode?: unknown }).errorCode === 'forbidden';
+                throw new Error(failure);
+              }
+              imageReads.read = true;
               return adapterData<TicketAttachmentReadResult>(result.output);
             },
           });
@@ -5963,6 +5995,11 @@ export class AiAgentControlService {
 
     const synthesisLanguage = resolveReplyLanguage(agentDefinition, ticket, knowledgeSearchPlan.language, publicTimeline);
     const noteLanguage = await this.workspaceNoteLanguage(context);
+    // The note and the run say, in one sentence, that the account may not read the images.
+    const unreadImagesNotice = imageReads.refused && !imageReads.read ? unreadImagesSentence(noteLanguage) : null;
+    if (unreadImagesNotice) {
+      ticketImageExtraction.warnings = [unreadImagesNotice, ...ticketImageExtraction.warnings];
+    }
     // Assigned inside the `runReplySynthesis` closure below. Flow analysis cannot see that write,
     // so without keeping the declared union here the reads after the closure call narrow to `null`.
     let replySynthesisResult: ReplySynthesisResult | null = null as ReplySynthesisResult | null;
