@@ -195,16 +195,17 @@ export class AssetsListService extends AssetsBaseService {
 
   /**
    * The sort expression shared by the page and the id list, or null for an unknown column. Type,
-   * hosting and administration zone sort by the label shown in `language` (the shipped translation
+   * hosting, provider and administration zone sort by the label shown in `language` (the shipped translation
    * while the tenant keeps it, otherwise the tenant's label), as one jsonb parameter pushed on
    * `params`. Without a language they sort by the stored label. The reference sorts by its number
-   * (AST-2 before AST-10). Without the settings service, those three fall back to the code.
+   * (AST-2 before AST-10). Without the settings service, those four fall back to the code.
    */
   private async sortExpression(mg: EntityManager, tenantId: string, field: string, params: unknown[], language: ReturnType<typeof catalogLanguage>): Promise<string | null> {
     const catalogs: Record<string, { list: string; column: string; options: (settings: any) => Array<{ code: string; label?: string | null }> | undefined }> = {
       kind: { list: 'serverKinds', column: 'a.kind', options: (settings) => settings?.serverKinds },
       admin_zone: { list: 'adminZones', column: 'a.admin_zone', options: (settings) => settings?.adminZones },
       hosting_type: { list: 'hostingTypes', column: 'l.hosting_type', options: (settings) => settings?.hostingTypes },
+      provider: { list: 'serverProviders', column: 'a.provider', options: (settings) => settings?.serverProviders },
     };
     const catalog = catalogs[field];
     if (catalog) {
@@ -216,7 +217,6 @@ export class AssetsListService extends AssetsBaseService {
       name: 'a.name',
       asset_reference: `NULLIF(substring(a.asset_reference FROM '([0-9]+)$'), '')::int`,
       environment: 'a.environment',
-      provider: 'a.provider',
       status: 'a.status',
       region: 'a.region',
       zone: 'a.zone',
