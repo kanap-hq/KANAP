@@ -1,6 +1,6 @@
 # Technologies
 
-Les technologies recensent ce que la DSI fait tourner ou souscrit pour que les applications fonctionnent : SQL Server, vSphere, Active Directory, Entra ID, Tomcat. Chaque technologie liste ses versions et leurs dates de fin de support, pour savoir lesquelles demandent votre attention avant de devenir un risque.
+Les technologies recensent ce que la DSI fait tourner ou souscrit pour que les applications fonctionnent : SQL Server, ESXi, Active Directory, Entra ID, Tomcat. Chaque technologie liste ses versions et leurs dates de fin de support, pour savoir lesquelles demandent votre attention avant de devenir un risque.
 
 ## Ce qu'est une technologie
 
@@ -9,19 +9,19 @@ Kadratis décrit votre paysage en quatre boîtes :
 | Boîte | Ce qu'elle contient | Exemples |
 |---|---|---|
 | **Applications** | Ce dans quoi les métiers travaillent | ERP, CRM, paie, intranet |
-| **Technologies** | Ce que la DSI fait tourner ou souscrit pour ces applications | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **Technologies** | Ce que la DSI fait tourner ou souscrit pour ces applications | SQL Server, ESXi, Active Directory, Entra ID, Tomcat |
 | **[Utilitaires](utilities.md)** | Les outils courants installés sur les serveurs | Navigateurs, 7-Zip, agents de sauvegarde |
 | **Actifs** | Où cela tourne | Serveurs, machines virtuelles, clusters, bases de données cloud |
 
 Un serveur porte des technologies. Une application est hébergée sur des serveurs et dépend de technologies.
 
-Enregistrez une application pour ce que vous gérez comme un service, avec ses responsables, sa criticité, ses contrats et ses coûts. Enregistrez une technologie pour un produit installé sur vos serveurs, suivi par ses versions, ses dates de fin de support et ses vulnérabilités. On travaille rarement dans une technologie elle-même, pourtant d'autres applications tombent ou deviennent exposées quand elle tombe. Un même produit peut être les deux : voir VMware vSphere ci-dessous. Un outil dont rien ne dépend est un utilitaire : voir [Les trois types](utilities.md#three-types).
+Enregistrez une application pour ce que vous gérez comme un service, avec ses responsables, sa criticité, ses contrats et ses coûts. Enregistrez une technologie pour un produit installé sur vos serveurs, suivi par ses versions, ses dates de fin de support et ses vulnérabilités. On travaille rarement dans une technologie elle-même, pourtant d'autres applications tombent ou deviennent exposées quand elle tombe. Un même produit peut être les deux : voir VMware vCenter Server ci-dessous. Un outil dont rien ne dépend est un utilitaire : voir [Les trois types](utilities.md#three-types).
 
 Quelques exemples :
 
 - **Entra ID** : une technologie **SaaS** de la famille **Annuaire et identité**, éditée par Microsoft. Elle ne tourne sur aucun de vos serveurs. Les applications qui connectent leurs utilisateurs par ce service la déclarent.
 - **Active Directory** : une technologie **Sur site** de la même famille, portée par vos contrôleurs de domaine. Les applications qui l'utilisent la déclarent.
-- **VMware vSphere** : une technologie **Sur site** installée sur le serveur vCenter, tandis que les hôtes portent ESXi et que le service de virtualisation est suivi comme application.
+- **VMware vCenter Server** : une technologie **Sur site** installée sur le serveur vCenter, tandis que les hôtes portent ESXi et que le service de virtualisation est suivi comme application.
 - **SQL Server** : une technologie avec une ligne par version en service (2016, 2019, 2022). Chaque serveur porte sa propre version, et le rapport des fins de support peut nommer les serveurs restés sur une ancienne.
 - **Windows Server** : une technologie de la famille **Système d'exploitation**. Chaque serveur enregistre sa version, et cette technologie est le système d'exploitation du serveur. Voir [Systèmes d'exploitation](#systemes-dexploitation).
 - **Une application SaaS** : aucune technologie à saisir. L'éditeur maintient ce sur quoi elle tourne.
@@ -205,7 +205,7 @@ Ce que vous avez saisi à la main peut rejoindre le catalogue, avec le niveau Me
 
 Kadratis ne recherche les vulnérabilités d'une technologie que s'il sait de quel produit publié il s'agit. Pour une technologie saisie à la main, une ligne en haut des onglets **Vue d'ensemble** et **Vulnérabilités** vous aide à la relier. Il faut le niveau Membre sur l'infrastructure.
 
-- **Kadratis reconnaît le produit** : il pose la question, par exemple « Est-ce VMware vSphere, de Broadcom ? » La ligne sous la question donne un nombre minimal de vulnérabilités publiées, et dit quand le distributeur les publie par paquet. **Oui** le relie. **Un autre produit** ouvre une recherche dans le catalogue et les noms de CVE.org.
+- **Kadratis reconnaît le produit** : il pose la question, par exemple « Est-ce VMware ESXi, de Broadcom ? » La ligne sous la question donne un nombre minimal de vulnérabilités publiées, et dit quand le distributeur les publie par paquet. **Oui** le relie. **Un autre produit** ouvre une recherche dans le catalogue et les noms de CVE.org.
 - **Kadratis trouve des noms proches** : l'onglet **Vulnérabilités** demande « Est-ce l'un de ces produits ? » et montre trois produits au plus, issus du catalogue, de CVE.org et de la NVD. Chacun est accompagné de son éditeur, d'un nombre minimal de vulnérabilités publiées et, quand elle existe, de la fiche qui le suit déjà. **Choisir** relie le produit. **Un autre produit** ouvre la recherche.
 - **Vous avez retiré les identifiants** : Kadratis repose la question, y compris sur une technologie reliée au catalogue. L'entrée du catalogue et ses versions restent sur la technologie.
 - **Aucun nom n'est proche** : l'onglet indique « Aucun produit connu ne ressemble à ce nom : aucune vulnérabilité n'est recherchée ». **Choisir le produit** ouvre la même recherche.
@@ -314,7 +314,7 @@ Le groupe est replié. Son titre dit ce qu'il contient, par exemple `2 identifia
 
 Le rapprochement se fait au niveau de la technologie. Chaque version de la technologie est comparée aux vulnérabilités de ses identifiants, et une version que vous ajoutez est rapprochée aussitôt. Sans identifiant, Kadratis ne recherche aucune vulnérabilité, pour aucune version.
 
-**Identifiants CPE produit** : les noms que les bases de sécurité donnent à ce produit, sous la forme `part:vendor:product` (par exemple `a:microsoft:sql_server`). Kadratis les rapproche des vulnérabilités publiées. Un produit peut en avoir plusieurs (vSphere couvre vCenter et ESXi). Où trouver cette valeur : cherchez le produit dans le [Dictionnaire CPE du NIST](https://nvd.nist.gov/products/cpe/search) et gardez sa partie, son éditeur et son produit. Recopiez-les comme la NVD les écrit, avec la barre oblique inverse devant un signe : `a:veeam:veeam_backup_\&_replication`. La plupart des entrées du catalogue arrivent avec leurs identifiants, systèmes d'exploitation compris.
+**Identifiants CPE produit** : les noms que les bases de sécurité donnent à ce produit, sous la forme `part:vendor:product` (par exemple `a:microsoft:sql_server`). Kadratis les rapproche des vulnérabilités publiées. Un produit peut en avoir plusieurs. Où trouver cette valeur : cherchez le produit dans le [Dictionnaire CPE du NIST](https://nvd.nist.gov/products/cpe/search) et gardez sa partie, son éditeur et son produit. Recopiez-les comme la NVD les écrit, avec la barre oblique inverse devant un signe : `a:veeam:veeam_backup_\&_replication`. La plupart des entrées du catalogue arrivent avec leurs identifiants, systèmes d'exploitation compris.
 
 **Noms CVE.org** : les noms d'éditeur et de produit tels que l'éditeur les écrit dans ses propres fiches de vulnérabilité, par exemple l'éditeur `SAP_SE` et le produit `SAP HANA Database`. Kadratis les rapproche de la liste CVE.org, qui contient aussi des vulnérabilités que la NVD n'a pas analysées (voir [Vulnérabilités](vulnerabilities.md#comment-kanap-les-trouve)). Les noms se trouvent sous les identifiants CPE produit et s'affichent quand Kadratis lit la liste CVE.org. Chaque nom est listé à part.
 

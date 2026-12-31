@@ -1,6 +1,6 @@
 # Technologies
 
-Technologies record what the IT department runs or subscribes to so that applications can work: SQL Server, vSphere, Active Directory, Entra ID, Tomcat. Each technology lists its versions and their end of support dates, so you know which ones need attention before they become a risk.
+Technologies record what the IT department runs or subscribes to so that applications can work: SQL Server, ESXi, Active Directory, Entra ID, Tomcat. Each technology lists its versions and their end of support dates, so you know which ones need attention before they become a risk.
 
 ## What counts as a technology
 
@@ -9,19 +9,19 @@ Kadratis describes your landscape in four boxes:
 | Box | What it holds | Examples |
 |---|---|---|
 | **Applications** | What business users work in | ERP, CRM, payroll, intranet |
-| **Technologies** | What the IT runs or subscribes to for those applications | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **Technologies** | What the IT runs or subscribes to for those applications | SQL Server, ESXi, Active Directory, Entra ID, Tomcat |
 | **[Utilities](utilities.md)** | Common tools installed on the servers | Browsers, 7-Zip, backup agents |
 | **Assets** | Where it runs | Servers, virtual machines, clusters, cloud databases |
 
 A server carries technologies. An application is hosted on servers and depends on technologies.
 
-Record an application for what you manage as a service, with its owners, criticality, contracts and costs. Record a technology for a product installed on your servers, followed through its versions, end of support dates and vulnerabilities. People rarely work in a technology itself, yet other applications fail or become exposed when it fails. One product can be both: see VMware vSphere below. A tool that nothing depends on is a utility: see [The three types](utilities.md#three-types).
+Record an application for what you manage as a service, with its owners, criticality, contracts and costs. Record a technology for a product installed on your servers, followed through its versions, end of support dates and vulnerabilities. People rarely work in a technology itself, yet other applications fail or become exposed when it fails. One product can be both: see VMware vCenter Server below. A tool that nothing depends on is a utility: see [The three types](utilities.md#three-types).
 
 A few examples:
 
 - **Entra ID**: a **SaaS** technology of the **Directory and identity** family, published by Microsoft. It runs on none of your servers. The applications that sign users in through it declare it.
 - **Active Directory**: an **On-prem** technology of the same family, carried by your domain controllers. The applications that use it declare it.
-- **VMware vSphere**: an **On-prem** technology installed on the vCenter server, while the hosts carry ESXi and the virtualization service is tracked as an application.
+- **VMware vCenter Server**: an **On-prem** technology installed on the vCenter server, while the hosts carry ESXi and the virtualization service is tracked as an application.
 - **SQL Server**: one technology with one line per version in use (2016, 2019, 2022). Each server carries its own version, so the end of support report can name the servers still on an old one.
 - **Windows Server**: a technology of the **Operating system** family. Each server records its version, and that technology is the server's operating system. See [Operating systems](#operating-systems).
 - **A SaaS application**: no technology to record. The publisher maintains what it runs on.
@@ -205,7 +205,7 @@ What you typed by hand can join the catalog, with the Member level on infrastruc
 
 Kadratis looks for the vulnerabilities of a technology only when it knows which published product it is. For a technology typed by hand, a line at the top of the **Overview** and **Vulnerabilities** tabs helps you link it. You need the Member level on infrastructure.
 
-- **Kadratis recognises the product**: it asks, for example "Is it VMware vSphere, by Broadcom?" The line under the question gives a minimum number of published vulnerabilities, and says when the distributor publishes them by package. **Yes** links it. **Another product** opens a search in the catalog and the names of CVE.org.
+- **Kadratis recognises the product**: it asks, for example "Is it VMware ESXi, by Broadcom?" The line under the question gives a minimum number of published vulnerabilities, and says when the distributor publishes them by package. **Yes** links it. **Another product** opens a search in the catalog and the names of CVE.org.
 - **Kadratis finds close names**: the **Vulnerabilities** tab asks "Is it one of these products?" and shows three products at most, from the catalog, CVE.org and the NVD. Each one comes with its publisher, a minimum number of published vulnerabilities and, when there is one, the record that already tracks it. **Choose** links the product. **Another product** opens the search.
 - **You took the identifiers off**: Kadratis asks again, on a technology linked to the catalog too. The entry of the catalog and its versions stay on the technology.
 - **No name is close**: the tab says "No known product resembles this name: no vulnerability is looked for". **Choose the product** opens the same search.
@@ -314,7 +314,7 @@ The group is folded. Its title says what it holds, for example `2 CPE identifier
 
 The match is made at the level of the technology. Every version of the technology is compared with the vulnerabilities of its identifiers, and a version you add is matched at once. Without an identifier, Kadratis looks up no vulnerability for any version.
 
-**CPE product identifiers**: the names security databases use for this product, in the form `part:vendor:product` (for example `a:microsoft:sql_server`). Kadratis matches them with the published vulnerabilities. A product can have several (vSphere covers vCenter and ESXi). Where to find this value: search the product in the [NIST CPE dictionary](https://nvd.nist.gov/products/cpe/search) and keep its part, vendor and product. Copy them as the NVD writes them, with the backslash before a sign: `a:veeam:veeam_backup_\&_replication`. Most catalog entries come with their identifiers, operating systems included.
+**CPE product identifiers**: the names security databases use for this product, in the form `part:vendor:product` (for example `a:microsoft:sql_server`). Kadratis matches them with the published vulnerabilities. A product can have several. Where to find this value: search the product in the [NIST CPE dictionary](https://nvd.nist.gov/products/cpe/search) and keep its part, vendor and product. Copy them as the NVD writes them, with the backslash before a sign: `a:veeam:veeam_backup_\&_replication`. Most catalog entries come with their identifiers, operating systems included.
 
 **CVE.org names**: the publisher and product names as the publisher writes them in its own vulnerability records, for example publisher `SAP_SE` and product `SAP HANA Database`. Kadratis matches them with the CVE.org list, which also holds the vulnerabilities the NVD has not analysed (see [Vulnerabilities](vulnerabilities.md#how-kanap-finds-them)). The names sit under the CPE product identifiers and show when Kadratis reads the CVE.org list. Each name is listed on its own.
 

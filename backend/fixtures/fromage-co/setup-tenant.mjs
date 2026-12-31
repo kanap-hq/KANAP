@@ -2794,8 +2794,8 @@ const TECHNOLOGIES = [
     owners: [['sophie.laurent@fromage-co.example', 'it'], ['thomas.berger@fromage-co.example', 'business']],
   },
   {
-    catalog: 'vsphere',
-    installed: [['PAR-VCENTER-01', '8.0', t('vCenter Server')]],
+    catalog: 'vcenter',
+    installed: [['PAR-VCENTER-01', '8.0', null]],
     contracts: ['Broadcom VMware ELA'],
     owners: [['marc.petit@fromage-co.example', 'it']],
   },
@@ -2812,10 +2812,10 @@ const TECHNOLOGIES = [
   { catalog: 'veeam-backup-and-replication', installed: [['PAR-BKP-01', '12', null]] },
 ];
 
-// Installations an older fixture wrote and the list above no longer declares, removed when the
-// setup runs again: an installation someone added by hand stays.
+// Installations an older fixture wrote and the list above no longer declares, by the entry of their
+// technology, removed when the setup runs again: an installation someone added by hand stays.
 const REMOVED_INSTALLATIONS = {
-  vsphere: ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05'],
+  vsphere: ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05', 'PAR-VCENTER-01'],
 };
 
 const PROCESS_APPLICATIONS = {
@@ -2932,13 +2932,6 @@ async function ensureTechnologies() {
       }
       await apiPost(`/technologies/${technologyId}/assets`, { asset_id: id, version_label: version ?? undefined, notes: notes ?? undefined });
     }
-    // A technology carried from another server is another row (`kind: carried`).
-    const removed = new Set(REMOVED_INSTALLATIONS[spec.catalog] ?? []);
-    for (const row of removed.size ? items(await apiGet(`/technologies/${technologyId}/assets`)) : []) {
-      if (row.kind !== 'installed' || !row.link_id || !removed.has(row.asset_name)) continue;
-      await apiDelete(`/technologies/${technologyId}/assets/${row.link_id}`);
-      ok(`Removed the installation of '${spec.catalog}' on '${row.asset_name}'`);
-    }
     if (spec.declaredBy?.length) {
       const ids = await appIdsFromNames(spec.declaredBy);
       if (ids.length) await apiPost(`/technologies/${technologyId}/applications`, { application_ids: ids });
@@ -2959,6 +2952,16 @@ async function ensureTechnologies() {
         else warn(`User '${email}' not found`);
       }
       await apiPost(`/technologies/${technologyId}/owners/bulk-replace`, { owners });
+    }
+  }
+  const technologies = await getAll('/technologies?limit=1000');
+  for (const [catalog, servers] of Object.entries(REMOVED_INSTALLATIONS)) {
+    const technologyId = technologies.find((item) => item.catalog_key === catalog)?.id;
+    // A technology carried from another server is another row (`kind: carried`).
+    for (const row of technologyId ? items(await apiGet(`/technologies/${technologyId}/assets`)) : []) {
+      if (row.kind !== 'installed' || !row.link_id || !servers.includes(row.asset_name)) continue;
+      await apiDelete(`/technologies/${technologyId}/assets/${row.link_id}`);
+      ok(`Removed the installation of '${catalog}' on '${row.asset_name}'`);
     }
   }
   ok('Technologies ensured');

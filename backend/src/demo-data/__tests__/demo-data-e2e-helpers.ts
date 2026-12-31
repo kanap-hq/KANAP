@@ -369,9 +369,9 @@ export async function checkVmwareLandscape(port: number, tenantId: string, host:
     .filter((row) => row.technology === name)
     .map((row) => `${row.asset}|${row.version ?? ''}|${row.operating_system}`);
   assert.deepEqual(
-    installations('VMware vSphere'),
-    ['PAR-VCENTER-01|8.0|false'],
-    'VMware vSphere is a technology installed on the vCenter appliance only',
+    [installations('VMware vCenter Server'), installations('VMware vSphere')],
+    [['PAR-VCENTER-01|8.0|false'], []],
+    'VMware vCenter Server is a technology installed on the vCenter appliance only',
   );
   assert.deepEqual(
     installations('VMware ESXi'),
@@ -410,17 +410,17 @@ export async function checkVmwareLandscape(port: number, tenantId: string, host:
     [...VMWARE_APPLICATIONS].sort(),
     'the applications of the 12 VMs and of the two clusters',
   );
-  // The hosts carry ESXi, not vSphere: the array's fall now takes the vSphere installation with
-  // the vCenter, which the cluster contains, and no longer with the three hosts.
+  // The hosts carry ESXi: the array's fall takes vCenter Server with its appliance, which the
+  // cluster contains, and not with the three hosts.
   const esxiImpact = san.technologies.find((row: any) => row.name === 'VMware ESXi');
   assert.ok(esxiImpact, 'the fallen hosts still carry ESXi');
   assert.deepEqual(esxiImpact.via.map((row: any) => row.name).sort(), [...VMWARE_HOSTS].sort());
-  const vsphereImpact = san.technologies.find((row: any) => row.name === 'VMware vSphere');
-  assert.ok(vsphereImpact, 'the vCenter falls with the cluster and still carries vSphere');
+  const vcenterImpact = san.technologies.find((row: any) => row.name === 'VMware vCenter Server');
+  assert.ok(vcenterImpact, 'the vCenter appliance falls with the cluster and still carries its technology');
   assert.deepEqual(
-    vsphereImpact.via.map((row: any) => row.name),
+    vcenterImpact.via.map((row: any) => row.name),
     ['PAR-VCENTER-01'],
-    'the vSphere installation falls with the vCenter only',
+    'vCenter Server falls with its appliance only',
   );
   assert.deepEqual(
     san.assets.filter((row: any) => row.depth > 0).map((row: any) => row.name).sort(),
@@ -518,7 +518,9 @@ export async function simulateOlderVmwareState(tenantId: string) {
         WHERE h.tenant_id = $1 AND h.name = 'PAR-ESX-01' AND v.tenant_id = $1 AND v.name = 'PAR-ERP-01'`,
       [tenantId],
     );
-    // The fixture used to install vSphere on the cluster hosts; the loader removes those links.
+    // The fixture used to install vSphere, one entry of the catalog then, on the cluster hosts and the
+    // vCenter appliance; the loader removes those links.
+    await m.query(`UPDATE technologies SET catalog_key = 'vsphere', name = 'VMware vSphere' WHERE tenant_id = $1 AND catalog_key = 'vcenter'`, [tenantId]);
     await m.query(
       `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, source)
        SELECT $1, h.id, link.technology_id, link.technology_version_id, 'manual'

@@ -1289,7 +1289,6 @@
   "security,MFA,Okta": "sécurité,MFA,Okta",
   "security,network,ZeroTrust": "sécurité,réseau,Zero Trust",
   "security,pentest,compliance": "sécurité,test d'intrusion,conformité",
-  "vCenter Server": "vCenter Server",
   "vCenter Server appliance — manages the Paris vSphere cluster": "Appliance vCenter Server — gère le cluster vSphere de Paris",
   "vSphere Enterprise Plus — 6 CPU licenses + vCenter": "vSphere Enterprise Plus — 6 licences CPU + vCenter",
   "| Color | Meaning | Response |\n|---|---|---|\n| **Green** | Values within the profile for the cheese family | Nothing to do |\n| **Orange** | Drift outside the profile for **less than 6 hours** | Check within 4 hours during staffed shifts; no call-out needed |\n| **Red** | Drift for more than 6 hours, or outside safety bounds | Call the **on-call affineur** immediately (rota in the dashboard header) |": "| Couleur | Signification | Réponse |\n|---|---|---|\n| **Vert** | Valeurs dans le profil de la famille de fromages | Rien à faire |\n| **Orange** | Écart hors profil depuis **moins de 6 heures** | Vérifier sous 4 heures pendant les postes couverts ; pas d'appel d'astreinte |\n| **Rouge** | Écart depuis plus de 6 heures, ou hors des limites de sécurité | Appeler immédiatement l'**affineur d'astreinte** (planning dans l'en-tête du tableau de bord) |",

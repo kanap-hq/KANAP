@@ -1,6 +1,6 @@
 # Tecnologías
 
-Las tecnologías registran lo que el departamento de TI ejecuta o contrata para que las aplicaciones funcionen: SQL Server, vSphere, Active Directory, Entra ID, Tomcat. Cada tecnología lista sus versiones y sus fechas de fin de soporte, para saber cuáles requieren atención antes de convertirse en un riesgo.
+Las tecnologías registran lo que el departamento de TI ejecuta o contrata para que las aplicaciones funcionen: SQL Server, ESXi, Active Directory, Entra ID, Tomcat. Cada tecnología lista sus versiones y sus fechas de fin de soporte, para saber cuáles requieren atención antes de convertirse en un riesgo.
 
 ## Qué es una tecnología
 
@@ -9,19 +9,19 @@ Kadratis describe su panorama en cuatro bloques:
 | Bloque | Qué contiene | Ejemplos |
 |---|---|---|
 | **Aplicaciones** | Con lo que trabajan las áreas de negocio | ERP, CRM, nómina, intranet |
-| **Tecnologías** | Lo que TI ejecuta o contrata para esas aplicaciones | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **Tecnologías** | Lo que TI ejecuta o contrata para esas aplicaciones | SQL Server, ESXi, Active Directory, Entra ID, Tomcat |
 | **[Utilidades](utilities.md)** | Las herramientas comunes instaladas en los servidores | Navegadores, 7-Zip, agentes de copia de seguridad |
 | **Activos** | Dónde se ejecuta | Servidores, máquinas virtuales, clústeres, bases de datos en la nube |
 
 Un servidor lleva tecnologías. Una aplicación se aloja en servidores y depende de tecnologías.
 
-Registre como aplicación lo que gestiona como un servicio, con sus responsables, su criticidad, sus contratos y sus costes. Registre como tecnología un producto instalado en sus servidores, seguido por sus versiones, sus fechas de fin de soporte y sus vulnerabilidades. Rara vez alguien trabaja en una tecnología en sí, y sin embargo otras aplicaciones caen o quedan expuestas cuando ella cae. Un mismo producto puede ser ambas cosas: consulte VMware vSphere más abajo. Una herramienta de la que nada depende es una utilidad: consulte [Los tres tipos](utilities.md#three-types).
+Registre como aplicación lo que gestiona como un servicio, con sus responsables, su criticidad, sus contratos y sus costes. Registre como tecnología un producto instalado en sus servidores, seguido por sus versiones, sus fechas de fin de soporte y sus vulnerabilidades. Rara vez alguien trabaja en una tecnología en sí, y sin embargo otras aplicaciones caen o quedan expuestas cuando ella cae. Un mismo producto puede ser ambas cosas: consulte VMware vCenter Server más abajo. Una herramienta de la que nada depende es una utilidad: consulte [Los tres tipos](utilities.md#three-types).
 
 Algunos ejemplos:
 
 - **Entra ID**: una tecnología **SaaS** de la familia **Directorio e identidad**, editada por Microsoft. No se ejecuta en ninguno de sus servidores. Las aplicaciones cuyos usuarios inician sesión con ella la declaran.
 - **Active Directory**: una tecnología **Local** de la misma familia, llevada por sus controladores de dominio. Las aplicaciones que la usan la declaran.
-- **VMware vSphere**: una tecnología **Local** instalada en el servidor vCenter, mientras que los hosts llevan ESXi y el servicio de virtualización se registra como aplicación.
+- **VMware vCenter Server**: una tecnología **Local** instalada en el servidor vCenter, mientras que los hosts llevan ESXi y el servicio de virtualización se registra como aplicación.
 - **SQL Server**: una tecnología con una línea por versión en uso (2016, 2019, 2022). Cada servidor lleva su propia versión, de modo que el informe de fin de soporte puede nombrar los servidores que siguen en una antigua.
 - **Windows Server**: una tecnología de la familia **Sistema operativo**. Cada servidor registra su versión, y esa tecnología es el sistema operativo del servidor. Consulte [Sistemas operativos](#sistemas-operativos).
 - **Una aplicación SaaS**: ninguna tecnología que registrar. El proveedor mantiene aquello sobre lo que funciona.
@@ -205,7 +205,7 @@ Lo que usted introdujo a mano puede unirse al catálogo, con el nivel Miembro en
 
 Kadratis solo busca las vulnerabilidades de una tecnología cuando sabe de qué producto publicado se trata. Para una tecnología introducida a mano, una línea en la parte superior de las pestañas **Vista general** y **Vulnerabilidades** le ayuda a vincularla. Necesita el nivel Miembro en la infraestructura.
 
-- **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware vSphere, de Broadcom?» La línea bajo la pregunta da un número mínimo de vulnerabilidades publicadas e indica si el distribuidor las publica por paquete. **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
+- **Kadratis reconoce el producto**: lo pregunta, por ejemplo «¿Es VMware ESXi, de Broadcom?» La línea bajo la pregunta da un número mínimo de vulnerabilidades publicadas e indica si el distribuidor las publica por paquete. **Sí** lo vincula. **Otro producto** abre una búsqueda en el catálogo y los nombres de CVE.org.
 - **Kadratis encuentra nombres parecidos**: la pestaña **Vulnerabilidades** pregunta «¿Es uno de estos productos?» y muestra tres productos como máximo, del catálogo, de CVE.org y de la NVD. Cada uno aparece con su editor, un número mínimo de vulnerabilidades publicadas y, si existe, la ficha que ya lo sigue. **Elegir** vincula el producto. **Otro producto** abre la búsqueda.
 - **Usted retiró los identificadores**: Kadratis vuelve a preguntar, también en una tecnología vinculada al catálogo. La entrada del catálogo y sus versiones permanecen en la tecnología.
 - **Ningún nombre se parece**: la pestaña indica «Ningún producto conocido se parece a este nombre: no se busca ninguna vulnerabilidad». **Elegir el producto** abre la misma búsqueda.
@@ -314,7 +314,7 @@ El grupo está plegado. Su título dice lo que contiene, por ejemplo `2 identifi
 
 El cotejo se hace a nivel de la tecnología. Cada versión de la tecnología se compara con las vulnerabilidades de sus identificadores, y una versión que usted añade se coteja de inmediato. Sin identificador, Kadratis no busca ninguna vulnerabilidad para ninguna versión.
 
-**Identificadores de producto CPE**: los nombres que las bases de datos de seguridad dan a este producto, con la forma `part:vendor:product` (por ejemplo `a:microsoft:sql_server`). Kadratis los coteja con las vulnerabilidades publicadas. Un producto puede tener varios (vSphere abarca vCenter y ESXi). Dónde encontrar este valor: busque el producto en el [Diccionario CPE del NIST](https://nvd.nist.gov/products/cpe/search) y conserve su parte, su proveedor y su producto. Cópielos como los escribe la NVD, con la barra invertida delante de un signo: `a:veeam:veeam_backup_\&_replication`. La mayoría de las entradas del catálogo llegan con sus identificadores, incluidos los sistemas operativos.
+**Identificadores de producto CPE**: los nombres que las bases de datos de seguridad dan a este producto, con la forma `part:vendor:product` (por ejemplo `a:microsoft:sql_server`). Kadratis los coteja con las vulnerabilidades publicadas. Un producto puede tener varios. Dónde encontrar este valor: busque el producto en el [Diccionario CPE del NIST](https://nvd.nist.gov/products/cpe/search) y conserve su parte, su proveedor y su producto. Cópielos como los escribe la NVD, con la barra invertida delante de un signo: `a:veeam:veeam_backup_\&_replication`. La mayoría de las entradas del catálogo llegan con sus identificadores, incluidos los sistemas operativos.
 
 **Nombres CVE.org**: los nombres de editor y de producto tal como el editor los escribe en sus propias fichas de vulnerabilidad, por ejemplo el editor `SAP_SE` y el producto `SAP HANA Database`. Kadratis los coteja con la lista CVE.org, que también contiene vulnerabilidades que la NVD no ha analizado (consulte [Vulnerabilidades](vulnerabilities.md#como-las-encuentra-kanap)). Los nombres están bajo los identificadores de producto CPE y aparecen cuando Kadratis lee la lista CVE.org. Cada nombre aparece por separado.
 

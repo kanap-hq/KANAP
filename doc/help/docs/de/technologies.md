@@ -1,6 +1,6 @@
 # Technologien
 
-Technologien erfassen, was die IT betreibt oder abonniert, damit Anwendungen funktionieren: SQL Server, vSphere, Active Directory, Entra ID, Tomcat. Jede Technologie listet ihre Versionen und deren Supportende-Daten, damit Sie wissen, welche Aufmerksamkeit brauchen, bevor sie zum Risiko werden.
+Technologien erfassen, was die IT betreibt oder abonniert, damit Anwendungen funktionieren: SQL Server, ESXi, Active Directory, Entra ID, Tomcat. Jede Technologie listet ihre Versionen und deren Supportende-Daten, damit Sie wissen, welche Aufmerksamkeit brauchen, bevor sie zum Risiko werden.
 
 ## Was eine Technologie ist
 
@@ -9,19 +9,19 @@ Kadratis beschreibt Ihre Landschaft in vier Bereichen:
 | Bereich | Was er enthält | Beispiele |
 |---|---|---|
 | **Anwendungen** | Womit die Fachbereiche arbeiten | ERP, CRM, Lohnabrechnung, Intranet |
-| **Technologien** | Was die IT für diese Anwendungen betreibt oder abonniert | SQL Server, vSphere, Active Directory, Entra ID, Tomcat |
+| **Technologien** | Was die IT für diese Anwendungen betreibt oder abonniert | SQL Server, ESXi, Active Directory, Entra ID, Tomcat |
 | **[Dienstprogramme](utilities.md)** | Gängige Werkzeuge auf den Servern | Browser, 7-Zip, Backup-Agenten |
 | **Assets** | Wo es läuft | Server, virtuelle Maschinen, Cluster, Cloud-Datenbanken |
 
 Ein Server trägt Technologien. Eine Anwendung wird auf Servern gehostet und hängt von Technologien ab.
 
-Erfassen Sie als Anwendung, was Sie als Service verwalten, mit Verantwortlichen, Kritikalität, Verträgen und Kosten. Erfassen Sie als Technologie ein Produkt, das auf Ihren Servern installiert ist und über seine Versionen, Supportende-Daten und Schwachstellen verfolgt wird. In einer Technologie selbst arbeitet selten jemand, doch andere Anwendungen fallen aus oder werden angreifbar, wenn sie ausfällt. Ein Produkt kann beides sein: siehe VMware vSphere unten. Ein Werkzeug, von dem nichts abhängt, ist ein Dienstprogramm: siehe [Die drei Typen](utilities.md#three-types).
+Erfassen Sie als Anwendung, was Sie als Service verwalten, mit Verantwortlichen, Kritikalität, Verträgen und Kosten. Erfassen Sie als Technologie ein Produkt, das auf Ihren Servern installiert ist und über seine Versionen, Supportende-Daten und Schwachstellen verfolgt wird. In einer Technologie selbst arbeitet selten jemand, doch andere Anwendungen fallen aus oder werden angreifbar, wenn sie ausfällt. Ein Produkt kann beides sein: siehe VMware vCenter Server unten. Ein Werkzeug, von dem nichts abhängt, ist ein Dienstprogramm: siehe [Die drei Typen](utilities.md#three-types).
 
 Einige Beispiele:
 
 - **Entra ID**: eine **SaaS**-Technologie der Familie **Verzeichnis und Identität**, Hersteller Microsoft. Sie läuft auf keinem Ihrer Server. Die Anwendungen, deren Benutzer sich darüber anmelden, deklarieren sie.
 - **Active Directory**: eine **On-Premise**-Technologie derselben Familie, getragen von Ihren Domänencontrollern. Die Anwendungen, die sie nutzen, deklarieren sie.
-- **VMware vSphere**: eine **On-Premise**-Technologie, installiert auf dem vCenter-Server, während die Hosts ESXi tragen und der Virtualisierungsdienst als Anwendung geführt wird.
+- **VMware vCenter Server**: eine **On-Premise**-Technologie, installiert auf dem vCenter-Server, während die Hosts ESXi tragen und der Virtualisierungsdienst als Anwendung geführt wird.
 - **SQL Server**: eine Technologie mit einer Zeile pro Version im Einsatz (2016, 2019, 2022). Jeder Server trägt seine eigene Version, sodass der Supportende-Bericht die Server nennen kann, die noch auf einer alten laufen.
 - **Windows Server**: eine Technologie der Familie **Betriebssystem**. Jeder Server erfasst seine Version, und diese Technologie ist das Betriebssystem des Servers. Siehe [Betriebssysteme](#betriebssysteme).
 - **Eine SaaS-Anwendung**: keine Technologie zu erfassen. Der Anbieter pflegt, worauf sie läuft.
@@ -205,7 +205,7 @@ Was Sie von Hand erfasst haben, kann sich dem Katalog anschließen, mit der Stuf
 
 Kadratis sucht nur dann nach den Schwachstellen einer Technologie, wenn es weiß, um welches veröffentlichte Produkt es sich handelt. Bei einer von Hand erfassten Technologie hilft Ihnen eine Zeile oben auf den Reitern **Übersicht** und **Schwachstellen**, sie zu verknüpfen. Dafür brauchen Sie die Stufe Mitglied für die Infrastruktur.
 
-- **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware vSphere von Broadcom?“ Die Zeile unter der Frage nennt eine Mindestzahl veröffentlichter Schwachstellen und sagt, wenn der Distributor sie pro Paket veröffentlicht. **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
+- **Kadratis erkennt das Produkt**: Es fragt zum Beispiel „Ist das VMware ESXi von Broadcom?“ Die Zeile unter der Frage nennt eine Mindestzahl veröffentlichter Schwachstellen und sagt, wenn der Distributor sie pro Paket veröffentlicht. **Ja** verknüpft es. **Ein anderes Produkt** öffnet eine Suche im Katalog und in den Namen von CVE.org.
 - **Kadratis findet ähnliche Namen**: Der Reiter **Schwachstellen** fragt „Ist es eines dieser Produkte?“ und zeigt höchstens drei Produkte aus dem Katalog, von CVE.org und aus der NVD. Bei jedem stehen der Hersteller, eine Mindestzahl veröffentlichter Schwachstellen und, falls vorhanden, der Eintrag, der es bereits verfolgt. **Auswählen** verknüpft das Produkt. **Ein anderes Produkt** öffnet die Suche.
 - **Sie haben die Kennungen entfernt**: Kadratis fragt erneut, auch bei einer mit dem Katalog verknüpften Technologie. Der Katalogeintrag und seine Versionen bleiben an der Technologie.
 - **Kein Name ist ähnlich**: Der Reiter zeigt „Kein bekanntes Produkt ähnelt diesem Namen: Es wird nach keiner Schwachstelle gesucht“. **Produkt auswählen** öffnet dieselbe Suche.
@@ -314,7 +314,7 @@ Die Gruppe ist eingeklappt. Ihr Titel sagt, was sie enthält, zum Beispiel `2 CP
 
 Der Abgleich erfolgt auf Ebene der Technologie. Jede Version der Technologie wird mit den Schwachstellen ihrer Kennungen verglichen, und eine Version, die Sie hinzufügen, wird sofort abgeglichen. Ohne Kennung sucht Kadratis für keine Version nach Schwachstellen.
 
-**CPE-Produktkennungen**: die Namen, die Sicherheitsdatenbanken diesem Produkt geben, in der Form `part:vendor:product` (zum Beispiel `a:microsoft:sql_server`). Kadratis gleicht sie mit den veröffentlichten Schwachstellen ab. Ein Produkt kann mehrere haben (vSphere umfasst vCenter und ESXi). Wo Sie diesen Wert finden: Suchen Sie das Produkt im [CPE-Wörterbuch des NIST](https://nvd.nist.gov/products/cpe/search) und übernehmen Sie Teil, Hersteller und Produkt. Übernehmen Sie sie so, wie die NVD sie schreibt, mit dem Backslash vor einem Zeichen: `a:veeam:veeam_backup_\&_replication`. Die meisten Katalogeinträge bringen ihre Kennungen mit, die Betriebssysteme eingeschlossen.
+**CPE-Produktkennungen**: die Namen, die Sicherheitsdatenbanken diesem Produkt geben, in der Form `part:vendor:product` (zum Beispiel `a:microsoft:sql_server`). Kadratis gleicht sie mit den veröffentlichten Schwachstellen ab. Ein Produkt kann mehrere haben. Wo Sie diesen Wert finden: Suchen Sie das Produkt im [CPE-Wörterbuch des NIST](https://nvd.nist.gov/products/cpe/search) und übernehmen Sie Teil, Hersteller und Produkt. Übernehmen Sie sie so, wie die NVD sie schreibt, mit dem Backslash vor einem Zeichen: `a:veeam:veeam_backup_\&_replication`. Die meisten Katalogeinträge bringen ihre Kennungen mit, die Betriebssysteme eingeschlossen.
 
 **CVE.org-Namen**: die Hersteller- und Produktnamen, so wie der Hersteller sie in seinen eigenen Schwachstelleneinträgen schreibt, zum Beispiel Hersteller `SAP_SE` und Produkt `SAP HANA Database`. Kadratis gleicht sie mit der CVE.org-Liste ab, die auch Schwachstellen enthält, die die NVD nicht analysiert hat (siehe [Schwachstellen](vulnerabilities.md#wie-kanap-sie-findet)). Die Namen stehen unter den CPE-Produktkennungen und erscheinen, wenn Kadratis die CVE.org-Liste liest. Jeder Name wird einzeln aufgeführt.
 

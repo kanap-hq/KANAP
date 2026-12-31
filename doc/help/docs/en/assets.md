@@ -256,7 +256,7 @@ On a member, an application assigned to its cluster shows "via" the cluster's na
 
 On a cluster, when an application is assigned directly to each of its members in service, a line under the table names them, with **Assign to the cluster**. After a confirmation, the cluster takes the assignment and the members' own assignments are removed. The application then stays available as long as one member stands.
 
-**Technologies**: what the server carries, for example Windows Server, SQL Server, vSphere or Active Directory. Columns: **Ref**, **Name**, **Family**, **Version** and, when the server carries a technology through another one, **Via**.
+**Technologies**: what the server carries, for example Windows Server, SQL Server, ESXi or Active Directory. Columns: **Ref**, **Name**, **Family**, **Version** and, when the server carries a technology through another one, **Via**.
 
 - **Operating system**: the server's operating system is one of its technologies, of the **Operating system** family. It comes first in the list, with "Operating system" after its name. See [Operating system](#operating-system) below.
 - **Version**: the [exact version](technologies.md#exact-version) when it is recorded, otherwise the version. Shown in orange when support ends within 12 months or only extended support remains, and in red once every end date has passed. Hover it to see the end of standard and extended support.

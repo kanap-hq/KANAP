@@ -1289,7 +1289,6 @@
   "security,MFA,Okta": "Sicherheit,MFA,Okta",
   "security,network,ZeroTrust": "Sicherheit,Netzwerk,Zero Trust",
   "security,pentest,compliance": "Sicherheit,Pentest,Compliance",
-  "vCenter Server": "vCenter Server",
   "vCenter Server appliance — manages the Paris vSphere cluster": "vCenter-Server-Appliance — verwaltet den vSphere-Cluster Paris",
   "vSphere Enterprise Plus — 6 CPU licenses + vCenter": "vSphere Enterprise Plus — 6 CPU-Lizenzen + vCenter",
   "| Color | Meaning | Response |\n|---|---|---|\n| **Green** | Values within the profile for the cheese family | Nothing to do |\n| **Orange** | Drift outside the profile for **less than 6 hours** | Check within 4 hours during staffed shifts; no call-out needed |\n| **Red** | Drift for more than 6 hours, or outside safety bounds | Call the **on-call affineur** immediately (rota in the dashboard header) |": "| Farbe | Bedeutung | Reaktion |\n|---|---|---|\n| **Grün** | Werte innerhalb des Profils der Käsefamilie | Nichts zu tun |\n| **Orange** | Abweichung vom Profil seit **weniger als 6 Stunden** | Innerhalb von 4 Stunden während besetzter Schichten prüfen; kein Notruf nötig |\n| **Rot** | Abweichung seit mehr als 6 Stunden oder außerhalb der Sicherheitsgrenzen | Sofort den **Affineur in Rufbereitschaft** anrufen (Dienstplan im Kopf des Dashboards) |",
