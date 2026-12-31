@@ -263,7 +263,7 @@ Les autres ne seraient plus signalées. Cliquez sur l'un de ces deux nombres pou
 
 Ces nombres laissent de côté ce qui est hors des alertes, comme les utilitaires et la plupart des systèmes d'exploitation par défaut. Quand des vulnérabilités exploitées s'y trouvent sans être ailleurs dans les alertes, une autre ligne en donne le nombre sous vos filtres, par exemple « Hors des alertes : 47 vulnérabilités exploitées ». Cliquez dessus pour les ouvrir dans **Vulnérabilités**, avec **Alertes** sur **Exclues** et **Exploitées seulement** activé. Quand ce nombre n'a pas pu être lu, la ligne indique « Hors des alertes : lecture impossible », et **Réessayer** relance la lecture.
 
-La liste ne contient pas les vulnérabilités présentes sur les seuls paquets Linux. Une ligne en donne le nombre, par exemple « 33 CVE en tout, dont 12 sur les seuls paquets Linux », et **Les voir** les ouvre dans un panneau latéral. Chacune dit où elle reste, par exemple « Reste : openssl sur SRV-1 + 3 », ou ce qui est à confirmer.
+La liste ne contient pas les vulnérabilités présentes sur les seuls paquets Linux. Une ligne en donne le nombre, par exemple « 33 CVE en tout, dont 12 sur les seuls paquets Linux », et **Les voir** les ouvre dans un panneau latéral, 200 à la fois : **Charger plus** affiche les suivantes. Chacune dit où elle reste, par exemple « Reste : openssl sur SRV-1 + 3 », ou ce qui est à confirmer.
 
 ### Paquets des serveurs Linux { #packages-of-linux-servers }
 
@@ -277,7 +277,7 @@ Kadratis propose les versions que la NVD, les fiches des éditeurs ou les annonc
 - **Sinon dans une version suivante** : quand les sources n'indiquent aucun correctif dans la version installée, Kadratis regarde les versions suivantes enregistrées sur la technologie et dont le support n'est pas terminé. Il prend celle qui corrige le plus de vulnérabilités, et la plus proche quand plusieurs en corrigent autant. Quand aucune d'elles n'a de correctif, il peut proposer une version suivante que les sources nomment et qui n'est pas enregistrée sur la technologie. Vérifiez que cette version est encore supportée.
 - **Aucun correctif indiqué** : aucune des deux recherches n'a trouvé de version. Un correctif peut quand même exister : vérifiez auprès de l'éditeur.
 - **Version non renseignée** : renseignez la version sur les serveurs et les applications pour obtenir une proposition.
-- **Version à préciser** : la version enregistrée ne contient aucun numéro, par exemple « Cloud Premium ». Saisissez le numéro installé. Si l'éditeur héberge le logiciel, sortez-le des alertes.
+- **Version à préciser** : ce qui est enregistré n'est pas un numéro de version, par exemple « Cloud Premium » ou « Cloud Premium (500 utilisateurs) ». Saisissez le numéro installé. Si l'éditeur héberge le logiciel, sortez-le des alertes.
 - **Produit à préciser** : la technologie réunit vCenter Server et ESXi, dont les numéros de version ne se suivent pas. Reliez chaque serveur à la technologie de son produit.
 
 Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ». La ligne au-dessus de la grille compte ces 2 vulnérabilités parmi celles à traiter à part ou corrigeables en partie.

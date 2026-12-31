@@ -263,7 +263,7 @@ Die übrigen würden nicht mehr gemeldet. Klicken Sie auf eine dieser beiden Zah
 
 Diese Zahlen lassen aus, was nicht in den Warnungen ist, etwa standardmäßig die Dienstprogramme und die meisten Betriebssysteme. Sind darunter ausgenutzte Schwachstellen, die auch sonst nirgends in den Warnungen sind, nennt eine weitere Zeile ihre Anzahl unter Ihren Filtern, zum Beispiel „Nicht in den Warnungen: 47 ausgenutzte Schwachstellen“. Klicken Sie darauf, um sie unter **Schwachstellen** zu öffnen, mit **Warnungen** auf **Ausgeschlossen** und eingeschaltetem **Nur ausgenutzte**. Konnte diese Zahl nicht gelesen werden, zeigt die Zeile „Nicht in den Warnungen: konnte nicht gelesen werden“, und **Erneut versuchen** startet das Lesen neu.
 
-Schwachstellen, die nur in Linux-Paketen vorkommen, stehen nicht in der Liste. Eine Zeile nennt ihre Anzahl, zum Beispiel „33 CVE insgesamt, davon 12 nur in Linux-Paketen“, und **Anzeigen** öffnet sie in einem Seitenbereich. Jede nennt, wo sie verbleibt, zum Beispiel „Verbleibt: openssl auf SRV-1 + 3“, oder was zu bestätigen ist.
+Schwachstellen, die nur in Linux-Paketen vorkommen, stehen nicht in der Liste. Eine Zeile nennt ihre Anzahl, zum Beispiel „33 CVE insgesamt, davon 12 nur in Linux-Paketen“, und **Anzeigen** öffnet sie in einem Seitenbereich, jeweils 200: **Mehr laden** zeigt die nächsten. Jede nennt, wo sie verbleibt, zum Beispiel „Verbleibt: openssl auf SRV-1 + 3“, oder was zu bestätigen ist.
 
 ### Pakete der Linux-Server { #packages-of-linux-servers }
 
@@ -277,7 +277,7 @@ Kadratis schlägt die Versionen vor, die die NVD, die Einträge oder die Ankünd
 - **Sonst in einer späteren Version**: Wenn die Quellen in der installierten Version keine Korrektur nennen, betrachtet Kadratis die späteren Versionen, die auf der Technologie erfasst sind und deren Support nicht beendet ist. Es nimmt diejenige, die am meisten behebt, und bei Gleichstand die nächstliegende. Hat keine davon eine Korrektur, kann es eine spätere Version vorschlagen, die die Quellen nennen und die auf der Technologie nicht erfasst ist. Prüfen Sie, ob diese Version noch unterstützt wird.
 - **Keine Korrektur genannt**: Keine der beiden Suchen hat eine Version gefunden. Eine Korrektur kann trotzdem existieren: Fragen Sie beim Hersteller nach.
 - **Version nicht erfasst**: Erfassen Sie die Version auf den Servern und Anwendungen, um einen Vorschlag zu erhalten.
-- **Version zu präzisieren**: Die erfasste Version enthält keine Nummer, zum Beispiel „Cloud Premium“. Erfassen Sie die installierte Nummer. Wird die Software vom Hersteller betrieben, nehmen Sie sie aus den Warnungen.
+- **Version zu präzisieren**: Die Angabe ist keine Versionsnummer, zum Beispiel „Cloud Premium“ oder „Cloud Premium (500 Benutzer)“. Erfassen Sie die installierte Nummer. Wird die Software vom Hersteller betrieben, nehmen Sie sie aus den Warnungen.
 - **Produkt zu präzisieren**: Die Technologie umfasst vCenter Server und ESXi, deren Versionsnummern nicht aufeinander folgen. Verknüpfen Sie jeden Server mit der Technologie seines Produkts.
 
 Wenn ein Update innerhalb der installierten Version nicht alles behebt, sagt der Seitenbereich, was eine spätere Version zusätzlich bringt, zum Beispiel „11.0 (11.0.23) würde 2 weitere beheben“. Die Zeile über dem Raster zählt diese 2 zu den gesondert zu behandelnden oder teilweise behebbaren.

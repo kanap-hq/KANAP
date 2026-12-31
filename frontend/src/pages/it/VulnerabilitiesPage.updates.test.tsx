@@ -574,6 +574,49 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     await waitFor(() => expect(rows()).toEqual(['openssl on PAR-APP-01 · to confirm', 'openssl on PAR-APP-01 (to confirm), openssl on SRV-9']));
   });
 
+  it('loads the vulnerabilities of such a panel to the last one, and comes back to the one opened', async () => {
+    const all = Array.from({ length: 450 }, (_, index) => ({ ...cve(2000 + index), updates: [] }));
+    const answer = getMock.getMockImplementation()!;
+    let down = false;
+    getMock.mockImplementation(async (url: string, config?: any) => {
+      if (url !== '/vulnerabilities/updates/cves') return answer(url, config);
+      if (down) throw new Error('down');
+      const { offset, limit } = config.params;
+      // One closed meanwhile brings the last of a page into the next one.
+      return { data: { total: 450, items: all.slice(offset > 0 ? offset - 1 : 0, offset + limit) } } as any;
+    });
+    const offsets = () => getMock.mock.calls.filter(([url]) => url === '/vulnerabilities/updates/cves').map(([, config]) => (config as any).params.offset);
+    renderPage('/it/vulnerabilities?view=list&outcome=partly_closed');
+    act(() => grid.props!.onListAnswer({ total: 0, cves: 0, packages_cves: 450, cves_total: 450 }));
+    fireEvent.click(within(screen.getByTestId('vulnerabilities-aside')).getByRole('button', { name: 'See them' }));
+    const panel = await screen.findByTestId('update-cves');
+    const rows = () => panel.querySelectorAll('li').length;
+    const more = async (name: string) => fireEvent.click(await within(panel).findByRole('button', { name }));
+    await waitFor(() => expect(rows()).toBe(200));
+    expect(panel).toHaveTextContent('The first 200 of 450');
+    // A page that cannot be read leaves the others, and is asked again.
+    down = true;
+    await more('Load more');
+    expect(await within(panel).findByRole('alert')).toBeInTheDocument();
+    expect(rows()).toBe(200);
+    down = false;
+    await more('Retry');
+    await waitFor(() => expect(rows()).toBe(400));
+    expect(within(panel).queryByRole('alert')).toBeNull();
+    // The 201st opens over the panel, which keeps its place.
+    const link = panel.querySelectorAll('li')[200].querySelector('button')!;
+    expect(link).toHaveTextContent(all[200].cve_id);
+    fireEvent.click(link);
+    fireEvent.keyDown(await screen.findByRole('heading', { name: all[200].cve_id }), { key: 'Escape' });
+    await waitFor(() => expect(link).toHaveFocus());
+    expect(rows()).toBe(400);
+    await more('Load more');
+    await waitFor(() => expect(rows()).toBe(450));
+    expect(within(panel).queryByRole('button', { name: 'Load more' })).toBeNull();
+    expect(panel).not.toHaveTextContent('The first');
+    expect(offsets().slice(0, 3)).toEqual([0, 200, 200]);
+  });
+
   it('says what was not verified under both views, and lists each of it on its record', async () => {
     const answer = getMock.getMockImplementation()!;
     let data: unknown = NOT_VERIFIED;

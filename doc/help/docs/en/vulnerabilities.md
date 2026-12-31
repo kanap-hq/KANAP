@@ -263,7 +263,7 @@ The others would no longer be reported. Click one of these two numbers to open *
 
 These numbers leave out what is out of the alerts, such as the utilities and most operating systems by default. When exploited vulnerabilities are found there and nowhere in the alerts, another line gives their number under your filters, for example "Out of the alerts: 47 exploited vulnerabilities". Click it to open them in **Vulnerabilities**, with **Alerts** on **Excluded** and **Exploited only** on. When this number could not be read, the line says "Out of the alerts: could not be read", and **Retry** reads it again.
 
-The list does not hold the vulnerabilities that are on Linux packages only. A line gives their number, for example "33 CVE in all, 12 of them on Linux packages only", and **See them** opens them in a side panel. Each one says where it stays, for example "Left: openssl on SRV-1 + 3", or what is to confirm.
+The list does not hold the vulnerabilities that are on Linux packages only. A line gives their number, for example "33 CVE in all, 12 of them on Linux packages only", and **See them** opens them in a side panel, 200 at a time: **Load more** shows the next ones. Each one says where it stays, for example "Left: openssl on SRV-1 + 3", or what is to confirm.
 
 ### Packages of Linux servers { #packages-of-linux-servers }
 
@@ -277,7 +277,7 @@ Kadratis proposes the versions that the NVD, the publishers' records or the vend
 - **In a later version otherwise**: when the sources name no fix in the version installed, Kadratis looks at the later versions recorded on the technology whose support has not ended. It takes the one that closes the most, and the nearest one when several close as many. When none of them has a fix, it can propose a later version named by the sources and not recorded on the technology. Check that this version is still supported.
 - **No fix named**: neither search found a version. A fix may still exist: check with the publisher.
 - **Version not recorded**: record the version on the servers and applications to get a proposal.
-- **Version to specify**: the version recorded has no number, for example "Cloud Premium". Enter the number installed. If the publisher hosts the software, take it out of the alerts.
+- **Version to specify**: what is recorded is no version number, for example "Cloud Premium" or "Cloud Premium (500 users)". Enter the number installed. If the publisher hosts the software, take it out of the alerts.
 - **Product to specify**: the technology gathers vCenter Server and ESXi, whose version numbers do not follow each other. Link each server to the technology of its own product.
 
 When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more". The line above the grid counts these 2 among those to handle separately or fixable in part.

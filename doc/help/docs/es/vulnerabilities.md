@@ -263,7 +263,7 @@ Las demás dejarían de señalarse. Haga clic en uno de estos dos números para 
 
 Estos números dejan aparte lo que está fuera de las alertas, como las utilidades y la mayoría de los sistemas operativos por defecto. Cuando hay ahí vulnerabilidades explotadas que no están en las alertas en ningún otro sitio, otra línea indica su número con sus filtros, por ejemplo «Fuera de las alertas: 47 vulnerabilidades explotadas». Haga clic en él para abrirlas en **Vulnerabilidades**, con **Alertas** en **Excluidas** y **Solo explotadas** activado. Cuando no se ha podido leer este número, la línea indica «Fuera de las alertas: no se pudo leer», y **Reintentar** repite la lectura.
 
-La lista no contiene las vulnerabilidades que están solo en paquetes Linux. Una línea indica cuántas son, por ejemplo «33 CVE en total, 12 solo en paquetes Linux», y **Verlas** las abre en un panel lateral. Cada una dice dónde queda, por ejemplo «Queda: openssl en SRV-1 + 3», o qué está por confirmar.
+La lista no contiene las vulnerabilidades que están solo en paquetes Linux. Una línea indica cuántas son, por ejemplo «33 CVE en total, 12 solo en paquetes Linux», y **Verlas** las abre en un panel lateral, de 200 en 200: **Cargar más** muestra las siguientes. Cada una dice dónde queda, por ejemplo «Queda: openssl en SRV-1 + 3», o qué está por confirmar.
 
 ### Paquetes de los servidores Linux { #packages-of-linux-servers }
 
@@ -277,7 +277,7 @@ Kadratis propone las versiones que la NVD, las fichas de los editores o los anun
 - **Si no, en una versión posterior**: cuando las fuentes no indican ninguna corrección en la versión instalada, Kadratis examina las versiones posteriores registradas en la tecnología cuyo soporte no ha terminado. Elige la que más corrige, y la más cercana cuando varias corrigen lo mismo. Cuando ninguna de ellas tiene corrección, puede proponer una versión posterior que las fuentes nombran y que no está registrada en la tecnología. Compruebe que esa versión sigue teniendo soporte.
 - **Sin corrección indicada**: ninguna de las dos búsquedas encontró una versión. Aun así puede existir una corrección: consulte al editor.
 - **Versión sin registrar**: registre la versión en los servidores y las aplicaciones para obtener una propuesta.
-- **Versión por precisar**: la versión registrada no contiene ningún número, por ejemplo «Cloud Premium». Introduzca el número instalado. Si el editor aloja el software, sáquelo de las alertas.
+- **Versión por precisar**: lo registrado no es un número de versión, por ejemplo «Cloud Premium» o «Cloud Premium (500 usuarios)». Introduzca el número instalado. Si el editor aloja el software, sáquelo de las alertas.
 - **Producto por precisar**: la tecnología reúne vCenter Server y ESXi, cuyos números de versión no son correlativos. Vincule cada servidor a la tecnología de su producto.
 
 Cuando una actualización dentro de la versión instalada no lo corrige todo, el panel lateral dice lo que aportaría una versión posterior, por ejemplo «11.0 (11.0.23) corregiría 2 más». La línea encima de la cuadrícula cuenta estas 2 entre las que hay que tratar aparte o son corregibles en parte.

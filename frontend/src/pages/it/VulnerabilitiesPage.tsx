@@ -2224,9 +2224,9 @@ export default function VulnerabilitiesPage() {
             <NotVerifiedPanel kind={openUnverified} data={notVerified.data} onClose={closeDrawer} />
           </Box>
         )}
-        {!openCve && !openUnverified && openOutcome && (
-          <Box sx={detailDrawerShellSx} role="region" aria-label={t('pages.vulnerabilities.updates.tab')}>
-            <UpdateCvesPanel outcome={openOutcome} exploitedOnly={exploitedOnly} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
+        {!openUnverified && openOutcome && (
+          <Box sx={openCve ? { display: 'none' } : detailDrawerShellSx} role="region" aria-label={t('pages.vulnerabilities.updates.tab')}>
+            <UpdateCvesPanel outcome={openOutcome} exploitedOnly={exploitedOnly} covered={!!openCve} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>
         )}
         {!openCve && !openUnverified && !openOutcome && openUpdate && (

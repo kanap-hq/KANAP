@@ -1,7 +1,7 @@
-import { Fragment } from 'react';
-import { Box, IconButton, Link as MLink, Stack, Typography } from '@mui/material';
+import { Fragment, useEffect, useRef } from 'react';
+import { Box, Button, IconButton, Link as MLink, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
@@ -12,7 +12,7 @@ import { ExploitedBadge, SeverityCell } from './vulnerabilityTypes';
 import { installedText, updateName, type VulnerabilityUpdate } from './VulnerabilityUpdates';
 
 const K = 'pages.vulnerabilities.updates';
-/** The most a page of the answer holds; the panel says when there are more. */
+/** The most a page of the answer holds; the panel loads the next ones on demand. */
 const SHOWN = 200;
 
 /** The distinct CVE of the updates, and those the updates would leave (`GET /vulnerabilities/updates`). */
@@ -79,9 +79,11 @@ type Place = Pick<VulnerabilityUpdate, 'id' | 'technology' | 'software_of' | 've
 type PlacedCve = { cve_id: string; severity: string | null; cvss_score: number | null; exploited: boolean; updates: Place[] };
 
 /** Of one of these numbers, the CVE left on Linux packages alone, which the list does not hold: each, and where it stays. */
-export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, onOpenCve, onClose }: {
+export function UpdateCvesPanel({ outcome, exploitedOnly, covered, params, refreshKey, onOpenCve, onClose }: {
   outcome: UpdateOutcome;
   exploitedOnly: boolean;
+  /** A CVE is open in its place: the panel keeps what it loaded, and gives the focus back to that CVE. */
+  covered: boolean;
   /** The list's filters: the panel counts the same rows. */
   params: Record<string, unknown>;
   refreshKey: number;
@@ -90,11 +92,24 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
 }) {
   const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
-  const query = useQuery({
-    queryKey: ['vulnerabilities', 'update-cves', outcome, params, refreshKey],
-    queryFn: async () => (await getWithListContext<{ items: PlacedCve[]; total: number }>('/vulnerabilities/updates/cves', { ...params, outcome, on: 'packages', limit: SHOWN })).data,
+  const list = useInfiniteQuery({
+    queryKey: ['vulnerabilities', 'update-cves', outcome, params],
+    queryFn: async ({ pageParam }) => (await getWithListContext<{ items: PlacedCve[]; total: number }>('/vulnerabilities/updates/cves', { ...params, outcome, on: 'packages', limit: SHOWN, offset: pageParam })).data,
+    initialPageParam: 0,
+    getNextPageParam: ({ items, total }, _pages, offset) => (items.length > 0 && offset + items.length < total ? offset + items.length : undefined),
     retry: false,
+    gcTime: 0,
   });
+  // After a decision, every page loaded is read again: the place in the list is kept.
+  const { refetch } = list;
+  const read = useRef(refreshKey);
+  useEffect(() => {
+    if (read.current === refreshKey) return;
+    read.current = refreshKey;
+    void refetch();
+  }, [refreshKey, refetch]);
+  const opened = useRef<HTMLElement | null>(null);
+  useEffect(() => { if (!covered) opened.current?.focus(); }, [covered]);
   const partly = outcome === 'partly_closed';
   const nameOf = (place: Place) => {
     const name = place.package ? place.package.name : updateName({ technology: place.technology, software_of: place.software_of });
@@ -110,26 +125,27 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
     if (partly) return t(`${K}.cves.${allToConfirm ? 'leftToConfirm' : 'left'}`, { places: names });
     return allToConfirm ? `${names} · ${t(`${K}.cves.toConfirm`)}` : names;
   };
-  const { data } = query;
+  // A vulnerability published or closed between two pages moves them: each is shown once.
+  const cves = Array.from(new Map((list.data?.pages ?? []).flatMap(({ items }) => items).map((cve) => [cve.cve_id, cve])).values());
+  const total = list.data?.pages[list.data.pages.length - 1].total;
   return (
     <>
       <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={detailDrawerHeaderSx}>
         <Box sx={{ minWidth: 0, pt: '2px' }}>
           <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, color: 'kanap.text.primary', lineHeight: 1.3, minHeight: 18 }}>
-            {data && t(`${K}.cves.${partly ? 'partly' : 'open'}${exploitedOnly ? 'Exploited' : ''}`, { count: data.total })}
+            {total != null && t(`${K}.cves.${partly ? 'partly' : 'open'}${exploitedOnly ? 'Exploited' : ''}`, { count: total })}
           </Typography>
           <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary', mt: 0.5 }}>{t(`${K}.cves.onPackages`)}</Typography>
         </Box>
         <IconButton aria-label={t('pages.vulnerabilities.panel.close')} onClick={onClose} sx={detailCloseButtonSx}><CloseIcon fontSize="small" /></IconButton>
       </Stack>
       <Box sx={detailDrawerBodySx} data-testid="update-cves">
-        {query.isError && <Typography role="alert" sx={quietSx}>{getApiErrorMessage(query.error, t, t(`${K}.cves.failed`))}</Typography>}
-        {data && (
+        {total != null && (
           <Box component="ul" sx={{ ...listSx, gap: '10px' }}>
-            {data.items.map((cve) => (
+            {cves.map((cve) => (
               <li key={cve.cve_id}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <MLink component="button" type="button" underline="hover" onClick={() => onOpenCve(cve.cve_id)} sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12, width: 130, textAlign: 'left', color: 'kanap.text.primary', '&:hover': { color: 'primary.main' } }}>
+                  <MLink component="button" type="button" underline="hover" onClick={(event) => { opened.current = event.currentTarget; onOpenCve(cve.cve_id); }} sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12, width: 130, textAlign: 'left', color: 'kanap.text.primary', '&:hover': { color: 'primary.main' } }}>
                     {cve.cve_id}
                   </MLink>
                   <SeverityCell severity={cve.severity} score={cve.cvss_score} />
@@ -140,7 +156,13 @@ export function UpdateCvesPanel({ outcome, exploitedOnly, params, refreshKey, on
             ))}
           </Box>
         )}
-        {data && data.items.length < data.total && <Typography sx={{ ...quietSx, mt: 1 }}>{t(`${K}.detail.firstOnly`, { shown: data.items.length, count: data.total })}</Typography>}
+        {list.hasNextPage && total != null && <Typography sx={{ ...quietSx, mt: 1 }}>{t(`${K}.detail.firstOnly`, { shown: cves.length, count: total })}</Typography>}
+        {list.isError && <Typography role="alert" sx={{ ...quietSx, mt: 1 }}>{getApiErrorMessage(list.error, t, t(`${K}.cves.failed`))}</Typography>}
+        {(list.hasNextPage || list.isError) && (
+          <Button size="small" variant="text" sx={{ mt: 1 }} disabled={list.isFetching} onClick={() => { void (list.hasNextPage && !list.isRefetchError ? list.fetchNextPage() : refetch()); }}>
+            {t(list.isFetching ? 'common:status.loading' : list.isError ? 'common:buttons.retry' : 'common:buttons.loadMore')}
+          </Button>
+        )}
       </Box>
     </>
   );
