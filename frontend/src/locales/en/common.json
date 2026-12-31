@@ -1519,12 +1519,14 @@
         "delete": "Delete code block"
       },
       "codeBlock": {
+        "editor": "Code block",
         "inlineLanguage": "Language",
         "language": "Code block language",
         "selectLanguage": "Select code block language"
       },
       "contentArea": {
-        "editableMarkdown": "Editable text"
+        "editableMarkdown": "Editable text",
+        "nestedEditor": "Component content"
       },
       "createLink": {
         "cancelTooltip": "Cancel change",
@@ -1555,6 +1557,9 @@
         "deleteImage": "Delete image",
         "editImage": "Edit image"
       },
+      "jsxEditor": {
+        "editProperties": "Edit {{componentName}} properties"
+      },
       "linkPreview": {
         "copied": "Copied",
         "copyToClipboard": "Copy to clipboard",
@@ -1563,9 +1568,12 @@
         "remove": "Remove link"
       },
       "table": {
+        "addColumn": "Add a column",
+        "addRow": "Add a row",
         "alignCenter": "Align center",
         "alignLeft": "Align left",
         "alignRight": "Align right",
+        "cellEditor": "Table cell",
         "columnMenu": "Column menu",
         "deleteColumn": "Delete this column",
         "deleteRow": "Delete this row",

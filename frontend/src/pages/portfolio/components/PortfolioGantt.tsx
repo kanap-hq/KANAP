@@ -445,7 +445,7 @@ export function PortfolioGantt({
   }, [getTodayChartPosition, syncTodayLine]);
 
   // Highlight today in scale cells
-  const highlightTime = useCallback((date: Date, unit: 'day' | 'hour') => {
+  const highlightTime = useCallback((date: Date, unit: string) => {
     if (unit !== 'day') return '';
     const today = new Date();
     const isToday = date.getDate() === today.getDate() &&
@@ -488,7 +488,7 @@ export function PortfolioGantt({
     // Double-click opens the project. Pin-start mode stays on the roadmap chart.
     // A date lock (readOnly) does not block that opening: the chart then sends no
     // show-editor, so the container's double-click handler opens the project instead.
-    ganttApi.intercept('show-editor', (ev: { id: string | number }) => {
+    ganttApi.intercept('show-editor', (ev) => {
       if (!openOnDoubleClickRef.current || pinStartModeRef.current) return false;
       if (ev?.id) openTask(String(ev.id));
       return false; // Prevent default editor

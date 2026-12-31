@@ -1519,12 +1519,14 @@
         "delete": "Supprimer le bloc de code"
       },
       "codeBlock": {
+        "editor": "Code block",
         "inlineLanguage": "Langage",
         "language": "Langage du bloc de code",
         "selectLanguage": "Choisir le langage du bloc de code"
       },
       "contentArea": {
-        "editableMarkdown": "Texte modifiable"
+        "editableMarkdown": "Texte modifiable",
+        "nestedEditor": "Component content"
       },
       "createLink": {
         "cancelTooltip": "Annuler la modification",
@@ -1555,6 +1557,9 @@
         "deleteImage": "Supprimer l'image",
         "editImage": "Modifier l'image"
       },
+      "jsxEditor": {
+        "editProperties": "Edit {{componentName}} properties"
+      },
       "linkPreview": {
         "copied": "Copié",
         "copyToClipboard": "Copier dans le presse-papiers",
@@ -1563,9 +1568,12 @@
         "remove": "Supprimer le lien"
       },
       "table": {
+        "addColumn": "Add a column",
+        "addRow": "Add a row",
         "alignCenter": "Centrer",
         "alignLeft": "Aligner à gauche",
         "alignRight": "Aligner à droite",
+        "cellEditor": "Table cell",
         "columnMenu": "Menu de la colonne",
         "deleteColumn": "Supprimer cette colonne",
         "deleteRow": "Supprimer cette ligne",
