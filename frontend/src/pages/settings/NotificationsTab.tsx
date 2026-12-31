@@ -279,7 +279,7 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
                 }
               />
               <Collapse in={prefs.workspace_settings.portfolio.enabled}>
-                <Stack spacing={1} sx={{ ml: 4, mt: 1 }}>
+                <Stack spacing={1} sx={{ ml: 4.5, mt: 1 }}>
                   <FormControlLabel
                     control={
                       <Switch
@@ -358,7 +358,7 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
                 }
               />
               <Collapse in={prefs.workspace_settings.tasks.enabled}>
-                <Stack spacing={1} sx={{ ml: 4, mt: 1 }}>
+                <Stack spacing={1} sx={{ ml: 4.5, mt: 1 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                     {t('settings:notifications.tasks.notifyWhen')}
                   </Typography>
@@ -458,7 +458,7 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
                 }
               />
               <Collapse in={prefs.workspace_settings.budget.enabled}>
-                <Stack spacing={1} sx={{ ml: 4, mt: 1 }}>
+                <Stack spacing={1} sx={{ ml: 4.5, mt: 1 }}>
                   <FormControlLabel
                     control={
                       <Switch
@@ -524,7 +524,7 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
                   }
                 />
                 <Collapse in={technologies.enabled}>
-                  <Stack spacing={1} sx={{ ml: 4, mt: 1 }}>
+                  <Stack spacing={1} sx={{ ml: 4.5, mt: 1 }}>
                     <FormControlLabel
                       control={
                         <Switch
@@ -563,7 +563,7 @@ export default function NotificationsTab({ onStatus }: { onStatus?: (status: Aut
                 }
               />
               <Collapse in={prefs.weekly_review_enabled}>
-                <Stack spacing={2} sx={{ ml: 4, mt: 2 }}>
+                <Stack spacing={2} sx={{ ml: 4.5, mt: 2 }}>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                     <FormControl size="small" sx={{ minWidth: 140 }}>
                       <InputLabel>{t('settings:notifications.weeklyReview.day')}</InputLabel>

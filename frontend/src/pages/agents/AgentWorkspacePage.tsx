@@ -769,7 +769,7 @@ const agentPersonaFieldSx = [
 
 // Feature on/off switches keep the switch shape (they reveal config below)
 // but match the density of the compact capability checkboxes.
-const featureSwitchRowSx = { m: 0, gap: 0.75, '& .MuiFormControlLabel-label': { fontSize: 13 } } as const;
+const featureSwitchRowSx = { m: 0, gap: 1, '& .MuiFormControlLabel-label': { fontSize: 13 } } as const;
 
 const SCOPE_MODES = ['new_tickets_only', 'all_open', 'agent_involved'] as const;
 

@@ -74,7 +74,7 @@ type Choices = Partial<Record<ChoiceField, boolean | string | null>>;
 const SETTINGS_QUERY_KEY = ['admin-ai-settings'] as const;
 
 /** As the switches of an agent's Settings tab (AgentWorkspacePage, `featureSwitchRowSx`). */
-const SWITCH_ROW_SX = { m: 0, gap: 0.75, '& .MuiFormControlLabel-label': { fontSize: 13 } } as const;
+const SWITCH_ROW_SX = { m: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } } as const;
 /** As the former page drew its number fields. */
 const NUMBER_FIELD_WIDTH = 240;
 /** As the former page drew the server address and the label column of the keys. */

@@ -454,6 +454,17 @@ Every field that takes several values goes through `MultiChoiceField` (`frontend
 - A list of a few hundred rows or more takes `windowed` (one-line rows only): it draws the rows in view and keeps Home, End and the page keys.
 - `src/components/fields/multiChoiceInventory.test.ts` fails on an `Autocomplete`, a `Select` or a `TextField select` that carries `multiple` outside this field.
 
+### Switch
+
+One compact switch everywhere, drawn by the theme (`ThemeContext.tsx`, `MuiSwitch`; decision 2026-12-31). Use MUI's `Switch` as is: no local `sx` on its parts, and its `size` changes nothing.
+
+- Track 28 × 16px, 1px border, 8px radius. Flat 10px thumb inside the track, no shadow.
+- Off: transparent track, border and thumb in `kanap.text.tertiary` (`kanap.text.secondary` on hover).
+- On: track in `kanap.teal`, thumb in `kanap.tealForeground`.
+- Disabled: track and thumb at 45% opacity.
+- The switch lines up with the left edge of its row. In a `FormControlLabel` the label follows 8px after it; a line under the label starts at 36px (`pl: 4.5`).
+- A switch takes effect at once. A choice validated with a form, or a selection of rows, uses a checkbox.
+
 ### Status display — two patterns
 
 **Pattern 1: dot + text (tables and lists)**

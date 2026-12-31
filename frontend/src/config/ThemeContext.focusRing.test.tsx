@@ -9,7 +9,7 @@ import { createAppTheme } from './ThemeContext';
 /**
  * A checkbox, a radio and a switch take the keyboard focus on their hidden native
  * `input` (opacity 0), which draws nothing: the ring goes on the element the input
- * is followed by, or on the root when the input is a descendant of it. jsdom reads
+ * is followed by, or on the track of the switch. jsdom reads
  * the rules of the emitted sheets but never matches `:focus-visible`, so these tests
  * read the rule the browser applies instead of a computed style. MUI repeats an
  * override on each styled layer of a component: the same ring comes several times.
@@ -111,7 +111,7 @@ describe('keyboard focus ring on the choice controls', () => {
     expect(ring.borderRadius).toBe('50%');
   });
 
-  it('rings the switch inside its own root, at full opacity', () => {
+  it('rings the track of the switch, the same for both MUI sizes', () => {
     const theme = createAppTheme('light');
     render(
       <ThemeProvider theme={theme}>
@@ -121,17 +121,11 @@ describe('keyboard focus ring on the choice controls', () => {
         </div>
       </ThemeProvider>,
     );
-    const medium = oneRing('MuiSwitch-root', /MuiSwitch-root:has\(input:focus-visible\)$/);
-    expect(medium.outline).toBe(`2px solid ${theme.palette.primary.main}`);
-    expect(medium.outlineOffset).toBe('-6px');
-    expect(medium.borderRadius).toBe('13px');
-    // The track is painted at 38% (30% in dark): no ring may hang on it.
-    expect(ringRules('MuiSwitch-track')).toEqual([]);
-
-    const small = oneRing('MuiSwitch-sizeSmall', /MuiSwitch-root\.MuiSwitch-sizeSmall:has\(input:focus-visible\)$/);
-    expect(small.outline).toBe(`2px solid ${theme.palette.primary.main}`);
-    expect(small.outlineOffset).toBe('-2px');
-    expect(small.borderRadius).toBe('10px');
+    const ring = oneRing('MuiSwitch-track', /MuiSwitch-track$/);
+    expect(ring.outline).toBe(`2px solid ${theme.palette.primary.main}`);
+    expect(ring.outlineOffset).toBe('2px');
+    expect(ring.borderRadius).toBe('8px');
+    expect(ring.selector).toContain(':has(input:focus-visible)');
   });
 
   it('rings a toggle button inside itself, over its neighbours in the group', () => {
