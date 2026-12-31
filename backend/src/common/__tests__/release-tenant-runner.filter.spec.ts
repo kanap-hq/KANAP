@@ -89,7 +89,7 @@ async function testOtherErrorsUnchanged() {
   });
 }
 
-/** The payment provider's error carries a status Nest would answer with its text: a 502 without it, logged by its codes. */
+/** The payment provider's error carries a status Nest would answer with its text: a 503 without it, logged by its codes. A webhook gets it too: the provider sends the event again. */
 async function testPaymentProviderTextStaysOnTheServer() {
   await withSentCapture(async (sent) => {
     const error = new Stripe.errors.StripeInvalidRequestError({
@@ -97,11 +97,11 @@ async function testPaymentProviderTextStaysOnTheServer() {
     } as any);
     await new ReleaseTenantRunnerFilter().catch(error, host({ method: 'POST', originalUrl: '/billing/portal?x=ada' }, response()));
     const answered = sent[0].exception as HttpException;
-    assert.equal(answered.getStatus(), 502);
+    assert.equal(answered.getStatus(), 503);
     assert.equal((answered.getResponse() as any).code, 'PAYMENT_PROVIDER_ERROR');
     assert.doesNotMatch(JSON.stringify(answered.getResponse()), /cus_1|ada/);
     assert.deepEqual(logged.error, [
-      '[billing] POST /billing/portal: StripeInvalidRequestError code=resource_missing param=customer status=400 request=req_1 answered 502 PAYMENT_PROVIDER_ERROR',
+      '[billing] POST /billing/portal: StripeInvalidRequestError code=resource_missing param=customer status=400 request=req_1 answered 503 PAYMENT_PROVIDER_ERROR',
     ]);
   });
 }

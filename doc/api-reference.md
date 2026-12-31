@@ -2421,7 +2421,7 @@ POST  /spend-versions/v-2025/allocations/bulk-upsert []
   - `oidc`: the same with the workspace's OpenID Connect sign-in, under its button name, else `400` `SSO_SIGN_IN_NOT_SET_UP`.
   - An account already linked to Microsoft or OpenID Connect (`external_auth_provider`) is refused (`400`) with either value.
   - The link uses the same address as password reset links (the tenant's address in multi-tenant mode). Without a configured address: `400` `APP_URL_NOT_CONFIGURED` (`application URL is not configured: set APP_BASE_URL`), on every route that sends such a link.
-  - The invitation is committed before its e-mail is sent: a failed send answers `502` `INVITATION_EMAIL_NOT_SENT`; the invitation stays saved and inviting again sends a new link.
+  - The invitation is committed before its e-mail is sent: a failed send answers `503` `INVITATION_EMAIL_NOT_SENT`; the invitation stays saved and inviting again sends a new link.
 
 ### Users CSV
 - GET `/users/export?scope=template|data&language=…` → `text/csv`

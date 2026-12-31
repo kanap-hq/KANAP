@@ -39,7 +39,7 @@ import { mapPaymentProviderError, paymentProviderErrorLogLine } from './payment-
  * - a null character PostgreSQL refused (22021 on byte 0x00, 22P05 on
  *   `\u0000`) as 400 `NULL_CHARACTER`, see `null-character-error.mapping.ts`
  *   (one warning line);
- * - an error of the payment provider no route handled as 502
+ * - an error of the payment provider no route handled as 503
  *   `PAYMENT_PROVIDER_ERROR`, without its text, see
  *   `payment-provider-error.mapping.ts` (one error line);
  * - anything else as before (BaseExceptionFilter).
