@@ -109,30 +109,47 @@ describe('Delivery messages', () => {
     expect(screen.queryByRole('button', { name: "Return to the flow's list" })).toBeNull();
   });
 
-  it('deletes a message without rules after saying its flows, and keeps one that holds rules', async () => {
-    const show = (message: Messages['items'][number]) => {
+  it('deletes a message in one confirmation, after what each output loses with its rules', async () => {
+    const graph = { middleware: [], deliveries: [], contributions: [], legs: [
+      { id: 'in', leg_type: 'extract', source_name: 'Shop' }, { id: output, leg_type: 'load', target_name: 'Sage' }] } as never;
+    const show = async (message: Messages['items'][number]) => {
       const onApplied = vi.fn();
       render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
-          <MessageDialog interfaceId="int" catalog={catalog} action="delete" message={message} onClose={vi.fn()} onApplied={onApplied} />
+          <MessageDialog interfaceId="int" catalog={catalog} action="delete" message={message} graph={graph}
+            bindings={[{ interface_instance_id: 'prod', interface_leg_id: output, environment: 'prod' }] as never}
+            onClose={vi.fn()} onApplied={onApplied} />
         </KanapDialogProvider>
       </ThemeProvider></QueryClientProvider>);
-      return onApplied;
+      return { onApplied, dialog: within(await screen.findByRole('dialog', { name: `Delete ${message.name}?` })) };
     };
-    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } }).mockResolvedValueOnce({ data: { message_id: null } });
-    const onApplied = show(items[0]);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Order?' }));
-    expect(dialog.getByText('This message is linked to 1 flow. It leaves it.')).toBeVisible();
-    fireEvent.click(dialog.getByRole('button', { name: 'Delete anyway' }));
-    const command = { operation: 'edit_message', interface_id: 'int', change: { action: 'delete', message_id: 'Order' } };
-    await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' }));
-    await waitFor(() => expect(onApplied).toHaveBeenCalledWith(''));
+    const command = (message_id: string) => ({ operation: 'edit_message', interface_id: 'int', change: { action: 'delete', message_id } });
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review', rule_count: 0, outputs: [], effects: [] } })
+      .mockResolvedValueOnce({ data: { message_id: null } });
+    const bare = await show(items[0]);
+    expect(await bare.dialog.findByText('This message is linked to 1 flow. It leaves it.')).toBeVisible();
+    fireEvent.click(bare.dialog.getByRole('button', { name: 'Delete anyway' }));
+    await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command: command('Order'), fingerprint: 'review' }));
+    await waitFor(() => expect(bare.onApplied).toHaveBeenCalledWith(''));
     cleanup();
-    vi.mocked(api.post).mockClear();
-    show(items[1]);
-    const kept = within(await screen.findByRole('dialog', { name: 'Delete Cancellation?' }));
-    expect(kept.getByText('This message holds 2 rules. Delete them first.')).toBeVisible();
-    expect(kept.queryByRole('button', { name: /Delete/ })).toBeNull();
-    expect(api.post).not.toHaveBeenCalled();
+    vi.mocked(api.post).mockReset();
+
+    const loss = (fingerprint: string, rule_count: number) => ({ data: { fingerprint, rule_count, outputs: [{ leg_id: output, rule_count, instance_ids: ['prod'] }],
+      effects: [{ instance_id: null, added: [], review: [{ input_leg_id: 'in', output_leg_id: output }] }] } });
+    vi.mocked(api.post).mockResolvedValueOnce(loss('first', 2))
+      .mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } } })
+      .mockResolvedValueOnce(loss('second', 3)).mockResolvedValueOnce({ data: { message_id: null } });
+    const { dialog, onApplied } = await show(items[1]);
+    expect(await dialog.findByText(/Its 2 mapping rules are deleted with it/)).toBeVisible();
+    expect(dialog.getByText('Sage')).toBeVisible();
+    expect(dialog.getByText('1 instance affected (Prod)')).toBeVisible();
+    expect(dialog.getByText('Contribution removed · Shop → Sage')).toBeVisible();
+    // A change made meanwhile is shown before a new confirmation.
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete anyway' }));
+    expect(await dialog.findByText(/Its 3 mapping rules/)).toBeVisible();
+    expect(onApplied).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete anyway' }));
+    await waitFor(() => expect(api.post).toHaveBeenLastCalledWith('/interfaces/changes/apply', { command: command('Cancellation'), fingerprint: 'second' }));
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith(''));
   });
 });

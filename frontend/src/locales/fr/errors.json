@@ -902,7 +902,6 @@
   "INTERFACE_FLOW_INVALID": "Vérifiez le trajet, les applications et les entrées utilisées par les règles de mappage.",
   "INTERFACE_FLOW_LAST_END": "Une interface garde au moins une entrée et une sortie. Ajoutez-en une autre d'abord, ou supprimez l'interface.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Vérifiez l’origine des champs, la destination et la portée.",
-  "INTERFACE_MESSAGE_HAS_RULES": "Ce message porte encore des règles. Supprimez-les d’abord.",
   "netbox_reading_too_long": "Netbox a mis plus de 20 minutes à donner son inventaire. Rien n'a été synchronisé. Réessayez plus tard.",
   "netbox_record_from_another_address": "Cet objet a été lu à une autre adresse Netbox. Lancez une synchronisation, puis décidez.",
   "netbox_asset_seen_by_glpi": "GLPI voit toujours ce serveur : il ne peut pas être retiré d'ici.",

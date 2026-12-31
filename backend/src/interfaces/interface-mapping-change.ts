@@ -145,7 +145,8 @@ export async function previewMappingChange(mg: EntityManager, actor: InterfaceIm
   return (await plan(mg, actor, change)).preview;
 }
 
-export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange, fingerprint: string) {
+export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpactAccess, change: MappingChange, fingerprint: string,
+  sourceRef: string = randomUUID()) {
   const { preview, updates } = await plan(mg, actor, change);
   if (!fingerprint) throw new BadRequestException('Confirm the mapping preview first.');
   if (fingerprint !== preview.fingerprint) throw new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
@@ -180,7 +181,6 @@ export async function applyMappingChange(mg: EntityManager, actor: InterfaceImpa
   await insertFieldReferences(mg, tenant, updates.flatMap(u => u.rows));
   await mg.query(`UPDATE interface_mapping_sets SET revision_number = revision_number + 1, updated_at = clock_timestamp()
     WHERE tenant_id = $1 AND interface_id = $2 AND id = ANY($3::uuid[])`, [tenant, id, updates.map(u => u.before.mapping_set_id)]);
-  const sourceRef = randomUUID();
   const audit = { parent: { table: 'interfaces' as const, id }, sourceRef, userId: actor.userId };
   const entries: AuditEntry[] = updates.map(({ before, after }) => ({
     ...audit, table: 'interface_mapping_rules', recordId: before.id, action: creating ? 'create' : after ? 'update' : 'delete', before: creating ? null : before, after,

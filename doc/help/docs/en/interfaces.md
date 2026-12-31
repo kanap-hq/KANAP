@@ -315,7 +315,7 @@ To link a connection, click **Add** in the network connections of its window. Th
 
 ### Data mapping { #data-mapping }
 
-A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every flow it was linked to.
+A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. Deleting a message removes its rules and takes it off every flow it was linked to. When it holds rules, the window first shows what each output loses: the number of rules, the instances affected and the inputs it no longer receives. **Delete anyway** removes the rules and the message together.
 
 Read each rule from the source field through the operation to the target field. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 

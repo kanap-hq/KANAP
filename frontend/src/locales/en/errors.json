@@ -902,7 +902,6 @@
   "INTERFACE_FLOW_INVALID": "Check the route, applications and inputs used by the mapping rules.",
   "INTERFACE_FLOW_LAST_END": "An interface keeps at least one input and one output. Add another one first, or delete the interface.",
   "INTERFACE_MAPPING_INVALID_REFERENCE": "Check the field origins, destination and scope.",
-  "INTERFACE_MESSAGE_HAS_RULES": "This message still holds rules. Delete them first.",
   "netbox_reading_too_long": "Netbox took more than 20 minutes to give its inventory. Nothing was synchronised. Try again later.",
   "netbox_record_from_another_address": "This object was read at another Netbox address. Run a synchronisation, then decide.",
   "netbox_asset_seen_by_glpi": "GLPI still sees this server, so it cannot be retired from here.",
