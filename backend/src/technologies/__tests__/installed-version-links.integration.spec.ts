@@ -7,6 +7,7 @@ import { presentItem, type AuditRow, type PageContext } from '../../audit/record
 import { DEFAULT_HOSTING_TYPES, DEFAULT_TECHNOLOGY_FAMILIES } from '../../it-ops-settings/it-ops-settings.service';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { TechnologyCatalogService } from '../catalog/technology-catalog.service';
+import { TechnologyCpeEvents } from '../technology-cpe-events';
 import { operatingSystemNumbersOf } from '../installed-version';
 import { OperatingSystemService } from '../operating-system.service';
 import { TechnologyLinksCsvService, type TechnologyLinksCsvContext } from '../technology-links-csv.service';
@@ -29,9 +30,10 @@ function wiring() {
     cyberCriticalityLevels: [{ code: 'high' }], recoveryWaves: [{ code: 'wave_1' }],
   };
   const itOps = { getSettings: async () => settings };
-  const cpeEvents = { emit: async (event: { technologyId: string }) => void events.push(event.technologyId) };
-  const links = new TechnologyLinksService(auditLog as any, new TechnologyReachService(), itOps as any, cpeEvents as any);
-  const os = new OperatingSystemService(auditLog as any, itOps as any, new TechnologyCatalogService(auditLog as any, itOps as any), cpeEvents as any);
+  const cpeEvents = new TechnologyCpeEvents();
+  cpeEvents.subscribe(async ({ technologyId }) => void events.push(technologyId));
+  const links = new TechnologyLinksService(auditLog as any, new TechnologyReachService(), itOps as any, cpeEvents);
+  const os = new OperatingSystemService(auditLog as any, itOps as any, new TechnologyCatalogService(auditLog as any, itOps as any), cpeEvents);
   return { audit, events, links, os, csv: new TechnologyLinksCsvService(links, os) };
 }
 

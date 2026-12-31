@@ -48,6 +48,8 @@ const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: Feed
 ];
 
 const LINE_SX = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
+/** What goes under a switch starts under its label: the small switch (40px) and its gap (6px). */
+const UNDER_LABEL = '46px';
 
 /** An instant as the page writes it: its day and its time. */
 function useWhen() {
@@ -70,11 +72,11 @@ function KadratisReading({ reading }: { reading: KadratisReadState }) {
   const when = useWhen();
   return (
     <Box data-testid="kadratis-reading" sx={{ mb: 1.5 }}>
-      <Typography sx={{ fontSize: 13, pl: 4.5 }}>{t('feedsSettings.kadratis')}</Typography>
+      <Typography sx={{ fontSize: 13, pl: UNDER_LABEL }}>{t('feedsSettings.kadratis')}</Typography>
       {/* Its file says its age. */}
       <ReadingLines reading={reading.generated_at ? { ...reading, stale: false } : reading} scheduledTask={false} />
       {reading.generated_at ? (
-        <Typography sx={{ ...LINE_SX, pl: 4.5, ...(reading.stale ? { color: 'kanap.orangeText' } : {}) }}>
+        <Typography sx={{ ...LINE_SX, pl: UNDER_LABEL, ...(reading.stale ? { color: 'kanap.orangeText' } : {}) }}>
           {t(reading.stale ? 'feedsSettings.reading.fileStale' : 'feedsSettings.reading.fileWritten', when(reading.generated_at))}
         </Typography>
       ) : null}
@@ -87,15 +89,15 @@ function DistributionReadings({ readings }: { readings: NonNullable<FeedReadStat
   const { t } = useTranslation(['admin']);
   return (
     <Box data-testid="distribution-readings" sx={{ mb: 1.5 }}>
-      <Typography component="div" sx={{ fontSize: 13, pl: 4.5, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+      <Typography component="div" sx={{ fontSize: 13, pl: UNDER_LABEL, display: 'flex', alignItems: 'center', gap: 0.5 }}>
         {t('feedsSettings.distributions.title')}
         <InfoHint text={t('feedsSettings.distributions.hint')} />
       </Typography>
       {readings.map((reading) => (
         <Box key={reading.source} sx={{ mb: 0.5 }}>
-          <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t(`feedsSettings.distributions.${reading.source}`)}</Typography>
+          <Typography sx={{ ...LINE_SX, pl: UNDER_LABEL }}>{t(`feedsSettings.distributions.${reading.source}`)}</Typography>
           <ReadingLines reading={{ ...reading, running: false, task_enabled: true }} scheduledTask={false} />
-          {reading.undated ? <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t('feedsSettings.reading.fileUndated')}</Typography> : null}
+          {reading.undated ? <Typography sx={{ ...LINE_SX, pl: UNDER_LABEL }}>{t('feedsSettings.reading.fileUndated')}</Typography> : null}
         </Box>
       ))}
     </Box>
@@ -108,7 +110,7 @@ function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | und
   const when = useWhen();
   if (!reading) return null;
   return (
-    <Box sx={{ pl: 4.5 }}>
+    <Box sx={{ pl: UNDER_LABEL }}>
       <Typography sx={{ ...LINE_SX, ...(reading.stale && !reading.running ? { color: 'kanap.orangeText' } : {}) }}>
         {reading.running
           ? t('feedsSettings.reading.running')
@@ -130,7 +132,7 @@ function WaitingEmailsLines({ emails }: { emails: WaitingEmails | undefined }) {
   const when = useWhen();
   if (!emails?.waiting && !emails?.last_error) return null;
   return (
-    <Box data-testid="waiting-emails" sx={{ pl: 4.5 }}>
+    <Box data-testid="waiting-emails" sx={{ pl: UNDER_LABEL }}>
       <Typography sx={LINE_SX}>{emails.waiting ? t('feedsSettings.waitingEmails', { count: emails.waiting }) : t('feedsSettings.emailsGivenUp')}</Typography>
       {emails.last_failure_at && emails.last_error ? (
         <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>
@@ -186,14 +188,14 @@ function FeedSwitch({
         {unavailableHint ? <InfoHint text={unavailableHint} /> : null}
       </Stack>
       {locked ? (
-        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ pl: 4.5 }}>
+        <Stack direction="row" alignItems="center" spacing={0.5} sx={{ pl: UNDER_LABEL }}>
           <LockOutlinedIcon aria-hidden sx={{ fontSize: 14, color: 'kanap.text.tertiary' }} />
           <Typography id={lockedId} sx={LINE_SX}>{t('common:connectionCard.setInFile')}</Typography>
         </Stack>
       ) : null}
       {children}
-      {notice ? <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.secondary', pl: 4.5 }}>{notice}</Typography> : null}
-      {error ? <Typography id={errorId} sx={{ fontSize: 12, color: 'kanap.danger', pl: 4.5 }}>{error}</Typography> : null}
+      {notice ? <Typography role="status" sx={{ fontSize: 12, color: 'kanap.text.secondary', pl: UNDER_LABEL }}>{notice}</Typography> : null}
+      {error ? <Typography id={errorId} sx={{ fontSize: 12, color: 'kanap.danger', pl: UNDER_LABEL }}>{error}</Typography> : null}
     </Box>
   );
 }
