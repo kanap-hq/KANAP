@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import { Features } from '../config/features';
 import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
 import { branchWithoutFix, fixFor, readsBranches, type VendorFix } from './kadratis-feed-format';
 import { KADRATIS_FEED_KEYS } from './kadratis-feed-keys';
@@ -11,6 +12,9 @@ export const KADRATIS_SOURCE = 'kadratis';
 
 /** Whether this version ships a key to check the feed: without one, the source is neither read nor shown. */
 export const kadratisFeedShipped = (): boolean => KADRATIS_FEED_KEYS.length > 0;
+
+/** Off when either switch is off, as the CVE.org list (`cveListEnabled`). */
+export const kadratisFeedOn = (): boolean => Features.VULNERABILITY_FEED_ENABLED && Features.KADRATIS_FEED_ENABLED;
 
 /** The date of the file held (`cursor.generated_at`), or null when none was read. */
 export function kadratisGeneratedAt(cursor: unknown): string | null {

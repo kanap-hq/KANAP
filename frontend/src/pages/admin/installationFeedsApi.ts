@@ -24,7 +24,7 @@ export type FeedSecretSetting = {
   max_length?: number;
 };
 
-export type FeedSwitchKey = 'vulnerability_feed_enabled' | 'cve_list_feed_enabled' | 'technology_catalog_sync_enabled';
+export type FeedSwitchKey = 'vulnerability_feed_enabled' | 'cve_list_feed_enabled' | 'kadratis_feed_enabled' | 'technology_catalog_sync_enabled';
 
 export type InstallationFeedsState = {
   encryption_available: boolean;

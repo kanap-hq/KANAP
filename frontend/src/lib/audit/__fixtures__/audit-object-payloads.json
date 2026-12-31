@@ -5693,6 +5693,7 @@
       "before": null,
       "after": {
         "vulnerability_feed_enabled": true,
+        "kadratis_feed_enabled": false,
         "nvd_api_key_set": true
       }
     },

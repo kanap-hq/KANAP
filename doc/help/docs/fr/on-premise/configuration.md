@@ -479,6 +479,7 @@ La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail,
 | `EPSS_FEED_URL` | Adresse d'un miroir des scores EPSS du jour. L'EPSS est décrit sur [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse d'un miroir de la base européenne des vulnérabilités de l'ENISA (catalogue européen et correspondance EUVD). | `https://euvdservices.enisa.europa.eu` |
 | `LINUX_PACKAGES_FEED_URL` | Un miroir des avis et des listes de paquets des distributions Linux : une adresse http(s) ou le chemin absolu d'un dossier monté dans le conteneur `api`. Voir [Paquets Linux depuis un miroir](#linux-packages-mirror). | *non défini* |
+| `KADRATIS_FEED_ENABLED` | Désactive les seuls correctifs annoncés par les éditeurs (`false`), pendant que les autres sources continuent. | La valeur de `VULNERABILITY_FEED_ENABLED` |
 | `KADRATIS_FEED_URL` | Adresse d'un miroir des avis Kadratis : le dossier qui sert `feed.json.gz` et `feed.json.gz.sig` tels quels, sans en-tête `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Désactive la seule liste CVE.org (`false`), pendant que les autres sources continuent. | La valeur de `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Un miroir de la liste CVE.org : une adresse http(s) ou le chemin absolu d'un fichier monté dans le conteneur `api`. Il désigne le zip de l'export complet de cvelistV5 : le fichier `*_all_CVEs_at_midnight.zip.zip` des releases GitHub, ou le zip qu'il contient. Kadratis relit tout le fichier à chaque changement, sans les changements quotidiens entre deux. | *non défini* |
@@ -496,7 +497,7 @@ Remarques :
 - Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé, et Kadratis affiche la date de ce fichier comme date de la lecture.
 - Une adresse de miroir vide garde l'adresse par défaut. Une source que le serveur ne joint pas laisse ses colonnes en l'état et est nommée dans le résumé de la tâche. Les autres sources continuent.
 - Les notifications par e-mail demandent aussi que l'envoi d'e-mails soit configuré (Resend ou SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
 - Redémarrez l'API après avoir changé ces valeurs dans le fichier.
 
 ### Paquets Linux depuis un miroir { #linux-packages-mirror }
@@ -728,6 +729,7 @@ S3_FORCE_PATH_STYLE=false
 # KEV_FEED_URL=
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
+# KADRATIS_FEED_ENABLED=
 # KADRATIS_FEED_URL=
 # LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=

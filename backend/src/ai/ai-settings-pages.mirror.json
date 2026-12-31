@@ -6080,6 +6080,18 @@
           }
         },
         {
+          "key": "admin:feedsSettings.kadratis",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)",
+            "fr": "Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0)",
+            "de": "Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)",
+            "es": "Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)"
+          }
+        },
+        {
           "key": "admin:feedsSettings.technologyCatalog",
           "installation": false,
           "open": null,

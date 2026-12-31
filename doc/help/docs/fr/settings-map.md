@@ -72,7 +72,7 @@ La page [Tous les paramètres](all-settings.md) de l'application mène aux même
 |---|---|---|---|
 | Administration > Installation > **Courriel** | Serveur SMTP · Resend · Adresse du serveur · Port · TLS implicite · Nom d'utilisateur · Expéditeur · Clé d'API | Le rôle Administrateur et l'accès à toutes les données | [Courriel](email.md) |
 | Administration > Installation > **Sécurité** | Sessions et liens · Inactivité avant déconnexion · Lien de réinitialisation du mot de passe · Lien d'invitation · Conservation · Événements de connexion | Le rôle Administrateur et l'accès à toutes les données | [Sécurité](security.md) |
-| Administration > Installation > **Flux externes** | Vulnérabilités (NVD, CISA, EPSS, ENISA) · Liste publiée des CVE (CVE.org) · Catalogue des technologies (endoflife.date) · Clé d'API NVD | Le rôle Administrateur et l'accès à toutes les données | [Flux externes](external-feeds.md) |
+| Administration > Installation > **Flux externes** | Vulnérabilités (NVD, CISA, EPSS, ENISA) · Liste publiée des CVE (CVE.org) · Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0) · Catalogue des technologies (endoflife.date) · Clé d'API NVD | Le rôle Administrateur et l'accès à toutes les données | [Flux externes](external-feeds.md) |
 | Administration > Installation > **Tâches planifiées** | Planification · Activé · Dernière exécution · Exécuter maintenant | Le rôle Administrateur et l'accès à toutes les données | [Tâches planifiées](scheduled-tasks.md) |
 | Administration > Installation > **Fichier de configuration** | Défini dans le fichier · Saisi à l'écran · Valeur par défaut · Filtrer les variables | Le rôle Administrateur et l'accès à toutes les données | [Fichier de configuration](on-premise/configuration-file.md) |
 

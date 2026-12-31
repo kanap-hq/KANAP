@@ -479,6 +479,7 @@ Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigunge
 | `EPSS_FEED_URL` | Adresse eines Spiegels der täglichen EPSS-Werte. EPSS ist bei [FIRST](https://www.first.org/epss) beschrieben. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse eines Spiegels der europäischen Schwachstellendatenbank der ENISA (europäischer Katalog und EUVD-Zuordnung). | `https://euvdservices.enisa.europa.eu` |
 | `LINUX_PACKAGES_FEED_URL` | Ein Spiegel der Hinweise und Paketlisten der Linux-Distributionen: eine http(s)-Adresse oder der absolute Pfad eines Ordners, der im Container `api` eingebunden ist. Siehe [Linux-Pakete von einem Spiegel](#linux-packages-mirror). | *nicht gesetzt* |
+| `KADRATIS_FEED_ENABLED` | Schaltet nur die von Herstellern angekündigten Korrekturen aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
 | `KADRATIS_FEED_URL` | Adresse eines Spiegels der Kadratis-Hinweise: der Ordner, der `feed.json.gz` und `feed.json.gz.sig` unverändert bereitstellt, ohne den Header `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Schaltet nur die CVE.org-Liste aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Ein Spiegel der CVE.org-Liste: eine http(s)-Adresse oder der absolute Pfad einer Datei, die im Container `api` eingebunden ist. Er bezeichnet das Zip des vollständigen Exports von cvelistV5: die Datei `*_all_CVEs_at_midnight.zip.zip` der GitHub-Releases oder das Zip, das sie enthält. Kadratis liest die ganze Datei bei jeder Änderung neu, ohne die täglichen Änderungen dazwischen. | *nicht gesetzt* |
@@ -496,7 +497,7 @@ Hinweise:
 - Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei, und Kadratis zeigt das Datum dieser Datei als Datum des Lesens an.
 - Eine leere Spiegeladresse behält die Standardadresse. Eine Quelle, die der Server nicht erreicht, lässt ihre Spalten unverändert und wird in der Zusammenfassung der Aufgabe genannt. Die anderen Quellen laufen weiter.
 - Die E-Mail-Benachrichtigungen setzen außerdem einen eingerichteten E-Mail-Versand voraus (Resend oder SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
 - Starten Sie die API nach einer Änderung dieser Werte in der Datei neu.
 
 ### Linux-Pakete von einem Spiegel { #linux-packages-mirror }
@@ -728,6 +729,7 @@ S3_FORCE_PATH_STYLE=false
 # KEV_FEED_URL=
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
+# KADRATIS_FEED_ENABLED=
 # KADRATIS_FEED_URL=
 # LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=

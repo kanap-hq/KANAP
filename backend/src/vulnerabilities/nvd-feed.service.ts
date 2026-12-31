@@ -295,6 +295,8 @@ export class NvdFeedService implements OnModuleInit {
   /** Workspaces whose servers wait for the first reading of a distribution. */
   private readonly packagesWaiting = new Set<string>();
   private draining = false;
+  /** The last switch of the Kadratis feed being followed (`followKadratisSwitch`). */
+  private kadratisSwitch: Promise<void> = Promise.resolve();
   /** Starts the queue again after a failure, when nothing else is waiting. */
   private wake: NodeJS.Timeout | undefined;
   /** Reads of the transactions' status that failed in a row, and when the next one is tried. */
@@ -335,6 +337,7 @@ export class NvdFeedService implements OnModuleInit {
   }
 
   onModuleInit() {
+    this.installationSettings?.onSwitched('kadratis_feed_enabled', () => this.followKadratisSwitch());
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
     this.cpeEvents?.subscribePackages(({ manager, tenantId }) => this.onCpeProductsAdded({ manager, tenantId, technologyId: PACKAGES, products: [] }));
     this.signals?.onNewlyExploited((cveIds) => this.announceExploited(cveIds));
@@ -434,7 +437,7 @@ export class NvdFeedService implements OnModuleInit {
       summary.errors.push(`CVE.org: ${String(error?.message ?? error).slice(0, 300)}`);
     }
     // Before the matching, which reads it. It never throws: a refused file leaves the previous one.
-    const kadratis = await this.kadratisFeed?.collect();
+    const kadratis = await this.readKadratis();
     if (kadratis && kadratis.status !== 'disabled') {
       summary.kadratis = kadratis;
       if (kadratis.error) summary.errors.push(`Kadratis: ${kadratis.error}`);
@@ -646,6 +649,41 @@ export class NvdFeedService implements OnModuleInit {
    */
   productsAwaitingCollection(): string[] {
     return Array.from(new Set([...this.demandOpen, ...this.scheduledOpen, ...this.rematchProducts, ...this.rematchActive]));
+  }
+
+  /** The Kadratis feed read, or let go while its switch is off, even when it moves during the download. */
+  private async readKadratis(): Promise<KadratisSummary | undefined> {
+    const on = () => feedSwitchNow(this.installationSettings, 'kadratis_feed_enabled');
+    if (await on()) {
+      const summary = await this.kadratisFeed?.collect();
+      if (await on()) return summary;
+    }
+    return this.kadratisFeed?.forget();
+  }
+
+  /**
+   * The switch of the Kadratis feed has moved on the External feeds page: the feed is read or let go, and
+   * the technologies it speaks of are matched, without waiting for a whole run. As the other matches
+   * between two runs, these send no e-mail. One switch after the other.
+   */
+  @NeverRejects()
+  followKadratisSwitch(): Promise<void> {
+    this.kadratisSwitch = this.kadratisSwitch.then(async () => {
+      if (!this.kadratisFeed || !(await this.feedOn())) return;
+      const named = async () => (await this.dataSource.query(`SELECT DISTINCT product FROM vulnerability_vendor_fixes`)).map((row: { product: string }) => row.product);
+      const before: string[] = await named();
+      await this.readKadratis();
+      const products = Array.from(new Set([...before, ...await named()]));
+      for (const tenantId of await this.tenantIds()) {
+        const technologies: Array<{ id: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
+          `SELECT id FROM technologies WHERE tenant_id = $1 AND catalog_key = ANY($2::text[])${everyKind('the feed follows all that is tracked')}`,
+          [tenantId, products],
+        ));
+        for (const { id } of technologies) this.addDue({ tenantId, technologyId: id, products: [] }, Date.now());
+      }
+      void this.drain();
+    }).catch((error: any) => this.logger.warn(`[${NVD_FEED_TASK_NAME}] the switch of the Kadratis feed waits for the next run: ${String(error?.message ?? error).slice(0, 300)}`));
+    return this.kadratisSwitch;
   }
 
   /** Resolves once the after-commit queue and the collections it started are finished (for the specs). */

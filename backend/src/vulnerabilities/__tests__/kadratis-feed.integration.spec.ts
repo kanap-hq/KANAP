@@ -13,6 +13,7 @@ import { TechnologyReachService } from '../../technologies/technology-reach.serv
 import { KADRATIS_FEED_KEYS } from '../kadratis-feed-keys';
 import { defaultKadratisRuntime, KadratisFeedService, type KadratisRuntime } from '../kadratis-feed.service';
 import { vendorFixesByRow } from '../vendor-fixes';
+import { NvdFeedService } from '../nvd-feed.service';
 import { VulnerabilitiesService, vulnerabilityFeedSources } from '../vulnerabilities.service';
 import { closeMail } from '../vulnerability-mail-log';
 import { VulnerabilityMatchService } from '../vulnerability-match.service';
@@ -924,7 +925,78 @@ async function testTwoReaders() {
   });
 }
 
+/**
+ * The switch of the feed, moved on the External feeds page: off, what the feed alone says goes and the rest follows
+ * the NVD; on again, it comes back with its states and without an e-mail. The other tenant keeps its rows.
+ */
+async function testTheSwitch() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, KNOWN);
+    const s = await seed(runner, 'switch', '13.2.1');
+    const other = await seed(runner, 'switch-other', '13.2.1', null);
+    for (const { tenantId } of [s, other]) { await setTenant(runner, tenantId); await matcher.matchTenant(runner.manager, tenantId); }
+    await described(runner, NEW);
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    await run(runner, s.tenantId, file([added(NEW, SECOND), added(KNOWN, SECOND)], { generated_at: SECOND }));
+    await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', note = 'Patched' WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW]);
+    const withFeed = [[NEW, 'version_in_range', ['kadratis'], 'kadratis', '13.2.9'], [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'kadratis', '13.2.9']];
+    const withoutFeed = [[KNOWN, 'version_in_range', ['nvd'], 'nvd', null]];
+    assert.deepEqual(await rowsOf(runner, s.tenantId), withFeed);
+
+    const nothing = async () => undefined;
+    const pool = {
+      query: (sql: string, params?: unknown[]) => runner.query(sql, params),
+      createQueryRunner: () => ({
+        manager: runner.manager, connect: nothing, startTransaction: nothing, commitTransaction: nothing, rollbackTransaction: nothing, release: nothing,
+        query: (sql: string, params?: unknown[]) => runner.query(sql, params),
+      }),
+    } as unknown as DataSource;
+    let on = true;
+    let duringTheDownload = () => undefined as void;
+    let moved = nothing as () => Promise<void>;
+    const settings = {
+      currentValue: async (_domain: string, key: string) => key === 'vulnerability_feed_enabled' || on,
+      onSwitched: (key: string, follow: () => Promise<void>) => { assert.equal(key, 'kadratis_feed_enabled'); moved = follow; },
+    };
+    let bytes = file([added(NEW, SECOND), added(KNOWN, SECOND)], { generated_at: SECOND });
+    const source = {
+      collect: async () => { const summary = await feedOn(runner).collect(runtime(bytes)); duringTheDownload(); return summary; },
+      forget: () => feedOn(runner).forget(),
+    };
+    const passes = new NvdFeedService(pool, { register: () => false } as any, matcher, NOTIFIER, undefined, undefined, undefined, settings as any, source as any);
+    (passes as any).tenantIds = async () => [s.tenantId, other.tenantId];
+    (passes as any).neverCollected = async () => [];
+    passes.onModuleInit();
+    const move = async (value: boolean) => { on = value; await moved(); await passes.whenIdle(); };
+    const rows = async (tenantId: string) => { await setTenant(runner, tenantId); return rowsOf(runner, tenantId); };
+
+    await move(false);
+    assert.deepEqual([await held(runner), await sourceRow(runner)], [[], undefined], 'nothing of the file is kept');
+    assert.deepEqual([await rows(s.tenantId), await rows(other.tenantId)], [withoutFeed, withoutFeed]);
+
+    // Turned off while the file is read: what was read goes again.
+    on = true;
+    duringTheDownload = () => { on = false; };
+    await moved();
+    await passes.whenIdle();
+    duringTheDownload = () => undefined;
+    assert.deepEqual([await held(runner), await rows(s.tenantId)], [[], withoutFeed]);
+
+    await move(true);
+    assert.deepEqual([await rows(s.tenantId), await rows(other.tenantId)], [withFeed, withoutFeed]);
+    await setTenant(runner, s.tenantId);
+    const [back] = await runner.query(`SELECT state, note FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW]);
+    assert.deepEqual([back.state, back.note], ['handled', 'Patched'], 'the choice of the person is kept');
+    assert.deepEqual(await run(runner, s.tenantId, null), [], 'known already: no e-mail');
+    // What the vendor announces next is told as usual.
+    await described(runner, GONE);
+    bytes = file([added(NEW, SECOND), added(KNOWN, SECOND), added(GONE, THIRD)], { generated_at: THIRD });
+    assert.deepEqual(await run(runner, s.tenantId, bytes), [`${GONE}: 13.2.1`]);
+  });
+}
+
 const specs: Array<[string, () => Promise<void>]> = [
+  ['the switch of the feed', testTheSwitch],
   ['a refused file changes nothing and says why', testRefusals],
   ['a signature that does not match yet', testSignatureMismatch],
   ['the state of the source', testStateOfTheSource],
@@ -981,5 +1053,6 @@ async function testFirstEntryOfACleanProduct() {
 
 // The feed is off by default on-premise: no source would warn.
 (Features as any).VULNERABILITY_FEED_ENABLED = true;
+(Features as any).KADRATIS_FEED_ENABLED = true;
 
 void runSpecs('kadratis feed', specs);

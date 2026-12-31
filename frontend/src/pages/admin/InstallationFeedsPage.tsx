@@ -38,14 +38,21 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
 
-type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'kadratis' | 'distributions' | 'emails'>;
+type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'distributions' | 'emails'>;
 
 /** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
 const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: FeedSwitchKeyReading; firstReading: boolean }> = [
   { key: 'vulnerability_feed_enabled', label: 'feedsSettings.vulnerabilities', reading: 'vulnerabilities', firstReading: true },
   { key: 'cve_list_feed_enabled', label: 'feedsSettings.cveList', reading: 'cve_list', firstReading: false },
+  { key: 'kadratis_feed_enabled', label: 'feedsSettings.kadratis', reading: 'kadratis', firstReading: true },
   { key: 'technology_catalog_sync_enabled', label: 'feedsSettings.technologyCatalog', reading: 'technology_catalog', firstReading: true },
 ];
+
+/** The sources read with the vulnerabilities, unavailable while those are off: why, on the information icon. */
+const NEEDS_VULNERABILITIES: Partial<Record<FeedSwitchKey, string>> = {
+  cve_list_feed_enabled: 'feedsSettings.cveListNeedsVulnerabilities',
+  kadratis_feed_enabled: 'feedsSettings.kadratisNeedsVulnerabilities',
+};
 
 const LINE_SX = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 
@@ -61,16 +68,12 @@ function useWhen() {
   };
 }
 
-/**
- * The Kadratis feed, read with the vulnerabilities and without a switch of its own. Its file can
- * age while the reads succeed: its date is shown, and stands out past a day.
- */
+/** The lines of the Kadratis feed. Its file can age while the reads succeed: its date is shown, and stands out past a day. */
 function KadratisReading({ reading }: { reading: KadratisReadState }) {
   const { t } = useTranslation(['admin']);
   const when = useWhen();
   return (
-    <Box data-testid="kadratis-reading" sx={{ mb: 1.5 }}>
-      <Typography sx={{ fontSize: 13, pl: 4.5 }}>{t('feedsSettings.kadratis')}</Typography>
+    <Box data-testid="kadratis-reading">
       {/* Its file says its age. */}
       <ReadingLines reading={reading.generated_at ? { ...reading, stale: false } : reading} scheduledTask={false} />
       {reading.generated_at ? (
@@ -147,7 +150,7 @@ function FeedSwitch({
   checked,
   disabled,
   locked,
-  unavailableHint,
+  hint,
   error,
   notice,
   onChange,
@@ -157,7 +160,7 @@ function FeedSwitch({
   checked: boolean;
   disabled: boolean;
   locked: boolean;
-  unavailableHint?: string | null;
+  hint?: string | null;
   error?: string | null;
   notice?: string | null;
   onChange: (checked: boolean) => void;
@@ -183,7 +186,7 @@ function FeedSwitch({
           )}
           label={label}
         />
-        {unavailableHint ? <InfoHint text={unavailableHint} /> : null}
+        {hint ? <InfoHint text={hint} /> : null}
       </Stack>
       {locked ? (
         <Stack direction="row" alignItems="center" spacing={0.5} sx={{ pl: 4.5 }}>
@@ -319,9 +322,9 @@ function NvdKeyCard({ state, onSaved }: { state: InstallationFeedsState; onSaved
 }
 
 /**
- * Administration > Installation > External feeds: the vulnerabilities, the CVE.org list and the
- * living catalog of technologies, each switched on or off at once (saved by itself, without a
- * restart), with the state of its reading; the NVD key in a connection card. A value of the
+ * Administration > Installation > External feeds: the vulnerabilities, the CVE.org list, the fixes
+ * announced by vendors and the living catalog of technologies, each switched on or off at once
+ * (saved by itself, without a restart), with the state of its reading; the NVD key in a connection card. A value of the
  * configuration file is locked. In the cloud, turning the vulnerabilities off is confirmed first:
  * their pages and columns go for every workspace. Switching a feed on starts its first reading.
  */
@@ -407,26 +410,25 @@ export default function InstallationFeedsPage() {
           {!isSingleTenant && <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('feedsSettings.cloudScope')}</Typography>}
           <SettingsSection variant="flat" title={t('feedsSettings.sourcesSection')}>
             {SWITCHES.map(({ key, label, reading, firstReading }) => {
-              const kadratis = key === 'cve_list_feed_enabled' && vulnerabilitiesOn ? status.data?.kadratis : undefined;
               const setting = state.settings[key];
-              const followsVulnerabilities = key === 'cve_list_feed_enabled' && !vulnerabilitiesOn;
+              const needs = vulnerabilitiesOn ? undefined : NEEDS_VULNERABILITIES[key];
               return (
                 <React.Fragment key={key}>
                   <FeedSwitch
                     label={t(label)}
                     checked={valueOf(key)}
-                    disabled={followsVulnerabilities}
+                    disabled={!!needs}
                     locked={setting.locked}
-                    unavailableHint={followsVulnerabilities ? t('feedsSettings.cveListNeedsVulnerabilities') : null}
+                    hint={needs ? t(needs) : key === 'kadratis_feed_enabled' ? t('feedsSettings.kadratisHint') : null}
                     error={refusal(key)}
                     notice={started[key] ? t('feedsSettings.firstReadingStarted') : null}
                     onChange={(value) => void choose(key, value, firstReading)}
                   >
-                    <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
+                    {key !== 'kadratis_feed_enabled' ? <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} /> : null}
+                    {key === 'kadratis_feed_enabled' && !needs && valueOf(key) && status.data?.kadratis ? <KadratisReading reading={status.data.kadratis} /> : null}
                     {key === 'vulnerability_feed_enabled' ? <WaitingEmailsLines emails={status.data?.emails} /> : null}
                   </FeedSwitch>
-                  {kadratis ? <KadratisReading reading={kadratis} /> : null}
-                  {key === 'cve_list_feed_enabled' && vulnerabilitiesOn && status.data?.distributions?.length ? <DistributionReadings readings={status.data.distributions} /> : null}
+                  {key === 'kadratis_feed_enabled' && vulnerabilitiesOn && status.data?.distributions?.length ? <DistributionReadings readings={status.data.distributions} /> : null}
                 </React.Fragment>
               );
             })}

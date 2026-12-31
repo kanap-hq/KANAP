@@ -22,6 +22,7 @@ export type InstallationFeature =
   | 'EMAIL_ENABLED'
   | 'VULNERABILITY_FEED_ENABLED'
   | 'CVE_LIST_FEED_ENABLED'
+  | 'KADRATIS_FEED_ENABLED'
   | 'TECHNOLOGY_CATALOG_SYNC_ENABLED'
   | 'ENTRA_SSO';
 /** The deployment modes a setting may exist in (`modes`). */

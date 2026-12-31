@@ -3,7 +3,7 @@ import { Features } from '../config/features';
 import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
 import { distributionReadings, type DistributionReading } from '../vulnerabilities/linux-packages/linux-advisories-feed.service';
 import { sourceWarning } from '../vulnerabilities/vulnerability-source-state';
-import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt } from '../vulnerabilities/vendor-fixes';
+import { KADRATIS_SOURCE, kadratisFeedOn, kadratisFeedShipped, kadratisGeneratedAt } from '../vulnerabilities/vendor-fixes';
 
 /** The task of each feed in Scheduled tasks. The CVE.org list has none of its own: it runs in the vulnerability feed's. */
 export const FEED_TASKS = { vulnerabilities: 'vulnerability-feed', technology_catalog: 'technology-catalog' } as const;
@@ -77,7 +77,8 @@ export async function feedReadStates(manager: Pick<EntityManager, 'query'>): Pro
   const generatedAt = kadratisGeneratedAt(sources.find((row) => row.source === KADRATIS_SOURCE)?.cursor);
   const staleOf = (name: string, last_success_at: Date | null) => ({
     stale: sourceWarning({
-      source: name, last_success_at, enabled: name === 'cve_org' ? cveListEnabled() : Features.VULNERABILITY_FEED_ENABLED,
+      source: name, last_success_at,
+      enabled: name === 'cve_org' ? cveListEnabled() : name === KADRATIS_SOURCE ? kadratisFeedOn() : Features.VULNERABILITY_FEED_ENABLED,
       ...(name === KADRATIS_SOURCE ? { generated_at: generatedAt } : {}),
     })?.state === 'stale',
   });

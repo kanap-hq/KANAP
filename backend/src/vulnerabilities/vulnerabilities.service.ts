@@ -32,7 +32,7 @@ import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters 
 import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
-import { KADRATIS_SOURCE, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
+import { KADRATIS_SOURCE, kadratisFeedOn, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
 import { publishedCounts } from './vulnerability-published';
 import { withSqlServerUpdates } from './sql-server-names';
 import { MATCH_SOURCES, NOT_RATED, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
@@ -751,7 +751,7 @@ export async function vulnerabilityFeedSources(mg: Pick<EntityManager, 'query'>)
   const enabled: Record<MatchSource, boolean> = {
     nvd: Features.VULNERABILITY_FEED_ENABLED,
     cve_org: cveListEnabled(),
-    kadratis: Features.VULNERABILITY_FEED_ENABLED,
+    kadratis: kadratisFeedOn(),
   };
   return sources.map((source) => {
     const row = bySource.get(source);

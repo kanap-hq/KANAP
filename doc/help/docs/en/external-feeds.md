@@ -19,15 +19,16 @@ Each source has a switch. A switch is saved as soon as you flip it and applies a
 |--------|---------------|---------|
 | **Vulnerabilities (NVD, CISA, EPSS, ENISA)** | The vulnerabilities published by the NVD, every 6 hours, for the CPE products your technologies name, and for the Linux kernel when a server has one that is examined. Also the exploitation signals: the CISA catalog of known exploited vulnerabilities, ENISA's European vulnerability database and the daily EPSS scores. See [Vulnerabilities](vulnerabilities.md). | On in the cloud, off on-premise |
 | **Published CVE list (CVE.org)** | The records publishers write about their own products, read with the vulnerabilities. Available only while the vulnerabilities are on. | Follows the vulnerabilities |
+| **Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)** | The fixes vendors announce and the public databases do not always give, for products such as Grafana, NGINX or Keycloak. Available only while the vulnerabilities are on. See [Fixes announced by vendors](#vendor-fixes). | Follows the vulnerabilities |
 | **Technology catalog (endoflife.date)** | The new versions and end of support dates of the catalog products your technologies come from, every day. Off, each Kadratis version brings its own catalog at start. See [Versions from the catalog](technologies.md#versions-from-the-catalog). | On in the cloud, off on-premise |
 
-Turning on the vulnerabilities or the technology catalog starts the first reading at once. The page says so: the first reading can take several minutes, longer for the vulnerabilities with the CVE.org list.
+Turning on the vulnerabilities, the fixes announced by vendors or the technology catalog starts the first reading at once. The page says so: the first reading can take several minutes, longer for the vulnerabilities with the CVE.org list.
 
 On the hosted service, turning the vulnerabilities off asks for a confirmation first, because their pages, columns and alerts disappear from every workspace. **Cancel** or **Escape** keeps them on. The data already read is kept.
 
 ### Linux packages { #linux-packages }
 
-**Linux packages** shows under the CVE.org list once a server whose inventory lists its packages, or a [container](vulnerabilities.md#containers) of an application, runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
+**Linux packages** shows under the fixes announced by vendors once a server whose inventory lists its packages, or a [container](vulnerabilities.md#containers) of an application, runs a distribution Kadratis reads. It has no switch of its own: it is read with the vulnerabilities.
 
 - **What it reads**: the security advisories of Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine and, for Ubuntu, Debian and Alpine, the lists of their packages. Only the distributions your servers and containers run are read, once a day at most, and only when the file changed. Ubuntu's file is read again at once when a server runs a kind of kernel no other server had.
 - **When a file is wrong**: a file that is cut, or that no longer names a version of a distribution your servers run, never replaces the last reading. The line of the distribution says so on this page. A failure on one version leaves the others up to date.
@@ -39,13 +40,14 @@ See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your v
 
 ### Fixes announced by vendors { #vendor-fixes }
 
-**Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)** is read every 6 hours with the vulnerabilities, in the cloud and on-premise. It has no switch of its own: while the vulnerabilities are on, it shows under the CVE.org list.
+**Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)** is read every 6 hours with the vulnerabilities, in the cloud and on-premise. It has its own switch, on by default with the vulnerabilities.
 
 - **What it reads**: one public file, published and signed by Kadratis. For a product and a vulnerability, the file says in which versions the vendor fixed it, with the page and the passage of the release notes that announce it.
-- **What it covers**: some products only, whose vendors publish their release notes on GitHub. A missing product or vulnerability says nothing: your version may be concerned or not.
+- **What it covers**: some products only, whose vendors announce their fixes in public release notes or security advisories, Cisco's included. A missing product or vulnerability says nothing: your version may be concerned or not.
 - **What is sent**: nothing about your technologies. Kadratis downloads the whole file, then compares it with your versions on its own server.
 - **Where it comes from**: `raw.githubusercontent.com`. On-premise, `KADRATIS_FEED_URL` names a mirror (see [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities)).
 - **What is refused**: a file that is damaged, wrongly signed, older than the last one read, or dated more than a day ahead. The fixes already read are kept, and a line gives the reason.
+- **When you turn it off**: Kadratis stops downloading the file and removes the fixes it had read. Within moments, the vulnerabilities that only this source finds leave the lists, and the others follow the NVD and CVE.org. When you turn it on again, they come back with the states you had set.
 - **License**: anyone may reuse the file under CC BY-SA 4.0, by crediting Kadratis. It is public, in the [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories) repository on GitHub.
 
 See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the effect on your vulnerabilities.
@@ -71,7 +73,7 @@ Storing a key needs the encryption secret of the installation (`SETTINGS_ENCRYPT
 
 ## Settings from the configuration file
 
-The configuration file wins. When it sets `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` or `NVD_API_KEY`, the matching switch or card shows the file's value, locked, with **Set in the configuration file**. **Test** stays available for a key from the file. To set the value on this page, remove the line from the file and restart Kadratis. The variables are described in [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities).
+The configuration file wins. When it sets `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` or `NVD_API_KEY`, the matching switch or card shows the file's value, locked, with **Set in the configuration file**. **Test** stays available for a key from the file. To set the value on this page, remove the line from the file and restart Kadratis. The variables are described in [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities).
 
 The mirror addresses (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` and the others) and the exchange rate key stay in the configuration file.
 

@@ -187,7 +187,8 @@ export class InstallationSettingsController {
    * transaction is committed and its connection given back, then the snapshot is refreshed, so the
    * pages, the routes and `GET /config/public` this process serves follow the switch at once (the
    * other processes at their next refresh, within 30 seconds). A feed switched on starts its first
-   * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog).
+   * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog). The Kadratis
+   * feed is read or let go at once too, either way, without that task (`NvdFeedService.followKadratisSwitch`).
    */
   @Patch('feeds')
   async updateFeeds(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
@@ -195,6 +196,7 @@ export class InstallationSettingsController {
     // start one first reading.
     const { before, state } = await this.settings.updateFrom('feeds', body, { manager: requestManager(ctx), userId: ctx.userId || null });
     const switchedOn = (key: string) => valueOf(before.settings[key]) !== true && valueOf(state.settings[key]) === true;
+    const moved = (key: string) => valueOf(before.settings[key]) !== valueOf(state.settings[key]);
     const firstReads = [
       ...(switchedOn('vulnerability_feed_enabled') ? [FEED_TASKS.vulnerabilities, VULNERABILITY_SIGNALS_TASK] : []),
       ...(switchedOn('technology_catalog_sync_enabled') ? [FEED_TASKS.technology_catalog] : []),
@@ -205,6 +207,8 @@ export class InstallationSettingsController {
       } catch (error) {
         this.logger.warn(`Installation settings refresh after a write failed: ${error instanceof Error ? error.message : String(error)}`);
       }
+      // Moved with the vulnerabilities, which it follows: their run does it.
+      if (moved('kadratis_feed_enabled') && !moved('vulnerability_feed_enabled')) this.settings.switched('kadratis_feed_enabled');
       for (const task of firstReads) {
         try {
           await this.scheduledTasks?.triggerTask(task);

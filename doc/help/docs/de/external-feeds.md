@@ -19,15 +19,16 @@ Jede Quelle hat einen Schalter. Ein Schalter wird gespeichert, sobald Sie ihn um
 |----------|---------------|----------|
 | **Schwachstellen (NVD, CISA, EPSS, ENISA)** | Alle 6 Stunden die von der NVD veröffentlichten Schwachstellen für die CPE-Produkte, die Ihre Technologien nennen, und für den Linux-Kernel, wenn ein Server einen untersuchten Kernel hat. Außerdem die Signale zur Ausnutzung: den Katalog der CISA der ausgenutzten Schwachstellen, die europäische Schwachstellendatenbank der ENISA und die täglichen EPSS-Werte. Siehe [Schwachstellen](vulnerabilities.md). | In der Cloud ein, On-Premise aus |
 | **Veröffentlichte CVE-Liste (CVE.org)** | Die Datensätze, die Hersteller über ihre eigenen Produkte schreiben, mit den Schwachstellen abgerufen. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. | Folgt den Schwachstellen |
+| **Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)** | Die Korrekturen, die Hersteller ankündigen und die öffentliche Datenbanken nicht immer angeben, für Produkte wie Grafana, NGINX oder Keycloak. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. Siehe [Von Herstellern angekündigte Korrekturen](#vendor-fixes). | Folgt den Schwachstellen |
 | **Technologiekatalog (endoflife.date)** | Die neuen Versionen und Supportende-Daten der Katalogprodukte, aus denen Ihre Technologien stammen, jeden Tag. Ausgeschaltet bringt jede Kadratis-Version beim Start ihren eigenen Katalog mit. Siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog). | In der Cloud ein, On-Premise aus |
 
-Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger.
+Das Einschalten der Schwachstellen, der von Herstellern angekündigten Korrekturen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger.
 
 Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bestätigung, weil ihre Seiten, Spalten und Warnungen aus allen Arbeitsbereichen verschwinden. **Abbrechen** oder **Escape** lässt sie eingeschaltet. Die bereits abgerufenen Daten bleiben erhalten.
 
 ### Linux-Pakete { #linux-packages }
 
-**Linux-Pakete** erscheint unter der CVE.org-Liste, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest. Es gibt dafür keinen eigenen Schalter: Der Abruf erfolgt mit den Schwachstellen.
+**Linux-Pakete** erscheint unter den von Herstellern angekündigten Korrekturen, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest. Es gibt dafür keinen eigenen Schalter: Der Abruf erfolgt mit den Schwachstellen.
 
 - **Was abgerufen wird**: die Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine und, für Ubuntu, Debian und Alpine, die Listen ihrer Pakete. Nur die Distributionen Ihrer Server und Container werden abgerufen, höchstens einmal am Tag und nur, wenn sich die Datei geändert hat. Die Datei von Ubuntu wird sofort erneut abgerufen, wenn ein Server eine Art von Kernel nutzt, die kein anderer Server hatte.
 - **Wenn eine Datei fehlerhaft ist**: Eine abgeschnittene Datei, oder eine, die eine von Ihren Servern genutzte Version einer Distribution nicht mehr nennt, ersetzt nie den letzten Abruf. Die Zeile der Distribution sagt es auf dieser Seite. Ein Fehler bei einer Version lässt die anderen aktuell.
@@ -39,13 +40,14 @@ Die Wirkung auf Ihre Schwachstellen steht unter [Linux-Pakete](vulnerabilities.m
 
 ### Von Herstellern angekündigte Korrekturen { #vendor-fixes }
 
-**Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)** wird alle 6 Stunden mit den Schwachstellen abgerufen, in der Cloud und On-Premise. Diese Quelle hat keinen eigenen Schalter: Solange die Schwachstellen eingeschaltet sind, steht sie unter der CVE.org-Liste.
+**Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)** wird alle 6 Stunden mit den Schwachstellen abgerufen, in der Cloud und On-Premise. Diese Quelle hat ihren eigenen Schalter, der standardmäßig mit den Schwachstellen eingeschaltet ist.
 
 - **Was sie abruft**: eine einzige öffentliche Datei, von Kadratis veröffentlicht und signiert. Für ein Produkt und eine Schwachstelle sagt die Datei, in welchen Versionen der Hersteller sie behoben hat, mit der Seite und der Textstelle der Versionshinweise, die es ankündigen.
-- **Was sie abdeckt**: nur einige Produkte, deren Hersteller ihre Versionshinweise auf GitHub veröffentlichen. Ein fehlendes Produkt oder eine fehlende Schwachstelle sagt nichts aus: Ihre Version kann betroffen sein oder nicht.
+- **Was sie abdeckt**: nur einige Produkte, deren Hersteller ihre Korrekturen in öffentlichen Versionshinweisen oder Sicherheitshinweisen ankündigen, darunter Cisco. Ein fehlendes Produkt oder eine fehlende Schwachstelle sagt nichts aus: Ihre Version kann betroffen sein oder nicht.
 - **Was gesendet wird**: nichts über Ihre Technologien. Kadratis lädt die ganze Datei herunter und vergleicht sie dann auf dem eigenen Server mit Ihren Versionen.
 - **Woher sie kommt**: `raw.githubusercontent.com`. On-Premise nennt `KADRATIS_FEED_URL` einen Spiegel (siehe [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities)).
 - **Was abgelehnt wird**: eine Datei, die beschädigt, falsch signiert, älter als die zuletzt abgerufene oder mehr als einen Tag vorausdatiert ist. Die bereits abgerufenen Korrekturen bleiben erhalten, und eine Zeile nennt den Grund.
+- **Wenn Sie sie ausschalten**: Kadratis lädt die Datei nicht mehr herunter und entfernt die bereits gelesenen Korrekturen. Nach wenigen Augenblicken verlassen die Schwachstellen, die nur diese Quelle findet, die Listen; die übrigen folgen der NVD und CVE.org. Wenn Sie sie wieder einschalten, kommen sie mit dem Status zurück, den Sie gesetzt hatten.
 - **Lizenz**: Jeder darf die Datei unter CC BY-SA 4.0 weiterverwenden, mit Nennung von Kadratis. Sie ist öffentlich, im GitHub-Repository [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories).
 
 Die Wirkung auf Ihre Schwachstellen steht unter [Wie Kadratis sie findet](vulnerabilities.md#wie-kanap-sie-findet).
@@ -71,7 +73,7 @@ Zum Speichern eines Schlüssels braucht die Installation ihr Verschlüsselungsge
 
 ## Einstellungen aus der Konfigurationsdatei
 
-Die Konfigurationsdatei hat Vorrang. Wenn sie `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` oder `NVD_API_KEY` festlegt, zeigt der passende Schalter oder die passende Karte den Wert aus der Datei, gesperrt, mit **In der Konfigurationsdatei festgelegt**. **Testen** bleibt für einen Schlüssel aus der Datei verfügbar. Um den Wert auf dieser Seite festzulegen, entfernen Sie die Zeile aus der Datei und starten Sie Kadratis neu. Die Variablen sind unter [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities) beschrieben.
+Die Konfigurationsdatei hat Vorrang. Wenn sie `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` oder `NVD_API_KEY` festlegt, zeigt der passende Schalter oder die passende Karte den Wert aus der Datei, gesperrt, mit **In der Konfigurationsdatei festgelegt**. **Testen** bleibt für einen Schlüssel aus der Datei verfügbar. Um den Wert auf dieser Seite festzulegen, entfernen Sie die Zeile aus der Datei und starten Sie Kadratis neu. Die Variablen sind unter [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities) beschrieben.
 
 Die Adressen der Spiegel (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` und die anderen) und der Schlüssel für die Wechselkurse bleiben in der Konfigurationsdatei.
 

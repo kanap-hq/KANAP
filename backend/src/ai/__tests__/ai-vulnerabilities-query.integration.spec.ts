@@ -640,7 +640,7 @@ async function testEstateAndMatching(harness: Harness, runner: QueryRunner, s: S
 /** `feeds`: the feeds that are on, their last success, whether they fail and what the page warns about, never the error text; a catalogue only when it warns. */
 async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT lot6_feeds');
-  const cveList = harness.features.CVE_LIST_FEED_ENABLED;
+  const { CVE_LIST_FEED_ENABLED: cveList, KADRATIS_FEED_ENABLED: kadratis } = harness.features;
   try {
     // A platform table, without a tenant column.
     await runner.query(
@@ -655,6 +655,7 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
        ON CONFLICT (source) DO UPDATE SET last_success_at = now(), last_attempt_at = now(), last_error = NULL`,
     );
     harness.features.CVE_LIST_FEED_ENABLED = true;
+    harness.features.KADRATIS_FEED_ENABLED = true;
     // As text: the dispatcher's redaction would empty a Date (ai-mcp-directory-readiness.spec.ts).
     const feeds = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.name, feed.last_success_at, feed.failing]);
     const expected = [['nvd', 'NVD', '2026-10-01T06:00:00.000Z', true], ['cve_org', 'CVE.org', '2026-10-02T07:00:00.000Z', false], ['kadratis', 'Kadratis', null, false]];
@@ -676,8 +677,11 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
     }
     harness.features.CVE_LIST_FEED_ENABLED = false;
     assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd', 'kadratis'], 'as the page: the feeds that are on');
+    harness.features.KADRATIS_FEED_ENABLED = false;
+    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd'], 'the Kadratis feed off too');
   } finally {
     harness.features.CVE_LIST_FEED_ENABLED = cveList;
+    harness.features.KADRATIS_FEED_ENABLED = kadratis;
     await runner.query('ROLLBACK TO SAVEPOINT lot6_feeds');
   }
 }

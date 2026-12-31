@@ -19,15 +19,16 @@ Cada fuente tiene un interruptor. Un interruptor se guarda en cuanto lo cambia y
 |-------------|---------|-------------|
 | **Vulnerabilidades (NVD, CISA, EPSS, ENISA)** | Las vulnerabilidades que publica la NVD, cada 6 horas, para los productos CPE que nombran sus tecnologías, y para el kernel de Linux cuando un servidor tiene uno examinado. También las señales de explotación: el catálogo de la CISA de vulnerabilidades explotadas, la base europea de vulnerabilidades de la ENISA y las puntuaciones EPSS del día. Consulte [Vulnerabilidades](vulnerabilities.md). | Activado en la nube, desactivado en local |
 | **Lista publicada de CVE (CVE.org)** | Las fichas que los editores escriben sobre sus propios productos, leídas con las vulnerabilidades. Disponible solo mientras las vulnerabilidades están activadas. | Sigue a las vulnerabilidades |
+| **Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)** | Las correcciones que los editores anuncian y que las bases públicas no siempre indican, para productos como Grafana, NGINX o Keycloak. Disponible solo mientras las vulnerabilidades están activadas. Consulte [Correcciones anunciadas por los editores](#vendor-fixes). | Sigue a las vulnerabilidades |
 | **Catálogo de tecnologías (endoflife.date)** | Las nuevas versiones y fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías, cada día. Desactivado, cada versión de Kadratis trae su propio catálogo al arrancar. Consulte [Versiones del catálogo](technologies.md#versiones-del-catalogo). | Activado en la nube, desactivado en local |
 
-Activar las vulnerabilidades o el catálogo de tecnologías inicia al momento la primera lectura. La página lo indica: la primera lectura puede tardar varios minutos, más para las vulnerabilidades con la lista CVE.org.
+Activar las vulnerabilidades, las correcciones anunciadas por los editores o el catálogo de tecnologías inicia al momento la primera lectura. La página lo indica: la primera lectura puede tardar varios minutos, más para las vulnerabilidades con la lista CVE.org.
 
 En el servicio alojado, desactivar las vulnerabilidades pide primero una confirmación, porque sus páginas, columnas y alertas desaparecen de todos los espacios de trabajo. **Cancelar** o **Escape** las deja activadas. Los datos ya leídos se conservan.
 
 ### Paquetes Linux { #linux-packages }
 
-**Paquetes Linux** aparece bajo la lista CVE.org en cuanto un servidor cuyo inventario incluye sus paquetes, o un [contenedor](vulnerabilities.md#containers) de una aplicación, usa una distribución que Kadratis lee. No tiene interruptor propio: se lee con las vulnerabilidades.
+**Paquetes Linux** aparece bajo las correcciones anunciadas por los editores en cuanto un servidor cuyo inventario incluye sus paquetes, o un [contenedor](vulnerabilities.md#containers) de una aplicación, usa una distribución que Kadratis lee. No tiene interruptor propio: se lee con las vulnerabilidades.
 
 - **Qué lee**: los avisos de seguridad de Ubuntu, Debian, Red Hat, AlmaLinux, SUSE y Alpine y, para Ubuntu, Debian y Alpine, las listas de sus paquetes. Solo se leen las distribuciones de sus servidores y contenedores, una vez al día como máximo, y solo cuando el archivo ha cambiado. El archivo de Ubuntu se vuelve a leer de inmediato cuando un servidor ejecuta un tipo de kernel que ningún otro servidor tenía.
 - **Cuando un archivo es incorrecto**: un archivo cortado, o que ya no nombra una versión de una distribución que usan sus servidores, nunca sustituye a la última lectura. La línea de la distribución lo indica en esta página. Un fallo en una versión deja las demás al día.
@@ -39,13 +40,14 @@ Consulte [Paquetes Linux](vulnerabilities.md#linux-packages) para el efecto en s
 
 ### Correcciones anunciadas por los editores { #vendor-fixes }
 
-**Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)** se lee cada 6 horas con las vulnerabilidades, en la nube y en local. Esta fuente no tiene interruptor propio: mientras las vulnerabilidades están activadas, aparece debajo de la lista CVE.org.
+**Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)** se lee cada 6 horas con las vulnerabilidades, en la nube y en local. Esta fuente tiene su propio interruptor, activado por defecto con las vulnerabilidades.
 
 - **Qué lee**: un solo archivo público, publicado y firmado por Kadratis. Para un producto y una vulnerabilidad, el archivo dice en qué versiones la corrigió el editor, con la página y el pasaje de las notas de versión que lo anuncian.
-- **Qué cubre**: solo algunos productos, cuyos editores publican sus notas de versión en GitHub. Un producto o una vulnerabilidad ausentes no dicen nada: su versión puede estar afectada o no.
+- **Qué cubre**: solo algunos productos, cuyos editores anuncian sus correcciones en notas de versión o avisos de seguridad públicos, Cisco incluido. Un producto o una vulnerabilidad ausentes no dicen nada: su versión puede estar afectada o no.
 - **Qué se envía**: nada sobre sus tecnologías. Kadratis descarga el archivo entero y después lo compara con sus versiones en su propio servidor.
 - **De dónde viene**: `raw.githubusercontent.com`. En una instalación local, `KADRATIS_FEED_URL` indica una réplica (consulte [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities)).
 - **Qué se rechaza**: un archivo dañado, mal firmado, más antiguo que el último leído o fechado más de un día en el futuro. Las correcciones ya leídas se conservan, y una línea da el motivo.
+- **Cuando la desactiva**: Kadratis deja de descargar el archivo y retira las correcciones ya leídas. En unos instantes, las vulnerabilidades que solo encuentra esta fuente salen de las listas, y las demás siguen a la NVD y a CVE.org. Cuando la vuelve a activar, regresan con los estados que usted había elegido.
 - **Licencia**: cualquiera puede reutilizar el archivo con la licencia CC BY-SA 4.0, citando a Kadratis. Es público, en el repositorio de GitHub [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories).
 
 Consulte [Cómo las encuentra Kadratis](vulnerabilities.md#como-las-encuentra-kanap) para el efecto en sus vulnerabilidades.
@@ -71,7 +73,7 @@ Guardar una clave requiere el secreto de cifrado de la instalación (`SETTINGS_E
 
 ## Parámetros del archivo de configuración
 
-El archivo de configuración prevalece. Cuando define `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` o `NVD_API_KEY`, el interruptor o la tarjeta correspondiente muestra el valor del archivo, bloqueado, con **Definido en el archivo de configuración**. **Probar** sigue disponible para una clave del archivo. Para definir el valor en esta página, elimine la línea del archivo y reinicie Kadratis. Las variables se describen en [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities).
+El archivo de configuración prevalece. Cuando define `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` o `NVD_API_KEY`, el interruptor o la tarjeta correspondiente muestra el valor del archivo, bloqueado, con **Definido en el archivo de configuración**. **Probar** sigue disponible para una clave del archivo. Para definir el valor en esta página, elimine la línea del archivo y reinicie Kadratis. Las variables se describen en [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities).
 
 Las direcciones de las réplicas (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` y las demás) y la clave de los tipos de cambio siguen en el archivo de configuración.
 

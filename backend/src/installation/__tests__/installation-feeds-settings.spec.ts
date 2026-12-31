@@ -48,12 +48,16 @@ function values(env: NodeJS.ProcessEnv, row: Record<string, unknown> | null = nu
 
 function testDefaults() {
   assert.equal(installationDomain('feeds'), FEEDS_INSTALLATION_DOMAIN);
-  assert.deepEqual(values(SITE), { vulnerability_feed_enabled: false, cve_list_feed_enabled: false, technology_catalog_sync_enabled: false, nvd_api_key: false }, 'off on-premise');
-  assert.deepEqual(values(CLOUD), { vulnerability_feed_enabled: true, cve_list_feed_enabled: true, technology_catalog_sync_enabled: true, nvd_api_key: false }, 'on in the cloud');
+  assert.deepEqual(values(SITE), { vulnerability_feed_enabled: false, cve_list_feed_enabled: false, kadratis_feed_enabled: false, technology_catalog_sync_enabled: false, nvd_api_key: false }, 'off on-premise');
+  assert.deepEqual(values(CLOUD), { vulnerability_feed_enabled: true, cve_list_feed_enabled: true, kadratis_feed_enabled: true, technology_catalog_sync_enabled: true, nvd_api_key: false }, 'on in the cloud');
   // The CVE.org list follows the vulnerabilities, unless set on its own.
   assert.equal(values(SITE, { vulnerability_feed_enabled: true }).cve_list_feed_enabled, true);
   assert.equal(values(CLOUD, { vulnerability_feed_enabled: false }).cve_list_feed_enabled, false);
   assert.equal(values(CLOUD, { cve_list_feed_enabled: false }).cve_list_feed_enabled, false);
+  // So does the Kadratis feed, each on its own.
+  assert.equal(values(SITE, { vulnerability_feed_enabled: true }).kadratis_feed_enabled, true);
+  assert.equal(values(CLOUD, { vulnerability_feed_enabled: false }).kadratis_feed_enabled, false);
+  assert.deepEqual([values(CLOUD, { kadratis_feed_enabled: false }).kadratis_feed_enabled, values(CLOUD, { kadratis_feed_enabled: false }).cve_list_feed_enabled], [false, true]);
   const state = domainState(resolveDomain(FEEDS_INSTALLATION_DOMAIN, null, SITE));
   assert.deepEqual(state.vulnerability_feed_enabled, { value: false, default: false, source: 'default', locked: false, file_unreadable: false });
 }
@@ -70,6 +74,7 @@ function testTheFileIsMaster() {
   // The CVE.org list set in the file wins; unset, it follows the file's vulnerabilities.
   assert.equal(values({ ...CLOUD, CVE_LIST_FEED_ENABLED: 'false' }).cve_list_feed_enabled, false);
   assert.equal(values({ ...SITE, VULNERABILITY_FEED_ENABLED: 'true' }).cve_list_feed_enabled, true);
+  assert.equal(values({ ...CLOUD, KADRATIS_FEED_ENABLED: 'false' }, { kadratis_feed_enabled: true }).kadratis_feed_enabled, false);
   // A write of a setting the file gives is refused; the others go.
   const resolved = resolveDomain(FEEDS_INSTALLATION_DOMAIN, null, { ...SITE, TECHNOLOGY_CATALOG_SYNC_ENABLED: 'true' });
   assert.throws(
@@ -89,10 +94,10 @@ function testFeatures() {
     const resolved = resolveDomain(FEEDS_INSTALLATION_DOMAIN, row, env);
     return FEEDS_INSTALLATION_DOMAIN.features!((key) => resolved.get(key)?.value ?? null, { singleTenant: env.DEPLOYMENT_MODE === 'single-tenant' });
   };
-  assert.deepEqual(switches(SITE, null), { VULNERABILITY_FEED_ENABLED: false, CVE_LIST_FEED_ENABLED: false, TECHNOLOGY_CATALOG_SYNC_ENABLED: false });
+  assert.deepEqual(switches(SITE, null), { VULNERABILITY_FEED_ENABLED: false, CVE_LIST_FEED_ENABLED: false, KADRATIS_FEED_ENABLED: false, TECHNOLOGY_CATALOG_SYNC_ENABLED: false });
   assert.deepEqual(
     switches(SITE, { vulnerability_feed_enabled: true, technology_catalog_sync_enabled: true }),
-    { VULNERABILITY_FEED_ENABLED: true, CVE_LIST_FEED_ENABLED: true, TECHNOLOGY_CATALOG_SYNC_ENABLED: true },
+    { VULNERABILITY_FEED_ENABLED: true, CVE_LIST_FEED_ENABLED: true, KADRATIS_FEED_ENABLED: true, TECHNOLOGY_CATALOG_SYNC_ENABLED: true },
   );
 }
 

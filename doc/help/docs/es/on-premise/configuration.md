@@ -478,8 +478,9 @@ La página [Vulnerabilidades](../vulnerabilities.md), sus notificaciones por cor
 | `KEV_FEED_URL` | Dirección de una réplica del catálogo de la CISA de vulnerabilidades explotadas conocidas. Por defecto es la réplica de la CISA en GitHub, porque `www.cisa.gov` rechaza las direcciones de centros de datos. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Dirección de una réplica de las puntuaciones EPSS del día. EPSS se describe en [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Dirección de una réplica de la base europea de vulnerabilidades de la ENISA (catálogo europeo y correspondencia EUVD). | `https://euvdservices.enisa.europa.eu` |
-| `LINUX_PACKAGES_FEED_URL``KADRATIS_FEED_URL` | Dirección de una réplica de los avisos de Kadratis: la carpeta que sirve `feed.json.gz` y `feed.json.gz.sig` tal cual, sin encabezado `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
-| `CVE_LIST_FEED_ENABLED` | Una réplica de los avisos y las listas de paquetes de las distribuciones Linux: una dirección http(s) o la ruta absoluta de una carpeta montada en el contenedor `api`. Consulte [Paquetes Linux desde una réplica](#linux-packages-mirror). | *sin definir* |
+| `LINUX_PACKAGES_FEED_URL` | Una réplica de los avisos y las listas de paquetes de las distribuciones Linux: una dirección http(s) o la ruta absoluta de una carpeta montada en el contenedor `api`. Consulte [Paquetes Linux desde una réplica](#linux-packages-mirror). | *sin definir* |
+| `KADRATIS_FEED_ENABLED` | Desactiva solo las correcciones anunciadas por los editores (`false`), mientras las demás fuentes siguen. | El valor de `VULNERABILITY_FEED_ENABLED` |
+| `KADRATIS_FEED_URL` | Dirección de una réplica de los avisos de Kadratis: la carpeta que sirve `feed.json.gz` y `feed.json.gz.sig` tal cual, sin encabezado `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Desactiva solo la lista CVE.org (`false`), mientras las demás fuentes siguen. | El valor de `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Una réplica de la lista CVE.org: una dirección http(s) o la ruta absoluta de un archivo montado en el contenedor `api`. Designa el zip de la exportación completa de cvelistV5: el archivo `*_all_CVEs_at_midnight.zip.zip` de las releases de GitHub, o el zip que contiene. Kadratis vuelve a leer todo el archivo cada vez que cambia, sin los cambios diarios intermedios. | *sin definir* |
 | `CVE_LIST_RELEASES_URL` | Dirección de la API de releases de GitHub de la lista CVE.org. Cámbiela solo detrás de un proxy que la reescriba. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -496,7 +497,7 @@ Notas:
 - Un servidor sin acceso a la red lee la lista desde un archivo: indique su ruta en `CVE_LIST_EXPORT_URL` y deposite allí una nueva exportación con la frecuencia que prefiera. Los datos están tan al día como el último archivo depositado, y Kadratis muestra la fecha de ese archivo como fecha de la lectura.
 - Una dirección de réplica vacía conserva la dirección por defecto. Una fuente que el servidor no alcanza deja sus columnas como están y aparece en el resumen de la tarea. Las demás fuentes continúan.
 - Las notificaciones por correo requieren además que el envío de correo esté configurado (Resend o SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` y `NVD_API_KEY` también se pueden definir en la página [Fuentes externas](../external-feeds.md), que los aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED` y `NVD_API_KEY` también se pueden definir en la página [Fuentes externas](../external-feeds.md), que los aplica al momento. Un valor definido en este archivo prevalece y aparece bloqueado allí.
 - Reinicie la API después de cambiar estos valores en el archivo.
 
 ### Paquetes Linux desde una réplica { #linux-packages-mirror }
@@ -728,6 +729,7 @@ S3_FORCE_PATH_STYLE=false
 # KEV_FEED_URL=
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
+# KADRATIS_FEED_ENABLED=
 # KADRATIS_FEED_URL=
 # LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=

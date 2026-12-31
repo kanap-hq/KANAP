@@ -11,9 +11,9 @@ import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import type { FeedReadStates, FeedSwitchKey, InstallationFeedsState } from './installationFeedsApi';
 
-// The installation's External feeds page: three switches saved one by one, the menus of the person
-// refreshed after each; a value of the configuration file is locked; the CVE.org list waits for the
-// vulnerabilities; in the cloud, turning the vulnerabilities off is confirmed first. The NVD key
+// The installation's External feeds page: four switches saved one by one, the menus of the person
+// refreshed after each; a value of the configuration file is locked; the CVE.org list and the Kadratis
+// feed wait for the vulnerabilities; in the cloud, turning the vulnerabilities off is confirmed first. The NVD key
 // card tests the key and says in one sentence what the NVD answered.
 
 vi.mock('../../api', () => ({
@@ -24,7 +24,7 @@ vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => ({ isSingleTenant: features.singleTenant, refresh: features.refresh }),
 }));
 
-const SWITCH_KEYS: FeedSwitchKey[] = ['vulnerability_feed_enabled', 'cve_list_feed_enabled', 'technology_catalog_sync_enabled'];
+const SWITCH_KEYS: FeedSwitchKey[] = ['vulnerability_feed_enabled', 'cve_list_feed_enabled', 'kadratis_feed_enabled', 'technology_catalog_sync_enabled'];
 
 function stateWith(values: Partial<Record<FeedSwitchKey, boolean>> = {}, locked: FeedSwitchKey[] = [], keySet = false): InstallationFeedsState {
   const settings = Object.fromEntries(SWITCH_KEYS.map((key) => [key, {
@@ -59,6 +59,7 @@ function renderPage() {
 
 const vulnerabilities = () => screen.findByLabelText('Vulnerabilities (NVD, CISA, EPSS, ENISA)') as Promise<HTMLInputElement>;
 const cveList = () => screen.findByLabelText('Published CVE list (CVE.org)') as Promise<HTMLInputElement>;
+const kadratisFeed = () => screen.findByLabelText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)') as Promise<HTMLInputElement>;
 const catalog = () => screen.findByLabelText('Technology catalog (endoflife.date)') as Promise<HTMLInputElement>;
 
 beforeEach(() => {
@@ -159,24 +160,37 @@ describe('InstallationFeedsPage', () => {
     expect(await screen.findByText(/^Last read on .*: this data is too old$/)).toBeInTheDocument();
   });
 
-  it('shows the Kadratis feed only where it exists, and warns when its file is over a day old', async () => {
-    state = stateWith({ vulnerability_feed_enabled: true });
+  it('turns the Kadratis feed off and on by its own switch, and says what the source adds', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, kadratis_feed_enabled: true });
     renderPage();
-    await screen.findAllByText('Not read yet');
-    expect(screen.queryByText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)')).toBeNull();
+    expect(await kadratisFeed()).toBeChecked();
+    expect(screen.getByLabelText(/^The Kadratis source adds vendor fixes: Amazon Corretto, Cisco, .* and others\.$/)).toBeInTheDocument();
+    fireEvent.click(await kadratisFeed());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { kadratis_feed_enabled: false }));
+    await waitFor(async () => expect(await kadratisFeed()).not.toBeChecked());
+    expect(screen.queryByText(/^The first reading has started/)).toBeNull();
+    fireEvent.click(await kadratisFeed());
+    expect(await screen.findByText(/^The first reading has started/)).toBeInTheDocument();
     cleanup();
+    state = stateWith({ vulnerability_feed_enabled: false });
+    renderPage();
+    expect(await kadratisFeed()).toBeDisabled();
+    expect(screen.getByLabelText('This source is read with the vulnerabilities: turn them on first.')).toBeInTheDocument();
+  });
+
+  it('shows the reading of the Kadratis feed while it is on, and warns when its file is over a day old', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, kadratis_feed_enabled: true });
     const kadratis = { ...READ_NEVER, last_success_at: '2026-12-26T08:15:00.000Z', generated_at: '2026-12-26T07:30:00Z', stale: false };
     status = { ...status, kadratis };
     renderPage();
     const reading = within(await screen.findByTestId('kadratis-reading'));
-    expect(reading.getByText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)')).toBeInTheDocument();
     expect(reading.getByText(/^File written on 26 Dec 26 at \d\d:\d\d( [AP]M)?$/)).toBeInTheDocument();
     cleanup();
     status = { ...status, kadratis: { ...kadratis, generated_at: '2026-12-24T07:30:00Z', stale: true } };
     renderPage();
     expect(await screen.findByText(/^File written on 24 Dec 26 .*over 24 hours old/)).toBeInTheDocument();
     cleanup();
-    state = stateWith({ vulnerability_feed_enabled: false });
+    state = stateWith({ vulnerability_feed_enabled: true, kadratis_feed_enabled: false });
     renderPage();
     await screen.findAllByText('Not read yet');
     expect(screen.queryByTestId('kadratis-reading')).toBeNull();

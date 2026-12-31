@@ -72,7 +72,7 @@ Die Seite [Alle Einstellungen](all-settings.md) der Anwendung führt zu denselbe
 |---|---|---|---|
 | Administration > Installation > **E-Mail** | SMTP-Server · Resend · Serveradresse · Port · Implizites TLS · Benutzername · Absender · API-Schlüssel | Die Rolle Administrator und Zugriff auf alle Daten | [E-Mail](email.md) |
 | Administration > Installation > **Sicherheit** | Sitzungen und Links · Inaktivität bis zur Abmeldung · Link zum Zurücksetzen des Passworts · Einladungslink · Aufbewahrung · Anmeldeereignisse | Die Rolle Administrator und Zugriff auf alle Daten | [Sicherheit](security.md) |
-| Administration > Installation > **Externe Datenquellen** | Schwachstellen (NVD, CISA, EPSS, ENISA) · Veröffentlichte CVE-Liste (CVE.org) · Technologiekatalog (endoflife.date) · NVD-API-Schlüssel | Die Rolle Administrator und Zugriff auf alle Daten | [Externe Datenquellen](external-feeds.md) |
+| Administration > Installation > **Externe Datenquellen** | Schwachstellen (NVD, CISA, EPSS, ENISA) · Veröffentlichte CVE-Liste (CVE.org) · Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0) · Technologiekatalog (endoflife.date) · NVD-API-Schlüssel | Die Rolle Administrator und Zugriff auf alle Daten | [Externe Datenquellen](external-feeds.md) |
 | Administration > Installation > **Geplante Aufgaben** | Zeitplan · Aktiviert · Letzte Ausführung · Jetzt ausführen | Die Rolle Administrator und Zugriff auf alle Daten | [Geplante Aufgaben](scheduled-tasks.md) |
 | Administration > Installation > **Konfigurationsdatei** | In der Datei festgelegt · Am Bildschirm eingegeben · Standardwert · Variablen filtern | Die Rolle Administrator und Zugriff auf alle Daten | [Konfigurationsdatei](on-premise/configuration-file.md) |
 

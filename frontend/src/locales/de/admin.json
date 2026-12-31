@@ -1350,6 +1350,7 @@
       "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)",
       "vulnerability_feed_enabled": "Abruf der Schwachstellen",
       "cve_list_feed_enabled": "Abruf der CVE.org-Liste",
+      "kadratis_feed_enabled": "Abruf der von Herstellern angekündigten Korrekturen",
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
@@ -4288,6 +4289,7 @@
     "vulnerabilities": "Schwachstellen (NVD, CISA, EPSS, ENISA)",
     "cveList": "Veröffentlichte CVE-Liste (CVE.org)",
     "kadratis": "Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)",
+    "kadratisHint": "Die Quelle Kadratis ergänzt Korrekturen der Hersteller: Amazon Corretto, Cisco, Docker, Grafana, Keycloak, NGINX, Node.js, Red Hat, Redis, Spring und weitere.",
     "distributions": {
       "title": "Linux-Pakete",
       "hint": "Abgerufen für die Distributionen der Server, deren Inventar ihre Pakete aufführt, und der Container der Anwendungen. Diese Paketlisten bleiben auf dieser Installation.",
@@ -4300,6 +4302,7 @@
     },
     "technologyCatalog": "Technologiekatalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "Die CVE.org-Liste wird mit den Schwachstellen gelesen: Schalten Sie diese zuerst ein.",
+    "kadratisNeedsVulnerabilities": "Diese Quelle wird mit den Schwachstellen gelesen: Schalten Sie diese zuerst ein.",
     "firstReadingStarted": "Der erste Abruf hat begonnen. Er kann mehrere Minuten dauern.",
     "reading": {
       "never": "Noch nicht abgerufen",

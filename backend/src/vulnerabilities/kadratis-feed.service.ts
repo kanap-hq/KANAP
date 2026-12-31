@@ -34,7 +34,7 @@ export type KadratisRuntime = {
   maxInflated?: number;
 };
 
-/** `not_modified`: the file already held. `disabled`: no key is shipped, the source does not exist. */
+/** `not_modified`: the file already held. `disabled`: no key is shipped, the source does not exist; or its switch is off. */
 export type KadratisSummary = { status: 'updated' | 'not_modified' | 'refused' | 'failed' | 'disabled'; fixes: number; error?: string };
 
 export function defaultKadratisRuntime(): KadratisRuntime {
@@ -52,8 +52,9 @@ type Cursor = { generated_at?: string; first_generated_at?: string; previous_gen
  * The Kadratis advisories feed (lot V5b of 26.12.5): the fixes the vendors announce in their release
  * notes, read whole from one public signed file into the platform table `vulnerability_vendor_fixes`.
  * Nothing is sent, no tenant is named. The vulnerability feed's run reads it after the NVD and
- * CVE.org, before the workspaces are matched and the e-mails (`NvdFeedService.run`), under the same
- * switch. Without a key (`kadratis-feed-keys.ts`) the source is neither read nor shown.
+ * CVE.org, before the workspaces are matched and the e-mails (`NvdFeedService.run`). Its own switch,
+ * off, makes the file held go (`forget`). Without a key (`kadratis-feed-keys.ts`) the source is neither
+ * read nor shown.
  *
  * Refusing is keeping: a file too large, wrongly signed, of another format, older than the one held
  * or with one malformed entry changes nothing, and the reason goes to `last_error`, which the
@@ -87,6 +88,24 @@ export class KadratisFeedService {
       await this.markFailure(message, error instanceof FeedSignatureRefused, started)
         .catch((failure) => this.logger.warn(`[kadratis-feed] progress: ${String(failure?.message ?? failure).slice(0, ERROR_LIMIT)}`));
       return { status: error instanceof FeedRefused ? 'refused' : 'failed', fixes: 0, error: message };
+    }
+  }
+
+  /**
+   * Switched off: the file held goes, so the matching drops what it alone says. Its dates go too: the file
+   * read once it is on again is a first one, whose content is history and sends no e-mail. It never throws.
+   */
+  async forget(): Promise<KadratisSummary> {
+    try {
+      await this.dataSource.transaction(async (mg) => {
+        await mg.query(`DELETE FROM vulnerability_feed_sources WHERE source = $1`, [KADRATIS_SOURCE]);
+        await mg.query(`DELETE FROM vulnerability_vendor_fixes`);
+      });
+      return { status: 'disabled', fixes: 0 };
+    } catch (error: any) {
+      const message = String(error?.message ?? error).slice(0, ERROR_LIMIT);
+      this.logger.warn(`[kadratis-feed] not turned off yet: ${message}`);
+      return { status: 'failed', fixes: 0, error: message };
     }
   }
 
