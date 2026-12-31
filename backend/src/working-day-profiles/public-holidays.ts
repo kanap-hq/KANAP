@@ -1,4 +1,5 @@
 import type HolidaysLibrary from 'date-holidays';
+import { countryNameIn } from '../ai/import/ai-import-countries';
 
 /**
  * Standard working days from public holidays, offline: the rules come from the
@@ -103,26 +104,11 @@ export function isKnownRegion(country: string, region: string): boolean {
   return canonicalRegion(country, region) !== null;
 }
 
-const displayNames = new Map<string, Intl.DisplayNames>();
-function intlCountryName(code: string, lang: string): string | undefined {
-  try {
-    let names = displayNames.get(lang);
-    if (!names) {
-      names = new Intl.DisplayNames([lang, 'en'], { type: 'region', fallback: 'none' });
-      displayNames.set(lang, names);
-    }
-    return names.of(code) || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The country's name in `lang`, else in English, else its code. */
+/** The country's name in `lang`, else in English, else its code, whether the package has rules for it or not. */
 export function countryName(code: string, lang: string): string {
   const language = holidayLanguage(lang);
-  const country = canonicalCountry(code);
-  if (!country) return typeof code === 'string' ? code.trim().toUpperCase() : String(code);
-  return intlCountryName(country, language)
+  const country = String(code).trim().toUpperCase();
+  return countryNameIn(country, language)
     ?? catalog().getCountries(language)?.[country]
     ?? catalog().getCountries('en')?.[country]
     ?? country;

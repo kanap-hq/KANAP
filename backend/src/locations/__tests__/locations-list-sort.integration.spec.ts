@@ -74,14 +74,17 @@ async function testSortByCountryName() {
     const rows = async (sort: string, lang?: string) => (await svc.list({ page: 1, limit: 50, sort, lang }, opts)).items.map((row: any) => codes.get(row.id));
     const ids = async (sort: string, lang?: string) => (await svc.listIds({ sort, lang }, opts)).ids.map((id) => codes.get(id));
 
-    // Allemagne, Autriche, Espagne, États-Unis.
-    assert.deepEqual(await rows('country_iso:ASC', 'fr'), ['DE', 'AT', 'ES', 'US', ''], 'the rows follow the French names, the blank last');
-    assert.deepEqual(await ids('country_iso:ASC', 'fr'), ['DE', 'AT', 'ES', 'US', ''], 'the ids follow the French names');
-    assert.deepEqual(await rows('country_iso:DESC', 'fr'), ['US', 'ES', 'AT', 'DE', ''], 'and downwards');
-    // Deutschland, Österreich, Spanien, Vereinigte Staaten.
-    assert.deepEqual(await rows('country_iso:ASC', 'de'), ['DE', 'AT', 'ES', 'US', ''], 'the German names, Österreich among the Os');
-    // Austria, Germany, Spain, United States.
-    assert.deepEqual(await rows('country_iso:ASC'), ['AT', 'DE', 'ES', 'US', ''], 'the English names without a language');
+    // Cambodge has no public holidays in the calendar package: it is named all the same.
+    const kh = await site('KH');
+    codes.set(...kh);
+    // Allemagne, Autriche, Cambodge, Espagne, États-Unis.
+    assert.deepEqual(await rows('country_iso:ASC', 'fr'), ['DE', 'AT', 'KH', 'ES', 'US', ''], 'the rows follow the French names, the blank last');
+    assert.deepEqual(await ids('country_iso:ASC', 'fr'), ['DE', 'AT', 'KH', 'ES', 'US', ''], 'the ids follow the French names');
+    assert.deepEqual(await rows('country_iso:DESC', 'fr'), ['US', 'ES', 'KH', 'AT', 'DE', ''], 'and downwards');
+    // Deutschland, Kambodscha, Österreich, Spanien, Vereinigte Staaten.
+    assert.deepEqual(await rows('country_iso:ASC', 'de'), ['DE', 'KH', 'AT', 'ES', 'US', ''], 'the German names, Österreich among the Os');
+    // Austria, Cambodia, Germany, Spain, United States.
+    assert.deepEqual(await rows('country_iso:ASC'), ['AT', 'KH', 'DE', 'ES', 'US', ''], 'the English names without a language');
   });
 }
 
