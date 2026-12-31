@@ -7,7 +7,7 @@ import { validate as isUuid } from 'uuid';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
-import { effectiveCompanyIdsSql, hasOutOfRuleSql, readGroupCompanyIds, readInterfaceRestrictions, readRestrictionNames } from '../interface-companies';
+import { effectiveCompanyIdsSql, readGroupCompanyIds, readInterfaceRestrictions, readRestrictionNames } from '../interface-companies';
 import { readServedCompanyIds, readServedCompanyNames } from '../interface-served-companies';
 import { flowGroup, FlowField, readFlowCodes } from '../interface-flow-values';
 import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
@@ -149,6 +149,9 @@ function byCounter(ids: string[], counts: Map<string, TargetCounts>, field: Targ
   return [...ids].sort((a, b) => sign * (value(a) - value(b)) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** Whether the restriction of `i` names a company out of rule, on the ids read before the list (`computedFilterIds`). */
+const OUT_OF_RULE = '(i.id = ANY(CAST(:outOfRuleIds AS uuid[])))';
+
 /** Grid columns the interfaces list filters on, by the SQL each one reads. */
 const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   interface_reference: { expression: 'i.interface_reference' },
@@ -163,7 +166,7 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   data_class: { expression: 'i.data_class' },
   contains_pii: { expression: 'i.contains_pii', dataType: 'boolean' },
   created_at: { expression: 'i.created_at', dataType: 'date' },
-  companies_out_of_rule: { expression: `(${hasOutOfRuleSql('i')})`, numericExpression: `(${hasOutOfRuleSql('i')})`, dataType: 'boolean' },
+  companies_out_of_rule: { expression: OUT_OF_RULE, numericExpression: OUT_OF_RULE, dataType: 'boolean' },
 };
 
 /** What the quick search looks for: a LIKE pattern, and the interfaces whose other tables hold it (`quickSearch`). */
@@ -173,6 +176,8 @@ type QuickSearch = { pattern: string; found: string[] };
 const COMPUTED_FILTER_FIELDS = [...END_COLUMNS, 'middleware', 'environment', 'binding_environments', 'integration_pattern', 'data_format',
   'companies', 'restricted_companies'] as const;
 type ComputedFilterField = (typeof COMPUTED_FILTER_FIELDS)[number];
+/** The interfaces each of these filters keeps, and those whose restriction is out of rule (`OUT_OF_RULE`). */
+type ComputedFilterIds = Partial<Record<ComputedFilterField | 'companies_out_of_rule', string[]>>;
 const isComputedFilter = (field: string): field is ComputedFilterField => (COMPUTED_FILTER_FIELDS as readonly string[]).includes(field);
 const isEndColumn = (field: string): field is (typeof END_COLUMNS)[number] => (END_COLUMNS as readonly string[]).includes(field);
 
@@ -286,7 +291,7 @@ export class InterfacesListService extends InterfacesBaseService {
    * `keptInterfaceIds` (target projection with an instance filter, `targetRows`) keeps only these interfaces, by id.
    */
   private buildFilteredQuery(
-    repo: Repository<InterfaceEntity>, search: QuickSearch | undefined, filters: any, computedIds: Partial<Record<ComputedFilterField, string[]>>,
+    repo: Repository<InterfaceEntity>, search: QuickSearch | undefined, filters: any, computedIds: ComputedFilterIds,
     keptInterfaceIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
@@ -320,7 +325,9 @@ export class InterfacesListService extends InterfacesBaseService {
       if (!target) continue;
       const condition = compileAgFilterCondition(model, target, nextParam);
       // Parenthesized, so no condition can widen the tenant predicate above.
-      if (condition) qb.andWhere(`(${condition.sql})`, condition.params);
+      if (condition) {
+        qb.andWhere(`(${condition.sql})`, { ...condition.params, ...(field === 'companies_out_of_rule' ? { outOfRuleIds: computedIds[field] ?? [] } : {}) });
+      }
     }
     return qb;
   }
@@ -332,10 +339,11 @@ export class InterfacesListService extends InterfacesBaseService {
    * middlewares. The condition runs on the values of the workspace's interfaces read by ids: joined for each interface, a
    * planner with stale statistics reads the legs of the workspace each time.
    */
-  private async computedFilterIds(mg: EntityManager, filters: any): Promise<Partial<Record<ComputedFilterField, string[]>>> {
-    const out: Partial<Record<ComputedFilterField, string[]>> = {};
+  private async computedFilterIds(mg: EntityManager, filters: any): Promise<ComputedFilterIds> {
+    const out: ComputedFilterIds = {};
     const fields = COMPUTED_FILTER_FIELDS.filter((field) => filters && typeof filters === 'object' && field in filters);
-    if (!fields.length) return out;
+    const outOfRule = !!filters && typeof filters === 'object' && 'companies_out_of_rule' in filters;
+    if (!fields.length && !outOfRule) return out;
     assertSetFilterModes(filters, SUPPORTS_EXCLUDE);
     // A value is text: a date or number model would convert every value of the workspace.
     for (const field of fields) {
@@ -346,6 +354,9 @@ export class InterfacesListService extends InterfacesBaseService {
     }
     const { tenantId, rows } = await this.workspaceInterfaces(mg);
     const ids = rows.map((row) => row.id);
+    if (outOfRule) {
+      out.companies_out_of_rule = [...await readInterfaceRestrictions(mg, tenantId, ids)].filter(([, links]) => links.some((link) => link.out_of_rule)).map(([id]) => id);
+    }
     const wants = (...some: ComputedFilterField[]) => some.some((field) => fields.includes(field));
     const ends = wants(...END_COLUMNS) ? await readEndColumns(mg, tenantId, await readBusinessSides(mg, tenantId, rows)) : null;
     const codes = wants('integration_pattern', 'data_format') ? await readFlowCodes(mg, tenantId, ids) : null;
@@ -389,12 +400,12 @@ export class InterfacesListService extends InterfacesBaseService {
     return out;
   }
 
-  /** The session's workspace and its interfaces, or those of `ids`. */
+  /** The session's workspace and its interfaces, or those of `ids`. Without a workspace, a null id: the reads find nothing. */
   private async workspaceInterfaces(mg: EntityManager, ids?: string[]): Promise<{ tenantId: string; rows: Header[] }> {
     const [{ tenant_id: tenantId }] = await mg.query('SELECT app_current_tenant() AS tenant_id');
     const rows: Header[] = await mg.query(`SELECT i.id::text AS id, i.source_application_id, i.target_application_id, i.integration_route_type
       FROM interfaces i WHERE i.tenant_id = $1 AND ($2::uuid[] IS NULL OR i.id = ANY($2::uuid[]))`, [tenantId, ids ?? null]);
-    return { tenantId: tenantId ?? '', rows };
+    return { tenantId, rows };
   }
 
   /** The target projection's instance selection, once its reader is checked; null for the historical projection. */

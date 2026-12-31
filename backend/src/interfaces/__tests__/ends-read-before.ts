@@ -7,7 +7,7 @@ import dataSource from '../../data-source';
 import { connectionLinkUsagesSql } from '../../interface-connection-links/connection-link-usages';
 import { seed } from '../../spend/__tests__/race-harness';
 import { businessEndSql, endNamesSql, routeTypesSql } from '../interface-business';
-import { outOfRuleSql, readInterfaceRestrictions } from '../interface-companies';
+import { hasOutOfRuleSql, outOfRuleSql, readInterfaceRestrictions } from '../interface-companies';
 import { middlewareJoins } from '../interface-middleware';
 
 /** The reads of the sources and targets of the interfaces, and of their links, as their SQL read them joined before (main 0909a975f). */
@@ -26,6 +26,10 @@ function filterBefore(field: string, model: any) {
   if (field === 'environment') {
     const { sql, params } = compileAgFilterCondition(model, { expression: 'b.environment' }, nextParam)!;
     return { sql: `EXISTS (SELECT 1 FROM interface_bindings b WHERE b.tenant_id = i.tenant_id AND b.interface_id = i.id AND (${sql}))`, params };
+  }
+  if (field === 'companies_out_of_rule') {
+    const flag = `(${hasOutOfRuleSql('i')})`;
+    return compileAgFilterCondition(model, { expression: flag, numericExpression: flag, dataType: 'boolean' }, nextParam)!;
   }
   if (field === 'restricted_companies') {
     if (model.filterType !== 'set') return compileAgFilterCondition(model, { expression: RESTRICTION_NAMES }, nextParam)!;
@@ -81,6 +85,7 @@ export async function listEndsAsBefore(get: Get, tenantId: string, names: string
     integration_route_type: [set('direct'), set('via_middleware'), { ...set('direct'), mode: 'exclude' }, text('notEqual', 'direct')],
     middleware: [set(...references), set(references[0], null), set(null)], environment: [set('prod'), set('prod', 'qa'), set(null)],
     restricted_companies: [set('Alpha'), set('Alpha', null), set('', 'beta'), set(null), text('contains', 'alpha, b')],
+    companies_out_of_rule: [set(true), set(false), set(true, false), { ...set(true), mode: 'exclude' }],
   };
   const kept: number[] = [];
   for (const [field, some] of Object.entries(models)) {

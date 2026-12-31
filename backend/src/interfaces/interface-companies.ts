@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { inFlow, readDeliveryRoutes } from './interface-deliveries';
 
 /**
  * The companies of an interface combine the scopes of its deliveries. Each delivery uses
@@ -103,12 +104,21 @@ export async function readInterfaceRestrictions(mg: EntityManager, tenantId: str
   const result = new Map<string, InterfaceRestrictionLink[]>(ids.map((id) => [id, []]));
   const rows = await readRestrictionRows(mg, tenantId, ids);
   if (!rows.length) return result;
-  // The companies the rule allows: those of the applications of the deliveries and of the header.
-  const ends: Array<{ interface_id: string; application_id: string }> = await mg.query(
-    `SELECT DISTINCT e.interface_id::text AS interface_id, e.application_id::text AS application_id FROM (
-       SELECT d.interface_id, d.application_id FROM interface_delivery_ends($1, $2::uuid[]) d
-       UNION ALL SELECT i.id, unnest(ARRAY[i.source_application_id, i.target_application_id]) FROM interfaces i
-        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])) e WHERE e.application_id IS NOT NULL`, [tenantId, [...new Set(rows.map((row) => row.interface_id))]]);
+  // The applications the rule allows (`outOfRuleSql`): the header's, the targets, the sources of the direct legs, and those of
+  // the inputs an output takes. One table at a time by ids: `interface_delivery_ends` reads the legs again for each interface.
+  const restricted = [...new Set(rows.map((row) => row.interface_id))];
+  const headers: Array<{ id: string; ends: Array<string | null> }> = await mg.query(`SELECT i.id::text AS id,
+      ARRAY[i.source_application_id, i.target_application_id]::text[] AS ends FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, restricted]);
+  const legs: Array<{ id: string; interface_id: string; leg_type: string; source_application_id: string | null; target_application_id: string | null }> = await mg.query(
+    `SELECT l.id, l.interface_id, l.leg_type, l.source_application_id, l.target_application_id
+       FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])`, [tenantId, restricted]);
+  const { declarations, proofs } = await readDeliveryRoutes(mg, tenantId, restricted);
+  const taken = new Set([...declarations, ...proofs.filter(inFlow)].map((pair) => pair.input_leg_id));
+  const ends = [
+    ...headers.flatMap(({ id, ends: some }) => some.map((application_id) => ({ interface_id: id, application_id }))),
+    ...legs.filter((leg) => ['load', 'direct'].includes(leg.leg_type)).map((leg) => ({ interface_id: leg.interface_id, application_id: leg.target_application_id })),
+    ...legs.filter((leg) => leg.leg_type === 'direct' || taken.has(leg.id)).map((leg) => ({ interface_id: leg.interface_id, application_id: leg.source_application_id })),
+  ].filter((end): end is { interface_id: string; application_id: string } => !!end.application_id);
   const owned: Array<{ application_id: string; company_id: string }> = await mg.query(
     `SELECT a.application_id::text AS application_id, a.company_id::text AS company_id FROM application_companies a
       WHERE a.tenant_id = $1 AND a.application_id = ANY($2::uuid[])`, [tenantId, [...new Set(ends.map((end) => end.application_id))]]);
