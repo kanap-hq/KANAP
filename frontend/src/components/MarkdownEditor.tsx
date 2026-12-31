@@ -325,8 +325,10 @@ function getPasteTargetElement(target: EventTarget | null): HTMLElement | null {
 
 /** Text typed while a record was written: where the caret is (the end when none yet), Enter as a new paragraph. */
 function insertTypedText(editor: LexicalEditor, text: string): void {
+  // Read before the update, which takes for a caret the one the browser puts at the start on focus.
+  const hasCaret = editor.getEditorState().read(() => $isRangeSelection($getSelection()));
   editor.update(() => {
-    if (!$isRangeSelection($getSelection())) $getRoot().selectEnd();
+    if (!hasCaret || !$isRangeSelection($getSelection())) $getRoot().selectEnd();
     text.split('\n').forEach((line, index) => {
       const selection = $getSelection();
       if (!$isRangeSelection(selection)) return;

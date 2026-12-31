@@ -10,6 +10,7 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
 import api from '../../api';
+import { PAGE_FIELD, pressInto } from '../../test/creationHold';
 import InterfaceWorkspacePage from './InterfaceWorkspacePage';
 
 const post = vi.fn();
@@ -81,7 +82,12 @@ vi.mock('./workspace/InterfaceMappingTab', async () => {
   } };
 });
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
-vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
+// The draft's editor of the specification and the interface's own are two editors.
+vi.mock('./workspace/InterfaceOverviewTab', () => ({
+  default: ({ isCreate }: { isCreate: boolean }) => (
+    <div data-creation-description=""><textarea key={isCreate ? 'draft' : 'own'} aria-label="specification" /></div>
+  ),
+}));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
   default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
     <>
@@ -327,8 +333,11 @@ describe('InterfaceWorkspacePage (draft)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'type a specification' }));
     // The specification is on Overview: the interface opens on the tab the person is on.
     fireEvent.click(screen.getByRole('button', { name: 'go to overview tab' }));
+    pressInto(screen.getByLabelText('specification', { selector: PAGE_FIELD }));
     await act(async () => { answer({ data: CREATED }); });
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/overview'));
+    // The cursor waits for the interface's own editor: the next keys are kept for it.
+    expect(document.activeElement).toHaveAttribute('data-creation-hold');
     expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { interface_type: 'partner', data_category: 'orders' });
     expect(patch).toHaveBeenCalledWith(
       '/interfaces/int-9/integrated-documents/specification',

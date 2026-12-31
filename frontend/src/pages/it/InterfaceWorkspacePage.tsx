@@ -50,6 +50,7 @@ import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import { noteCreationWrite } from '../../components/workspace/creation/creationFieldFocus';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
@@ -649,6 +650,9 @@ export default function InterfaceWorkspacePage() {
         } catch (editError) {
           setError(getApiErrorMessage(editError, t, t('messages.saveInterfaceFailed')));
         }
+        // The specification being typed goes on in the interface's own editor: the cursor waits for it
+        // where the keys are kept.
+        if (document.activeElement?.closest('[data-creation-description]')) noteCreationWrite();
         setCreateDirty(false);
         const qs = searchParams.toString();
         return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
