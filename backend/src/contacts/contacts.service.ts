@@ -1,3 +1,4 @@
+import { isEmail } from 'class-validator';
 import { BadRequestException, HttpStatus, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { takenRefusal } from '../common/duplicate-name';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -787,6 +788,11 @@ export class ContactsService {
       if (target && holder && holder.id !== target.id) {
         const reference = contactReference(holder.item_number);
         errors.push(rowError(row.line, 'email', 'CSV_VALUE_TAKEN', `'${row.item.email}' is already the email of ${reference}.`, { value: row.item.email, reference }));
+        continue;
+      }
+      // The addresses the contact's page takes; a stored one the row repeats is no change.
+      if (row.item.email && !holder && !isEmail(row.item.email)) {
+        errors.push(rowError(row.line, 'email', 'CSV_EMAIL_INVALID', 'email must be valid', { value: cellOf(row.row, 'email') }));
         continue;
       }
       const existing = target ?? holder;
