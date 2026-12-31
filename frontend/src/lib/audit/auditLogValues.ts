@@ -2477,10 +2477,11 @@ const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string
   },
 };
 
-/** The choices of a column filter such a list has of its own: the texts they are named in. */
+/** The choices of a column filter such a list has of its own: the texts they are named in, or the text of one choice (`field.value`). */
 const EXPORT_RESOURCE_VALUE_KEYS: Readonly<Record<string, Record<string, string>>> = {
   'technologies/reports/end-of-support': {
     subject_type: 'it:pages.endOfSupport.types',
+    'subject_type.asset': 'it:workspace.application.relations.types.asset',
     state: 'it:pages.endOfSupport.states',
     action_state: 'it:pages.endOfSupport.actionStates',
     gap: 'it:pages.endOfSupport.gaps',
@@ -2625,8 +2626,9 @@ function paramTokens(key: string, value: unknown, context: AuditValueContext): E
  */
 function filterToken(field: string, value: string, context: AuditValueContext): ExportPiece {
   const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : '';
-  const choices = own(own(EXPORT_RESOURCE_VALUE_KEYS, resource), field);
-  const choice = choices ? screenLabel(context, `${choices}.${value}`) : null;
+  const choices = own(EXPORT_RESOURCE_VALUE_KEYS, resource);
+  const choiceKey = own(choices, `${field}.${value}`) ?? (own(choices, field) && `${own(choices, field)}.${value}`);
+  const choice = choiceKey ? screenLabel(context, choiceKey) : null;
   if (choice) return plainPiece(choice);
   const family = familyContext(context);
   const label = enumerationLabel(field, value, family) ?? enumerationLabel(field, value, context);

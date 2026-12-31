@@ -633,6 +633,8 @@ describe('formatAuditValue', () => {
     const said = formatAuditValue(deadlines, 'query', context({ table: 'export', snapshot: { resource: 'technologies/reports/end-of-support', query: deadlines } })).text;
     expect(said).toContain('Handled by: Nothing planned, Servers not covered');
     expect(said).toContain('Technology link without a version');
+    const missing = { list: 'gaps', filters: JSON.stringify({ subject_type: { filterType: 'set', values: ['asset', 'technology'] } }) };
+    expect(formatAuditValue(missing, 'query', context({ table: 'export', snapshot: { resource: 'technologies/reports/end-of-support', query: missing } })).text).toContain('Type: Asset, Technology');
     // A column with no name shows its name as sent.
     expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
     expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');

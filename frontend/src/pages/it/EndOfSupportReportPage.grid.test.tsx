@@ -28,8 +28,9 @@ const ROW: DeadlineRow = {
 const settle = (ms = 800) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
 const Address = () => <div data-testid="address">{useLocation().search}</div>;
 
+let wait: Promise<unknown> = Promise.resolve();
 async function open(path: string, types: string[]) {
-  get.mockImplementation(async (url: string) => (url === LIST
+  get.mockImplementation(async (url: string) => (url === LIST && !(await wait.catch(() => { throw new Error('down'); }))
     ? { data: { items: [ROW], total: 1, page: 1, limit: 50, applications_visible: true, action_types: types } }
     : { data: { items: [], total: 0 } }) as any);
   const { container } = render(
@@ -54,6 +55,7 @@ describe('EndOfSupportReportPage on the real grid', () => {
     const stored = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); }, removeItem: (key: string) => { stored.delete(key); } });
     get.mockReset();
+    wait = Promise.resolve();
   });
   afterEach(async () => {
     cleanup();
@@ -84,6 +86,56 @@ describe('EndOfSupportReportPage on the real grid', () => {
     expect(await screen.findByRole('region', { name: 'ESX-09' })).toBeTruthy();
     // Neither opening nor closing asked the list again.
     expect(asked()).toHaveLength(before);
+  }, 20_000);
+
+  it('exports once the list asked for is on screen, and not after it failed', async () => {
+    const exportButton = () => screen.getByRole('button', { name: 'Export' }) as HTMLButtonElement;
+    const held = () => { let free!: () => void; let fail!: () => void; wait = new Promise<void>((resolve, reject) => { free = resolve; fail = reject; }); return { free, fail }; };
+    const horizon = async (months: number) => {
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Horizon' }));
+      fireEvent.click(await screen.findByRole('option', { name: `${months} months` }));
+      await settle(400);
+    };
+    const first = held();
+    const { cell } = await open('/it/technologies/end-of-support?horizon=24&type=hardware', ['project']);
+    expect(exportButton().disabled).toBe(true);
+    first.free();
+    await settle(200);
+    expect(exportButton().disabled).toBe(false);
+
+    const next = held();
+    await horizon(36);
+    expect(exportButton().disabled).toBe(true);
+    next.free();
+    await settle(200);
+    expect(exportButton().disabled).toBe(false);
+
+    const sorted = held();
+    fireEvent.click(document.querySelector('.ag-header-cell[col-id="subject_name"] .ag-header-cell-label')!);
+    await settle(400);
+    expect(exportButton().disabled).toBe(true);
+    sorted.free();
+    await settle(200);
+    expect(exportButton().disabled).toBe(false);
+
+    const refused = held();
+    await horizon(6);
+    refused.fail();
+    await settle(200);
+    expect(exportButton().disabled).toBe(true);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(cell('subject_name')).toBeNull();
+    wait = Promise.resolve();
+    await horizon(12);
+    expect(exportButton().disabled).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+  }, 30_000);
+
+  it('shows the hidden column an address filters on', async () => {
+    const filters = encodeURIComponent(JSON.stringify({ servers: { filterType: 'text', type: 'contains', filter: 'ESX' } }));
+    const { headers } = await open(`/it/technologies/end-of-support?filters=${filters}`, ['project']);
+    expect(headers()).toContain('servers');
+    expect(headers()).not.toContain('applications');
   }, 20_000);
 
   it('takes away the column of what the reader does not read, and its filter', async () => {

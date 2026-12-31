@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ profile: { id: 'me' }, hasLevel: (resource: string, level: string) => auth.allowed && !(level === 'member' && auth.denied.includes(resource)) }),
 }));
+const grid = vi.hoisted(() => ({ columns: [] as any[] }));
 // The common grid as a plain table: it asks the page's endpoint and draws the page's own columns.
 vi.mock('../../components/ServerDataGrid', async () => {
   const { useEffect, useState } = await import('react');
@@ -24,6 +25,7 @@ vi.mock('../../components/ServerDataGrid', async () => {
   return {
     DATE_COLUMN_FILTER: { filter: 'agDateColumnFilter' },
     default: ({ columns, endpoint, extraParams, refreshKey, defaultSort, toolbarExtras, emptyState, onCellClicked, onGridApiReady, onListRequestChange, onListAnswer }: any) => {
+      grid.columns = columns;
       const [rows, setRows] = useState<any[] | null>(null);
       const filters = new URLSearchParams(useAddress().search).get('filters');
       const shown = columns.filter((column: any) => !column.defaultHidden);
@@ -354,6 +356,20 @@ describe('EndOfSupportReportPage', () => {
     expect(within(panel).queryByText('Applications')).toBeNull();
   });
 
+  it.each([[true], [false]])('offers choices about applications to a reader of them only (%s)', async (applicationsVisible) => {
+    respond({ applicationsVisible });
+    const offered = async (id: string) => (await grid.columns.find((column) => (column.colId ?? column.field) === id).filterParams.getValues()).map(({ value }: any) => value);
+    renderPage();
+    await rowOf('SQL Server');
+    expect(await offered('subject_type')).toEqual(['technology', 'operating_system', ...(applicationsVisible ? ['application'] : []), 'hardware']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Missing data' }));
+    await rowOf('VM-ORPHAN');
+    expect(await offered('subject_type')).toEqual([...(applicationsVisible ? ['application'] : []), 'asset', 'technology']);
+    const gaps = await offered('gap');
+    expect(gaps).toContain('link_without_version');
+    expect([gaps.includes('application_without_server'), gaps.includes('sso_application_without_identity')]).toEqual([applicationsVisible, applicationsVisible]);
+  });
+
   it('lists the missing data and opens the record to complete', async () => {
     respond();
     renderPage('/it/technologies/end-of-support?horizon=24&sort=date%3ADESC&filters=%7B%7D');
@@ -455,6 +471,21 @@ describe('EndOfSupportReportPage', () => {
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'request', id: 'request-21' }));
     await waitFor(() => expect(reads()).toBe(before + 1));
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('keeps the panel closed on a click on "+" while something is being written', async () => {
+    respondWithActions();
+    let written!: () => void;
+    postMock.mockReturnValue(new Promise((resolve) => { written = () => resolve({ data: {} } as any); }) as any);
+    renderPage();
+    fireEvent.click(await within(await pick('SQL Server')).findByRole('option', { name: /Ask for it/ }));
+    const plus = within(await rowOf('ESX-09')).getByRole('button', { name: ATTACH }) as HTMLButtonElement;
+    await waitFor(() => expect(plus.disabled).toBe(true));
+    // A disabled button takes no click: what is around it gets it.
+    fireEvent.click(plus.parentElement!);
+    expect(screen.queryByRole('region')).toBeNull();
+    written();
+    await waitFor(() => expect(plus.disabled).toBe(false));
   });
 
   it('attaches a linked record, and detaches the request a project came out of', async () => {

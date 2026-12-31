@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, Button, Drawer, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography, useTheme } from '@mui/material';
+import { Alert, Box, Button, Drawer, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography, useTheme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import CloseIcon from '@mui/icons-material/Close';
@@ -62,6 +62,7 @@ type ActionType = (typeof ACTION_TYPES)[number];
 const ACTION_STATES = ['none', 'requested', 'late', 'planned', 'hidden'] as const;
 const HANDLING_FILTER = [...ACTION_STATES, 'uncovered'] as const;
 
+const GAP_KINDS_OF_APPLICATIONS: readonly string[] = ['application_without_server', 'sso_application_without_identity'];
 const GAP_KINDS = [
   'application_without_server', 'vm_without_host', 'technology_not_installed', 'technology_without_hosting_type',
   'database_server_without_dbms', 'sso_application_without_identity', 'link_without_version', 'version_without_end_date',
@@ -234,8 +235,8 @@ function AttachButton({ rowActions }: { rowActions: NonNullable<RowActions> }) {
   const { t } = useTranslation('it');
   return (
     <Tooltip title={t('pages.endOfSupport.actions.attach')}>
-      {/* A disabled button fires no events: the wrapper keeps the tooltip. */}
-      <span>
+      {/* A disabled button fires no events: the wrapper keeps the tooltip, and the click from opening the row. */}
+      <span data-row-action="">
         <IconButton
           size="small"
           aria-label={t('pages.endOfSupport.actions.attach')}
@@ -598,6 +599,9 @@ const choiceColumn = <T extends string>(options: readonly T[], label: (option: T
   floatingFilterComponent: CheckboxSetFloatingFilter,
   filterParams: { getValues: async () => options.map((value) => ({ value, label: label(value) })), searchable: false },
 });
+/** The choices of a reader of the applications, or those that say nothing of them: a choice that finds nothing would read as "none". */
+const readChoices = <T extends string>(options: readonly T[], applicationsVisible: boolean) =>
+  options.filter((option) => applicationsVisible || (option !== 'application' && !GAP_KINDS_OF_APPLICATIONS.includes(option)));
 const namesOf = (records: Array<{ name: string }> | null) => (records ?? []).map(({ name }) => name).join(', ');
 
 function useDeadlineColumns(applicationsVisible: boolean, handlingVisible: boolean): EnhancedColDef<DeadlineRow>[] {
@@ -612,7 +616,7 @@ function useDeadlineColumns(applicationsVisible: boolean, handlingVisible: boole
     const names = { sortable: false, defaultHidden: true, width: 260 };
     const lastEnd = (row?: DeadlineRow) => (row?.actions ?? []).reduce<string | null>((last, { end }) => (end && (!last || end > last) ? end : last), null);
     return [
-      { colId: 'subject_type', field: 'type', headerName: header('type'), width: 132, ...choiceColumn(DEADLINE_TYPES, type), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => type(data!.type) },
+      { colId: 'subject_type', field: 'type', headerName: header('type'), width: 132, ...choiceColumn(readChoices(DEADLINE_TYPES, applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => type(data!.type) },
       { colId: 'subject_name', field: 'item_name', headerName: header('item'), width: 168, required: true, cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => named(data!.item_reference, data!.item_name) },
       {
         field: 'version', headerName: header('version'), width: 105,
@@ -637,33 +641,46 @@ function useDeadlineColumns(applicationsVisible: boolean, handlingVisible: boole
   }, [applicationsVisible, handlingVisible, locale, t]);
 }
 
-function useGapColumns(): EnhancedColDef<GapRow>[] {
+function useGapColumns(applicationsVisible: boolean): EnhancedColDef<GapRow>[] {
   const { t } = useTranslation('it');
   return useMemo(() => {
     const gap = (option: string) => t(`pages.endOfSupport.gaps.${option}`);
     const type = (option: string) => t(option === 'asset' ? 'workspace.application.relations.types.asset' : `pages.endOfSupport.types.${option}`);
     const header = (key: string) => t(`pages.endOfSupport.columns.${key}`);
     return [
-      { field: 'gap', headerName: header('missing'), width: 380, ...choiceColumn(GAP_KINDS, gap), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => gap(data!.gap) },
+      { field: 'gap', headerName: header('missing'), width: 380, ...choiceColumn(readChoices(GAP_KINDS, applicationsVisible), gap), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => gap(data!.gap) },
       { field: 'subject_name', headerName: header('record'), width: 320, required: true, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.subject_reference, data!.subject_name) },
       { colId: 'related', field: 'related_name', headerName: header('linkedTo'), width: 260, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.related_reference, data!.related_name) },
       { field: 'version', headerName: header('version'), width: 140 },
       {
         field: 'subject_type', headerName: header('recordType'), width: 150, defaultHidden: true,
-        ...choiceColumn(['application', 'asset', 'technology'], type), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => type(data!.subject_type),
+        ...choiceColumn(readChoices(['application', 'asset', 'technology'], applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => type(data!.subject_type),
       },
     ];
-  }, [t]);
+  }, [applicationsVisible, t]);
+}
+
+/** What the grid asks for, to compare a state of it with a request it sent. */
+const askedKey = (sort: unknown, q: unknown, filters: Record<string, unknown> | null | undefined) =>
+  JSON.stringify([sort, q || '', Object.entries(filters ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
+
+/** The error line of the grid, which tells the page that the rows asked for are not on screen. */
+function LoadError({ error, onShown }: { error: Error; onShown: () => void }) {
+  const { t } = useTranslation(['common', 'errors']);
+  useEffect(onShown, [error, onShown]);
+  return <Alert severity="error">{getApiErrorMessage(error, t, t('common:messages.loadFailed'))}</Alert>;
 }
 
 const DEADLINE_SORT = { field: 'date', direction: 'ASC' } as const;
 const GAP_SORT = { field: 'gap', direction: 'ASC' } as const;
 const rowKey = (row: { key: string }) => row.key;
+/** The controls of a cell, a disabled one included. */
+const ROW_ACTION = 'button, [data-row-action]';
 /** Opens a row on a click, or on Enter in one of its cells; a button of the cell keeps its own. */
 const opening = <T,>(open: (row: T) => void) => ({
-  onCellClicked: ({ data, event }: { data?: T; event?: Event | null }) => { if (data && !(event?.target as HTMLElement | null)?.closest?.('button')) open(data); },
+  onCellClicked: ({ data, event }: { data?: T; event?: Event | null }) => { if (data && !(event?.target as HTMLElement | null)?.closest?.(ROW_ACTION)) open(data); },
   onGridApiReady: (grid: any) => grid.addEventListener('cellKeyDown', ({ data, event }: { data?: T; event?: KeyboardEvent }) => {
-    if (data && event?.key === 'Enter' && !(event.target as HTMLElement).closest('button')) open(data);
+    if (data && event?.key === 'Enter' && !(event.target as HTMLElement).closest(ROW_ACTION)) open(data);
   }),
 });
 
@@ -683,12 +700,12 @@ export default function EndOfSupportReportPage() {
   const horizon = horizonFromSearch(params);
   const horizonParams = useMemo(() => ({ horizon_months: horizon }), [horizon]);
   // What the person reads, as the last answer says it: a Business Contributor reads less than their level.
-  const [reads, setReads] = useState<{ applications_visible: boolean; action_types: ActionType[] } | null>(null);
+  const [reads, setReads] = useState<{ applications_visible: boolean; action_types?: ActionType[] } | null>(null);
   const applicationsVisible = reads?.applications_visible ?? hasLevel('applications', 'reader');
   const actionTypes = reads?.action_types ?? ACTION_TYPES.filter((type) => hasLevel(FAMILIES[type].resource, 'reader'));
   const handlingVisible = actionTypes.length > 0;
   const columns = useDeadlineColumns(applicationsVisible, handlingVisible);
-  const gapColumns = useGapColumns();
+  const gapColumns = useGapColumns(applicationsVisible);
 
   // Its rows open records (a request approved, a server corrected) that change it: read again on the return from another tab.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -736,17 +753,22 @@ export default function EndOfSupportReportPage() {
   );
   const newName = (row: DeadlineRow) => t('pages.endOfSupport.actions.newName', { name: [row.item_name, row.version].filter(Boolean).join(' ') });
 
-  const requestRef = useRef<ListRequest | null>(null);
+  // The request the rows on screen answer: none while the grid waits for another one, or after it failed.
+  // The file is built from it, so it never differs from the screen.
+  const [answered, setAnswered] = useState<ListRequest['params'] | null>(null);
+  const forgetAnswer = useCallback(() => setAnswered(null), []);
+  const exportable = !!answered && (view === 'gaps' || answered.horizon_months === horizon);
   const gridRef = useRef<any>(null);
   const [exportFailed, setExportFailed] = useState(false);
   const exportFile = async (format: ExportFormat) => {
+    if (!exportable) return;
     setExportFailed(false);
     try {
       await downloadServerExport({
         url: `${ENDPOINT}/export`,
         format,
         language: i18n.resolvedLanguage,
-        params: { list: view, ...(requestRef.current?.params as Record<string, string> | undefined), fields: gridRef.current?.getAllDisplayedColumns().map((column: any) => column.getColId()).join(',') },
+        params: { list: view, ...(answered as Record<string, string>), fields: gridRef.current?.getAllDisplayedColumns().map((column: any) => column.getColId()).join(',') },
         fileBase: `end-of-support-${view}`,
       });
     } catch {
@@ -760,7 +782,7 @@ export default function EndOfSupportReportPage() {
 
   /** The other list has its own columns: its search, sort and filters start anew. */
   const openView = (next: typeof view) => {
-    requestRef.current = null;
+    forgetAnswer();
     setParams({ ...(next === 'gaps' ? { view: next } : {}), ...(horizon === 12 ? {} : { horizon: String(horizon) }) }, { replace: true });
   };
   const list = <T,>(open: (row: T) => void) => {
@@ -769,7 +791,16 @@ export default function EndOfSupportReportPage() {
       getRowId: rowKey as any,
       onCellClicked,
       onGridApiReady: (grid: any) => { gridRef.current = grid; onGridApiReady(grid); },
-      onListRequestChange: (request: ListRequest) => { requestRef.current = request; },
+      onListRequestChange: ({ params: asked }: ListRequest) => setAnswered(asked),
+      onQueryStateChange: ({ sort, q, filterModel }: { sort: string; q: string; filterModel: any }) => setAnswered((last) => (
+        last && askedKey(last.sort, last.q, JSON.parse(String(last.filters ?? '{}'))) === askedKey(sort, q, filterModel) ? last : null)),
+      onListAnswer: (answer: Record<string, unknown>) => {
+        const { applications_visible, action_types } = answer as NonNullable<typeof reads>;
+        setReads((last) => ({ applications_visible, action_types: action_types ?? last?.action_types }));
+      },
+      renderLoadError: (error: Error) => <LoadError error={error} onShown={forgetAnswer} />,
+      showFilteredColumns: true,
+      filteredColumnsAfter: 'subject_name',
       refreshKey,
       showRowCount: true,
       emptyState: <Typography sx={quietSx}>{t(`pages.endOfSupport.empty.${view}`)}</Typography>,
@@ -778,7 +809,7 @@ export default function EndOfSupportReportPage() {
 
   return (
     <RowActionsContext.Provider value={actionsOf}>
-      <PageHeader title={t('pages.endOfSupport.title')} actions={<ExportFormatButton label={t('common:export.button')} onExport={exportFile} />} />
+      <PageHeader title={t('pages.endOfSupport.title')} actions={<ExportFormatButton label={t('common:export.button')} onExport={exportFile} disabled={!exportable} />} />
       {(exportFailed || (links.error && !openRow)) && (
         <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mb: 1 }}>{exportFailed ? t('pages.vulnerabilities.exportFailed') : links.error}</Typography>
       )}
@@ -806,7 +837,6 @@ export default function EndOfSupportReportPage() {
           columnPreferencesKey="it-end-of-support"
           defaultSort={DEADLINE_SORT}
           extraParams={horizonParams}
-          onListAnswer={(answer) => setReads(answer as unknown as NonNullable<typeof reads>)}
           toolbarExtras={(
             <Stack direction="row" spacing={0.75} alignItems="center">
               <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.endOfSupport.filters.horizon')}</Typography>
