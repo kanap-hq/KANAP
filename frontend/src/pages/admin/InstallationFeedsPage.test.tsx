@@ -168,9 +168,12 @@ describe('InstallationFeedsPage', () => {
     fireEvent.click(await kadratisFeed());
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { kadratis_feed_enabled: false }));
     await waitFor(async () => expect(await kadratisFeed()).not.toBeChecked());
-    expect(screen.queryByText(/^The first reading has started/)).toBeNull();
     fireEvent.click(await kadratisFeed());
-    expect(await screen.findByText(/^The first reading has started/)).toBeInTheDocument();
+    expect(within(await screen.findByTestId('kadratis-reading')).getByText('Not read yet')).toBeInTheDocument();
+    // Read in seconds: the page looks again soon, and promises no minutes.
+    status = { ...status, kadratis: { ...READ_NEVER, last_success_at: '2026-12-26T08:15:00.000Z', generated_at: '2026-12-26T07:30:00Z', stale: false } };
+    expect(await screen.findByText(/^File written on 26 Dec 26/, {}, { timeout: 4_000 })).toBeInTheDocument();
+    expect(screen.queryByText(/^The first reading has started/)).toBeNull();
     cleanup();
     state = stateWith({ vulnerability_feed_enabled: false });
     renderPage();

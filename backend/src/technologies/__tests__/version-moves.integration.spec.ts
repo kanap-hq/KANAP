@@ -209,7 +209,7 @@ async function testDecisionsFollow() {
     assert.deepEqual((await rowsOf(runner, tenantId, ubuntu, lts)).map((row: any) => [row.state, row.matching]),
       [['handled', true], ['not_affected', true], ['not_affected', true], ['to_review', true], ['to_review', true]]);
     assert.deepEqual((await rowsOf(runner, tenantId, ubuntu, typed)).map((row: any) => [row.cve_id, row.matching]),
-      [[one1, false], [two, false], [three, false]]);
+      [[one1, false], [two, false], [three, false], [five, false]]);
   });
 }
 

@@ -22,7 +22,7 @@ Chaque source a un interrupteur. Un interrupteur s'enregistre dès que vous le b
 | **Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0)** | Les correctifs que les éditeurs annoncent et que les bases publiques ne donnent pas toujours, pour des produits comme Grafana, NGINX ou Keycloak. Disponible seulement quand les vulnérabilités sont activées. Voir [Correctifs annoncés par les éditeurs](#vendor-fixes). | Suit les vulnérabilités |
 | **Catalogue des technologies (endoflife.date)** | Les nouvelles versions et dates de fin de support des produits du catalogue dont viennent vos technologies, chaque jour. Désactivé, chaque version de Kadratis apporte son propre catalogue au démarrage. Voir [Versions issues du catalogue](technologies.md#versions-issues-du-catalogue). | Activé dans le cloud, désactivé sur site |
 
-Activer les vulnérabilités, les correctifs annoncés par les éditeurs ou le catalogue des technologies lance aussitôt la première lecture. La page l'indique : la première lecture peut prendre plusieurs minutes, davantage pour les vulnérabilités avec la liste CVE.org.
+Activer les vulnérabilités ou le catalogue des technologies lance aussitôt la première lecture. La page l'indique : la première lecture peut prendre plusieurs minutes, davantage pour les vulnérabilités avec la liste CVE.org. Les correctifs annoncés par les éditeurs sont lus en quelques secondes.
 
 Sur le service hébergé, désactiver les vulnérabilités demande d'abord une confirmation, car leurs pages, colonnes et alertes disparaissent de tous les espaces de travail. **Annuler** ou **Échap** les laisse activées. Les données déjà lues sont conservées.
 

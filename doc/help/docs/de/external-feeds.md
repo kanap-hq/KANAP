@@ -22,7 +22,7 @@ Jede Quelle hat einen Schalter. Ein Schalter wird gespeichert, sobald Sie ihn um
 | **Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)** | Die Korrekturen, die Hersteller ankündigen und die öffentliche Datenbanken nicht immer angeben, für Produkte wie Grafana, NGINX oder Keycloak. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. Siehe [Von Herstellern angekündigte Korrekturen](#vendor-fixes). | Folgt den Schwachstellen |
 | **Technologiekatalog (endoflife.date)** | Die neuen Versionen und Supportende-Daten der Katalogprodukte, aus denen Ihre Technologien stammen, jeden Tag. Ausgeschaltet bringt jede Kadratis-Version beim Start ihren eigenen Katalog mit. Siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog). | In der Cloud ein, On-Premise aus |
 
-Das Einschalten der Schwachstellen, der von Herstellern angekündigten Korrekturen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger.
+Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger. Die von Herstellern angekündigten Korrekturen sind in wenigen Sekunden abgerufen.
 
 Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bestätigung, weil ihre Seiten, Spalten und Warnungen aus allen Arbeitsbereichen verschwinden. **Abbrechen** oder **Escape** lässt sie eingeschaltet. Die bereits abgerufenen Daten bleiben erhalten.
 

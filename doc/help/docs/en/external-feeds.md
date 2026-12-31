@@ -22,7 +22,7 @@ Each source has a switch. A switch is saved as soon as you flip it and applies a
 | **Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)** | The fixes vendors announce and the public databases do not always give, for products such as Grafana, NGINX or Keycloak. Available only while the vulnerabilities are on. See [Fixes announced by vendors](#vendor-fixes). | Follows the vulnerabilities |
 | **Technology catalog (endoflife.date)** | The new versions and end of support dates of the catalog products your technologies come from, every day. Off, each Kadratis version brings its own catalog at start. See [Versions from the catalog](technologies.md#versions-from-the-catalog). | On in the cloud, off on-premise |
 
-Turning on the vulnerabilities, the fixes announced by vendors or the technology catalog starts the first reading at once. The page says so: the first reading can take several minutes, longer for the vulnerabilities with the CVE.org list.
+Turning on the vulnerabilities or the technology catalog starts the first reading at once. The page says so: the first reading can take several minutes, longer for the vulnerabilities with the CVE.org list. The fixes announced by vendors are read within seconds.
 
 On the hosted service, turning the vulnerabilities off asks for a confirmation first, because their pages, columns and alerts disappear from every workspace. **Cancel** or **Escape** keeps them on. The data already read is kept.
 

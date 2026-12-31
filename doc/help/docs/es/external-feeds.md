@@ -22,7 +22,7 @@ Cada fuente tiene un interruptor. Un interruptor se guarda en cuanto lo cambia y
 | **Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)** | Las correcciones que los editores anuncian y que las bases públicas no siempre indican, para productos como Grafana, NGINX o Keycloak. Disponible solo mientras las vulnerabilidades están activadas. Consulte [Correcciones anunciadas por los editores](#vendor-fixes). | Sigue a las vulnerabilidades |
 | **Catálogo de tecnologías (endoflife.date)** | Las nuevas versiones y fechas de fin de soporte de los productos del catálogo de los que proceden sus tecnologías, cada día. Desactivado, cada versión de Kadratis trae su propio catálogo al arrancar. Consulte [Versiones del catálogo](technologies.md#versiones-del-catalogo). | Activado en la nube, desactivado en local |
 
-Activar las vulnerabilidades, las correcciones anunciadas por los editores o el catálogo de tecnologías inicia al momento la primera lectura. La página lo indica: la primera lectura puede tardar varios minutos, más para las vulnerabilidades con la lista CVE.org.
+Activar las vulnerabilidades o el catálogo de tecnologías inicia al momento la primera lectura. La página lo indica: la primera lectura puede tardar varios minutos, más para las vulnerabilidades con la lista CVE.org. Las correcciones anunciadas por los editores se leen en unos segundos.
 
 En el servicio alojado, desactivar las vulnerabilidades pide primero una confirmación, porque sus páginas, columnas y alertas desaparecen de todos los espacios de trabajo. **Cancelar** o **Escape** las deja activadas. Los datos ya leídos se conservan.
 

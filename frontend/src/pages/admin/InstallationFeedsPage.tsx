@@ -37,14 +37,16 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
+/** The same once the Kadratis feed is turned on, until its file is read: a matter of seconds. */
+const KADRATIS_REFRESH_MS = 2_000;
 
 type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'distributions' | 'emails'>;
 
-/** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
+/** The switches in screen order, with the reading each one shows and whether it starts a first reading that takes minutes. */
 const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: FeedSwitchKeyReading; firstReading: boolean }> = [
   { key: 'vulnerability_feed_enabled', label: 'feedsSettings.vulnerabilities', reading: 'vulnerabilities', firstReading: true },
   { key: 'cve_list_feed_enabled', label: 'feedsSettings.cveList', reading: 'cve_list', firstReading: false },
-  { key: 'kadratis_feed_enabled', label: 'feedsSettings.kadratis', reading: 'kadratis', firstReading: true },
+  { key: 'kadratis_feed_enabled', label: 'feedsSettings.kadratis', reading: 'kadratis', firstReading: false },
   { key: 'technology_catalog_sync_enabled', label: 'feedsSettings.technologyCatalog', reading: 'technology_catalog', firstReading: true },
 ];
 
@@ -338,10 +340,12 @@ export default function InstallationFeedsPage() {
     queryKey: INSTALLATION_FEEDS_QUERY_KEY,
     queryFn: () => installationFeedsApi.get(),
   });
+  const [kadratisStarted, setKadratisStarted] = React.useState(false);
   const status = useQuery<FeedReadStates>({
     queryKey: INSTALLATION_FEEDS_STATUS_QUERY_KEY,
     queryFn: () => installationFeedsApi.status(),
-    refetchInterval: STATUS_REFRESH_MS,
+    refetchInterval: ({ state: { data } }) => (
+      kadratisStarted && !data?.kadratis?.last_success_at && !data?.kadratis?.last_failure_at ? KADRATIS_REFRESH_MS : STATUS_REFRESH_MS),
   });
   const state = query.data;
   // What is on screen until the server answers, and the first readings started on this page.
@@ -373,6 +377,7 @@ export default function InstallationFeedsPage() {
         const next = await installationFeedsApi.update({ [key]: value });
         applyState(next);
         if (firstReading && value) setStarted((current) => ({ ...current, [key]: true }));
+        if (key === 'kadratis_feed_enabled') setKadratisStarted(value);
         // The menus, pages and columns of this browser follow at once.
         await refresh();
       } catch (failure) {
