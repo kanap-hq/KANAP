@@ -14,3 +14,4 @@ CONN-FROMAGE-012;B2B-Portal zu SAP;server_to_server;;;https;active;high;confiden
 CONN-FROMAGE-013;Keller-Gateways zum Edge-Knoten;server_to_server;;;mqtt;active;high;internal;false;Sensormesswerte von Keller A, im Kellernetz;CAVE-GW-01;CAVE-EDGE-01
 CONN-FROMAGE-014;Sage X3 Gouda zu seiner Datenbank;server_to_server;;;mssql;active;high;restricted;true;Der niederländische Sage-X3-Server nutzt den SQL-Server-Cluster in Paris;GOU-SAGE-01;PAR-SQL-CL01
 CONN-FROMAGE-015;Sage X3 Parma zu seiner Datenbank;server_to_server;;;mssql;active;high;restricted;true;Der italienische Sage-X3-Server nutzt den SQL-Server-Cluster in Paris;PRM-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-016;SAP QA zu Talend;server_to_server;;;https;active;low;internal;false;Extrakte vom SAP-Testserver, im Servernetz von Paris;PAR-ERP-QA-01;PAR-ETL-01

@@ -1767,6 +1767,13 @@ async function ensureShopPrices() {
   if (check.inserted || check.updated) {
     await request('POST', '/interface-files/import?dryRun=false', undefined, { ...upload, uploadFields: { fingerprint: check.fingerprint } });
   }
+  // The interface file has no column for these.
+  const id = await interfaceIdByCode('IF-FROMAGE-014');
+  if ((await apiGet(`/interfaces/${id}`)).data_class !== 'internal') {
+    await apiPatch(`/interfaces/${id}`, {
+      data_class: 'internal', contains_pii: false, criticality: 'high', business_process_id: await processIdByName(t('Order-to-Cash')),
+    });
+  }
   ok('Shop price interface ensured');
 }
 
@@ -1884,6 +1891,10 @@ const APP_DEPARTMENTS = {
   'SAP S/4HANA': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Production', 'Fromage & Co SA::Procurement', 'Fromage & Co SA::Logistics'],
   'Salesforce Sales Cloud': { companies: ['Kaasmeester BV', 'Fromage & Co Inc.'], departments: ['Fromage & Co SA::Sales & Marketing', 'Formaggio Supremo SRL::Commerciale'] },
   'Workday HCM': ['Fromage & Co SA::Human Resources'],
+  'Montclar Connect': ['Fromage & Co SA::Finance & Controlling'],
+  'Facturion': ['Fromage & Co SA::Finance & Controlling'],
+  'Frigolane Tracking': ['Fromage & Co SA::Logistics'],
+  'Salariane Payroll': ['Fromage & Co SA::Human Resources'],
   'CheeseTrack': ['Fromage & Co SA::Production', 'Fromage & Co SA::Quality & R&D', 'Formaggio Supremo SRL::Produzione'],
   'Power BI': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Executive Management', 'Fromage & Co SA::Sales & Marketing'],
   'Fromage B2B Portal': ['Fromage & Co SA::Sales & Marketing', 'Fromage & Co SA::Logistics'],

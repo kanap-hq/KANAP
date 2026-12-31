@@ -14,3 +14,4 @@ CONN-FROMAGE-012;Portal B2B a SAP;server_to_server;;;https;active;high;confident
 CONN-FROMAGE-013;Pasarelas de las cavas al nodo perimetral;server_to_server;;;mqtt;active;high;internal;false;Mediciones de los sensores de la Cava A, en la red de las cavas;CAVE-GW-01;CAVE-EDGE-01
 CONN-FROMAGE-014;Sage X3 Gouda a su base de datos;server_to_server;;;mssql;active;high;restricted;true;El servidor Sage X3 neerlandés usa el clúster SQL Server de París;GOU-SAGE-01;PAR-SQL-CL01
 CONN-FROMAGE-015;Sage X3 Parma a su base de datos;server_to_server;;;mssql;active;high;restricted;true;El servidor Sage X3 italiano usa el clúster SQL Server de París;PRM-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-016;SAP QA a Talend;server_to_server;;;https;active;low;internal;false;Extracciones del servidor SAP de pruebas, en la red de servidores de París;PAR-ERP-QA-01;PAR-ETL-01

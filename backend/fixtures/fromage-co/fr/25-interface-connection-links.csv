@@ -1,6 +1,7 @@
 interface_id;environment;leg_order;connection_ref;notes
 IF-FROMAGE-001;prod;1;CONN-FROMAGE-007;Extraction de SAP, dans le datacenter de Paris
 IF-FROMAGE-001;prod;3;CONN-FROMAGE-006;Chargement dans Salesforce par Internet
+IF-FROMAGE-001;qa;1;CONN-FROMAGE-016;Extraction du serveur SAP de test, dans le datacenter de Paris
 IF-FROMAGE-001;qa;3;CONN-FROMAGE-006;Chargement dans l'org Salesforce QA par Internet
 IF-FROMAGE-002;prod;1;CONN-FROMAGE-008;Extraction de SAP BW, dans le datacenter de Paris
 IF-FROMAGE-002;prod;3;CONN-FROMAGE-006;Chargement dans Power BI par Internet
@@ -15,4 +16,5 @@ IF-FROMAGE-012;prod;1;CONN-FROMAGE-006;De Paris à Snowflake par Internet
 IF-FROMAGE-013;prod;1;CONN-FROMAGE-006;Soldes de clôture reçus de QuickBooks par Internet
 IF-FROMAGE-014;prod;1;CONN-FROMAGE-007;Extraction de SAP, dans le datacenter de Paris
 IF-FROMAGE-014;prod;3;CONN-FROMAGE-004;Chargement dans la boutique en ligne sur AWS
+IF-FROMAGE-014;qa;1;CONN-FROMAGE-016;Extraction du serveur SAP de test, dans le datacenter de Paris
 IF-FROMAGE-014;qa;3;CONN-FROMAGE-004;Chargement dans la boutique de test sur AWS

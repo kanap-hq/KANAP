@@ -17,7 +17,7 @@ The set describes Fromage & Co, a fictional cheese maker:
 
 - **4 companies** in France, the Netherlands, Italy and the United States
 - **19 fictional users**, who cannot sign in and receive no e-mail
-- **Applications and their landscape**: 54 applications with their deployments, 19 interfaces of every type (with the bank, the carrier, the distributors, the payroll provider and others), 15 connections, and the network of each site
+- **Applications and their landscape**: 54 applications with their deployments, 19 interfaces of every type (with the bank, the carrier, the distributors, the payroll provider and others), 16 connections, and the network of each site
 - **Ends of support with a plan**: five systems at the end of their life, each with the project that deals with it. Some of these projects end after the date, and the report says so
 - **The software of three servers**: twenty installations read from an inventory file, a few of them with known vulnerabilities, and four programs left for you to decide on
 - **Contracts, the budget of the current year, projects and tasks**
