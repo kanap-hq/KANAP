@@ -925,7 +925,7 @@ export default function CopyBudgetPage() {
             <Box sx={controlRowSx}>
               <Tooltip title={t('operations.copyBudget.overwriteHelp')} placement="top" describeChild>
                 <FormControlLabel
-                  sx={controlLabelSx}
+                  sx={{ mr: 0 }}
                   control={<Switch size="small" checked={overwrite} disabled={isProcessing} onChange={(e) => setOverwrite(e.target.checked)} />}
                   label={<Typography sx={checkboxLabelSx}>{t('operations.copyBudget.overwrite')}</Typography>}
                 />

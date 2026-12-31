@@ -141,7 +141,7 @@ export function MapSwitch({ label, checked, onChange }: { label: string; checked
     <FormControlLabel
       sx={{ mx: 0, height: 32 }}
       control={<Switch size="small" checked={checked} onChange={(event) => onChange(event.target.checked)} />}
-      label={<Typography sx={{ fontSize: 13, ml: 0.5 }}>{label}</Typography>}
+      label={<Typography sx={{ fontSize: 13 }}>{label}</Typography>}
     />
   );
 }

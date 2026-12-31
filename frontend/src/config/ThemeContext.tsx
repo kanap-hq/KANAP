@@ -395,8 +395,7 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
     },
     // A checkbox, a radio and a switch rest on ButtonBase and keep their control in a
     // hidden native `input` of opacity 0, which paints nothing: the ring goes on the
-    // icon the input is followed by, and on the root of the switch, whose input is a
-    // descendant and whose drawing moves with the checked state. Native
+    // icon the input is followed by, and on the track of the switch. Native
     // :focus-visible only, as for MuiButton: MUI's Mui-focusVisible is also set when a
     // Menu/Popover restores focus after Escape.
     MuiCheckbox: {
@@ -429,16 +428,66 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
         }),
       },
     },
+    // One compact switch for both MUI sizes (charter, "Switch"): a flat 28x16 track with a thin
+    // border and a 10px thumb inside it, empty when off, filled with teal when on. The root is
+    // 28x24, the click area, with no side padding: the track lines up with the text above it.
     MuiSwitch: {
       styleOverrides: {
-        // The ring is drawn inside the root, at full opacity: the track is painted at
-        // 38% (30% in dark) and would carry a paler ring with it. It clears the track
-        // and the thumb in both states: root 58x38, track 34x14, thumb 20px, and for
-        // the small size root 40x24, track 26x10, thumb 16px.
-        root: ({ theme }) => ({
-          '&:has(input:focus-visible)': focusRing(theme, -6, 13),
-          '&.MuiSwitch-sizeSmall:has(input:focus-visible)': focusRing(theme, -2, 10),
-        }),
+        root: ({ theme }) => {
+          const { teal, tealForeground, text } = theme.palette.kanap;
+          return {
+            width: 28,
+            height: 24,
+            padding: '4px 0',
+            // The ring is drawn around the track, outside the root's side edges.
+            overflow: 'visible',
+            '& .MuiSwitch-switchBase': {
+              width: '100%',
+              height: '100%',
+              padding: 0,
+              '&:hover': { backgroundColor: 'transparent' },
+              '&.Mui-checked, &.Mui-checked:hover': { transform: 'none', backgroundColor: 'transparent' },
+            },
+            '& .MuiSwitch-switchBase .MuiSwitch-input': { left: 0, width: '100%' },
+            '& .MuiSwitch-thumb': {
+              position: 'absolute',
+              top: 7,
+              left: 3,
+              width: 10,
+              height: 10,
+              boxShadow: 'none',
+              backgroundColor: text.tertiary,
+              transition: 'transform 120ms ease, background-color 120ms ease',
+            },
+            '& .MuiSwitch-track': {
+              boxSizing: 'border-box',
+              border: `1px solid ${text.tertiary}`,
+              borderRadius: 8,
+              backgroundColor: 'transparent',
+              opacity: 1,
+              transition: 'border-color 120ms ease, background-color 120ms ease',
+            },
+            '&:hover .MuiSwitch-switchBase:not(.Mui-checked):not(.Mui-disabled)': {
+              '& .MuiSwitch-thumb': { backgroundColor: text.secondary },
+              '& + .MuiSwitch-track': { borderColor: text.secondary },
+            },
+            '& .MuiSwitch-switchBase.Mui-checked': {
+              '& .MuiSwitch-thumb': { transform: 'translateX(12px)', backgroundColor: tealForeground },
+              '& + .MuiSwitch-track': { borderColor: teal, backgroundColor: teal, opacity: 1 },
+            },
+            '& .MuiSwitch-switchBase.Mui-disabled': {
+              '& .MuiSwitch-thumb': { opacity: 0.45 },
+              '& + .MuiSwitch-track': { opacity: 0.45 },
+            },
+            '&:has(input:focus-visible) .MuiSwitch-track': focusRing(theme, 2, 8),
+          };
+        },
+      },
+    },
+    // MUI pulls the control to the left by the padding of a checkbox: a switch has none.
+    MuiFormControlLabel: {
+      styleOverrides: {
+        root: { '&:has(> .MuiSwitch-root)': { marginLeft: 0, gap: 8 } },
       },
     },
     MuiButton: {

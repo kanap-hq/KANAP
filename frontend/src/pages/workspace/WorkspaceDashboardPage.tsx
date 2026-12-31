@@ -369,7 +369,7 @@ export default function WorkspaceDashboardPage() {
         {editing ? (
           <Stack direction="row" spacing={1.5} alignItems="center" useFlexGap flexWrap="wrap">
             <FormControlLabel
-              sx={{ mx: 0, gap: 1 }}
+              sx={{ mx: 0 }}
               control={<Switch size="small" checked={hideEmpty} onChange={(event) => updateDraft({ hideEmpty: event.target.checked })} />}
               label={<Typography variant="body2">{t('dashboard.settings.hideEmptyTiles')}</Typography>}
             />

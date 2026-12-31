@@ -111,6 +111,8 @@ export function validateBudgetColumnsDraft(
 const headSx = { textAlign: 'left', fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', px: 1, py: 0.75, whiteSpace: 'nowrap' } as const;
 const cellSx = { px: 1, py: 0.75, fontSize: 13, color: 'kanap.text.primary', verticalAlign: 'top' } as const;
 const controlCellSx = { ...cellSx, py: 0.25 } as const;
+/** Centres a switch (24px) on the name field of its row, as the radio is. */
+const cellSwitchSx = { mt: '6px' } as const;
 const headInfoSx = { fontSize: 13, color: 'kanap.text.tertiary', verticalAlign: 'middle', ml: 0.5 } as const;
 
 /** A header with its explanation one hover away, the same info icon as the spread panel of the budget tab. */
@@ -260,6 +262,7 @@ function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, 
       <Box component="td" sx={controlCellSx}>
         <Switch
           size="small"
+          sx={cellSwitchSx}
           checked={draft.enabled[measure]}
           onChange={(e) => choose(`enabled.${measure}`, e.target.checked)}
           disabled={readOnly}
@@ -270,6 +273,7 @@ function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, 
       <Box component="td" sx={controlCellSx}>
         <Switch
           size="small"
+          sx={cellSwitchSx}
           checked={draft.group_spread[measure]}
           onChange={(e) => choose(`group_spread.${measure}`, e.target.checked)}
           disabled={readOnly}
