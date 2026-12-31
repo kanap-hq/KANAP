@@ -200,6 +200,9 @@ export default function InterfaceWorkspacePage() {
   const routeTab: WorkspaceTabKey = WORKSPACE_TABS.has(rawRouteTab as WorkspaceTabKey)
     ? rawRouteTab as WorkspaceTabKey
     : LEGACY_ROUTE_MAP[rawRouteTab as LegacyTabKey] || 'overview';
+  // Read once the draft is written: the person may have opened another tab meanwhile.
+  const routeTabRef = React.useRef(routeTab);
+  routeTabRef.current = routeTab;
 
   const [createForm, setCreateForm] = React.useState<Partial<InterfaceDetail>>(createInitialForm);
   // The draft as last written, read by Create and the creation in the same event as a title commit.
@@ -648,7 +651,7 @@ export default function InterfaceWorkspacePage() {
         }
         setCreateDirty(false);
         const qs = searchParams.toString();
-        return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTab}${qs ? `?${qs}` : ''}` };
+        return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
       } catch (saveError: any) {
         setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
         return null;

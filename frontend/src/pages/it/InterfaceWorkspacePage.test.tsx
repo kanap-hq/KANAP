@@ -97,6 +97,7 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
     <div>
       <nav>{props.tabs.map((tab: any) => <span key={tab.key}>{tab.label}</span>)}</nav>
       <button type="button" onClick={() => props.onTabChange?.('flow')}>go to flow tab</button>
+      <button type="button" onClick={() => props.onTabChange?.('overview')}>go to overview tab</button>
       <h1>{props.title || props.titleFallback}</h1>
       <input
         aria-label="title"
@@ -324,8 +325,10 @@ describe('InterfaceWorkspacePage (draft)', () => {
     // The answer is slow: a type and a category are chosen, and a text is typed, meanwhile.
     fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
     fireEvent.click(screen.getByRole('button', { name: 'type a specification' }));
+    // The specification is on Overview: the interface opens on the tab the person is on.
+    fireEvent.click(screen.getByRole('button', { name: 'go to overview tab' }));
     await act(async () => { answer({ data: CREATED }); });
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/flow'));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/overview'));
     expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { interface_type: 'partner', data_category: 'orders' });
     expect(patch).toHaveBeenCalledWith(
       '/interfaces/int-9/integrated-documents/specification',
