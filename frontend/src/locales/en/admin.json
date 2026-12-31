@@ -1674,6 +1674,10 @@
         }
       },
       "unnamed": {
+      "taskMoved": {
+        "from": "Task added: {{label}}, moved from {{record}}",
+        "to": "Task removed: {{label}}, moved to {{record}}"
+      },
         "record": "a record",
         "version": "a version",
         "amounts": "an amount",

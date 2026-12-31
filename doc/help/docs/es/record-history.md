@@ -62,6 +62,8 @@ En los demás registros, el historial lista del mismo modo los vínculos y los e
 
 Un vínculo entre un proyecto o una solicitud y una aplicación, un activo o una línea presupuestaria, o entre una aplicación y una línea presupuestaria, aparece en el historial de ambos registros, sea cual sea aquel al que se añadió o del que se quitó. Un cambio de varios vínculos a la vez da a cada registro vinculado su propia entrada.
 
+Una tarea movida de un proyecto, un contrato, una línea presupuestaria o un incidente a otro aparece en el historial de ambos: retirada del primero, con el registro al que fue, y añadida al segundo, con el registro del que viene.
+
 Un cambio en un [trabajo de interfaz](interfaces.md#jobs) aparece en el historial de cada interfaz que lo usa. Un mensaje vinculado a un trabajo, o desvinculado, aparece en el historial de su interfaz.
 
 ## Registros que no puede leer

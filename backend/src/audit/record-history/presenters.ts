@@ -8,7 +8,7 @@ import {
   type RecordHistoryChildKind,
   type RecordHistoryRecord,
 } from '../record-history.inventory';
-import { taskRelatedFamily } from './records/tasks';
+import { taskRelatedFamily, taskRelatedRecord } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds, setStates } from './values';
@@ -91,6 +91,9 @@ export type RecordHistoryChange = {
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
   /** The inventory that filled it on the link of somebody else (`file`, `glpi`). */
   filled_by?: string;
+  /** The record a task added here came from, or the one a task removed from here went to; absent when there is none. */
+  movedFrom?: RecordHistoryReference | RecordHistoryHiddenReference;
+  movedTo?: RecordHistoryReference | RecordHistoryHiddenReference;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -422,9 +425,6 @@ function amountGroups(before: unknown[], after: unknown[], measure: string, fall
   };
   add(before, 'before');
   add(after, 'after');
-  return groups;
-}
-
   for (const group of groups.values()) {
     for (const month of new Set([...group.before.keys(), ...group.after.keys()])) {
       if ((group.before.get(month) ?? 0n) !== (group.after.get(month) ?? 0n)) continue;
@@ -432,6 +432,9 @@ function amountGroups(before: unknown[], after: unknown[], measure: string, fall
       group.after.delete(month);
     }
   }
+  return groups;
+}
+
 function sumGroup(months: Map<string, bigint>): bigint {
   let total = 0n;
   for (const value of months.values()) total += value;
@@ -1350,6 +1353,10 @@ function linkedRecordChanges(kind: 'contract' | 'project' | 'request', row: Audi
   return changes;
 }
 
+/**
+ * A task on the page of a record that holds tasks: created or deleted there, attached, detached, or
+ * moved from or to another record, which is named with the reader's rights.
+ */
 function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const task = referenceValue(ctx, 'task', row.record_id);
   if (row.action === 'delete' || (row.after_json === null || row.after_json === undefined)) {
@@ -1359,7 +1366,16 @@ function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     return [{ field: 'task', event: 'added', after: task }];
   }
   // A legacy update writes `before: null`: a modification whose detail is not known.
-  return [];
+  if (!isPlainObject(row.before_json) || !isPlainObject(row.after_json)) return [];
+  const was = taskRelatedRecord(row.before_json);
+  const now = taskRelatedRecord(row.after_json);
+  const here = (record: typeof was) => record?.family === ctx.entry.family && record.id === ctx.recordId.toLowerCase();
+  if (here(was) === here(now)) return [];
+  const other = here(now) ? was : now;
+  const record = other ? referenceValue(ctx, other.family, other.id) : null;
+  return here(now)
+    ? [{ field: 'task', event: 'added', after: task, ...(record ? { movedFrom: record } : {}) }]
+    : [{ field: 'task', event: 'removed', before: task, ...(record ? { movedTo: record } : {}) }];
 }
 
 /** The image of a container and its tag, `registry.example/app/postgres:15`, as they are after the change. */

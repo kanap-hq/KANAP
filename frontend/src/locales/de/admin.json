@@ -1674,6 +1674,10 @@
         }
       },
       "unnamed": {
+      "taskMoved": {
+        "from": "Aufgabe hinzugefügt: {{label}}, bisherige Zuordnung: {{record}}",
+        "to": "Aufgabe entfernt: {{label}}, neue Zuordnung: {{record}}"
+      },
         "record": "ein Datensatz",
         "version": "eine Version",
         "amounts": "ein Betrag",

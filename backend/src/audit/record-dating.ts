@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { UPDATED_AT_TABLES } from '../common/updated-at.inventory';
 import { touchUpdatedAtMany } from '../common/updated-at-trigger';
-import { isAuditUuid } from './audit-parent-rules';
+import { isAuditUuid, leftTaskRecord } from './audit-parent-rules';
 import { RECORD_HISTORY, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { isHistoryEntry, presentItem, type AuditRow, type PageContext } from './record-history/presenters';
 import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
@@ -17,7 +17,8 @@ import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
  * - the record's own labels and its child labels declared `record`: the record named in `record_id`;
  * - the other child labels: the parent the row names (`parent_table` / `parent_id`);
  * - a child label declared `{ payloadKey }`: the record named by that key of the payload (`after`,
- *   else `before`).
+ *   else `before`);
+ * - a task moved to another record: the record it left too, named before the write.
  * `__tests__/updated-at.history.integration.spec.ts` compares this with the page query, label by
  * label. Only the tables of `common/updated-at.inventory.ts` are dated.
  *
@@ -124,18 +125,20 @@ export function unchangedAuditUpdate(row: Pick<AuditedRow, 'action' | 'before' |
 }
 
 /**
- * The records whose history page reads this row: the three branches of `auditPageQuery`, for every
+ * The records whose history page reads this row: the branches of `auditPageQuery`, for every
  * record of the inventory, whatever its table. The payload must be the stored one.
  */
 export function historyRecordsReading(row: AuditedRow): Array<{ entry: RecordHistoryRecord; id: string }> {
   const found: Array<{ entry: RecordHistoryRecord; id: string }> = [];
   const recordId = lowerUuid(row.recordId);
   const parentId = lowerUuid(row.parent?.id);
+  const left = leftTaskRecord(row);
   for (const entry of Object.values(RECORD_HISTORY) as RecordHistoryRecord[]) {
     const ids = new Set<string>();
     const read = Object.prototype.hasOwnProperty.call(entry.childReads ?? {}, row.table) ? entry.childReads![row.table] : undefined;
     if (recordId && (entry.auditLabels.includes(row.table) || read === 'record')) ids.add(recordId);
     if (parentId && row.parent?.table === entry.table && Object.prototype.hasOwnProperty.call(entry.children, row.table)) ids.add(parentId);
+    if (left?.table === entry.table && Object.prototype.hasOwnProperty.call(entry.children, row.table)) ids.add(left.id.toLowerCase());
     if (read && read !== 'record') {
       const named = lowerUuid(fieldOf(row.after ?? row.before, read.payloadKey));
       if (named) ids.add(named);

@@ -191,6 +191,21 @@ export function typedPayloadParent(
   return null;
 }
 
+/**
+ * The record a task left: the one its row names before the write, when the row's parent is another
+ * (`parent`, the record after the write). Null for a task that stayed on its record, for one simply
+ * detached (its row still names that record as parent), and for a row without its state before.
+ */
+export function leftTaskRecord(
+  row: { table: string; action: string; before?: unknown; parent?: { table: string; id: string } | null },
+): AuditParent | null {
+  const rule = AUDIT_PARENT_RULES[row.table];
+  if (row.action !== 'update' || rule?.from !== 'payload_typed') return null;
+  const left = typedPayloadParent(rule, row.before, null);
+  if (!left || (row.parent?.table === left.table && row.parent.id.toLowerCase() === left.id.toLowerCase())) return null;
+  return left;
+}
+
 /** The version id a round-input row names, in `after` then `before`. */
 export function payloadVersionId(after: unknown, before: unknown): string | null {
   for (const payload of [after, before]) {

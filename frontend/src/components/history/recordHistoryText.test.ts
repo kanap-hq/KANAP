@@ -1018,3 +1018,34 @@ describe('a link moved to another version', () => {
     ]), context)).toEqual([{ label: 'an application', before: '8', after: '8.0' }]);
   });
 });
+
+describe('a task moved from one record to another', () => {
+  const task = { kind: 'task', id: ID, label: 'Audit', reference: 'T-12' };
+  const portal = { kind: 'project', id: ID, label: 'Portal', reference: 'PRJ-3' };
+  const lines = (language: string, change: RecordHistoryChange) => historyLines(item({ kind: 'task' }, [change]), {
+    t: i18n.getFixedT(language, ['admin', 'ops', 'common']) as unknown as Translate, locale: language, table: 'portfolio_projects',
+  });
+
+  it('names the other record on both sides, in the four languages', () => {
+    const sides = (language: string) => [
+      lines(language, { field: 'task', event: 'removed', before: task, movedTo: portal }),
+      lines(language, { field: 'task', event: 'added', after: task, movedFrom: portal }),
+    ].map((side) => side[0]?.text);
+    expect(sides('en')).toEqual(['Task removed: Audit (T-12), moved to Portal (PRJ-3)', 'Task added: Audit (T-12), moved from Portal (PRJ-3)']);
+    expect(sides('fr')).toEqual(['Tâche retirée\u00a0: Audit (T-12), déplacée vers Portal (PRJ-3)', 'Tâche ajoutée\u00a0: Audit (T-12), déplacée depuis Portal (PRJ-3)']);
+    expect(sides('de')).toEqual(['Aufgabe entfernt: Audit (T-12), neue Zuordnung: Portal (PRJ-3)', 'Aufgabe hinzugefügt: Audit (T-12), bisherige Zuordnung: Portal (PRJ-3)']);
+    expect(sides('es')).toEqual(['Tarea retirada: Audit (T-12), movida a Portal (PRJ-3)', 'Tarea añadida: Audit (T-12), movida desde Portal (PRJ-3)']);
+  });
+
+  it('says the kind of a record the reader may not open, or one deleted since', () => {
+    expect(lines('en', { field: 'task', event: 'removed', before: task, movedTo: { hidden: true, kind: 'contract' } }))
+      .toEqual([{ text: 'Task removed: Audit (T-12), moved to a contract' }]);
+    expect(lines('fr', { field: 'task', event: 'added', after: task, movedFrom: { hidden: true, kind: 'project', deleted: true } }))
+      .toEqual([{ text: 'Tâche ajoutée\u00a0: Audit (T-12), déplacée depuis un projet supprimé' }]);
+  });
+
+  it('keeps the short sentence for a task attached or detached', () => {
+    expect(lines('en', { field: 'task', event: 'removed', before: task })).toEqual([{ text: 'Task removed: Audit (T-12)' }]);
+    expect(lines('en', { field: 'task', event: 'added', after: task })).toEqual([{ text: 'Task added: Audit (T-12)' }]);
+  });
+});

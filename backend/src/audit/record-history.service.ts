@@ -136,8 +136,8 @@ export function encodeCursor(row: Pick<AuditRow, 'id' | 'created_at_text'>): str
 /**
  * The page of audit rows, read by `record-history/query.ts`: the record's labels and its `record`
  * child reads on `(tenant_id, record_id, created_at)`, the other children on
- * `(tenant_id, parent_table, parent_id, created_at DESC)`, and one branch per payload key on the
- * family's partial index. Every branch is bounded by the cursor; `UNION` drops a row two branches
+ * `(tenant_id, parent_table, parent_id, created_at DESC)`, the tasks moved to another record through
+ * both, and one branch per payload key on the family's partial index. Every branch is bounded by the cursor; `UNION` drops a row two branches
  * both find; the outer sort and cut return `limit + 1` rows, which tells whether another page
  * exists without reading one.
  */

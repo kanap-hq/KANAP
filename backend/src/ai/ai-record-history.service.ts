@@ -89,6 +89,7 @@ export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s Hi
   + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared flow, '
   + 'scope.interfaces counts the other interfaces one operation changed (on a shared flow, all of them), on its first entry; '
   + 'an address of a job (source_addresses, target_addresses, monitoring_url; source_endpoint and target_endpoint in older entries) says only that it was added, changed or removed: its values are read on the History tab. '
+  + 'A task moved to another record reads as removed here with movedTo, the record it went to; on the other record, as added with movedFrom. '
   + 'next_cursor reads the older entries.';
 
 export type GetRecordHistoryInput = {

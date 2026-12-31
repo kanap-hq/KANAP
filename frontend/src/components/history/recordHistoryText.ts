@@ -70,6 +70,9 @@ export type RecordHistoryChange = {
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
   /** The inventory that filled that number on a link it did not write. */
   filled_by?: string;
+  /** The record a task added here came from, or the one a task removed from here went to. */
+  movedFrom?: RecordHistoryReference | RecordHistoryHiddenReference;
+  movedTo?: RecordHistoryReference | RecordHistoryHiddenReference;
 };
 export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
@@ -645,6 +648,11 @@ function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext
     : change.field === 'country' && typeof value === 'string' && value.trim()
       ? formatAuditValue(value.trim(), 'country_iso', { locale: context.locale, t }).text
       : namedValue(value, change.field, t));
+  // A task moved from or to another record names it: "Task removed: Audit (T-12), moved to Portal (PRJ-3)".
+  const moved = change.event === 'added' ? change.movedFrom : change.movedTo;
+  if (moved) {
+    return { text: t(`auditLogs.history.taskMoved.${change.event === 'added' ? 'from' : 'to'}`, { label, record: namedValue(moved, 'record', t) }) };
+  }
   return {
     text: t(`auditLogs.history.events.${change.field}.${change.event}`, { label }),
   };

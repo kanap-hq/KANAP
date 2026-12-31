@@ -10,6 +10,7 @@ import {
  * its own index and with the same cursor and limit:
  * - the record's own labels and its child labels declared `record`, by `record_id`;
  * - its other child labels, by `parent_table` / `parent_id`;
+ * - on a record that holds tasks, the moves of a task to another record (`LEFT_TASKS`);
  * - one branch per distinct payload key of `childReads`, by that key of `before_json` /
  *   `after_json` (`COALESCE(after_json, before_json) ->> '<key>'`, so a deletion still matches).
  *
@@ -39,6 +40,20 @@ function branch(predicate: string): string {
             ORDER BY a.created_at DESC, a.id DESC
             LIMIT $6)`;
 }
+
+/**
+ * The tasks that left the record for another one. Such a row names the record reached as its parent,
+ * and the one left only in `before_json`, which no index holds: the branch goes through the tasks the
+ * journal knew on this record (its parent index), then reads those tasks' own rows (the record
+ * index). A task simply detached still names this record as its parent: the parent branch reads it.
+ */
+const LEFT_TASKS = `a.tenant_id = $1 AND a.table_name = 'tasks' AND a.action = 'update'
+              AND a.record_id = ANY (ARRAY(
+                    SELECT DISTINCT t.record_id
+                      FROM audit_log t
+                     WHERE t.tenant_id = $1 AND t.parent_table = $7 AND t.parent_id = $3::uuid AND t.table_name = 'tasks'))
+              AND a.parent_id IS DISTINCT FROM $3::uuid
+              AND lower(a.before_json ->> 'related_object_id') = $3::text`;
 
 /**
  * The payload-key branch alone, with the parameters `$1` tenant, `$2` labels, `$3` record id,
@@ -73,7 +88,7 @@ function recordChildLabels(entry: RecordHistoryRecord): string[] {
 }
 
 /**
- * The page query: the three branches and their parameters. `closedLabels` are child labels this
+ * The page query: its branches and their parameters. `closedLabels` are child labels this
  * reader may not read (a contract's documents, see `contractClosedLabels`): no branch reads them.
  */
 export function auditPageQuery(
@@ -104,6 +119,7 @@ export function auditPageQuery(
     branch(`a.tenant_id = $1 AND a.table_name = ANY($2::text[]) AND a.record_id = $3::uuid`),
     branch(`a.tenant_id = $1 AND a.parent_table = $7 AND a.parent_id = $3::uuid AND a.table_name = ANY($8::text[])`),
   ];
+  if (childLabels.includes('tasks')) branches.push(branch(LEFT_TASKS));
   for (const read of payloadKeyReads) {
     const labelParam = params.length + 1;
     params.push(read.labels);

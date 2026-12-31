@@ -1674,6 +1674,10 @@
         }
       },
       "unnamed": {
+      "taskMoved": {
+        "from": "Tâche ajoutée : {{label}}, déplacée depuis {{record}}",
+        "to": "Tâche retirée : {{label}}, déplacée vers {{record}}"
+      },
         "record": "un enregistrement",
         "version": "une version",
         "amounts": "un montant",
