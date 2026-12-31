@@ -5,6 +5,7 @@ import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { FieldLabel, useKanapDialogs } from '../../components/design';
 import { useTenant } from '../../tenant/TenantContext';
+import { getApiErrorCode } from '../../utils/apiErrorMessage';
 
 /** How the invited person will sign in. Asked only in a workspace with single sign-on. */
 export type InviteSignIn = 'microsoft' | 'oidc' | 'password';
@@ -88,4 +89,31 @@ export function useInviteConfirm() {
 export function postInvite(userId: string, choice: NonNullable<InviteChoice>) {
   const url = `/users/${userId}/invite`;
   return choice.signIn ? api.post(url, { sign_in: choice.signIn }) : api.post(url);
+}
+
+/** How many invitations of a selection travel at once: each one answers when its email has left. */
+const INVITES_AT_ONCE = 4;
+
+/**
+ * Sends the invitations of a selection, a few at a time so that none waits behind all the others
+ * until its request gives up. Once the hour's limit is reached, the rest is not asked. `left` holds
+ * the people not invited, in the order given, and `limit` the refusal when the limit is the cause.
+ */
+export async function postInvites<T extends { id: string }>(people: T[], choice: NonNullable<InviteChoice>): Promise<{ left: T[]; limit: unknown }> {
+  const invited = new Set<T>();
+  let limit: unknown = null;
+  let next = 0;
+  const sendNext = async () => {
+    while (!limit && next < people.length) {
+      const person = people[next++];
+      try {
+        await postInvite(person.id, choice);
+        invited.add(person);
+      } catch (error: any) {
+        if (getApiErrorCode(error) === 'INVITATIONS_RATE_LIMITED') limit = error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: INVITES_AT_ONCE }, sendNext));
+  return { left: people.filter((person) => !invited.has(person)), limit };
 }
