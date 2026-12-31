@@ -7,6 +7,7 @@ import { QueryRunner } from 'typeorm';
 import { DataAccessReferences1854800000000 } from '../../migrations/1854800000000-data-access-references';
 import { DataAccessEditByCentre1856250000000 } from '../../migrations/1856250000000-data-access-edit-by-centre';
 import { TaskBudgetLineSingleType1856480000000 } from '../../migrations/1856480000000-task-budget-line-single-type';
+import { AssetClusterTextAuthIndexGrantLock1856940000000 } from '../../migrations/1856940000000-asset-cluster-text-auth-index-grant-lock';
 import { APP_URL, LIMITED_ROLE, PgClient, connect, lockOwnTables, roleExists } from './data-access-test-helpers';
 
 /**
@@ -224,6 +225,8 @@ async function scenario(client: PgClient): Promise<void> {
   const migration = new TaskBudgetLineSingleType1856480000000();
   const migrated = (await client.query(`SELECT count(*)::int AS n FROM migrations WHERE name = $1`, [MIGRATION_NAME])).rows[0].n;
   assert.equal(migrated, 1, 'the database is migrated with 1856480000000');
+  // The bodies compared are those of its time: the sync's lock on each table came later.
+  await logged(() => new AssetClusterTextAuthIndexGrantLock1856940000000().down(runner));
   const withRole = await roleExists(client);
   const migratedFunctions = await functionState(client);
   const migratedDefinitions = await definitions(client);

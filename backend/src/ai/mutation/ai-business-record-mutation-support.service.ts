@@ -348,7 +348,6 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       admin_zone: { label: 'Administration Zone', kind: 'it_catalog', itCatalog: 'adminZones', nullable: true },
       aliases: { label: 'Aliases', kind: 'array_text', nullable: true },
       ip_addresses: { label: 'IP Addresses', kind: 'json', nullable: true },
-      cluster: { label: 'Cluster', kind: 'text', nullable: true },
       is_cluster: { label: 'Cluster Asset', kind: 'boolean' },
       operating_system: { label: 'Operating System', kind: 'text', nullable: true },
       // The exact number installed (10.0.20348.2700), beside the operating system and its version.

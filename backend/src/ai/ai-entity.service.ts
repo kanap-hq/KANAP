@@ -882,7 +882,6 @@ export class AiEntityService {
            OR COALESCE(a.hostname, '') ILIKE $2
            OR COALESCE(a.notes, '') ILIKE $2
            OR COALESCE(a.domain, '') ILIKE $2
-           OR COALESCE(a.cluster, '') ILIKE $2
            OR COALESCE(${ASSET_OS_LABEL}, '') ILIKE $2
            OR COALESCE(a.kind, '') ILIKE $2
            OR COALESCE(a.provider, '') ILIKE $2
