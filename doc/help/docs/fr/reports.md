@@ -162,7 +162,7 @@ Consultez les ventilations de coûts à travers toutes les sociétés avec des K
 | Coûts IT par utilisateur | Montant divisé par l'effectif |
 | Coûts IT par utilisateur IT | Montant divisé par les utilisateurs IT |
 
-Une ligne de totaux est épinglée en bas.
+Une ligne de totaux est épinglée en bas. Chaque ratio de la ligne de totaux rapporte le coût des sociétés qui ont la donnée (chiffre d'affaires, effectif ou utilisateurs IT) à cette donnée.
 
 ### Export
 

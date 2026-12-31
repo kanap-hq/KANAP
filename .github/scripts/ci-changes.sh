@@ -24,11 +24,11 @@
 #     does not get (frontend/src/settings/, auth/dataAccess: ai-settings-pages and ai-settings-access
 #     specs), the locale files those specs read (including errors.json, settings.json, agents.json and
 #     knowledge.json) and the Dockerfiles (container-images spec);
-#   - infra/, any Dockerfile: backend full (container-images, admin-password-policy and
-#     data-access-role-script specs);
+#   - infra/, any Dockerfile: backend full (container-images, admin-password-policy,
+#     startup-secrets and data-access-role-script specs);
 #   - doc/help/docs/: backend docs (markdown-size, markdown-worker, admin-password-policy,
-#     ai-help-manual, ai-help-manual-links and env-registry read the manual) and frontend (the
-#     noDashes locale test reads it), without the builds;
+#     startup-secrets, ai-help-manual, ai-help-manual-links and env-registry read the manual) and
+#     frontend (the noDashes locale test reads it), without the builds;
 #   - scripts/tenant-export.sh and scripts/tenant-import.sh: the backend transfer spec;
 #   - anything else (doc/, marketing/, scripts/, root files): no suite; the
 #     script checks of `build (onprem)` always run.

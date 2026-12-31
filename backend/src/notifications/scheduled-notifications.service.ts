@@ -34,6 +34,14 @@ const BUDGET_ITEM_TABLES: Record<'opex' | 'capex', { table: string; name: string
 };
 assertScopeNatures('scheduled-notifications', BUDGET_ITEM_TABLES, (t) => t.table);
 
+/**
+ * What the clock on the person's wall shows at this instant, carried on UTC. The schedule of the
+ * weekly review reasons on local times only: a zoned dayjs object keeps the offset it was built
+ * with, so its date arithmetic is one hour off across a clock change (#2389).
+ */
+const wallClock = (at: dayjs.ConfigType, timezone: string): dayjs.Dayjs =>
+  dayjs.utc(at).add(dayjs.utc(at).tz(timezone).utcOffset(), 'minute');
+
 /** The person is the task's assignee or one of its owners (named on it); `user` is the SQL parameter. */
 const NAMED_ON_TASK = (user: string) => `(t.assignee_user_id IS NOT DISTINCT FROM ${user}::uuid OR t.owner_ids @> to_jsonb(${user}::text))`;
 
@@ -335,6 +343,7 @@ export class ScheduledNotificationsService implements OnModuleInit {
     return items.length;
   }
 
+  // The three slot functions take and return wall clock times (`wallClock`).
   private getCurrentWeekScheduledSlot(
     userNow: dayjs.Dayjs,
     weeklyReviewDay: number,
@@ -384,7 +393,7 @@ export class ScheduledNotificationsService implements OnModuleInit {
       preferences_updated_at?: string | null;
     },
   ): { shouldSend: boolean; userNow: dayjs.Dayjs; dueAt: dayjs.Dayjs; reason: string } {
-    const userNow = now.tz(user.timezone);
+    const userNow = wallClock(now, user.timezone);
     const dueAt = this.getMostRecentScheduledSlot(
       userNow,
       user.weekly_review_day,
@@ -392,14 +401,14 @@ export class ScheduledNotificationsService implements OnModuleInit {
     );
 
     const lastSentAt = user.weekly_review_last_sent_at
-      ? dayjs(user.weekly_review_last_sent_at).tz(user.timezone)
+      ? wallClock(user.weekly_review_last_sent_at, user.timezone)
       : null;
     if (lastSentAt && (lastSentAt.isAfter(dueAt) || lastSentAt.isSame(dueAt))) {
       return { shouldSend: false, userNow, dueAt, reason: 'already_sent_for_slot' };
     }
 
     const prefsUpdatedAt = user.preferences_updated_at
-      ? dayjs(user.preferences_updated_at).tz(user.timezone)
+      ? wallClock(user.preferences_updated_at, user.timezone)
       : null;
     if (!lastSentAt && prefsUpdatedAt && prefsUpdatedAt.isAfter(dueAt)) {
       return { shouldSend: false, userNow, dueAt, reason: 'schedule_updated_after_due_slot' };
@@ -602,9 +611,8 @@ export class ScheduledNotificationsService implements OnModuleInit {
         return { success: false, code: 'WEEKLY_REVIEW_SEND_FAILED', message: `Failed to send weekly review to ${user.email}` };
       }
 
-      const userNow = dayjs().tz(user.timezone);
       const nextScheduled = this.getNextScheduledSlot(
-        userNow,
+        wallClock(dayjs(), user.timezone),
         user.weekly_review_day,
         user.weekly_review_hour,
       );

@@ -487,7 +487,7 @@ describe('InterfaceMapGraph link labels', () => {
     expect(label.getAttribute('aria-label')).toBe(name + ' · Site 15 · Load');
   });
 
-  it('serializes the chosen label and background as valid SVG for both exports', () => {
+  it('serializes the chosen label and background as valid SVG for both exports', async () => {
     const theme = createAppTheme('dark');
     const links = [makeLink('if-1', 'p-1', 'p-2', { interfaceName: 'Orders & returns' })];
     let controls!: GraphControlsApi;
@@ -509,7 +509,8 @@ describe('InterfaceMapGraph link labels', () => {
       Object.defineProperty(svgOf(container).querySelector('g')!, 'getBBox', {
         value: () => ({ x: 0, y: 0, width: 10000, height: 20000 }),
       });
-      controls.exportPng();
+      // No drawing context here: the export says so to its caller, once the drawing is serialized.
+      await expect(controls.exportPng()).rejects.toThrow('No drawing context');
       const imageCanvas = canvas.mock.instances[0] as unknown as HTMLCanvasElement;
       expect(imageCanvas.height).toBeLessThanOrEqual(8192);
       expect(imageCanvas.height * imageCanvas.width).toBeLessThanOrEqual(16_000_000);
