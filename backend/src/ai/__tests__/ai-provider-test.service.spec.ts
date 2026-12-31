@@ -221,7 +221,11 @@ async function testASilentProviderEndsAtTheTotalTime() {
   const realSetTimeout = global.setTimeout;
   (global as any).setTimeout = (fn: () => void, ms?: number) => realSetTimeout(fn, ms === PROVIDER_TEST_TOTAL_MS ? 20 : ms);
   try {
-    const result = await service.testProvider({ llm_provider: 'openai', llm_model: 'gpt-5.5', llm_api_key: 'secret' });
+    let late: NodeJS.Timeout | undefined;
+    const result = await Promise.race([
+      service.testProvider({ llm_provider: 'openai', llm_model: 'gpt-5.5', llm_api_key: 'secret' }),
+      new Promise<never>((_resolve, reject) => { late = realSetTimeout(() => reject(new Error('the test never ended')), 2_000); }),
+    ]).finally(() => clearTimeout(late));
     assert.deepEqual([result.ok, result.message], [false, 'The provider did not answer in time.']);
   } finally {
     global.setTimeout = realSetTimeout;
