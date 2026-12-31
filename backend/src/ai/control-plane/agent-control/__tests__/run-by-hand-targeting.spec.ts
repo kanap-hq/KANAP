@@ -70,16 +70,19 @@ function harness(agent: Record<string, any>, level: 'contributor' | 'admin', set
     undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
     { reserveRun: started('quota') }, undefined, undefined, undefined, policy,
   ) as AiAgentControlService;
-  const context = { tenantId: TENANT, userId: 'user-1', manager } as any;
+  const person = { tenantId: TENANT, userId: 'user-1' };
+  const context = { ...person, manager } as any;
+  const outside = { ...person, tenantRun: (read: any) => read(manager) } as any;
+  const inRun = (run: any) => run(context);
   const outcome = async (run: Promise<unknown>) => {
     const error: any = await run.then(() => assert.fail('a run always ends in an error here'), (caught) => caught);
     return error === STARTED ? 'started' : { body: error.getResponse?.() ?? String(error), calls: calls.splice(0) };
   };
   return {
-    ticket: (id: string) => outcome(control.runTicketingTriageByHand(context, { provider_key: 'glpi', target_key: id, agent_definition_id: agent.id })),
-    queued: () => outcome(control.runTicketingTriageByHand(context, { work_item_id: 'item-1' })),
+    ticket: (id: string) => outcome(control.runTicketingTriageByHand(outside, { provider_key: 'glpi', target_key: id, agent_definition_id: agent.id }, inRun)),
+    queued: () => outcome(control.runTicketingTriageByHand(outside, { work_item_id: 'item-1' }, inRun)),
     polled: () => outcome(control.runTicketingTriage(context, { work_item_id: 'item-1' })),
-    alert: (id: string) => outcome(control.runMonitoringDiagnosisByHand(context, { agent_definition_id: agent.id, alert_id: id })),
+    alert: (id: string) => outcome(control.runMonitoringDiagnosisByHand(outside, { agent_definition_id: agent.id, alert_id: id }, inRun)),
   };
 }
 

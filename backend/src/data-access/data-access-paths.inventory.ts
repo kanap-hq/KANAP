@@ -185,6 +185,8 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runTransaction', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'previewAgentTargeting', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; one short read before and after the calls to the connected tool` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'getAgentTargetingOptions', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; one short read before and after the calls to the connected tool` },
+  { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runTicketingTriage', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; the ticket or alert is read on the connected tool before the run opens its transaction` },
+  { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'testAgentMonitoringDiagnosis', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; the ticket or alert is read on the connected tool before the run opens its transaction` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.service.ts', member: 'getAgentTargetingOptions', site: 'transaction_false', class: 'reserved', reason: `${AGENT_SCREENS}; background refresh through runWithContext, which refuses a limited person without a transaction` },
 
   // Exchange rates, Netbox and the GLPI inventory: no table of the budget block.

@@ -131,7 +131,8 @@ export const RATE_LIMITS = {
   /**
    * Test of a connection to an outside server (Netbox, GLPI, PRTG, a model), per workspace and
    * per route: the whole workspace shares the count, whoever presses the button
-   * (`OutsideCallLimit`, common/rate-limit.guard.ts).
+   * (`OutsideCallLimit`, common/rate-limit.guard.ts). The same count holds for an agent a person
+   * starts: a test on a ticket or an alert, a check for new ones.
    */
   outsideServerTest: { limit: 10, ttl: 60_000 },
   /**

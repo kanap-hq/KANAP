@@ -422,11 +422,9 @@ type HelpdeskTicketingTriageRunOptions = {
   recommendationType?: string;
   evaluationType?: string;
   proposalEvaluationType?: string;
-  /** A run by hand below the Admin level: only on a ticket the agent's targeting matches. */
-  watchedOnly?: boolean;
 };
 
-const TICKETING_TRIAGE_RUN_OPTIONS: Required<Omit<HelpdeskTicketingTriageRunOptions, 'watchedOnly'>> = {
+const TICKETING_TRIAGE_RUN_OPTIONS: Required<HelpdeskTicketingTriageRunOptions> = {
   workflow: 'agent_control_center_ticketing_triage',
   sourceEndpoint: 'uat/ticketing-triage',
   observationType: 'ticketing_ticket_triage',
@@ -933,7 +931,7 @@ export class AiAgentControlService {
   }
 
   private async ticketTargetingEligibility(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
     definition: AiAgentDefinition,
     ticket: TicketRecord,
     providerKey: string,
@@ -942,7 +940,7 @@ export class AiAgentControlService {
     const needsSubtrees = targeting.predicates.some((predicate) =>
       predicate.field === 'category' || predicate.field === 'entity');
     if (needsSubtrees) {
-      const provider = await this.providers.ticketing(context, providerKey);
+      const provider = await inTenant(context, (managed) => this.providers.ticketing(managed, providerKey));
       targeting = await expandServiceDeskTargetingSubtrees(targeting, createProviderSubtreeResolver(provider, context));
     }
     const hasInactivityAge = targeting.predicates.some((predicate) =>
@@ -951,7 +949,7 @@ export class AiAgentControlService {
     const needsAgentTouched = targeting.predicates.some((predicate) => predicate.field === 'touched_by');
     let agentTouched = false;
     if (needsAgentTouched) {
-      const state = await context.manager.getRepository(AiAgentTargetState).findOne({
+      const state = await inTenant(context, ({ manager }) => manager.getRepository(AiAgentTargetState).findOne({
         where: {
           tenant_id: context.tenantId,
           agent_definition_id: definition.id,
@@ -960,7 +958,7 @@ export class AiAgentControlService {
           target_type: 'ticket',
           target_ref: ticket.id,
         },
-      });
+      }));
       agentTouched = state?.agent_touched === true;
     }
     return {
@@ -4060,18 +4058,32 @@ export class AiAgentControlService {
   /**
    * A run a person asks for. Below the Admin level on agents, the agent runs only on what it
    * watches; the pollers call the runs below directly, on what their listing already matched.
+   * What is read on the connected tool before the run holds no connection; `inRun` opens the
+   * transaction of the run itself.
    */
-  async runTicketingTriageByHand(context: AiExecutionContextWithManager, input: AgentControlTicketingTriageInput = {}) {
-    return this.runTicketingTriage(context, input, { watchedOnly: !(await this.administersAgents(context)) });
+  async runTicketingTriageByHand<T>(
+    context: AiExecutionContextWithRun,
+    input: AgentControlTicketingTriageInput,
+    inRun: (run: (context: AiExecutionContextWithManager) => Promise<unknown>) => Promise<T>,
+  ): Promise<T> {
+    if (!(await this.administersAgents(context))) {
+      await this.assertTicketWatched(context, await inTenant(context, (managed) => this.triageTicketNamed(managed, input)));
+    }
+    return inRun((managed) => this.runTicketingTriage(managed, input));
   }
 
   /** The same rule for a run on an alert. */
-  async runMonitoringDiagnosisByHand(context: AiExecutionContextWithManager, input: AgentControlMonitoringDiagnosisInput = {}) {
-    return this.runMonitoringDiagnosis(context, input, { watchedOnly: !(await this.administersAgents(context)) });
+  async runMonitoringDiagnosisByHand<T>(
+    context: AiExecutionContextWithRun,
+    input: AgentControlMonitoringDiagnosisInput,
+    inRun: (run: (context: AiExecutionContextWithManager) => Promise<unknown>) => Promise<T>,
+  ): Promise<T> {
+    const read = await this.readAlertNamed(context, input, { watchedOnly: !(await this.administersAgents(context)) });
+    return inRun((managed) => this.runMonitoringDiagnosisOnAlert(managed, read));
   }
 
-  private async administersAgents(context: AiExecutionContextWithManager): Promise<boolean> {
-    return this.policy ? this.policy.administersAgents(context, context.manager) : false;
+  private async administersAgents(context: AiExecutionContextWithRun): Promise<boolean> {
+    return inTenant(context, async ({ manager }) => (this.policy ? this.policy.administersAgents(context, manager) : false));
   }
 
   /**
@@ -4101,21 +4113,19 @@ export class AiAgentControlService {
    * agent was watched when it was new: it stays open to a new analysis.
    */
   private async assertTicketWatched(
-    context: AiExecutionContextWithManager,
-    definition: AiAgentDefinition,
-    providerKey: string,
-    ticketRef: string,
+    context: AiExecutionContextWithRun,
+    { definition, providerKey, ticketRef }: { definition: AiAgentDefinition; providerKey: string; ticketRef: string },
   ): Promise<void> {
-    const applicability = await this.providers.getApplicability(context, 'ticketing', providerKey);
+    const applicability = await inTenant(context, (managed) => this.providers.getApplicability(managed, 'ticketing', providerKey));
     if (!applicability.available) {
       throw codedForbidden('AGENT_PROVIDER_UNAVAILABLE', `Ticketing provider is unavailable: ${applicability.message ?? applicability.reasonCode ?? 'not ready'}.`, { detail: applicability.message ?? applicability.reasonCode ?? 'not ready' });
     }
-    const provider = await this.providers.ticketing(context, providerKey);
+    const provider = await inTenant(context, (managed) => this.providers.ticketing(managed, providerKey));
     const read = await provider.getTicket(context, { ticketId: ticketRef });
     this.assertProviderAnswered(read, 'Ticketing provider');
     const watched = read.ok !== false
       && ((await this.ticketTargetingEligibility(context, definition, read.data, providerKey)).matched
-        || await this.ticketQueuedByPoll(context, definition, providerKey, ticketRef));
+        || await inTenant(context, (managed) => this.ticketQueuedByPoll(managed, definition, providerKey, ticketRef)));
     if (!watched) {
       throw codedForbidden('AGENT_TICKET_NOT_WATCHED', 'This agent does not watch this ticket. Choose a ticket it watches, or ask an agent administrator to run it.');
     }
@@ -4142,7 +4152,7 @@ export class AiAgentControlService {
 
   /** The same refusal for an alert, read by the caller. */
   private async assertAlertWatched(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
     definition: AiAgentDefinition,
     providerKey: string,
     read: AdapterResult<MonitoringAlert>,
@@ -4150,7 +4160,7 @@ export class AiAgentControlService {
     this.assertProviderAnswered(read, 'Monitoring provider');
     const alert = read.ok === false ? null : read.data;
     const state = alert
-      ? await context.manager.getRepository(AiAgentTargetState).findOne({
+      ? await inTenant(context, ({ manager }) => manager.getRepository(AiAgentTargetState).findOne({
         where: {
           tenant_id: context.tenantId,
           agent_definition_id: definition.id,
@@ -4159,7 +4169,7 @@ export class AiAgentControlService {
           target_type: 'sensor',
           target_ref: alert.id,
         },
-      })
+      }))
       : null;
     const watched = !!alert && alertMatchesMonitoringTargeting(alert, normalizeMonitoringTargeting(definition.scope_policy_json), {
       touchedBySelf: monitoringAlertTouchedForOccurrence(state, alert),
@@ -4172,12 +4182,10 @@ export class AiAgentControlService {
   async runTicketingTriage(
     context: AiExecutionContextWithManager,
     input: AgentControlTicketingTriageInput = {},
-    options: { watchedOnly?: boolean } = {},
   ) {
-    const runOptions = { ...TICKETING_TRIAGE_RUN_OPTIONS, watchedOnly: options.watchedOnly === true };
     const workItemId = trimmedString(input.work_item_id);
     if (workItemId) {
-      return this.runHelpdeskTicketingTriage(context, { work_item_id: workItemId }, runOptions);
+      return this.runHelpdeskTicketingTriage(context, { work_item_id: workItemId }, TICKETING_TRIAGE_RUN_OPTIONS);
     }
     const providerKey = trimmedString(input.provider_key);
     if (!providerKey) {
@@ -4187,7 +4195,7 @@ export class AiAgentControlService {
       provider_key: providerKey,
       target_key: input.target_key,
       agent_definition_id: input.agent_definition_id,
-    }, runOptions);
+    }, TICKETING_TRIAGE_RUN_OPTIONS);
   }
 
   // Deterministic monitoring-diagnosis skeleton (WS-A6). No LLM calls, no
@@ -4228,45 +4236,63 @@ export class AiAgentControlService {
   async runMonitoringDiagnosis(
     context: AiExecutionContextWithManager,
     input: AgentControlMonitoringDiagnosisInput = {},
-    options: { watchedOnly?: boolean } = {},
   ) {
-    if (!this.agentQueue) {
-      throw codedForbidden('AGENT_RUNS_UNAVAILABLE', 'Agent work queue is required to run monitoring diagnosis.');
-    }
     const workItemId = trimmedString(input.work_item_id);
     if (workItemId) {
       return this.runMonitoringDiagnosisForWorkItem(context, workItemId);
+    }
+    return this.runMonitoringDiagnosisOnAlert(context, await this.readAlertNamed(context, input));
+  }
+
+  /** The alert a person names, read before anything is queued. */
+  private async readAlertNamed(
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
+    input: AgentControlMonitoringDiagnosisInput,
+    options: { watchedOnly?: boolean } = {},
+  ): Promise<{ definition: AiAgentDefinition; providerKey: string; alert: MonitoringAlertLike }> {
+    const agentQueue = this.agentQueue;
+    if (!agentQueue) {
+      throw codedForbidden('AGENT_RUNS_UNAVAILABLE', 'Agent work queue is required to run monitoring diagnosis.');
     }
     const definitionId = trimmedString(input.agent_definition_id);
     const alertId = trimmedString(input.alert_id);
     if (!definitionId || !alertId) {
       throw new BadRequestException('agent_definition_id and alert_id are required for a manual monitoring diagnosis test.');
     }
-    const definition = await context.manager.getRepository(AiAgentDefinition).findOne({
-      where: { id: definitionId, tenant_id: context.tenantId },
+    const { definition, providerKey, provider } = await inTenant(context, async (managed) => {
+      const definition = await managed.manager.getRepository(AiAgentDefinition).findOne({
+        where: { id: definitionId, tenant_id: context.tenantId },
+      });
+      if (!definition) {
+        throw new NotFoundException('Agent definition not found.');
+      }
+      agentQueue.assertSreMonitoringDefinitionRunnable(definition);
+      const binding = requireMonitoringBinding(definition, 'Monitoring diagnosis requires a monitoring provider binding.');
+      const applicability = await this.providers.getApplicability(managed, binding.providerKind, binding.providerKey);
+      if (!applicability.available) {
+        throw codedForbidden('AGENT_PROVIDER_UNAVAILABLE', `Monitoring provider is unavailable: ${applicability.message ?? applicability.reasonCode ?? 'not ready'}.`, { detail: applicability.message ?? applicability.reasonCode ?? 'not ready' });
+      }
+      return { definition, providerKey: binding.providerKey, provider: await this.providers.monitoring(managed, binding.providerKey) };
     });
-    if (!definition) {
-      throw new NotFoundException('Agent definition not found.');
-    }
-    this.agentQueue.assertSreMonitoringDefinitionRunnable(definition);
-    const binding = requireMonitoringBinding(definition, 'Monitoring diagnosis requires a monitoring provider binding.');
-    const applicability = await this.providers.getApplicability(context, binding.providerKind, binding.providerKey);
-    if (!applicability.available) {
-      throw codedForbidden('AGENT_PROVIDER_UNAVAILABLE', `Monitoring provider is unavailable: ${applicability.message ?? applicability.reasonCode ?? 'not ready'}.`, { detail: applicability.message ?? applicability.reasonCode ?? 'not ready' });
-    }
     // Direct provider read before enqueue: the occurrence-scoped dedup key
     // needs the live occurrence timestamp. The queued run re-reads the alert
     // through the audited dispatcher capability below.
-    const provider = await this.providers.monitoring(context, binding.providerKey);
     const fetched = await provider.getAlert(context, { alertId });
     if (options.watchedOnly) {
-      await this.assertAlertWatched(context, definition, binding.providerKey, fetched);
+      await this.assertAlertWatched(context, definition, providerKey, fetched);
     }
     const alert = adapterData<MonitoringAlertLike>(fetched);
     if (!alert) {
       throw this.targetReadRefusal(fetched, 'Monitoring alert read did not return alert data.');
     }
-    const enqueued = await this.agentQueue.enqueueMonitoringScopedAlert(context, {
+    return { definition, providerKey, alert };
+  }
+
+  private async runMonitoringDiagnosisOnAlert(
+    context: AiExecutionContextWithManager,
+    { definition, providerKey, alert }: { definition: AiAgentDefinition; providerKey: string; alert: MonitoringAlertLike },
+  ) {
+    const enqueued = await this.agentQueue!.enqueueMonitoringScopedAlert(context, {
       definition,
       // Operator-run test on a single alert: allowed in Manual run mode.
       trigger: 'manual',
@@ -4279,7 +4305,7 @@ export class AiAgentControlService {
         observedAt: alert.observedAt ?? null,
         sourceUri: alert.sourceUri ?? null,
       },
-      dedupKey: monitoringAlertDedupKey(binding.providerKey, alert.id, alert.occurrenceStartedAt ?? null),
+      dedupKey: monitoringAlertDedupKey(providerKey, alert.id, alert.occurrenceStartedAt ?? null),
       metadata: {
         source: 'manual_diagnosis_test',
         source_endpoint: MONITORING_DIAGNOSIS_RUN_OPTIONS.sourceEndpoint,
@@ -5153,6 +5179,85 @@ export class AiAgentControlService {
     }
   }
 
+  /** The agent, connected tool and ticket of a queued work item. */
+  private async queuedTriage(context: AiExecutionContextWithManager, workItemId: string) {
+    const workItem = await context.manager.getRepository(AiAgentWorkItem).findOne({
+      where: {
+        id: workItemId,
+        tenant_id: context.tenantId,
+      },
+    });
+    if (!workItem) {
+      throw new NotFoundException('Agent work item not found.');
+    }
+    if (
+      workItem.source_provider_kind !== 'ticketing'
+      || workItem.source_object_type !== 'ticket'
+    ) {
+      throw new BadRequestException('Queued ticket triage work item must target a ticketing ticket.');
+    }
+    const definition = await context.manager.getRepository(AiAgentDefinition).findOne({
+      where: {
+        id: workItem.agent_definition_id,
+        tenant_id: context.tenantId,
+      },
+    });
+    if (!definition) {
+      throw codedForbidden('AGENT_WORK_ITEM_NOT_RUNNABLE', 'Queued ticketing triage work item has no tenant-scoped agent definition.');
+    }
+    this.agentQueue?.assertHelpdeskTicketingDefinitionRunnable(definition, null);
+    const binding = requireTicketingBinding(definition, 'Queued ticket triage requires a ticketing provider binding.');
+    if (
+      workItem.source_provider_kind !== binding.providerKind
+      || workItem.source_provider_key !== binding.providerKey
+    ) {
+      throw new BadRequestException('Queued ticket triage work item provider does not match the agent ticketing binding.');
+    }
+    return { workItem, definition };
+  }
+
+  /** The same, for the agent and the ticket number a person names. */
+  private async manualTriage(context: AiExecutionContextWithManager, input: AgentControlTicketingTriageInput) {
+    const providerKey = trimmedString(input.provider_key);
+    if (!providerKey) {
+      throw new BadRequestException('provider_key is required for manual ticketing triage.');
+    }
+    const definitionId = trimmedString(input.agent_definition_id);
+    if (!definitionId) {
+      throw new BadRequestException('agent_definition_id is required for manual ticketing triage.');
+    }
+    const definition = await context.manager.getRepository(AiAgentDefinition).findOne({
+      where: { id: definitionId, tenant_id: context.tenantId },
+    });
+    if (!definition) {
+      throw new NotFoundException('Agent definition not found.');
+    }
+    // The person names the agent and a ticket number, and the target is built from the agent's
+    // own provider binding, without the live-test-target registry. An agent administrator may
+    // name any ticket; below that level, only a ticket the agent's targeting matches.
+    const binding = requireTicketingBinding(definition, 'Manual ticket triage requires a ticketing provider binding.');
+    if (binding.providerKind !== 'ticketing' || binding.providerKey !== providerKey) {
+      throw new BadRequestException('Manual ticket triage provider does not match the agent ticketing binding.');
+    }
+    const ticketRef = manualTicketRef(input.target_key);
+    if (!ticketRef) {
+      throw new BadRequestException('A ticket number is required to run an agent on a ticket.');
+    }
+    return { definition, binding, ticketRef };
+  }
+
+  /** The ticket a run asked by a person is about, with the refusals the run itself would make. */
+  private async triageTicketNamed(context: AiExecutionContextWithManager, input: AgentControlTicketingTriageInput) {
+    const workItemId = trimmedString(input.work_item_id);
+    if (workItemId) {
+      const { workItem, definition } = await this.queuedTriage(context, workItemId);
+      return { definition, providerKey: workItem.source_provider_key, ticketRef: workItem.source_object_ref };
+    }
+    const { definition, binding, ticketRef } = await this.manualTriage(context, input);
+    this.agentQueue?.assertHelpdeskTicketingDefinitionRunnable(definition, null);
+    return { definition, providerKey: binding.providerKey, ticketRef };
+  }
+
   private async runHelpdeskTicketingTriage(
     context: AiExecutionContextWithManager,
     input: AgentControlTicketingTriageInput = {},
@@ -5169,41 +5274,9 @@ export class AiAgentControlService {
       if (!this.agentQueue) {
         throw codedForbidden('AGENT_RUNS_UNAVAILABLE', 'Agent work queue is required to run queued ticketing triage.');
       }
-      const queuedWorkItem = await context.manager.getRepository(AiAgentWorkItem).findOne({
-        where: {
-          id: workItemId,
-          tenant_id: context.tenantId,
-        },
-      });
-      if (!queuedWorkItem) {
-        throw new NotFoundException('Agent work item not found.');
-      }
-      if (
-        queuedWorkItem.source_provider_kind !== 'ticketing'
-        || queuedWorkItem.source_object_type !== 'ticket'
-      ) {
-        throw new BadRequestException('Queued ticket triage work item must target a ticketing ticket.');
-      }
-      agentDefinition = await context.manager.getRepository(AiAgentDefinition).findOne({
-        where: {
-          id: queuedWorkItem.agent_definition_id,
-          tenant_id: context.tenantId,
-        },
-      });
-      if (!agentDefinition) {
-        throw codedForbidden('AGENT_WORK_ITEM_NOT_RUNNABLE', 'Queued ticketing triage work item has no tenant-scoped agent definition.');
-      }
-      this.agentQueue.assertHelpdeskTicketingDefinitionRunnable(agentDefinition, null);
-      const binding = requireTicketingBinding(agentDefinition, 'Queued ticket triage requires a ticketing provider binding.');
-      if (
-        queuedWorkItem.source_provider_kind !== binding.providerKind
-        || queuedWorkItem.source_provider_key !== binding.providerKey
-      ) {
-        throw new BadRequestException('Queued ticket triage work item provider does not match the agent ticketing binding.');
-      }
-      if (options.watchedOnly) {
-        await this.assertTicketWatched(context, agentDefinition, binding.providerKey, queuedWorkItem.source_object_ref);
-      }
+      const queued = await this.queuedTriage(context, workItemId);
+      const queuedWorkItem = queued.workItem;
+      agentDefinition = queued.definition;
       leasedWorkItem = await this.agentQueue.acquireWorkItem(context, queuedWorkItem.id, {
         leaseOwner: `helpdesk-new-ticket-poller:${context.userId || 'system'}`,
       });
@@ -5221,35 +5294,8 @@ export class AiAgentControlService {
         enabled: true,
       };
     } else {
-      const providerKey = trimmedString(input.provider_key);
-      if (!providerKey) {
-        throw new BadRequestException('provider_key is required for manual ticketing triage.');
-      }
-      const requestedDefinitionId = trimmedString(input.agent_definition_id);
-      if (!requestedDefinitionId) {
-        throw new BadRequestException('agent_definition_id is required for manual ticketing triage.');
-      }
-      requestedDefinition = await context.manager.getRepository(AiAgentDefinition).findOne({
-        where: { id: requestedDefinitionId, tenant_id: context.tenantId },
-      });
-      if (!requestedDefinition) {
-        throw new NotFoundException('Agent definition not found.');
-      }
-      // The person names the agent and a ticket number, and the target is built from the agent's
-      // own provider binding, without the live-test-target registry. An agent administrator may
-      // name any ticket; below that level, only a ticket the agent's targeting matches.
-      const binding = requireTicketingBinding(requestedDefinition, 'Manual ticket triage requires a ticketing provider binding.');
-      if (binding.providerKind !== 'ticketing' || binding.providerKey !== providerKey) {
-        throw new BadRequestException('Manual ticket triage provider does not match the agent ticketing binding.');
-      }
-      const ticketRef = manualTicketRef(input.target_key);
-      if (!ticketRef) {
-        throw new BadRequestException('A ticket number is required to run an agent on a ticket.');
-      }
-      if (options.watchedOnly) {
-        this.agentQueue?.assertHelpdeskTicketingDefinitionRunnable(requestedDefinition, null);
-        await this.assertTicketWatched(context, requestedDefinition, binding.providerKey, ticketRef);
-      }
+      const { definition, binding, ticketRef } = await this.manualTriage(context, input);
+      requestedDefinition = definition;
       target = {
         id: `manual-agent-test:${requestedDefinition.id}:${ticketRef}`,
         provider_kind: binding.providerKind,
