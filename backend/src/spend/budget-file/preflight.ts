@@ -1,3 +1,4 @@
+import { accountOfAddress } from '../../users/account-address';
 import { keepStoredEndOfValidity, matchCode, type CsvLanguage } from '../../common/csv-sheet';
 import {
   ANALYTICS_NAME_CHARACTERS_MESSAGE,
@@ -1325,13 +1326,13 @@ function resolveOwners(
       fail(owner.id, `${owner.id} is invalid.`, 'CSV_EMAIL_INVALID', { value: cell.text });
       continue;
     }
-    const user = findUser(input.catalog.users, cell.text);
+    const user = accountOfAddress(input.catalog.users, cell.text);
     if (!user) {
       fail(owner.id, `${owner.id} '${cell.text}' was not found.`, 'CSV_REFERENCE_NOT_FOUND', { value: cell.text });
       miss(bag, 'users', cell.text);
       continue;
     }
-    const current = (owner.stored ?? '').toLowerCase() === user.email.toLowerCase();
+    const current = accountOfAddress(input.catalog.users, owner.stored)?.id === user.id;
     if (user.status !== 'enabled' && !current) {
       fail(owner.id, `${owner.id} '${cell.text}' is not an active user.`, 'BUDGET_FILE_USER_NOT_ACTIVE', { value: cell.text });
       continue;
@@ -2097,10 +2098,6 @@ function matchErp(rows: CatalogSupplier[], cell: string): { kind: 'none' } | { k
   return { kind: 'none' };
 }
 
-function findUser(users: CatalogUser[], email: string): CatalogUser | null {
-  const key = email.trim().toLowerCase();
-  return users.find((user) => user.email.trim().toLowerCase() === key) ?? null;
-}
 
 function parseProject(text: string): number | null {
   const prefixed = /^PRJ-(\d+)$/i.exec(text.trim());

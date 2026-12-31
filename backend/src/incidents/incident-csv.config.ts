@@ -1,3 +1,4 @@
+import { accountInCache } from '../common/csv/csv-resolver.service';
 import { INCIDENT_DATES, refuseWrongDateOrder } from '../common/date-order';
 import {
   CsvEntityConfig,
@@ -368,7 +369,7 @@ function resolveUser(value: string, column: string, context: CsvImportContext, l
   const users = context.resolverCache.get('users');
   if (!users) return null;
 
-  const byEmail = users.get(text.toLowerCase());
+  const byEmail = accountInCache(users, text);
   if (byEmail) return byEmail.id;
 
   const { params } = context;
@@ -382,7 +383,7 @@ function resolveUser(value: string, column: string, context: CsvImportContext, l
   };
   const proposal = undone ? undefined : proposalFor(params.proposals, column, text);
   if (proposal !== undefined) {
-    const proposedByEmail = reads ? users.get(proposal.toLowerCase()) : undefined;
+    const proposedByEmail = reads ? accountInCache(users, proposal) : undefined;
     const proposed = proposedByEmail?.id
       ? [{ id: proposedByEmail.id, email: proposal.toLowerCase(), name: `${proposedByEmail.first_name ?? ''} ${proposedByEmail.last_name ?? ''}`.trim() }]
       : reads ? findPeople(users, proposal, false).people : [];

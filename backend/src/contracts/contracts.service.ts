@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { BadRequestException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { BUDGET_LINE_TABLE, BUDGET_NATURES, linkedLineOf, naturesAnd } from '../spend/budget-nature';
@@ -1555,7 +1556,7 @@ export class ContractsService {
     const allNodes: Array<CostCenterName & { status: string }> = await mg.query(`SELECT id, name, code, status::text AS status FROM cost_centers WHERE tenant_id = app_current_tenant()`);
     const enabledNodes = allNodes.filter((node) => node.status === 'enabled');
     const centerCell = costCenterCell(allNodes);
-    const uByEmail = new Map<string, any>(allUsers.map((r: any) => [r.email.toLowerCase(), r]));
+    const accounts = new AccountsByAddress<{ id: string; email: string }>(allUsers);
     // The record a name names, in each family (lot I3 of 26.11.9); its matches beyond case, for the result.
     const state: ImportMatchState = { matches: new Map(), refused: new Map() };
     const { matches } = state;
@@ -1712,7 +1713,8 @@ export class ContractsService {
       if (named.kind === 'many' && !named.identical) errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
       const namedId = named.kind === 'one' ? named.row.id : named.kind === 'many' ? named.rows[named.rows.length - 1].id : null;
       const exists = target ?? (namedId ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: namedId } }) : null);
-      if (owner_email && !uByEmail.has(owner_email.toLowerCase())) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
+      if (owner_email && accounts.isShared(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${owner_email}'.`, { value: owner_email }));
+      else if (owner_email && !accounts.find(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
       if (!start_date && !keeps(r, 'start_date')) errors.push(rowError(line, 'start_date', 'CSV_VALUE_REQUIRED', 'start_date is required'));
       if (currency && currency.length !== 3) errors.push(rowError(line, 'currency', 'CSV_CURRENCY_INVALID', 'currency must be 3 letters', { value: currency }));
@@ -1802,7 +1804,7 @@ export class ContractsService {
       // row writes (`keepsStoredValue`): a row matched by its reference may rename the contract or
       // change its supplier.
       const writes = (column: string) => !exists || !keepsStoredValue(item.row, read.present, column, mode);
-      const owner = item.owner_email ? uByEmail.get(item.owner_email.toLowerCase()) : null;
+      const owner = item.owner_email ? accounts.find(item.owner_email) : null;
       const values: Partial<Record<keyof Contract, unknown>> = {
         ...(writes('name') ? { name: item.name } : {}),
         ...(writes('company_name') ? { company_id: item.company!.id } : {}),

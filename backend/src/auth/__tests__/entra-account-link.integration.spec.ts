@@ -510,6 +510,19 @@ async function testInvitedAccountWithoutPasswordIsLinkedAtSignIn() {
   assert.equal(audit[0].n, 1);
 }
 
+// The provider's address does not tell two accounts apart when theirs differ by case alone: neither is linked.
+async function testTwoAccountsOfOneAddressAreNotLinked() {
+  const first = await seedAccount({ status: 'invited', password: false });
+  const second = await seedAccount({ status: 'invited', password: false });
+  await inTenant((manager) => manager.query(`UPDATE users SET email = $1 WHERE id = $2`, [first.email.toUpperCase(), second.id]));
+  mails.length = 0;
+  for (const email of [first.email, first.email.toUpperCase()]) {
+    assert.equal(await refusedSignIn({ oid: `oid-${randomUUID()}`, email }), 'Entra user is not allowed to sign in');
+  }
+  for (const { id } of [first, second]) assert.equal((await account(id)).external_auth_provider, null);
+  assert.equal(mails.length, 0);
+}
+
 async function testOtherAccountsStillNeedConfirmation() {
   for (const opts of [{ status: 'invited', password: true }, { status: 'enabled', password: false }]) {
     const person = await seedAccount(opts);
@@ -632,6 +645,7 @@ async function main() {
       testLinkedAccountKeepsItsLink,
       testConfirmationIsRefusedWhenTheMicrosoftAccountIsTaken,
       testInvitedAccountWithoutPasswordIsLinkedAtSignIn,
+      testTwoAccountsOfOneAddressAreNotLinked,
       testOtherAccountsStillNeedConfirmation,
       testInvitedAccountTwoSignInsAtOnce,
       testInvitedAccountOfAnotherWorkspaceIsNotFound,

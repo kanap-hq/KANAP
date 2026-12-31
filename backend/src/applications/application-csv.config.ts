@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { middlewareUseErrors } from '../interfaces/middleware-eligibility';
 import type { CsvLanguage } from '../common/csv-sheet';
 import { catalogFromMetadata, catalogToMetadata } from '../it-ops-settings/classification-catalog';
@@ -60,7 +61,7 @@ function ownerCells(raw: Record<string, string>): Map<'business' | 'it', { email
     if (columns.length === 0) continue;
     const read = columns.map((column) => importCell(raw, column));
     cells.set(ownerType, {
-      emails: read.flatMap((cell) => (cell.kind === 'value' ? [cell.text.toLowerCase()] : [])),
+      emails: read.flatMap((cell) => (cell.kind === 'value' ? [cell.text] : [])),
       clear: read.some((cell) => cell.kind === 'clear'),
     });
   }
@@ -75,7 +76,7 @@ function ownerCells(raw: Record<string, string>): Map<'business' | 'it', { email
  */
 export function csvOwnerKeys(
   raw: Record<string, string>,
-  userByEmail: Map<string, string>,
+  userByEmail: Pick<PeopleByEmail, 'get'>,
   stored: string[] = [],
 ): string[] {
   const cells = ownerCells(raw);
@@ -95,10 +96,16 @@ export function csvOwnerKeys(
   return keys;
 }
 
-/** The tenant's users by lower-case email. */
-export async function usersByEmail(manager: any, tenantId: string): Promise<Map<string, string>> {
-  const users = await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1`, [tenantId]);
-  return new Map<string, string>(users.map((u: any) => [String(u.email).toLowerCase(), u.id]));
+/** The tenant's users: the id an address names (`accountOfAddress`), the address of an id. */
+export type PeopleByEmail = { get(email: string): string | undefined; emailOf: ReadonlyMap<string, string> };
+
+export async function usersByEmail(manager: any, tenantId: string): Promise<PeopleByEmail> {
+  const users: Array<{ id: string; email: string }> = await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1`, [tenantId]);
+  const accounts = new AccountsByAddress(users);
+  return {
+    get: (email) => accounts.find(email)?.id,
+    emailOf: new Map(users.map((user) => [user.id, user.email])),
+  };
 }
 
 /**
@@ -185,7 +192,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
 
     for (const ownerType of OWNER_TYPES) {
       for (const email of ownerCells(row.raw).get(ownerType)?.emails ?? []) {
-        if (!userByEmail.has(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
+        if (!userByEmail.get(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
       }
     }
 
@@ -925,9 +932,8 @@ export const applicationCsvConfig: CsvEntityConfig = {
       `SELECT application_id, country_iso FROM application_data_residency WHERE tenant_id = $1 AND application_id = ANY($2)`,
       [context.tenantId, ids],
     );
-    const users = ids.length === 0 ? [] : await usersByEmail(context.manager, context.tenantId);
-    const userByEmail = users as unknown as Map<string, string>;
-    const emailOf = new Map([...userByEmail].map(([email, id]) => [id, email]));
+    const userByEmail: PeopleByEmail = ids.length === 0 ? { get: () => undefined, emailOf: new Map() } : await usersByEmail(context.manager, context.tenantId);
+    const { emailOf } = userByEmail;
     const ownersById = groupKeys(owners, (o: any) => o.application_id, (o: any) => `${o.owner_type}:${o.user_id}`);
     const residencyById = groupKeys(residency, (r: any) => r.application_id, (r: any) => String(r.country_iso).trim().toUpperCase());
 

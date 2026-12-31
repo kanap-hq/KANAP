@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isActiveAt, resolveLifecycleState, StatusState } from '../common/status';
@@ -211,11 +212,11 @@ export class CostCentersCsvService {
     const emails = Array.from(new Set(rows.map((row) => cellOf(row, 'owner_email').toLowerCase()).filter(Boolean)));
     const users: Array<{ id: string; email: string; status: string }> = emails.length
       ? await ctx.manager.query(
-        `SELECT id, email, status FROM users WHERE tenant_id = $1 AND lower(email) = ANY($2::text[])`,
+        `SELECT id, email, status FROM users WHERE tenant_id = $1 AND lower(btrim(email)) = ANY($2::text[])`,
         [ctx.tenantId, emails],
       )
       : [];
-    const usersByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
+    const accounts = new AccountsByAddress(users);
 
     // Pass 1: every row on its own.
     const errors: CostCenterImportResult['errors'] = [];
@@ -297,8 +298,9 @@ export class CostCentersCsvService {
       let ownerId: string | null = keeps('owner_email') ? existing!.owner_user_id : null;
       const ownerEmail = keeps('owner_email') ? '' : cellText(raw, 'owner_email', mode);
       if (ownerEmail) {
-        const user = usersByEmail.get(ownerEmail.toLowerCase());
-        if (!user) rowErrors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `Unknown budget holder email '${ownerEmail}'.`, { value: ownerEmail }));
+        const user = accounts.find(ownerEmail);
+        if (accounts.isShared(ownerEmail)) rowErrors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${ownerEmail}'.`, { value: ownerEmail }));
+        else if (!user) rowErrors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `Unknown budget holder email '${ownerEmail}'.`, { value: ownerEmail }));
         else if (user.id !== existing?.owner_user_id && user.status !== 'enabled') {
           rowErrors.push(rowError(line, 'owner_email', 'CSV_USER_NOT_ACTIVE', `Budget holder '${ownerEmail}' is not an active user.`, { value: ownerEmail }));
         } else ownerId = user.id;

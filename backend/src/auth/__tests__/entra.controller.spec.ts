@@ -108,7 +108,7 @@ async function testHandleLoginCallbackRedirectsToTenantSessionHandoff() {
     createQueryBuilder: () => ({
       leftJoinAndSelect: () => repo.createQueryBuilder(),
       where: async () => existingUser,
-      getOne: async () => existingUser,
+      getMany: async () => (existingUser ? [existingUser] : []),
     }),
   };
 

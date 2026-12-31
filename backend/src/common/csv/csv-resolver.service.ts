@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../../users/account-address';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CsvCallerAccess, CsvFieldDefinition, CsvFieldType } from './csv-field.types';
@@ -64,6 +65,18 @@ const PORTFOLIO_LIST_READERS = [
 export interface FkCacheEntry {
   id: string;
   [key: string]: any;
+}
+
+const accountsOfCache = new WeakMap<Map<string, FkCacheEntry>, AccountsByAddress<{ email: string; entry: FkCacheEntry }>>();
+
+/** The person an address names among the preloaded users (`accountOfAddress`), or null. */
+export function accountInCache(users: Map<string, FkCacheEntry>, address: string): FkCacheEntry | null {
+  let accounts = accountsOfCache.get(users);
+  if (!accounts) {
+    accounts = new AccountsByAddress([...users].map(([key, entry]) => ({ email: String(entry._originalLookupValue ?? key), entry })));
+    accountsOfCache.set(users, accounts);
+  }
+  return accounts.find(address)?.entry ?? null;
 }
 
 /**
@@ -217,6 +230,7 @@ export class CsvResolverService {
     if (!entityCache) {
       return null;
     }
+    if (entityType === 'users') return accountInCache(entityCache, lookupValue);
 
     const normalizedValue = this.normalizeValue(lookupValue);
     return entityCache.get(normalizedValue) ?? null;
@@ -265,7 +279,7 @@ export class CsvResolverService {
     const normalizedValue = this.normalizeValue(lookupValue);
     const sameName = this.sameNames.get(entityCache)?.get(normalizedValue) ?? [];
     if (sameName.length > 1) return this.ambiguous(config, sameName, 'case');
-    const found = entityCache.get(normalizedValue);
+    const found = entityType === 'users' ? accountInCache(entityCache, lookupValue) : entityCache.get(normalizedValue);
     if (found) {
       const own = this.normalizeValue(String(found._originalLookupValue ?? ''));
       const how: MatchHow = own === normalizedValue
@@ -475,6 +489,12 @@ export class CsvResolverService {
         // Only store first match (in case of duplicates)
         if (!cache.has(normalizedValue)) {
           cache.set(normalizedValue, entry);
+        } else if (entityType === 'users') {
+          // Two accounts whose addresses differ by case alone are two people: both are kept, for the
+          // export to write each one's address and the import to tell them apart (`accountInCache`).
+          const first = cache.get(normalizedValue)!;
+          cache.set(first._originalLookupValue, first);
+          cache.set(entry._originalLookupValue, entry);
         }
         read.push([normalizedValue, entry]);
       }

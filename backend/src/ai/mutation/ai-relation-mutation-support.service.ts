@@ -1,3 +1,4 @@
+import { accountOfAddress } from '../../users/account-address';
 import { readDeploymentDesignations } from '../../app-instances/deployment-designation';
 import { deploymentLabel, deploymentOfCompany } from '../../app-instances/deployment-label';
 import {
@@ -3479,8 +3480,12 @@ export class AiRelationMutationSupportService {
       }
       case 'suppliers':
         return manager.query(`SELECT * FROM suppliers WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR LOWER(COALESCE(erp_supplier_id, '')) = LOWER($2::text)) ORDER BY name LIMIT 6`, [tenantId, ref]);
-      case 'users':
-        return manager.query(`SELECT id, email, first_name, last_name FROM users WHERE tenant_id = $1 AND status = 'enabled' AND (${uuid ? 'id = $2 OR ' : ''}LOWER(email) = LOWER($2::text) OR LOWER(NULLIF(TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))), '')) = LOWER($2::text)) ORDER BY email LIMIT 6`, [tenantId, ref]);
+      case 'users': {
+        const people: Array<Record<string, unknown> & { email: string }> = await manager.query(`SELECT id, email, first_name, last_name FROM users WHERE tenant_id = $1 AND status = 'enabled' AND (${uuid ? 'id = $2 OR ' : ''}LOWER(email) = LOWER($2::text) OR LOWER(NULLIF(TRIM(CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, ''))), '')) = LOWER($2::text)) ORDER BY email LIMIT 6`, [tenantId, ref]);
+        // The exact address wins over another account that differs by case alone.
+        const named = accountOfAddress(people, ref);
+        return named ? [named] : people;
+      }
       case 'interfaces': {
         // Interfaces are closed to a Business Contributor (`InterfacesController`): read as missing.
         const accessScope = await resolveBusinessContributorScopeForUser({ manager, userId: context.userId, tenantId }, 'applications', 'reader');

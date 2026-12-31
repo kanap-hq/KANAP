@@ -1,3 +1,4 @@
+import { accountOfAddress, addressKey } from '../../users/account-address';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { contractReference, contractReferenceNumber } from '../../contracts/contract-reference';
 import { assertContractsEditable } from '../../data-access/contract-write-checks';
@@ -677,18 +678,18 @@ export class AiTaskMutationSupportService {
              COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email) AS label
       FROM users u
       WHERE u.tenant_id = $1
-        AND LOWER(u.email) = LOWER($2)
+        AND lower(btrim(u.email)) = $2
         AND u.status = 'enabled'
-      LIMIT 1
       `,
-      [context.tenantId, normalized],
+      [context.tenantId, addressKey(normalized)],
     );
 
-    if (!rows[0]) {
+    const found = accountOfAddress<{ id: string; email: string; label: string }>(rows, normalized);
+    if (!found) {
       throw new NotFoundException('Assignee not found.');
     }
 
-    return rows[0];
+    return found;
   }
 
   async resolveCurrentUser(
@@ -759,17 +760,17 @@ export class AiTaskMutationSupportService {
              COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email) AS label
       FROM users u
       WHERE u.tenant_id = $1
-        AND LOWER(u.email) = LOWER($2)
+        AND lower(btrim(u.email)) = $2
         AND u.status = 'enabled'
-      LIMIT 1
       `,
-      [context.tenantId, normalized],
+      [context.tenantId, addressKey(normalized)],
     );
-    if (exactEmailRows[0]) {
+    const exactEmail = accountOfAddress<{ id: string; email: string; label: string }>(exactEmailRows, normalized);
+    if (exactEmail) {
       return {
-        id: String(exactEmailRows[0].id),
-        email: textOrNull(exactEmailRows[0].email),
-        label: String(exactEmailRows[0].label || exactEmailRows[0].email || exactEmailRows[0].id),
+        id: String(exactEmail.id),
+        email: textOrNull(exactEmail.email),
+        label: String(exactEmail.label || exactEmail.email || exactEmail.id),
       };
     }
 

@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { refuseWrongDateOrder, TASK_DATES } from '../common/date-order';
 import {
   ArrayStrategy,
@@ -716,13 +717,13 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
   // The people the updated tasks have, to say what the row changes.
   const storedPeople = [...new Set(checked.flatMap((row) => PEOPLE_LISTS.flatMap(({ prefix, key }): string[] => (row.isInsert || !hasColumns(row.raw, prefix) ? [] : row.existingEntity?.[key] ?? [])).filter(Boolean)))];
   const known: Array<{ id: string; email: string }> = cells.length + storedPeople.length === 0 ? [] : await context.manager.query(
-    `SELECT id::text AS id, lower(email) AS email FROM users WHERE tenant_id = $1 AND (lower(email) = ANY($2::text[]) OR id = ANY($3::uuid[]))`,
+    `SELECT id::text AS id, email FROM users WHERE tenant_id = $1 AND (lower(btrim(email)) = ANY($2::text[]) OR id = ANY($3::uuid[]))`,
     [context.tenantId, [...new Set(cells.map((cell) => cell.value.toLowerCase()))], storedPeople],
   );
   const emailOf = new Map(known.map((user) => [user.id, user.email]));
-  const userByEmail = new Map(known.map((user) => [user.email, user.id]));
+  const accounts = new AccountsByAddress(known);
   for (const { row, column, value } of cells) {
-    if (userByEmail.has(value.toLowerCase())) continue;
+    if (accounts.find(value)) continue;
     const keep = !row.isInsert;
     row.warnings.push({
       row: row.rowNumber,
@@ -738,7 +739,7 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
       const emails = csvEmails(row.raw, prefix);
       if (emails.length === 0 && (row.isInsert || !clearsPeople(row.raw, prefix))) continue;
       const ids = emails.flatMap((email) => {
-        const id = userByEmail.get(email.toLowerCase());
+        const id = accounts.find(email)?.id;
         return id ? [id] : [];
       });
       if (!row.isInsert && samePeople(row.existingEntity?.[key], ids)) continue;

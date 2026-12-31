@@ -106,14 +106,20 @@ export async function openExternalAccount(
   }
 
   if (!found) {
-    const accountOfAddress = () => repo
-      .createQueryBuilder('u')
-      .leftJoinAndSelect('u.role', 'role')
-      .leftJoinAndSelect('u.company', 'company')
-      .leftJoinAndSelect('u.department', 'department')
-      .where('LOWER(u.email) = :email', { email })
-      .getOne();
-    let local = await accountOfAddress();
+    // The provider's address reaches this point lowered, so the exact one is unknown: when two accounts
+    // differ by case alone, neither is linked.
+    const localAccount = async () => {
+      const accounts = await repo
+        .createQueryBuilder('u')
+        .leftJoinAndSelect('u.role', 'role')
+        .leftJoinAndSelect('u.company', 'company')
+        .leftJoinAndSelect('u.department', 'department')
+        .where('LOWER(u.email) = :email', { email })
+        .getMany();
+      if (accounts.length > 1) throw new BadRequestException(codes.notAllowed);
+      return accounts[0] ?? null;
+    };
+    let local = await localAccount();
 
     // An account linked to another identity keeps that link: only an administrator removes it.
     if (local?.external_auth_provider) {
@@ -129,7 +135,7 @@ export async function openExternalAccount(
       // The account is saved whole at the end: read again now that nobody else writes it, so that
       // a change made meanwhile (role, address, status) stays. An address given to another person
       // no longer leads to this account.
-      const current = await accountOfAddress();
+      const current = await localAccount();
       if (current?.id !== local.id) throw new BadRequestException(codes.notAllowed);
       local = current;
     }
