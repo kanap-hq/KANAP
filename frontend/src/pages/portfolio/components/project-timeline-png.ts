@@ -7,6 +7,7 @@ export type TimelineGanttRow = {
   id: string;
   text: string;
   start: Date;
+  /** Exclusive: midnight after the last day of a bar. A milestone ends where it starts. */
   end: Date;
   type: 'task' | 'milestone';
   color: string;
@@ -160,7 +161,8 @@ export async function exportProjectTimelineGanttAsPng({
     ctx.fillText(row.text, row.type === 'milestone' ? 28 : 12, rowY + 22);
     ctx.restore();
 
-    if (row.end.getTime() < startMs || row.start.getTime() >= endMs) return;
+    if (row.start.getTime() >= endMs) return;
+    if (row.type === 'milestone' ? row.start.getTime() < startMs : row.end.getTime() <= startMs) return;
     if (row.type === 'milestone') {
       const cx = Math.max(leftWidth + 7, Math.min(canvasWidth - 7, xForMs(row.start.getTime())));
       const cy = rowY + rowHeight / 2;
