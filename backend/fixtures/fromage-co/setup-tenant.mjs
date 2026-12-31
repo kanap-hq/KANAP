@@ -52,6 +52,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDemoAgent } from './sample-story.mjs';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
 import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
@@ -60,7 +61,7 @@ import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFix
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
 import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams, workdayReviews } from './portfolio-story.mjs';
-import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, createDemoAgent, serviceDeskAgentTexts } from './sample-story.mjs';
+import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));

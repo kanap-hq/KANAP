@@ -174,15 +174,17 @@ its own: load the current dataset on a new tenant instead.
    knowledge search finds them during triage. The runner turns the assistant
    on and triggers one ingestion poll and one mock triage so the Activity and
    Approvals pages have content immediately (on the KANAP included model, once
-   it is confirmed: see "AI prerequisites"). An agent is created on a connection
-   that is set up only, and a new workspace has no mock connection: the runner
-   then says so, creates no agent, turns the assistant on and goes on. A
-   workspace that already has the agent keeps it.
+   it is confirmed: see "AI prerequisites").
 
 Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
 `--shift-years`, `--today` (see "Dates and years"), `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
 `--accept-included-model` (see "AI prerequisites"),
 `--contact-suppliers-only` (see "Linking the contacts to their suppliers").
+
+The demo agent of step 8 is created only on a connection that is set up, and a
+new workspace has no mock connection: the runner then says so, creates no agent,
+turns the assistant on and goes on. A workspace that already has the agent keeps
+it.
 
 ## Linking the contacts to their suppliers
 
