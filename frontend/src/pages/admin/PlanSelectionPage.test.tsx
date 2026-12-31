@@ -317,7 +317,7 @@ describe('PlanSelectionDialog', () => {
     authState.subscription = { ...TRIAL, trial_end: `${year}-10-20`, trial_days_remaining: 14 };
     renderDialog();
 
-    expect(await screen.findByText('Your trial ends 20 Oct 26 · 14 days left')).toBeInTheDocument();
+    expect(await screen.findByText(`Your trial ends 20 Oct ${String(year).slice(-2)} · 14 days left`)).toBeInTheDocument();
   });
 
   it('says when the trial has ended', async () => {

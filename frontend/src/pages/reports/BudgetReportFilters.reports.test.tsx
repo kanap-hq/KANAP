@@ -487,7 +487,7 @@ describe('Analytics report dimensions', () => {
     expect(reference.cellRendererParams.getHref({ id: 'd', itemNumber: 4 })).toBe('/ops/budget/BL-4');
     const share = grid.columns.find((column) => String(column.headerName).startsWith('reports.columns.shareOfTotal')) as any;
     expect(share.valueFormatter({ value: 1000 / 1100 })).toBe('90.9%');
-    expect(rows.find((row) => row.group === 'Line a')!.share_2026).toBeCloseTo(100 / 1100, 10);
+    expect(rows.find((row) => row.group === 'Line a')![`share_${Y}`]).toBeCloseTo(100 / 1100, 10);
     expect(grid.defaultColDef?.sortable).toBe(false);
   });
 
