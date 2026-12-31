@@ -25,8 +25,27 @@ export const PUBLISHED_EXAMPLE_PASSWORDS: readonly string[] = [
 
 const PUBLISHED_EXAMPLE_SET = new Set(PUBLISHED_EXAMPLE_PASSWORDS.map((value) => value.toLowerCase()));
 
+/**
+ * The `JWT_SECRET` values printed in the example files and in the on-premise guides, the ones of
+ * earlier versions included. A spec reads the current files and fails when one of their values is
+ * missing here (`common/__tests__/startup-secrets.spec.ts`).
+ */
+export const PUBLISHED_EXAMPLE_JWT_SECRETS: readonly string[] = [
+  'replace-with-the-output-of-openssl-rand-hex-32',
+  // Guides of earlier versions, in the four languages.
+  '<output of: openssl rand -hex 32>',
+  '<résultat de : openssl rand -hex 32>',
+  '<Ausgabe von: openssl rand -hex 32>',
+  '<resultado de: openssl rand -hex 32>',
+];
+
+const PUBLISHED_EXAMPLE_JWT_SECRET_SET = new Set(PUBLISHED_EXAMPLE_JWT_SECRETS.map((value) => value.toLowerCase()));
+
 export const JWT_SECRET_WARNING =
   `[SECURITY] JWT_SECRET is shorter than ${JWT_SECRET_MIN_LENGTH} characters. Set a longer random value (for example the output of openssl rand -hex 32) and restart the API: everyone signs in again and pending password reset links stop working.`;
+
+export const JWT_SECRET_EXAMPLE_WARNING =
+  '[SECURITY] JWT_SECRET is an example value from the documentation. Set a random value (for example the output of openssl rand -hex 32) and restart the API: everyone signs in again and pending password reset links stop working.';
 
 export const BOOTSTRAP_PASSWORD_WARNING =
   `[SECURITY] The account of ADMIN_EMAIL still has the password from ADMIN_PASSWORD, which is an example value from the documentation or shorter than ${BOOTSTRAP_PASSWORD_MIN_LENGTH} characters. Sign in with this account and change its password in My account, Security (or use Forgot password on the sign-in page, or the Password Reset section of the on-premise operations guide). This line stops once the password is changed.`;
@@ -36,6 +55,7 @@ export function jwtSecretWarnings(env: NodeJS.ProcessEnv = process.env): string[
   const secret = String(env.JWT_SECRET ?? '').trim();
   // A missing JWT_SECRET already stops the start-up (validateStartupEnv in common/env.ts).
   if (!secret) return [];
+  if (PUBLISHED_EXAMPLE_JWT_SECRET_SET.has(secret.toLowerCase())) return [JWT_SECRET_EXAMPLE_WARNING];
   return secret.length < JWT_SECRET_MIN_LENGTH ? [JWT_SECRET_WARNING] : [];
 }
 

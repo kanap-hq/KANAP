@@ -209,7 +209,7 @@ GET /api/config/public
 
 ## CI Matrix
 
-`.github/workflows/ci.yml` runs `npm ci && npm run build` for both backend and frontend in two modes:
+`.github/workflows/ci.yml` installs the dependencies without their install scripts (`npm ci --ignore-scripts`, then `npm rebuild argon2` for the backend) and runs `npm run build` for both backend and frontend in two modes:
 
 | Matrix entry | `DEPLOYMENT_MODE` |
 |-------------|-------------------|

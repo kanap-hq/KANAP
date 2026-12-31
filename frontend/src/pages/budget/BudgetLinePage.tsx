@@ -54,6 +54,7 @@ import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/
 import BudgetMetadataBar from './workspace/BudgetMetadataBar';
 import BudgetPropertiesDrawer, { RunBuild } from './workspace/BudgetPropertiesDrawer';
 import { CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import { lineRefusalField, refusedValueName } from '../../components/finance/lineFieldRefusal';
 import type { BudgetTabHandle } from '../../components/finance/BudgetTab';
 import { entryCheckKey, type BudgetLineEntryCheck } from '../../components/finance/budgetTab/entryCheck';
@@ -435,9 +436,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   // Tries to write the draft (below): each change of the draft may complete it.
   const attemptRef = React.useRef<() => void>(() => undefined);
   // Checks under way of what the draft holds against a change (an account or a dimension value
-  // against a new type, an account against a new company's chart): nothing is written before they
-  // answer, then the draft is tried again.
+  // against a new type, an account against a new company's chart, the linked fields of a value):
+  // nothing is written before they answer, then the draft is tried again. Create clicked meanwhile
+  // waits for them too, and runs then.
   const draftChecksRef = React.useRef(0);
+  const createWaitsRef = React.useRef(false);
+  const createRef = React.useRef<() => void>(() => undefined);
+  const stillCreating = useCreationPresence(isCreate);
   const checkDraft = React.useCallback(async (check: () => Promise<void>) => {
     draftChecksRef.current += 1;
     try {
@@ -446,9 +451,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
       // Not known: the server decides, and says it on the field if it refuses.
     } finally {
       draftChecksRef.current -= 1;
-      if (draftChecksRef.current === 0) attemptRef.current();
+      if (draftChecksRef.current === 0) {
+        const create = createWaitsRef.current && stillCreating();
+        createWaitsRef.current = false;
+        (create ? createRef : attemptRef).current();
+      }
     }
-  }, []);
+  }, [stillCreating]);
   // A change of the draft: its fields' messages go (a new place clears both of the place's).
   const editDraft = React.useCallback((patch: Partial<BudgetLineForm>) => {
     draftEditsRef.current = mergePatch(draftEditsRef.current, patch);
@@ -1062,41 +1071,52 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     };
   }, [analyticsAxes.enabled, nature]);
 
-  // A value picked on the draft fills the linked fields it proposes that are still empty, before the
-  // line is written (the check holds the write until it answers).
+  // The linked fields that hold another value than the one a value just picked proposes: "Update" or
+  // "Leave as is" (Escape too).
+  const askLinkedUpdate = React.useCallback((count: number) => dialogs.confirm({
+    title: t('budget.linkedValues.title'),
+    message: t('budget.linkedValues.message', { count }),
+    confirmLabel: t('budget.linkedValues.update'),
+    cancelLabel: t('budget.linkedValues.keep'),
+  }), [dialogs, t]);
+
+  // A value picked on the draft fills the linked fields it proposes that are still empty, then asks
+  // about those that hold another value, as on a saved line. The check holds the write until both
+  // are done, so the line is written with the person's answer. Two values picked in a row ask one
+  // after the other.
+  const linkedChecksRef = React.useRef<Promise<void>>(Promise.resolve());
   const pickDraftValue = React.useCallback((axisId: string, value: string | null) => {
     editDraft({ analytics_values: { [axisId]: value } });
     if (!value) return;
-    void checkDraft(async () => {
-      const items = await evaluateLinkedValues(nature, currentDraft());
+    const given = currentDraft();
+    const previous = linkedChecksRef.current;
+    linkedChecksRef.current = checkDraft(async () => {
+      const items = await evaluateLinkedValues(nature, given);
+      await previous;
       const now = currentDraft();
-      if (now.analytics_values[axisId] !== value) return;
-      const fill = linkedPatch(items, axisId, 'empty');
-      if (!fill) return;
-      // A field given meanwhile keeps its value: only those still empty are filled.
-      const patch: Partial<BudgetLineForm> = {};
-      if (fill.patch.run_build && !now.run_build) patch.run_build = fill.patch.run_build;
-      const values = Object.entries(fill.patch.analytics_values ?? {}).filter(([target]) => !now.analytics_values[target]);
-      if (values.length > 0) patch.analytics_values = Object.fromEntries(values);
-      if (Object.keys(patch).length > 0) editDraft(patch);
+      if (!stillCreating() || now.analytics_values[axisId] !== value) return;
+      // A field given or emptied since the pick is the person's choice: neither filled nor asked about.
+      const untouched = items.filter((item) => (item.field === 'run_build'
+        ? now.run_build === given.run_build
+        : (now.analytics_values[item.target_axis_id ?? ''] ?? null) === (given.analytics_values[item.target_axis_id ?? ''] ?? null)));
+      const fill = linkedPatch(untouched, axisId, 'empty');
+      if (fill) editDraft(fill.patch);
+      const differ = linkedPatch(untouched, axisId, 'different');
+      if (differ && await askLinkedUpdate(differ.count)) editDraft(differ.patch);
     });
-  }, [editDraft, checkDraft, currentDraft, nature]);
+  }, [askLinkedUpdate, editDraft, checkDraft, currentDraft, nature, stillCreating]);
 
   // A value saved on a line: the server filled its empty linked fields; those that hold another value
   // are offered for update, Escape or "Leave as is" keeping them.
   const changeLineValue = React.useCallback(async (axisId: string, value: string | null) => {
+    // The person may leave the line, or go to the next one, before the answer: nothing is asked then.
+    const onLine = () => !!rootRef.current && uuidRef.current === uuid && formRef.current.analytics_values[axisId] === value;
     await patchNow({ analytics_values: { [axisId]: value } });
-    if (!value || formRef.current.analytics_values[axisId] !== value) return;
+    if (!value || !onLine()) return;
     const differ = linkedPatch(await evaluateLinkedValues(nature, formRef.current), axisId, 'different');
-    if (!differ || formRef.current.analytics_values[axisId] !== value) return;
-    const update = await dialogs.confirm({
-      title: t('budget.linkedValues.title'),
-      message: t('budget.linkedValues.message', { count: differ.count }),
-      confirmLabel: t('budget.linkedValues.update'),
-      cancelLabel: t('budget.linkedValues.keep'),
-    });
-    if (update) await patchNow(differ.patch);
-  }, [patchNow, nature, dialogs, t]);
+    if (!differ || !onLine()) return;
+    if (await askLinkedUpdate(differ.count)) await patchNow(differ.patch);
+  }, [askLinkedUpdate, patchNow, nature, uuid]);
 
   // The title stays open like the draft's fields; Enter, Tab or a move to a field gives it.
   // The draft's POST is under way: what changes meanwhile is saved on the line, the type waits.
@@ -1389,9 +1409,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     if (!isCreate) {
       if (!creation.beingCreated || !(await flushAll())) return;
       if (missingOf(formRef.current).length > 0) setFieldDrawerRequest((n) => n + 1);
+    } else if (draftChecksRef.current > 0) {
+      createWaitsRef.current = true;
+      return;
     }
     creation.create(title.require);
   }, [creation, flushAll, isCreate, missingOf, title.require]);
+  createRef.current = () => { void createAction(); };
   // Cancel on a line being created: what is still being typed is saved first, so the confirmation
   // counts it, then the line is deleted (`useRecordCreation`).
   const cancelLine = React.useCallback(async () => {

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../components/design';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
@@ -50,15 +51,17 @@ function renderPage(links: () => Promise<unknown>) {
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={[`/it/connection-map?focusConnectionId=${CONNECTION_ID}`]}>
-          <Routes>
-            <Route path="/it/connection-map" element={<ConnectionMapPage />} />
-            <Route path="/it/interface-map" element={<Probe />} />
-            <Route path="/it/interfaces/:id/:tab" element={<Probe />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[`/it/connection-map?focusConnectionId=${CONNECTION_ID}`]}>
+            <Routes>
+              <Route path="/it/connection-map" element={<ConnectionMapPage />} />
+              <Route path="/it/interface-map" element={<Probe />} />
+              <Route path="/it/interfaces/:id/:tab" element={<Probe />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>,
   );
 }

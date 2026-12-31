@@ -227,6 +227,8 @@ In the dimension's properties panel, tick the fields in **Linked fields**. The l
 
 On the page of a value, each linked field of the dimension has its own field. Choose **Run** or **Build**, or an enabled value of the dimension it fills: this is the value's **linked value** for that field. Clearing the field removes the link; the linked value itself stays. A disabled value cannot be chosen as a linked value. A linked value disabled after it was chosen stays shown, with an icon beside the field's label. To set the linked values of many values at once, use the file of values. See [CSV import/export](#csv-importexport).
 
+A linked value is proposed only to the lines it applies to. When the linked value, or the dimension it belongs to, is for CAPEX lines only, OPEX lines that hold the value never receive it (and the other way round). An icon beside the field's label then says so, for example "Not proposed to OPEX lines: the linked value is for CAPEX lines only."
+
 A linked value is a proposal. A budget line that holds the value without its linked value is marked to check, see [Linked values](budget-lines.md#linked-values).
 
 Unticking a field in **Linked fields** removes it with its linked values. When values hold some, a confirmation counts them first, for example "3 values lose their link with Activity. No budget line changes." Deleting a value or a dimension also removes its links: those it holds, and those of other values that point to it. The values at the other end stay. Deleting a dimension that another dimension fills also removes that linked field. The delete confirmation counts the links removed. Removing links changes no budget line.
@@ -377,7 +379,7 @@ The seven budget reports can also be narrowed to one value of a dimension, with 
 - To create a value or clear a cell, name the dimension.
 - Kad can set, change or remove a value's linked values, on a value it creates or updates. Ask for example: "Set the Activity of internal order 4100 to Projects". The preview names the field and the linked value. The same rules as on the value's page apply: only a field the dimension fills, and only an enabled value.
 - With read access to analytics, Kad also reads the settings of each dimension, its number of values and the lines that use it. Ask, for example: "Which dimensions are required?"
-- Kad and the MCP server read the linked fields of each dimension and the linked values of each value. Ask, for example: "Which activity does internal order 4100 belong to?"
+- Kad and the MCP server read the linked fields of each dimension and the linked values of each value, with the line types a linked value is not proposed to. Ask, for example: "Which activity does internal order 4100 belong to?"
 
 ---
 
