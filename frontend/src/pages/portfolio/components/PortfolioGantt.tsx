@@ -16,6 +16,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { buildItemPath, itemAddress } from '../../../utils/item-ref';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
+import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
 import { alpha } from '@mui/material/styles';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 import { useKanapDialogs } from '../../../components/design';
@@ -118,15 +119,6 @@ const dayStyle = (date: Date): string => {
   return day === 0 || day === 6 ? 'weekend-day' : '';
 };
 
-const getWeekStartMondayLocal = (date: Date): Date => {
-  const monday = new Date(date);
-  monday.setHours(0, 0, 0, 0);
-  const day = monday.getDay();
-  const offset = (day + 6) % 7;
-  monday.setDate(monday.getDate() - offset);
-  return monday;
-};
-
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export function PortfolioGantt({
@@ -168,7 +160,8 @@ export function PortfolioGantt({
   }, []);
 
   // Calculate date range based on months and offset
-  const { startDate, endDate } = useMemo(() => {
+  // `endDate` is the last visible day, `chartEnd` the exclusive end the chart expects.
+  const { startDate, endDate, chartEnd } = useMemo(() => {
     const now = new Date();
     const pastMonths = Math.max(0, Math.round(months * 0.25));
     // Keep roughly 25% of the range in the past around "today" when offset is 0.
@@ -179,7 +172,7 @@ export function PortfolioGantt({
     end.setMonth(end.getMonth() + months);
     end.setDate(0); // End of previous month = last day of target month
 
-    return { startDate: start, endDate: end };
+    return { startDate: start, endDate: end, chartEnd: ganttDay(localTodayYmd(end), 1) };
   }, [months, monthOffset]);
 
   // Transform projects to SVAR Gantt format
@@ -196,15 +189,15 @@ export function PortfolioGantt({
     const projectTasks = projects
       .filter((p) => p.planned_start && p.planned_end)
       .map((p) => {
-        const start = new Date(p.planned_start!);
-        const end = new Date(p.planned_end!);
+        const start = ganttDay(p.planned_start!);
+        const end = ganttDay(p.planned_end!, 1);
         const isReservation = !!p.is_reservation;
-        const historicalStart = p.historical_start ? new Date(p.historical_start) : null;
+        const historicalStart = p.historical_start ? ganttDay(p.historical_start) : null;
         const hasSleepLead = !isReservation && !!historicalStart && historicalStart.getTime() < start.getTime();
         const sleepLeadDays = hasSleepLead
           ? Math.max(0, Math.round((start.getTime() - historicalStart!.getTime()) / MS_PER_DAY))
           : 0;
-        const activeSpanDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1);
+        const activeSpanDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / MS_PER_DAY));
 
         const inactiveSegments = !isReservation && p.active_week_starts?.length
           ? computeInactiveSegments(
@@ -255,8 +248,8 @@ export function PortfolioGantt({
       .map((m) => ({
         id: `milestone-${m.id}`,
         text: m.name,
-        start: new Date(m.target_date),
-        end: new Date(m.target_date),
+        start: ganttDay(m.target_date),
+        end: ganttDay(m.target_date),
         progress: m.status === 'achieved' ? 1 : 0,
         type: 'milestone' as const,
         parent: m.project_id, // Group under parent project
@@ -365,19 +358,13 @@ export function PortfolioGantt({
     const area = root?.querySelector('.wx-area') as HTMLDivElement | null;
     if (!chart || !area) return null;
 
-    // Use selected range props as source of truth for ratio when time range changes.
-    const startMs = startDate.getTime();
-    const endMs = endDate.getTime();
-    const totalMs = endMs - startMs;
-    if (!Number.isFinite(totalMs) || totalMs <= 0) return null;
-
-    const state = apiRef.current?.getState();
-    const totalWidth = area.scrollWidth || chart.scrollWidth || state?._scales?.width || 0;
+    // The scroll width comes last: the line itself widens it when it stands near the end.
+    const drawn = apiRef.current?.getState()._scales;
+    const totalWidth = drawn?.width || area.scrollWidth || chart.scrollWidth || 0;
     if (!Number.isFinite(totalWidth) || totalWidth <= 0) return null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const rawRatio = (today.getTime() - startMs) / totalMs;
+    const rawRatio = todayRatio(drawn, startDate, chartEnd);
+    if (!Number.isFinite(rawRatio)) return null;
     const ratio = Math.min(1, Math.max(0, rawRatio));
 
     return {
@@ -385,9 +372,9 @@ export function PortfolioGantt({
       area,
       x: ratio * totalWidth,
       totalWidth,
-      inRange: rawRatio >= 0 && rawRatio <= 1,
+      inRange: rawRatio >= 0 && rawRatio < 1,
     };
-  }, [startDate, endDate]);
+  }, [startDate, chartEnd]);
 
   // Render/update a custom "today" line overlay in the chart DOM.
   const syncTodayLine = useCallback(() => {
@@ -521,9 +508,9 @@ export function PortfolioGantt({
           resetRenderedChart();
           return;
         }
-        const startWeek = localTodayYmd(getWeekStartMondayLocal(new Date(task.start)));
+        const startWeek = localTodayYmd(startOfWeekMonday(new Date(task.start)));
         const currentStartWeek = currentTask?.start
-          ? localTodayYmd(getWeekStartMondayLocal(new Date(currentTask.start)))
+          ? localTodayYmd(startOfWeekMonday(new Date(currentTask.start)))
           : null;
         if (currentStartWeek === startWeek) {
           resetRenderedChart();
@@ -539,8 +526,10 @@ export function PortfolioGantt({
 
       if (readOnlyRef.current || !task.end) return;
 
+      const plannedStart = localTodayYmd(new Date(task.start));
+      const plannedEnd = lastDayOf(new Date(task.end));
       // Validate end >= start
-      if (new Date(task.end) < new Date(task.start)) {
+      if (plannedEnd < plannedStart) {
         await dialogs.alert(t('workspace.project.timeline.messages.invalidDateRange'));
         onUpdateRef.current?.();
         return;
@@ -548,8 +537,8 @@ export function PortfolioGantt({
 
       try {
         await api.patch(`/portfolio/projects/${taskId}`, {
-          planned_start: localTodayYmd(new Date(task.start)),
-          planned_end: localTodayYmd(new Date(task.end)),
+          planned_start: plannedStart,
+          planned_end: plannedEnd,
         });
         onUpdateRef.current?.();
       } catch (e: any) {
@@ -640,7 +629,7 @@ export function PortfolioGantt({
     }
 
     const startStr = data.start ? formatDateShort(new Date(data.start)) : na;
-    const endStr = data.end ? formatDateShort(new Date(data.end)) : na;
+    const endStr = data.end ? formatDateShort(ganttDay(lastDayOf(new Date(data.end)))) : na;
     const isReservation = !!data._isReservation;
     const sleepLeadDays = Number(data._sleepLeadDays || 0);
     const activeSpanDays = Math.max(1, Number(data._activeSpanDays || 1));
@@ -648,18 +637,18 @@ export function PortfolioGantt({
     const leadRatio = hasSleepLead ? Math.min(3, sleepLeadDays / activeSpanDays) : 0;
     const leadPct = hasSleepLead ? Math.max(8, leadRatio * 100) : 0;
     const historicalStartStr = data._historicalStart
-      ? formatDateShort(new Date(data._historicalStart))
+      ? formatDateShort(ganttDay(data._historicalStart))
       : null;
     const reservationReason = data._reservationReason
       ? t(`planning.gantt.reservationReasons.${data._reservationReason}`, { defaultValue: data._reservationReason })
       : null;
     const sleepWeeks = hasSleepLead ? Math.max(1, Math.round(sleepLeadDays / 7)) : 0;
     const inactiveSegments: InactiveSegment[] = data._inactiveSegments || [];
-    const inactiveTooltipPart = inactiveSegments.length > 0 ? `\n${formatInactiveTooltip(inactiveSegments, t, (day) => formatDateShort(new Date(day)), locale)}` : '';
-    const fullStartStr = data._fullPlannedStart ? formatDateShort(new Date(data._fullPlannedStart)) : null;
-    const fullEndStr = data._fullPlannedEnd ? formatDateShort(new Date(data._fullPlannedEnd)) : null;
+    const inactiveTooltipPart = inactiveSegments.length > 0 ? `\n${formatInactiveTooltip(inactiveSegments, t, (day) => formatDateShort(ganttDay(day)), locale)}` : '';
+    const fullStartStr = data._fullPlannedStart ? formatDateShort(ganttDay(data._fullPlannedStart)) : null;
+    const fullEndStr = data._fullPlannedEnd ? formatDateShort(ganttDay(data._fullPlannedEnd)) : null;
     const contributorWindowPart = data._focusContributorName && data._focusContributorActiveStart && data._focusContributorActiveEnd
-      ? `\n${t('planning.gantt.tooltip.contributor')}${colon} ${data._focusContributorName}\n${t('planning.gantt.tooltip.contributorActive')}${colon} ${formatDateShort(new Date(data._focusContributorActiveStart))} - ${formatDateShort(new Date(data._focusContributorActiveEnd))}${fullStartStr && fullEndStr && (fullStartStr !== startStr || fullEndStr !== endStr) ? `\n${t('planning.gantt.tooltip.projectWindow')}${colon} ${fullStartStr} - ${fullEndStr}` : ''}`
+      ? `\n${t('planning.gantt.tooltip.contributor')}${colon} ${data._focusContributorName}\n${t('planning.gantt.tooltip.contributorActive')}${colon} ${formatDateShort(ganttDay(data._focusContributorActiveStart))} - ${formatDateShort(ganttDay(data._focusContributorActiveEnd))}${fullStartStr && fullEndStr && (fullStartStr !== startStr || fullEndStr !== endStr) ? `\n${t('planning.gantt.tooltip.projectWindow')}${colon} ${fullStartStr} - ${fullEndStr}` : ''}`
       : '';
     const interactionHint = [
       pinStartMode && !isReservation ? t('planning.gantt.tooltip.dragToPin') : null,
@@ -675,11 +664,11 @@ export function PortfolioGantt({
     const barEndMs = data.end ? new Date(data.end).getTime() : 0;
     const barSpanMs = barEndMs - barStartMs;
     const segmentOverlays = !isReservation && barSpanMs > 0 ? inactiveSegments.map((seg, idx) => {
-      const segStart = new Date(`${seg.from}T00:00:00Z`).getTime();
-      const segEnd = new Date(`${seg.to}T00:00:00Z`).getTime();
+      const segStart = ganttDay(seg.from).getTime();
+      const segEnd = ganttDay(seg.to, 1).getTime();
       const clippedStart = Math.max(segStart, barStartMs);
       const clippedEnd = Math.min(segEnd, barEndMs);
-      if (clippedEnd < clippedStart) return null;
+      if (clippedEnd <= clippedStart) return null;
       const leftPct = ((clippedStart - barStartMs) / barSpanMs) * 100;
       const widthPct = ((clippedEnd - clippedStart) / barSpanMs) * 100;
       return { type: seg.type, leftPct, widthPct, key: idx };
@@ -890,7 +879,7 @@ export function PortfolioGantt({
           readonly={ganttReadOnly}
           scales={scales}
           start={startDate}
-          end={endDate}
+          end={chartEnd}
           cellWidth={cellWidth}
           cellHeight={38}
           columns={columns}
