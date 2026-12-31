@@ -344,8 +344,8 @@ Kadratis cambia un estado que usted eligió en un solo caso. Una fila **Tratada*
 
 Cuando una versión deja de coincidir (la actualizó, la tecnología se retiró, una fuente cambió sus datos o descarta la versión), su fila ya no cuenta en ninguna parte:
 
-- **Aún Por revisar, nunca anunciada por correo**: la fila desaparece.
-- **Aún Por revisar, ya anunciada por correo**: la fila se queda, en gris, para que pueda saber qué fue de ella. La lista la muestra cuando marca **Descartada** o **Ya no coincide** en el filtro de la columna **Coincidencia**. El panel lateral da el motivo.
+- **Aún Por revisar, nunca anunciada por correo ni anotada**: la fila desaparece.
+- **Aún Por revisar, ya anunciada por correo o anotada**: la fila se queda, en gris, para que pueda saber qué fue de ella. La lista la muestra cuando marca **Descartada** o **Ya no coincide** en el filtro de la columna **Coincidencia**. El panel lateral da el motivo.
 - **Ya revisada**: la fila se queda, en gris, con su estado.
 
 Una fila que se quedó vuelve tal cual si la versión coincide de nuevo.

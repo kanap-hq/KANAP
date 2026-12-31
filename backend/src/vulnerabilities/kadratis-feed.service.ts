@@ -53,8 +53,7 @@ type Cursor = { generated_at?: string; first_generated_at?: string; previous_gen
  * notes, read whole from one public signed file into the platform table `vulnerability_vendor_fixes`.
  * Nothing is sent, no tenant is named. The vulnerability feed's run reads it after the NVD and
  * CVE.org, before the workspaces are matched and the e-mails (`NvdFeedService.run`). Its own switch,
- * off, makes the file held go (`forget`). Without a key (`kadratis-feed-keys.ts`) the source is neither
- * read nor shown.
+ * off, makes the file held go (`forget`). Without a key (`kadratis-feed-keys.ts`) the source is not read.
  *
  * Refusing is keeping: a file too large, wrongly signed, of another format, older than the one held
  * or with one malformed entry changes nothing, and the reason goes to `last_error`, which the

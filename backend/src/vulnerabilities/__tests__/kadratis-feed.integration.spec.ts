@@ -925,78 +925,127 @@ async function testTwoReaders() {
   });
 }
 
+/** The runs of the feed on the transaction of the spec, with the switch of the External feeds page. */
+function switchOn(runner: QueryRunner, tenantIds: string[], bytes: Buffer) {
+  const nothing = async () => undefined;
+  const statements: string[] = [];
+  const query = (sql: string, params?: unknown[]) => { statements.push(sql); return runner.query(sql, params); };
+  const pool = {
+    query,
+    createQueryRunner: () => ({ manager: runner.manager, query, connect: nothing, startTransaction: nothing, commitTransaction: nothing, rollbackTransaction: nothing, release: nothing }),
+  } as unknown as DataSource;
+  const page = { on: true, bytes, statements, duringTheDownload: () => undefined as void, moved: nothing as () => Promise<void> };
+  const settings = {
+    currentValue: async (_domain: string, key: string) => key === 'vulnerability_feed_enabled' || page.on,
+    onSwitched: (key: string, follow: () => Promise<void>) => { assert.equal(key, 'kadratis_feed_enabled'); page.moved = follow; },
+  };
+  const source = {
+    collect: async () => { const summary = await feedOn(runner).collect(runtime(page.bytes)); page.duringTheDownload(); return summary; },
+    forget: async () => { statements.push('forget'); return feedOn(runner).forget(); },
+  };
+  const passes = new NvdFeedService(pool, { register: () => false } as any, matcher, { claim: async () => [], send: nothing } as any, undefined, undefined, undefined, settings as any, source as any);
+  Object.assign(passes as any, {
+    tenantIds: async () => tenantIds, notifiedTenantIds: async () => new Set(),
+    collect: async () => ({ products: 0, requests: 0, cves: 0, failed_products: [], errors: [], tenants_matched: 0, rows_added: 0, rows_removed: 0 }),
+  });
+  passes.onModuleInit();
+  return Object.assign(page, { passes, move: async (on: boolean) => { page.on = on; await page.moved(); } });
+}
+
 /**
  * The switch of the feed, moved on the External feeds page: off, what the feed alone says goes and the rest follows
- * the NVD; on again, it comes back with its states and without an e-mail. The other tenant keeps its rows.
+ * the NVD; on again, it comes back with its states, its notes and without an e-mail. The other tenant keeps its rows.
  */
 async function testTheSwitch() {
   await inRolledBackTransaction(async (runner) => {
+    const OLD = 'CVE-2098-10004';
     await nvd(runner, KNOWN);
     const s = await seed(runner, 'switch', '13.2.1');
     const other = await seed(runner, 'switch-other', '13.2.1', null);
+    const patched = await seed(runner, 'switch-patched', '13.2.9');
     for (const { tenantId } of [s, other]) { await setTenant(runner, tenantId); await matcher.matchTenant(runner.manager, tenantId); }
-    await described(runner, NEW);
-    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
-    await run(runner, s.tenantId, file([added(NEW, SECOND), added(KNOWN, SECOND)], { generated_at: SECOND }));
+    for (const id of [NEW, OLD]) await described(runner, id);
+    await run(runner, s.tenantId, file([added(OLD, FIRST)], { generated_at: FIRST }));
+    const bytes = file([added(OLD, FIRST), added(NEW, SECOND), added(KNOWN, SECOND)], { generated_at: SECOND });
+    await run(runner, s.tenantId, bytes);
     await runner.query(`UPDATE technology_vulnerabilities SET state = 'handled', note = 'Patched' WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW]);
-    const withFeed = [[NEW, 'version_in_range', ['kadratis'], 'kadratis', '13.2.9'], [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'kadratis', '13.2.9']];
+    // No e-mail told of it and it is still to review: the note alone keeps it.
+    await runner.query(`UPDATE technology_vulnerabilities SET note = 'Ticket 12' WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, OLD]);
+    const choices = async () => (await runner.query(
+      `SELECT id, cve_id, state, note FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id = ANY($2::text[]) ORDER BY cve_id`, [s.tenantId, [NEW, OLD]]));
+    const chosen = await choices();
+    assert.deepEqual(chosen.map((row: any) => [row.cve_id, row.state, row.note]), [[NEW, 'handled', 'Patched'], [OLD, 'to_review', 'Ticket 12']]);
+    await setTenant(runner, patched.tenantId);
+    await matcher.matchTenant(runner.manager, patched.tenantId);
+
+    const alone = (cve: string) => [cve, 'version_in_range', ['kadratis'], 'kadratis', '13.2.9'];
+    const withFeed = [alone(NEW), [KNOWN, 'version_in_range', ['nvd', 'kadratis'], 'kadratis', '13.2.9'], alone(OLD)];
     const withoutFeed = [[KNOWN, 'version_in_range', ['nvd'], 'nvd', null]];
-    assert.deepEqual(await rowsOf(runner, s.tenantId), withFeed);
-
-    const nothing = async () => undefined;
-    const pool = {
-      query: (sql: string, params?: unknown[]) => runner.query(sql, params),
-      createQueryRunner: () => ({
-        manager: runner.manager, connect: nothing, startTransaction: nothing, commitTransaction: nothing, rollbackTransaction: nothing, release: nothing,
-        query: (sql: string, params?: unknown[]) => runner.query(sql, params),
-      }),
-    } as unknown as DataSource;
-    let on = true;
-    let duringTheDownload = () => undefined as void;
-    let moved = nothing as () => Promise<void>;
-    const settings = {
-      currentValue: async (_domain: string, key: string) => key === 'vulnerability_feed_enabled' || on,
-      onSwitched: (key: string, follow: () => Promise<void>) => { assert.equal(key, 'kadratis_feed_enabled'); moved = follow; },
-    };
-    let bytes = file([added(NEW, SECOND), added(KNOWN, SECOND)], { generated_at: SECOND });
-    const source = {
-      collect: async () => { const summary = await feedOn(runner).collect(runtime(bytes)); duringTheDownload(); return summary; },
-      forget: () => feedOn(runner).forget(),
-    };
-    const passes = new NvdFeedService(pool, { register: () => false } as any, matcher, NOTIFIER, undefined, undefined, undefined, settings as any, source as any);
-    (passes as any).tenantIds = async () => [s.tenantId, other.tenantId];
-    (passes as any).neverCollected = async () => [];
-    passes.onModuleInit();
-    const move = async (value: boolean) => { on = value; await moved(); await passes.whenIdle(); };
+    const toConfirm = [[KNOWN, 'sources_disagree', ['nvd'], 'nvd', null]];
+    const page = switchOn(runner, [s.tenantId, other.tenantId, patched.tenantId], bytes);
     const rows = async (tenantId: string) => { await setTenant(runner, tenantId); return rowsOf(runner, tenantId); };
+    const all = async () => [await rows(s.tenantId), await rows(other.tenantId), await rows(patched.tenantId)];
+    assert.deepEqual(await all(), [withFeed, withoutFeed, toConfirm]);
 
-    await move(false);
+    await page.move(false);
     assert.deepEqual([await held(runner), await sourceRow(runner)], [[], undefined], 'nothing of the file is kept');
-    assert.deepEqual([await rows(s.tenantId), await rows(other.tenantId)], [withoutFeed, withoutFeed]);
+    assert.deepEqual(await all(), [withoutFeed, withoutFeed, withoutFeed]);
+    assert.equal((await runner.query(`SELECT newly_concerned_at AS at FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id = $2`, [patched.tenantId, KNOWN]))[0].at, null,
+      'sure once the vendor is no longer heard: no news for the e-mails');
 
     // Turned off while the file is read: what was read goes again.
-    on = true;
-    duringTheDownload = () => { on = false; };
-    await moved();
-    await passes.whenIdle();
-    duringTheDownload = () => undefined;
+    page.duringTheDownload = () => { page.on = false; };
+    await page.move(true);
+    page.duringTheDownload = () => undefined;
     assert.deepEqual([await held(runner), await rows(s.tenantId)], [[], withoutFeed]);
 
-    await move(true);
-    assert.deepEqual([await rows(s.tenantId), await rows(other.tenantId)], [withFeed, withoutFeed]);
+    await page.move(true);
+    assert.deepEqual(await all(), [withFeed, withoutFeed, toConfirm]);
     await setTenant(runner, s.tenantId);
-    const [back] = await runner.query(`SELECT state, note FROM technology_vulnerabilities WHERE tenant_id = $1 AND cve_id = $2`, [s.tenantId, NEW]);
-    assert.deepEqual([back.state, back.note], ['handled', 'Patched'], 'the choice of the person is kept');
+    assert.deepEqual(await choices(), chosen, 'the same rows, with what the person wrote');
     assert.deepEqual(await run(runner, s.tenantId, null), [], 'known already: no e-mail');
+
+    // Turned off in the file: the next run lets go before the moment from which it looks for news.
+    page.on = false;
+    page.statements.length = 0;
+    await page.passes.run();
+    const [gone, news] = [page.statements.indexOf('forget'), page.statements.findIndex((sql) => sql.includes('clock_timestamp() AS started'))];
+    assert.ok(gone >= 0 && gone < news, `let go (${gone}) before the news (${news})`);
+    assert.deepEqual([await held(runner), ...await all()], [[], withoutFeed, withoutFeed, withoutFeed]);
+    await page.move(true);
+
     // What the vendor announces next is told as usual.
+    await setTenant(runner, s.tenantId);
     await described(runner, GONE);
-    bytes = file([added(NEW, SECOND), added(KNOWN, SECOND), added(GONE, THIRD)], { generated_at: THIRD });
-    assert.deepEqual(await run(runner, s.tenantId, bytes), [`${GONE}: 13.2.1`]);
+    assert.deepEqual(await run(runner, s.tenantId, file([added(OLD, FIRST), added(NEW, SECOND), added(KNOWN, SECOND), added(GONE, THIRD)], { generated_at: THIRD })), [`${GONE}: 13.2.1`]);
+  });
+}
+
+/** Told by an e-mail, said to be ruled out while the feed is off: its return is told, though no run saw it. */
+async function testRuledOutThenBack() {
+  await inRolledBackTransaction(async (runner) => {
+    await nvd(runner, GONE);
+    const s = await seed(runner, 'switch-told', '13.2.1');
+    await matcher.matchTenant(runner.manager, s.tenantId);
+    // The NVD says it is fixed in 13.2.0: without the feed, it rules the version out.
+    await nvd(runner, NEW, '13.2.0');
+    await run(runner, s.tenantId, file([], { generated_at: FIRST }));
+    const bytes = file([added(NEW, SECOND)], { generated_at: SECOND });
+    assert.deepEqual(await run(runner, s.tenantId, bytes), [`${NEW}: 13.2.1`]);
+    const page = switchOn(runner, [s.tenantId], bytes);
+    await page.move(false);
+    assert.deepEqual(await run(runner, s.tenantId, null), [], 'ruled out sends nothing by itself');
+    await nvd(runner, KNOWN);
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${KNOWN}: 13.2.1`, `${NEW} ruled out`]);
+    await page.move(true);
+    assert.deepEqual(await run(runner, s.tenantId, null), [`${NEW}: 13.2.1`], 'back between two runs');
+    assert.deepEqual(await run(runner, s.tenantId, null), [], 'once');
   });
 }
 
 const specs: Array<[string, () => Promise<void>]> = [
   ['the switch of the feed', testTheSwitch],
+  ['ruled out while the feed is off, then back', testRuledOutThenBack],
   ['a refused file changes nothing and says why', testRefusals],
   ['a signature that does not match yet', testSignatureMismatch],
   ['the state of the source', testStateOfTheSource],

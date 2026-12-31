@@ -411,6 +411,8 @@ export class NvdFeedService implements OnModuleInit {
   }
 
   private async runOnce(runtime: FeedRuntime): Promise<FeedSummary> {
+    // Turned off in the file, or while the vulnerabilities were off: let go before what this run looks at as news.
+    if (this.kadratisFeed && !(await this.kadratisOn())) await this.followKadratisSwitch();
     const unfinished = await this.markNvdAttempt();
     // The rows detected from now on, whatever writes them, are this run's news (notifications), with
     // those of a run that stopped before its e-mails: a CVE told already is not told again.
@@ -457,6 +459,8 @@ export class NvdFeedService implements OnModuleInit {
       } catch (error: any) {
         summary.errors.push(`Packages of tenant ${tenantId}: ${error?.message ?? error}`);
       }
+      // A switch moved during the run is followed first, without news.
+      await this.kadratisSwitch;
       try {
         const result = await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId));
         summary.tenants_matched += 1;
@@ -651,20 +655,23 @@ export class NvdFeedService implements OnModuleInit {
     return Array.from(new Set([...this.demandOpen, ...this.scheduledOpen, ...this.rematchProducts, ...this.rematchActive]));
   }
 
+  private kadratisOn(): Promise<boolean> {
+    return feedSwitchNow(this.installationSettings, 'kadratis_feed_enabled');
+  }
+
   /** The Kadratis feed read, or let go while its switch is off, even when it moves during the download. */
   private async readKadratis(): Promise<KadratisSummary | undefined> {
-    const on = () => feedSwitchNow(this.installationSettings, 'kadratis_feed_enabled');
-    if (await on()) {
+    if (await this.kadratisOn()) {
       const summary = await this.kadratisFeed?.collect();
-      if (await on()) return summary;
+      if (await this.kadratisOn()) return summary;
     }
     return this.kadratisFeed?.forget();
   }
 
   /**
-   * The switch of the Kadratis feed has moved on the External feeds page: the feed is read or let go, and
-   * the technologies it speaks of are matched, without waiting for a whole run. As the other matches
-   * between two runs, these send no e-mail. One switch after the other.
+   * The switch of the Kadratis feed has moved (on the External feeds page, or found off by a run): the feed
+   * is read or let go, and the technologies it speaks of are matched, without waiting for a whole run and
+   * without an e-mail. What cannot be matched waits for the next run. One switch after the other.
    */
   @NeverRejects()
   followKadratisSwitch(): Promise<void> {
@@ -674,14 +681,20 @@ export class NvdFeedService implements OnModuleInit {
       const before: string[] = await named();
       await this.readKadratis();
       const products = Array.from(new Set([...before, ...await named()]));
+      if (products.length === 0) return;
       for (const tenantId of await this.tenantIds()) {
         const technologies: Array<{ id: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
           `SELECT id FROM technologies WHERE tenant_id = $1 AND catalog_key = ANY($2::text[])${everyKind('the feed follows all that is tracked')}`,
           [tenantId, products],
         ));
-        for (const { id } of technologies) this.addDue({ tenantId, technologyId: id, products: [] }, Date.now());
+        for (const { id } of technologies) {
+          try {
+            await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId, id, { silent: true }));
+          } catch (error: any) {
+            this.logger.warn(`[${NVD_FEED_TASK_NAME}] matching of technology ${id} after the switch of the Kadratis feed: ${String(error?.message ?? error).slice(0, 300)}`);
+          }
+        }
       }
-      void this.drain();
     }).catch((error: any) => this.logger.warn(`[${NVD_FEED_TASK_NAME}] the switch of the Kadratis feed waits for the next run: ${String(error?.message ?? error).slice(0, 300)}`));
     return this.kadratisSwitch;
   }

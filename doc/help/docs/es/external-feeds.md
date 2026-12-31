@@ -47,7 +47,7 @@ Consulte [Paquetes Linux](vulnerabilities.md#linux-packages) para el efecto en s
 - **Qué se envía**: nada sobre sus tecnologías. Kadratis descarga el archivo entero y después lo compara con sus versiones en su propio servidor.
 - **De dónde viene**: `raw.githubusercontent.com`. En una instalación local, `KADRATIS_FEED_URL` indica una réplica (consulte [Configuración on-premise](on-premise/configuration.md#optional-vulnerabilities)).
 - **Qué se rechaza**: un archivo dañado, mal firmado, más antiguo que el último leído o fechado más de un día en el futuro. Las correcciones ya leídas se conservan, y una línea da el motivo.
-- **Cuando la desactiva**: Kadratis deja de descargar el archivo y retira las correcciones ya leídas. En unos instantes, las vulnerabilidades que solo encuentra esta fuente salen de las listas, y las demás siguen a la NVD y a CVE.org. Cuando la vuelve a activar, regresan con los estados que usted había elegido.
+- **Cuando la desactiva**: Kadratis deja de descargar el archivo y retira las correcciones ya leídas. En unos instantes, las vulnerabilidades que solo encuentra esta fuente salen de las listas, y las demás siguen a la NVD y a CVE.org. Cuando la vuelve a activar, regresan con sus estados y sus notas. No se envía ningún correo en ninguno de los dos casos, ni por lo que los editores anunciaron entretanto. Un cambio en el archivo de configuración se aplica en la lectura siguiente.
 - **Licencia**: cualquiera puede reutilizar el archivo con la licencia CC BY-SA 4.0, citando a Kadratis. Es público, en el repositorio de GitHub [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories).
 
 Consulte [Cómo las encuentra Kadratis](vulnerabilities.md#como-las-encuentra-kanap) para el efecto en sus vulnerabilidades.

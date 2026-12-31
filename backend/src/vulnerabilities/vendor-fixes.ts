@@ -10,7 +10,7 @@ import { everyKind } from '../technologies/software-kind';
 /** The row of the Kadratis advisories feed in `vulnerability_feed_sources`, and its name in the matching. */
 export const KADRATIS_SOURCE = 'kadratis';
 
-/** Whether this version ships a key to check the feed: without one, the source is neither read nor shown. */
+/** Whether this version ships a key to check the feed: without one, the source is not read, and its switch has nothing to say. */
 export const kadratisFeedShipped = (): boolean => KADRATIS_FEED_KEYS.length > 0;
 
 /** Off when either switch is off, as the CVE.org list (`cveListEnabled`). */

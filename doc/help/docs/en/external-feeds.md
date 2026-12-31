@@ -47,7 +47,7 @@ See [Linux packages](vulnerabilities.md#linux-packages) for the effect on your v
 - **What is sent**: nothing about your technologies. Kadratis downloads the whole file, then compares it with your versions on its own server.
 - **Where it comes from**: `raw.githubusercontent.com`. On-premise, `KADRATIS_FEED_URL` names a mirror (see [On-premise configuration](on-premise/configuration.md#optional-vulnerabilities)).
 - **What is refused**: a file that is damaged, wrongly signed, older than the last one read, or dated more than a day ahead. The fixes already read are kept, and a line gives the reason.
-- **When you turn it off**: Kadratis stops downloading the file and removes the fixes it had read. Within moments, the vulnerabilities that only this source finds leave the lists, and the others follow the NVD and CVE.org. When you turn it on again, they come back with the states you had set.
+- **When you turn it off**: Kadratis stops downloading the file and removes the fixes it had read. Within moments, the vulnerabilities that only this source finds leave the lists, and the others follow the NVD and CVE.org. When you turn it on again, they come back with the states and notes you had set. No email goes out either way, nor for what the vendors announced in between. A change in the configuration file applies at the next reading.
 - **License**: anyone may reuse the file under CC BY-SA 4.0, by crediting Kadratis. It is public, in the [kadratis-advisories](https://github.com/kanap-hq/kadratis-advisories) repository on GitHub.
 
 See [How Kadratis finds them](vulnerabilities.md#how-kanap-finds-them) for the effect on your vulnerabilities.

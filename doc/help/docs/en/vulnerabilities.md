@@ -344,8 +344,8 @@ Kadratis changes a state you chose in one case. A **Handled** row goes back to *
 
 When a version no longer matches (you upgraded it, the technology was retired, a source changed its data or rules the version out), its row counts nowhere any more:
 
-- **Still To review, never announced by email**: the row goes away.
-- **Still To review, already announced by email**: the row stays, greyed out, so that you can find out what became of it. The list shows it when you tick **Ruled out** or **No longer matches** in the filter of the **Match** column. The side panel gives the reason.
+- **Still To review, never announced by email and never noted**: the row goes away.
+- **Still To review, already announced by email or noted**: the row stays, greyed out, so that you can find out what became of it. The list shows it when you tick **Ruled out** or **No longer matches** in the filter of the **Match** column. The side panel gives the reason.
 - **Reviewed**: the row stays, greyed out, with its state.
 
 A row that stayed comes back as it was if the version matches again.

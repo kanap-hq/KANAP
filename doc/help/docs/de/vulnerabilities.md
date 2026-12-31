@@ -344,8 +344,8 @@ Kadratis ändert einen Status, den Sie gewählt haben, nur in einem Fall. Eine Z
 
 Wenn eine Version nicht mehr zutrifft (Sie haben sie aktualisiert, die Technologie wurde außer Betrieb genommen, eine Quelle hat ihre Daten geändert oder widerlegt, dass die Version betroffen ist), zählt ihre Zeile nirgends mehr:
 
-- **Noch Zu prüfen, nie per E-Mail gemeldet**: Die Zeile verschwindet.
-- **Noch Zu prüfen, bereits per E-Mail gemeldet**: Die Zeile bleibt, ausgegraut, damit Sie nachlesen können, was aus ihr geworden ist. Die Liste zeigt sie, wenn Sie im Filter der Spalte **Abgleich** **Widerlegt** oder **Trifft nicht mehr zu** anhaken. Der Seitenbereich nennt den Grund.
+- **Noch Zu prüfen, nie per E-Mail gemeldet und ohne Notiz**: Die Zeile verschwindet.
+- **Noch Zu prüfen, bereits per E-Mail gemeldet oder mit Notiz**: Die Zeile bleibt, ausgegraut, damit Sie nachlesen können, was aus ihr geworden ist. Die Liste zeigt sie, wenn Sie im Filter der Spalte **Abgleich** **Widerlegt** oder **Trifft nicht mehr zu** anhaken. Der Seitenbereich nennt den Grund.
 - **Bereits geprüft**: Die Zeile bleibt, ausgegraut, mit ihrem Status.
 
 Eine Zeile, die geblieben ist, kehrt unverändert zurück, wenn die Version wieder zutrifft.

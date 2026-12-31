@@ -1,7 +1,7 @@
 /**
  * The Ed25519 public keys (PEM, SPKI) that sign the Kadratis advisories feed: the current one and
  * the backup one. One valid signature is enough, so a lost key does not force every installation to
- * update. With an empty list, the feed would be neither read nor shown.
+ * update. With an empty list, the feed would not be read.
  *
  * Only the keys of `keys/` in the public repository `kanap-hq/kadratis-advisories` belong here,
  * never the test key of its `example/` folder.

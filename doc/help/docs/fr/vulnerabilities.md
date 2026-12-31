@@ -344,8 +344,8 @@ Kadratis change un état que vous avez choisi dans un seul cas. Une ligne **Trai
 
 Quand une version ne correspond plus (vous l'avez mise à jour, la technologie a été retirée, une source a changé ses données ou écarte la version), sa ligne ne compte plus nulle part :
 
-- **Encore À traiter, jamais annoncée par e-mail** : la ligne disparaît.
-- **Encore À traiter, déjà annoncée par e-mail** : la ligne reste, grisée, pour que vous puissiez savoir ce qu'elle est devenue. La liste l'affiche quand vous cochez **Écartée** ou **Ne correspond plus** dans le filtre de la colonne **Correspondance**. Le panneau latéral donne la raison.
+- **Encore À traiter, jamais annoncée par e-mail ni annotée** : la ligne disparaît.
+- **Encore À traiter, déjà annoncée par e-mail ou annotée** : la ligne reste, grisée, pour que vous puissiez savoir ce qu'elle est devenue. La liste l'affiche quand vous cochez **Écartée** ou **Ne correspond plus** dans le filtre de la colonne **Correspondance**. Le panneau latéral donne la raison.
 - **Déjà examinée** : la ligne reste, grisée, avec son état.
 
 Une ligne qui est restée revient telle quelle si la version correspond de nouveau.
