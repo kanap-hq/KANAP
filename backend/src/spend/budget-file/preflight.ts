@@ -19,6 +19,7 @@ import { BudgetFileRead, firstAmountYear, interpretBudgetFile, InterpretedRow, F
 import { tokenError } from './token';
 import { columnOfMeasure } from './columns';
 import { hintState, LineIndex, lineState, RowKeys, rowSums, unusual } from './lookalikes';
+import { isEmailShape } from '../../common/text-scan';
 import { DATA_ACCESS_LEAVES_ACCESS_MESSAGE, DATA_ACCESS_PLACEMENT_MESSAGE } from '../../data-access/line-write-checks';
 import {
   accentFreeKey,
@@ -86,8 +87,6 @@ const MISSING_LABELS: Record<string, { one: string; many: string; where: string 
   users: { one: 'user', many: 'users', where: 'Administration > Users' },
   projects: { one: 'project', many: 'projects', where: 'Portfolio > Projects' },
 };
-
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Records an error of the row's `column`: its English sentence, and the code and values the interface translates. */
 type Fail = (column: string | null, message: string, code?: string, params?: BudgetFileSentence['params']) => void;
@@ -1321,7 +1320,7 @@ function resolveOwners(
       }
       continue;
     }
-    if (!EMAIL.test(cell.text)) {
+    if (!isEmailShape(cell.text)) {
       fail(owner.id, `${owner.id} is invalid.`, 'CSV_EMAIL_INVALID', { value: cell.text });
       continue;
     }
