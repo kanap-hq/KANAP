@@ -39,6 +39,7 @@ import {
   AgentQueueLiveTargetLike,
   AiAgentWorkQueueService,
   DEFAULT_APPROVAL_TTL_SECONDS,
+  FailedWorkItemRun,
   markWorkItemAttemptFailure,
   monitoringAlertDedupKey,
   resolveAuditEventLinks,
@@ -4252,6 +4253,8 @@ export class AiAgentControlService {
       provider_key: binding.providerKey,
       ...agentMetadata,
     };
+    let attemptRunId: string | null = null;
+    const runLlmUsageLedger: RunLlmUsageEstimate = { estimatedTokens: 0, estimatedCostEur: 0 };
     try {
       const applicability = await this.providers.getApplicability(context, binding.providerKind, binding.providerKey);
       if (!applicability.available) {
@@ -4273,6 +4276,7 @@ export class AiAgentControlService {
           metadata: baseMetadata,
         },
       });
+      attemptRunId = alertResult.run_id;
       leasedWorkItem = await this.agentQueue.markRunning(context, leasedWorkItem, alertResult.run_id);
       allEvidenceIds.push(...await this.evidenceIdsForTool(context, alertResult.tool_execution_id));
       const alert = adapterData<MonitoringAlertLike>(alertResult.output);
@@ -4334,12 +4338,8 @@ export class AiAgentControlService {
       // cleared-alert escape, before any LLM work (ticketing triage placement).
       await this.builtinQuota?.reserveRun(context);
 
-      // PR #95 discipline: run-scoped ledger charged with ACTUAL per-stage
+      // PR #95 discipline: the run-scoped ledger is charged with ACTUAL per-stage
       // usage, never a whole-run snapshot estimate.
-      const runLlmUsageLedger: RunLlmUsageEstimate = {
-        estimatedTokens: 0,
-        estimatedCostEur: 0,
-      };
       const currentRunLlmUsage = (): RunLlmUsageEstimate => ({
         estimatedTokens: runLlmUsageLedger.estimatedTokens,
         estimatedCostEur: runLlmUsageLedger.estimatedCostEur,
@@ -5067,12 +5067,7 @@ export class AiAgentControlService {
       };
     } catch (error) {
       if (this.agentQueue && leasedWorkItem) {
-        await this.agentQueue.failWorkItem(context, leasedWorkItem, error);
-        // Savepoint-wrapped callers (the monitoring poller) roll this
-        // bookkeeping back together with the failed attempt's writes; the
-        // marker lets them re-apply it after the rollback so attempt counting,
-        // backoff and dead-lettering survive on the poller path.
-        markWorkItemAttemptFailure(error, leasedWorkItem.id);
+        await this.failLeasedWorkItem(context, leasedWorkItem, error, { runId: attemptRunId, ...runLlmUsageLedger });
       }
       throw error;
     }
@@ -5236,6 +5231,8 @@ export class AiAgentControlService {
       ...agentMetadata,
       proposal_expires_at: proposalExpiresAt,
     };
+    let attemptRunId: string | null = null;
+    const runLlmUsageLedger: RunLlmUsageEstimate = { estimatedTokens: 0, estimatedCostEur: 0 };
     try {
       const applicability = await this.providers.getApplicability(context, 'ticketing', target.provider_key);
       if (!applicability.available) {
@@ -5247,10 +5244,6 @@ export class AiAgentControlService {
 
       let stepIndex = 1;
       const allEvidenceIds: string[] = [];
-      const runLlmUsageLedger: RunLlmUsageEstimate = {
-        estimatedTokens: 0,
-        estimatedCostEur: 0,
-      };
       const currentRunLlmUsage = (): RunLlmUsageEstimate => ({
         estimatedTokens: runLlmUsageLedger.estimatedTokens,
         estimatedCostEur: runLlmUsageLedger.estimatedCostEur,
@@ -5279,6 +5272,7 @@ export class AiAgentControlService {
           metadata: baseMetadata,
         },
       });
+      attemptRunId = ticketResult.run_id;
       if (leasedWorkItem && this.agentQueue) {
         leasedWorkItem = await this.agentQueue.markRunning(context, leasedWorkItem, ticketResult.run_id);
       }
@@ -7730,9 +7724,28 @@ export class AiAgentControlService {
     };
     } catch (error) {
       if (this.agentQueue && leasedWorkItem) {
-        await this.agentQueue.failWorkItem(context, leasedWorkItem, error);
+        await this.failLeasedWorkItem(context, leasedWorkItem, error, { runId: attemptRunId, ...runLlmUsageLedger });
       }
       throw error;
+    }
+  }
+
+  // The pollers run an attempt in a savepoint and roll this bookkeeping back with the rest of the
+  // attempt: the mark lets them write it again. It comes first, because failWorkItem itself fails
+  // when a database error has already aborted the transaction.
+  private async failLeasedWorkItem(
+    context: AiExecutionContextWithManager,
+    workItem: AiAgentWorkItem,
+    error: unknown,
+    run: FailedWorkItemRun,
+  ): Promise<void> {
+    markWorkItemAttemptFailure(error, workItem.id, run);
+    try {
+      await this.agentQueue?.failWorkItem(context, workItem, error);
+    } catch (bookkeepingError) {
+      this.logger.warn(
+        `Could not record the failure of work item ${workItem.id}: ${bookkeepingError instanceof Error ? bookkeepingError.message : String(bookkeepingError)}`,
+      );
     }
   }
 

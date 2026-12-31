@@ -133,30 +133,36 @@ export function monitoringAlertTouchedForOccurrence(
   return true;
 }
 
-// Failed-attempt marker for savepoint-wrapped callers (the monitoring poller):
-// a ROLLBACK TO SAVEPOINT reverts EVERYTHING the failed attempt wrote —
-// acquireWorkItem's attempt_count increment AND failWorkItem's
-// failed/dead_letter + backoff bookkeeping — while the attempt's externalized
-// costs (detached built-in quota reservation, real LLM tokens) survive. The
-// control service stamps the error when a leased attempt failed; the caller
-// re-applies the failure bookkeeping after its rollback so retry backoff and
-// dead-lettering keep working. Without it a deterministically failing
-// diagnosis would return to 'queued' with a past next_attempt_at and retry at
-// full cost on every cron tick, forever.
-const FAILED_WORK_ITEM_ATTEMPT_MARKER = 'kanapFailedWorkItemAttemptId';
+// Failed-attempt marker for `runWorkItemInSavepoint`: a ROLLBACK TO SAVEPOINT
+// reverts EVERYTHING the failed attempt wrote (the attempt counted by
+// acquireWorkItem, the failed/dead_letter transition and backoff of
+// failWorkItem, the run and its usage) while its external costs survive
+// (detached built-in quota reservation, real LLM tokens). The control service
+// stamps the error when a leased attempt failed; the bookkeeping is written
+// again after the rollback, so backoff, dead-lettering and the daily caps hold.
+const FAILED_WORK_ITEM_ATTEMPT_MARKER = 'kanapFailedWorkItemAttempt';
 
-export function markWorkItemAttemptFailure(error: unknown, workItemId: string): void {
+/** The run an attempt started before it failed, and what it had used by then. */
+export type FailedWorkItemRun = {
+  runId: string | null;
+  estimatedTokens: number;
+  estimatedCostEur: number;
+};
+
+type FailedWorkItemAttempt = { workItemId: string; run: FailedWorkItemRun };
+
+export function markWorkItemAttemptFailure(error: unknown, workItemId: string, run: FailedWorkItemRun): void {
   if (error && typeof error === 'object') {
-    (error as Record<string, unknown>)[FAILED_WORK_ITEM_ATTEMPT_MARKER] = workItemId;
+    (error as Record<string, unknown>)[FAILED_WORK_ITEM_ATTEMPT_MARKER] = { workItemId, run } satisfies FailedWorkItemAttempt;
   }
 }
 
-export function failedWorkItemAttemptId(error: unknown): string | null {
+function failedWorkItemAttempt(error: unknown, workItemId: string): FailedWorkItemAttempt | null {
   if (!error || typeof error !== 'object') {
     return null;
   }
-  const id = (error as Record<string, unknown>)[FAILED_WORK_ITEM_ATTEMPT_MARKER];
-  return typeof id === 'string' && id.trim().length > 0 ? id : null;
+  const attempt = (error as Record<string, unknown>)[FAILED_WORK_ITEM_ATTEMPT_MARKER] as FailedWorkItemAttempt | undefined;
+  return attempt?.workItemId === workItemId ? attempt : null;
 }
 
 const ACTIVE_WORK_ITEM_STATUSES = new Set(['queued', 'leased', 'running', 'waiting_approval', 'failed']);
@@ -242,7 +248,7 @@ export type TargetReviewReadiness = {
   ready: boolean;
   changed: boolean;
   due: boolean;
-  reason: 'first_review' | 'changed' | 'scheduled' | 'not_due' | 'pending_proposal';
+  reason: 'first_review' | 'changed' | 'scheduled' | 'not_due' | 'pending_proposal' | 'attempts_exhausted';
 };
 
 export type TargetClaimAcquireResult = {
@@ -1408,10 +1414,10 @@ export class AiAgentWorkQueueService {
       where: {
         tenant_id: context.tenantId,
         agent_definition_id: definition.id,
+        dedup_key: dedupKey,
       },
     });
     const matching = rows
-      .filter((row) => row.dedup_key === dedupKey)
       .sort((left, right) => {
         const leftTime = left.updated_at instanceof Date ? left.updated_at.getTime() : Date.parse(String(left.updated_at ?? ''));
         const rightTime = right.updated_at instanceof Date ? right.updated_at.getTime() : Date.parse(String(right.updated_at ?? ''));
@@ -1840,6 +1846,105 @@ export class AiAgentWorkQueueService {
     return saved;
   }
 
+  /**
+   * Runs one queued work item inside a SAVEPOINT, for the pollers: a failure rolls back that item
+   * only, and the cycle transaction stays usable. The failure bookkeeping, rolled back with the
+   * rest, is written again. A plain call when the manager exposes no raw query (in-memory tests).
+   */
+  async runWorkItemInSavepoint(
+    context: AiExecutionContextWithManager,
+    workItemId: string,
+    attempt: () => Promise<unknown>,
+  ): Promise<void> {
+    const query = (context.manager as { query?: (sql: string) => Promise<unknown> }).query;
+    if (typeof query !== 'function') {
+      await attempt();
+      return;
+    }
+    const savepoint = `work_item_${workItemId.replace(/[^a-z0-9]/gi, '')}`;
+    await query.call(context.manager, `SAVEPOINT ${savepoint}`);
+    try {
+      await attempt();
+      await query.call(context.manager, `RELEASE SAVEPOINT ${savepoint}`);
+    } catch (error) {
+      await query.call(context.manager, `ROLLBACK TO SAVEPOINT ${savepoint}`);
+      await this.reapplyWorkItemFailureAfterRollback(context, workItemId, error);
+      throw error;
+    }
+  }
+
+  // Mirrors, in the restored transaction, what the rolled-back attempt had persisted: one consumed
+  // attempt, the failed (or dead_letter) transition with its backoff, and the run that used tokens.
+  // Only for an error marked as a LEASED attempt failure: a failure before the lease (e.g. a claim
+  // held by another agent) never consumed an attempt and simply retries next cycle.
+  private async reapplyWorkItemFailureAfterRollback(
+    context: AiExecutionContextWithManager,
+    workItemId: string,
+    error: unknown,
+  ): Promise<void> {
+    try {
+      const workItem = await this.workItemRepo(context).findOne({ where: { id: workItemId, tenant_id: context.tenantId } });
+      if (!workItem || workItem.status === 'completed' || workItem.status === 'dead_letter' || workItem.status === 'waiting_approval') {
+        return;
+      }
+      const attempt = failedWorkItemAttempt(error, workItemId);
+      if (attempt) {
+        workItem.attempt_count += 1;
+        if (attempt.run.runId) {
+          await this.restoreFailedRun(context, workItem, attempt.run, attempt.run.runId, error);
+        }
+      } else if (workItem.attempt_count < workItem.max_attempts) {
+        return;
+      }
+      // failWorkItem dead-letters when attempt_count has reached max_attempts,
+      // otherwise schedules the configured retry backoff.
+      await this.failWorkItem(context, workItem, error);
+    } catch (bookkeepingError) {
+      // Never mask the original failure: the poller's caller already records
+      // it; a bookkeeping failure here only costs one extra retry cycle.
+      this.logger.warn(
+        `Could not re-apply failure bookkeeping for work item ${workItemId}: ${bookkeepingError instanceof Error ? bookkeepingError.message : String(bookkeepingError)}`,
+      );
+    }
+  }
+
+  // The run row of the rolled-back attempt, kept with its estimated usage: the daily caps count
+  // the rows of ai_runs, and its steps are gone with the savepoint.
+  private async restoreFailedRun(
+    context: AiExecutionContextWithManager,
+    workItem: AiAgentWorkItem,
+    run: FailedWorkItemRun,
+    runId: string,
+    error: unknown,
+  ): Promise<void> {
+    const definition = await this.definitionRepo(context).findOne({
+      where: { id: workItem.agent_definition_id, tenant_id: context.tenantId },
+    });
+    if (!definition) {
+      return;
+    }
+    const message = error instanceof Error ? error.message : String(error || 'Agent work item failed.');
+    const now = new Date();
+    const repo = this.runRepo(context);
+    await repo.save(repo.create({
+      id: runId,
+      tenant_id: context.tenantId,
+      user_id: context.userId || null,
+      invocation_channel: 'internal',
+      trigger_kind: 'internal',
+      status: 'failed',
+      output_summary: { error: message.slice(0, 2000) },
+      usage_json: { estimated_tokens: run.estimatedTokens },
+      cost_json: { estimated_cost_eur: run.estimatedCostEur },
+      metadata_json: this.agentExecutionMetadata(definition, workItem),
+      started_at: now,
+      completed_at: now,
+      created_at: now,
+      updated_at: now,
+    }));
+    workItem.last_run_id = runId;
+  }
+
   // Keeps the error of every attempt (last_error only ever shows the final one), so a
   // dead-lettered item still tells the operator how attempt 1 differed from attempt 3.
   private appendWorkItemFailure(workItem: AiAgentWorkItem, message: string, now: Date): void {
@@ -2084,8 +2189,12 @@ export class AiAgentWorkQueueService {
       })).get(targetRef)
       ?? [];
     const occupied = livePending.some((action) => activePendingAction(action, now.getTime()));
-    const ready = !existing || changed || (due && !occupied);
-    const reason: TargetReviewReadiness['reason'] = !existing
+    const candidate = !existing || changed || (due && !occupied);
+    const exhausted = candidate && await this.ticketAttemptsExhausted(context, input.definition, targetRef, externalUpdatedAt);
+    const ready = candidate && !exhausted;
+    const reason: TargetReviewReadiness['reason'] = exhausted
+      ? 'attempts_exhausted'
+      : !existing
       ? 'first_review'
       : changed
         ? 'changed'
@@ -2113,6 +2222,30 @@ export class AiAgentWorkQueueService {
       due,
       reason,
     };
+  }
+
+  // A ticket whose last work item used up its attempts waits for the ticket to change. A person can
+  // still run the agent on it by hand: that path does not go through the review readiness.
+  private async ticketAttemptsExhausted(
+    context: AiExecutionContextWithManager,
+    definition: AiAgentDefinition,
+    targetRef: string,
+    externalUpdatedAt: Date | null,
+  ): Promise<boolean> {
+    const binding = requireTicketingBinding(definition);
+    const latest = await this.findLatestWorkItemForDedupKey(context, definition, this.workItemDedupKey({
+      agentDefinitionId: definition.id,
+      providerKind: binding.providerKind,
+      providerKey: binding.providerKey,
+      objectType: 'ticket',
+      objectRef: targetRef,
+      workKind: HELP_DESK_TICKETING_TRIAGE_WORK_KIND,
+    }));
+    if (latest?.status !== 'dead_letter') {
+      return false;
+    }
+    const seenAt = dateFromUnknown(latest.source_object_updated_at ?? latest.updated_at);
+    return !externalUpdatedAt || !seenAt || externalUpdatedAt.getTime() <= seenAt.getTime();
   }
 
   private claimActive(state: AiAgentTargetState, now = new Date()): boolean {

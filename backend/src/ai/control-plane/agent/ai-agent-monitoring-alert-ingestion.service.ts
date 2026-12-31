@@ -16,7 +16,6 @@ import { evaluateSubscriptionAccess } from '../../../billing/subscription-freeze
 import { MonitoringAlert } from '../providers/provider.types';
 import {
   AiAgentWorkQueueService,
-  failedWorkItemAttemptId,
   MONITORING_ALERT_DIAGNOSTIC_WORK_KIND,
   MonitoringIngestionConfig,
   monitoringAlertDedupKey,
@@ -630,7 +629,8 @@ export class AiAgentMonitoringAlertIngestionService implements OnModuleInit {
       try {
         // Isolate each diagnosis in a savepoint so one item's DB error rolls
         // back only that item, not the whole tenant cycle transaction.
-        await this.runDiagnosisInSavepoint(context, diagnosisContext, item.id);
+        await this.queue.runWorkItemInSavepoint(diagnosisContext, item.id, () =>
+          this.control.runMonitoringDiagnosis(diagnosisContext, { work_item_id: item.id }));
         summary.processed += 1;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -742,77 +742,6 @@ export class AiAgentMonitoringAlertIngestionService implements OnModuleInit {
       last_audit_event_id: event.id,
       last_error: message,
     });
-  }
-
-  // Run one work-item diagnosis inside a SAVEPOINT so a failure rolls back only
-  // that item and leaves the surrounding cycle transaction usable. Falls back
-  // to a plain call when the manager exposes no raw query (e.g. the in-memory
-  // test manager).
-  private async runDiagnosisInSavepoint(
-    context: AiExecutionContextWithManager,
-    diagnosisContext: AiExecutionContextWithManager,
-    workItemId: string,
-  ): Promise<void> {
-    const query = (context.manager as { query?: (sql: string) => Promise<unknown> }).query;
-    if (typeof query !== 'function') {
-      await this.control.runMonitoringDiagnosis(diagnosisContext, { work_item_id: workItemId });
-      return;
-    }
-    const savepoint = `srediag_${workItemId.replace(/[^a-z0-9]/gi, '')}`;
-    await query.call(context.manager, `SAVEPOINT ${savepoint}`);
-    try {
-      await this.control.runMonitoringDiagnosis(diagnosisContext, { work_item_id: workItemId });
-      await query.call(context.manager, `RELEASE SAVEPOINT ${savepoint}`);
-    } catch (error) {
-      await query.call(context.manager, `ROLLBACK TO SAVEPOINT ${savepoint}`);
-      // The rollback reverted the failed attempt's bookkeeping (lease +
-      // attempt_count from acquireWorkItem AND the failed/dead_letter +
-      // backoff transition failWorkItem already wrote) while the attempt's
-      // external costs survived (detached built-in quota reservation, real
-      // LLM tokens). Re-apply the failure bookkeeping in the restored
-      // transaction — otherwise the item returns to 'queued' with a past
-      // next_attempt_at and retries at full cost every cron tick forever,
-      // with max_attempts/backoff/dead-letter reduced to dead code.
-      await this.reapplyWorkItemFailureAfterRollback(context, workItemId, error);
-      throw error;
-    }
-  }
-
-  // Mirrors, in the restored transaction, what acquireWorkItem+failWorkItem
-  // persisted inside the rolled-back savepoint: one consumed attempt and the
-  // failed (or dead_letter) transition with retry backoff. Only runs when the
-  // control service marked the error as a LEASED attempt failure — pre-lease
-  // failures (e.g. a claim held by another agent) never consumed an attempt
-  // and simply retry next cycle.
-  private async reapplyWorkItemFailureAfterRollback(
-    context: AiExecutionContextWithManager,
-    workItemId: string,
-    error: unknown,
-  ): Promise<void> {
-    try {
-      const repo = context.manager.getRepository(AiAgentWorkItem);
-      const workItem = await repo.findOne({ where: { id: workItemId, tenant_id: context.tenantId } });
-      if (!workItem || workItem.status === 'completed' || workItem.status === 'dead_letter' || workItem.status === 'waiting_approval') {
-        return;
-      }
-      const leasedAttempt = failedWorkItemAttemptId(error) === workItemId;
-      if (leasedAttempt) {
-        // Re-apply the increment the rolled-back acquireWorkItem made: the
-        // attempt genuinely ran (and its quota reservation survived).
-        workItem.attempt_count += 1;
-      } else if (workItem.attempt_count < workItem.max_attempts) {
-        return;
-      }
-      // failWorkItem dead-letters when attempt_count has reached max_attempts,
-      // otherwise schedules the configured retry backoff.
-      await this.queue.failWorkItem(context, workItem, error);
-    } catch (bookkeepingError) {
-      // Never mask the original failure: the poller's caller already records
-      // it; a bookkeeping failure here only costs one extra retry cycle.
-      this.logger.warn(
-        `Could not re-apply failure bookkeeping for work item ${workItemId}: ${bookkeepingError instanceof Error ? bookkeepingError.message : String(bookkeepingError)}`,
-      );
-    }
   }
 
   private async loadDefinitions(
