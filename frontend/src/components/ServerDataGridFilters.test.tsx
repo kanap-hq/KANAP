@@ -552,7 +552,10 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     }
   }, 30_000);
 
-  it('date filter: a page that rebuilds its columns under the open menu keeps the filter', async () => {
+  /** What a page does when it builds its columns at each render: the grid gets new ones after each filter. */
+  const rebuildColumns = (api: () => any) => act(() => { api().setGridOption('columnDefs', api().getColumnDefs().map((col: object) => ({ ...col }))); });
+
+  it('date filter: a page that rebuilds its columns under the open menu keeps the filter and the field', async () => {
     layoutPopups();
     const { api } = await mount({ withDateColumn: true, withDateMenu: true });
     fireEvent.click(floatingFilterCell('due').querySelector('button')!);
@@ -562,14 +565,46 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     fireEvent.keyDown(field(), { key: 'Enter' });
     await waitFor(() => expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00'));
     const before = field();
-    act(() => { api().setGridOption('columnDefs', api().getColumnDefs()!.map((col: object) => ({ ...col }))); });
-    await waitFor(() => expect(field()).not.toBe(before));
+    rebuildColumns(api);
     await quiet();
+    // The very same field: a calendar opened from it stays.
+    expect(field()).toBe(before);
     expect(document.activeElement).toBe(field());
     expect(field().value).toBe('02/01/2025');
     act(() => field().blur());
     await quiet();
     expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00');
+  }, 30_000);
+
+  it('date filter: "Between" chosen over another condition stays when the page rebuilds its columns', async () => {
+    layoutPopups();
+    const { api } = await mount({ withDateColumn: true, withDateMenu: true, initialFilterModel: { due: { filterType: 'date', type: 'greaterThan', dateFrom: '2025-01-01 00:00:00', dateTo: null } } });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    const picker = () => document.querySelector('.ag-popup .ag-filter-select .ag-picker-field-wrapper') as HTMLElement;
+    await waitFor(() => expect(picker()?.textContent).toMatch(/after|greater/i));
+    await quiet();
+    const chosen = () => picker().textContent;
+    fireEvent.mouseDown(picker());
+    fireEvent.click(picker());
+    const between = await waitFor(() => {
+      const item = Array.from(document.querySelectorAll('.ag-select-list-item')).find((el) => /between|range/i.test(el.textContent ?? ''));
+      expect(item).toBeTruthy();
+      return item!;
+    });
+    fireEvent.mouseDown(between);
+    await waitFor(() => expect(chosen()).toMatch(/between|range/i));
+    // One date of two filters nothing: the filter leaves, and the page renders without it.
+    await waitFor(() => expect(api().getFilterModel()).toEqual({}));
+    rebuildColumns(api);
+    await quiet();
+    expect(chosen()).toMatch(/between|range/i);
+    const [from, to] = ['from', 'to'].map((end) => document.querySelector(`.ag-popup .ag-filter-date-${end} input`) as HTMLInputElement);
+    fireEvent.focus(from);
+    expect(from.value).toBe('01/01/2025');
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: '30062025' } });
+    fireEvent.keyDown(to, { key: 'Enter' });
+    await waitFor(() => expect(api().getFilterModel().due).toMatchObject({ type: 'inRange', dateFrom: '2025-01-01 00:00:00', dateTo: '2025-06-30 00:00:00' }));
   }, 30_000);
 
   it('date filter: Escape closes the menu on a condition that takes no date', async () => {

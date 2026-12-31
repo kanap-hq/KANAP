@@ -1,5 +1,5 @@
 import React from 'react';
-import type { IFilterParams } from 'ag-grid-community';
+import { DateFilter, type DateFilterParams, type IFilterParams } from 'ag-grid-community';
 import { useGridDate, type CustomDateProps } from 'ag-grid-react';
 import DateEUField from './fields/DateEUField';
 
@@ -65,8 +65,20 @@ export default function GridDateField({ date, onDateChange, filterParams, api }:
 }
 
 /**
- * The grid components that replace the grid's date input with GridDateField, for the
- * `components` option. AG Grid 32 takes a date component by this name only (`dateComponent` is no
+ * The grid's date filter, left as it is while its menu is open. A page may rebuild its columns when
+ * the filter changes, and the grid then drew the menu anew from the filter: "Between" just chosen,
+ * which filters nothing before its two dates, went back to "Equals", and the calendar being opened
+ * was lost. Once the menu is closed, new columns reach the filter as before.
+ */
+class OpenMenuDateFilter extends DateFilter {
+  refresh(params: DateFilterParams): boolean {
+    return this.getGui().isConnected || super.refresh(params);
+  }
+}
+
+/**
+ * The grid components that replace the grid's date input with GridDateField, and its date filter with
+ * the one above, for the `components` option. AG Grid 32 takes a date component by this name only (`dateComponent` is no
  * longer a grid option).
  */
-export const GRID_DATE_COMPONENTS = { agDateInput: GridDateField } as const;
+export const GRID_DATE_COMPONENTS = { agDateInput: GridDateField, agDateColumnFilter: OpenMenuDateFilter } as const;
