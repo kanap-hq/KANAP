@@ -45,9 +45,10 @@ const SYNC_LOCK_TIMEOUT = '5s';
 
 /**
  * The advisory lock (`hashtext` key) the lead's sync holds, exclusive, for its transaction, and that
- * an ANALYZE of the application only tries, shared (`analyzeTables`): the two would otherwise wait for each other on a
- * table's lock and its `pg_class` row (deadlock). Taken before the sync touches any table, so the
- * sync waits for the ANALYZE (5 s at most) or the ANALYZE skips its turn.
+ * an ANALYZE of the application only tries, shared (`analyzeTables`), so that it does not wait for the
+ * tables the sync locks. Taken before the sync touches any table: the sync waits for the ANALYZE (5 s
+ * at most) or the ANALYZE skips its turn. An autovacuum does not know it: the sync locks each table
+ * before it grants on it (migration 1856940000000).
  */
 export const DATA_ACCESS_SYNC_LOCK = 'data-access:policy-sync';
 
