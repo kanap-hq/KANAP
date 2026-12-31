@@ -121,14 +121,15 @@ async function testEntriesAndChildren(seedRow: Seeded) {
 
   const amount = page.items
     .flatMap((item) => item.changes)
-    .find((change) => change.field === 'planned' && change.months?.length === 2 && change.before === '100.00');
+    .find((change) => change.field === 'planned' && change.months?.length === 1);
   assert.ok(amount, 'the amount change is present');
   assert.equal(amount.year, YEAR);
   assert.equal(amount.column, 'planned');
-  assert.equal(amount.before, '100.00');
-  assert.equal(amount.after, '150.00');
-  assert.deepEqual(amount.months, ['2026-01', '2026-02'], 'the months the write touched');
-  assert.equal(amount.wholeYear, undefined, 'a two-month write is not a whole year');
+  // January was written again at the same amount: February alone changed.
+  assert.deepEqual(amount.months, ['2026-02'], 'the months whose amount changed');
+  assert.equal(amount.before, '0.00');
+  assert.equal(amount.after, '50.00');
+  assert.equal(amount.wholeYear, undefined, 'one month is not a whole year');
 
   const allocations = findChange(page, 'allocations');
   assert.ok(allocations, 'the allocation change is present');

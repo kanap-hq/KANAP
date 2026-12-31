@@ -402,8 +402,9 @@ function yearOfMonth(month: string | null): number | null {
 }
 
 /**
- * The before and after values of one measure, by year and month. A write only carries the months it
- * touched, so the sums below are the touched months' totals, never an annual total.
+ * The before and after values of one measure, by year and month, less the months it leaves as they
+ * were: a write may carry the whole year for one month changed. The sums below are the totals of the
+ * months changed, the ones the entry names, never an annual total.
  */
 function amountGroups(before: unknown[], after: unknown[], measure: string, fallbackYear: number | null): Map<string, AmountGroup> {
   const groups = new Map<string, AmountGroup>();
@@ -424,6 +425,13 @@ function amountGroups(before: unknown[], after: unknown[], measure: string, fall
   return groups;
 }
 
+  for (const group of groups.values()) {
+    for (const month of new Set([...group.before.keys(), ...group.after.keys()])) {
+      if ((group.before.get(month) ?? 0n) !== (group.after.get(month) ?? 0n)) continue;
+      group.before.delete(month);
+      group.after.delete(month);
+    }
+  }
 function sumGroup(months: Map<string, bigint>): bigint {
   let total = 0n;
   for (const value of months.values()) total += value;
@@ -434,12 +442,6 @@ function groupMonths(group: AmountGroup): string[] {
   return Array.from(new Set([...group.before.keys(), ...group.after.keys()]))
     .filter((month) => month !== '')
     .sort();
-}
-
-function groupMonthsDiffer(group: AmountGroup): boolean {
-  const months = new Set([...group.before.keys(), ...group.after.keys()]);
-  for (const month of months) if ((group.before.get(month) ?? 0n) !== (group.after.get(month) ?? 0n)) return true;
-  return false;
 }
 
 /** The yearly totals the budget file writes in one flat spread (`after.totals`, `before.totals`). */
@@ -484,8 +486,8 @@ function amountChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     for (const group of amountGroups(before, after, measure, fallbackYear).values()) {
       const b = sumGroup(group.before);
       const a = sumGroup(group.after);
-      const monthlyOnly = b === a && groupMonthsDiffer(group);
-      if (b === a && !monthlyOnly) continue;
+      if (group.before.size + group.after.size === 0) continue;
+      const monthlyOnly = b === a;
       const months = groupMonths(group);
       changes.push({
         field: measure,
