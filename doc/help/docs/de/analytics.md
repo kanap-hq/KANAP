@@ -379,7 +379,7 @@ Die sieben Budgetberichte lassen sich auch auf einen Wert einer Dimension eingre
 - Geben Sie die Dimension an, wenn Sie einen Wert anlegen oder eine Zelle leeren möchten.
 - Kad kann die verknüpften Werte eines Werts setzen, ändern oder entfernen, wenn es einen Wert anlegt oder aktualisiert. Fragen Sie zum Beispiel: „Setze die Aktivität von Innenauftrag 4100 auf Projekte.“ Die Vorschau nennt das Feld und den verknüpften Wert. Es gelten dieselben Regeln wie auf der Seite des Werts: nur ein Feld, das die Dimension füllt, und nur ein aktiver Wert.
 - Mit Leserecht auf Analytik liest Kad auch die Einstellungen jeder Dimension, die Zahl ihrer Werte und die Zeilen, die sie verwenden. Fragen Sie zum Beispiel: „Welche Dimensionen sind Pflicht?“
-- Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
+- Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts, mit den Zeilentypen, denen ein verknüpfter Wert nicht vorgeschlagen wird. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
 
 ---
 

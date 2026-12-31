@@ -379,7 +379,7 @@ The seven budget reports can also be narrowed to one value of a dimension, with 
 - To create a value or clear a cell, name the dimension.
 - Kad can set, change or remove a value's linked values, on a value it creates or updates. Ask for example: "Set the Activity of internal order 4100 to Projects". The preview names the field and the linked value. The same rules as on the value's page apply: only a field the dimension fills, and only an enabled value.
 - With read access to analytics, Kad also reads the settings of each dimension, its number of values and the lines that use it. Ask, for example: "Which dimensions are required?"
-- Kad and the MCP server read the linked fields of each dimension and the linked values of each value. Ask, for example: "Which activity does internal order 4100 belong to?"
+- Kad and the MCP server read the linked fields of each dimension and the linked values of each value, with the line types a linked value is not proposed to. Ask, for example: "Which activity does internal order 4100 belong to?"
 
 ---
 

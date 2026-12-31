@@ -379,7 +379,7 @@ Los siete informes presupuestarios también se pueden limitar a un valor de una 
 - Para crear un valor o vaciar una celda, indique la dimensión.
 - Kad puede definir, cambiar o quitar los valores vinculados de un valor, en un valor que crea o actualiza. Pida por ejemplo: «Pon la Actividad de la orden interna 4100 en Proyectos». La vista previa nombra el campo y el valor vinculado. Se aplican las mismas reglas que en la página del valor: solo un campo que la dimensión rellena, y solo un valor activo.
 - Con derecho de lectura sobre la analítica, Kad también lee la configuración de cada dimensión, su número de valores y las líneas que la usan. Pregunte, por ejemplo: «¿Qué dimensiones son obligatorias?»
-- Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»
+- Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor, con los tipos de línea a los que un valor vinculado no se propone. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»
 
 ---
 

@@ -379,7 +379,7 @@ Les sept rapports budgétaires peuvent aussi être restreints à une valeur d'un
 - Pour créer une valeur ou vider une cellule, indiquez la dimension.
 - Kad peut définir, modifier ou retirer les valeurs liées d'une valeur, sur une valeur qu'il crée ou met à jour. Demandez par exemple : « Mets l'Activité de l'ordre d'imputation 4100 sur Projets ». L'aperçu nomme le champ et la valeur liée. Les règles de la page de la valeur s'appliquent : seulement un champ que la dimension renseigne, et seulement une valeur active.
 - Avec le droit de lecture sur l'analytique, Kad lit aussi les paramètres de chaque dimension, son nombre de valeurs et les lignes qui l'utilisent. Demandez par exemple : « Quelles dimensions sont obligatoires ? »
-- Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
+- Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur, avec les types de ligne auxquels une valeur liée n'est pas proposée. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
 
 ---
 
