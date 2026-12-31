@@ -182,6 +182,58 @@ describe('Top increase / decrease report', () => {
   });
 });
 
+describe('Ranking totals', () => {
+  /** The CAPEX list answers these lines instead of the usual ones. */
+  function serveCapex(rows: typeof capexRows) {
+    post.mockImplementation(async (path: string, body: any) => {
+      expect(budgetRoute(path, body)).toBe(CAPEX_AGGREGATE);
+      return { data: fakeAggregate(rows, body) };
+    });
+  }
+  const cut = capexRows[1];
+
+  it('Top lines: the total and its share show under a ranking with lines', async () => {
+    renderReport(<TopOpexReport />, '/report?scope=capex');
+    expect(await screen.findByText('Capex growth')).toBeInTheDocument();
+    const total = screen.getByText('reports.topOpex.topTotal {"count":2}');
+    expect(total.parentElement).toHaveTextContent('reports.topOpex.ofFilteredMetric {"pct":100}');
+  });
+
+  it('Top lines: no total under an empty ranking', async () => {
+    serveCapex([]);
+    renderReport(<TopOpexReport />, '/report?scope=capex');
+    expect(await screen.findByTestId('grid')).toBeEmptyDOMElement();
+    expect(screen.queryByText(/reports\.topOpex\.topTotal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^reports\.topOpex\.totalMetric/)).not.toBeInTheDocument();
+  });
+
+  it('Top increase / decrease: the total and its two sides show under a ranking with lines', async () => {
+    renderReport(<OpexDeltaReport />, '/report?scope=capex');
+    const total = await screen.findByText('reports.opexDelta.topTotalIncrease {"count":1}');
+    expect(total.parentElement).toHaveTextContent('reports.opexDelta.sourceDestinationTotals {"source":"50","destination":"300"}');
+    expect(screen.getByText('reports.opexDelta.grossIncrease').parentElement).toHaveTextContent('100');
+  });
+
+  it('Top increase / decrease: no total under an empty ranking, the totals of all the lines stay', async () => {
+    // The only line goes down: nothing ranks among the increases.
+    serveCapex([cut]);
+    renderReport(<OpexDeltaReport />, '/report?scope=capex');
+    const net = await screen.findByText('-300');
+    expect(net).toBeInTheDocument();
+    expect(screen.getByTestId('grid')).toBeEmptyDOMElement();
+    expect(screen.queryByText(/reports\.opexDelta\.topTotal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reports\.opexDelta\.sourceDestinationTotals/)).not.toBeInTheDocument();
+    expect(screen.getByText('reports.opexDelta.grossIncrease')).toBeInTheDocument();
+  });
+
+  it('Top increase / decrease: both directions keep their total with decreases and no increase', async () => {
+    serveCapex([cut]);
+    renderReport(<OpexDeltaReport />, '/report?scope=capex');
+    fireEvent.click(await screen.findByRole('tab', { name: 'reports.opexDelta.both' }));
+    expect(await screen.findByText('reports.opexDelta.topSelectionTotals {"inc":0,"dec":1}')).toBeInTheDocument();
+  });
+});
+
 describe.each([
   ['Consolidation', ConsolidationReport],
   ['Analytics', AnalyticsCategoryReport],

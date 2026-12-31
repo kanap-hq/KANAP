@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../components/design';
 import { createAppTheme } from '../../config/ThemeContext';
 import i18n from '../../i18n';
 import ConnectionMapPage from './ConnectionMapPage';
@@ -74,13 +75,15 @@ function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const page = (theme: ReturnType<typeof createAppTheme>) => (
     <ThemeProvider theme={theme}>
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/it/connection-map?focusConnectionId=c-1']}>
-          <Routes>
-            <Route path="/it/connection-map" element={<ConnectionMapPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/it/connection-map?focusConnectionId=c-1']}>
+            <Routes>
+              <Route path="/it/connection-map" element={<ConnectionMapPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>
   );
   const view = render(page(createAppTheme('light')));
@@ -151,6 +154,8 @@ describe('ConnectionMapPage labels', () => {
         expect(image.getAttribute('font-family')).toBe('sans-serif');
         expect(image.lastElementChild?.textContent).toBe(formatDocumentDate(new Date(), 'fr'));
       }
+      // jsdom draws nothing: the page says that the picture was not written.
+      expect(await screen.findByText(i18n.t('common:messages.exportFailed'))).toBeInTheDocument();
     } finally {
       vi.stubGlobal('URL', original);
       serializer.mockRestore();

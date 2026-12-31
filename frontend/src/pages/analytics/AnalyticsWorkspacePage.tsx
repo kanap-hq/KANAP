@@ -32,7 +32,7 @@ import {
 } from '../../services/analytics';
 import AnalyticsCategorySelect from '../../components/fields/AnalyticsCategorySelect';
 import { STATUS_DISABLED, deriveStatusFromDisabledAt, normalizeStatus } from '../../constants/status';
-import { lineTypeUsageConflict, parseLineTypeUsage, type LineType } from '../../constants/lineTypeUsage';
+import { LINE_TYPES, lineTypeUsageConflict, parseLineTypeUsage, usageAllowsLineType, type LineType } from '../../constants/lineTypeUsage';
 import { oneOffListLink } from '../reports/reportListLink';
 import ListLinkAnchor from '../reports/ListLinkAnchor';
 import { keepValues } from '../reports/reportAggregates';
@@ -455,10 +455,17 @@ export default function AnalyticsWorkspacePage() {
             </Box>
           </PropertyGroup>
           {/* The linked values are set once the value exists. */}
-          {!isCreate && data.id && <LinkedValueRows valueId={data.id} disabled={disabled} onSaved={() => {
-            afterWrite(data.id);
-            void queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
-          }} />}
+          {!isCreate && data.id && (
+            <LinkedValueRows
+              valueId={data.id}
+              holds={LINE_TYPES.filter((lineType) => usageAllowsLineType(data.applies_to, lineType) && usageAllowsLineType(axis?.applies_to, lineType))}
+              disabled={disabled}
+              onSaved={() => {
+                afterWrite(data.id);
+                void queryClient.invalidateQueries({ queryKey: detailKey, exact: true });
+              }}
+            />
+          )}
           </>
         ) : <Box />}
       >
@@ -517,7 +524,7 @@ export default function AnalyticsWorkspacePage() {
  * or build, or a value of the dimension filled. Each choice is saved at once; emptying the field
  * clears the linked value.
  */
-function LinkedValueRows({ valueId, disabled, onSaved }: { valueId: string; disabled: boolean; onSaved: () => void }) {
+function LinkedValueRows({ valueId, holds, disabled, onSaved }: { valueId: string; holds: LineType[]; disabled: boolean; onSaved: () => void }) {
   const { t } = useTranslation(['master-data', 'common']);
   const queryClient = useQueryClient();
   const axes = useAnalyticsAxes();
@@ -562,7 +569,7 @@ function LinkedValueRows({ valueId, disabled, onSaved }: { valueId: string; disa
             </TextField>
           </PropertyRow>
         ) : (
-          <LinkedDimensionRow key={row.field_id} row={row} label={label} disabled={disabled} error={error} onChange={(next) => void save(row, next)} />
+          <LinkedDimensionRow key={row.field_id} row={row} holds={holds} label={label} disabled={disabled} error={error} onChange={(next) => void save(row, next)} />
         );
       })}
     </PropertyGroup>
@@ -573,8 +580,10 @@ function LinkedValueRows({ valueId, disabled, onSaved }: { valueId: string; disa
  * A linked value of a dimension: its active values with a search. A value held then disabled stays
  * shown, its state in a hint beside the label.
  */
-function LinkedDimensionRow({ row, label, disabled, error, onChange }: {
+function LinkedDimensionRow({ row, holds, label, disabled, error, onChange }: {
   row: AnalyticsLinkedValue;
+  /** The line types that can hold the value. */
+  holds: LineType[];
   label: string;
   disabled: boolean;
   error?: string;
@@ -582,8 +591,15 @@ function LinkedDimensionRow({ row, label, disabled, error, onChange }: {
 }) {
   const { t } = useTranslation(['master-data', 'common']);
   const targetId = row.target_category_id;
+  // The line types the value goes on where its linked value is never proposed (it is for the other type only).
+  const excluded = row.not_proposed_to ?? [];
+  const notProposed = excluded.length === 0 ? null
+    : holds.some((lineType) => !excluded.includes(lineType))
+      ? t(`analytics.linkedValues.notProposed.${excluded[0]}`)
+      : t('analytics.linkedValues.notProposed.all');
+  const hints = [row.target_category_active === false ? t('errors:ANALYTICS_LINK_VALUE_INACTIVE') : null, notProposed].filter(Boolean);
   return (
-    <PropertyRow label={label} hint={row.target_category_active === false ? t('errors:ANALYTICS_LINK_VALUE_INACTIVE') : undefined}>
+    <PropertyRow label={label} hint={hints.length > 0 ? hints.join(' ') : undefined}>
       {row.target_axis_id && (
         <AnalyticsCategorySelect
           axisId={row.target_axis_id}

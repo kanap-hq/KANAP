@@ -141,9 +141,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      # No install script of a dependency runs, here and in the images. argon2 is the only package
+      # that needs its own: it picks the native binary, or builds it when none is shipped.
       - name: Install backend dependencies
         if: ${{ env.SUITE == 'full' || matrix.shard == 1 }}
-        run: npm ci
+        run: npm ci --ignore-scripts && npm rebuild argon2
       # Type-checks the sources, the specs and the database scripts, and emits them once
       # into ci-dist/ for the steps below. The production build (`npm run build`) is
       # checked by the `build (onprem)` job.
@@ -200,7 +202,7 @@ jobs:
       - name: Run the specs that read the user manual
         if: ${{ env.SUITE == 'docs' && matrix.shard == 1 }}
         run: |
-          for spec in common/__tests__/markdown-size common/__tests__/markdown-worker common/__tests__/admin-password-policy ai/__tests__/ai-help-manual ai/__tests__/ai-help-manual-links config/__tests__/env-registry; do
+          for spec in common/__tests__/markdown-size common/__tests__/markdown-worker common/__tests__/admin-password-policy common/__tests__/startup-secrets ai/__tests__/ai-help-manual ai/__tests__/ai-help-manual-links config/__tests__/env-registry; do
             echo "── src/$spec.spec.ts"
             node --enable-source-maps "ci-dist/backend/src/$spec.spec.js"
           done
@@ -261,7 +263,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Build frontend
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
 
   frontend-tests:
     name: frontend tests (${{ matrix.shard }}/${{ strategy.job-total }})
@@ -291,7 +293,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
       # Vitest splits the test files by a hash of their path: each file runs in exactly one shard.
       - name: Run frontend tests (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
         run: npm test -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
@@ -389,7 +391,7 @@ jobs:
           node --test infra/backup/__tests__/*.test.mjs
       - name: Install backend dependencies
         working-directory: backend
-        run: npm ci
+        run: npm ci --ignore-scripts && npm rebuild argon2
       # helm at a pinned version, checked against its SHA-256. The spec compares the values of the
       # chart with the registry of environment variables.
       - name: Check the Kubernetes chart (helm lint, helm template, values spec)
@@ -405,7 +407,7 @@ jobs:
       - name: Build frontend (onprem)
         if: ${{ needs.changes.outputs.builds != 'false' }}
         working-directory: frontend
-        run: npm ci && npm run build
+        run: npm ci --ignore-scripts && npm run build
       # Passes when the acceptance run passed, or when `changes` says the queued changes do not
       # reach the chart and the run was skipped.
       - name: Check the acceptance run of the Kubernetes chart
