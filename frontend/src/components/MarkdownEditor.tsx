@@ -1,4 +1,5 @@
 import React from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Box, ClickAwayListener, GlobalStyles, MenuItem, MenuList, Paper, Popper } from '@mui/material';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
@@ -73,7 +74,9 @@ import { pageEditorSx } from './markdownEditorPageStyle';
 import { selectedBlockPlugin } from './markdownEditorSelectedBlock';
 import { slashMenuPlugin } from './markdownEditorSlashMenu';
 import MarkdownLinkDialog from './MarkdownLinkDialog';
+import { useOptionalKanapDialogs } from './design/KanapDialogProvider';
 import { MONO_FONT_FAMILY } from '../config/ThemeContext';
+import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { markdownEditorTranslation } from './markdownEditorTranslation';
 
 interface MarkdownEditorProps {
@@ -318,6 +321,13 @@ function KanapBlockStyleSelect({
   );
 }
 
+/** Why the server refused a pasted image, in the language of the person. */
+function imageRefusalReason(error: unknown, t: TFunction): string {
+  // An upload over the size limit is refused before the API reads it: its answer has no code.
+  if ((error as { response?: { status?: number } } | null)?.response?.status === 413) return t('errors:IMAGE_IMPORT_TOO_LARGE');
+  return getApiErrorMessage(error, t, t('common:markdownEditor.imageRefused'));
+}
+
 function getPasteTargetElement(target: EventTarget | null): HTMLElement | null {
   if (target instanceof HTMLElement) return target;
   if (target instanceof Text) return target.parentElement;
@@ -387,6 +397,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
   onTyping,
 }: MarkdownEditorProps) {
   const { t } = useTranslation('common');
+  const dialogs = useOptionalKanapDialogs();
   const theme = useTheme();
   const isDarkMode = theme.palette.mode === 'dark';
   const minHeight = minRows * 24;
@@ -662,6 +673,19 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       });
   }, [disabled, editorInstanceKey, fullToolbar, onImageUpload]);
 
+  const reportRefusedImages = React.useCallback((refusals: unknown[]) => {
+    if (refusals.length === 0) return;
+    if (!dialogs) {
+      refusals.forEach((error) => console.error('Failed to add a pasted image', error));
+      return;
+    }
+    const reasons = new Set(refusals.map((error) => imageRefusalReason(error, t)));
+    void dialogs.alert({
+      title: t('markdownEditor.imagesRefusedTitle', { count: refusals.length }),
+      message: Array.from(reasons).join('\n'),
+    });
+  }, [dialogs, t]);
+
   React.useEffect(() => {
     const container = containerRef.current;
     if (!container || disabled) return;
@@ -674,9 +698,9 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       const target = getPasteTargetElement(event.target);
       if (!target || !container.contains(target)) return;
       if (!target.closest('.kanap-mdx-content')) return;
-      if (target.closest('.cm-editor, input, textarea, [data-editor-dialog], [role="dialog"], [contenteditable="false"]')) {
-        return;
-      }
+      // The editor's own fields and dialogs keep their paste; a dialog that holds the editor does not count.
+      const inner = target.closest('.cm-editor, input, textarea, [data-editor-dialog], [role="dialog"], [contenteditable="false"]');
+      if (inner && container.contains(inner)) return;
 
       const html = clipboardData.getData('text/html');
       const plainText = clipboardData.getData('text/plain');
@@ -705,15 +729,18 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       event.stopPropagation();
       event.stopImmediatePropagation();
 
+      const refusals: unknown[] = [];
       void convertRichClipboardToMarkdown({
         html,
         plainText,
         imageFiles,
         uploadImage: imageUploadHandlerRef.current || undefined,
         importRemoteImage: imageUrlImportHandlerRef.current || undefined,
+        onImageRefused: (error) => refusals.push(error),
       })
         .then((markdown) => {
           insertSanitizedMarkdown(String(markdown || ''));
+          reportRefusedImages(refusals);
         })
         .catch((error) => {
           console.error('Failed to import rich clipboard content', error);
@@ -730,7 +757,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
     return () => {
       container.removeEventListener('paste', handlePaste, true);
     };
-  }, [disabled, insertPlainText, insertSanitizedMarkdown]);
+  }, [disabled, insertPlainText, insertSanitizedMarkdown, reportRefusedImages]);
 
   const plugins = React.useMemo(() => {
     const toolbarConfig = getMarkdownEditorToolbarConfig(fullToolbar);
