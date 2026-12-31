@@ -660,7 +660,7 @@ The formatters live in `lib/dateFormat.ts`: never define a local copy, never cal
 
 Printed and generated documents, emails, CSV and Excel files keep their own formats. Chart and planning axes that show months, and month labels, are not dates.
 
-**Date inputs:** date fields render the display value (`31 Mar 27`) at rest and switch to numeric `dd/mm/yyyy` (`dd.mm.yyyy` in German) only while focused for editing (see `DateEUField`).
+**Date inputs:** date fields render the display value (`31 Mar 27`) at rest and switch to numeric `dd/mm/yyyy` (`dd.mm.yyyy` in German) only while focused for editing (see `DateEUField`). One other numeric date: the two ends of a period filter under a grid header (`01/01/26 – 30/06/27`, `formatNumericDate`), whose words are in the tooltip.
 
 ### Metadata date interaction
 

@@ -612,7 +612,7 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     const range = { filterType: 'date', type: 'inRange', dateFrom: '2026-01-01 00:00:00', dateTo: '2026-03-31 00:00:00' };
     await act(async () => { grid.api().setFilterModel({ due: range }); });
     await quiet();
-    expect(cell.textContent).toBe('1 Jan 26 – 31 Mar 26');
+    expect(cell.textContent).toBe('01/01/26\u00a0– 31/03/26');
     expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due: range });
     expect(JSON.parse(new URLSearchParams(search.current).get('filters')!)).toEqual({ due: range });
 

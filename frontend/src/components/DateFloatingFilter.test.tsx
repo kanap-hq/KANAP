@@ -48,7 +48,8 @@ describe('dateFilterSigns', () => {
     expect(dateFilterSigns(enT, condition('lessThan', '2025-01-01 00:00:00'), 'en')).toBe('< 1 Jan 25');
     expect(dateFilterSigns(enT, condition('notEqual', '2025-01-01 00:00:00'), 'en')).toBe('≠ 1 Jan 25');
     expect(dateFilterSigns(enT, condition('equals', '2025-03-04'), 'en')).toBe('4 Mar 25');
-    expect(dateFilterSigns(frT, condition('inRange', '2025-01-02 00:00:00', '2025-02-03 00:00:00'), 'fr')).toBe('2 janv. 25 – 3 févr. 25');
+    expect(dateFilterSigns(frT, condition('inRange', '2025-01-02 00:00:00', '2025-02-03 00:00:00'), 'fr')).toBe('02/01/25\u00a0– 03/02/25');
+    expect(dateFilterSigns(frT, condition('inRange', '2025-01-02 00:00:00', '2025-02-03 00:00:00'), 'de')).toBe('02.01.25\u00a0– 03.02.25');
     expect(dateFilterSigns(frT, condition('notBlank'), 'fr')).toBe('Non vide');
     expect(dateFilterSigns(frT, WINDOW, 'fr')).toBe('Vide ou > 31 déc. 24');
     expect(dateFilterSigns(enT, null, 'en')).toBe('');

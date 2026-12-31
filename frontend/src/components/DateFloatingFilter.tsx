@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import type { IFloatingFilter, IFloatingFilterParams } from 'ag-grid-community';
-import { formatShortDate } from '../lib/dateFormat';
+import { formatNumericDate, formatShortDate } from '../lib/dateFormat';
 import { useLocale } from '../i18n/useLocale';
 
 type DateCondition = { filterType?: 'date'; type?: string | null; dateFrom?: string | null; dateTo?: string | null };
@@ -39,7 +39,8 @@ function conditionSigns(t: TFunction, condition: DateCondition, locale: string):
     case 'notEqual': return `≠ ${date}`;
     case 'lessThan': return `< ${date}`;
     case 'greaterThan': return `> ${date}`;
-    case 'inRange': return `${date} – ${day(condition.dateTo, locale)}`;
+    // Two ends in one narrow column: numeric, and a break only between them (see the box below).
+    case 'inRange': return [condition.dateFrom, condition.dateTo].map((end) => formatNumericDate(end?.slice(0, 10), locale)).join('\u00a0– ');
     case 'equals': return date;
     default: return conditionText(t, condition, locale);
   }
@@ -58,7 +59,7 @@ function modelText(t: TFunction, model: DateFilterModel | null | undefined, loca
 export const dateFilterText = (t: TFunction, model: DateFilterModel | null | undefined, locale: string): string =>
   modelText(t, model, locale, conditionText);
 
-/** The same in signs, short enough for a narrow column: "> 31 Dec 24", "Blank or > 31 Dec 24". */
+/** The same in signs, short enough for a narrow column: "> 31 Dec 24", "Blank or > 31 Dec 24", "01/01/25 – 30/06/25". */
 export const dateFilterSigns = (t: TFunction, model: DateFilterModel | null | undefined, locale: string): string =>
   modelText(t, model, locale, conditionSigns);
 
@@ -134,7 +135,9 @@ const DateFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilterProps
             px: 0,
             justifyContent: 'flex-start',
             overflow: 'hidden',
-            whiteSpace: 'nowrap',
+            // A period goes on two lines where the column does not hold both its ends side by side.
+            whiteSpace: model?.type === 'inRange' ? 'normal' : 'nowrap',
+            lineHeight: model?.type === 'inRange' ? '16px' : undefined,
             textOverflow: 'ellipsis',
             display: 'block',
             textAlign: 'left',
