@@ -117,4 +117,24 @@ assert.equal(buildTarget('infra/compose.onprem.build.yml', 'api'), 'runtime', 't
 assert.equal(buildTarget('infra/compose.onprem.build.yml', 'tools'), 'dev', 'the build overlay builds the dev stage for the tools image');
 assert.equal(buildTarget('infra/docker-compose.example.yml', 'api'), 'dev', 'the development compose file builds the dev stage');
 
+// Dependencies are installed without their install scripts, in the images and in CI. A package that
+// needs its own on Linux (`hasInstallScript`) is rebuilt by name right after the backend install.
+function packagesWithInstallScript(lockfile: string): string[] {
+  const packages: Record<string, { hasInstallScript?: boolean; os?: string[] }> = JSON.parse(read(lockfile)).packages;
+  return Object.entries(packages)
+    .filter(([, entry]) => entry.hasInstallScript && (!entry.os || entry.os.includes('linux')))
+    .map(([key]) => key.replace(/^.*node_modules\//, ''));
+}
+for (const file of [...DOCKERFILES, '.github/workflows/ci.yml']) {
+  const installs = read(file).split('\n').filter((line) => /^\s*(?:RUN|run:)\s.*\bnpm ci\b/.test(line));
+  assert.ok(installs.length > 0, `${file} installs dependencies`);
+  for (const line of installs) assert.match(line, /\bnpm ci --ignore-scripts\b/, `${file}: ${line.trim()}`);
+}
+const rebuilt = `npm ci --ignore-scripts && npm rebuild ${packagesWithInstallScript('backend/package-lock.json').join(' ')}`;
+assert.ok(apiDockerfile.includes(`RUN ${rebuilt}\n`), `backend/Dockerfile runs: ${rebuilt}`);
+assert.equal(read('.github/workflows/ci.yml').split(`run: ${rebuilt}\n`).length - 1, 2, `both backend installs of ci.yml run: ${rebuilt}`);
+for (const lockfile of ['frontend/package-lock.json', 'marketing/web/package-lock.json']) {
+  assert.deepEqual(packagesWithInstallScript(lockfile), [], `${lockfile}: no package needs its install script`);
+}
+
 console.log('container-images.spec: ok');

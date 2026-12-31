@@ -40,7 +40,10 @@ RUN find /manual -type f ! -name '*.md' -delete && find /manual -depth -mindepth
 # Every dependency, the sources and the compiled dist/.
 FROM base AS build
 COPY package.json package-lock.json* ./
-RUN npm ci
+# No install script of a dependency runs, except the one of argon2: it picks the native binary, or
+# builds it when none is shipped. A new package that needs its script is named here and in ci.yml
+# (`hasInstallScript` in package-lock.json).
+RUN npm ci --ignore-scripts && npm rebuild argon2
 COPY tsconfig*.json ./
 COPY src ./src
 COPY scripts ./scripts
