@@ -1123,7 +1123,11 @@ function keepsItsPlace(change: RecordHistoryChange): boolean {
     || ['calendar_days', 'duplicated_from', 'data_access_node'].includes(change.field);
 }
 
-/** The lines of an entry, its fields in the order of the audit log: alphabetical, in the reader's language. */
+/**
+ * The lines of an entry, its fields in the order of the audit log: alphabetical, in the reader's
+ * language. Not those of a set, where one entry holds the fields of several elements (the flows of
+ * an interface), each under its own.
+ */
 function orderedLines(changes: RecordHistoryChange[], context: HistoryTextContext): Array<HistoryLine | null> {
   const entries = changes.map((change) => ({ change, line: fieldLine(change, context) }));
   const isField = ({ change, line }: (typeof entries)[number]) => line !== null && !keepsItsPlace(change);
@@ -1153,7 +1157,9 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
           ? changes.map((change) => costLine(change, context))
           : item.subject.kind === 'cost_baseline'
             ? changes.map((change) => costBaselineLine(change, context))
-            : orderedLines(changes, context);
+            : item.subject.kind === 'set'
+              ? changes.map((change) => fieldLine(change, context))
+              : orderedLines(changes, context);
   // One change made to several interfaces: how many others it reached.
   const others = item.scope?.interfaces ?? 0;
   if (others > 0) {

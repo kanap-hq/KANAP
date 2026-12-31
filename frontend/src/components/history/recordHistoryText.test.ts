@@ -248,6 +248,19 @@ describe('history lines', () => {
     expect(amount(['2026-12', '2027-01', '2027-02'])[0].suffix).toEqual(['changed months: December 2026 to February 2027']);
   });
 
+  it('keeps the fields of each element of a set under it, two flows created at once', () => {
+    const flow = (label: string) => ({ kind: 'leg', id: ID, label });
+    const added = (label: string) => [
+      { field: 'interface_leg', event: 'added', after: flow(label) },
+      { field: 'trigger_type', after: `trigger ${label}` },
+      { field: 'format', after: `format ${label}` },
+    ];
+    const lines = historyLines(item({ kind: 'set' }, [...added('1'), ...added('2')] as RecordHistoryChange[]), context);
+    expect(lines.map((line) => line.text ?? line.after)).toEqual([
+      'Flow added: Flow 1', 'trigger 1', 'format 1', 'Flow added: Flow 2', 'trigger 2', 'format 2',
+    ]);
+  });
+
   it('names the version in the header and the budget column of a round input', () => {
     expect(historySubjectText({ kind: 'version', label: '2026' }, t)).toBe('Budget 2026');
     expect(historySubjectText({ kind: 'round_input', label: 'planned' }, t)).toBe('Budget entry');
