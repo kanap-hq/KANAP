@@ -1,5 +1,6 @@
 import React from 'react';
 import api from '../../../api';
+import useHeldOption from '../../../hooks/useHeldOption';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 
 type Params = {
@@ -52,12 +53,11 @@ export default function useAssetPickerOptions({ enabled, assetId, initialAsset }
     };
   }, [enabled, search]);
 
-  const selected = React.useMemo(() => {
-    if (!assetId) return null;
-    if (initialAsset && initialAsset.id === assetId) return initialAsset;
-    return options.find((option) => option.id === assetId)
-      || (fetched && fetched.id === assetId ? fetched : null);
-  }, [assetId, initialAsset, options, fetched]);
+  const selected = useHeldOption<ServerOption>({
+    id: assetId,
+    found: [initialAsset, ...options, fetched].find((asset) => asset?.id === assetId),
+    searching: search !== '',
+  });
 
   React.useEffect(() => {
     if (!enabled || !assetId) {

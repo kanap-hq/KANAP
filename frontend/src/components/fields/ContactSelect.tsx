@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { LOOKUP_CREATE_ID, lookupCreateText } from '../../hooks/useLookupPicker';
+import useHeldOption from '../../hooks/useHeldOption';
 import { foldText } from '../../utils/foldText';
 import { FieldLabel } from '../design';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -147,7 +148,11 @@ const ContactSelect = React.forwardRef<HTMLInputElement, ContactSelectProps>(fun
     return base;
   }, [items, selectedById, created, value]);
 
-  const selected = mergedOptions.find((c) => c.id === value) || null;
+  const selected = useHeldOption<Contact>({
+    id: value,
+    found: mergedOptions.find((c) => c.id === value),
+    searching: input !== '',
+  });
 
   // The create row closes the list once the search has answered: "new contact" while nothing is
   // typed, the typed name when no contact has exactly that name (never for a typed reference).

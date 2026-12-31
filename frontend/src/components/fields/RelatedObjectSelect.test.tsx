@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -146,5 +146,67 @@ describe('task project picker', () => {
     fireEvent.mouseDown(screen.getByRole('combobox'));
     await waitFor(() => expect(screen.queryByRole('option', { name: 'Cellar' })).toBeNull());
     expect(mocked.get).not.toHaveBeenCalledWith('/portfolio/projects', expect.anything());
+  });
+});
+
+describe.each([
+  ['project', '/portfolio/projects', { id: 'r-1', name: 'Alpha', item_number: 4 }, 'PRJ-4 · Alpha', { id: 'r-2', name: 'Beta', item_number: 7 }, 'PRJ-7 · Beta'],
+  ['spend_item', '/budget-lines/summary', { id: 'r-1', product_name: 'Alpha', item_number: 4 }, 'BL-4 · Alpha', { id: 'r-2', product_name: 'Beta', item_number: 7 }, 'BL-7 · Beta'],
+  ['contract', '/contracts', { id: 'r-1', name: 'Alpha' }, 'Alpha', { id: 'r-2', name: 'Beta' }, 'Beta'],
+  ['incident', '/incidents', { id: 'r-1', item_number: 4, title: 'Alpha' }, 'INC-4 · Alpha', { id: 'r-2', item_number: 7, title: 'Beta' }, 'INC-7 · Beta'],
+] as const)('searching another %s from a linked one', (relationType, url, linked, linkedLabel, other, otherLabel) => {
+  /** Opens the field on the linked record and types "Beta", whose answer waits for `answer`. */
+  async function typeBeta(items: unknown[] = [other]) {
+    let answer = () => undefined as void;
+    mocked.get.mockImplementation((async (_url: string, config: { params: { q?: string } }) => {
+      if (!config.params.q) return { data: { items: [linked] } };
+      await new Promise<void>((resolve) => { answer = resolve; });
+      return { data: { items } };
+    }) as never);
+    const onChangeId = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <RelatedObjectSelect relationType={relationType} relationId="r-1" relationName="Alpha" onChangeId={onChangeId} onChangeType={() => undefined} hideLabel />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const input = await screen.findByDisplayValue(linkedLabel) as HTMLInputElement;
+    input.focus();
+    fireEvent.mouseDown(input);
+    fireEvent.change(input, { target: { value: 'Beta' } });
+    await waitFor(() => expect(mocked.get).toHaveBeenCalledWith(url, { params: expect.objectContaining({ q: 'Beta' }) }));
+    return { input, onChangeId, answer: () => act(async () => { answer(); }) };
+  }
+
+  it('keeps the typed text while the list loads and offers what it found', async () => {
+    const { input, onChangeId, answer } = await typeBeta();
+    expect(input.value).toBe('Beta');
+    await answer();
+    const option = await screen.findByRole('option', { name: otherLabel });
+    expect(input.value).toBe('Beta');
+    fireEvent.click(option);
+    expect(onChangeId).toHaveBeenCalledWith('r-2', expect.any(String), relationType);
+  });
+
+  it('keeps the typed text when the linked record is among the matches', async () => {
+    const { input, answer } = await typeBeta([{ ...linked }, other]);
+    await answer();
+    await screen.findByRole('option', { name: otherLabel });
+    expect(input.value).toBe('Beta');
+  });
+
+  it.each(['Escape', 'leaving the field'])('gives the linked record back on %s', async (how) => {
+    const { input, onChangeId, answer } = await typeBeta();
+    await answer();
+    await screen.findByRole('option', { name: otherLabel });
+    if (how === 'Escape') fireEvent.keyDown(input, { key: 'Escape' });
+    else act(() => input.blur());
+    expect(input.value).toBe(linkedLabel);
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(onChangeId).not.toHaveBeenCalled();
+    // The next opening lists everything again.
+    fireEvent.mouseDown(input);
+    expect(await screen.findByRole('option', { name: linkedLabel })).toBeTruthy();
   });
 });

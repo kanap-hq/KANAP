@@ -88,6 +88,24 @@ describe('ContactSelect', () => {
   });
 
   // Lot A1 of 26.11.9: the list takes the density of the Relations "Add" picker.
+  it('keeps the typed search when the list comes back with the chosen contact, or without it', async () => {
+    apiGet.mockImplementation(async (url: string, config?: { params?: { q?: string } }) => {
+      if (url === '/contacts/c-1') return { data: { ...CONTACTS[0] } };
+      const q = config?.params?.q ?? '';
+      return { data: { items: (q === 'des' ? [CONTACTS[1]] : CONTACTS).map((contact) => ({ ...contact })) } };
+    });
+    renderSelect({ value: 'c-1' });
+    const input = await screen.findByDisplayValue('Anna Berg (Acme)') as HTMLInputElement;
+    input.focus();
+    for (const typed of ['de', 'des', 'desk']) {
+      fireEvent.change(input, { target: { value: typed } });
+      await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/contacts', { params: { limit: 20, q: typed } }));
+      await waitFor(() => expect(screen.getByRole('option', { name: /desk@acme\.test/ })).toBeTruthy());
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      expect(input.value).toBe(typed);
+    }
+  });
+
   it('draws 32 px rows and compact 12 px group headings', async () => {
     renderSelect();
     fireEvent.mouseDown(screen.getByRole('combobox'));
