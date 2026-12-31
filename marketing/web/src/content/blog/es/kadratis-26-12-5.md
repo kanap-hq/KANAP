@@ -6,7 +6,6 @@ topic: release
 features: [it-landscape, knowledge, ai]
 author: Friedrich
 authorRole: Fundador, CIO
-draft: true
 translationKey: kadratis-26-12-5
 ---
 

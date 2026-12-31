@@ -6,7 +6,6 @@ topic: compliance
 features: [it-landscape]
 author: Friedrich
 authorRole: Fundador, CIO
-draft: true
 translationKey: vulnerability-management
 ---
 
@@ -68,7 +67,7 @@ Un ejemplo reciente. El 22 de diciembre se publica una vulnerabilidad crítica d
 
 Nadie tiene tiempo de leer las notas de versión de todo su software. Por eso hemos creado nuestra propia fuente, que lo hace:
 
-- **Un robot lee los anuncios de los editores**: notas de versión y avisos de seguridad de 35 productos, entre ellos Grafana, Keycloak, NGINX, Node.js, Redis y una parte de la gama de Cisco.
+- **Un robot lee los anuncios de los editores**: notas de versión y avisos de seguridad de 54 productos, entre ellos Grafana, Keycloak, NGINX, Node.js, Redis y una parte de la gama de Cisco.
 - **Anota la versión que corrige cada vulnerabilidad**, con el pasaje del editor y el enlace a su página. Usted puede comprobarlo.
 - **En caso de duda, no publica nada.** Cuando el texto es demasiado libre para el robot, lo lee una IA, y un programa controla su respuesta: la cita debe figurar palabra por palabra en la página del editor.
 

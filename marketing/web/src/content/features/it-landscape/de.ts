@@ -49,10 +49,22 @@ const content: FeatureContent = {
       shotAlt: 'Server-Register nach Standort gruppiert',
     },
     {
+      title: 'Inventarimport',
+      body: 'Importieren Sie Ihre Server, deren Software und die genauen Versionen aus einer Datei oder aus GLPI. Netbox ergänzt die Beschreibung der Server. Kadratis fragt Sie nur nach dem, was es nicht erkennt, und Sie sehen alles, was sich ändert, bevor es geschrieben wird.',
+      bullets: [
+        'CSV- oder Excel-Datei, GLPI oder Netbox, auf einer einzigen Seite',
+        'Kad, der KI-Agent, beantwortet die einfachen Fragen; jede Antwort lässt sich korrigieren',
+        'Ihre Eingaben bleiben erhalten: Bei Abweichungen wählen Sie den richtigen Wert',
+        'Anwendungen, Technologien und Dienstprogramme, jeweils in einer eigenen Liste',
+        'Automatische Aktualisierung aus GLPI alle 6 Stunden, wenn Sie sie einschalten',
+      ],
+      shotAlt: 'Import eines Inventars: die Fragen, dann das, was sich ändert',
+    },
+    {
       title: 'Technologien und Supportende',
       body: 'Technologien verbinden Ihre Anwendungen mit Ihren Servern: Datenbanken, Middleware, Betriebssysteme, Verzeichnisdienste, Cloud-Dienste. Jede trägt ihre Versionen und deren Supportende, vom Katalog aktuell gehalten.',
       bullets: [
-        'Katalog mit 192 Produkten, eine Technologie mit einem Klick angelegt',
+        'Katalog mit mehr als 480 Produkten, eine Technologie mit einem Klick angelegt',
         'Supportdaten von endoflife.date und den Herstellern, mit Quelle',
         'Das Betriebssystem jedes Servers, mit seiner Version',
         'Bericht Supportende: was ausläuft und was davon betroffen ist',
@@ -62,15 +74,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Schwachstellen',
-      body: 'Kadratis gleicht veröffentlichte Schwachstellen mit Ihren Technologien ab, Version für Version, und zeigt die betroffenen Server und Fachanwendungen. Ausgenutzte Schwachstellen stehen oben.',
+      body: 'Kadratis vergleicht die auf Ihren Servern installierten Versionen mit den veröffentlichten Schwachstellen und nennt Ihnen die anstehenden Updates, mit den betroffenen Servern und Fachanwendungen. Bereits ausgenutzte Schwachstellen stehen oben.',
       bullets: [
-        'Zwei Quellen alle 6 Stunden: die NVD und die Herstellereinträge auf CVE.org',
+        'Eine Zeile pro Update: installierte Version, zu installierende Version, behobene Schwachstellen',
+        'Quellen: NVD, CVE.org, Linux-Distributionen und von den Herstellern angekündigte Korrekturen',
         'Ausnutzungssignale: Kataloge von CISA und Europäischer Union, EPSS-Wert',
-        'In den Listen und Datensätzen der Server und Anwendungen und im Dashboard',
+        'Pakete von Linux-Servern und Containern, verglichen mit den Hinweisen ihrer Distribution',
         'Zu bearbeiten, behoben, nicht betroffen: mit Notiz und Audit-Log',
-        'E-Mail an die IT-Verantwortlichen bei schweren oder ausgenutzten Schwachstellen',
       ],
-      shotAlt: 'Seite Schwachstellen, ausgenutzte Schwachstellen zuerst',
+      shotAlt: 'Seite Schwachstellen, Reiter Zu aktualisieren',
     },
     {
       title: 'Interaktive Architekturkarten',

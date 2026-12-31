@@ -49,10 +49,22 @@ const content: FeatureContent = {
       shotAlt: 'Registre de serveurs groupé par emplacement',
     },
     {
+      title: 'Import de l\'inventaire',
+      body: 'Importez vos serveurs, leurs logiciels et leurs versions exactes depuis un fichier ou GLPI. Netbox complète la description des serveurs. Kadratis vous interroge seulement sur ce qu\'il ne reconnaît pas, et vous voyez tout ce qui va changer avant de l\'écrire.',
+      bullets: [
+        'Fichier CSV ou Excel, GLPI ou Netbox, sur un seul écran',
+        'Kad, l\'agent IA, répond aux questions simples ; vous pouvez corriger chaque réponse',
+        'Vos saisies restent : en cas d\'écart, vous choisissez la valeur à garder',
+        'Applications, technologies et utilitaires, chacun dans sa liste',
+        'Mise à jour automatique depuis GLPI toutes les 6 heures, si vous l\'activez',
+      ],
+      shotAlt: 'Import d\'un inventaire : les questions, puis ce qui va changer',
+    },
+    {
       title: 'Technologies et fins de support',
       body: 'Les technologies relient vos applications à vos serveurs : bases de données, middleware, systèmes d\'exploitation, annuaires, services cloud. Chacune porte ses versions et leurs dates de fin de support, tenues à jour par le catalogue.',
       bullets: [
-        'Catalogue de 192 produits, une technologie créée en un clic',
+        'Catalogue de plus de 480 produits, une technologie créée en un clic',
         'Dates de support suivies sur endoflife.date et chez les éditeurs, avec leur source',
         'Le système d\'exploitation de chaque serveur, avec sa version',
         'Rapport Fins de support : ce qui arrive à échéance et ce que cela touche',
@@ -62,15 +74,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Vulnérabilités',
-      body: 'Kadratis rapproche les vulnérabilités publiées de vos technologies, version par version, et montre les serveurs et les applications métier qu\'elles touchent. Les failles exploitées passent en tête.',
+      body: 'Kadratis compare les versions installées sur vos serveurs aux vulnérabilités publiées et vous donne les mises à jour à faire, avec les serveurs et les applications métier concernés. Les failles déjà exploitées passent en premier.',
       bullets: [
-        'Deux sources toutes les 6 heures : la NVD et les fiches des éditeurs sur CVE.org',
+        'Une ligne par mise à jour : version installée, version à installer, failles corrigées',
+        'Sources : NVD, CVE.org, distributions Linux et correctifs annoncés par les éditeurs',
         'Signaux d\'exploitation : catalogues de la CISA et de l\'Union européenne, score EPSS',
-        'Sur les listes et les fiches des serveurs et des applications, et au tableau de bord',
+        'Paquets des serveurs Linux et des conteneurs comparés aux avis de leur distribution',
         'À traiter, traitée, non concernée : avec une note et le journal d\'audit',
-        'E-mail aux responsables IT pour les failles graves ou exploitées',
       ],
-      shotAlt: 'Page Vulnérabilités, les failles exploitées en tête',
+      shotAlt: 'Page Vulnérabilités, onglet À mettre à jour',
     },
     {
       title: 'Cartes d\'architecture interactives',

@@ -81,7 +81,6 @@ if (!EMAIL || !PASSWORD) {
   process.exit(2);
 }
 
-const WHY_CVE = process.env.WHY_CVE || 'CVE-2026-34486'; // CVE opened by the vulnerabilities-why-this-row shot (short, clean "Why this row")
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Dashboard widgets load independently; wait until the last skeleton is gone.
@@ -1398,61 +1397,79 @@ const PAGES = {
       await hideDevBadge(page);
     },
   },
-  // Vulnerabilities article (2026-10-24): "Why this row" in the side panel of a Tomcat CVE found by both sources. Read-only.
-  'vulnerabilities-why-this-row-2026-10-24': {
-    path: '/it/vulnerabilities?view=list',
+  // Release 26.12.5 article (2026-12-31): the inventory import of a sample file, questions then what will change.
+  // Shows a file that is loaded and not applied yet (fromage-co: data loaded and applied on 2026-12-31).
+  'inventory-import-review-2026-12-31': {
+    frame: 1600,
+    path: '/it/inventory',
+    waitFor: 'main',
+    async prepare(page) {
+      await page.waitForFunction(() => /What will change/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(1000);
+    },
+  },
+  // Release 26.12.5 and vulnerability management articles (2026-12-31): the updates to make, in order. Read-only.
+  'vulnerabilities-updates-2026-12-31': {
+    frame: 1440,
+    path: '/it/vulnerabilities?view=updates',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await sleep(1000);
-      const cell = (await page.$$(`xpath/.//div[@col-id="cve_id" and normalize-space(.)="${WHY_CVE}"]`))[0];
-      if (cell) await cell.click(); else console.warn(`${WHY_CVE} not found`);
-      await page.waitForFunction(() => document.body.innerText.includes('Why this row'), { timeout: 30000 });
-      await sleep(1000);
-      await clickText(page, 'button', 'Why this row');
-      await page.waitForSelector('ul[id^="why-"]', { timeout: 10000 }).catch(() => console.warn('why list not open'));
+      await page.waitForFunction(() => /Not verified: \d/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
       await sleep(1000);
     },
   },
-  // Vulnerabilities article (2026-10-24): "Exploited only" shortcut on the list. Read-only.
-  'vulnerabilities-exploited-only-2026-10-24': {
-    path: '/it/vulnerabilities?exploited=1',
+  // Release 26.12.5 article (2026-12-31): what handles each end of support (PRJ-17 late, REQ-5, PRJ-18 with a server left out). Read-only.
+  'end-of-support-handled-by-2026-12-31': {
+    frame: 1440,
+    path: '/it/technologies/end-of-support?type=technology',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
-      await page.waitForFunction(() => /Total: [\d,]+ rows/.test(document.querySelector('.ag-floating-bottom')?.textContent || ''), { timeout: 30000 }).catch(() => {});
+      await page.waitForFunction(() => /Ends too late/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(500);
+    },
+  },
+  // Release 26.12.5 article (2026-12-31): a published document with changes the readers do not see yet. The first run
+  // adds a sentence to DOC-52, saved by itself and left unpublished; the next ones only show it.
+  'knowledge-unpublished-changes-2026-12-31': {
+    frame: 1440,
+    path: '/knowledge/DOC-52',
+    waitFor: 'main',
+    async prepare(page) {
+      const sentence = 'Contractors need the approval of their contract owner as well.';
+      const text = () => page.evaluate(() => document.querySelector('main')?.innerText || '');
+      await page.waitForFunction(() => /are kindly redirected there/.test(document.querySelector('[contenteditable="true"]')?.innerText || ''), { timeout: 30000 });
+      await sleep(1000);
+      if (!(await text()).includes(sentence)) {
+        const [paragraph] = await page.$$('xpath/.//*[@contenteditable="true"]//p[contains(., "kindly redirected there")]');
+        const box = await paragraph.boundingBox();
+        await page.mouse.click(box.x + 20, box.y + box.height - 8);
+        await page.keyboard.press('End');
+        await page.keyboard.type(` ${sentence}`, { delay: 15 });
+        await sleep(6000);
+      }
+      await page.waitForFunction(() => /Publish\b/.test(document.querySelector('main')?.innerText || ''), { timeout: 20000 }).catch(() => console.warn('Publish button not seen'));
       await sleep(1000);
     },
   },
-  // Vulnerabilities article (2026-10-24): critical application (CheeseTrack), severe badge and Vulnerabilities section. Read-only.
-  'vulnerabilities-application-2026-10-24': {
-    path: '/it/applications/APP-36/operations',
+  // Vulnerability management article (2026-12-31): a Linux server, package by package. Read-only.
+  'vulnerabilities-linux-server-2026-12-31': {
+    frame: 1440,
+    path: '/it/assets/AST-46/vulnerabilities', // PAR-APP-02, Ubuntu 24.04, created by the inventory import
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForFunction(() => /Vulnerabilities\s*\d+/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
-      await sleep(1000);
-      await page.evaluate(() => {
-        const h = [...document.querySelectorAll('main h1,main h2,main h3,main h4,main h5,main h6,main p,main span,main div')]
-          .find((n) => !n.children.length && /^Vulnerabilities\s*\d+$/.test(n.textContent?.trim() || '')) ||
-          [...document.querySelectorAll('main *')].find((n) => /^Vulnerabilities\s*\d+$/.test(n.textContent?.trim() || ''));
-        h?.scrollIntoView({ block: 'center' });
-      });
-      await sleep(1000);
+      await page.waitForFunction(() => /Linux packages to update/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(500);
     },
   },
-  // Vulnerabilities article (2026-10-24): dashboard tile "Vulnerabilities in your estate". Read-only.
-  'vulnerabilities-dashboard-tile-2026-10-24': {
-    path: '/',
+  // Vulnerability management article (2026-12-31): a critical application (CheeseTrack), software by software. Read-only.
+  'vulnerabilities-critical-application-2026-12-31': {
+    frame: 1440,
+    path: '/it/applications/APP-36/vulnerabilities',
     waitFor: 'main',
     async prepare(page) {
-      await waitForWidgets(page);
-      await page.waitForFunction(() => /Vulnerabilities in your estate/.test(document.body.innerText), { timeout: 30000 });
-      await sleep(1000);
-      await page.evaluate(() => {
-        const t = [...document.querySelectorAll('*')].find((n) => !n.children.length && n.textContent?.trim() === 'Vulnerabilities in your estate');
-        t?.scrollIntoView({ block: 'center' });
-      });
-      await sleep(1000);
+      await page.waitForFunction(() => /Tracked software/.test(document.querySelector('main')?.innerText || ''), { timeout: 30000 });
+      await sleep(500);
     },
   },
   // Incidents article (2026-10-26): journal tab of INC-28 (critical, resolved), dated notes plus severity and status changes. Read-only.

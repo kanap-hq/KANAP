@@ -6,7 +6,6 @@ topic: compliance
 features: [it-landscape]
 author: Friedrich
 authorRole: Gründer, CIO
-draft: true
 translationKey: vulnerability-management
 ---
 
@@ -68,7 +67,7 @@ Ein aktuelles Beispiel. Am 22. Dezember wird eine kritische Schwachstelle in Gra
 
 Niemand hat die Zeit, die Versionshinweise all seiner Software zu lesen. Deshalb haben wir unsere eigene Quelle aufgebaut, die das übernimmt:
 
-- **Ein Bot liest die Ankündigungen der Hersteller**: Versionshinweise und Sicherheitshinweise von 35 Produkten, darunter Grafana, Keycloak, NGINX, Node.js, Redis und ein Teil der Cisco-Produktpalette.
+- **Ein Bot liest die Ankündigungen der Hersteller**: Versionshinweise und Sicherheitshinweise von 54 Produkten, darunter Grafana, Keycloak, NGINX, Node.js, Redis und ein Teil der Cisco-Produktpalette.
 - **Er hält fest, welche Version jede Schwachstelle behebt**, mit der Textstelle des Herstellers und dem Link zu dessen Seite. Sie können es nachprüfen.
 - **Im Zweifel veröffentlicht er nichts.** Wenn der Text für den Bot zu frei formuliert ist, liest ihn eine KI, und ein Programm kontrolliert ihre Antwort: Das Zitat muss Wort für Wort auf der Seite des Herstellers stehen.
 

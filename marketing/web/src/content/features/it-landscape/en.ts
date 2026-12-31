@@ -49,10 +49,22 @@ const content: FeatureContent = {
       shotAlt: 'Server registry grouped by location',
     },
     {
+      title: 'Inventory import',
+      body: 'Import your servers, their software and their exact versions from a file or GLPI. Netbox completes the description of the servers. Kadratis asks you only about what it does not recognise, and you see everything that will change before it is written.',
+      bullets: [
+        'CSV or Excel file, GLPI or Netbox, on one screen',
+        'Kad, the AI agent, answers the simple questions; you can correct every answer',
+        'What you entered stays: when values differ, you choose which one to keep',
+        'Applications, technologies and utilities, each in its own list',
+        'Automatic update from GLPI every 6 hours, if you turn it on',
+      ],
+      shotAlt: 'Importing an inventory: the questions, then what will change',
+    },
+    {
       title: 'Technologies and end of support',
       body: 'Technologies link your applications to your servers: databases, middleware, operating systems, directories, cloud services. Each one carries its versions and their end of support dates, kept up to date by the catalog.',
       bullets: [
-        'A catalog of 192 products, a technology created in one click',
+        'A catalog of more than 480 products, a technology created in one click',
         'Support dates followed on endoflife.date and at the vendors, with their source',
         'Each server\'s operating system, with its version',
         'End of support report: what is reaching its date and what it affects',
@@ -62,15 +74,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Vulnerabilities',
-      body: 'Kadratis matches published vulnerabilities to your technologies, version by version, and shows the servers and business applications they affect. Exploited vulnerabilities come first.',
+      body: 'Kadratis compares the versions installed on your servers with published vulnerabilities and gives you the updates to make, with the servers and business applications concerned. Vulnerabilities already exploited come first.',
       bullets: [
-        'Two sources every 6 hours: the NVD and the vendors\' records on CVE.org',
+        'One line per update: installed version, version to install, vulnerabilities closed',
+        'Sources: the NVD, CVE.org, Linux distributions and fixes announced by vendors',
         'Exploitation signals: the CISA and European Union catalogs, EPSS score',
-        'On server and application lists and records, and on the dashboard',
+        'Packages of Linux servers and containers compared with the advisories of their distribution',
         'To review, addressed, not affected: with a note and the audit log',
-        'Email to IT owners for severe or exploited vulnerabilities',
       ],
-      shotAlt: 'The Vulnerabilities page, exploited vulnerabilities first',
+      shotAlt: 'The Vulnerabilities page, To update tab',
     },
     {
       title: 'Interactive architecture maps',

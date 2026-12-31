@@ -49,10 +49,22 @@ const content: FeatureContent = {
       shotAlt: 'Registro de servidores agrupado por ubicación',
     },
     {
+      title: 'Importación del inventario',
+      body: 'Importe sus servidores, su software y sus versiones exactas desde un archivo o GLPI. Netbox completa la descripción de los servidores. Kadratis le pregunta solo por lo que no reconoce, y usted ve todo lo que va a cambiar antes de que se escriba.',
+      bullets: [
+        'Archivo CSV o Excel, GLPI o Netbox, en una sola pantalla',
+        'Kad, el agente de IA, responde a las preguntas sencillas; usted puede corregir cada respuesta',
+        'Lo que usted introdujo se conserva: si hay diferencias, elige el valor correcto',
+        'Aplicaciones, tecnologías y utilidades, cada una en su lista',
+        'Actualización automática desde GLPI cada 6 horas, si la activa',
+      ],
+      shotAlt: 'Importación de un inventario: las preguntas y, después, lo que va a cambiar',
+    },
+    {
       title: 'Tecnologías y fin de soporte',
       body: 'Las tecnologías enlazan sus aplicaciones con sus servidores: bases de datos, middleware, sistemas operativos, directorios, servicios en la nube. Cada una lleva sus versiones y sus fechas de fin de soporte, que el catálogo mantiene al día.',
       bullets: [
-        'Catálogo de 192 productos, una tecnología creada con un clic',
+        'Catálogo de más de 480 productos, una tecnología creada con un clic',
         'Fechas de soporte seguidas en endoflife.date y en los fabricantes, con su fuente',
         'El sistema operativo de cada servidor, con su versión',
         'Informe de fin de soporte: lo que vence y a qué afecta',
@@ -62,15 +74,15 @@ const content: FeatureContent = {
     },
     {
       title: 'Vulnerabilidades',
-      body: 'Kadratis cruza las vulnerabilidades publicadas con sus tecnologías, versión por versión, y muestra los servidores y las aplicaciones de negocio afectados. Las vulnerabilidades explotadas van primero.',
+      body: 'Kadratis compara las versiones instaladas en sus servidores con las vulnerabilidades publicadas y le da las actualizaciones pendientes, con los servidores y las aplicaciones de negocio afectados. Las vulnerabilidades ya explotadas van primero.',
       bullets: [
-        'Dos fuentes cada 6 horas: la NVD y las fichas de los fabricantes en CVE.org',
+        'Una fila por actualización: versión instalada, versión que se debe instalar, vulnerabilidades corregidas',
+        'Fuentes: la NVD, CVE.org, las distribuciones Linux y los parches anunciados por los fabricantes',
         'Señales de explotación: catálogos de la CISA y de la Unión Europea, puntuación EPSS',
-        'En las listas y fichas de servidores y aplicaciones, y en el panel',
+        'Paquetes de los servidores Linux y de los contenedores comparados con los avisos de su distribución',
         'Por tratar, tratada, no afectada: con una nota y el registro de auditoría',
-        'Correo a los responsables de TI para vulnerabilidades graves o explotadas',
       ],
-      shotAlt: 'Página Vulnerabilidades, las explotadas primero',
+      shotAlt: 'Página Vulnerabilidades, pestaña Por actualizar',
     },
     {
       title: 'Mapas de arquitectura interactivos',

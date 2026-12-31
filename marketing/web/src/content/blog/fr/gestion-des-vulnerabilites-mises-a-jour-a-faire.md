@@ -6,7 +6,6 @@ topic: compliance
 features: [it-landscape]
 author: Friedrich
 authorRole: Fondateur, DSI
-draft: true
 translationKey: vulnerability-management
 ---
 
@@ -68,7 +67,7 @@ Un exemple récent. Le 22 décembre, une faille critique de Grafana est publiée
 
 Personne n'a le temps de lire les notes de version de tous ses logiciels. Nous avons donc construit notre propre source, qui le fait :
 
-- **Un robot lit les annonces des éditeurs** : notes de version et avis de sécurité de 35 produits, dont Grafana, Keycloak, NGINX, Node.js, Redis et une partie de la gamme Cisco.
+- **Un robot lit les annonces des éditeurs** : notes de version et avis de sécurité de 54 produits, dont Grafana, Keycloak, NGINX, Node.js, Redis et une partie de la gamme Cisco.
 - **Il note la version qui corrige chaque faille**, avec le passage de l'éditeur et le lien vers sa page. Vous pouvez vérifier.
 - **Dans le doute, il ne publie rien.** Quand le texte est trop libre pour le robot, une IA le lit, et un programme contrôle sa réponse : la citation doit figurer mot pour mot sur la page de l'éditeur.
 
