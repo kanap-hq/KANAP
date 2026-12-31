@@ -2,7 +2,7 @@
 // Netbox test inventory for the Fromage & Co demo tenant — idempotent runner.
 //
 // Seeds the local Netbox container (compose profile "netbox") with an
-// inventory aligned on the Fromage & Co assets, plus the edge cases the KANAP
+// inventory aligned on the Fromage & Co assets, plus the edge cases the Kadratis
 // Netbox sync has to handle. Every object is looked up before it is created,
 // so a second run changes nothing.
 //
@@ -13,7 +13,7 @@
 //
 // Scenarios:
 //   --scenario=base   full inventory (default)
-//   --scenario=drift  small set of changes, to run after a first KANAP sync
+//   --scenario=drift  small set of changes, to run after a first Kadratis sync
 //
 // See README.md for the case table.
 
@@ -167,7 +167,7 @@ const DEVICE_TYPES = [
   { manufacturer: 'generic', model: '24-port patch panel', slug: 'patch-panel-24', u_height: 1 },
 ];
 
-// The last two roles stay unmapped in KANAP on purpose.
+// The last two roles stay unmapped in Kadratis on purpose.
 const DEVICE_ROLES = [
   { name: 'Server', slug: 'server', color: '2196f3' },
   { name: 'Storage', slug: 'storage', color: '9c27b0' },
@@ -180,9 +180,9 @@ const DEVICE_ROLES = [
   { name: 'Patch panel', slug: 'patch-panel', color: '9e9e9e' },
 ];
 
-// The first five names match the on-prem KANAP locations exactly.
-// Lyon Warehouse has no KANAP location, so it stays unmapped at first.
-// There is no AWS site: the AWS-* KANAP assets must stay KANAP-only.
+// The first five names match the on-prem Kadratis locations exactly.
+// Lyon Warehouse has no Kadratis location, so it stays unmapped at first.
+// There is no AWS site: the AWS-* Kadratis assets must stay Kadratis-only.
 const SITES = [
   { name: 'Paris Data Center', slug: 'paris-data-center' },
   { name: 'Gouda Server Room', slug: 'gouda-server-room' },
@@ -199,13 +199,13 @@ const RACKS = [
 ];
 
 // The Location tree the sub-location import is exercised against. Only the
-// top-level ones become KANAP sub-locations: "Rangée A" and "Cage 3" exist to
+// top-level ones become Kadratis sub-locations: "Rangée A" and "Cage 3" exist to
 // prove that equipment parked two levels down is attached to the top level
 // above it, and are never imported themselves.
 //
 // "Local technique" is created BEFORE "local technique" on purpose: Netbox
-// accepts both (its names are case-sensitive, KANAP's are not), and the two
-// must resolve to one KANAP row. The lower Netbox id wins, so the order of
+// accepts both (its names are case-sensitive, Kadratis's are not), and the two
+// must resolve to one Kadratis row. The lower Netbox id wins, so the order of
 // this array is what makes the fixture deterministic.
 const LOCATIONS = [
   { name: 'Salle serveurs', slug: 'salle-serveurs', site: 'paris-data-center' },
@@ -228,7 +228,7 @@ const LOCATIONS = [
 // Every other device in the fixture stays without a Location, which is what
 // proves an asset keeps the sub-location it already had.
 const DEVICE_LOCATIONS = {
-  // An existing KANAP asset, so one row is an update and shows the field-level
+  // An existing Kadratis asset, so one row is an update and shows the field-level
   // diff rather than being a plain creation.
   'PAR-APP-09': 'Salle serveurs',
   'PAR-SUB-01': 'Salle serveurs',
@@ -252,7 +252,7 @@ const SUB_LOCATION_DEVICES = [
   { name: 'GOU-SUB-03', site: 'gouda-server-room', role: 'iot-gateway', type: 'ecostruxure-iot-gateway', serial: 'SCH-GOU-SUB03' },
 ];
 
-// "NixOS 25.05" is deliberately absent from the KANAP OS catalog. "Ubuntu 24.04 LTS" is in
+// "NixOS 25.05" is deliberately absent from the Kadratis OS catalog. "Ubuntu 24.04 LTS" is in
 // it, and differs from what the demo tenant records for PAR-DB-01.
 const PLATFORMS = [
   { name: 'VMware ESXi 8.0', slug: 'vmware-esxi-8-0' },
@@ -290,7 +290,7 @@ const DEVICES = [
   { name: 'PAR-SW-01', site: 'paris-data-center', role: 'switch', type: 'ms250-48', serial: 'MRK-PAR-SW01', platform: 'cisco-meraki', rack: 'PAR-R02', position: 39, ip: '10.10.10.3/24' },
   { name: 'PAR-PDU-01', site: 'paris-data-center', role: 'pdu', type: 'ap8853-rack-pdu', serial: 'APC-PAR-PDU01' },
   { name: 'Badge reader entrance', site: 'paris-data-center', role: 'iot-gateway', type: 'ecostruxure-iot-gateway', serial: 'SCH-PAR-BADGE01', platform: 'schneider-ecostruxure', ip: '10.10.10.61/24' },
-  // Already in KANAP under another name: SRV-COMPTA-OLD shares only the address, SRV-PAIE-OLD shares nothing.
+  // Already in Kadratis under another name: SRV-COMPTA-OLD shares only the address, SRV-PAIE-OLD shares nothing.
   { name: 'PAR-APP-09', site: 'paris-data-center', role: 'server', type: 'poweredge-r650', serial: 'DELL-PAR-APP09', platform: 'ubuntu-22-04-lts', ip: '10.10.10.95/24' },
   { name: 'PAR-APP-10', site: 'paris-data-center', role: 'server', type: 'poweredge-r650', serial: 'DELL-PAR-APP10', platform: 'ubuntu-22-04-lts', ip: '10.10.10.96/24' },
   { name: 'PAR-DUP-A', site: 'paris-data-center', role: 'server', type: 'poweredge-r650', serial: 'DELL-PAR-DUPA', platform: 'ubuntu-22-04-lts', ip: '10.10.10.90/24' },
@@ -318,7 +318,7 @@ const DEVICES = [
   { name: 'NYC-SW-01', site: 'new-york-office', role: 'switch', type: 'ms210-24', serial: 'MRK-NYC-SW01', platform: 'cisco-meraki', ip: '10.50.10.3/24' },
   { name: 'NYC-AP-01', site: 'new-york-office', role: 'access-point', type: 'mr46', serial: 'MRK-NYC-AP01', platform: 'cisco-meraki', ip: '10.50.10.31/24' },
 
-  // Lyon Warehouse (no KANAP location yet)
+  // Lyon Warehouse (no Kadratis location yet)
   { name: 'LYO-FW-01', site: 'lyon-warehouse', role: 'firewall', type: 'fortigate-60f', serial: 'FGT-LYO-FW01', platform: 'fortios-7-4', ip: '10.60.10.1/24' },
   { name: 'LYO-SW-01', site: 'lyon-warehouse', role: 'switch', type: 'ms250-24', serial: 'MRK-LYO-SW01', platform: 'cisco-meraki', ip: '10.60.10.3/24' },
   { name: 'LYO-NAS-01', site: 'lyon-warehouse', role: 'storage', type: 'rs1221-plus', serial: 'SYN-LYO-NAS01', ip: '10.60.10.21/24' },
@@ -334,7 +334,7 @@ const VIRTUAL_MACHINES = [
   { name: 'PAR-AD-01', cluster: 'Paris vSphere', platform: 'windows-server-2022', ip: '10.10.10.47/24' },
   { name: 'PAR-LOG-01', cluster: 'Paris vSphere', platform: 'ubuntu-22-04-lts', ip: '10.10.10.48/24' },
   { name: 'PAR-CI-01', cluster: 'Paris vSphere', platform: 'ubuntu-22-04-lts', ip: '10.10.10.49/24' },
-  // PAR-BKP-01 sits in Gouda on purpose: its KANAP location is Paris Data Center.
+  // PAR-BKP-01 sits in Gouda on purpose: its Kadratis location is Paris Data Center.
   { name: 'PAR-BKP-01', cluster: 'Gouda vSphere', platform: 'windows-server-2022', ip: '10.20.10.41/24' },
   { name: 'GOU-SAGE-01', cluster: 'Gouda vSphere', platform: 'windows-server-2022', ip: '10.20.10.42/24' },
   { name: 'PRM-SAGE-01', cluster: 'Parma vSphere', platform: 'windows-server-2022', ip: '10.30.10.42/24' },
@@ -531,11 +531,11 @@ async function seedBase() {
 }
 
 // ── Drift scenario ──────────────────────────────────────────────────────────
-// Run after a first KANAP sync, to exercise the automatic sync.
+// Run after a first Kadratis sync, to exercise the automatic sync.
 
 const DRIFT = {
   deleteSerial: 'SCH-CAVE-GW02',
-  // Renaming a Location must rename the KANAP sub-location in place, for every
+  // Renaming a Location must rename the Kadratis sub-location in place, for every
   // asset that carries it, without any asset moving.
   renameLocation: { from: 'Salle serveurs', to: 'Salle serveurs A' },
   newSerial: { serial: 'NTAP-PAR-SAN01', value: 'NTAP-PAR-SAN01-RMA' },

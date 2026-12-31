@@ -1,7 +1,7 @@
 # Netbox test inventory
 
 A local Netbox instance seeded with an inventory aligned on the Fromage & Co demo tenant.
-It exists to exercise the KANAP Netbox sync: matching, enrichment, ambiguity, and drift.
+It exists to exercise the Kadratis Netbox sync: matching, enrichment, ambiguity, and drift.
 
 ## Start Netbox
 
@@ -34,7 +34,7 @@ Netbox 4.7 issues version 2 tokens. The value carries the `nbt_` prefix and Netb
 token version from that prefix, not from the keyword, so `Token <value>` and `Bearer <value>`
 both authenticate. A value without the prefix is rejected.
 
-The KANAP backend calls Netbox from the `api` container, so add `netbox` to `SSRF_ALLOWED_HOSTS`
+The Kadratis backend calls Netbox from the `api` container, so add `netbox` to `SSRF_ALLOWED_HOSTS`
 in `backend/env.dev`.
 
 ## Seed the inventory
@@ -50,7 +50,7 @@ A second run reports `Created 0`.
 
 ## Drift
 
-Run the drift scenario after a first KANAP sync, to exercise the automatic sync.
+Run the drift scenario after a first Kadratis sync, to exercise the automatic sync.
 
 ```bash
 node backend/fixtures/fromage-co/netbox/seed-netbox.mjs --scenario=drift
@@ -69,10 +69,10 @@ docker compose -f infra/docker-compose.yml --profile netbox rm -sf netbox netbox
 docker volume rm kanap_netbox-db-data kanap_netbox-redis-data kanap_netbox-media
 ```
 
-Name the three services explicitly. A plain `down` would also stop the KANAP stack.
+Name the three services explicitly. A plain `down` would also stop the Kadratis stack.
 Then start the profile again and reseed.
 
-## KANAP fixture side
+## Kadratis fixture side
 
 `backend/fixtures/fromage-co/setup-tenant.mjs` sets hardware info on `GOU-NAS-01`, `PAR-SAN-02` and
 `PRM-ESX-01`. With `--netbox-test-cases` it also creates a second asset named `NYC-SW-01`,
@@ -81,7 +81,7 @@ Re-run the fixture against the dev tenant to apply them.
 
 ## Case table
 
-| Case | Netbox object | Expected KANAP result |
+| Case | Netbox object | Expected Kadratis result |
 | --- | --- | --- |
 | Identical match, hardware enrichment | Device `PAR-ESX-01`, site Paris Data Center, platform VMware ESXi 8.0, serial `DELL-PAR-ESX01`, rack PAR-R01 U40, IP 10.10.10.11 | Linked to asset `PAR-ESX-01`. Name, site and OS unchanged. Serial, manufacturer, model, rack, unit and IP filled in. |
 | Match by hostname, name in a different case | Device `par-esx-02` | Linked to asset `PAR-ESX-02` through the FQDN `par-esx-02.fromage-co.local`. No rename. |
@@ -89,12 +89,12 @@ Re-run the fixture against the dev tenant to apply them.
 | Serial already identical | Device `PAR-SAN-02`, serial `NTAP-PAR-SAN02` | Linked by serial. Nothing changes. |
 | Stale serial and model | Device `PRM-ESX-01`, serial `DELL-PRM-ESX01`, model PowerEdge R650 | Matched by name. Serial and model overwritten (`OLD-PRM-ESX01`, R640 before). |
 | OS differs | VM `PAR-DB-01`, platform Ubuntu 24.04 LTS | OS changes from Ubuntu 22.04 LTS to Ubuntu 24.04 LTS. |
-| OS outside the catalog | VM `PAR-WEB-01`, platform NixOS 25.05 | Warning. The KANAP OS stays Ubuntu 22.04 LTS. Other fields applied. |
+| OS outside the catalog | VM `PAR-WEB-01`, platform NixOS 25.05 | Warning. The Kadratis OS stays Ubuntu 22.04 LTS. Other fields applied. |
 | Decommissioning status | Device `PAR-ESX-03`, status `decommissioning` | Asset status becomes `deprecated`. |
-| Site differs from the KANAP location | VM `PAR-BKP-01` on the Gouda vSphere cluster | Location moves to Gouda Server Room. |
+| Site differs from the Kadratis location | VM `PAR-BKP-01` on the Gouda vSphere cluster | Location moves to Gouda Server Room. |
 | Same IP address, nothing else in common | Device `PAR-APP-09`, 10.10.10.95 | Asset `SRV-COMPTA-OLD` holds that address. Never linked on its own and never created blindly: filed under "To decide" with that asset as the suggestion. |
 | Renamed, nothing in common | Device `PAR-APP-10` | Planned as a new asset. In the preview, choose "Link to an existing asset" and pick `SRV-PAIE-OLD`: the row moves to the updates with its field changes, and nothing is created. |
-| Ambiguous | Device `NYC-SW-01` | Two KANAP assets are named `NYC-SW-01`. Reported as ambiguous, never merged. |
+| Ambiguous | Device `NYC-SW-01` | Two Kadratis assets are named `NYC-SW-01`. Reported as ambiguous, never merged. |
 | Host created by the fixture | Device `PAR-ESX-05`, PowerEdge R750, serial `DELL-PAR-ESX05`, rack PAR-R01 U32, IP 10.10.10.15 | Linked to asset `PAR-ESX-05` by name. Serial, manufacturer, model, rack, unit and IP filled in. Its cluster membership is not touched. |
 | New devices | `PAR-SW-01`, `PAR-DUP-A`, `PAR-DUP-B` | Created as new assets. |
 | New virtual machines | `PAR-LOG-01`, `PAR-CI-01` | Created as new assets. |
@@ -107,30 +107,30 @@ Re-run the fixture against the dev tenant to apply them.
 
 ## Cluster case table
 
-Netbox runs every virtual machine on one of three vSphere clusters. KANAP has one vSphere cluster
+Netbox runs every virtual machine on one of three vSphere clusters. Kadratis has one vSphere cluster
 asset, `PAR-VSPHERE-CL01`, with different names on each side, so the match is made by hand in the
 Mappings tab (Clusters section): match `Paris vSphere` with `PAR-VSPHERE-CL01`, leave the other two
 without a match, and save. The import only adds `contains` relations, from the cluster to the
 machine, and never removes one.
 
-| Case | Netbox object | Expected KANAP result |
+| Case | Netbox object | Expected Kadratis result |
 | --- | --- | --- |
 | Already in the cluster | The Paris vSphere VMs (`PAR-ERP-01`, `PAR-DB-01`, `PAR-APP-01`, `PAR-MON-01`, ...) | No cluster change: the fixture already put them in `PAR-VSPHERE-CL01`. |
 | Unmatched cluster | `Gouda vSphere`, `Parma vSphere` | One warning per cluster in the preview, and nothing written for their machines. |
-| Machine moved in Netbox | VM `PAR-BKP-01`, on Gouda vSphere in Netbox, contained by `PAR-VSPHERE-CL01` in KANAP | With Gouda unmatched: nothing. Match Gouda with another cluster asset and the row adds it, keeps `PAR-VSPHERE-CL01` and warns that the machine is also there. |
+| Machine moved in Netbox | VM `PAR-BKP-01`, on Gouda vSphere in Netbox, contained by `PAR-VSPHERE-CL01` in Kadratis | With Gouda unmatched: nothing. Match Gouda with another cluster asset and the row adds it, keeps `PAR-VSPHERE-CL01` and warns that the machine is also there. |
 | New machines | `PAR-LOG-01`, `PAR-CI-01` | Created, then attached to `PAR-VSPHERE-CL01` in the same run: each row shows `Cluster: — → PAR-VSPHERE-CL01` among its changes. |
 | Hosts | Devices `PAR-ESX-01`, `PAR-ESX-02` and `PAR-ESX-05` | Never touched: host membership of a cluster stays manual. |
 
 ## Sub-location case table
 
-Netbox Locations under a mapped site become sub-locations of the mapped KANAP location. Only
+Netbox Locations under a mapped site become sub-locations of the mapped Kadratis location. Only
 the top-level ones: a device parked deeper is attached to the top-level Location above it.
 None of these devices carries a rack or an address, so they can sit in any Location. Netbox
 requires a device's rack to belong to the device's own Location, so moving a device into a
 rack's Location moves every device in that rack with it. Only devices with a mapped role take part:
 `PAR-PDU-01` and `PAR-PP-01` are skipped by the import, so they prove nothing in a sub-location case.
 
-| Case | Netbox object | Expected KANAP result |
+| Case | Netbox object | Expected Kadratis result |
 | --- | --- | --- |
 | One Location, several devices | Location `Salle serveurs` (Paris Data Center), devices `PAR-SUB-01`, `PAR-SUB-02`, `PAR-SUB-03` | Created once. The preview lists `Salle serveurs · Paris Data Center · 5 assets`, counting the two cases below. |
 | Existing asset gains a sub-location | Device `PAR-APP-09`, in `Salle serveurs` | Its asset already exists, so the row is an update and shows `Sub-location: — → Salle serveurs`. |
@@ -142,7 +142,7 @@ rack's Location moves every device in that rack with it. Only devices with a map
 | Virtual machines | The whole `VIRTUAL_MACHINES` set | Never given a sub-location: a Netbox VM carries no Location. |
 | Rename | Drift scenario renames `Salle serveurs` to `Salle serveurs A` | One `Renamed` line in the preview, no diff on any equipment row, and the sub-location is renamed in place. |
 
-Note on the duplicate IP: KANAP rejects a duplicate only when the IP address and the subnet
+Note on the duplicate IP: Kadratis rejects a duplicate only when the IP address and the subnet
 both match, and the Fromage & Co tenant has no subnets configured. So with the fixture as it
 stands, both devices import cleanly and the case does not trigger. It becomes live once a
 subnet covering 10.10.10.0/24 is added to the tenant catalog.
