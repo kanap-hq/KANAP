@@ -653,7 +653,7 @@ export class BulkUpdateApplicationsAiMutationOperation implements AiMutationOper
    */
   private async resolveCompanies(context: AiExecutionContextWithManager, value: string | string[] | null): Promise<ResolvedChange> {
     if (!(await this.policy.canReadEntityType(context, 'companies', context.manager))) {
-      throw new BadRequestException('This person does not read the companies (Master data): Kad cannot change the companies of applications for them.');
+      throw new BadRequestException('This person does not read the companies: Kad cannot change the companies of applications for them.');
     }
     const refs = value === null ? [] : Array.isArray(value) ? value : [value];
     if (refs.length === 0) throw applicationCompanyRequired();

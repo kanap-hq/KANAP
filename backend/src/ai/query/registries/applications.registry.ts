@@ -334,7 +334,7 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       ai: 'companies',
       grid: 'companies',
       type: 'set',
-      description: 'The companies the application serves, by name. Read with the right on companies (Master data). An application of the whole group (all_companies true) holds every company, '
+      description: 'The companies the application serves, by name. Read with the right on companies. An application of the whole group (all_companies true) holds every company, '
         + 'those created later too, so a filter on any company finds it and a grouping counts it in each. [null] matches the applications of the whole group. Values come from get_filter_values.',
       dynamic: true,
       discoverable: true,
@@ -347,7 +347,7 @@ export const applicationsRegistry: AiEntityFilterRegistry = {
       grid: 'departments',
       type: 'set',
       description: 'The departments the application chose, each as "Department · Company": a department is chosen among the departments of the application\'s companies, '
-        + 'and a company without a chosen department counts whole. Read with the right on departments (Master data). [null] matches the applications that chose none. Values come from get_filter_values.',
+        + 'and a company without a chosen department counts whole. Read with the right on departments. [null] matches the applications that chose none. Values come from get_filter_values.',
       dynamic: true,
       discoverable: true,
       sortable: false,

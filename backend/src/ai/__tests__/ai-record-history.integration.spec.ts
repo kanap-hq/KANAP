@@ -219,7 +219,7 @@ async function testCostCenter(seeded: Seeded) {
     read(seeded.data.tenantId, seeded.budgetOnly, { entity_type: 'cost_centers', entity_id: seeded.costCenter }),
     (error: any) => {
       assert.equal(error.status, 403);
-      assert.match(error.message, /^You need the right to read cost centers \(the right the Master data › Cost centers screen asks for\)/);
+      assert.match(error.message, /^You need the right to read cost centers \(the right the en: Master data › Cost centers; fr: Référentiel › Centres de coûts; .* screen asks for\)/);
       return true;
     },
   );

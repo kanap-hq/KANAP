@@ -229,9 +229,9 @@ const QueryEntitiesInputSchema = z.object({
  * The chargeback reports (Plaid L8, lot D), one sentence shared by query_entities and
  * aggregate_entities, chat and MCP alike.
  */
-const CHARGEBACK_FAMILIES_SENTENCE = 'The chargeback reports are read for a person with the Reporting right: `chargeback` holds the rows of Reporting › Global chargeback '
+const CHARGEBACK_FAMILIES_SENTENCE = 'The chargeback reports are read for a person with the Reporting right: `chargeback` holds the rows of the global chargeback report '
   + '(each beneficiary company, then its departments and its costs without a department, a group by department keyed "company › department"), '
-  + 'and `chargeback_lines` the budget lines charged to the one company its `company` filter names (Reporting › Company chargeback). '
+  + 'and `chargeback_lines` the budget lines charged to the one company its `company` filter names. '
   + 'Each reads one year and one column; without a `nature` filter it covers both natures, which the result says (the screens open on OPEX), '
   + 'and `chargeback.warnings` names in words what the figures leave out, for the answer to repeat.';
 
@@ -239,7 +239,7 @@ const CHARGEBACK_FAMILIES_SENTENCE = 'The chargeback reports are read for a pers
  * The reference data read as families (Plaid L9), shared by query_entities, aggregate_entities and
  * describe_entity_filters: facts the fields do not say on their own.
  */
-const REFERENCE_DATA_FAMILIES_SENTENCE = 'The reference data are families too: on `cost_centers` (Master data › Cost centers), `budget_holder` is the budget holder of the node, '
+const REFERENCE_DATA_FAMILIES_SENTENCE = 'The reference data are families too: on `cost_centers`, `budget_holder` is the budget holder of the node, '
   + 'the person responsible for it, `under` keeps every node below a group and `parent` the nodes directly under it; '
   + 'a `working_day_calendars` row reads one year (the `year` filter), whose `total_days` the server computes; '
   + 'on `analytics_axes` (the analytics dimensions and their settings), `required_for` is where a value is required now, an enabled dimension only; '
@@ -247,7 +247,7 @@ const REFERENCE_DATA_FAMILIES_SENTENCE = 'The reference data are families too: o
   + 'with `inverse_rate` and, with the `against` filter, `cross_rate` computed by the server; '
   + 'a pair with the reporting currency reads on the row of the other currency (`rate` and `inverse_rate`), and `against` serves a pair of two other currencies. '
   + 'Every `exchange_rates` answer also carries the currency settings (`exchange_rates.settings`): the reporting currency, `default_currency` (the currency of new budget lines and contracts) and the allowed currencies. '
-  + 'On `contributors` (Portfolio › Contributors, MEM-4), a row is a person with a portfolio profile: their team, manager, contract type, availability in days per month and skills with their level.';
+  + 'On `contributors` (MEM-4), a row is a person with a portfolio profile: their team, manager, contract type, availability in days per month and skills with their level.';
 
 const DescribeEntityFiltersInputSchema = z.object({
   entity_type: AiQueryEntityTypeSchema.describe('The entity family to describe.'),

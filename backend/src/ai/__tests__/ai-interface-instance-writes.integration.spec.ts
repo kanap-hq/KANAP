@@ -404,7 +404,7 @@ async function testDeploymentCompanies(harness: Harness) {
       /^2 deployments of .* in prod are told apart only by the companies they serve, which this person does not read: nothing was prepared\./);
     assert.ok(!message.includes(acmeName));
     // T1b: no designation by company without the right, whether the company exists or not.
-    const refusal = 'The companies a deployment serves are read with the right on companies (Master data, reader level), which this person does not have: nothing was prepared.';
+    const refusal = 'The companies a deployment serves are read with the right on companies at reader level, which this person does not have: nothing was prepared.';
     await rejects(() => harness.tools.execute(ctx, TOOL, extract({ company: acmeName })), refusal);
     await rejects(() => harness.tools.execute(ctx, TOOL, extract({ company: 'No Such Co' })), refusal);
     // T1c: named, the deployment is designated; the card names no company.

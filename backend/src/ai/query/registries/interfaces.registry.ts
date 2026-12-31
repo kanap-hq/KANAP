@@ -134,7 +134,7 @@ const baseRegistry: AiEntityFilterRegistry = {
       description: 'The companies the interface serves, by name, as the interfaces list shows them: those its instances run for, every environment together. '
         + 'An interface without an instance in use has those it could serve: its restriction (restricted_companies), when it names any, else the companies common '
         + 'to its source and target applications, else the companies of both (none when neither application has a company). '
-        + 'Read with the right on companies (Master data). [null] matches the interfaces without a company. Values come from get_filter_values.',
+        + 'Read with the right on companies. [null] matches the interfaces without a company. Values come from get_filter_values.',
       dynamic: true,
       discoverable: true,
       sortable: false,
@@ -146,7 +146,7 @@ const baseRegistry: AiEntityFilterRegistry = {
       grid: 'restricted_companies',
       type: 'set',
       description: 'The restriction of the interface: the companies entered by hand, each a company of its source or target application. '
-        + '[null] matches the interfaces without a restriction. Read with the right on companies (Master data).',
+        + '[null] matches the interfaces without a restriction. Read with the right on companies.',
       dynamic: true,
       discoverable: true,
       sortable: false,
@@ -315,7 +315,7 @@ const INTERFACE_INSTANCE_FIELDS: Record<string, AiFilterFieldDef> = {
       + 'the companies of its restriction, or without one those of its interface (companies); each end of its links keeps those its '
       + 'deployment serves, and the instance runs for the companies common to its source and target ends, else for those of both '
       + '(with an end still missing, for the companies it asks for). An instance without a link runs for none. '
-      + `Read with the right on companies (Master data). ${SAME_INSTANCE}`,
+      + `Read with the right on companies. ${SAME_INSTANCE}`,
     dynamic: true,
     discoverable: true,
     sortable: false,

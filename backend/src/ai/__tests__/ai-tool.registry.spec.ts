@@ -2107,7 +2107,7 @@ async function testReferenceDataFamiliesAreDescribed() {
   for (const name of ['query_entities', 'aggregate_entities', 'describe_entity_filters']) {
     const description = text(name);
     assert.equal(description.match(/The reference data are families too/g)?.length, 1, `${name}: the reference data sentence once`);
-    assert.match(description, /on `cost_centers` \(Master data › Cost centers\), `budget_holder` is the budget holder of the node, the person responsible for it, `under` keeps every node below a group and `parent` the nodes directly under it/);
+    assert.match(description, /on `cost_centers`, `budget_holder` is the budget holder of the node, the person responsible for it, `under` keeps every node below a group and `parent` the nodes directly under it/);
     assert.match(description, /a `working_day_calendars` row reads one year \(the `year` filter\), whose `total_days` the server computes/);
     assert.match(description, /`required_for` is where a value is required now, an enabled dimension only/);
     assert.match(description, /`exchange_rates` gives each currency's rate for a year in the reporting currency for 1 unit of that currency, with `inverse_rate` and, with the `against` filter, `cross_rate` computed by the server/);
