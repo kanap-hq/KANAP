@@ -788,7 +788,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /CSV/ }));
     await waitFor(() => expect(downloads.names).toEqual(['vulnerability-updates.csv']));
     const sent = getMock.mock.calls.find(([url]) => url === '/vulnerabilities/updates/export')![1] as any;
-    expect([sent.params.filters, sent.params.format]).toEqual([JSON.stringify(SEVERITY), 'csv']);
+    expect([sent.params.filters, sent.params.format, sent.params.language]).toEqual([JSON.stringify(SEVERITY), 'csv', 'en']);
   });
 
   it('says why nothing is listed: nothing to update, or not looked up yet', () => {

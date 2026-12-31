@@ -38,6 +38,7 @@ import { getDotColor } from '../../utils/statusColors';
 import { downloadBlob, extractFilenameFromDisposition } from '../../utils/downloadBlob';
 import ExportFormatButton from '../../components/csv/ExportFormatButton';
 import type { ExportFormat } from '../../components/csv/exportFormat';
+import { screenLanguage } from '../../components/csv/readings';
 import ForbiddenPage from '../ForbiddenPage';
 import {
   DoubtMark,
@@ -1339,7 +1340,7 @@ const rowId = (row: { id: string }) => row.id;
  * closes them (`vulnerabilities/VulnerabilityUpdates.tsx`), under the same filters.
  */
 export default function VulnerabilitiesPage() {
-  const { t } = useTranslation(['it', 'common']);
+  const { t, i18n } = useTranslation(['it', 'common']);
   const locale = useLocale();
   const location = useLocation();
   const navigate = useNavigate();
@@ -2003,7 +2004,7 @@ export default function VulnerabilitiesPage() {
     setExportError(false);
     try {
       // Long filters go as a saved list context, as the other list exports.
-      const res = await getWithListContext<Blob>(`${updates ? UPDATES_ENDPOINT : ENDPOINT}/export`, { ...scopeParams(requestRef.current), format }, { responseType: 'blob' });
+      const res = await getWithListContext<Blob>(`${updates ? UPDATES_ENDPOINT : ENDPOINT}/export`, { ...scopeParams(requestRef.current), format, language: screenLanguage(i18n.resolvedLanguage || i18n.language) }, { responseType: 'blob' });
       const headers = (res.headers ?? {}) as Record<string, unknown>;
       const disposition = (headers['content-disposition'] ?? headers['Content-Disposition']) as string | undefined;
       downloadBlob(res.data instanceof Blob ? res.data : new Blob([res.data]), extractFilenameFromDisposition(disposition) || `${updates ? 'vulnerability-updates' : 'vulnerabilities'}.${format}`);
