@@ -53,7 +53,7 @@ async function run() {
       { find: async () => ({ glpi_url: 'https://glpi.internal', glpi_user_token_encrypted: 'token', glpi_app_token_encrypted: null }) } as any,
       { decrypt: (value: string) => value } as any,
     );
-    const provider = new GlpiTicketingProvider({} as any, glpi, {} as any);
+    const provider = new GlpiTicketingProvider({} as any, glpi);
     const read = async (target: string, sourceNoteId: string | null = null) => {
       downloads.length = 0;
       const result = await provider.readTicketAttachment({ tenantId: 'tenant-1', manager: {} } as any, {

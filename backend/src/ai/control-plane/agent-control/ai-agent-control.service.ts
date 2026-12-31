@@ -418,7 +418,7 @@ type HelpdeskTicketingTriageRunOptions = {
   watchedOnly?: boolean;
 };
 
-const TICKETING_TRIAGE_RUN_OPTIONS: Required<HelpdeskTicketingTriageRunOptions> = {
+const TICKETING_TRIAGE_RUN_OPTIONS: Required<Omit<HelpdeskTicketingTriageRunOptions, 'watchedOnly'>> = {
   workflow: 'agent_control_center_ticketing_triage',
   sourceEndpoint: 'uat/ticketing-triage',
   observationType: 'ticketing_ticket_triage',
