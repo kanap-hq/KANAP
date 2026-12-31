@@ -271,6 +271,28 @@ describe('IntegratedDocumentEditor — incidents:review', () => {
     expect(vi.mocked(api.patch).mock.calls[1][1]).toMatchObject({ content_markdown: '## One, two', revision: 4 });
   });
 
+  it('shows the text saved on leaving when the person comes back before the save ends', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = editorTree(React.createRef<IntegratedDocumentEditorHandle>(), queryClient, { autosaveDelayMs: 60_000 });
+    const first = render(tree);
+    await screen.findByLabelText('Incident review');
+    fireEvent.change(await startEditing(), { target: { value: '## Typed' } });
+    const save = deferred<any>();
+    vi.mocked(api.patch).mockImplementationOnce(() => save.promise as any);
+    first.unmount();
+    // Back at once: the page asks for the text again, and the server read it before the save.
+    const read = deferred<any>();
+    vi.mocked(api.get).mockImplementationOnce(() => read.promise as any);
+    render(tree);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    await act(async () => { save.resolve(documentPayload('## Typed', 4)); });
+    await act(async () => { read.resolve(documentPayload('## Description', 3)); });
+    fireEvent.change(await startEditing(), { target: { value: '## Typed, more' } });
+    act(() => { reloadAsks(); });
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.patch).mock.calls[1][1]).toMatchObject({ content_markdown: '## Typed, more', revision: 4 });
+  });
+
   it('writes nothing on leaving once the person gave the text up', async () => {
     const { view, ref } = await renderEditor({ autosaveDelayMs: 60_000 });
     fireEvent.change(await startEditing(), { target: { value: '## Typed' } });

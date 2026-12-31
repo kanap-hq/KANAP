@@ -415,6 +415,8 @@ const DocumentEditorForOneSlot = React.forwardRef<
       const changedDuringSave = hasUnsavedContent();
       setDirty(changedDuringSave);
       markSaveStatus(changedDuringSave ? 'pending' : 'saved');
+      // A read under way (the person left and came back) may hold the text of before this save.
+      void qc.cancelQueries({ queryKey: docQueryKey });
       qc.setQueryData(docQueryKey, result.data);
       // Read by a save queued behind this one, which no render brings up to date once the page has gone.
       formRef.current = { ...formRef.current, revision: Number(result.data?.revision || formRef.current.revision + 1) };
