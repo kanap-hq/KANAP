@@ -31,7 +31,8 @@ function createContext(query: (sql: string, params?: unknown[]) => Promise<unkno
     isPlatformHost: false,
     surface: 'chat' as const,
     authMethod: 'jwt' as const,
-    manager: { query },
+    // The restricted search reads the JIT setting before its statement: off already, nothing to restore.
+    manager: { query: async (sql: string, params?: unknown[]) => (sql.includes(`current_setting('jit')`) ? [{ jit: 'off' }] : query(sql, params)) },
   };
 }
 

@@ -207,7 +207,12 @@ async function testSavepointNamesUseFixedPrefixAndCounter() {
         isPlatformHost: false,
         surface: 'chat' as const,
         authMethod: 'jwt' as const,
-        manager: { query: async (sql: string, params?: unknown[]) => { statements.push({ sql, params: params ?? [] }); return []; } },
+        manager: {
+          query: async (sql: string, params?: unknown[]) => {
+            statements.push({ sql, params: params ?? [] });
+            return sql.includes(`current_setting('jit')`) ? [{ jit: 'off' }] : [];
+          },
+        },
       };
 
       await service.searchMentionCandidates(context as any, { query: 'billing', entity_types: odd as any, limit: 10 });

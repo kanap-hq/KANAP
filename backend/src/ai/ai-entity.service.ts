@@ -48,9 +48,10 @@ import { loadContractCoverage, type ContractCoveredFamily } from './query/ai-con
 import { operatingSystemLabelSql, operatingSystemNumberSql } from '../technologies/operating-system-codes';
 import { catalogEntryName, catalogKeysNameContaining } from '../technologies/catalog/technology-catalog.service';
 import { TechnologyLinksService } from '../technologies/technology-links.service';
-import { assetInServiceSql, type ReachedApplication, TechnologyReachService } from '../technologies/technology-reach.service';
+import { assetInServiceSql, type ReachedApplication, TechnologyReachService, withoutJit } from '../technologies/technology-reach.service';
 import { INCIDENT_REVIEW_SLOT } from '../knowledge/integrated-document.constants';
 import { AiPolicyService } from './ai-policy.service';
+import { readableSearchVectors } from './search-index/search-index-readable-vector';
 import { buildRef, entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
 import {
   participantConditionForAiEntity,
@@ -2484,17 +2485,32 @@ export class AiEntityService {
       }
     }
 
-    // A person is found by a word of an administration field (job, role, company, team...) only by
-    // the readers of those fields (`usersAdminView`); the others find them by the name and the
-    // email, as the users list: the label, the email and the A-weighted part of the users vector
-    // (`search_index_tsv('A', name, email)`, migration 1853000000000).
-    if (indexEntityTypes.includes('users') && !(await this.usersAdminView(context))) {
-      scopeClauses.push(`AND (search_index.entity_type <> 'users'
+    // What matches the record by its reference or its title, whoever searches.
+    const identityHit = `(${legacyRefParam}::text IS NOT NULL AND extra_json->>'legacy_number' = ${legacyRefParam})
+            OR (${refRef}::int IS NOT NULL AND ref_number = ${refRef})
+            OR (${numPrefixRef}::text IS NOT NULL AND ref_number::text LIKE ${numPrefixRef} || '%')
             OR label ILIKE ${likeRef}
-            OR similarity(label, ${qRef}) > 0.35
+            OR similarity(label, ${qRef}) > 0.35`;
+
+    // The words a person searches in, for the families whose entry holds names they do not read: the
+    // records linked to a task or an incident (`readableSearchVectors`), and the administration
+    // fields of a person (job, role, company, team...), for others than their readers.
+    // The others find a person by the name and the email, as the users list: the label, the email
+    // and the A-weighted part of the users vector (migration 1853000000000).
+    const readable = await readableSearchVectors(
+      context, indexEntityTypes, (family) => this.canReadType(context, family), push, `${tsq} || COALESCE(${prefixTsq}, ''::tsquery)`,
+    );
+    if (indexEntityTypes.includes('users') && !(await this.usersAdminView(context))) {
+      readable.set('users', `ts_filter(search_index.search_vector, '{a}')`);
+    }
+    const readableTypesRef = readable.size ? push([...readable.keys()]) : null;
+    const vector = readable.size ? 'readable.vector' : 'search_vector';
+    if (readable.size) {
+      scopeClauses.push(`AND (search_index.entity_type <> ALL(${readableTypesRef}::text[])
+            OR ${identityHit}
             OR COALESCE(extra_json->>'email', '') ILIKE ${likeRef}
-            OR ts_filter(search_vector, '{a}') @@ ${tsq}
-            OR (${prefixRef}::text IS NOT NULL AND ts_filter(search_vector, '{a}') @@ ${prefixTsq}))`);
+            OR ${vector} @@ ${tsq}
+            OR (${prefixRef}::text IS NOT NULL AND ${vector} @@ ${prefixTsq}))`);
     }
 
     // A technology adopted from the catalog is also found by the name of its catalog entry, which
@@ -2518,8 +2534,7 @@ export class AiEntityService {
     const limitRef = push(limit);
     const offsetRef = push(offset);
 
-    const rows = await context.manager.query(
-      `SELECT entity_type, entity_id, ref_prefix, ref_number, label,
+    const sql = `SELECT entity_type, entity_id, ref_prefix, ref_number, label,
               -- An application's entry carries no description (migration 1856300000000): the
               -- description shown is its document's text, else its seed (decision P14 of 26.12.1).
               CASE WHEN entity_type = 'applications'
@@ -2540,18 +2555,19 @@ export class AiEntityService {
                 WHEN label ILIKE ${likeRef} THEN 3
                 ${catalogHit ? `WHEN ${catalogHit} THEN 3` : ''}
                 WHEN similarity(label, ${qRef}) > 0.35 THEN 2.5
-                ELSE 1 + LEAST(ts_rank(search_vector, ${tsq}), 0.99)
+                ELSE 1 + LEAST(ts_rank(${vector}, ${tsq}), 0.99)
               END AS score
        FROM search_index
+       ${readable.size ? `CROSS JOIN LATERAL (SELECT CASE search_index.entity_type
+         ${[...readable].map(([type, sql]) => `WHEN '${type}' THEN ${sql}`).join('\n         ')}
+         ELSE search_index.search_vector END AS vector OFFSET 0) readable` : ''}
        WHERE tenant_id = ${tenantRef}
          AND entity_type = ANY(${typesRef}::text[])
          AND (
-               (${legacyRefParam}::text IS NOT NULL AND extra_json->>'legacy_number' = ${legacyRefParam})
-            OR (${refRef}::int IS NOT NULL AND ref_number = ${refRef})
-            OR (${numPrefixRef}::text IS NOT NULL AND ref_number::text LIKE ${numPrefixRef} || '%')
-            OR label ILIKE ${likeRef}
-            OR similarity(label, ${qRef}) > 0.35
+               ${identityHit}
             OR search_vector @@ ${tsq}
+            ${readable.size ? `-- A word the query excludes may be one of an unread name: those rows are judged on \`readable\`.
+            OR (${tsq}::text LIKE '%!%' AND entity_type = ANY(${readableTypesRef}::text[]))` : ''}
             OR (${prefixRef}::text IS NOT NULL AND search_vector @@ ${prefixTsq})
             OR LOWER(COALESCE(extra_json->>'email', '')) = LOWER(${qRef})
             ${catalogHit ? `OR ${catalogHit}` : ''}
@@ -2562,9 +2578,11 @@ export class AiEntityService {
                 CASE WHEN ${numPrefixRef}::text IS NOT NULL THEN ref_number END ASC NULLS LAST,
                 source_updated_at DESC NULLS LAST,
                 label ASC
-       LIMIT ${limitRef} OFFSET ${offsetRef}`,
-      params,
-    );
+       LIMIT ${limitRef} OFFSET ${offsetRef}`;
+    // With the readable words the plan passes the cost where PostgreSQL compiles it: 700 ms for a query of 110.
+    const rows: any[] = readable.size
+      ? await withoutJit(context.manager, sql, params)
+      : await context.manager.query(sql, params);
 
     return {
       rows,
