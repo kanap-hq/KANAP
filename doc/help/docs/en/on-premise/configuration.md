@@ -50,7 +50,7 @@ To give Kadratis the look of your organization, set its name, logo and colors in
 | `APP_BASE_URL` | The exact address users open Kadratis at: scheme, host and port when it is not standard (used in every link Kadratis sends) | `https://kadratis.company.com` |
 | `CORS_ORIGINS` | The exact address users open Kadratis at, comma-separated if there are several (browser origins allowed to call the API) | `https://kadratis.company.com` |
 
-**Choose the administrator password.** The example value in the table is a published one. Replace it with a value of your own, 12 characters or more, for example the output of `openssl rand -base64 18`. An example value or a shorter one makes the API print a `[SECURITY]` warning at each start until the account's password is changed. A `JWT_SECRET` shorter than 32 characters prints a `[SECURITY]` warning too.
+**Choose the administrator password.** The example value in the table is a published one. Replace it with a value of your own, 12 characters or more, for example the output of `openssl rand -base64 18`. An example value or a shorter one makes the API print a `[SECURITY]` warning at each start until the account's password is changed. A `JWT_SECRET` shorter than 32 characters, or copied from an example, prints a `[SECURITY]` warning too.
 
 **The administrator account is created once.** Kadratis reads `ADMIN_EMAIL` and `ADMIN_PASSWORD` at the first start and creates the account. Afterwards:
 
@@ -168,6 +168,7 @@ The number of migrations changes from version to version. On later starts it is 
 | `[on-prem] Administrator account ... left unchanged: the workspace has an active administrator` | Later starts. Nothing to do. |
 | `[on-prem] Restored ... as an enabled administrator: the workspace had no active administrator (password unchanged)` | A warning. No active administrator was left, so Kadratis restored the `ADMIN_EMAIL` account. |
 | `[SECURITY] JWT_SECRET is shorter than 32 characters. ...` | Set a longer random value (`openssl rand -hex 32`) and recreate the API: everyone signs in again and pending password reset links stop working. |
+| `[SECURITY] JWT_SECRET is an example value from the documentation. ...` | Set a random value of your own (`openssl rand -hex 32`) and recreate the API: everyone signs in again and pending password reset links stop working. |
 | `[SECURITY] The account of ADMIN_EMAIL still has the password from ADMIN_PASSWORD, which is an example value from the documentation or shorter than 12 characters. ...` | Change the administrator's password in the application, or follow [Password reset](operations.md#password-reset). The line stops once the password is changed. |
 | `[markdown] Text processing workers ready` | Informational. The API can save formatted texts (descriptions, comments). When the line reads `the text processing workers could not start` instead, the API refuses to save formatted texts and tries again every few seconds: the lines above it give the reason. |
 | `LOG [EmailService] Email transport selected: smtp (<host>:<port>, secure=false)` | Email is on, through the SMTP relay shown. `secure=true` means implicit TLS (`SMTP_SECURE`). With Resend the line ends with `selected: resend`. To test it, see [Test the email](#test-the-email). |
