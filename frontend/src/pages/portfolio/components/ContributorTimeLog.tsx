@@ -56,7 +56,8 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
   const canManageStandaloneTaskEntries = hasLevel('tasks', 'member');
-  const canManageProjectTaskEntries = hasLevel('portfolio_projects', 'contributor');
+  // The time of a project's task asks for the tasks right besides the project's.
+  const canManageProjectTaskEntries = canManageStandaloneTaskEntries && hasLevel('portfolio_projects', 'contributor');
   const canManageProjectEntries = hasLevel('portfolio_projects', 'contributor');
   const isStandaloneTaskAdmin = hasLevel('tasks', 'admin');
   const isProjectTaskAdmin = hasLevel('portfolio_projects', 'admin');

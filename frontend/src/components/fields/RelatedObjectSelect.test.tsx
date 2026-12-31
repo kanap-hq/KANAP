@@ -13,18 +13,18 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => translation };
 });
 vi.mock('../../api', () => ({ default: { get: vi.fn() } }));
-const rights = vi.hoisted(() => ({ projectContributor: true }));
+const rights = vi.hoisted(() => ({ projectContributor: true, unread: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
-      resource === 'portfolio_projects' && level === 'contributor' ? rights.projectContributor : true
+      resource === 'portfolio_projects' && level === 'contributor' ? rights.projectContributor : !rights.unread.includes(resource)
     ),
   }),
 }));
 const enumProps = vi.hoisted(() => ({ current: null as null | { value: string; onChange: (value: string) => void; options: Array<{ label: string; value: string }> } }));
 vi.mock('./EnumAutocomplete', () => ({ default: (props: any) => { enumProps.current = props; return null; } }));
 const mocked = vi.mocked(api);
-beforeEach(() => { mocked.get.mockReset(); rights.projectContributor = true; });
+beforeEach(() => { mocked.get.mockReset(); rights.projectContributor = true; rights.unread = []; });
 
 describe.each([
   ['opex'],
@@ -85,6 +85,24 @@ describe('related object type picker', () => {
     ]);
     expect(screen.getByText('relatedObject.types.project')).toBeTruthy();
     expect(screen.getByPlaceholderText('filters.search')).toBeTruthy();
+  });
+});
+
+describe('the types of a person who does not read every module', () => {
+  it.each([
+    [null, ['__standalone__', 'project']],
+    ['contract', ['__standalone__', 'project', 'contract']],
+  ] as const)('offers the modules they read, and the type the task has (%s)', (relationType, offered) => {
+    rights.unread = ['budget', 'contracts', 'incidents'];
+    mocked.get.mockResolvedValue({ data: { items: [] } } as never);
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <RelatedObjectSelect relationType={relationType} relationId={null} onChangeId={() => undefined} onChangeType={() => undefined} />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    expect(enumProps.current?.options.map((option) => option.value)).toEqual(offered);
   });
 });
 
