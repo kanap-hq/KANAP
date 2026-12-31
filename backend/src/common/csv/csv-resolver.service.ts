@@ -180,6 +180,8 @@ export class CsvResolverService {
    * cache keeps the first one), but the project phases (each task's project tells them apart), and by id.
    */
   private readonly sameNames = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry[]>>();
+  /** The records of a family with a parent (`parent`), by their reference in lower case. */
+  private readonly byRef = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry>>();
   private readonly byId = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry>>();
 
   /**
@@ -295,6 +297,9 @@ export class CsvResolverService {
       return this.found(config, found, how);
     }
     if (!options.beyondCase || !config?.byName) return { kind: 'none' };
+    // Where one parent may have several records of a name, the reference its refusal gives chooses one.
+    const referenced = config.parent && config.refPrefix ? this.byRef.get(entityCache)?.get(normalizedValue) : undefined;
+    if (referenced) return this.found(config, referenced, 'exact');
     const candidates = this.accentIndexes.get(entityCache)?.get(accentFreeKey(lookupValue)) ?? [];
     if (candidates.length === 0) return { kind: 'none' };
     if (candidates.length > 1) return this.ambiguous(config, candidates, 'accents');
@@ -519,6 +524,7 @@ export class CsvResolverService {
       if (entityType !== 'portfolio_project_phases') for (const [name, entry] of read) sameNames.set(name, [...(sameNames.get(name) ?? []), entry]);
       this.sameNames.set(cache, sameNames);
       this.byId.set(cache, new Map(read.map(([, entry]) => [String(entry.id).toLowerCase(), entry])));
+      if (config.parent) this.byRef.set(cache, new Map(read.map(([, entry]) => [String(this.refOf(config, entry) ?? '').toLowerCase(), entry])));
     }
     return cache;
   }

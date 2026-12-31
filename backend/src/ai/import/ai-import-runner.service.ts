@@ -240,7 +240,7 @@ export class AiImportRunnerService {
       case 'companies':
         return this.companies.importCsv({ file, dryRun, userId: userId || null, ...read }, { manager, audit });
       case 'departments':
-        return this.departments.importCsv({ file, dryRun, userId: userId || null, ...read }, { manager, audit });
+        return this.departments.importCsv({ file, dryRun, userId: userId || null, ...read, access: await rights() }, { manager, audit });
       case 'cost_centers':
         return this.costCenters.importCsv({ file, dryRun, ...read, access: await rights(), ...names }, caller);
       case 'accounts':

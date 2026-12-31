@@ -26,6 +26,8 @@ import { StatusState, STATUS_STATES, deriveStatusFromDisabledAt, resolveLifecycl
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
 import { DepartmentUpsertDto } from './dto/department.dto';
 import { duplicateNameException } from '../common/duplicate-name';
+import type { CsvCallerAccess } from '../common/csv/csv-field.types';
+import { hasLevel } from '../common/relations/relations-access';
 import { FiledNames, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
 import { namedSql } from '../common/name-matching';
 import { assertMemberMoveAllowed, memberMoveRefusal, memberMoveUsages } from '../common/record-membership-moves';
@@ -590,6 +592,7 @@ export class DepartmentsService {
       language,
       dateOrder,
       decimalMark,
+      access,
       mode = 'replace',
     }: {
       file: Express.Multer.File;
@@ -598,6 +601,8 @@ export class DepartmentsService {
       language?: CsvLanguage;
       dateOrder?: CsvDateOrder;
       decimalMark?: DecimalMark;
+      /** The person's rights: several companies of a name are named to a reader of the companies. */
+      access?: CsvCallerAccess;
       /** What a row does to a department it updates (`CsvImportMode`); without it, `replace`. */
       mode?: CsvImportMode;
     },
@@ -712,7 +717,9 @@ export class DepartmentsService {
         const comp = companies.find(company_name);
         if (comp.kind === 'many') {
           const names = comp.rows.map((row) => `COMP-${row.item_number}`).join(', ');
-          errors.push(rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Company '${company_name}' may designate several records: ${names}`, { value: company_name, names }));
+          errors.push(access && hasLevel(access, 'companies', 'reader')
+            ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Company '${company_name}' may designate several records: ${names}`, { value: company_name, names })
+            : rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS', `Company '${company_name}' may designate several records.`, { value: company_name }));
           continue;
         }
         if (comp.kind === 'none') {

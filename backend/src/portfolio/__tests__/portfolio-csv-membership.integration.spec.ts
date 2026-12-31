@@ -177,6 +177,34 @@ async function testRequests() {
   });
 }
 
+/** Two departments of one name, spaces aside, in one company: the refusal names them, and a reference chooses one. */
+async function testTwinDepartments() {
+  await inRolledBackTransaction(async (runner) => {
+    const data = await seed(runner);
+    const { requests } = servicesFor(runner.manager);
+    const [first, second] = await runner.query(
+      `INSERT INTO departments (id, tenant_id, company_id, name) VALUES ($1, $3, $4, 'Data Ops'), ($2, $3, $4, 'Data  Ops') RETURNING id, item_number`,
+      [randomUUID(), randomUUID(), data.tenantId, data.ids.companyA],
+    );
+    const names = [first, second].map((row: any) => `DEPT-${row.item_number}`);
+    for (const csv of ['name;department_name\nNew;data ops', 'name;company_name;department_name\nNew;Alpha;data ops']) {
+      const [refusal, ...rest] = await refusals(requests, runner, data, csv);
+      assert.deepEqual([refusal.code, refusal.column, rest], ['CSV_DEPARTMENT_SHARED_IN_COMPANY', 'department_name', []]);
+      const { names: named, ...params } = refusal.params as any;
+      assert.deepEqual([params, named.split(', ').sort()], [{ value: 'data ops', columns: 'department_name' }, [...names].sort()]);
+    }
+    assert.deepEqual(await load(requests, runner, data, `name;department_name\nNew;${names[1].toLowerCase()}`), { inserted: 1, updated: 0, unchanged: 0, cleared: 0 });
+    assert.deepEqual(await runner.query(`SELECT company_id, department_id FROM portfolio_requests WHERE tenant_id = $1`, [data.tenantId]), [{ company_id: data.ids.companyA, department_id: second.id }]);
+    // A person who reads no department gets no reference, and chooses none by it.
+    const content = Buffer.from(`name;department_name\nUnread;data ops\nOther;${names[0]}`, 'utf8');
+    const unread: CsvImportResult = await (requests as any).import({ buffer: content, originalname: 'import.csv', size: content.length }, { dryRun: true, operation: 'upsert' }, {
+      manager: runner.manager, tenantId: data.tenantId, userId: data.creatorId, isAdmin: false, access: { isAdmin: false, permissions: { portfolio_requests: 'admin' } },
+    });
+    assert.deepEqual([unread.errors.map(({ row, code, params }) => [row, code, params]), unread.warnings.map(({ row, code }) => [row, code])],
+      [[[2, 'CSV_NAME_AMBIGUOUS', { value: 'data ops' }]], [[3, 'CSV_REFERENCE_NOT_FOUND_CLEARED']]]);
+  });
+}
+
 async function testProjects() {
   await inRolledBackTransaction(async (runner) => {
     const data = await seed(runner);
@@ -311,6 +339,7 @@ async function testUsers() {
 async function main() {
   const specs: Array<[string, () => Promise<void>]> = [
     ['requests: shared names, pairs and the round trip', testRequests],
+    ['requests: two departments of one name in a company', testTwinDepartments],
     ['projects: shared names, pairs and the round trip', testProjects],
     ['tasks: the category they show from their project', testTasks],
     ['people: a department shared by two companies', testUsers],

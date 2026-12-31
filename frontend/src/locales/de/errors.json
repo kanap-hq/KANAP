@@ -163,6 +163,7 @@
   "CSV_DECIMALS_TOO_MANY": "„{{value}}“ hat mehr als {{max}} Nachkommastellen.",
   "CSV_DEPARTMENT_COMPANY_REQUIRED": "Eine Abteilung braucht ein bekanntes Unternehmen in company_name.",
   "CSV_DEPARTMENT_IN_SEVERAL_COMPANIES": "„{{value}}“ bezeichnet eine Abteilung in jedem der Unternehmen {{parents}}: Geben Sie eines davon in {{columns}} an.",
+  "CSV_DEPARTMENT_SHARED_IN_COMPANY": "Mehrere Abteilungen des Unternehmens heißen „{{value}}“: {{names}}. Geben Sie die Referenz einer davon in {{columns}} an.",
   "CSV_STREAM_IN_SEVERAL_CATEGORIES": "„{{value}}“ bezeichnet einen Stream in jeder der Kategorien {{parents}}: Geben Sie eine davon in {{columns}} an.",
   "CSV_DEPARTMENT_IN_OTHER_COMPANIES": "Keine Abteilung „{{value}}“ gehört zum Unternehmen „{{parent}}“. Die Unternehmen, die eine haben: {{parents}}.",
   "CSV_STREAM_IN_OTHER_CATEGORIES": "Kein Stream „{{value}}“ gehört zur Kategorie „{{parent}}“. Die Kategorien, die einen haben: {{parents}}.",

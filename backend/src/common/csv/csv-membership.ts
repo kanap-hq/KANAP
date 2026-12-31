@@ -125,9 +125,20 @@ export function settlePendingNames(
         left.push(pending);
         continue;
       }
-      if (inParent.length > 1) {
+      // Several records of one parent: the row names it, or giving it would choose none of them.
+      const shared = inParent.length > 0 || parent ? inParent : written(pending.entries);
+      if (shared.length > 1 && shared.every((entry) => sameId(entry[parentKey], shared[0][parentKey]))) {
         const hidden = resolver.hidesNames(pending.fkEntity, context.access);
-        const names = inParent.slice(0, AMBIGUOUS_NAMES_SHOWN).map((entry) => resolver.describeEntry(pending.fkEntity, entry as any)).map(({ ref, target }) => ref ?? target).join(', ');
+        const described = shared.slice(0, AMBIGUOUS_NAMES_SHOWN).map((entry) => resolver.describeEntry(pending.fkEntity, entry as any));
+        const names = described.map(({ ref, target }) => ref ?? target).join(', ');
+        if (!hidden && resolver.matchesBeyondCase(pending.fkEntity, context.access) && described.every(({ ref }) => ref)) {
+          row.errors.push({
+            row: row.rowNumber, column: pending.column, code: 'CSV_DEPARTMENT_SHARED_IN_COMPANY',
+            message: `Several departments of the company are named "${pending.value}": ${names}. Give the reference of one of them in ${pending.column}.`,
+            params: { value: pending.value, names, columns: pending.column },
+          });
+          continue;
+        }
         row.errors.push({
           row: row.rowNumber, column: pending.column, code: hidden ? 'CSV_NAME_AMBIGUOUS' : 'CSV_NAME_AMBIGUOUS_AMONG',
           message: `"${pending.value}" may designate several records${hidden ? '' : `: ${names}`}`, params: { value: pending.value, ...(hidden ? {} : { names }) },
