@@ -162,6 +162,7 @@ describe('InstallationFeedsPage', () => {
 
   it('turns the Kadratis feed off and on by its own switch, and says what the source adds', async () => {
     state = stateWith({ vulnerability_feed_enabled: true, kadratis_feed_enabled: true });
+    status = { ...status, kadratis: { ...READ_NEVER, generated_at: null, stale: false } };
     renderPage();
     expect(await kadratisFeed()).toBeChecked();
     expect(screen.getByLabelText(/^The Kadratis source adds vendor fixes: Amazon Corretto, Cisco, .* and others\.$/)).toBeInTheDocument();
