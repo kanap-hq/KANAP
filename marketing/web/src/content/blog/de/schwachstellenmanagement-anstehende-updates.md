@@ -82,7 +82,7 @@ Die Datei ist [öffentlich und signiert](https://github.com/kanap-hq/kadratis-ad
 
 ![Der Datensatz eines Linux-Servers: die zu aktualisierenden Pakete, mit der von der Distribution veröffentlichten Version.](/screenshots/blog/vulnerabilities-linux-server-2026-12-31.png)
 
-Unter Linux reicht die Versionsnummer des Herstellers nicht aus. Eine Distribution korrigiert ihre Pakete, ohne diese Nummer zu ändern: `openssl 3.0.13-0ubuntu3.18` enthält Korrekturen, die die Version 3.0.13 von OpenSSL nicht hat. Kadratis vergleicht deshalb jedes Paket mit den Hinweisen der Distribution selbst: Ubuntu, Debian, Red Hat Enterprise Linux, AlmaLinux und SUSE Linux Enterprise Server 15. Die Zeile nennt die zu installierende Paketversion oder zeigt **Neu starten**, wenn der korrigierte Kernel installiert ist, aber noch nicht läuft.
+Unter Linux reicht die Versionsnummer des Herstellers nicht aus. Eine Distribution korrigiert ihre Pakete, ohne diese Nummer zu ändern: `openssl 3.0.13-0ubuntu3.18` enthält Korrekturen, die die Version 3.0.13 von OpenSSL nicht hat. Kadratis vergleicht deshalb jedes Paket mit den Hinweisen der Distribution selbst: Ubuntu, Debian, Red Hat Enterprise Linux, AlmaLinux, SUSE Linux Enterprise Server 15 und Alpine Linux. Die Zeile nennt die zu installierende Paketversion oder zeigt **Neu starten**, wenn der korrigierte Kernel installiert ist, aber noch nicht läuft.
 
 Für einen Container fügen Sie der Anwendung die Liste der Komponenten seines Images hinzu, eine CycloneDX-Datei, die Werkzeuge wie Syft oder Trivy mit einem Befehl erzeugen. Kadratis behält die Liste der Pakete und vergleicht sie jeden Tag mit den neuen Hinweisen.
 

@@ -82,7 +82,7 @@ El archivo es [público y está firmado](https://github.com/kanap-hq/kadratis-ad
 
 ![La ficha de un servidor Linux: los paquetes por actualizar, con la versión publicada por la distribución.](/screenshots/blog/vulnerabilities-linux-server-2026-12-31.png)
 
-En Linux, el número de versión del editor no basta. Una distribución corrige sus paquetes sin cambiar ese número: `openssl 3.0.13-0ubuntu3.18` contiene correcciones que la versión 3.0.13 de OpenSSL no tiene. Por eso Kadratis compara cada paquete con los avisos de la propia distribución: Ubuntu, Debian, Red Hat Enterprise Linux, AlmaLinux y SUSE Linux Enterprise Server 15. La fila indica la versión del paquete que se debe instalar, o **Reiniciar** cuando el kernel corregido está instalado pero aún no está en ejecución.
+En Linux, el número de versión del editor no basta. Una distribución corrige sus paquetes sin cambiar ese número: `openssl 3.0.13-0ubuntu3.18` contiene correcciones que la versión 3.0.13 de OpenSSL no tiene. Por eso Kadratis compara cada paquete con los avisos de la propia distribución: Ubuntu, Debian, Red Hat Enterprise Linux, AlmaLinux, SUSE Linux Enterprise Server 15 y Alpine Linux. La fila indica la versión del paquete que se debe instalar, o **Reiniciar** cuando el kernel corregido está instalado pero aún no está en ejecución.
 
 Para un contenedor, añada a la aplicación la lista de los componentes de su imagen, un archivo CycloneDX que herramientas como Syft o Trivy generan con un solo comando. Kadratis conserva la lista de paquetes y la compara cada día con los nuevos avisos.
 
