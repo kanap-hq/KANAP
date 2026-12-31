@@ -820,6 +820,15 @@ export function PortfolioGantt({
         '--timeline-ink': theme.palette.text.primary,
         '--timeline-halo': theme.palette.background.paper,
         ...GANTT_LIBRARY_SX,
+        // The chart's stylesheet leaves out the layout of its table: without these rules the names
+        // do not follow the scroll of the bars, and the bars show through the header.
+        '--wx-background': theme.palette.background.paper,
+        '& .wx-table .wx-grid .wx-body': { position: 'relative' },
+        '& .wx-table .wx-grid .wx-header': {
+          position: 'relative',
+          zIndex: 1,
+          backgroundColor: 'background.paper',
+        },
         // The task template paints status and progress. Willow's blue layer obscures both.
         '& .wx-gantt .wx-bar.wx-task, & .wx-gantt .wx-bar.wx-task .wx-progress-percent': {
           background: 'transparent',
