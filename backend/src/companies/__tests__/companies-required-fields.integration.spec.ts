@@ -58,6 +58,18 @@ void runSpecs('companies required fields', [
       assert.strictEqual(created.city, 'Lyon');
     });
   }],
+  ['the starting company of a workspace keeps an empty city, and still needs a name and a country', async () => {
+    await inRolledBackTransaction(async (runner) => {
+      const svc = service(runner);
+      await seedTenant(runner, 'company-required-starting');
+      const opts = { manager: runner.manager, startingCompany: true };
+      const { city: _none, ...without } = base;
+      await underSavepoint(runner, () => expectRequired('name', () => svc.create({ ...without, name: '' }, undefined, opts)));
+      const created = await svc.create(without, undefined, opts);
+      const rows: Array<{ city: string }> = await runner.query(`SELECT city FROM companies WHERE id = $1`, [created.id]);
+      assert.deepStrictEqual(rows, [{ city: '' }]);
+    });
+  }],
   ['update refuses a null or blank name, country or city, and leaves out the fields it does not send', async () => {
     await inRolledBackTransaction(async (runner) => {
       const svc = service(runner);

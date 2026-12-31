@@ -1,8 +1,6 @@
 /**
- * City stored for a company that has none yet (the starting company). The column cannot be blank,
- * and company creation refuses an empty city, so this word is kept. It is not a city name: the
- * company record and the companies list show an empty city instead.
- * Same word as `STARTING_COMPANY_CITY` in the tenant baseline.
+ * The city written for the starting company of the workspaces created before 27.1.1, which had none.
+ * It is not a city name: the company record and the companies list show an empty city instead.
  */
 export const UNSET_COMPANY_CITY = 'Unknown';
 

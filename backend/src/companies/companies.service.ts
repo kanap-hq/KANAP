@@ -791,12 +791,14 @@ export class CompaniesService {
   /**
    * Name, country and city are NOT NULL columns: an empty one is refused with a 400 naming the
    * field (`code: 'required'`) before the database. Create requires them; update refuses them
-   * only when the body sends them.
+   * only when the body sends them. The starting company of a workspace has no city yet: its city is
+   * stored empty.
    */
-  private assertRequiredFields(body: CompanyUpsertDto, mode: 'create' | 'update') {
+  private assertRequiredFields(body: CompanyUpsertDto, mode: 'create' | 'update', startingCompany = false) {
     for (const [field, label] of [['name', 'Name'], ['country_iso', 'Country'], ['city', 'City']] as const) {
       const value = body[field];
       if (mode === 'update' && value === undefined) continue;
+      if (startingCompany && field === 'city') continue;
       if (typeof value === 'string' && value.trim() !== '') continue;
       throw new BadRequestException({
         statusCode: HttpStatus.BAD_REQUEST,
@@ -808,9 +810,9 @@ export class CompaniesService {
     }
   }
 
-  async create(body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async create(body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; startingCompany?: boolean }) {
     const repo = this.getRepo(opts?.manager);
-    this.assertRequiredFields(body ?? {}, 'create');
+    this.assertRequiredFields(body ?? {}, 'create', opts?.startingCompany);
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
     await this.assertNameFree(repo.manager, rest.name);
     const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
@@ -819,7 +821,7 @@ export class CompaniesService {
       // These columns are NOT NULL on the entity while the DTO allows null
       name: rest.name ?? undefined,
       country_iso: rest.country_iso ?? undefined,
-      city: rest.city ?? undefined,
+      city: rest.city ?? (opts?.startingCompany ? '' : undefined),
       status: lifecycle.status,
       disabled_at: lifecycle.disabled_at,
     });

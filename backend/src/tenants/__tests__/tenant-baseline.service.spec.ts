@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { StatusState } from '../../common/status';
-import { STARTING_COMPANY_CITY, TenantBaselineService, baseCurrencyForCountry } from '../tenant-baseline.service';
+import { TenantBaselineService, baseCurrencyForCountry } from '../tenant-baseline.service';
 
 // The outcome of the default global chart of accounts (TenantBaselineService): created from the
 // template, skipped when no template is marked to load by default, failed (logged, never thrown).
@@ -78,19 +78,16 @@ async function testStartingCompanyCurrency() {
   await svc.createStartingCompany(manager, { companyName: 'Acme US', countryIso: 'US', actorId: null });
   await svc.createStartingCompany(manager, { companyName: 'Acme Japan', countryIso: 'JP', actorId: 'user-2' });
 
-  assert.equal(STARTING_COMPANY_CITY, 'Unknown');
   assert.deepEqual(calls[0], {
     body: {
       name: 'Acme',
       country_iso: 'FR',
-      city: STARTING_COMPANY_CITY,
       base_currency: 'EUR',
       status: StatusState.ENABLED,
     },
     userId: 'user-1',
   });
   assert.equal(calls[1].body.base_currency, 'USD');
-  assert.equal(calls[1].body.city, STARTING_COMPANY_CITY);
   assert.equal(calls[1].userId, undefined);
   assert.equal(calls[2].body.base_currency, null);
   assert.equal(calls[2].body.country_iso, 'JP');
