@@ -32,6 +32,7 @@ import type { ExportFileFormat } from '../common/xlsx/format';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
 import {
+  exactFirst,
   findRecordByName,
   foldKey,
   listedMatches,
@@ -754,7 +755,7 @@ function ambiguousAmong(line: number, column: string, name: string, among: strin
 
 /**
  * The record of `rows` a name of the file finds (lot I3 of 26.11.9): Kad's proposal first, for a
- * person who `reads` the family (a name of several records refuses the row, naming them); then the name exactly or case aside (several: refused, as before);
+ * person who `reads` the family (a name of several records refuses the row, naming them); then the record written exactly so, else the only one of that name case and spaces aside (several: refused);
  * then accents aside for a person who reads the family and has not undone that match (several:
  * `CSV_NAME_AMBIGUOUS_AMONG`, named by reference). A match beyond case is noted. `missing` is the
  * error of a name nothing finds. A run of inner spaces is one space at every step (lot N2), as
@@ -771,16 +772,16 @@ function recordByName<T extends { name: string }>(
   missing: () => ImportReportError,
 ): T | ImportReportError {
   const proposed = proposedRecord(state, {
-    proposals: request.proposals, unmatched: request.unmatched, column, value: name, line, rows, reads, caseBlind: false, ref,
+    proposals: request.proposals, unmatched: request.unmatched, column, value: name, line, rows, reads, ref,
   });
   if (proposed?.kind === 'one') return proposed.row;
   if (proposed?.kind === 'many') return ambiguousAmong(line, column, name, proposed.names);
   const key = foldKey(name);
-  const hits = rows.filter((row) => foldKey(row.name) === key);
+  const hits = exactFirst(rows.filter((row) => foldKey(row.name) === key), name, (row) => row.name);
   if (hits.length > 1) return rowError(line, column, 'CSV_NAME_AMBIGUOUS', `Several records are named "${name}".`, { value: name });
   if (hits.length === 1) return hits[0];
   if (!reads || undoneMatch(request.unmatched, column, name)) return missing();
-  const found = findRecordByName(rows, name, { beyondCase: true, caseBlind: false, label: ref });
+  const found = findRecordByName(rows, name, { beyondCase: true, label: ref });
   if (found.kind === 'many') return ambiguousAmong(line, column, name, found.names);
   if (found.kind === 'none') return missing();
   noteNameMatch(state.matches, {

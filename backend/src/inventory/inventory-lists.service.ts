@@ -1040,7 +1040,7 @@ export class InventoryListsService {
       const name = boundedText(given.name, INVENTORY_LIMITS.publisher);
       if (!name) throw new BadRequestException('A name is required.');
       if (!rights.write) throw moduleRightRequired('applications', 'member', 'You cannot create an application.');
-      const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(foldKey(name));
+      const known = (await applicationsNamed(mg, tenantId, [name], rights)).get(name);
       return known ? { kind: 'application', id: known, ...product } : { kind: 'new_application', name, editor: boundedText(given.editor, INVENTORY_LIMITS.publisher), ...product };
     }
     if (given.kind === 'application') {

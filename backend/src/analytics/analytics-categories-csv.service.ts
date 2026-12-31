@@ -57,7 +57,7 @@ import {
   listLinkedFields,
   parseLinkedRunBuild,
 } from './analytics-linked-values.service';
-import { ImportTargets, matchedNameWarning, sharedTargetError } from '../common/import-targets';
+import { FiledNames, ImportTargets, matchedNameWarning, sharedTargetError } from '../common/import-targets';
 import { foldKey } from '../common/name-matching';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
@@ -288,7 +288,8 @@ export class AnalyticsCategoriesCsvService {
     let cleared = 0;
     // Rows whose name matched a stored value written in another case or with other spaces.
     const warnings: ImportReportError[] = [];
-    const lineByKey = new Map<string, number>();
+    // A value takes one row: its name again in its dimension, spaces and case aside, is refused.
+    const filedNames = new FiledNames();
     rows.forEach((raw) => {
       // The physical line Excel shows, blank lines included.
       const line = raw.line;
@@ -325,13 +326,11 @@ export class AnalyticsCategoriesCsvService {
       } catch (err) {
         rowErrors.push(textCellError(line, 'name', cellOf(raw, 'name'), ANALYTICS_NAME_MAX, (err as Error).message));
       }
-      if (name && (axisId !== null || !code)) {
-        const fileKey = `${axisId ?? '(default)'}|${foldKey(name)}`;
-        const firstLine = lineByKey.get(fileKey);
-        if (firstLine) rowErrors.push(rowError(line, 'name', 'CSV_DUPLICATE_KEY', `${name} is already on row ${firstLine}.`, { columns: 'axis_code, name', firstRow: firstLine }));
-        else lineByKey.set(fileKey, line);
-      }
       const target = axisId !== null && name ? targets.find(name, axisId) : { kind: 'none' as const };
+      if (name && (axisId !== null || !code)) {
+        const firstLine = filedNames.repeats(name, line, target.kind === 'one' && target.exact ? target.row.id : null, axisId ?? undefined);
+        if (firstLine !== undefined) rowErrors.push(rowError(line, 'name', 'CSV_DUPLICATE_KEY', `${name} is already on row ${firstLine}.`, { columns: 'axis_code, name', firstRow: firstLine }));
+      }
       if (target.kind === 'many') rowErrors.push(sharedTargetError(line, 'name', name!, target.rows.map(() => null)));
       const existing = target.kind === 'one' ? target.row : null;
 
@@ -402,7 +401,7 @@ export class AnalyticsCategoriesCsvService {
       });
       parsedRows.push({ line, raw, existing, axisName, values, disabledAxis, cells, links: [] });
     });
-    cleared += await this.checkLinks(ctx, parsedRows, stored, lineByKey, errors);
+    cleared += await this.checkLinks(ctx, parsedRows, stored, filedNames, errors);
     if (errors.length > 0) return failed(namedDimensionColumns([...errors].sort((a, b) => a.row - b.row), axisByCode), rows.length);
 
     let inserted = 0;
@@ -471,7 +470,7 @@ export class AnalyticsCategoriesCsvService {
     ctx: AnalyticsContext,
     rows: ParsedRow[],
     stored: readonly StoredAnalyticsCategory[],
-    lineByKey: ReadonlyMap<string, number>,
+    filedNames: FiledNames,
     errors: ImportReportError[],
   ): Promise<number> {
     const filled = rows.filter((row) => row.cells.length > 0);
@@ -520,7 +519,7 @@ export class AnalyticsCategoriesCsvService {
         }
         const target = named.kind === 'one' ? named.row.target : undefined;
         // A value of the file refused on its own row is not refused again here.
-        if (!target && lineByKey.has(`${field.target_axis_id}|${foldKey(cell.text)}`)) continue;
+        if (!target && filedNames.otherLine(cell.text, 0, field.target_axis_id ?? undefined) !== undefined) continue;
         if (target?.stored && target.stored.id === link?.target_category_id) continue;
         const problem = linkedTargetProblem(field, target ? target.row?.values ?? target.stored : null);
         if (problem === 'other_dimension') {

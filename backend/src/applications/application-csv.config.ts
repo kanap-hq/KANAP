@@ -18,8 +18,7 @@ import { importCell, noteChange, noteCleared, refuseClear, removedEntries } from
 import { numberedColumns } from '../common/csv/csv-numbered-lists';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { richTextCell } from '../common/csv/rich-text-cell';
-import { foldedNameKeys, isSharedTargetError } from '../common/import-targets';
-import { foldedNameSql, foldKey } from '../common/name-matching';
+import { foldKey, namedSql } from '../common/name-matching';
 import { sameApplicationDescription } from './application-description';
 import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
@@ -97,13 +96,14 @@ export function csvOwnerKeys(
 }
 
 /** The tenant's users: the id an address names (`accountOfAddress`), the address of an id. */
-export type PeopleByEmail = { get(email: string): string | undefined; emailOf: ReadonlyMap<string, string> };
+export type PeopleByEmail = { get(email: string): string | undefined; isShared(email: string): boolean; emailOf: ReadonlyMap<string, string> };
 
 export async function usersByEmail(manager: any, tenantId: string): Promise<PeopleByEmail> {
   const users: Array<{ id: string; email: string }> = await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1`, [tenantId]);
   const accounts = new AccountsByAddress(users);
   return {
     get: (email) => accounts.find(email)?.id,
+    isShared: (email) => accounts.isShared(email),
     emailOf: new Map(users.map((user) => [user.id, user.email])),
   };
 }
@@ -121,10 +121,10 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     const cell = importCell(row.raw, column);
     return cell.kind === 'value' ? cell.text : '';
   };
-  const keys = [...new Set(rows.flatMap((row) => foldedNameKeys(cellText(row, 'name'))).filter(Boolean))];
+  const keys = [...new Set(rows.map((row) => cellText(row, 'name')).filter(Boolean))];
   const holders: Array<{ id: string; name: string; sequential_id: string | null }> = keys.length === 0 ? [] : await context.manager.query(
     `SELECT id::text AS id, name, sequential_id
-       FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2)
+       FROM applications WHERE tenant_id = $1 AND ${namedSql('name', '$2')}
       ORDER BY created_at ASC, id ASC`,
     [context.tenantId, keys],
   );
@@ -154,9 +154,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     } else if (name && existing) {
       const matchedById = cellText(row, 'id') === String(existing.id);
       const others = named.filter((holder) => holder.id !== String(existing.id));
-      if (!matchedById && named.length > 1 && !row.errors.some(isSharedTargetError)) {
-        fail(row, 'name_ambiguous', `${named.length} applications are named "${name}"; add the id column to choose one`, { name, count: named.length }, 'name');
-      } else if (matchedById && others.length && applicationNameKey(name) !== applicationNameKey(existing.name)) {
+      if (matchedById && others.length && applicationNameKey(name) !== applicationNameKey(existing.name)) {
         fail(row, 'name_taken', `Another application is already named "${others[0].name}"`, { name: others[0].name, ref: others[0].sequential_id || others[0].name }, 'name');
       }
     }
@@ -192,7 +190,8 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
 
     for (const ownerType of OWNER_TYPES) {
       for (const email of ownerCells(row.raw).get(ownerType)?.emails ?? []) {
-        if (!userByEmail.get(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
+        if (userByEmail.isShared(email)) fail(row, 'CSV_NAME_AMBIGUOUS', `users "${email}" may designate several records`, { value: email });
+        else if (!userByEmail.get(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
       }
     }
 
@@ -932,7 +931,7 @@ export const applicationCsvConfig: CsvEntityConfig = {
       `SELECT application_id, country_iso FROM application_data_residency WHERE tenant_id = $1 AND application_id = ANY($2)`,
       [context.tenantId, ids],
     );
-    const userByEmail: PeopleByEmail = ids.length === 0 ? { get: () => undefined, emailOf: new Map() } : await usersByEmail(context.manager, context.tenantId);
+    const userByEmail: PeopleByEmail = ids.length === 0 ? { get: () => undefined, isShared: () => false, emailOf: new Map() } : await usersByEmail(context.manager, context.tenantId);
     const { emailOf } = userByEmail;
     const ownersById = groupKeys(owners, (o: any) => o.application_id, (o: any) => `${o.owner_type}:${o.user_id}`);
     const residencyById = groupKeys(residency, (r: any) => r.application_id, (r: any) => String(r.country_iso).trim().toUpperCase());

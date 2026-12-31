@@ -24,7 +24,7 @@ import { OperatingSystemService, type OperatingSystemPreview } from '../technolo
 import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, operatingSystemNumbersOf, type VersionPrefixes } from '../technologies/installed-version';
 import { hasLevel } from '../common/relations/relations-access';
 import { isSharedTargetError } from '../common/import-targets';
-import { accentFreeKey, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
+import { accentFreeKey, exactFirst, foldKey, foldedNameSql, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { isValidHostname } from './hostname.util';
 import { isValidIpAddress } from './ip-address.util';
@@ -125,7 +125,7 @@ function clusterNames(raw: unknown): string[] {
 /**
  * The name as the import compares it: the common rule of the imports (`foldKey`), so a run of inner
  * spaces is one space too (`Cluster  A` is the cluster `Cluster A`, lot N2). The cluster fetches fold
- * their own column the same way (`foldedNameSql`, the SQL side of the rule), or a stored name written
+ * their own column the same way (`namedSql`, the SQL side of the rule), or a stored name written
  * so would never come back to meet the key.
  */
 function nameKey(name: unknown): string {
@@ -238,13 +238,13 @@ async function resolveClusterNames(
     const cell = clusterCell(row);
     return cell.kind === 'names' ? cell.names : [];
   };
-  const named = Array.from(new Set(naming.flatMap((row) => namesOf(row).map(nameKey))));
+  const named = Array.from(new Set(naming.flatMap(namesOf)));
   const matched = written.filter((row) => !row.isInsert && row.existingEntity?.id);
   // Every cluster too: a name is found accents aside, or proposed by Kad, in JavaScript (lot I3 of 26.11.9).
   const stored: Array<{ id: string; ref: string | null; name: string; is_cluster: boolean; os: string | null }> = await context.manager.query(
     `SELECT a.id, a.asset_reference AS ref, a.name, COALESCE(a.is_cluster, false) AS is_cluster, ${operatingSystemLabelSql('a')} AS os
        FROM assets a
-      WHERE a.tenant_id = $1 AND (${foldedNameSql('name', 'a')} = ANY($2::text[]) OR a.id = ANY($3::uuid[]) OR COALESCE(a.is_cluster, false))
+      WHERE a.tenant_id = $1 AND (${namedSql('name', '$2', 'a')} OR a.id = ANY($3::uuid[]) OR COALESCE(a.is_cluster, false))
       ORDER BY ${foldedNameSql('name', 'a')}, a.id`,
     [context.tenantId, named, matched.map((row) => String(row.existingEntity.id))],
   );
@@ -276,8 +276,8 @@ async function resolveClusterNames(
   // beyond case is noted.
   const reads = readsInfrastructure(context);
   const { params } = context;
-  const clustersNamed = (name: string) => (byName.get(nameKey(name)) ?? []).filter((c) => c.isCluster);
-  const clusterOfName = (name: string, line: number): Candidate[] | 'ambiguous' => {
+  const clustersNamed = (name: string) => exactFirst((byName.get(nameKey(name)) ?? []).filter((c) => c.isCluster), name, (c) => c.name);
+  const clusterOfName = (name: string, line: number): readonly Candidate[] | 'ambiguous' => {
     const undone = undoneMatch(params.unmatched, 'cluster', name);
     const proposal = undone ? undefined : proposalFor(params.proposals, 'cluster', name);
     const note = (target: Candidate, origin: 'server' | 'model') => {
@@ -289,7 +289,7 @@ async function resolveClusterNames(
         }, line);
       }
     };
-    const ambiguous = (among: Candidate[]): 'ambiguous' => {
+    const ambiguous = (among: readonly Candidate[]): 'ambiguous' => {
       const names = among.slice(0, AMBIGUOUS_NAMES_SHOWN).map((c) => c.ref || c.name.trim()).join(', ');
       const row = naming.find((r) => r.rowNumber === line)!;
       row.errors.push({
@@ -396,14 +396,13 @@ async function writeClusterMemberships(entities: any[], context: CsvImportContex
     .filter((entry) => entry.id);
   if (entries.length === 0) return;
   const { manager, tenantId } = context;
-  const keys = Array.from(new Set(entries.flatMap((entry) => entry.names.map(nameKey))));
-  const clusters: Array<{ id: string; key: string }> = keys.length === 0 ? [] : await manager.query(
-    `SELECT id, ${foldedNameSql('name')} AS key FROM assets
-      WHERE tenant_id = $1 AND is_cluster AND ${foldedNameSql('name')} = ANY($2::text[])`,
-    [tenantId, keys],
+  const names = Array.from(new Set(entries.flatMap((entry) => entry.names)));
+  const clusters: Array<{ id: string; name: string }> = names.length === 0 ? [] : await manager.query(
+    `SELECT id, name FROM assets WHERE tenant_id = $1 AND is_cluster AND ${namedSql('name', '$2')}`,
+    [tenantId, names],
   );
-  const idsByKey = new Map<string, string[]>();
-  for (const cluster of clusters) idsByKey.set(cluster.key, [...(idsByKey.get(cluster.key) ?? []), cluster.id]);
+  const byKey = new Map<string, Array<{ id: string; name: string }>>();
+  for (const cluster of clusters) byKey.set(nameKey(cluster.name), [...(byKey.get(nameKey(cluster.name)) ?? []), cluster]);
   const current = await clusterMembershipsOf(manager, tenantId, entries.map((entry) => entry.id));
   const joins = new Map<string, Set<string>>();
   const leaves = new Map<string, Set<string>>();
@@ -411,9 +410,9 @@ async function writeClusterMemberships(entities: any[], context: CsvImportContex
   for (const entry of entries) {
     const wanted = new Set<string>();
     for (const name of entry.names) {
-      const ids = idsByKey.get(nameKey(name)) ?? [];
-      if (ids.length !== 1) throw new Error(`The cluster ${name} changed during the import.`);
-      wanted.add(ids[0]);
+      const found = exactFirst(byKey.get(nameKey(name)) ?? [], name, (cluster) => cluster.name);
+      if (found.length !== 1) throw new Error(`The cluster ${name} changed during the import.`);
+      wanted.add(found[0].id);
     }
     const stored = new Set((current.get(entry.id) ?? []).map((c) => c.id));
     for (const clusterId of wanted) if (!stored.has(clusterId)) add(joins, clusterId, entry.id);
@@ -823,7 +822,8 @@ async function assertAssetIdentityRows(rows: CsvImportRow[], context: CsvImportC
     const others = named.filter((holder) => holder.id !== String(existing?.id ?? ''));
     if (name && !existing && named.length) {
       fail(row, 'asset_name_taken', `An asset already has this name: ${named[0].ref}`, { name: named[0].name, ref: named[0].ref }, 'name');
-    } else if (name && existing && others.length && assetNameKey(name) !== assetNameKey(existing.name) && !row.errors.some(isSharedTargetError)) {
+    } else if (name && existing && others.length && assetNameKey(name) !== assetNameKey(existing.name)
+      && (cellText(row, 'id') === String(existing.id) || context.params.operation !== 'insert_only') && !row.errors.some(isSharedTargetError)) {
       fail(row, 'asset_name_taken', `An asset already has this name: ${others[0].ref}`, { name: others[0].name, ref: others[0].ref }, 'name');
     }
 

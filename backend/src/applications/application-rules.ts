@@ -1,8 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
-import { foldedNameKeys } from '../common/import-targets';
-import { foldedNameSql, foldKey } from '../common/name-matching';
+import { foldedNameSql, foldKey, namedSql } from '../common/name-matching';
 
 /** The longest application name the API and the import accept. */
 export const APPLICATION_NAME_MAX = 200;
@@ -73,9 +72,9 @@ export async function applicationsNamed(manager: any, tenantId: string, name: st
   const rows: Array<{ id: string; name: string; sequential_id: string | null }> = await manager.query(
     `SELECT id::text AS id, name, sequential_id
        FROM applications
-      WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2::text[]) AND ($3::uuid IS NULL OR id <> $3::uuid)
+      WHERE tenant_id = $1 AND ${namedSql('name', '$2')} AND ($3::uuid IS NULL OR id <> $3::uuid)
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, foldedNameKeys(name), excludeId ?? null],
+    [tenantId, [name], excludeId ?? null],
   );
   return rows.map((row) => ({ id: row.id, name: row.name, ref: row.sequential_id || row.name }));
 }
@@ -137,8 +136,8 @@ export async function freeApplicationName(manager: any, tenantId: string, reques
   // Every variant starts with this much of the head, however much a long number cuts it.
   const prefix = applicationNameKey(head.slice(0, Math.max(0, APPLICATION_NAME_MAX - 24)));
   const rows: Array<{ name: string }> = await manager.query(
-    `SELECT name FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} LIKE ANY($2::text[])`,
-    [tenantId, foldedNameKeys(prefix).map((key) => `${escapeLikePattern(key)}%`)],
+    `SELECT name FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} LIKE $2`,
+    [tenantId, `${escapeLikePattern(foldKey(prefix))}%`],
   );
   const taken = new Set(rows.map((row) => foldKey(row.name)));
   if (!taken.has(foldKey(requested))) return requested;

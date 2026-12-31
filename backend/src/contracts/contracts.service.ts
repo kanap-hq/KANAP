@@ -1585,11 +1585,11 @@ export class ContractsService {
       if (byCode) return byCode;
       const reads = !!access && hasLevel(access, family.module, 'reader');
       const proposed = proposedRecord<Named>(state, {
-        proposals, unmatched, column, value, line, rows, reads, caseBlind: false,
+        proposals, unmatched, column, value, line, rows, reads,
         ref: (row) => refOf(family.prefix, row), label: (row) => labelOf(family.prefix, row),
       });
       const beyondCase = !undoneMatch(unmatched, column, value) && reads;
-      const found = proposed ?? findRecordByName<Named>(rows, value, { beyondCase, caseBlind: false, label: (row) => labelOf(family.prefix, row) });
+      const found = proposed ?? findRecordByName<Named>(rows, value, { beyondCase, label: (row) => labelOf(family.prefix, row) });
       if (found.kind === 'one') {
         if ('how' in found && found.how === 'accents') {
           noteNameMatch(matches, {
@@ -1603,7 +1603,10 @@ export class ContractsService {
         errors.push(rowError(line, column, 'CSV_REFERENCE_DISABLED', `${family.label} '${value}' is disabled`, { value }));
         return null;
       }
-      errors.push(found.kind === 'many'
+      errors.push(found.kind === 'many' && !reads
+        // The records of a family the person does not read are not named.
+        ? rowError(line, column, 'CSV_NAME_AMBIGUOUS', `${family.label} '${value}' may designate several records.`, { value })
+        : found.kind === 'many'
         ? rowError(line, column, 'CSV_NAME_AMBIGUOUS_AMONG', `${family.label} '${value}' may designate several records: ${found.names.join(', ')}`, { value, names: found.names.join(', ') })
         : rowError(line, column, 'CSV_REFERENCE_NOT_FOUND', `${family.label} '${value}' not found`, { value }));
       return null;
@@ -1617,8 +1620,8 @@ export class ContractsService {
         .map((row) => [Number(row.item_number), row]),
     );
 
-    // A row without a reference updates the contract of its name with its supplier, case and runs of
-    // spaces aside; a name several contracts of the supplier share refuses the row.
+    // A row without a reference updates the contract of its name with its supplier: written exactly so,
+    // else the only one of that name, case and spaces aside; a name several may be refuses the row.
     const targets = new ImportTargets<{ id: string; name: string; supplier_id: string | null; item_number: number }>(
       await mg.query(`SELECT id, name, supplier_id, item_number FROM contracts WHERE tenant_id = app_current_tenant() ORDER BY created_at DESC, id`),
       (contract) => contract.name, (contract) => contract.supplier_id ?? '',
@@ -1710,9 +1713,8 @@ export class ContractsService {
       if (!supplier_name && !(target && keeps(r, 'supplier_name'))) errors.push(rowError(line, 'supplier_name', 'CSV_VALUE_REQUIRED', 'supplier_name is required'));
       const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
       const named = !target && name && supplier ? targets.find(name, supplier.id) : { kind: 'none' as const };
-      if (named.kind === 'many' && !named.identical) errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
-      const namedId = named.kind === 'one' ? named.row.id : named.kind === 'many' ? named.rows[named.rows.length - 1].id : null;
-      const exists = target ?? (namedId ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: namedId } }) : null);
+      if (named.kind === 'many') errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
+      const exists = target ?? (named.kind === 'one' ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: named.row.id } }) : null);
       if (owner_email && accounts.isShared(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${owner_email}'.`, { value: owner_email }));
       else if (owner_email && !accounts.find(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;

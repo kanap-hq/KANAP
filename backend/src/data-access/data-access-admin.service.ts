@@ -10,6 +10,7 @@ import { dataAccessAvailability, DataAccessAvailability, DataAccessMissing } fro
 import { AccessNodeRow, AccessTree, loadAccessTree, nodeCoversCenter, nodeCoversCompany, widestAccess } from './data-access-tree';
 import { lineEditableSql } from './line-write-checks';
 import { ListExportFile, writeListExport } from '../common/csv/list-export';
+import { foldKey } from '../common/name-matching';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { lockPeople, PERSON_ABOVE_OWN_RIGHTS_MESSAGE, personAboveActorRights, type RoleGrantActor } from '../roles/role-grant-ceiling';
 import { accountOfAddress, addressKey } from '../users/account-address';
@@ -675,7 +676,7 @@ export class DataAccessAdminService {
     const tree = await loadAccessTree(manager, tenantId);
     const companiesByName = new Map<string, Array<{ id: string; name: string }>>();
     for (const company of tree.companies.values()) {
-      const key = company.name.trim().toLowerCase();
+      const key = foldKey(company.name);
       companiesByName.set(key, [...(companiesByName.get(key) ?? []), company]);
     }
     const emails = Array.from(new Set(rows.map((row) => cellOf(row, 'email').toLowerCase()).filter(Boolean)));
@@ -756,7 +757,7 @@ export class DataAccessAdminService {
       } else if (type === 'company') {
         if (!nodeCell) personErrors.push(rowError(line, 'node', 'DATA_ACCESS_NODE_ID_REQUIRED', 'A company node needs its company name.'));
         else {
-          const matches = companiesByName.get(nodeCell.toLowerCase()) ?? [];
+          const matches = companiesByName.get(foldKey(nodeCell)) ?? [];
           const company = matches.find((entry) => entry.name.trim() === nodeCell) ?? (matches.length === 1 ? matches[0] : undefined);
           if (!company) {
             personErrors.push(matches.length > 1

@@ -11,11 +11,11 @@
  */
 
 /**
- * A value as the file and the list are compared: compatibility forms folded, outer spaces trimmed,
- * every run of inner spaces (any whitespace) one space, lower case.
+ * A name as the file and the list are compared: case and spaces aside (outer ones, runs, a
+ * non-breaking space), and nothing else: `CO²` is not `CO2`. In SQL: `foldedNameSql`, `namedSql`.
  */
 export function foldKey(value: string): string {
-  return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  return spacedKey(value).toLowerCase();
 }
 
 /** A value with its outer spaces trimmed and its inner runs folded to one, its case kept: the first step of `matchByName`. */
@@ -25,7 +25,7 @@ function spacedKey(value: string): string {
 
 /** A value set apart from its accents, the way exports often write capitals (`Elevee` for `Élevée`). */
 export function accentFreeKey(value: string): string {
-  return foldKey(value).normalize('NFD').replace(/\p{M}/gu, '');
+  return foldKey(value.normalize('NFKC')).normalize('NFD').replace(/\p{M}/gu, '');
 }
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -36,13 +36,28 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
  * (lot N2): such a query is bounded to the tenant and to the names of the file, and no index covers
  * the name, so folding costs it nothing, and a stored name written with a run of spaces comes back
  * to meet the cell. `column` is a column name, never an expression; `alias` qualifies it (`a`).
- * PostgreSQL's `\s` is ASCII: a non-breaking space, which `foldKey` folds, stays in a name a query
- * folds this way.
  */
 export function foldedNameSql(column: string, alias?: string): string {
   if (!IDENTIFIER.test(column) || (alias !== undefined && !IDENTIFIER.test(alias))) throw new Error(`Unsafe name column: ${column}`);
   const whole = alias === undefined ? column : `${alias}.${column}`;
-  return `regexp_replace(lower(btrim(${whole})), '\\s+', ' ', 'g')`;
+  return foldSql(whole);
+}
+
+/** The spaces of JavaScript's `\s`, spelled out: PostgreSQL's `\s` leaves the non-breaking ones. */
+const SPACES = '[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]+';
+const foldSql = (text: string) => `btrim(regexp_replace(lower(${text}), '${SPACES}', ' ', 'g'))`;
+
+/** The rows whose name (`foldedNameSql`) is one of the texts of the `param` array (`$2`), both folded by SQL. */
+export function namedSql(column: string, param: string, alias?: string): string {
+  if (!/^[$:]\w+$/.test(param)) throw new Error(`Unsafe parameter: ${param}`);
+  return `${foldedNameSql(column, alias)} IN (SELECT ${foldSql('asked')} FROM unnest(CAST(${param} AS text[])) AS asked)`;
+}
+
+/** Of the records of one name (`foldKey`), those written exactly as `cell`, outer spaces aside; all of them when none is. */
+export function exactFirst<T>(rows: readonly T[], cell: string, nameOf: (row: T) => string): readonly T[] {
+  const text = cell.trim();
+  const exact = rows.filter((row) => nameOf(row).trim() === text);
+  return exact.length > 0 ? exact : rows;
 }
 
 export type MatchHow = 'exact' | 'case' | 'accents' | 'translation';
@@ -78,11 +93,10 @@ export function trigramSimilarity(left: ReadonlySet<string>, right: ReadonlySet<
 export type NameMatch<T> = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; row: T; how: MatchHow };
 
 /**
- * The row of `rows` whose name is `cell`: exactly, then case aside, then accents aside (`accents`),
- * then, for a dimension the server translates, by the value's name in another language (`translate`). Several
- * rows at the first step that finds any: `many`. A run of inner spaces is one space at every step: a
- * name written with two (`Acme  Corp`) is the name written with one, and two records whose names
- * differ only by their spaces are several rows at the first step that finds any.
+ * The row of `rows` whose name is `cell`: written exactly so, then case and spaces aside (`foldKey`),
+ * then accents aside (`accents`), then, for a dimension the server translates, by the value's name in
+ * another language (`translate`). Several rows at the first step that finds any: `many`. `how` is
+ * `exact` for a name that differs by its spaces alone, `case` otherwise.
  */
 export function matchByName<T extends { name: string }>(
   rows: readonly T[],
@@ -94,10 +108,9 @@ export function matchByName<T extends { name: string }>(
     if (found.length === 1) return { kind: 'one', row: found[0], how };
     return found.length > 1 ? { kind: 'many' } : null;
   };
-  const exact = pick(rows.filter((row) => spacedKey(row.name) === spacedKey(text)), 'exact');
-  if (exact) return exact;
-  const folded = pick(rows.filter((row) => foldKey(row.name) === foldKey(text)), 'case');
-  if (folded) return folded;
+  const same = exactFirst(rows.filter((row) => foldKey(row.name) === foldKey(text)), text, (row) => row.name);
+  const named = pick([...same], same.some((row) => spacedKey(row.name) === spacedKey(text)) ? 'exact' : 'case');
+  if (named) return named;
   if (!options.beyondCase) return { kind: 'none' };
   const key = accentFreeKey(text);
   const accents = pick(rows.filter((row) => accentFreeKey(row.name) === key), 'accents');
@@ -190,33 +203,21 @@ export type RecordNameLookup<T> =
 
 /**
  * The record of `rows` a name of a file finds, for the imports that read their own lists (contracts,
- * cost centers, business processes, a task's related object and phase), by `matchByName`'s steps. With
- * `caseBlind` (an import that kept the first record of a name), records whose names are equal case
- * aside are one name, the first listed, exactly and case aside. Accents aside, and at every step
- * without `caseBlind`, each record counts: two records of the very same name are several (T-I3a), as
- * two records whose names differ only by a run of spaces are.
+ * cost centers, business processes, a task's related object and phase), by `matchByName`'s steps: the
+ * record written exactly as the cell, else the only one of that name. Two records of the very same
+ * name are several (T-I3a), as two records whose names differ only by their case or spaces are.
  * Several records at a step: `many`, named by `label` (a reference, else the name), the first
  * `AMBIGUOUS_NAMES_SHOWN`.
  */
 export function findRecordByName<T extends { name: string }>(
   rows: readonly T[],
   cell: string,
-  options: { beyondCase: boolean; caseBlind: boolean; label?: (row: T) => string | null | undefined },
+  options: { beyondCase: boolean; label?: (row: T) => string | null | undefined },
 ): RecordNameLookup<T> {
-  if (options.caseBlind) {
-    const named = new Map<string, T>();
-    for (const row of rows) {
-      const key = foldKey(row.name);
-      if (!named.has(key)) named.set(key, row);
-    }
-    // One record per name: exactly or case aside, at most one answers.
-    const first = matchByName([...named.values()], cell, { beyondCase: false });
-    if (first.kind === 'one') return first;
-  }
   const found = matchByName(rows, cell, { beyondCase: options.beyondCase });
   if (found.kind !== 'many') return found;
   const text = foldKey(cell);
-  const sameCase = rows.filter((row) => foldKey(row.name) === text);
+  const sameCase = exactFirst(rows.filter((row) => foldKey(row.name) === text), cell, (row) => row.name);
   const level = sameCase.length > 1 ? 'case' : 'accents';
   const among = level === 'case' ? sameCase : rows.filter((row) => accentFreeKey(row.name) === accentFreeKey(cell));
   return {
@@ -319,7 +320,6 @@ type ProposalArgs<T> = {
   line: number;
   rows: readonly T[];
   reads: boolean;
-  caseBlind: boolean;
   ref?: (row: T) => string | null;
   /** How a refusal names a record of several (`ref` when absent). */
   label?: (row: T) => string | null;
@@ -330,7 +330,7 @@ type ProposalArgs<T> = {
  * centers, business processes, a task's related object, the links of the technologies): the record of
  * `rows` it names, exactly or case aside (`findRecordByName`), when the person reads the family
  * (`reads`) and has not undone the match; then listed as a match of origin `model`. A name of several
- * records (an import that is not `caseBlind`): `many`, named by `label` (else `ref`), for the row's refusal
+ * records: `many`, named by `label` (else `ref`), for the row's refusal
  * (`CSV_NAME_AMBIGUOUS_AMONG`), as a name written so. Refused (listed as missing, under Kad's own
  * words) otherwise. Undefined when there is no proposal to take, when it names the record the value
  * finds by itself (exactly, case or accents aside), or when it was refused: the value then follows its
@@ -343,12 +343,12 @@ export function proposedRecord<T extends { name: string }>(
   const proposal = proposalFor(args.proposals, args.column, args.value);
   if (proposal === undefined || undoneMatch(args.unmatched, args.column, args.value)) return undefined;
   const found = args.reads
-    ? findRecordByName(args.rows, proposal, { beyondCase: false, caseBlind: args.caseBlind, label: args.label ?? args.ref })
+    ? findRecordByName(args.rows, proposal, { beyondCase: false, label: args.label ?? args.ref })
     : null;
   if (found?.kind === 'one') {
     // The server's own match first (lot I6b of 26.12.1): Kad naming the record the value finds alone
     // is no proposal to list, taken or refused; the value follows its own rule, which finds it.
-    const own = findRecordByName(args.rows, args.value, { beyondCase: true, caseBlind: args.caseBlind });
+    const own = findRecordByName(args.rows, args.value, { beyondCase: true });
     if (own.kind === 'one' && own.row === found.row) return undefined;
     noteNameMatch(state.matches, {
       column: args.column, name: null, value: args.value.trim(), target: found.row.name.trim(), ref: args.ref?.(found.row) ?? null,
@@ -362,14 +362,14 @@ export function proposedRecord<T extends { name: string }>(
 }
 
 /**
- * `proposedRecord` for an import that keeps the first record of a name (`caseBlind`), where a
- * proposal never names several: the record taken, else undefined (the value follows its own rule).
+ * `proposedRecord` for an import that refuses a proposal naming several records (`shared`) and lets the
+ * value follow its own rule: the record taken, else undefined.
  */
 export function takeProposal<T extends { name: string }>(state: ImportMatchState, args: ProposalArgs<T>): T | undefined {
   const taken = proposedRecord(state, args);
   if (taken?.kind === 'one') return taken.row;
   if (taken?.kind === 'many') {
-    noteRefusedProposal(state.refused, { column: args.column, name: null, value: args.value.trim(), target: String(proposalFor(args.proposals, args.column, args.value)), reason: 'missing' }, args.line);
+    noteRefusedProposal(state.refused, { column: args.column, name: null, value: args.value.trim(), target: String(proposalFor(args.proposals, args.column, args.value)), reason: 'shared' }, args.line);
   }
   return undefined;
 }

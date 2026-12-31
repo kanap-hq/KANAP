@@ -378,7 +378,7 @@ export class InventoryApplyService {
       }
       const known = await applicationsNamed(mg, tenantId, rows.flatMap(({ target }) => (target.kind === 'new_application' ? [target.name] : [])), rights);
       for (const row of rows) {
-        const id = row.target.kind === 'new_application' && known.get(foldKey(row.target.name));
+        const id = row.target.kind === 'new_application' && known.get(row.target.name);
         const product = productOf(row.target);
         if (id) row.target = { kind: 'application', id, ...(product ? { product } : {}) };
       }

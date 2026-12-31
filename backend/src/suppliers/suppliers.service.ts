@@ -44,8 +44,8 @@ import {
 } from '../common/csv-sheet';
 import { csvLifecycleConflict } from '../spend/item-write.util';
 import { duplicateNameException } from '../common/duplicate-name';
-import { FiledNames, foldedNameKeys, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
-import { foldedNameSql } from '../common/name-matching';
+import { FiledNames, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { namedSql } from '../common/name-matching';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -189,9 +189,9 @@ export class SuppliersService {
     if (!name) return;
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT id FROM suppliers
-        WHERE tenant_id = app_current_tenant() AND ${foldedNameSql('name')} = ANY($1::text[]) AND ($2::uuid IS NULL OR id <> $2)
+        WHERE tenant_id = app_current_tenant() AND ${namedSql('name', '$1')} AND ($2::uuid IS NULL OR id <> $2)
         LIMIT 1`,
-      [foldedNameKeys(name), exceptId ?? null],
+      [[name], exceptId ?? null],
     );
     if (rows.length > 0) throw duplicateNameException('Another supplier already has this name.');
   }
@@ -424,7 +424,18 @@ export class SuppliersService {
     }> = [];
     // An absent `disabled_at` column is not a blank cell: the file then sets the lifecycle through `status` alone.
     const hasDisabledAt = read.present.includes('disabled_at');
-    // The first line of each name, whatever its case and its runs of spaces: a supplier takes one row.
+    const repo = this.getRepo(opts?.manager);
+    const mg = opts?.manager ?? repo.manager;
+    // A row without a reference matches the supplier of its name: written exactly so, else the only one
+    // of that name, case and spaces aside ("sap" updates "SAP"). The stored spelling stays, and the
+    // report says which supplier the row matched; a name several may be refuses the row. A row with a
+    // reference renames its supplier, to a name no other supplier has. Each supplier takes one row.
+    const storedNames: Array<{ id: string; name: string; item_number: number }> = await mg.query(
+      `SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`,
+    );
+    const targets = new ImportTargets(storedNames, (supplier) => supplier.name);
+    const nameByNumber = new Map(storedNames.map((supplier) => [Number(supplier.item_number), supplier]));
+    // The first line of each name, whatever its case and its spaces: a supplier takes one row.
     const filedNames = new FiledNames();
     // The e-mails to find among the contacts, with the cells that name them.
     const contactCells: Array<{ row: number; column: string; email: string }> = [];
@@ -449,7 +460,10 @@ export class SuppliersService {
           errors.push({ row: line, column: 'name', message: 'Name is required', code: 'CSV_VALUE_REQUIRED' });
         }
       } else {
-        const firstRow = filedNames.repeats(name, line, !!cellOf(row, 'reference'));
+        const reference = cellOf(row, 'reference');
+        const found = targets.find(name);
+        const own = reference ? nameByNumber.get(parseReferenceNumber(reference, SUPPLIER_PREFIX) ?? 0) : found.kind === 'one' && found.exact ? found.row : undefined;
+        const firstRow = filedNames.repeats(name, line, own && sameSpelling(name, own.name) ? own.id : null);
         if (firstRow !== undefined) {
           errors.push({
             row: line,
@@ -523,8 +537,6 @@ export class SuppliersService {
         params: { email: cell.email },
       });
     }
-    const repo = this.getRepo(opts?.manager);
-    const mg = opts?.manager ?? repo.manager;
     const contactRepo = mg.getRepository(ExternalContact);
     const linkRepo = mg.getRepository(SupplierContactLink);
     // A filled reference (`SUP-12` or `12`) names the supplier the row updates, its name included;
@@ -557,13 +569,6 @@ export class SuppliersService {
     // One row per supplier name (a second one is refused above).
     const unique = normalized;
 
-    // A row without a reference matches the supplier of the same name, case and runs of spaces aside
-    // ("sap" updates "SAP"): the stored spelling stays, and the report says which supplier the row
-    // matched; a name two suppliers share refuses the row. A row with one renames its supplier, to a
-    // name no other supplier has. Each supplier takes one row.
-    const targets = new ImportTargets<{ id: string; name: string; item_number: number }>(
-      await mg.query(`SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`), (supplier) => supplier.name,
-    );
     const supplierById = await recordsById(repo, unique.flatMap((item) => (
       item.target ? [] : targets.named(item.body.name as string).map(({ id }) => id))));
     const warnings: ImportReportError[] = [];
@@ -574,11 +579,6 @@ export class SuppliersService {
       if (holder) {
         errors.push(rowError(item.line, 'name', 'CSV_VALUE_TAKEN', `'${name}' is already the name of ${supplierReference(holder.item_number)}.`,
           { value: name, reference: supplierReference(holder.item_number) }));
-        continue;
-      }
-      const otherLine = item.target && name && !sameSpelling(name, item.target.name) ? filedNames.otherLine(name, item.line) : undefined;
-      if (otherLine !== undefined) {
-        errors.push(rowError(item.line, 'name', 'CSV_SUPPLIER_NAME_DUPLICATE', `'${name}' is already on row ${otherLine}. Keep one row per supplier.`, { name, firstRow: otherLine }));
         continue;
       }
       const found = item.target ? { kind: 'none' as const } : targets.find(name);

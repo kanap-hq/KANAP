@@ -13,8 +13,7 @@ import { readCrossReadAccess } from '../interface-connection-links/connection-li
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
 import { assertLegacyFile } from './interface-file-version';
 import { JOB_COLUMNS } from '../interfaces/interface-jobs';
-import { foldedNameKeys } from '../common/import-targets';
-import { foldedNameSql } from '../common/name-matching';
+import { namedSql } from '../common/name-matching';
 import { type InterfaceFileRowResult, type InterfaceFileState } from './interface-file-classify';
 import type { InterfaceFileColumn, InterfaceFileRowType } from './interface-file-columns';
 import { readDeploymentDesignation, readDesignation, readDesignationList, type InterfaceFileDesignation } from './interface-file-designations';
@@ -88,7 +87,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
   // homonym into this set could reject an otherwise simple filtered file.
   const names = (type: InterfaceFileRowType) => [...new Set(rows
     .filter(({ cells }) => cells.row_type?.trim().toLowerCase() === type && (!cells.ref || cells.ref.startsWith('#')))
-    .flatMap(({ cells }) => foldedNameKeys(cells.name ?? '')).filter(Boolean))];
+    .map(({ cells }) => cells.name?.trim() ?? '').filter(Boolean))];
   const q = <T>(sql: string, params: unknown[]): Promise<T[]> => mg.query(sql, [tenantId, ...params]);
 
   const applications = await q<InterfaceFileState['applications'][number]>(
@@ -97,8 +96,8 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
       .map((text) => readDesignation('application', text)), ...cells('middleware_applications').flatMap((text) => readDesignationList('application', text)),
     ...deployments.map((read) => ({ number: read.application }))])]);
   const companyRows = await q<InterfaceFileState['companies'][number]>(
-    `SELECT c.id, c.item_number::int AS item_number, c.name FROM companies c WHERE c.tenant_id = $1 AND (c.item_number = ANY($2::int[]) OR ${foldedNameSql('name', 'c')} = ANY($3::text[]))`,
-    [companies.flatMap((d) => (d && 'number' in d ? [d.number] : [])), companies.flatMap((d) => (d && 'text' in d ? foldedNameKeys(d.text) : []))]);
+    `SELECT c.id, c.item_number::int AS item_number, c.name FROM companies c WHERE c.tenant_id = $1 AND (c.item_number = ANY($2::int[]) OR ${namedSql('name', '$3', 'c')})`,
+    [companies.flatMap((d) => (d && 'number' in d ? [d.number] : [])), companies.flatMap((d) => (d && 'text' in d ? [d.text] : []))]);
   const connections = !linksReadable ? [] : await q<InterfaceFileState['connections'][number]>(
     'SELECT c.id, c.connection_reference AS reference FROM connections c WHERE c.tenant_id = $1 AND c.connection_reference = ANY($2::text[])',
     [references('CONN', cells('connection').map((text) => readDesignation('connection', text)))]);
@@ -109,7 +108,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
             ARRAY(SELECT m.application_id::text FROM interface_middleware_applications m
                    WHERE m.tenant_id = i.tenant_id AND m.interface_id = i.id AND i.integration_route_type = 'via_middleware' ORDER BY 1) AS middleware
        FROM interfaces i
-      WHERE i.tenant_id = $1 AND (i.interface_reference = ANY($2::text[]) OR i.interface_id = ANY($2::text[]) OR ${foldedNameSql('name', 'i')} = ANY($3::text[])
+      WHERE i.tenant_id = $1 AND (i.interface_reference = ANY($2::text[]) OR i.interface_id = ANY($2::text[]) OR ${namedSql('name', '$3', 'i')}
             OR i.id IN (SELECT p.interface_id FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($4::uuid[]))
             OR i.id IN (SELECT l.interface_id FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($4::uuid[])))`,
     [[...interfaceTexts, ...references('INT', interfaceTexts.map((text) => {
@@ -130,7 +129,7 @@ export async function readInterfaceFileState(mg: EntityManager, reader: Interfac
        FROM interface_bindings b WHERE b.tenant_id = $1 AND b.interface_id = ANY($2::uuid[])`, [interfaceIds]);
   const jobs = await q<InterfaceFileState['jobs'][number]>(
     `SELECT ${JOB_COLUMNS.map((column) => `j.${column}`).join(', ')} FROM interface_jobs j
-      WHERE j.tenant_id = $1 AND (j.id = ANY($2::uuid[]) OR ${foldedNameSql('name', 'j')} = ANY($3::text[]))`,
+      WHERE j.tenant_id = $1 AND (j.id = ANY($2::uuid[]) OR ${namedSql('name', '$3', 'j')})`,
     [[...new Set([...uuids, ...usages.flatMap((row) => row.jobs)])], names('job')]);
   const jobUses = await readJobUses(mg, tenantId, jobs.map((row) => row.id));
   const servers = !linksReadable ? [] : await q<InterfaceFileState['servers'][number]>(

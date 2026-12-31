@@ -644,10 +644,10 @@ export class ContactsService {
       if (byReference) return byReference;
       const column = 'supplier_name';
       const proposed = proposedRecord<SupplierRow>(state, {
-        proposals, unmatched, column, value, line, rows: suppliers, reads: picksSuppliers, caseBlind: false, ref: supplierRef,
+        proposals, unmatched, column, value, line, rows: suppliers, reads: picksSuppliers, ref: supplierRef,
       });
       const beyondCase = picksSuppliers && !undoneMatch(unmatched, column, value);
-      const found = proposed ?? findRecordByName<SupplierRow>(suppliers, value, { beyondCase, caseBlind: false, label: supplierRef });
+      const found = proposed ?? findRecordByName<SupplierRow>(suppliers, value, { beyondCase, label: supplierRef });
       if (found.kind === 'one') {
         if ('how' in found && found.how === 'accents') {
           noteNameMatch(state.matches, {

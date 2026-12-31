@@ -1,7 +1,7 @@
 import type { CsvFieldDefinition, CsvImportContext, CsvImportParams, CsvImportRow, CsvPendingName } from './csv-field.types';
 import type { CsvResolverService } from './csv-resolver.service';
 import { importCell, noteCleared } from './csv-import-cells';
-import { noteNameMatch } from '../name-matching';
+import { AMBIGUOUS_NAMES_SHOWN, exactFirst, noteNameMatch } from '../name-matching';
 import { listParents, membershipMessage, nameInOtherParents, settleMembership, type MembershipKind, type MembershipPair } from '../record-membership';
 
 /**
@@ -10,8 +10,9 @@ import { listParents, membershipMessage, nameInOtherParents, settleMembership, t
  *
  * P12: a name several records share (two streams "Ops" of two categories) is looked up in the row's
  * parent: the parent the row changes, else the stored record of that name, else the parent the row
- * or the record gives (a task of a project: its project's, `inheritedValues`). Still several, or none:
- * the row is refused, naming the parents that have one. P13: the child gives its parent, a parent
+ * or the record gives (a task of a project: its project's, `inheritedValues`). In a parent, and without
+ * one, the record written exactly as in the file wins. Still several, or none: the row is refused,
+ * naming the parents that have one, or the parent's records. P13: the child gives its parent, a parent
  * changed alone drops a child of another parent, and a pair that contradicts itself is a row error.
  * Only what the row changes is checked: a file exported then imported again changes nothing.
  */
@@ -104,11 +105,12 @@ export function settlePendingNames(
       const parentChanged = gives(row, pair.parent) && !sameId(row.parsed[parentKey], stored?.[parentKey]);
       const storedChild = pending.entries.find((entry) => sameId(entry.id, stored?.[pending.property]));
       const parent = gives(row, pair.parent) ? row.parsed[parentKey] : (row.parsed[parentKey] ?? stored?.[parentKey]);
-      let chosen = !parentChanged ? storedChild : undefined;
-      if (!chosen && parent) {
-        const inParent = pending.entries.filter((entry) => sameId(entry[parentKey], parent));
-        if (inParent.length === 1) chosen = inParent[0];
-      }
+      const written = (entries: CsvPendingName['entries']) => exactFirst(entries, pending.value, (entry) => String(entry._originalLookupValue ?? ''));
+      const inside = (id: unknown) => written(pending.entries.filter((entry) => sameId(entry[parentKey], id)));
+      let chosen = !parentChanged && storedChild && inside(storedChild[parentKey]).includes(storedChild) ? storedChild : undefined;
+      const inParent = !chosen && parent ? inside(parent) : [];
+      if (inParent.length === 1) chosen = inParent[0];
+      if (!chosen && !parent && (options.final || !options.waits) && written(pending.entries).length === 1) chosen = written(pending.entries)[0];
       if (chosen) {
         row.parsed[pending.property] = chosen.id;
         if (pending.how === 'accents' && context.nameMatches) {
@@ -121,6 +123,15 @@ export function settlePendingNames(
       }
       if (!parent && options.waits && !options.final) {
         left.push(pending);
+        continue;
+      }
+      if (inParent.length > 1) {
+        const hidden = resolver.hidesNames(pending.fkEntity, context.access);
+        const names = inParent.slice(0, AMBIGUOUS_NAMES_SHOWN).map((entry) => resolver.describeEntry(pending.fkEntity, entry as any)).map(({ ref, target }) => ref ?? target).join(', ');
+        row.errors.push({
+          row: row.rowNumber, column: pending.column, code: hidden ? 'CSV_NAME_AMBIGUOUS' : 'CSV_NAME_AMBIGUOUS_AMONG',
+          message: `"${pending.value}" may designate several records${hidden ? '' : `: ${names}`}`, params: { value: pending.value, ...(hidden ? {} : { names }) },
+        });
         continue;
       }
       const parentNames = namesOf(resolver, pair.parentEntity, context);

@@ -267,14 +267,14 @@ export class CostCentersCsvService {
         // one name answers (two refuse the row, as before), else accents aside for a person who reads the
         // companies and has not undone that match.
         const proposed = proposedRecord(state, {
-          proposals, unmatched, column: 'company_name', value: companyName, line, rows: companies, reads: readsCompanies, caseBlind: false, ref: companyRef,
+          proposals, unmatched, column: 'company_name', value: companyName, line, rows: companies, reads: readsCompanies, ref: companyRef,
         });
         const beyondCase = readsCompanies && !undoneMatch(unmatched, 'company_name', companyName);
         const found = proposed?.kind === 'one'
           ? { kind: 'one' as const, row: proposed.row, how: 'exact' as const }
           : proposed?.kind === 'many'
             ? { kind: 'many' as const, level: 'accents' as const, names: proposed.names }
-            : findRecordByName(companies, companyName, { beyondCase, caseBlind: false, label: companyRef });
+            : findRecordByName(companies, companyName, { beyondCase, label: companyRef });
         const company = found.kind === 'one' ? found.row : undefined;
         if (found.kind === 'one' && found.how === 'accents') {
           noteNameMatch(matches, {
@@ -283,7 +283,7 @@ export class CostCentersCsvService {
           }, line);
         }
         if (!company) {
-          rowErrors.push(found.kind === 'many' && found.level === 'case'
+          rowErrors.push(found.kind === 'many' && !readsCompanies
             ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS', `Company name '${companyName}' matches several companies.`, { value: companyName })
             : found.kind === 'many'
               ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Company '${companyName}' may designate several companies: ${found.names.join(', ')}`, { value: companyName, names: found.names.join(', ') })

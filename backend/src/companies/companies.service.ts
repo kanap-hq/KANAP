@@ -37,8 +37,8 @@ import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util
 import { CompanyUpsertDto } from './dto/company.dto';
 import { createCompanyStandardCalendar } from '../working-day-profiles/company-standard-calendar';
 import { duplicateNameException } from '../common/duplicate-name';
-import { FiledNames, foldedNameKeys, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
-import { foldedNameSql } from '../common/name-matching';
+import { FiledNames, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { namedSql } from '../common/name-matching';
 import {
   cellOf,
   cellText,
@@ -776,9 +776,9 @@ export class CompaniesService {
     if (!name) return;
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT id FROM companies
-        WHERE tenant_id = app_current_tenant() AND ${foldedNameSql('name')} = ANY($1::text[]) AND ($2::uuid IS NULL OR id <> $2)
+        WHERE tenant_id = app_current_tenant() AND ${namedSql('name', '$1')} AND ($2::uuid IS NULL OR id <> $2)
         LIMIT 1`,
-      [foldedNameKeys(name), exceptId ?? null],
+      [[name], exceptId ?? null],
     );
     if (rows.length > 0) throw duplicateNameException('Another company already has this name.');
   }
@@ -1111,7 +1111,16 @@ export class CompaniesService {
     // `reference`: the number of the company the row names in the reference column (`COMP-12` or
     // `12`), null when the cell is empty: the row then matches by name.
     const normalized: { line: number; row: CsvDataRow; reference: number | null; company: CompanyUpsertDto; rowMetrics: Map<number, RowMetric>; metrics: Map<number, Metric>; lifecycle: CsvLifecycle }[] = [];
-    // The first line of each name, whatever its case and its runs of spaces: a company takes one row.
+    const repo = this.getRepo(opts?.manager);
+    // A row matches the company its reference names, else the one of its name: written exactly so, else
+    // the only one of that name, case and spaces aside ("acme" updates "Acme"). The stored spelling
+    // stays, and the report says which company the row matched; a name several may be refuses the row.
+    const storedNames: Array<{ id: string; name: string; item_number: number }> = await repo.manager.query(
+      `SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`,
+    );
+    const targets = new ImportTargets(storedNames, (company) => company.name);
+    const nameByNumber = new Map(storedNames.map((company) => [Number(company.item_number), company]));
+    // The first line of each name, whatever its case and its spaces: a company takes one row.
     const filedNames = new FiledNames();
     const firstLineByReference = new Map<number, number>();
     read.rows.forEach((row) => {
@@ -1156,7 +1165,9 @@ export class CompaniesService {
           errors.push(rowError(line, 'name', 'CSV_VALUE_REQUIRED', 'name is required'));
         }
       } else {
-        const firstRow = filedNames.repeats(name, line, reference !== null);
+        const found = targets.find(name);
+        const own = reference !== null ? nameByNumber.get(reference) : found.kind === 'one' && found.exact ? found.row : undefined;
+        const firstRow = filedNames.repeats(name, line, own && sameSpelling(name, own.name) ? own.id : null);
         if (firstRow !== undefined) {
           errors.push(rowError(
             line,
@@ -1277,7 +1288,6 @@ export class CompaniesService {
       return { ok: false, dryRun, total, inserted: 0, updated: 0, errors, ignoredColumns, notices: read.notices };
     }
     // Count inserts, updates and the companies whose every value and yearly metric is already stored.
-    const repo = this.getRepo(opts?.manager);
     // A filled reference names the company the row updates: its name is a value of the row (a
     // rename), refused when another company has it. An unknown reference refuses the row.
     const references = normalized.map((item) => item.reference).filter((n): n is number => n !== null);
@@ -1288,12 +1298,6 @@ export class CompaniesService {
         .getMany();
       found.forEach((company) => byReference.set(company.item_number, company));
     }
-    // Otherwise a row matches the company of the same name, case and runs of spaces aside ("acme" updates
-    // "Acme"). The stored spelling stays, and the report says which company the row matched; a name two
-    // companies share refuses the row.
-    const targets = new ImportTargets<{ id: string; name: string; item_number: number }>(
-      await repo.manager.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`), (company) => company.name,
-    );
     const companyById = await recordsById(repo, normalized.flatMap(({ reference, company }) => (
       reference === null ? targets.named(company.name as string).map(({ id }) => id) : [])));
     const existingOf = new Map<(typeof normalized)[number], Company>();

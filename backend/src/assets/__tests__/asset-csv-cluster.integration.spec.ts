@@ -174,8 +174,8 @@ async function testImport() {
 /**
  * Lot N2: a run of inner spaces is one space, as the common rule folds it. A cell written with one
  * space finds the cluster stored with two, at the check and at the load (the database fetch folds its
- * own column the same way the key does), and a second cluster whose name differs only by its spaces
- * is one name written twice: refused, as two equal names are.
+ * own column the same way the key does). With a second cluster whose name differs only by its spaces,
+ * the one written exactly as the cell is taken, and another spelling is refused.
  */
 async function testInnerSpaces() {
   await inRolledBackTransaction(async (runner) => {
@@ -194,8 +194,11 @@ async function testInnerSpaces() {
     assert.deepEqual(await memberships(runner, tenantId), ['Cluster  Nord>node-1'], 'the cluster as it is stored');
 
     await asset(runner, tenantId, 'Cluster Nord', true);
-    const twice = await importCsv(runner, tenantId, rows, { dryRun: true });
+    const twice = await importCsv(runner, tenantId, ['node-1;LOC-1;vm;prod;no;cluster nord'], { dryRun: true });
     assert.deepEqual(twice.errors.map((error) => [error.column, error.code]), [['cluster', 'CSV_CLUSTER_AMBIGUOUS']]);
+    result = await importCsv(runner, tenantId, rows, {});
+    assert.equal(result.ok, true, JSON.stringify(result.errors));
+    assert.deepEqual(await memberships(runner, tenantId), ['Cluster Nord>node-1'], 'the cluster written as the cell');
   });
 }
 

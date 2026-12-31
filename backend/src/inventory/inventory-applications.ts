@@ -1,7 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition } from '../auth/business-contributor-scope';
-import { foldedNameKeys } from '../common/import-targets';
-import { foldedNameSql, foldKey } from '../common/name-matching';
+import { exactFirst, foldKey, namedSql } from '../common/name-matching';
 import type { ApplicationsAccess } from '../vulnerabilities/vulnerabilities.service';
 
 export type NamedApplication = { id: string; reference: string | null; name: string };
@@ -13,21 +12,26 @@ export type NamedApplication = { id: string; reference: string | null; name: str
  */
 export type ApplicationRights = { write: boolean; companies: boolean; named: (ids: readonly string[]) => Promise<ReadonlyMap<string, NamedApplication>> };
 
-/** The oldest application of each of these names the person reads, by its folded name (`foldKey`, the rule of a new application's name). */
+/** The application the person reads that each of these names designates: written exactly so, else the only one of that name, case and spaces aside (`foldKey`). None for several. */
 export async function applicationsNamed(mg: EntityManager, tenantId: string, names: readonly string[], rights: ApplicationRights): Promise<Map<string, string>> {
   if (names.length === 0) return new Map();
   const rows: Array<{ id: string; name: string }> = await mg.query(
-    `SELECT id, name FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2::text[]) ORDER BY created_at DESC, id`, [tenantId, names.flatMap(foldedNameKeys)],
+    `SELECT id, name FROM applications WHERE tenant_id = $1 AND ${namedSql('name', '$2')}`, [tenantId, names],
   );
   const read = await rights.named(rows.map(({ id }) => id));
-  return new Map(rows.filter(({ id }) => read.has(id)).map(({ id, name }) => [foldKey(name), id]));
+  const byKey = new Map<string, typeof rows>();
+  for (const row of rows) if (read.has(row.id)) byKey.set(foldKey(row.name), [...(byKey.get(foldKey(row.name)) ?? []), row]);
+  return new Map(names.flatMap((name): Array<[string, string]> => {
+    const found = exactFirst(byKey.get(foldKey(name)) ?? [], name, (row) => row.name);
+    return found.length === 1 ? [[name, found[0].id]] : [];
+  }));
 }
 
 /** The applications in service that have one of these names, whoever reads them, by folded name (`foldKey`). */
 export async function applicationsBearing(mg: EntityManager, tenantId: string, names: readonly string[]): Promise<Map<string, string>> {
   if (names.length === 0) return new Map();
   const rows: Array<{ id: string; name: string }> = await mg.query(
-    `SELECT id, name FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' AND ${foldedNameSql('name')} = ANY($2::text[]) ORDER BY created_at DESC, id`, [tenantId, names.flatMap(foldedNameKeys)],
+    `SELECT id, name FROM applications WHERE tenant_id = $1 AND lifecycle IS DISTINCT FROM 'retired' AND ${namedSql('name', '$2')} ORDER BY created_at DESC, id`, [tenantId, names],
   );
   return new Map(rows.map(({ id, name }) => [foldKey(name), id]));
 }

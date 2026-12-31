@@ -442,8 +442,8 @@ async function answerShape() {
     { name: 'Notes', headers: ['note'], rows: [] }] });
   assert.deepEqual(await upload('/interface-files/import', w.member, book, 'interfaces.xlsx'),
     check(1, { unchanged: 1 }, [], { notices: { dates: null, amounts: null, firstSheetOnly: 'Interfaces' } }));
-  // Natural keys compare names as SQL reads them: case and outer spaces aside, a run of spaces as one.
-  const samples = [' Orders ', 'Orders\tNorth', '  Café  Bar '];
+  // Natural keys compare names as SQL reads them: case and spaces aside, non-breaking ones included, and nothing else.
+  const samples = [' Orders ', 'Orders\tNorth', '  Café  Bar ', '\tOrders\u00a0\u202fNorth\ufeff', 'CO\u00b2', 'O\\n'];
   const keys = await seed(w.tenantId, (runner) => runner.query(`SELECT ${foldedNameSql('x', 't')} AS k FROM unnest($1::text[]) WITH ORDINALITY AS t(x, n) ORDER BY n`, [samples]));
   assert.deepEqual(keys.map((row: any) => row.k), samples.map(nameKey));
 }

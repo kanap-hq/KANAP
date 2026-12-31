@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { findRecordByName, foldedNameSql, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, takeProposal, undoneMatch } from '../common/name-matching';
+import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, namedSql, noteNameMatch, takeProposal, undoneMatch } from '../common/name-matching';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { BusinessProcess } from './business-process.entity';
@@ -12,7 +12,7 @@ import { BusinessProcessUpsertDto } from './dto/business-process.dto';
 import { StatusState, deriveStatusFromDisabledAt, resolveLifecycleState } from '../common/status';
 import { User } from '../users/user.entity';
 import { duplicateNameException } from '../common/duplicate-name';
-import { foldedNameKeys, ImportTargets, matchedNameWarning, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { FiledNames, ImportTargets, matchedNameWarning, sameSpelling, sharedTargetError } from '../common/import-targets';
 import {
   cellOf,
   cellText,
@@ -347,7 +347,7 @@ export class BusinessProcessesService {
     // The names of an import are checked against each other and the stored ones already (`namesChecked`).
     const duplicate = opts?.namesChecked ? null : await repo
       .createQueryBuilder('bp')
-      .where(`${foldedNameSql('name', 'bp')} = ANY(:names)`, { names: foldedNameKeys(rawName) })
+      .where(namedSql('name', ':names', 'bp'), { names: [rawName] })
       .getOne();
     if (duplicate) throw duplicateNameException('Another business process already has this name.');
 
@@ -402,7 +402,7 @@ export class BusinessProcessesService {
       if (trimmed !== existing.name) {
         const duplicate = sameSpelling(trimmed, existing.name) ? null : await repo
           .createQueryBuilder('bp')
-          .where(`${foldedNameSql('name', 'bp')} = ANY(:names)`, { names: foldedNameKeys(trimmed) })
+          .where(namedSql('name', ':names', 'bp'), { names: [trimmed] })
           .andWhere('bp.id <> :id', { id })
           .getOne();
         if (duplicate) throw duplicateNameException('Another business process already has this name.');
@@ -569,7 +569,6 @@ export class BusinessProcessesService {
       /** The name as the file writes it, when the stored process it updates has other spaces. */
       fileName?: string;
     }> = [];
-    const lineByName = new Map<string, number>();
 
     for (const row of rows) {
       const line = row.line;
@@ -595,12 +594,6 @@ export class BusinessProcessesService {
         const allowed = BUSINESS_PROCESS_TYPES.join(', ');
         errors.push(rowError(line, 'process_type', 'CSV_ENUM_INVALID', `Invalid type '${rawType}'. Use ${allowed}.`, { value: rawType, allowed }));
       }
-      if (name) {
-        const firstLine = lineByName.get(foldKey(name));
-        if (firstLine) {
-          errors.push(rowError(line, 'name', 'CSV_DUPLICATE_KEY', `Name ${name} is already used on row ${firstLine}.`, { columns: 'name', firstRow: firstLine }));
-        } else lineByName.set(foldKey(name), line);
-      }
       const body: BusinessProcessUpsertDto = {
         name,
         description: cellText(row, 'description', mode) || null,
@@ -621,23 +614,29 @@ export class BusinessProcessesService {
     // the last write, so the stored tree checked below is the one the rows are written into.
     await lockBusinessProcessTree(manager);
     const stored = await repo.createQueryBuilder('bp').where('bp.tenant_id = app_current_tenant()').getMany();
-    // The process a row updates has its name, case and runs of spaces aside: the row takes the stored
-    // name, which every step below compares; a name several processes share refuses the row.
+    // The process a row updates: written exactly so, else the only one of its name, case and spaces
+    // aside. The row takes the stored name, which every step below compares; a name several processes
+    // may be refuses the row, and a process takes one row.
     const targets = new ImportTargets(stored, (row) => row.name);
+    const filedNames = new FiledNames();
     for (const item of normalized) {
       const name = String(item.body.name ?? '');
+      if (!name) continue;
       const target = targets.find(name);
+      const firstRow = filedNames.repeats(name, item.line, target.kind === 'one' && target.exact ? target.row.id : null);
+      if (firstRow !== undefined) errors.push(rowError(item.line, 'name', 'CSV_DUPLICATE_KEY', `Name ${name} is already used on row ${firstRow}.`, { columns: 'name', firstRow }));
       if (target.kind === 'many') errors.push(sharedTargetError(item.line, 'name', name, target.rows.map(() => null)));
-      else if (target.kind === 'one' && !sameSpelling(name, target.row.name)) Object.assign(item, { fileName: name, body: { ...item.body, name: target.row.name } });
+      else if (target.kind === 'one' && name.toLowerCase() !== target.row.name.toLowerCase()) Object.assign(item, { fileName: name, body: { ...item.body, name: target.row.name } });
     }
     const storedByName = new Map(stored.map((row) => [row.name.toLowerCase(), row]));
     const storedById = new Map(stored.map((row) => [row.id, row]));
-    // A parent: a process of the file or a stored one, by its name case aside, then accents aside. A
-    // match beyond case takes the process's own name, so the rows below find it case aside. A name is
-    // one process case aside (the file's and the stored one's when the file updates it), listed once.
+    // A parent: a stored process or one of the file, by its name as the process a row updates, then
+    // accents aside. Written otherwise, the row takes the process's own name, so the rows below find it
+    // case aside. A name is one process case aside (the file's and the stored one's when the file
+    // updates it), listed once, as stored.
     const processNames: Array<{ name: string }> = [];
     const listed = new Set<string>();
-    for (const name of [...normalized.map((item) => String(item.body.name ?? '')), ...stored.map((row) => row.name)]) {
+    for (const name of [...stored.map((row) => row.name), ...normalized.map((item) => String(item.body.name ?? ''))]) {
       const key = name.trim().toLowerCase();
       if (key === '' || listed.has(key)) continue;
       listed.add(key);
@@ -649,14 +648,14 @@ export class BusinessProcessesService {
       if (!item.parentName) continue;
       // The person imports the processes, so reads them: Kad's proposal names a process of the file or a stored one.
       const proposed = takeProposal(state, {
-        proposals, unmatched, column: 'parent_name', value: item.parentName, line: item.line, rows: processNames, reads: true, caseBlind: true,
+        proposals, unmatched, column: 'parent_name', value: item.parentName, line: item.line, rows: processNames, reads: true,
       });
       if (proposed) {
         item.parentName = proposed.name.trim();
         continue;
       }
       const beyondCase = !undoneMatch(unmatched, 'parent_name', item.parentName);
-      const found = findRecordByName(processNames, item.parentName, { beyondCase, caseBlind: true });
+      const found = findRecordByName(processNames, item.parentName, { beyondCase });
       if (found.kind === 'many') {
         const names = found.names.join(', ');
         errors.push(rowError(item.line, 'parent_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Parent process '${item.parentName}' may designate several processes: ${names}`, { value: item.parentName, names }));
@@ -668,7 +667,7 @@ export class BusinessProcessesService {
           origin: 'server', reason: 'accents', undoable: true,
         }, item.line);
         item.parentName = found.row.name;
-      } else if (!processNames.some(({ name }) => sameSpelling(name, item.parentName))) {
+      } else if (!sameSpelling(found.row.name, item.parentName)) {
         // Written with other spaces: the process's own name.
         item.parentName = found.row.name;
       }

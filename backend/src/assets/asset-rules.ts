@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { foldedNameKeys } from '../common/import-targets';
-import { foldedNameSql, foldKey } from '../common/name-matching';
+import { foldKey, namedSql } from '../common/name-matching';
 import { operatingSystemLabelSql } from '../technologies/operating-system-codes';
 
 type Params = Record<string, string | number>;
@@ -267,15 +266,15 @@ export async function assetIdentityHolders(
   keys: string[],
 ): Promise<Array<AssetIdentityHolder & { key: string }>> {
   const keyOf = column === 'name' ? foldKey : assetNameKey;
-  const compared = column === 'name' ? foldedNameSql('name') : 'lower(btrim(fqdn))';
+  const compared = column === 'name' ? namedSql('name', '$2') : 'lower(btrim(fqdn)) = ANY($2::text[])';
   const wanted = new Set(keys.map((key) => keyOf(key)).filter(Boolean));
   if (wanted.size === 0) return [];
   const rows: Array<{ id: string; name: string; asset_reference?: string | null; fqdn?: string | null }> = await manager.query(
     `SELECT id::text AS id, name, asset_reference, fqdn
        FROM assets
-      WHERE tenant_id = $1 AND ${compared} = ANY($2::text[])
+      WHERE tenant_id = $1 AND ${compared}
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, column === 'name' ? [...new Set(keys.flatMap(foldedNameKeys))] : [...wanted]],
+    [tenantId, column === 'name' ? keys : [...wanted]],
   );
   return rows
     .map((row) => ({ ...holderOf(row), key: keyOf(String(row[column] ?? '')) }))
@@ -294,9 +293,9 @@ export async function assetsNamed(
   const rows: Array<{ id: string; name: string; asset_reference?: string | null }> = await manager.query(
     `SELECT id::text AS id, name, asset_reference
        FROM assets
-      WHERE tenant_id = $1 AND ${foldedNameSql('name')} = ANY($2::text[]) AND ($3::uuid IS NULL OR id <> $3::uuid)
+      WHERE tenant_id = $1 AND ${namedSql('name', '$2')} AND ($3::uuid IS NULL OR id <> $3::uuid)
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, foldedNameKeys(name), excludeId ?? null],
+    [tenantId, [name], excludeId ?? null],
   );
   return rows.filter((row) => foldKey(row.name) === key && String(row.id) !== String(excludeId ?? '')).map(holderOf);
 }
