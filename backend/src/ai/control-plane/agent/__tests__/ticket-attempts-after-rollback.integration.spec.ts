@@ -78,6 +78,7 @@ async function run() {
     const queue = new AiAgentWorkQueueService();
 
     let attempts = 0;
+    let readFailure: Record<string, unknown> | null = null;
     const dispatcher = {
       execute: async (ctx: any, request: any) => {
         if (request.capabilityName === 'ticketing.ticket.get') {
@@ -86,7 +87,7 @@ async function run() {
           const created = await runs.save(runs.create({
             tenant_id: tenantId, invocation_channel: 'internal', trigger_kind: 'internal', status: 'running', metadata_json: request.execution.metadata,
           }));
-          return { run_id: created.id, tool_execution_id: randomUUID(), output: { ok: true, data: ticket(request.input.ticket_id, createdAt), evidence: [] } };
+          return { run_id: created.id, tool_execution_id: randomUUID(), output: readFailure ?? { ok: true, data: ticket(request.input.ticket_id, createdAt), evidence: [] } };
         }
         if (attempts === 1) throw new Error('The ticket history is unavailable.');
         await ctx.manager.query('SELECT 1 / 0');
@@ -187,6 +188,16 @@ async function run() {
     assert.equal((await items.findOneByOrFail({ id: queued.id })).attempt_count, 1);
     await failWith('half \uD83D character');
     assert.equal((await items.findOneByOrFail({ id: queued.id })).attempt_count, 1, 'the transaction is still usable');
+
+    // The refusal of a run by hand names its reason, for the screen to say it in the person's language.
+    const codeOf = async (work: Promise<unknown>) => work.then(() => null, (error: any) => error.getResponse?.().code ?? error.message);
+    for (const [errorCode, code] of [['unauthorized', 'AGENT_PROVIDER_UNAVAILABLE'], ['not_found', 'AGENT_TARGET_NOT_READABLE']]) {
+      readFailure = { ok: false, errorCode, message: 'The tool said no.', retryable: false };
+      await items.update({ id: queued.id }, { status: 'queued', attempt_count: 0, next_attempt_at: new Date(Date.now() - 1000), leased_until: null });
+      assert.equal(await codeOf(control.runTicketingTriage(context, { work_item_id: queued.id })), code);
+    }
+    await items.update({ id: queued.id }, { status: 'waiting_approval' });
+    assert.equal(await codeOf(queue.acquireWorkItem(context, queued.id, { leaseOwner: 'spec' })), 'AGENT_PROPOSAL_WAITING');
 
     console.log('ticket-attempts-after-rollback.integration.spec: ok');
   } finally {

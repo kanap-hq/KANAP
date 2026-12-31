@@ -4060,6 +4060,16 @@ export class AiAgentControlService {
     }
   }
 
+  /** The refusal of a run whose ticket or alert could not be read: what the tool answered, as a code. */
+  private targetReadRefusal(output: unknown, fallback: string): Error {
+    const message = adapterFailureMessage(output);
+    if (message === null) return new BadRequestException(fallback);
+    const errorCode = isRecord(output) ? output.errorCode : null;
+    return errorCode === 'not_found' || errorCode === 'forbidden'
+      ? codedForbidden('AGENT_TARGET_NOT_READABLE', message)
+      : codedForbidden('AGENT_PROVIDER_UNAVAILABLE', message, { detail: message });
+  }
+
   /**
    * Refuses a ticket the agent does not watch, before any run, work item or model call. The ticket
    * is read outside the dispatcher, so nothing of it is kept. A ticket the poll has queued for this
@@ -4229,7 +4239,7 @@ export class AiAgentControlService {
     }
     const alert = adapterData<MonitoringAlertLike>(fetched);
     if (!alert) {
-      throw new BadRequestException(adapterFailureMessage(fetched) ?? 'Monitoring alert read did not return alert data.');
+      throw this.targetReadRefusal(fetched, 'Monitoring alert read did not return alert data.');
     }
     const enqueued = await this.agentQueue.enqueueMonitoringScopedAlert(context, {
       definition,
@@ -4330,7 +4340,7 @@ export class AiAgentControlService {
         && alertResult.output.ok === false
         && alertResult.output.errorCode === 'not_found';
       if (!alert && !alertReadNotFound) {
-        throw new BadRequestException(adapterFailureMessage(alertResult.output) ?? 'Monitoring alert read did not return alert data.');
+        throw this.targetReadRefusal(alertResult.output, 'Monitoring alert read did not return alert data.');
       }
 
       // Escalation path: an alert that already cleared (back up) or no longer
@@ -5330,7 +5340,7 @@ export class AiAgentControlService {
 
       const ticket = adapterData<TicketLike>(ticketResult.output);
     if (!ticket) {
-      throw new BadRequestException(adapterFailureMessage(ticketResult.output) ?? 'Ticket read did not return ticket data.');
+      throw this.targetReadRefusal(ticketResult.output, 'Ticket read did not return ticket data.');
     }
 
     const ticketNotesResult = await this.dispatcher.execute<AdapterResultLike<{ notes: TicketNoteLike[] }>>(context, {
@@ -5353,7 +5363,7 @@ export class AiAgentControlService {
     allEvidenceIds.push(...await this.evidenceIdsForTool(context, ticketNotesResult.tool_execution_id));
     const ticketNotesData = adapterData<{ notes: TicketNoteLike[] }>(ticketNotesResult.output);
     if (!ticketNotesData) {
-      throw new BadRequestException(adapterFailureMessage(ticketNotesResult.output) ?? 'Ticket history read did not return note data.');
+      throw this.targetReadRefusal(ticketNotesResult.output, 'Ticket history read did not return note data.');
     }
     const classificationContextResult = await this.dispatcher.execute<AdapterResultLike<Record<string, unknown>>>(context, {
       capabilityName: TICKETING_CLASSIFICATION_CONTEXT_CAPABILITY,

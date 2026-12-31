@@ -1650,7 +1650,10 @@ export class AiAgentWorkQueueService {
     if (!workItem) {
       throw new NotFoundException('Agent work item not found.');
     }
-    if (TERMINAL_WORK_ITEM_STATUSES.has(workItem.status) || workItem.status === 'waiting_approval') {
+    if (workItem.status === 'waiting_approval') {
+      throw codedForbidden('AGENT_PROPOSAL_WAITING', 'A proposal of this agent already waits for a decision on this item.');
+    }
+    if (TERMINAL_WORK_ITEM_STATUSES.has(workItem.status)) {
       throw codedForbidden('AGENT_WORK_ITEM_NOT_RUNNABLE', 'Agent work item is not runnable.');
     }
     if (!RETRYABLE_WORK_ITEM_STATUSES.has(workItem.status)) {

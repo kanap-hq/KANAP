@@ -114,6 +114,8 @@ async function run() {
     assert.deepEqual(ticket.calls, []);
     const alert: any = await harness(definition('sre', {}), 'contributor', { readError }).alert('10');
     assert.equal(alert.body.code, 'AGENT_PROVIDER_UNAVAILABLE', readError);
+    const asAdmin: any = await harness(definition('sre', {}), 'admin', { readError }).alert('10');
+    assert.equal(asAdmin.body.code, 'AGENT_PROVIDER_UNAVAILABLE', readError);
   }
   assert.deepEqual(await harness(definition('helpdesk', newTickets), 'contributor', { readError: 'forbidden' }).ticket('4'), outside);
 
