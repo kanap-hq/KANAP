@@ -555,7 +555,7 @@ export async function listAiVulnerabilities(
               tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               ${technologyInEstateSql('tv')} AS estate, tv.matching, ${VULNERABILITY_MATCH_BASIS_SQL} AS match_basis,
               tv.verdict_source, to_char(tv.verdict_at, 'YYYY-MM-DD') AS verdict_at, tv.verdict_fixed_version, ${mayBeFixedRowSql()} AS may_be_fixed,
-              ${cumulativeMonthSql('tv')} AS verdict_update_month,
+              ${cumulativeMonthSql('tv', 't')} AS verdict_update_month,
               c.published_at::date AS published_at, tv.detected_at::date AS detected_at, tv.detected_at AS created_at, tv.updated_at,
               -- As text too: the driver would read a date at local midnight.
               to_char(c.published_at::date, 'YYYY-MM-DD') AS published_day, to_char(tv.detected_at::date, 'YYYY-MM-DD') AS detected_day,

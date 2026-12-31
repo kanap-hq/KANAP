@@ -63,6 +63,11 @@ const OWN_STEP = new Set([
 const FIXED_LATE: Record<string, string> = { 'CVE-2018-8455': '2021-01' };
 /** The month the updates of these releases became cumulative; from the first day for the later ones. */
 const CUMULATIVE_SINCE: Record<string, string> = { '2012': '2016-10', '2012 r2': '2016-10' };
+/**
+ * Until October 2023 these releases also had security updates that hold the fixes of their month alone: a build
+ * below does not tell which of the two a server takes. Since then, one update a month, cumulative.
+ */
+const BUILDS_SINCE: Record<string, string> = { '2012': '2023-11', '2012 r2': '2023-11' };
 
 /** One `affected` block of a Microsoft record that names a Windows Server. `month`: its publication, `2020-08`. */
 export type MicrosoftStatement = { cve_id: string; month: string; product_key: string; versions: ParsedAffectedVersion[] };
@@ -118,7 +123,7 @@ export function windowsUpdates(rows: readonly MicrosoftStatement[], named: reado
       if (!known || compareSegments(segments(end), segments(known)) > 0) of.set(cve, end);
     }
   }
-  const markers = new Map(Array.from(ends, ([release, months]) => [release, monthBuilds(months)]));
+  const markers = new Map(Array.from(ends, ([release, months]) => [release, monthBuilds(months).filter(({ month }) => month >= monthNumber(BUILDS_SINCE[release] ?? '0000-01'))]));
   const updates = new Map<string, WindowsUpdate[]>();
   const add = (cve: string, release: string, month: number, unsure?: boolean) => {
     const build = laterMonth(markers.get(release) ?? [], month);
@@ -196,10 +201,10 @@ export async function readWindowsUpdates(mg: Pick<EntityManager, 'query'>): Prom
 /**
  * The month a CVE that this rule set aside came out (`2020-08`), null for any other row.
  * The verdict keeps the build that showed the fix: a build Microsoft gives as a bound of that very
- * CVE is an ordinary verdict.
+ * CVE is an ordinary verdict. `technology`: the alias of its technology, as other publishers number that way too.
  */
-export const cumulativeMonthSql = (row: string): string => `CASE
-    WHEN NOT ${row}.matching AND ${row}.verdict_source = 'cve_org' AND ${row}.verdict_fixed_version ~ '^(6|10|1[3-7])[.][0-9]+[.][0-9]+[.][0-9]+$'
+export const cumulativeMonthSql = (row: string, technology: string): string => `CASE
+    WHEN concat(array_to_string(${technology}.cpe_products, ' '), ${technology}.cve_names::text) ILIKE '%microsoft%' AND NOT ${row}.matching AND ${row}.verdict_source = 'cve_org' AND ${row}.verdict_fixed_version ~ '^(6|10|1[3-7])[.][0-9]+[.][0-9]+[.][0-9]+$'
     THEN (SELECT to_char(m.published_at AT TIME ZONE 'UTC', 'YYYY-MM') FROM vulnerability_cve_records m
            WHERE m.cve_id = ${row}.cve_id
              AND NOT EXISTS (SELECT 1 FROM vulnerability_cve_affected b

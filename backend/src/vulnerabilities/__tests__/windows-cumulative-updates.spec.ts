@@ -64,9 +64,9 @@ function testOtherBranch() {
   const rows = [says(CVE, '2019-05', S2019, '10.0.0', 'publication')];
   assert.deepEqual(judge(v('2019', '10.0.20348.6019'), CVE, rows), KEPT, 'a number of another branch');
   assert.deepEqual(judge(v('2016', '10.0.17763.9625'), CVE, rows, { ...EVERY_2019, product: 'o:microsoft:windows_server_2016' }), KEPT, 'another release');
-  const r2 = month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2');
+  const r2 = month('2023-11', Array(5).fill('6.3.9600.21668'), 'windows server 2012 r2');
   const old = [...r2, says(CVE, '2019-05', 'windows server', '2012 R2')];
-  assert.equal(cumulativeReading(v('2012 R2', '6.3.9600.23470'), windowsUpdates(old).get(CVE))?.fixedVersion, '6.3.9600.19871');
+  assert.equal(cumulativeReading(v('2012 R2', '6.3.9600.23470'), windowsUpdates(old).get(CVE))?.fixedVersion, '6.3.9600.21668');
   assert.equal(cumulativeReading(v('2012', '6.3.9600.23470'), windowsUpdates(old).get(CVE)), null, '2012 is not 2012 R2');
 }
 
@@ -130,9 +130,10 @@ function testNamedByTheNvdAlone() {
   assert.deepEqual(own?.map(({ unsure }) => unsure), [true]);
   assert.equal(withoutDate(nvdReading(CURRENT, [EVERY_2019]), CURRENT, own)!.verdict, 'unknown', 'to confirm');
   // The updates of 2012 R2 are cumulative since October 2016.
-  const of2012 = (name: string) => windowsUpdates(month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2'), [{ cve_id: CVE, month: name, product: 'o:microsoft:windows_server_2012' }]).get(CVE);
-  assert.deepEqual(of2012('2016-10'), [{ release: '2012 r2', build: '6.3.9600.19871' }]);
-  assert.deepEqual(of2012('2016-09'), [{ release: '2012 r2', build: '6.3.9600.19871', unsure: true }]);
+  const of2012 = (name: string) => windowsUpdates([...month('2020-11', Array(5).fill('6.3.9600.19871'), 'windows server 2012 r2'), ...month('2023-11', Array(5).fill('6.3.9600.21668'), 'windows server 2012 r2')], [{ cve_id: CVE, month: name, product: 'o:microsoft:windows_server_2012' }]).get(CVE);
+  // The build of November 2020 may be that of a server that takes the security updates alone, each for its month.
+  assert.deepEqual(of2012('2016-10'), [{ release: '2012 r2', build: '6.3.9600.21668' }]);
+  assert.deepEqual(of2012('2016-09'), [{ release: '2012 r2', build: '6.3.9600.21668', unsure: true }]);
 }
 
 function testWindowsOnly() {

@@ -1240,7 +1240,7 @@ export class VulnerabilitiesService {
     t.name AS technology_name, t.kind AS technology_kind, t.item_number AS technology_item_number, t.editor, v.label AS version_label,
     v.cpe_version AS version_cpe, v.catalog_key AS version_catalog_key,
     ${ROW_ALERTS} AS alerts, tv.cleared_versions, ${countedNumbersSql()} AS counted_versions, tv.match_sources, tv.verdict_source, tv.verdict_at, tv.verdict_fixed_version,
-    ${mayBeFixedRowSql()} AS may_be_fixed, ${cumulativeMonthSql('tv')} AS verdict_update_month`;
+    ${mayBeFixedRowSql()} AS may_be_fixed, ${cumulativeMonthSql('tv', 't')} AS verdict_update_month`;
 
   private readonly usersJoin = `LEFT JOIN users u ON u.tenant_id = tv.tenant_id AND u.id = tv.state_changed_by`;
 
