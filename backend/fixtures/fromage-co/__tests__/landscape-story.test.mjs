@@ -9,10 +9,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText } from '../../../scripts/lib/fixture-csv.mjs';
+import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDateByWeeks } from '../../../scripts/lib/fixture-csv.mjs';
 import { ASSET_ADDRESSES, networkSubnets } from '../network-plan.mjs';
 import { interfaceMessages, partnerInterfaces } from '../interface-story.mjs';
 import { DEADLINE_PROJECTS, SERVER_SOFTWARE, inventoryCsv } from '../lifecycle-story.mjs';
+import { PROJECT_APPLICATIONS } from '../portfolio-story.mjs';
+import { projectPhases } from '../project-timeline.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const text = (name) => readFileSync(path.join(DIR, name), 'utf8');
@@ -125,3 +127,23 @@ for (const day of ['2027-01-15', '2027-06-10', '2027-12-06']) {
     }
   });
 }
+
+test('the invoicing platform is chosen before its contract starts, whatever the day of the load', () => {
+  const [, , chosen] = projectPhases(english)['E-invoicing 2026'].find(([name]) => name === 'Platform selection');
+  for (const day of ['2026-12-31', '2027-01-01', '2027-01-15', '2027-06-10', '2027-12-06', '2027-12-31']) {
+    const shift = { years: Number(day.slice(0, 4)) - DATASET_YEAR, weeks: portfolioWeekShift(day) };
+    const contract = parseCsv(shiftFixtureText('13-contracts.csv', text('13-contracts.csv'), shift)).find((row) => row.name === 'Factuvallon: electronic invoices');
+    const end = shiftIsoDateByWeeks(chosen, shift.weeks);
+    assert.ok(end < contract.start_date, `${day}: chosen on ${end}, contract from ${contract.start_date}`);
+  }
+});
+
+test('the applications of a project are in the set', () => {
+  const applications = new Map(read('12-applications.csv').map((row) => [row.name, row]));
+  const projects = new Set([...names('16-portfolio-projects.csv'), ...names('16b-portfolio-projects-next.csv'), 'Cave Climate Digital Twin']);
+  for (const [project, linked] of Object.entries(PROJECT_APPLICATIONS)) {
+    assert.ok(projects.has(project), project);
+    // The loader finds an application by name in the list, which leaves the retired ones out.
+    for (const name of linked) assert.ok(applications.has(name) && applications.get(name).lifecycle !== 'retired', `${project}: ${name}`);
+  }
+});
