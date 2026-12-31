@@ -745,6 +745,8 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       boundedAutoLinkPlugin(),
       linkDialogPlugin({ LinkDialog: MarkdownLinkDialog }),
       imagePlugin({
+        // Undo and redo then give the picture its size back; the image dialog gets its two size fields.
+        allowSetImageDimensions: true,
         imageUploadHandler: async (file: File) => {
           const handler = imageUploadHandlerRef.current;
           if (!handler) {
