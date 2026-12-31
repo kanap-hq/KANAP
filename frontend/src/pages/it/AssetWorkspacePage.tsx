@@ -101,6 +101,7 @@ import DeploymentLabel from './components/DeploymentLabel';
 import DeploymentCompaniesField, { type DeploymentCompaniesValue, type DeploymentCompany } from './components/DeploymentCompaniesField';
 import { ApplicationFeedbackProvider, type ApplicationFeedback } from './applicationFeedback';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
+import { useUnloadGuard } from '../../hooks/useUnloadGuard';
 const MarkdownEditor = React.lazy(() => import('../../components/MarkdownEditor'));
 type IpAddressEntry = { type: string; ip: string; subnet_cidr: string | null };
 
@@ -1599,6 +1600,10 @@ function AssetWorkspaceRoute() {
     if ((pending.value || '') === (dataRef.current?.notes || '')) return;
     await patchAsset({ notes: pending.value || null }).catch(() => undefined);
   };
+  useUnloadGuard(
+    () => !!pendingNotesRef.current && (pendingNotesRef.current.value || '') !== (dataRef.current?.notes || ''),
+    () => { void flushNotes(); },
+  );
 
   // A new asset is a draft until it has its name, its type and its site: nothing is written before,
   // and leaving writes nothing. The three given, in any order, one POST writes it with the

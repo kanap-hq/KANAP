@@ -1,5 +1,6 @@
 import React from 'react';
 import { TextField, type TextFieldProps } from '@mui/material';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 
 /** Quiet time after the last keystroke before the value is saved. */
 export const DEFERRED_SAVE_MS = 800;
@@ -78,6 +79,7 @@ export default function DeferredTextField({ value, onSave, resetKey, ...rest }: 
   }, []);
 
   React.useEffect(() => () => { void flush(); }, [flush]);
+  useUnloadGuard(() => dirty.current || inFlight.current, () => { void flush(); });
 
   return (
     <TextField

@@ -15,6 +15,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import SaveIcon from '@mui/icons-material/Save';
 import api from '../api';
+import { useUnloadGuard } from '../hooks/useUnloadGuard';
 import { importDocument as importMarkdownDocument, type ImportDocumentResult } from '../api/endpoints/import';
 import { useAuth } from '../auth/AuthContext';
 import { useTenant } from '../tenant/TenantContext';
@@ -415,6 +416,8 @@ const DocumentEditorForOneSlot = React.forwardRef<
       setDirty(changedDuringSave);
       markSaveStatus(changedDuringSave ? 'pending' : 'saved');
       qc.setQueryData(docQueryKey, result.data);
+      // Read by a save queued behind this one, which no render brings up to date once the page has gone.
+      formRef.current = { ...formRef.current, revision: Number(result.data?.revision || formRef.current.revision + 1) };
       if (result.mode === 'autosave' || changedDuringSave) {
         setForm((prev) => ({
           ...prev,
@@ -575,11 +578,30 @@ const DocumentEditorForOneSlot = React.forwardRef<
     noteCreationAddress(entityType, entityId);
   }, [entityId, entityType]);
 
+  // Text typed and not saved yet, while it may still be sent: the lock is held and the text was not refused.
+  const hasTextToSend = () => autosaveEnabled && !isDraftMode && !!lockTokenRef.current && !isRecordDeleted(entityId!)
+    && hasUnsavedContent() && String(formRef.current.content_markdown || '') !== refusedContentRef.current;
+  const hasTextToSendRef = React.useRef(hasTextToSend);
+  hasTextToSendRef.current = hasTextToSend;
+  useUnloadGuard(
+    () => !isDraftMode && (hasUnsavedContent() || savesInFlightRef.current > 0),
+    () => { if (savesInFlightRef.current === 0 && hasTextToSend()) void enqueueSave('autosave'); },
+  );
+
+  // Leaving the page or the tab before the autosave: the text goes first, then the lock.
   React.useEffect(() => {
     return () => {
-      void releaseLock();
+      if (!hasTextToSendRef.current()) {
+        void releaseLock();
+        return;
+      }
+      void (async () => {
+        await drainSaves();
+        if (hasTextToSendRef.current()) await enqueueSave('autosave');
+        await releaseLock();
+      })();
     };
-  }, [releaseLock]);
+  }, [drainSaves, enqueueSave, releaseLock]);
 
   // A reload or a closed tab discards the page without unmounting, so the
   // axios release above never leaves the browser and the lock stays until it
@@ -638,6 +660,8 @@ const DocumentEditorForOneSlot = React.forwardRef<
 
   const reset = React.useCallback(async () => {
     if (isDraftMode) return;
+    // The text on screen is given up at once: the host may leave the page without waiting.
+    savedContentRef.current = String(formRef.current.content_markdown || '');
     const result = await refetch();
     const latest = result.data || doc;
     if (latest) {

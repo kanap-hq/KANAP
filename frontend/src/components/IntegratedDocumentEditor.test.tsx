@@ -10,6 +10,7 @@ import { releaseLockKeepaliveUrl } from '../lib/releaseLockKeepalive';
 import IntegratedDocumentEditor, { type IntegratedDocumentEditorHandle } from './IntegratedDocumentEditor';
 import { creationKey, markRecordDeleted, resetCreationStore, setCreation } from './workspace/creation/creationStore';
 import { createAppTheme } from '../config/ThemeContext';
+import { reloadAsks } from '../test/reloadPage';
 
 vi.mock('../api', () => ({
   default: {
@@ -240,6 +241,54 @@ describe('IntegratedDocumentEditor — incidents:review', () => {
       `${REVIEW_ENDPOINT}/locks`,
       { headers: { 'X-Lock-Token': 'lock-1' } },
     );
+  });
+
+  it('saves the text still waiting for its autosave when it leaves the page, then releases the lock', async () => {
+    const { view } = await renderEditor({ autosaveDelayMs: 60_000 });
+    fireEvent.change(await startEditing(), { target: { value: '## Typed' } });
+    view.unmount();
+    await waitFor(() => expect(api.delete).toHaveBeenCalledTimes(1));
+    expect(api.patch).toHaveBeenCalledTimes(1);
+    expect(api.patch).toHaveBeenCalledWith(
+      REVIEW_ENDPOINT,
+      expect.objectContaining({ content_markdown: '## Typed', revision: 3 }),
+      { headers: { 'X-Lock-Token': 'lock-1' } },
+    );
+    expect(vi.mocked(api.patch).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(api.delete).mock.invocationCallOrder[0]);
+  });
+
+  it('saves on leaving what was typed after a save still on its way, on the revision that save gave', async () => {
+    const { view, ref } = await renderEditor({ autosaveDelayMs: 60_000 });
+    const field = await startEditing();
+    const first = deferred<any>();
+    vi.mocked(api.patch).mockImplementationOnce(() => first.promise as any);
+    fireEvent.change(field, { target: { value: '## One' } });
+    await act(async () => { void ref.current!.save(); });
+    fireEvent.change(field, { target: { value: '## One, two' } });
+    view.unmount();
+    first.resolve(documentPayload('## One', 4));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.patch).mock.calls[1][1]).toMatchObject({ content_markdown: '## One, two', revision: 4 });
+  });
+
+  it('writes nothing on leaving once the person gave the text up', async () => {
+    const { view, ref } = await renderEditor({ autosaveDelayMs: 60_000 });
+    fireEvent.change(await startEditing(), { target: { value: '## Typed' } });
+    // The page leaves without waiting for the reset.
+    act(() => { void ref.current!.reset(); });
+    view.unmount();
+    await waitFor(() => expect(api.delete).toHaveBeenCalled());
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('asks before a reload, and saves at once, while the text waits for its autosave', async () => {
+    await renderEditor({ autosaveDelayMs: 60_000 });
+    const field = await startEditing();
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(field, { target: { value: '## Typed' } });
+    expect(reloadAsks()).toBe(true);
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(reloadAsks()).toBe(false));
   });
 
   it('sends no lock release when the editor is addressed by the reference of a deleted creation', async () => {

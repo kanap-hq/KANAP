@@ -30,6 +30,7 @@ import { drawerAutocompleteListboxSx, drawerFieldValueSx, longFormSurfaceFieldSx
 
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 
 type VendorOption = { id: string; name: string };
 type ContractOption = { id: string; name: string; item_number?: number | null };
@@ -306,6 +307,10 @@ export default function SupportInfoPanel({ assetId, onDirtyChange, onSaveError }
   React.useEffect(() => () => {
     if (!savingRef.current) pendingFlushRef.current?.();
   }, []);
+  useUnloadGuard(
+    () => savingRef.current || (dirty && !loading && !readOnly),
+    () => { if (!savingRef.current && pendingFlushRef.current) void save(); },
+  );
 
   const selectedVendor = vendorId ? vendorPicker.selected[0] ?? null : null;
   const selectedContract = contractId ? contractPicker.selected[0] ?? null : null;

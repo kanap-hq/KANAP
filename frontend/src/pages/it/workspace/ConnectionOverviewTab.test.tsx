@@ -25,6 +25,7 @@ vi.mock('./ConnectionProtocolsTable', () => ({ default: () => null }));
 
 import api from '../../../api';
 import ConnectionOverviewTab from './ConnectionOverviewTab';
+import { reloadAsks } from '../../../test/reloadPage';
 
 const binding = (id: string, ref: string, name: string, environment: string) => ({
   id,
@@ -132,6 +133,18 @@ describe('ConnectionOverviewTab description waiting to be saved', () => {
     await pause(1100);
     expect(patch).toHaveBeenCalledTimes(1);
     expect(onDescriptionSaved).toHaveBeenCalledWith('Backup link', 'c1');
+  });
+
+  it('asks before a reload, and sends the description at once, while it waits for its delay', async () => {
+    render(tab());
+    const editor = await screen.findByLabelText('markdown-editor');
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(editor, { target: { value: 'Backup link' } });
+    expect(reloadAsks()).toBe(true);
+    expect(patch).toHaveBeenCalledWith('/connections/c1', { description: 'Backup link' });
+    await pause(1100);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(reloadAsks()).toBe(false);
   });
 
   it('writes nothing when the text is back to the saved one, or was never typed', async () => {

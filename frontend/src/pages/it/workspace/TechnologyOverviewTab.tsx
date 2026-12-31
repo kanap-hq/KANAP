@@ -28,6 +28,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import api from '../../../api';
 import DeleteConfirmDialog from '../../../components/DeleteConfirmDialog';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 import { PropertyGroup, PropertyRow, StatusDot, useKanapDialogs } from '../../../components/design';
 import DateEUField from '../../../components/fields/DateEUField';
 import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSelect';
@@ -175,6 +176,7 @@ export function AutosaveText({ value, onSave, disabled, multiline, placeholder, 
     timer.current = null;
     pending.current?.();
   }, []);
+  useUnloadGuard(() => timer.current !== null && draft !== saved.current, () => flush(draft));
   return (
     <TextField
       variant="standard"

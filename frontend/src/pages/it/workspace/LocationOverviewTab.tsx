@@ -9,6 +9,7 @@ import EntityKnowledgePanel from '../../../components/EntityKnowledgePanel';
 const MarkdownEditor = React.lazy(() => import('../../../components/MarkdownEditor'));
 import LocationSubItemsTable from './LocationSubItemsTable';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 
 type Props = {
   locationId: string;
@@ -145,16 +146,19 @@ export default function LocationOverviewTab({
     }
   }, [locationId]);
 
+  const flushNotes = React.useCallback(async () => {
+    if (!debounceRef.current) return;
+    clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+    await persistRef.current(latestRef.current);
+  }, []);
   React.useEffect(() => {
     if (!notesFlushRef) return undefined;
-    notesFlushRef.current = async () => {
-      if (!debounceRef.current) return;
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-      await persistRef.current(latestRef.current);
-    };
+    notesFlushRef.current = flushNotes;
     return () => { notesFlushRef.current = null; };
-  }, [notesFlushRef]);
+  }, [flushNotes, notesFlushRef]);
+  // Waiting, on their way or refused: the notes on screen are not the ones stored.
+  useUnloadGuard(() => !onNotesDraft && latestRef.current !== baselineRef.current, () => { void flushNotes(); });
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 4 }}>

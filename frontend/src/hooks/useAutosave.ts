@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { EDIT_CONFLICT_CODE } from './editConflicts';
+import { useUnloadGuard } from './useUnloadGuard';
 
 /** `conflict`: someone else changed a field being saved; the edit waits for the user's choice (lot 3C). */
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict';
@@ -198,18 +199,7 @@ export function useAutosaveRegistry(): AutosaveRegistry {
   const ref = useRef<AutosaveRegistry | null>(null);
   if (!ref.current) ref.current = createAutosaveRegistry();
   const registry = ref.current;
-  useEffect(() => {
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!registry.isBusy()) return;
-      // Fire the debounced save immediately — it may still reach the server
-      // while the browser asks for confirmation.
-      void registry.flushAll();
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [registry]);
+  useUnloadGuard(registry.isBusy, () => { void registry.flushAll(); });
   return registry;
 }
 
@@ -518,6 +508,8 @@ export default function useAutosave(options?: UseAutosaveOptions): AutosaveContr
 
   const isSaving = useCallback(() => pendingRef.current != null || drainingRef.current != null, []);
   const isBusy = useCallback(() => isSaving() || !!heldRef.current?.(), [isSaving]);
+  // A registry guards its controllers together; one without a registry guards itself.
+  useUnloadGuard(() => !registry && isBusy(), () => { void flush(); });
   const resetConflict = useCallback(() => {
     setStatus((current) => (current === 'conflict' && !heldRef.current?.() ? 'idle' : current));
   }, []);

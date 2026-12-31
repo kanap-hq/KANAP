@@ -29,6 +29,7 @@ import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 import { classificationText } from '../../../utils/applicationClassification';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import ConnectionInterfaceLinksTable from '../components/connection-interface-links/ConnectionInterfaceLinksTable';
@@ -259,16 +260,19 @@ export default function ConnectionOverviewTab({
     }
   }, [connectionId]);
 
+  const flushDescription = React.useCallback(async () => {
+    if (!debounceRef.current) return;
+    clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+    await persistRef.current(descriptionRef.current);
+  }, []);
   React.useEffect(() => {
     if (!descriptionFlushRef) return undefined;
-    descriptionFlushRef.current = async () => {
-      if (!debounceRef.current) return;
-      clearTimeout(debounceRef.current);
-      debounceRef.current = null;
-      await persistDescription(descriptionRef.current);
-    };
+    descriptionFlushRef.current = flushDescription;
     return () => { descriptionFlushRef.current = null; };
-  }, [descriptionFlushRef, persistDescription]);
+  }, [descriptionFlushRef, flushDescription]);
+  // Waiting, on its way or refused: the description on screen is not the one stored.
+  useUnloadGuard(() => !!connectionId && description !== baselineRef.current, () => { void flushDescription(); });
 
   const multiServerOptions = React.useMemo(
     () => multiServerIds.map((id) => assetMap[id] ?? {

@@ -7,6 +7,7 @@ import { createAppTheme } from '../../config/ThemeContext';
 import api from '../../api';
 import { confirmLeave } from '../../hooks/leaveGuard';
 import TaskWorkspacePage from './TaskWorkspacePage';
+import { reloadAsks } from '../../test/reloadPage';
 
 const translationMock = vi.hoisted(() => {
   let revision = 0;
@@ -668,6 +669,16 @@ describe('TaskWorkspacePage unsaved close', () => {
     fireEvent.click(screen.getByRole('button', { name: 'close-task' }));
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/portfolio/tasks'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks before a reload, and saves the description at once, while it waits for its delay', async () => {
+    await dirtyDescription();
+    expect(reloadAsks()).toBe(true);
+    expect(api.patch).toHaveBeenCalledWith(
+      '/portfolio/projects/project-a/tasks/task-1',
+      { description: 'Updated description' },
+    );
+    await waitFor(() => expect(reloadAsks()).toBe(false));
   });
 
   it('asks before closing a dirty task, and Stay keeps the description and its autosave', async () => {

@@ -14,6 +14,7 @@ import api from '../../api';
 import { useTaskNav } from '../../hooks/useTaskNav';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
+import { useUnloadGuard } from '../../hooks/useUnloadGuard';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import { useLocalizedTaskTypes } from '../../hooks/useLocalizedTaskTypes';
 import { useAuth } from '../../auth/AuthContext';
@@ -1220,6 +1221,10 @@ export default function TaskWorkspacePage() {
     navigate(originPath);
   };
   useLeaveGuard(() => dirtyRef.current, confirmUnsavedLeave);
+  useUnloadGuard(
+    () => !isCreate && (dirtyRef.current || descSavingRef.current),
+    () => { void handleDescriptionAutosave(descriptionRef.current); },
+  );
 
   // Navigation for prev/next
   const sort = cleanedSearchParams.get('sort') || 'created_at:DESC';
