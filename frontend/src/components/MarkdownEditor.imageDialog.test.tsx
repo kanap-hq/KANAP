@@ -64,9 +64,7 @@ describe('MarkdownEditor: the dialog that inserts an image', () => {
     expect(caretOf(editor.content())).toEqual({ text: 'un texte', offset: 2 });
     expect(editor.onChange).not.toHaveBeenCalled();
     editor.unmount();
-    // Longer than the five seconds of the suite: a caret that never comes back then reports where
-    // it stayed, instead of a bare timeout.
-  }, 15_000);
+  });
 
   it('gives the caret back to the text where it was when the dialog is dropped with Cancel', async () => {
     const editor = await mountEditor('un texte', { onImageUpload: UPLOAD });
@@ -80,7 +78,7 @@ describe('MarkdownEditor: the dialog that inserts an image', () => {
     expect(caretOf(editor.content())).toEqual({ text: 'un texte', offset: 2 });
     expect(editor.onChange).not.toHaveBeenCalled();
     editor.unmount();
-  }, 15_000);
+  });
 
   it('keeps the caret in the text after the image is saved by its address', async () => {
     const editor = await mountEditor('un texte', { onImageUpload: UPLOAD });
@@ -94,7 +92,7 @@ describe('MarkdownEditor: the dialog that inserts an image', () => {
 
     await waitFor(() => expect(editor.lastChange()).toContain('/api/image.png'));
     editor.unmount();
-  }, 15_000);
+  });
 
   it('gives the caret back to the editor whose dialog closed', async () => {
     const { editors, unmount } = await mountEditorPair(['un texte', 'un autre texte'], { onImageUpload: UPLOAD });
@@ -111,5 +109,5 @@ describe('MarkdownEditor: the dialog that inserts an image', () => {
     expect(caretOf(first.content())).toEqual({ text: 'un texte', offset: 2 });
     expect(caretOf(second.content())).toEqual({ text: 'un autre texte', offset: 3 });
     unmount();
-  }, 15_000);
+  });
 });

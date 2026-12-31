@@ -285,7 +285,7 @@ describe('Planning page views', () => {
     renderPage('/portfolio/planning?view=generator');
     await screen.findByText(i18n.t('portfolio:planning.board.facts.lateEnds.title'));
     expect(viewButton(i18n.t('portfolio:planning.views.timeline'))).toBeInTheDocument();
-  }, 10000);
+  });
 
   // The app keeps answers 30 s: only an invalidation makes the roadmap read the dates again.
   const roadmapCalls = () => urls().filter((url) => url === '/portfolio/planning/roadmap').length;

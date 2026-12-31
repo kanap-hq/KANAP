@@ -243,7 +243,7 @@ describe('Document page, the text of a published document', () => {
     ]);
     expect(server.content_markdown).toBe('Body');
     expect(body()).toHaveValue('Heat the sugar slowly');
-  }, 15000);
+  });
 
   it('opens a draft with the first text written, saying that none was read, and offers to publish it', async () => {
     await open();
@@ -253,7 +253,7 @@ describe('Document page, the text of a published document', () => {
     expect(await screen.findByText(UNPUBLISHED, undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(sent('patch')[0]).toMatchObject({ revision: 14, draft_revision: null });
     expect(barActions()).toEqual(['share.share', 'import.button', 'export', REQUEST, PUBLISH]);
-  }, 10000);
+  });
 
   it('opens no draft for a property, whose save carries neither the text nor the status', async () => {
     // Stored with a line the server would trim: sent back, it would read as a change.
@@ -265,7 +265,7 @@ describe('Document page, the text of a published document', () => {
     expect(row).toMatchObject({ status: 'archived', revision: 14, draft_revision: null });
     expect(Object.keys(row)).not.toContain('content_markdown');
     expect(server.draft).toBeNull();
-  }, 10000);
+  });
 
   it('puts the summary typed on the document that changed since it was opened, and says so for a while', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -286,7 +286,7 @@ describe('Document page, the text of a published document', () => {
     } finally {
       vi.useRealTimers();
     }
-  }, 10000);
+  });
 
   it('goes on with the text being typed when only the title changed since it was opened', async () => {
     await open({ draft: DRAFT });
@@ -295,7 +295,7 @@ describe('Document page, the text of a published document', () => {
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
     expect(sent('patch')[0]).toMatchObject({ title: 'Runbook of Paul', content_markdown: 'Heat the sugar', draft_revision: 705 });
     expect(body()).toHaveValue('Heat the sugar');
-  }, 10000);
+  });
 
   it.each([
     ['published', 'draft'],
@@ -318,7 +318,7 @@ describe('Document page, the text of a published document', () => {
     fireEvent.click((await choose()).getByRole('button', { name: 'workspace.messages.showChangesAction' }));
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
     expect(sent('patch')[0]).toMatchObject({ status: to, draft_revision: 700 });
-  }, 15000);
+  });
 
   it('asks it for a text typed just before, and not for a status that keeps the changes apart', async () => {
     await open();
@@ -333,7 +333,7 @@ describe('Document page, the text of a published document', () => {
     await choose('archived');
     await act(async () => undefined);
     expect(screen.queryByRole('dialog')).toBeNull();
-  }, 10000);
+  });
 
   it('writes nothing over a text just read again with what the editor of the former one still reports', async () => {
     await open({ draft: DRAFT });
@@ -355,7 +355,7 @@ describe('Document page, the text of a published document', () => {
     await waitFor(() => expect(sent('patch')).toHaveLength(1), { timeout: 4000 });
     expect(sent('patch')[0]).toMatchObject({ content_markdown: 'Heat the sugar', folder_id: 'f-1', revision: 15, draft_revision: 700 });
     expect(screen.queryByRole('alert')).toBeNull();
-  }, 10000);
+  });
 
   it('reads the document again as the cursor enters its text, or as the person comes back', async () => {
     await open({ draft: DRAFT });
@@ -379,7 +379,7 @@ describe('Document page, the text of a published document', () => {
     expect(server.draft.content_markdown).toBe('Written by Paul');
     expect(body()).toHaveValue('Heat the sugar');
     expect(document.querySelector('[data-save-status]')).toHaveTextContent('common:status.notSaved');
-  }, 15000);
+  });
 
   it('gives the lock back, and keeps what was typed, when the document cannot be read again', async () => {
     await open();
@@ -392,7 +392,7 @@ describe('Document page, the text of a published document', () => {
     await waitFor(() => expect(mocked.delete).toHaveBeenCalledWith(`${DOC_URL}/locks`, LOCK));
     expect(await screen.findByText('workspace.messages.saveFailed', undefined, { timeout: 4000 })).toBeInTheDocument();
     expect(body()).toHaveValue('Heat the sugar');
-  }, 10000);
+  });
 });
 
 describe('Document page, publishing', () => {
@@ -451,7 +451,7 @@ describe('Document page, publishing', () => {
       expect(body()).toHaveValue('Heat the sugar');
       expect(await screen.findByText(UNPUBLISHED)).toBeInTheDocument();
     }
-  }, 10000);
+  });
 
   it('does not go back to a reading that was on its way when it published', async () => {
     await open({ draft: DRAFT });
@@ -535,7 +535,7 @@ describe('Document page, back to the published text', () => {
     // Nothing of the former draft is written again.
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2000)); });
     expect(order()).toEqual(['patch', 'draft']);
-  }, 10000);
+  });
 
   it('keeps the draft when it is refused', async () => {
     await open({ draft: DRAFT });
@@ -591,7 +591,7 @@ describe('Document page, asking for a review', () => {
     expect(screen.getByText('sidebar.contributors.fields.approvers').parentElement).toHaveTextContent('Zoe Blanc');
     expect(screen.getByText('sidebar.contributors.fields.reviewers').parentElement).toHaveTextContent('Paul Martin');
     expect(body()).toHaveValue('Heat the sugar');
-  }, 15000);
+  });
 
   it('leaves out a person whose account is disabled', async () => {
     await open({ contributors: [OWNER, REVIEWER, { user_id: 'gone', role: 'reviewer', user_name: 'Former Colleague' }] });
@@ -685,5 +685,5 @@ describe('Document page, what is kept automatically', () => {
     type('Restored body, completed');
     await waitFor(() => expect(sent('patch')).toHaveLength(2), { timeout: 4000 });
     expect(sent('patch')[1]).toMatchObject({ content_markdown: 'Restored body, completed', draft_revision: 900 });
-  }, 10000);
+  });
 });

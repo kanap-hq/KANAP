@@ -462,7 +462,7 @@ describe('NetboxSyncPanel', () => {
     expect(server.stored.role_map['kanap:virtual-machines']).toBe('virtual_machine');
     expect(server.stored.os_map).toEqual({ photon: 'Windows Server 2022' });
     for (const body of putBodies()) expect(body.role_map['kanap:virtual-machines']).toBe('virtual_machine');
-  }, 15000);
+  });
 
   it('never sends a suggestion that was not kept, after "Do not import" on its row', async () => {
     const server = fakeMappingServer();
