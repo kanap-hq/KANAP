@@ -72,14 +72,17 @@ async function testPlatformTestRoute() {
 
   const ok = recordingAdapter();
   const controller = new PlatformAiAdminController(platformConfig as any, {} as any, ok.registry as any);
-  const success = await controller.testConfig({});
+  let releasedBeforeTheCall = false;
+  const queryRunner = { isReleased: false, isTransactionActive: false, release: async () => { releasedBeforeTheCall = ok.recorded.params.length === 0; } };
+  const success = await controller.testConfig({}, { queryRunner });
+  assert.ok(releasedBeforeTheCall, 'platform test: the connection of the request is given back before the call');
   assert.equal(success.ok, true, success.message);
   assert.equal(ok.recorded.params[0].endpointSource, 'platform');
   assert.equal(ok.recorded.params[0].endpointUrl, PLATFORM_ENDPOINT);
   assert.equal(ok.recorded.closed, 1, 'platform test: the stream is closed after the first event');
 
   const failing = recordingAdapter({ type: 'error', message: 'model unavailable' });
-  const failed = await new PlatformAiAdminController(platformConfig as any, {} as any, failing.registry as any).testConfig({});
+  const failed = await new PlatformAiAdminController(platformConfig as any, {} as any, failing.registry as any).testConfig({}, {});
   assert.equal(failed.ok, false);
   assert.equal(failed.message, 'model unavailable');
   assert.equal(failing.recorded.closed, 1, 'platform test error: the stream is closed after the first event');

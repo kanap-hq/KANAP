@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { AiSecretCipherService } from '../../ai-secret-cipher.service';
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { AiExecutionContext } from '../../ai.types';
 import { parseCredentialRef } from './adapter-config.service';
 import { ProviderCredentialRef } from './provider.types';
 import { codedForbidden, requestContextMissing } from '../../../auth/module-right-required';
@@ -115,7 +115,7 @@ function containsPlaintextSecret(value: unknown): boolean {
   });
 }
 
-function assertTenantScopedRef(context: AiExecutionContextWithManager, rawRef: unknown, ref: ProviderCredentialRef): void {
+function assertTenantScopedRef(context: AiExecutionContext, rawRef: unknown, ref: ProviderCredentialRef): void {
   const rawTenantId = stringField(rawRef, 'tenant_id') ?? stringField(rawRef, 'tenantId') ?? ('tenant_id' in ref ? ref.tenant_id ?? null : null);
   if (ref.kind === 'environment' && !rawTenantId) {
     throw codedForbidden('AGENT_CREDENTIAL_UNAVAILABLE', 'Environment credential references must include a tenant_id.');
@@ -161,7 +161,7 @@ export class AiTenantSecretResolverService {
   constructor(@Optional() private readonly cipher?: AiSecretCipherService) {}
 
   resolve(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContext,
     rawRef: unknown,
     env: Record<string, string | undefined> = process.env,
   ): AiResolvedTenantSecret {

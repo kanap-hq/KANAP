@@ -3795,7 +3795,7 @@
       "cacheReadHint": "Preis pro Million Tokens, die aus dem Cache des Anbieters gelesen werden (auf seiner Preisseite oft „cached input“). Leer: Es gelten die Eingabekosten, bei Anthropic ein Zehntel davon.",
       "advanced": "Erweiterte Einstellungen",
       "timeout": "Zeitlimit (Sekunden)",
-      "timeoutHint": "Wie lange auf dieses Modell gewartet wird, bevor abgebrochen wird. Lokale Modelle brauchen oft mehr Zeit.",
+      "timeoutHint": "Wie lange auf dieses Modell gewartet wird, bevor abgebrochen wird. Lokale Modelle brauchen oft mehr Zeit. Höchstens {{max}} Sekunden.",
       "timeoutDefaultBoth": "{{agent}}: {{chat}}, Agenten: {{agents}}",
       "timeoutRange": "{{min}} bis {{max}}",
       "reasoningEffort": "Denkaufwand",

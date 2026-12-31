@@ -792,6 +792,21 @@ async function testEstimatorsPriceByAssignedModel() {
   assert.ok(priced.estimatedCostEur > 0);
 }
 
+// A model waits ten minutes at most: a longer value is refused, one saved before counts as ten minutes.
+async function testTimeoutHasAMaximum() {
+  const state = createState({
+    configs: [createConfig({ id: 'cfg-1', is_default: true, llm_timeout_ms: 3_600_000 })],
+    settings: { tenant_id: 'tenant-1', chat_model_config_id: 'cfg-1' },
+  });
+  assert.equal((await createResolver(state).resolver.resolve('tenant-1', { type: 'chat' })).timeoutMs, 600_000);
+  const { service } = createService(state);
+  assert.equal((await service.update('tenant-1', 'cfg-1', { name: 'Renamed' })).llm_timeout_ms, 600_000);
+  await assert.rejects(
+    () => service.update('tenant-1', 'cfg-1', { llm_timeout_ms: 600_001 }),
+    (error: any) => error.getResponse().code === 'AI_LIMIT_OUT_OF_RANGE',
+  );
+}
+
 async function run() {
   const tests = [
     testLlmCostEurMath,
@@ -804,6 +819,7 @@ async function run() {
     testResolverSingleTenantWithoutModelThrowsTypedError,
     testResolverAgentConsumerReadsAgentAssignment,
     testResolverValidationErrors,
+    testTimeoutHasAMaximum,
     testCreateEncryptsKeyAndNormalizesPrices,
     testCreateRejectsBadProviderAndEmptyFields,
     testReasoningEffortIsStoredShownAndAudited,

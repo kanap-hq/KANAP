@@ -781,6 +781,45 @@ async function testExecutePreviewImportsFollowupsAsNativeCommentsWithInlineImage
   assert.equal(currentValues.glpi_image_warnings.length, 1);
 }
 
+async function testExecutePreviewBoundsTheReadingOfTheImages() {
+  // One total time for the images of the description and of the followups: the ticket is imported
+  // without those that were not read in time, and the card says so.
+  const reads: string[] = [];
+  const uploads: unknown[] = [];
+  const comments: unknown[] = [];
+  const operation = new ImportGlpiTicketAiMutationOperation(
+    { resolveStoredCreateTarget: async () => ({ mode: 'standalone', type: null, id: null, ref: null, label: 'Standalone' }) } as any,
+    { createForTarget: async () => ({ id: 'task-1', item_number: 44, title: 'A ticket', description: 'Text' }), updateById: async () => undefined } as any,
+    { uploadAttachment: async (...args: unknown[]) => { uploads.push(args); return { id: 'attachment-1' }; } } as any,
+    { createImportedComment: async (...args: unknown[]) => { comments.push(args); return { id: 'comment-1' }; } } as any,
+    ticketingRegistryFromFixture({
+      readAttachment: async (target: string) => {
+        reads.push(target);
+        if (target.includes('docid=2')) await new Promise((resolve) => setTimeout(resolve, 600));
+        return { buffer: Buffer.from('fake-image'), mimeType: 'image/png', filename: 'a.png' };
+      },
+    } as any),
+    { assertBusinessPermission: async () => undefined } as any,
+  );
+  operation.imagesReadingMaxMs = 200;
+  const preview = {
+    id: 'preview-1', tenant_id: 'tenant-1', user_id: 'user-1', tool_name: 'import_glpi_ticket', target_entity_type: 'tasks', target_entity_id: null, current_values: {},
+    mutation_input: {
+      relation_type: 'standalone', relation_id: null, title: 'A ticket', description: 'Text', priority_level: 'normal', glpi_ticket_id: 4523,
+      glpi_image_targets: ['/document?docid=1', '/document?docid=2', '/document?docid=3'],
+      glpi_followups: [{ id: 101, content_html: '<p>Update</p><img src="/document?docid=4" />', author_label: 'Alice', date: '2026-01-04 10:00:00', is_private: false, image_targets: ['/document?docid=4'] }],
+    },
+  };
+  const startedAt = Date.now();
+  await operation.executePreview(createContext() as any, preview as any);
+  assert.ok(Date.now() - startedAt < 550, 'the import does not wait for the slow image');
+  assert.deepEqual(reads, ['/document?docid=1', '/document?docid=2'], 'no image is asked for once the time is over');
+  const values = preview.current_values as Record<string, any>;
+  assert.deepEqual([preview.target_entity_id, uploads.length, comments.length, values.glpi_image_imported_count], ['task-1', 1, 1, 1]);
+  assert.equal(values.glpi_image_warnings.length, 3);
+  for (const warning of values.glpi_image_warnings) assert.match(warning, /the images of the ticket took too long to read$/);
+}
+
 async function run() {
   await testPrepareCreatePreviewMapsTicketFieldsAndUsesCurrentUserAsRequestor();
   await testPrepareCreatePreviewKeepsTheTagsOfATicketAsText();
@@ -792,6 +831,7 @@ async function run() {
   await testPrepareCreatePreviewQueuesPublicFollowupsAndSkipsPrivateFollowups();
   await testExecutePreviewImportsInlineImagesBestEffort();
   await testExecutePreviewImportsFollowupsAsNativeCommentsWithInlineImages();
+  await testExecutePreviewBoundsTheReadingOfTheImages();
 }
 
 void run();

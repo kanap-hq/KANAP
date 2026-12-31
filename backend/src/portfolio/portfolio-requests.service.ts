@@ -1,3 +1,4 @@
+import type { ImportExecutionOptions } from '../common/import-connection';
 import { PortfolioLinkedReads, idsInScope } from './portfolio-linked-reads';
 import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
 import { codedForbidden } from '../auth/module-right-required';
@@ -2818,10 +2819,10 @@ export class PortfolioRequestsService {
     sourceUrl: string,
     sourceField: string,
     userId: string | null,
-    opts?: { manager?: EntityManager },
+    opts?: ImportExecutionOptions,
   ) {
-    const file = await this.remoteInlineImages.importFromUrl(sourceUrl);
-    return this.uploadInlineAttachment(requestId, file, sourceField, userId, opts);
+    const { file, manager } = await this.remoteInlineImages.importForRequest(sourceUrl, opts);
+    return this.uploadInlineAttachment(requestId, file, sourceField, userId, { manager });
   }
 
   // Cleanup orphaned inline images when rich text content is updated

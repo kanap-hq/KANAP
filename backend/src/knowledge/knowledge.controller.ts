@@ -27,7 +27,7 @@ import { contentDisposition } from '../common/content-disposition';
 import { attachmentMulterOptions, documentImportMulterOptions, inlineImageMulterOptions } from '../common/upload';
 import { createRequestReleaseConnection } from '../common/import-connection';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { resolveTenantAppBaseUrl } from '../common/url';
 import { StorageService } from '../common/storage/storage.service';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
@@ -719,16 +719,19 @@ export class KnowledgeController {
     });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('knowledge', 'member')
   @Post(':idOrRef/attachments/inline/import')
   importInlineAttachmentFromUrl(
     @Param('idOrRef') idOrRef: string,
     @Body() body: { source_field?: string; source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     return this.docs.importInlineAttachmentFromUrl(idOrRef, body?.source_url || '', ctx.userId || null, {
       manager: ctx.manager,
+      releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId),
       sourceField: body?.source_field || 'content_markdown',
     });
   }

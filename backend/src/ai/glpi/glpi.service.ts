@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { TenantRun } from '../../common/tenant-runner';
 import { EntityManager } from 'typeorm';
 import { decodeHtmlEntities, decodeNumericHtmlEntities } from '../../common/html-entities';
 import { markdownWorkBudget, resolveHtmlContentSource, resolveHtmlContentSources } from '../../common/markdown-worker';
@@ -357,12 +358,18 @@ export class GlpiService {
     private readonly cipher: AiSecretCipherService,
   ) {}
 
+  /** @param source a connection of the workspace, or how to take one for the settings alone: none is then held while GLPI answers */
   async initSession(
     tenantId: string,
-    manager: EntityManager,
+    source: EntityManager | TenantRun,
     overrides?: GlpiConnectionOverrides,
   ): Promise<GlpiSession> {
-    const baseSession = await this.openSession(await this.connection(tenantId, manager, overrides));
+    const read = (manager: EntityManager) => this.connection(tenantId, manager, overrides);
+    return this.startSession(await (typeof source === 'function' ? source(read) : read(source)));
+  }
+
+  private async startSession(connection: GlpiConnection): Promise<GlpiSession> {
+    const baseSession = await this.openSession(connection);
     return { ...baseSession, agentUserId: await this.resolveSessionUserId(baseSession) };
   }
 
@@ -1614,23 +1621,29 @@ export class GlpiService {
    * before it is saved. Never throws for a connection problem: `code` names the cause, which the
    * card translates. The outcome is kept on the settings only when the test used the saved address
    * and tokens, and only if they are still saved when it ends.
+   * `source`: as `initSession`, the settings are read before the calls and the outcome kept after.
    */
   async testConnection(
     tenantId: string,
-    overrides?: GlpiConnectionOverrides,
-    manager?: EntityManager,
+    overrides: GlpiConnectionOverrides | undefined,
+    source: EntityManager | TenantRun,
   ): Promise<GlpiTestResult> {
+    const run: TenantRun = typeof source === 'function' ? source : (fn) => fn(source);
     const startedAt = Date.now();
     let session: GlpiSession | null = null;
-    let stored: AiSettings | null = null;
     let result: Omit<GlpiTestResult, 'tested_at' | 'persisted'>;
+    const { stored, connection } = await run(async (manager) => ({
+      stored: await this.storedSettingsTested(tenantId, manager, overrides),
+      connection: await this.connection(tenantId, manager, overrides).catch((error: unknown) => {
+        // Settings that cannot be used are the outcome of the test; a failure of the database is not.
+        if (error instanceof HttpException) return error;
+        throw error;
+      }),
+    }));
 
     try {
-      if (!manager) {
-        throw new BadRequestException('Tenant manager is required for GLPI connection testing.');
-      }
-      stored = await this.storedSettingsTested(tenantId, manager, overrides);
-      session = await this.initSession(tenantId, manager, overrides);
+      if (connection instanceof HttpException) throw connection;
+      session = await this.startSession(connection);
       result = {
         ok: true,
         message: 'GLPI connection succeeded.',
@@ -1651,14 +1664,14 @@ export class GlpiService {
 
     const testedAt = new Date().toISOString();
     let persisted = false;
-    if (stored && manager) {
+    if (stored) {
       try {
-        persisted = await this.settingsService.recordGlpiTest(manager, stored, {
+        persisted = await run((manager) => this.settingsService.recordGlpiTest(manager, stored, {
           ok: result.ok,
           tested_at: testedAt,
           ...(result.code ? { code: result.code } : {}),
           ...(result.latency_ms != null ? { latency_ms: result.latency_ms } : {}),
-        });
+        }));
       } catch (error: any) {
         this.logger.warn(`GLPI last test could not be saved: ${String(error?.message || error || 'unknown error')}`);
       }
