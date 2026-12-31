@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
+import { companyChargebackExport, globalChargebackExport } from '../chargeback-report.export';
 import { ChargebackReportService } from '../chargeback-report.service';
 import { seedCompany } from './cost-center.fixtures';
 import {
@@ -180,6 +181,40 @@ async function testACompanyThatOnlyPays() {
   });
 }
 
+// New York has no IT users, then no headcount: its cost (600) leaves that ratio only. The global report,
+// the group figures of the company report and the last row of both exported tables give the same value.
+async function testACompanyWithoutAFigureLeavesItsRatio() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const svc = service(seeded, { [`live:${YEAR}:USD`]: 0.9 });
+    const opts = { manager: runner.manager };
+    const metrics = (companyId: string, headcount: number, itUsers: number | null) => runner.query(
+      `UPDATE company_metrics SET headcount = $3, it_users = $4 WHERE tenant_id = $1 AND company_id = $2`,
+      [seeded.tenantId, companyId, headcount, itUsers],
+    );
+    await metrics(seeded.paris, 10, 5);
+    for (const [who, headcount, itUsers, costPerUser, costPerItUser] of [
+      ['no IT users', 10, null, 60, 120],
+      ['zero IT users', 10, 0, 60, 120],
+      ['no headcount', 0, 5, 60, 120],
+    ] as const) {
+      await metrics(seeded.newYork, headcount, itUsers);
+      const expected = [1200, costPerUser, costPerItUser];
+      const global = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+      const totals = global.kpiTotals!;
+      assert.deepEqual([totals.amount, totals.costPerUser, totals.costPerItUser], expected, `${who}: the global report`);
+      const company = await svc.generateCompany(YEAR, 'budget', seeded.paris, seeded.tenantId, opts);
+      const group = company.globalKpi!;
+      assert.deepEqual([group.amount, group.costPerUser, group.costPerItUser], expected, `${who}: the group figures of the company report`);
+      const options = { language: 'en' as const, columnName: 'Budget', limited: false };
+      for (const file of [globalChargebackExport(global, options), companyChargebackExport(company, options)]) {
+        const [footer] = file.tables.find((table) => table.key === 'kpis')!.footer!;
+        assert.deepEqual([footer[1], footer[6], footer[7]].map((cell: any) => Number(cell?.value)), expected, `${who}: the exported table of ${file.fileBase}`);
+      }
+    }
+  });
+}
+
 async function testAYearWithoutALineReadsInTheReportingCurrency() {
   await inRolledBackTransaction(async (runner) => {
     const seeded = await seed(runner);
@@ -226,6 +261,7 @@ async function testAVersionNotCountedGivesNoWarning() {
 
 void runSpecs('chargeback-turnover-fx.integration.spec', [
   ['testACompanyThatOnlyPays', testACompanyThatOnlyPays],
+  ['testACompanyWithoutAFigureLeavesItsRatio', testACompanyWithoutAFigureLeavesItsRatio],
   ['testAYearWithoutALineReadsInTheReportingCurrency', testAYearWithoutALineReadsInTheReportingCurrency],
   ['testAVersionNotCountedGivesNoWarning', testAVersionNotCountedGivesNoWarning],
   ['testTurnoverIndicatorsAreInTheReportingCurrency', testTurnoverIndicatorsAreInTheReportingCurrency],
