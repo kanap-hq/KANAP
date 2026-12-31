@@ -101,6 +101,9 @@ export function loggedEntries(work, today) {
   return entries.sort((a, b) => a.day.localeCompare(b.day));
 }
 
+/** The projects written side by side: as many as the sockets of the HTTP client. */
+const PARALLEL_PROJECTS = 4;
+
 /**
  * Logs the time of the story for a load on `today`. The entries a person already has on a project
  * (or on the task the time is on) count as the first of hers: a re-run only adds what is missing.
@@ -109,6 +112,7 @@ export async function ensureLoggedTime({ t, getAll, apiPost, warn, ok }, today) 
   const users = await getAll('/users?limit=1000');
   const projects = await getAll('/portfolio/projects?limit=1000&status=all');
   const routes = new Map();
+  const missing = new Map();
   let logged = 0;
   for (const { project, task, email, category, day, hours, notes } of loggedEntries(loggedWork(t), today)) {
     const key = `${project} > ${task ?? ''}`;
@@ -129,8 +133,17 @@ export async function ensureLoggedTime({ t, getAll, apiPost, warn, ok }, today) 
       target.existing.splice(already, 1);
       continue;
     }
-    await apiPost(target.route, { user_id, hours, category, notes, logged_at: day });
+    if (!missing.has(project)) missing.set(project, []);
+    missing.get(project).push([target.route, { user_id, hours, category, notes, logged_at: day }]);
     logged += 1;
   }
+  // The largest part of the load. The entries of a project follow one another, since each one updates
+  // its totals; the projects go side by side, the longest first.
+  const queue = [...missing.values()].sort((a, b) => b.length - a.length);
+  await Promise.all(Array.from({ length: PARALLEL_PROJECTS }, async () => {
+    for (let entries = queue.shift(); entries; entries = queue.shift()) {
+      for (const [route, entry] of entries) await apiPost(route, entry);
+    }
+  }));
   ok(`Logged time ensured (${logged} entries added)`);
 }
