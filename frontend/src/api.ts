@@ -39,6 +39,9 @@ const MAX_RETRY_AFTER_MS = 60_000;
 export const api = axios.create({
   baseURL,
   withCredentials: true,
+  // The server reads no XSRF header. Looking for its cookie makes axios wait before each request to
+  // the same origin, and a save sent as the page reloads would never leave.
+  withXSRFToken: false,
   // Hard ceiling so a stalled origin can never freeze the UI indefinitely (the
   // production proxy already cuts at ~100s / 524). Deliberately long-running
   // endpoints (agent poll/triage) override this per request.
