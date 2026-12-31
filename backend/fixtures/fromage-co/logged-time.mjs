@@ -2,8 +2,9 @@
 // through the API. LOGGED_WORK gives the days of each person on each project; they are spread over
 // the working days from five months before the month of the load to the day before it, the months the
 // capacity report reads. Every entry is one day of eight hours: no weekend, no public holiday, no
-// day of leave. Notes go through the runner's `t`, so the translation generator reads them here
-// (translations/fields.mjs, RUNNER_FILES).
+// day of leave. `pastWork` gives the weeks of the two projects that ended before those months. Notes go
+// through the runner's `t`, so the translation generator reads them here (translations/fields.mjs,
+// RUNNER_FILES).
 
 import { CONTRIBUTORS } from './portfolio-story.mjs';
 
@@ -36,6 +37,38 @@ export function loggedWork(t) {
   return work.flatMap(([project, category, people, notes, more]) => Object.entries(people).map(([name, days]) => ({
     ...more, project, category, days, notes, email: CONTRIBUTORS.find(({ email }) => email.startsWith(`${name}.`)).email,
   })));
+}
+
+/**
+ * The time of the two projects that ended long before the load: one entry a week, five days logged on
+ * the Friday, spread between two dates of the portfolio. The first project took a little more than
+ * planned, the second what was planned.
+ */
+export function pastWork(t) {
+  return [
+    ['Legacy CRM Decommission', 'sophie', 'it', '2024-02-09', '2025-04-11', 11, [t('Data model and cleaning of the contact lists'), t('Migration of the customer data'), t('Support of the sales teams')]],
+    ['Legacy CRM Decommission', 'clara', 'it', '2024-04-05', '2025-03-28', 9, [t('Salesforce configuration'), t('Migration of the customer data')]],
+    ['Legacy CRM Decommission', 'isabelle', 'business', '2024-03-15', '2025-04-04', 6, [t('Rules for the contact lists'), t('Training of the sales teams')]],
+    ['Connected cheese maturation monitoring', 'marc', 'it', '2024-09-27', '2025-07-04', 6, [t('Choice of the sensors'), t('Alerts and dashboards')]],
+    ['Connected cheese maturation monitoring', 'pierre', 'it', '2025-01-17', '2025-06-13', 3, [t('Gateways and network of the cellars')]],
+    ['Connected cheese maturation monitoring', 'jacques', 'business', '2024-10-11', '2025-07-11', 4, [t('Survey of the cellars'), t('Comparison with the manual readings')]],
+  ];
+}
+
+/** The entries of `pastWork`, as `loggedEntries` gives them; `portfolioDate` moves the dates with the portfolio. */
+export function pastEntries(work, portfolioDate) {
+  return work.flatMap(([project, name, category, first, last, weeks, notes]) => {
+    const { email } = CONTRIBUTORS.find((card) => card.email.startsWith(`${name}.`));
+    const span = Math.round((utc(last) - utc(first)) / (7 * DAY_MS));
+    return Array.from({ length: weeks }, (_, n) => ({
+      project,
+      email,
+      category,
+      day: portfolioDate(iso(utc(first) + Math.round((n * span) / (weeks - 1)) * 7 * DAY_MS)),
+      hours: 5 * HOURS_PER_DAY,
+      notes: notes[Math.floor((n * notes.length) / weeks)],
+    }));
+  });
 }
 
 /** The months the time covers: the month of the load and the five before it. */
@@ -108,13 +141,14 @@ const PARALLEL_PROJECTS = 4;
  * Logs the time of the story for a load on `today`. The entries a person already has on a project
  * (or on the task the time is on) count as the first of hers: a re-run only adds what is missing.
  */
-export async function ensureLoggedTime({ t, getAll, apiPost, warn, ok }, today) {
+export async function ensureLoggedTime({ t, portfolioDate, getAll, apiPost, warn, ok }, today) {
   const users = await getAll('/users?limit=1000');
   const projects = await getAll('/portfolio/projects?limit=1000&status=all');
   const routes = new Map();
   const missing = new Map();
   let logged = 0;
-  for (const { project, task, email, category, day, hours, notes } of loggedEntries(loggedWork(t), today)) {
+  const story = [...pastEntries(pastWork(t), portfolioDate), ...loggedEntries(loggedWork(t), today)];
+  for (const { project, task, email, category, day, hours, notes } of story) {
     const key = `${project} > ${task ?? ''}`;
     if (!routes.has(key)) {
       const id = projects.find((item) => item.name === t(project))?.id;

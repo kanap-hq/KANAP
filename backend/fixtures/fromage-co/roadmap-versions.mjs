@@ -6,7 +6,8 @@ const VERSION_SETTINGS = [{ maxParallel: 3 }, { maxParallel: 2 }];
 
 /**
  * Validates the two versions when the tenant holds none. True when it did: validating a version
- * writes its dates on every project, so the runner writes the dates of the story again.
+ * writes its dates on every project, the two ends promised earlier included, so the runner puts
+ * those back.
  */
 export async function ensureRoadmapVersions({ apiGet, apiPost, ok }) {
   const { versions } = await apiGet('/portfolio/planning/roadmap/versions');

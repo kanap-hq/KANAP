@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCsv } from '../../../scripts/lib/fixture-csv.mjs';
-import { loggedEntries, loggedWork } from '../logged-time.mjs';
+import { loggedEntries, loggedWork, pastEntries, pastWork } from '../logged-time.mjs';
 import { CONTRIBUTORS, PROJECT_TEAMS } from '../portfolio-story.mjs';
 import { CAVE_PROJECT } from '../sample-story.mjs';
 
@@ -73,4 +73,26 @@ test('the days of each project follow its progress, and nobody goes over her par
   }
   const started = [...projects].filter(([, project]) => project.progress > 0 && project.progress < 100).map(([name]) => name);
   for (const name of started) assert.ok(work.some((row) => row.project === name), `${name} has no logged time`);
+});
+
+test('the two projects that ended in 2025 have their time inside their dates, close to the effort planned', () => {
+  const entries = pastEntries(pastWork((text) => text), (day) => day);
+  const dates = new Map(rows('16-portfolio-projects.csv').map((row) => [row.name, [row.actual_start, row.actual_end]]));
+  const days = {};
+  for (const { project, email, category, day, hours } of entries) {
+    const [start, end] = dates.get(project);
+    assert.ok(day >= start && day <= end, `${project}: ${day}`);
+    assert.equal(new Date(`${day}T00:00:00Z`).getUTCDay(), 5, `${day} is a Friday`);
+    assert.ok(PROJECT_TEAMS[project][category].includes(email), `${email} is not in the team of ${project}`);
+    const key = `${project} ${category}`;
+    days[key] = (days[key] ?? 0) + hours / 8;
+  }
+  assert.equal(new Set(entries.map(({ email, project, day }) => `${email} ${project} ${day}`)).size, entries.length, 'one entry a week');
+  // Planned: 90 and 30 days, then 45 and 20.
+  assert.deepEqual(days, {
+    'Legacy CRM Decommission it': 100,
+    'Legacy CRM Decommission business': 30,
+    'Connected cheese maturation monitoring it': 45,
+    'Connected cheese maturation monitoring business': 20,
+  });
 });

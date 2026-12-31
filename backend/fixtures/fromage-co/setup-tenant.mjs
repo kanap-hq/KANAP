@@ -64,7 +64,7 @@ import { ensureDeadlineProjects, ensureServerSoftware } from './lifecycle-story.
 import { ensureLoggedTime } from './logged-time.mjs';
 import { assetAddresses, ensureSubnets } from './network-plan.mjs';
 import { ensureDepartmentHeadcounts, ensureSkills } from './people-story.mjs';
-import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, WORKDAY_CONTRACTORS, portfolioTeams } from './portfolio-story.mjs';
+import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_APPLICATIONS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, WORKDAY_CONTRACTORS, portfolioTeams } from './portfolio-story.mjs';
 import { ensureProjectMilestones, projectPhases } from './project-timeline.mjs';
 import { ensureRoadmapVersions } from './roadmap-versions.mjs';
 import { CAVE_PROJECT, CONTRACT_APPLICATIONS, serviceDeskAgentTexts } from './sample-story.mjs';
@@ -2148,6 +2148,19 @@ async function ensureProjectTeams() {
   ok('Project teams ensured');
 }
 
+/** The applications each project builds, changes or replaces: its links and no other. */
+async function ensureProjectApplications() {
+  for (const [projectName, applications] of Object.entries(PROJECT_APPLICATIONS)) {
+    const projectId = await projectIdByName(t(projectName));
+    if (!projectId) {
+      warn(`Project '${projectName}' not found; its applications were not linked`);
+      continue;
+    }
+    await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: await appIdsFromNames(applications) });
+  }
+  ok('Projects linked to their applications');
+}
+
 /** The people named on two requests: a simulated request takes them along on the roadmap. */
 async function ensureRequestTeams() {
   const requests = await getAll('/portfolio/requests?limit=1000&status=all');
@@ -2179,7 +2192,7 @@ async function ensureProjectDependencies() {
 async function ensureCaveProjectStory() {
   const projectId = await caveProjectId();
   if (!projectId) {
-    warn(`Project of '${CAVE_REQUEST_NAME}' not found; its effort and links were not set`);
+    warn(`Project of '${CAVE_REQUEST_NAME}' not found; its effort and dates were not set`);
     return;
   }
   await apiPatch(`/portfolio/projects/${projectId}`, {
@@ -2201,11 +2214,7 @@ async function ensureCaveProjectStory() {
   });
   if (started?.ok === false) throw new Error(`Actual start of '${CAVE_REQUEST_NAME}' returned ok=false:\n${JSON.stringify(started, null, 2)}`);
 
-  const appId = await appIdByName('CaveGuard IoT');
-  if (appId) await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: [appId] });
-  else warn(`Application 'CaveGuard IoT' not found for '${CAVE_REQUEST_NAME}'`);
-
-  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured`);
+  ok(`'${CAVE_REQUEST_NAME}': effort and dates ensured`);
 }
 
 async function ensurePortfolioCosts() {
@@ -2242,20 +2251,41 @@ async function ensurePortfolioCosts() {
     await apiPut(`${workday}/lines/${id}/covered`, { user_ids: [await userIdByEmail(email)] });
   }
 
+  const recommended = await apiGet('/analytics-axes/recommended');
+  const pool = recommended.items.find((axis) => axis.code === 'cost_pool');
+  /** A cost entered by hand on a project, once: `amounts` by fiscal year. */
+  const enterCost = async (route, held, label, poolKey, amounts) => {
+    if (held.items.some((item) => item.label === label)) return;
+    const { name } = pool.values.find((value) => value.key === poolKey);
+    const category_id = firstBy(held.nature_dimension.values, (value) => value.name === name);
+    await apiPost(`${route}/items`, { label, category_id: category_id || null, amounts });
+  };
   // Workday was imported in progress. Freeze once, then add the training so the variance has a cause.
   if (costs.budget.can_freeze) await apiPost(`${workday}/baseline`, {});
-  const label = t('Workday payroll training');
-  if (!costs.items.some((item) => item.label === label)) {
-    const recommended = await apiGet('/analytics-axes/recommended');
-    const pool = recommended.items.find((axis) => axis.code === 'cost_pool');
-    const services = pool.values.find((value) => value.key === 'outside_services');
-    const category_id = firstBy(costs.nature_dimension.values, (value) => value.name === services.name);
-    await apiPost(`${workday}/items`, { label, category_id: category_id || null, amounts: { [year]: 12000 } });
+  await enterCost(workday, costs, t('Workday payroll training'), 'outside_services', { [year]: 12000 });
+
+  // The two projects that ended before the budget years of the set: what they bought, in their own years.
+  for (const [project, label, poolKey, amounts] of [
+    ['Legacy CRM Decommission', t('Salesforce integrator'), 'outside_services', { '2024-07-01': 38000, '2025-02-03': 9000 }],
+    ['Connected cheese maturation monitoring', t('Sensors and gateways of the two cellars'), 'hardware', { '2024-12-02': 16500, '2025-03-03': 4200 }],
+  ]) {
+    const route = `/portfolio/projects/${await projectIdByName(t(project))}/costs`;
+    const byYear = {};
+    for (const [day, amount] of Object.entries(amounts)) {
+      const paidIn = portfolioDate(day).slice(0, 4);
+      byYear[paidIn] = (byYear[paidIn] ?? 0) + amount;
+    }
+    await enterCost(route, await apiGet(route), label, poolKey, byYear);
   }
   ok('Portfolio costs ensured');
 }
 
-/** Two saved versions of the roadmap. Validating them moved the planned dates: they come back to the story's. */
+/**
+ * Two saved versions of the roadmap. The planned dates of the files are those of the version in force
+ * (`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts` checks it): importing them again only puts
+ * back the ends promised for E-invoicing 2026 and Endpoint Compliance Automation, which the version
+ * does not hold.
+ */
 async function ensurePortfolioVersions() {
   if (!(await ensureRoadmapVersions(loader))) return;
   await importCsv('16-portfolio-projects.csv', '/portfolio/projects/import');
@@ -3130,6 +3160,7 @@ async function runRelations() {
   await ensureRequestTeams();
   await ensureProjectDependencies();
   await ensureCaveProjectStory();
+  await ensureProjectApplications();
   await ensurePortfolioCosts();
   await ensureLoggedTime(loader, PORTFOLIO_DAY < localDay() ? PORTFOLIO_DAY : localDay());
   await ensurePortfolioVersions();

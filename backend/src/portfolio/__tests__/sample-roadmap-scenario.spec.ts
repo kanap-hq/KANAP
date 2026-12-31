@@ -267,27 +267,42 @@ async function theLoadLooksLikeARealOne(f: Fixture) {
     const shown = `${day}: ${periods.map((p) => Math.round(p)).join(' ')}`;
     assert.ok(periods.slice(0, 3).every((p) => p >= 80 && p <= 90), `the first three months are full: ${shown}`);
     assert.ok(periods.slice(3, 9).every((p) => p >= 65 && p <= 80), `then work is planned for most of the time: ${shown}`);
-    assert.ok(periods.slice(9).every((p, i) => p < periods[8 + i]), `then the load goes down: ${shown}`);
+    // The starts are the calculated ones, so two months can swap places: the load goes down by quarter.
+    const quarterly = [6, 9, 12].map((from) => periods.slice(from, from + 3).reduce((sum, p) => sum + p, 0) / 3);
+    assert.ok(periods.slice(9).every((p) => p < 65), `then the load goes down: ${shown}`);
+    assert.ok(quarterly[1] < quarterly[0] && quarterly[2] < quarterly[1], `a lighter quarter after another: ${shown}`);
     assert.ok(periods[14] > 0, `there is work fifteen months ahead: ${shown}`);
     assert.equal(Object.keys(quarter).length, f.story.CONTRIBUTORS.length, 'every contributor is on the roadmap');
-    assert.ok(Object.values(quarter).every((p) => p >= 50), `${day}: nobody is idle ${JSON.stringify(quarter)}`);
+    // Catherine Blanc's one IT project, Digital Cheese Passport, starts in the fourth month: Marc Petit is busy before.
+    const idle = Object.entries(quarter).filter(([, p]) => p < 50).map(([person]) => person);
+    assert.deepEqual(idle, ['catherine.blanc@fromage-co.example'], `${day}: nobody else is idle ${JSON.stringify(quarter)}`);
     assert.ok(quarter[SOPHIE] >= 95 && quarter[MARC] >= 90, `${day}: Sophie Laurent and Marc Petit are the critical resources`);
   }
 }
 
-async function threeEndsDoNotHoldWhateverTheDay(f: Fixture) {
+/** The two ends the story keeps earlier than the version in force: what was promised, against what the teams can do. */
+const PROMISED_ENDS = [
+  { project: 'PRJ-15', weeks: 3, heldBy: SOPHIE },
+  { project: 'PRJ-14', weeks: 5, heldBy: 'lucas.bernard@fromage-co.example' },
+];
+
+/**
+ * The loader validates the version in force with the default settings, then writes the dates of the
+ * files again. So the files hold the dates of that version, but for the two promised ends: the
+ * board, the version and a simulation nobody changed say the same.
+ */
+async function theFilesHoldTheVersionInForce(f: Fixture) {
+  const promised = PROMISED_ENDS.map((p) => p.project);
   for (const day of DAYS) {
-    const r = computeRoadmap(scenario(f, day), 'open');
-    assert.deepEqual(late(r), [
-      { project: 'PRJ-15', weeks: 3, heldBy: SOPHIE },
-      { project: 'PRJ-14', weeks: 5, heldBy: 'lucas.bernard@fromage-co.example' },
-      { project: 'PRJ-10', weeks: 4, heldBy: 'isabelle.moreau@fromage-co.example' },
-    ], day);
-    // The other planned ends are the calculated ones, up to four weeks later.
-    const planned = new Map(scenario(f, day).projects.map((p) => [p.id, p.plannedEnd as string]));
-    for (const p of r.projects.filter((x) => x.againstCurrent.code !== 'late')) {
-      const weeks = (Date.parse(planned.get(p.projectId) as string) - Date.parse(p.end as string)) / (7 * 86_400_000);
-      assert.ok(weeks >= 0 && weeks <= 4, `${day}: ${p.projectId} is planned ${weeks} weeks after its calculated end`);
+    const input = scenario(f, day);
+    const opened = computeRoadmap(input, 'open');
+    const proposed = computeRoadmap(input, 'propose');
+    assert.deepEqual(late(opened), PROMISED_ENDS, day);
+    for (const p of input.projects) {
+      const version = get(proposed, p.id).validation;
+      assert.equal(p.plannedStart, version?.plannedStart, `${day}: ${p.id} starts as in the version in force`);
+      if (!promised.includes(p.id)) assert.equal(p.plannedEnd, version?.plannedEnd, `${day}: ${p.id} ends as in the version in force`);
+      assert.equal(get(opened, p.id).end, get(proposed, p.id).end, `${day}: ${p.id} ends the same on the board and in a simulation`);
     }
   }
 }
@@ -298,9 +313,10 @@ async function simulatingTheRequestPushesProjects(f: Fixture) {
     const opened = late(computeRoadmap(scenario(f, day), 'open')).map((l) => [l.project, l.weeks]);
     const before = late(computeRoadmap(scenario(f, day), 'propose')).map((l) => [l.project, l.weeks]);
     assert.deepEqual(before, opened, `${day}: a simulation without the request moves no end past its planned one`);
-    // Marc Petit leads the request, PostgreSQL 13 Retirement and Digital Cheese Passport.
+    // Marc Petit leads the request, PostgreSQL 13 Retirement and Digital Cheese Passport. Clara Dupont works on
+    // the request and on SAP Cheddar Migration, which two other projects wait for.
     const after = late(computeRoadmap(scenario(f, day, true), 'propose')).map((l) => [l.project, l.weeks]);
-    assert.deepEqual(after, [...before, ['PRJ-18', 5], ['PRJ-7', 11]], day);
+    assert.deepEqual(after, [...before, ['PRJ-18', 19], ['PRJ-6', 2], ['PRJ-7', 15], ['PRJ-8', 2], ['PRJ-21', 2]], day);
   }
 }
 
@@ -308,7 +324,8 @@ async function fourProjectsFollowTheirPredecessor(f: Fixture) {
   for (const day of DAYS) {
     const input = scenario(f, day);
     const r = computeRoadmap(input, 'open');
-    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, blockers: [] })) }, 'open');
+    // Without the links, in a simulation: on the board the starts in force already hold them.
+    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, blockers: [] })) }, 'propose');
     const waiting = input.projects.filter((p) => p.blockers.length > 0);
     assert.deepEqual(waiting.map((p) => [p.id, p.blockers]), [
       ['PRJ-8', ['PRJ-6']], ['PRJ-9', ['PRJ-12']], ['PRJ-19', ['PRJ-11']], ['PRJ-21', ['PRJ-6']],
@@ -352,7 +369,7 @@ async function theDeadlinesAndTheNotBefore(f: Fixture) {
     });
     assert.deepEqual(missed, [['PRJ-5', true, 5, true], ['PRJ-15', true, 2, true]], day);
     // Branch Network Segmentation starts the week of its "not before", later than it could.
-    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'open');
+    const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'propose');
     assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-02-22'), day);
     assert.ok((get(free, 'PRJ-13').firstWork as string) < (get(r, 'PRJ-13').firstWork as string), `${day}: PRJ-13 would start earlier`);
   }
@@ -405,12 +422,18 @@ async function theTimeEstimationsFollowTheEffort(f: Fixture) {
   }
 }
 
-/** Seen a week after the load, the progress has not moved: the same projects, each a week later. */
+/**
+ * Seen a week after the load, the progress has not moved: every gap grows by a week, and the ends of the
+ * version in force, which leave no margin, slip by one. Two projects do not: Branch Network Segmentation
+ * waits for its "not before", and SQL Server Consolidation for its people.
+ */
 async function aWeekAfterTheLoadEveryGapGrowsByAWeek(f: Fixture) {
   for (const day of DAYS) {
     const weekLater = new Date(Date.parse(`${day}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
     const r = computeRoadmap(scenario(f, day, false, weekLater), 'open');
-    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), [['PRJ-15', 4], ['PRJ-14', 6], ['PRJ-10', 5]], day);
+    const slipped = [...STARTED, ...NOT_STARTED].filter((id) => !['PRJ-13', 'PRJ-20'].includes(id));
+    const gap = (id: string) => (PROMISED_ENDS.find((p) => p.project === id)?.weeks ?? 0) + 1;
+    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), slipped.map((id) => [id, gap(id)]), day);
     assert.deepEqual(['PRJ-5', 'PRJ-15'].map((id) => get(r, id).deadlineGapWeeks), [6, 3], day);
   }
 }
@@ -419,7 +442,7 @@ async function main() {
   const f = await fixture();
   await theScoresGiveTheOrder(f);
   await theLoadLooksLikeARealOne(f);
-  await threeEndsDoNotHoldWhateverTheDay(f);
+  await theFilesHoldTheVersionInForce(f);
   await simulatingTheRequestPushesProjects(f);
   await fourProjectsFollowTheirPredecessor(f);
   await theLoaderLeavesTheModeToTheDefault();

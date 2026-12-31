@@ -52,6 +52,14 @@ export const WORKDAY_CONTRACTORS = [
 
 /** The people named on each project (besides its leads), per side. */
 export const PROJECT_TEAMS = {
+  'Legacy CRM Decommission': {
+    it: ['sophie.laurent@fromage-co.example', 'clara.dupont@fromage-co.example'],
+    business: ['isabelle.moreau@fromage-co.example'],
+  },
+  'Connected cheese maturation monitoring': {
+    it: ['marc.petit@fromage-co.example', 'pierre.martin@fromage-co.example'],
+    business: ['jacques.dubois@fromage-co.example'],
+  },
   'Fromage-as-a-Service': {
     it: ['amelie.rousseau@fromage-co.example', 'clara.dupont@fromage-co.example', 'hugo.mercier@fromage-co.example'],
     business: ['isabelle.moreau@fromage-co.example'],
@@ -178,6 +186,33 @@ export const PROJECT_SCORES = [
   score('SQL Server Consolidation', ['10-50k€', 'Low', '50-200k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '0-10 MD']),
   score('Sage to S/4HANA Convergence', ['50-200k€', 'Low', '200-500k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '10-20 MD']),
 ];
+
+/**
+ * The applications each project builds, changes or replaces, by name (12-applications.csv). Supplier
+ * contract workspace and Pricing Rules API Refactor have no application of their own in the set.
+ */
+export const PROJECT_APPLICATIONS = {
+  'Legacy CRM Decommission': ['Salesforce Sales Cloud', 'Salesforce Service Cloud'],
+  'Connected cheese maturation monitoring': ['CaveGuard IoT', 'Cave Monitoring Dashboard'],
+  'Fromage-as-a-Service': ['La Boutique du Fromage'],
+  'Zero Trust Fromage': ['Okta Workforce Identity', 'Fortinet FortiGate', 'Sophos Intercept X'],
+  'Workday Global Rollout': ['Workday HCM', 'Legacy HR System'],
+  'SAP Cheddar Migration': ['SAP S/4HANA', 'AS/400 Order Management'],
+  'Digital Cheese Passport': ['CheeseTrack', 'CaveGuard IoT'],
+  'Project Fondue': ['Snowflake'],
+  'Territory Planning Cockpit': ['Salesforce Sales Cloud'],
+  'Customer 360 Data Contracts': ['Salesforce Sales Cloud', 'Salesforce Service Cloud', 'Snowflake'],
+  'Branch Network Segmentation': ['Fortinet FortiGate', 'Cisco Meraki'],
+  'Endpoint Compliance Automation': ['Sophos Intercept X'],
+  'E-invoicing 2026': ['SAP S/4HANA', 'Factuvallon'],
+  'Cave Climate Digital Twin': ['CaveGuard IoT'],
+  'Virtualization Cluster Renewal': ['VMware vSphere'],
+  'PostgreSQL 13 Retirement': ['Fromage B2B Portal'],
+  'Retailer Ordering Portal': ['Fromage B2B Portal'],
+  'SQL Server Consolidation': ['CheeseTrack', 'Sage X3', 'QualityLab LIMS'],
+  'Sage to S/4HANA Convergence': ['Sage X3', 'SAP S/4HANA'],
+  'Shop Till Replacement': ['SAP S/4HANA'],
+};
 
 /** The dependencies between projects: [the project that waits, the project it waits for]. */
 export const PROJECT_DEPENDENCIES = [
