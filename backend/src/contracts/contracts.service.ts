@@ -11,7 +11,7 @@ import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { textSortKey } from '../common/list-sort';
 import * as path from 'path';
-import { deriveStatusFromDisabledAt, endOfValidityFromDate, isDisabled, resolveLifecycleState } from '../common/status';
+import { deriveStatusFromDisabledAt, endOfValidityFromDate, isActiveAt, isDisabled, resolveLifecycleState } from '../common/status';
 import { applyStatusFilter, extractStatusFilterFromAgModel } from '../common/status-filter';
 import { ContractUpsertDto } from './dto/contract.dto';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
@@ -1548,12 +1548,14 @@ export class ContractsService {
 
     // Preload reference maps by name/email for resolution
     type Named = { id: string; name: string; item_number?: number | string | null; code?: string | null };
-    const allCompanies: Named[] = await mg.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`);
-    const allSuppliers: Named[] = await mg.query(`SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`);
+    type Lasting = Named & { disabled_at: Date | null };
+    const allCompanies: Lasting[] = await mg.query(`SELECT id, name, item_number, disabled_at FROM companies WHERE tenant_id = app_current_tenant()`);
+    const allSuppliers: Lasting[] = await mg.query(`SELECT id, name, item_number, disabled_at FROM suppliers WHERE tenant_id = app_current_tenant()`);
     const allUsers = await mg.query(`SELECT id, email FROM users WHERE tenant_id = app_current_tenant()`);
     const allNodes: Array<CostCenterName & { status: string }> = await mg.query(`SELECT id, name, code, status::text AS status FROM cost_centers WHERE tenant_id = app_current_tenant()`);
     const enabledNodes = allNodes.filter((node) => node.status === 'enabled');
     const centerCell = costCenterCell(allNodes);
+    const closedIds = new Set([...allCompanies, ...allSuppliers].filter((row) => !isActiveAt(row.disabled_at)).map((row) => row.id));
     const uByEmail = new Map<string, any>(allUsers.map((r: any) => [r.email.toLowerCase(), r]));
     // The record a name names, in each family (lot I3 of 26.11.9); its matches beyond case, for the result.
     const state: ImportMatchState = { matches: new Map(), refused: new Map() };
@@ -1703,6 +1705,13 @@ export class ContractsService {
       const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
       const exists = target
         ?? (name && supplier ? await repo.findOne({ where: { tenant_id: sessionTenant(), name: name as any, supplier_id: supplier.id as any } }) : null);
+      // A disabled company or supplier stays on the contract that has it, and is refused on any other.
+      if (company && company.id !== exists?.company_id && closedIds.has(company.id)) {
+        errors.push(rowError(line, 'company_name', 'CSV_REFERENCE_DISABLED', `company '${company_name}' is disabled`, { value: company_name }));
+      }
+      if (supplier && supplier.id !== exists?.supplier_id && closedIds.has(supplier.id)) {
+        errors.push(rowError(line, 'supplier_name', 'CSV_REFERENCE_DISABLED', `supplier '${supplier_name}' is disabled`, { value: supplier_name }));
+      }
       if (owner_email && !uByEmail.has(owner_email.toLowerCase())) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
       if (!start_date && !keeps(r, 'start_date')) errors.push(rowError(line, 'start_date', 'CSV_VALUE_REQUIRED', 'start_date is required'));

@@ -254,9 +254,9 @@ function ColumnRow({ column, draft, readOnly, autosave, requested, nameErrorOf, 
         {nameError && (
           <Typography id={nameErrorId} sx={errorLineSx}>{nameError}</Typography>
         )}
-        {/* Where the column shows under its technical name. */}
+        {/* The column's header in the budget file, which a new name does not change. */}
         <Typography sx={{ fontSize: 11, color: 'kanap.text.tertiary', mt: 0.25 }}>
-          {t(`${P}.inFiles`, { name: measure })}
+          {t(`${P}.inFiles`, { name: `${column.freezeKey}_${new Date().getFullYear()}` })}
         </Typography>
       </Box>
       <Box component="td" sx={controlCellSx}>

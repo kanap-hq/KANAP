@@ -339,9 +339,82 @@ async function testExportImportedAgainIsUnchanged() {
   });
 }
 
+// A row links a contract to an active company and supplier (end of validity, not the stored status);
+// a contract keeps the ones it already has, found by its reference or by its name and supplier.
+async function testDisabledCompanyOrSupplierIsRefused() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'contract-csv-disabled');
+    const { companyId } = await seedCompany(runner, tenantId, 'Fromage Co');
+    const { companyId: closedCompany } = await seedCompany(runner, tenantId, 'Old Dairy');
+    const { companyId: closingCompany } = await seedCompany(runner, tenantId, 'Closing Dairy');
+    // The stored status lags on purpose: only the end of validity counts.
+    await runner.query(`UPDATE companies SET status = 'enabled', disabled_at = '2020-01-01' WHERE id = $1`, [closedCompany]);
+    await runner.query(`UPDATE companies SET status = 'disabled', disabled_at = now() + interval '1 year' WHERE id = $1`, [closingCompany]);
+    const supplier = async (name: string, status: string, disabledAt: string | null): Promise<string> => (await runner.query(
+      `INSERT INTO suppliers (tenant_id, name, status, disabled_at) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [tenantId, name, status, disabledAt],
+    ))[0].id;
+    const dell = await supplier('Dell', 'enabled', null);
+    const closedSupplier = await supplier('Old Dell', 'enabled', '2020-01-01');
+    await supplier('Closing Dell', 'disabled', new Date(Date.now() + 365 * 86_400_000).toISOString());
+    const common = { tenant_id: tenantId, start_date: '2025-01-01', duration_months: 12, currency: 'EUR', billing_frequency: 'annual' };
+    await seedContract(runner, { ...common, item_number: 1, name: 'Active', company_id: companyId, supplier_id: dell });
+    await seedContract(runner, { ...common, item_number: 2, name: 'Closed', company_id: closedCompany, supplier_id: closedSupplier });
+    const svc = contracts();
+    const importCsv = async (lines: string[], dryRun: boolean): Promise<any> =>
+      svc.importCsv({ file: file(lines), dryRun, mode: 'enrich' }, { manager: runner.manager });
+    const stored = () => runner.query(
+      `SELECT name, company_id, supplier_id, notice_period_months, updated_at FROM contracts WHERE tenant_id = $1 ORDER BY item_number, name`,
+      [tenantId],
+    );
+
+    const NEW = 'name;company_name;supplier_name;start_date';
+    const company = [2, 'company_name', 'CSV_REFERENCE_DISABLED', 'Old Dairy'];
+    const closed = [2, 'supplier_name', 'CSV_REFERENCE_DISABLED', 'Old Dell'];
+    const before = await stored();
+    for (const [label, lines, expected] of [
+      ['new contract, disabled company', [NEW, 'New;Old Dairy;Dell;2026-01-01'], [company]],
+      ['new contract, disabled supplier', [NEW, 'New;Fromage Co;Old Dell;2026-01-01'], [closed]],
+      ['new contract, both disabled', [NEW, 'New;Old Dairy;Old Dell;2026-01-01'], [company, closed]],
+      ['moved to a disabled supplier', ['reference;supplier_name', 'CTR-1;Old Dell'], [closed]],
+      ['moved to a disabled company, by reference', ['reference;company_name', 'CTR-1;Old Dairy'], [company]],
+      ['moved to a disabled company, by name and supplier', ['name;supplier_name;company_name', 'Active;Dell;Old Dairy'], [company]],
+    ] as Array<[string, string[], unknown[]]>) {
+      for (const dryRun of [true, false]) {
+        const result = await importCsv(lines, dryRun);
+        assert.equal(result.ok, false, `${label}, dry run ${dryRun}`);
+        assert.deepEqual(result.errors.map((error: any) => [error.row, error.column, error.code, error.params?.value]), expected, `${label}, dry run ${dryRun}`);
+      }
+    }
+    assert.deepEqual(await stored(), before, 'nothing is written');
+
+    // The contract keeps its disabled company and supplier: another column changes.
+    for (const [lines, notice] of [
+      [['reference;company_name;supplier_name;notice_period_months', 'CTR-2;Old Dairy;Old Dell;4'], 4],
+      [['name;company_name;supplier_name;notice_period_months', 'Closed;Old Dairy;Old Dell;5'], 5],
+    ] as Array<[string[], number]>) {
+      for (const dryRun of [true, false]) {
+        const result = await importCsv(lines, dryRun);
+        assert.equal(result.ok, true, JSON.stringify(result.errors));
+        assert.deepEqual([result.inserted, result.updated], [0, 1]);
+      }
+      const row = (await stored()).find((contract: any) => contract.name === 'Closed');
+      assert.deepEqual([row.company_id, row.supplier_id, row.notice_period_months], [closedCompany, closedSupplier, notice]);
+    }
+
+    // An end of validity to come: still active, whatever the stored status.
+    for (const dryRun of [true, false]) {
+      const result = await importCsv([NEW, 'Closing;Closing Dairy;Closing Dell;2026-01-01'], dryRun);
+      assert.equal(result.ok, true, JSON.stringify(result.errors));
+      assert.equal(result.inserted, 1);
+    }
+  });
+}
+
 void runSpecs('contract-csv-import.integration.spec', [
   ['testIdenticalRowsUnchanged', testIdenticalRowsUnchanged],
   ['testExportImportedAgainIsUnchanged', testExportImportedAgainIsUnchanged],
+  ['testDisabledCompanyOrSupplierIsRefused', testDisabledCompanyOrSupplierIsRefused],
   ['testChangedOwnerIsUpdate', testChangedOwnerIsUpdate],
   ['testEveryErrorOfARowIsReportedAndNothingIsWritten', testEveryErrorOfARowIsReportedAndNothingIsWritten],
   ['testNamesBeyondCaseAndAccents', testNamesBeyondCaseAndAccents],
