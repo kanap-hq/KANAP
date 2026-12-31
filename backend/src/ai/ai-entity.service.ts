@@ -3727,7 +3727,10 @@ export class AiEntityService {
     const requestRootParams: unknown[] = [requestId, tenantId];
     const requestRootScopeSql = appendParticipationScopeSql('requests', 'r', requestRootParams, requestAccessScope);
     // A hidden origin task is no origin task: the request stays, its reference disappears.
-    const originTaskVisibility = taskIncidentVisibilitySql('ot', await resolveAiIncidentViewer(context), requestRootParams);
+    const originTaskVisibility = [
+      taskIncidentVisibilitySql('ot', await resolveAiIncidentViewer(context), requestRootParams),
+      appendParticipationScopeSql('tasks', 'ot', requestRootParams, await resolveAiParticipationAccessScope(context, 'tasks')),
+    ].join(' ');
     const requests = await manager.query<any[]>(
       `SELECT r.id,
               r.item_number,

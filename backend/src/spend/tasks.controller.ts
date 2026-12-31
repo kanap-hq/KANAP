@@ -52,7 +52,7 @@ import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { REFRESH_TOKEN_COOKIE_NAME, parseCookieValue } from '../auth/auth-cookie.util';
-import { projectParticipantCondition, resolveBusinessContributorScope } from '../auth/business-contributor-scope';
+import { projectParticipantCondition, resolveBusinessContributorScope, resolveBusinessContributorScopeForUser, taskParticipantCondition } from '../auth/business-contributor-scope';
 import { PermissionLevel } from '../permissions/permissions.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
@@ -710,10 +710,18 @@ export class TasksController {
         runner.manager, tenantId, refreshToken, 'tasks', { applyDataAccess: true },
       );
       // Only embedded images (source_field set) are served on this inline route, and
-      // only when the image's task is not one of a restricted incident this person cannot see.
+      // only when the image's task is one the person reads, as the download: not one of a restricted
+      // incident they cannot see and, for a Business Contributor, one they take part in.
       const params: unknown[] = [tenantId, attachmentId];
       const incidentViewer = userId ? await resolveIncidentViewer(runner.manager, userId, tenantId) : null;
-      const taskVisibility = userId ? taskIncidentVisibilitySql('t', incidentViewer, params) : '';
+      let taskVisibility = userId ? taskIncidentVisibilitySql('t', incidentViewer, params) : '';
+      const accessScope = userId
+        ? await resolveBusinessContributorScopeForUser({ manager: runner.manager, userId, tenantId }, 'tasks', 'reader')
+        : undefined;
+      if (accessScope) {
+        params.push(accessScope.userId);
+        taskVisibility += ` AND ${taskParticipantCondition('t', `$${params.length}`)}`;
+      }
       const rows = userId
         ? await runner.query(
           `SELECT ta.storage_path, ta.mime_type, ta.size
