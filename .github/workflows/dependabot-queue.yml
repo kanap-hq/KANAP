@@ -1,8 +1,9 @@
 name: Dependabot queue
 
 # Puts the minor and patch Dependabot pull requests in the merge queue by themselves
-# (`gh pr merge --auto --squash`, as .github/scripts/queue-stack.sh does by hand). Majors never
-# reach this point: .github/dependabot.yml ignores them.
+# (`gh pr merge --auto --squash`, as .github/scripts/queue-stack.sh does by hand), and those that
+# only move a Docker image to the new digest of the same tag. Majors never reach this point:
+# .github/dependabot.yml ignores them.
 #
 # Why a GitHub App: GitHub's "Automating Dependabot with GitHub Actions" says that when the
 # target branch uses a merge queue, "the built-in `GITHUB_TOKEN` cannot add pull requests to the
@@ -47,14 +48,17 @@ jobs:
       contents: read
     outputs:
       update-type: ${{ steps.metadata.outputs.update-type }}
+      package-ecosystem: ${{ steps.metadata.outputs.package-ecosystem }}
     steps:
       - name: Read the Dependabot metadata
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
   # update-type is the highest change of the pull request (a grouped pull request included).
-  # It is empty when Dependabot reports no semver change, for example an image digest update:
-  # such a pull request is not queued and waits for an agent.
+  # It is empty when Dependabot reports no semver change. A Docker pull request then comes here
+  # too: the shell below queues it when its diff changes image digests and nothing else, so the
+  # tag stays the same. Any other one (a tag that is not a version, for example) is not queued
+  # and waits for an agent.
   queue:
     name: queue Dependabot pull request
     needs: metadata
@@ -62,7 +66,9 @@ jobs:
       ${{ github.event.pull_request.user.login == 'dependabot[bot]' &&
           github.actor == 'dependabot[bot]' &&
           (needs.metadata.outputs.update-type == 'version-update:semver-minor' ||
-            needs.metadata.outputs.update-type == 'version-update:semver-patch') }}
+            needs.metadata.outputs.update-type == 'version-update:semver-patch' ||
+            (needs.metadata.outputs.update-type == '' &&
+              needs.metadata.outputs.package-ecosystem == 'docker')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     # The workflow token is not used: gh runs with the app token.
@@ -75,6 +81,8 @@ jobs:
           APP_CLIENT_ID: ${{ secrets.KANAP_QUEUE_APP_CLIENT_ID }}
           APP_PRIVATE_KEY: ${{ secrets.KANAP_QUEUE_APP_PRIVATE_KEY }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UPDATE_TYPE: ${{ needs.metadata.outputs.update-type }}
         shell: bash
         run: |
           set -euo pipefail
@@ -97,4 +105,20 @@ jobs:
             "$GITHUB_API_URL/app/installations/$installation/access_tokens" | jq -er .token)
           echo "::add-mask::$token"
           trap 'api -X DELETE -H "Authorization: Bearer $token" "$GITHUB_API_URL/installation/token" >/dev/null || true' EXIT
+          # No semver change: every changed line must be the same once its image digest is removed.
+          if [[ -z $UPDATE_TYPE ]]; then
+            files=$(api -H "Authorization: Bearer $token" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100")
+            if ! jq -e '
+              def changed($sign): [.[].patch | split("\n")[] | select(startswith($sign)) | .[1:]];
+              def digest: "@sha256:[0-9a-f]{64}";
+              all(.[]; .status == "modified" and .patch != null)
+              and (changed("-") | length > 0 and all(.[]; test(digest)))
+              and (changed("-") | map(sub(digest; ""))) == (changed("+") | map(sub(digest; "")))
+              and all(changed("+")[]; test(digest))
+            ' <<<"$files" >/dev/null; then
+              echo "::notice::More than image digests changed: this pull request waits for an agent."
+              exit 0
+            fi
+          fi
           GH_TOKEN=$token gh pr merge --auto --squash "$PR_URL"

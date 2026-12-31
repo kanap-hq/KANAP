@@ -45,9 +45,11 @@ the queue. A fix that needs product code waits for the maintainer like any other
 ## Dependabot
 
 Minor and patch Dependabot PRs enter the queue by themselves, through the `kanap-queue` app
-(`.github/workflows/dependabot-queue.yml`). One that fails leaves the queue and stays open: an
-agent finds the cause, fixes it in a separate PR if needed, then queues it with `queue-stack.sh`
-(`auto-queue` leaves Dependabot PRs to their own workflow).
+(`.github/workflows/dependabot-queue.yml`), and so do those that only move a Docker image to the
+new digest of the same tag. Any other PR without a version change waits for an agent. A PR that
+fails leaves the queue and stays open: an agent finds the cause, fixes it in a separate PR if
+needed, then queues it with `queue-stack.sh` (`auto-queue` leaves Dependabot PRs to their own
+workflow).
 
 ## Stacked PRs
 
