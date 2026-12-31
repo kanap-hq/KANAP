@@ -6,6 +6,7 @@ import type { AuthEventReason } from '../audit/security-events';
 import type { SecurityEventsService } from '../audit/security-events.service';
 import { clientAddress } from '../common/client-address';
 import { isExampleRecipient, maskEmailAddresses } from '../email/email.service';
+import { accountOfAddress, addressKey } from '../users/account-address';
 import { User } from '../users/user.entity';
 import type { UsersService } from '../users/users.service';
 import type { AuthService } from './auth.service';
@@ -41,7 +42,8 @@ export type ExternalProviderCodes = {
   linkInvalid: string;
 };
 
-export type ExternalIdentity = { provider: ExternalProvider; subject: string; email: string };
+/** `address`: the person's address as the provider writes it. */
+export type ExternalIdentity = { provider: ExternalProvider; subject: string; address: string };
 
 /** Statuses of an account that may be linked to an external identity and sign in with it. */
 const LINKABLE_STATUSES = new Set(['enabled', 'invited']);
@@ -85,9 +87,10 @@ export async function openExternalAccount(
   },
 ): Promise<{ user: User; created: boolean } | null> {
   const { tenantId, codes } = input;
-  const { provider, subject, email } = input.identity;
+  const { provider, subject, address } = input.identity;
+  const email = addressKey(address);
   const repo = manager.getRepository(User);
-  const linkedWhere = { external_auth_provider: provider as any, external_subject: subject };
+  const linkedWhere = { tenant_id: tenantId, external_auth_provider: provider as any, external_subject: subject };
 
   // Sign-ins of one address run one after the other: the second return of a person who signs in
   // for the first time finds the account the first one made or linked.
@@ -106,18 +109,19 @@ export async function openExternalAccount(
   }
 
   if (!found) {
-    // The provider's address reaches this point lowered, so the exact one is unknown: when two accounts
-    // differ by case alone, neither is linked.
+    // The account the address names (`accountOfAddress`): of two that differ by case alone, the one
+    // written as the provider writes it, else neither.
     const localAccount = async () => {
       const accounts = await repo
         .createQueryBuilder('u')
         .leftJoinAndSelect('u.role', 'role')
         .leftJoinAndSelect('u.company', 'company')
         .leftJoinAndSelect('u.department', 'department')
-        .where('LOWER(u.email) = :email', { email })
+        .where('u.tenant_id = :tenantId AND lower(btrim(u.email)) = :email', { tenantId, email })
         .getMany();
-      if (accounts.length > 1) throw new BadRequestException(codes.notAllowed);
-      return accounts[0] ?? null;
+      const named = accountOfAddress(accounts, address);
+      if (!named && accounts.length > 0) throw new BadRequestException(codes.notAllowed);
+      return named;
     };
     let local = await localAccount();
 
