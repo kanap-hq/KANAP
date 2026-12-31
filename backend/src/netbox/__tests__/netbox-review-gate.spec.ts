@@ -1,6 +1,8 @@
 import * as assert from 'node:assert/strict';
 import { BadRequestException } from '@nestjs/common';
 import { NetboxConfigService, NetboxSyncStateView, readLastConnectionTest } from '../netbox-config.service';
+import { netboxNotice } from '../netbox-notice';
+import { isWriteDeferred, NetboxPlanRow } from '../netbox-planner';
 import { parseNetboxReviewed } from '../netbox-sync.service';
 
 // A manual run writes only what its preview listed, in batches. Two things
@@ -31,6 +33,20 @@ for (const raw of [
   Array.from({ length: 2001 }, (_, index) => ({ external_type: 'device', external_id: String(index) })),
 ]) {
   assert.throws(() => parseNetboxReviewed(raw), BadRequestException);
+}
+
+// --- "New asset" on an object settled since the review was read --------------
+
+// Its row was on the screen, the changes of its new asset were not: they wait for the next review.
+{
+  const row = (action: NetboxPlanRow['action'], settled: boolean) => ({
+    external_type: 'device', external_id: '12', action, warnings: settled ? [netboxNotice('object_settled_meanwhile', { value: 'par-esx-01' })] : [],
+  }) as unknown as NetboxPlanRow;
+  const reviewed = new Set(['device:12']);
+  assert.equal(isWriteDeferred(row('update', false), reviewed), false);
+  assert.equal(isWriteDeferred(row('update', true), reviewed), true);
+  // Nothing to change: its record is refreshed as usual.
+  assert.equal(isWriteDeferred(row('unchanged', true), reviewed), false);
 }
 
 // --- the last connection test, kept in the existing configuration -----------
