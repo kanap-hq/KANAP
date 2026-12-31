@@ -954,6 +954,10 @@ export class GlpiTicketingProvider implements TicketingProvider {
     }
     const source = input.source === 'ticket_note' ? 'ticket_note' : 'ticket_description';
     return this.withSession(context, async (session) => {
+      // The address comes from the text of the ticket: only a document of this ticket is read.
+      if (!await this.glpi.documentBelongsToTicket(session, target, ticketId, normalizeTicketId(input.sourceNoteId ?? ''))) {
+        return providerError<TicketAttachmentReadResult>('not_found', `This image is not attached to GLPI ticket ${ticketId}.`, false);
+      }
       const document = await this.glpi.fetchDocument(session, target);
       const attachment = toTicketAttachmentRef(target, source, {
         sourceNoteId: input.sourceNoteId ?? null,

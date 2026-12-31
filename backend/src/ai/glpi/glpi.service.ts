@@ -39,6 +39,8 @@ const GLPI_DOCUMENT_TOO_LARGE = 'GLPI image exceeds the 20 MB inline image limit
 const GLPI_MAX_JSON_BYTES = 16 * 1024 * 1024;
 const GLPI_JSON_TOO_LARGE = 'GLPI response exceeds the 16 MB limit.';
 const GLPI_PAGE_SIZE = 50;
+// The items of a ticket that can hold a document, besides the ticket itself.
+const GLPI_TICKET_CHILD_TYPES = new Set(['ITILFollowup', 'TicketTask', 'ITILSolution']);
 // Tree catalogs (categories/entities) are fetched via the plain item-list endpoint
 // (no search engine), so larger pages are cheap; the row cap bounds pathological trees.
 const GLPI_TREE_PAGE_SIZE = 200;
@@ -1522,6 +1524,57 @@ export class GlpiService {
     };
   }
 
+  /**
+   * Whether the document an image address names belongs to a ticket: linked to the ticket itself,
+   * or to one of its follow-ups, tasks or solutions that the account of the connection can read.
+   * The links are read from the document (`Document_Item`), so the cost follows the images cited,
+   * whatever the number of follow-ups. An item marked private counts only for the image it shows
+   * itself (`citedByFollowup`). An address without a document number belongs to no ticket.
+   */
+  async documentBelongsToTicket(
+    session: GlpiSession,
+    sourceUrl: string,
+    ticketId: number,
+    citedByFollowup: number | null = null,
+  ): Promise<boolean> {
+    const documentId = this.documentIdFromUrl(this.resolveSameOriginUrl(session.baseUrl, sourceUrl));
+    if (!documentId) return false;
+    const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/Document/${documentId}/Document_Item`));
+    url.searchParams.set('range', `0-${GLPI_PAGE_SIZE - 1}`);
+    url.searchParams.set('expand_dropdowns', 'false');
+    url.searchParams.set('get_hateoas', 'false');
+    const links = await this.requestJson(url.toString(), { headers: this.buildSessionHeaders(session) });
+    if (!Array.isArray(links)) {
+      throw new BadRequestException('GLPI document links response was malformed.');
+    }
+    const items = links.map((link) => {
+      const record = link && typeof link === 'object' && !Array.isArray(link) ? link as Record<string, unknown> : {};
+      return { type: String(record.itemtype ?? ''), id: parsePositiveInteger(record.items_id) };
+    });
+    if (items.some((item) => item.type === 'Ticket' && item.id === ticketId)) return true;
+    for (const { type, id } of items) {
+      if (!id || !GLPI_TICKET_CHILD_TYPES.has(type)) continue;
+      let child: Record<string, unknown>;
+      try {
+        child = this.expectRecord(await this.requestJson(
+          this.buildUrl(session.baseUrl, `apirest.php/${type}/${id}`),
+          { headers: this.buildSessionHeaders(session) },
+        ), `GLPI ${type}`);
+      } catch {
+        // The account cannot read this item: it gives no access to the document.
+        continue;
+      }
+      const parentId = type === 'TicketTask'
+        ? parsePositiveInteger(child.tickets_id)
+        : child.itemtype === 'Ticket' ? parsePositiveInteger(child.items_id) : null;
+      if (parentId !== ticketId) continue;
+      // A solution has no private mark.
+      const isPrivate = type !== 'ITILSolution' && parseGlpiPrivateFlag(child.is_private);
+      if (!isPrivate || (type === 'ITILFollowup' && id === citedByFollowup)) return true;
+    }
+    return false;
+  }
+
   async fetchDocument(
     session: GlpiSession,
     sourceUrl: string,
@@ -1904,7 +1957,7 @@ export class GlpiService {
     return resolved;
   }
 
-  private resolveDocumentDownloadUrl(baseUrl: string, sourceUrl: URL): string | null {
+  private documentIdFromUrl(sourceUrl: URL): number | null {
     const pathname = sourceUrl.pathname.toLowerCase();
     let documentId: number | null = null;
 
@@ -1917,7 +1970,12 @@ export class GlpiService {
       }
     }
 
-    if (!documentId || !Number.isFinite(documentId) || documentId <= 0) {
+    return documentId && Number.isFinite(documentId) && documentId > 0 ? documentId : null;
+  }
+
+  private resolveDocumentDownloadUrl(baseUrl: string, sourceUrl: URL): string | null {
+    const documentId = this.documentIdFromUrl(sourceUrl);
+    if (!documentId) {
       return null;
     }
 
