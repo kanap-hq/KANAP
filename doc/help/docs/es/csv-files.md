@@ -51,12 +51,12 @@ En el diálogo de importación de aplicaciones, activos, proyectos, solicitudes,
 Una celda que nombra otro registro, como un proveedor, una empresa o un proyecto, lo encuentra en tres pasos:
 
 1. el mismo nombre, escrito exactamente igual;
-2. el mismo nombre con otras mayúsculas y minúsculas;
+2. el mismo nombre con otras mayúsculas y minúsculas o con espacios de más;
 3. el mismo nombre con otros acentos, por ejemplo `Fromagerie Leger` para `Fromagerie Léger`.
 
-El tercer paso solo vale para los registros que se encuentran por su nombre, en una lista que usted puede leer. Un correo, una referencia de ubicación como `LOC-4` o un código sigue los dos primeros pasos. Cuando varios registros responden al tercer paso, la fila se rechaza y el mensaje los nombra: escriba el nombre tal como está guardado.
+El tercer paso solo vale para los registros que se encuentran por su nombre, en una lista que usted puede leer. Un correo, una referencia de ubicación como `LOC-4` o un código sigue los dos primeros pasos. Cuando varios registros responden al mismo paso, la fila se rechaza y el mensaje los nombra si usted puede leer su lista: escriba el nombre tal como está guardado.
 
-**El registro que actualiza una fila.** Sin referencia, una fila encuentra su propio registro por su nombre, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más: `Dell  France` actualiza `Dell France`, el nombre guardado se mantiene y la comprobación lo indica. Cuando los nombres de dos registros solo se diferencian en los espacios, la fila se rechaza: rellene la referencia o cambie el nombre de uno de los dos registros. Dos filas con el mismo nombre, salvo los espacios, son duplicados.
+**El registro que actualiza una fila.** Sin referencia, una fila encuentra su propio registro por su nombre, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más: `Dell  France` actualiza `Dell France`, el nombre guardado se mantiene y la comprobación lo indica. Cuando varios registros tienen ese nombre, se actualiza el que está escrito exactamente como en el archivo. Si no hay ninguno, o si varios están escritos igual, la fila se rechaza y no se escribe nada: rellene la columna `reference` o `id`, o cambie el nombre de los registros que sobran. Una importación que solo crea registros deja esa fila aparte. Dos filas con el mismo nombre, salvo mayúsculas y espacios de más, son duplicados, a menos que cada una designe su propio registro.
 
 **Personas.** Una celda que nombra a una persona por su correo, como un responsable, encuentra la cuenta sin distinguir mayúsculas de minúsculas. Cuando las direcciones de dos cuentas solo se diferencian en las mayúsculas, escriba la dirección exactamente como está guardada.
 

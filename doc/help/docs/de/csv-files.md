@@ -51,12 +51,12 @@ Im Importdialog von Anwendungen, Assets, Projekten, Anfragen, Aufgaben und Vorf�
 Eine Zelle, die einen anderen Datensatz nennt, etwa einen Lieferanten, ein Unternehmen oder ein Projekt, findet ihn in drei Schritten:
 
 1. derselbe Name, genau so geschrieben;
-2. derselbe Name in anderer Groß- und Kleinschreibung;
+2. derselbe Name in anderer Groß- und Kleinschreibung oder mit überzähligen Leerzeichen;
 3. derselbe Name mit anderen Akzenten, zum Beispiel `Fromagerie Leger` für `Fromagerie Léger`.
 
-Der dritte Schritt gilt nur für Datensätze, die über ihren Namen gefunden werden, in einer Liste, die Sie lesen dürfen. Eine E-Mail, eine Standortreferenz wie `LOC-4` oder ein Code durchläuft die ersten beiden Schritte. Wenn mehrere Datensätze auf den dritten Schritt passen, wird die Zeile abgelehnt und die Meldung nennt sie: Schreiben Sie den Namen so, wie er gespeichert ist.
+Der dritte Schritt gilt nur für Datensätze, die über ihren Namen gefunden werden, in einer Liste, die Sie lesen dürfen. Eine E-Mail, eine Standortreferenz wie `LOC-4` oder ein Code durchläuft die ersten beiden Schritte. Wenn mehrere Datensätze auf denselben Schritt passen, wird die Zeile abgelehnt, und die Meldung nennt sie, wenn Sie ihre Liste lesen dürfen: Schreiben Sie den Namen so, wie er gespeichert ist.
 
-**Der Datensatz, den eine Zeile aktualisiert.** Ohne Referenz findet eine Zeile ihren eigenen Datensatz über seinen Namen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen: `Dell  France` aktualisiert `Dell France`, der gespeicherte Name bleibt, und die Prüfung weist darauf hin. Unterscheiden sich die Namen zweier Datensätze nur durch ihre Leerzeichen, wird die Zeile abgelehnt: Füllen Sie die Referenz aus oder benennen Sie einen der beiden Datensätze um. Zwei Zeilen mit demselben Namen, abgesehen von Leerzeichen, sind Duplikate.
+**Der Datensatz, den eine Zeile aktualisiert.** Ohne Referenz findet eine Zeile ihren eigenen Datensatz über seinen Namen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen: `Dell  France` aktualisiert `Dell France`, der gespeicherte Name bleibt, und die Prüfung weist darauf hin. Tragen mehrere Datensätze diesen Namen, wird derjenige aktualisiert, der genau wie in der Datei geschrieben ist. Gibt es keinen oder sind mehrere gleich geschrieben, wird die Zeile abgelehnt und nichts geschrieben: Füllen Sie die Spalte `reference` oder `id` aus oder benennen Sie die überzähligen Datensätze um. Ein Import, der nur Datensätze anlegt, lässt eine solche Zeile aus. Zwei Zeilen mit demselben Namen, abgesehen von Groß- und Kleinschreibung und überzähligen Leerzeichen, sind Duplikate, es sei denn, jede nennt ihren eigenen Datensatz.
 
 **Personen.** Eine Zelle, die eine Person mit ihrer E-Mail nennt, etwa einen Verantwortlichen, findet das Konto unabhängig von der Groß- und Kleinschreibung. Unterscheiden sich die Adressen zweier Konten nur durch Groß- und Kleinschreibung, schreiben Sie die Adresse genau so, wie sie gespeichert ist.
 

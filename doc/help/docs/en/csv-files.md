@@ -51,12 +51,12 @@ In the import dialog of applications, assets, projects, requests, tasks and inci
 A cell that names another record, such as a supplier, a company or a project, finds it in three steps:
 
 1. the same name, exactly as written;
-2. the same name in other letter case;
+2. the same name in other letter case or with extra spaces;
 3. the same name with other accents, for example `Fromagerie Leger` for `Fromagerie Léger`.
 
-The third step applies only to records found by their name, in a list you can read. An email, a location reference such as `LOC-4` or a code takes the first two steps. When several records answer the third step, the row is refused and the message names them: write the name as it is stored.
+The third step applies only to records found by their name, in a list you can read. An email, a location reference such as `LOC-4` or a code takes the first two steps. When several records answer the same step, the row is refused and the message names them when you can read their list: write the name as it is stored.
 
-**The record a row updates.** Without a reference, a row finds its own record by its name, whatever the letter case and the extra spaces: `Dell  France` updates `Dell France`, the stored name stays, and the preflight check says it. When two records have names that differ only by their spaces, the row is refused: fill the reference, or rename one of the two records. Two rows with the same name, spaces aside, are duplicates.
+**The record a row updates.** Without a reference, a row finds its own record by its name, whatever the letter case and the extra spaces: `Dell  France` updates `Dell France`, the stored name stays, and the preflight check says it. When several records have that name, the one written exactly as in the file is updated. When none is, or when several are written the same, the row is refused and nothing is written: fill the `reference` or `id` column, or rename the extra records. An import that only creates records leaves such a row aside. Two rows with the same name, case and extra spaces aside, are duplicates, unless each one names its own record.
 
 **People.** A cell that names a person by email, such as an owner, finds the account whatever the letter case. When two accounts have addresses that differ only by letter case, write the address exactly as it is stored.
 

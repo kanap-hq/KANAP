@@ -51,12 +51,12 @@ Dans la fenêtre d'import des applications, des actifs, des projets, des demande
 Une cellule qui nomme une autre fiche, comme un fournisseur, une société ou un projet, la retrouve en trois étapes :
 
 1. le même nom, écrit exactement de la même façon ;
-2. le même nom avec d'autres majuscules ;
+2. le même nom avec d'autres majuscules ou des espaces en trop ;
 3. le même nom avec d'autres accents, par exemple `Fromagerie Leger` pour `Fromagerie Léger`.
 
-La troisième étape ne vaut que pour les fiches retrouvées par leur nom, dans une liste que vous pouvez lire. Un e-mail, une référence de site comme `LOC-4` ou un code suit les deux premières étapes. Quand plusieurs fiches répondent à la troisième étape, la ligne est refusée et le message les nomme : écrivez le nom tel qu'il est enregistré.
+La troisième étape ne vaut que pour les fiches retrouvées par leur nom, dans une liste que vous pouvez lire. Un e-mail, une référence de site comme `LOC-4` ou un code suit les deux premières étapes. Quand plusieurs fiches répondent à une même étape, la ligne est refusée et le message les nomme si vous pouvez lire leur liste : écrivez le nom tel qu'il est enregistré.
 
-**La fiche qu'une ligne met à jour.** Sans référence, une ligne retrouve sa propre fiche par son nom, sans tenir compte des majuscules ni des espaces en trop : `Dell  France` met à jour `Dell France`, le nom enregistré reste, et la vérification le dit. Quand deux fiches ont des noms qui ne diffèrent que par leurs espaces, la ligne est refusée : renseignez la référence, ou renommez l'une des deux fiches. Deux lignes de même nom, espaces mis à part, sont des doublons.
+**La fiche qu'une ligne met à jour.** Sans référence, une ligne retrouve sa propre fiche par son nom, sans tenir compte des majuscules ni des espaces en trop : `Dell  France` met à jour `Dell France`, le nom enregistré reste, et la vérification le dit. Quand plusieurs fiches portent ce nom, celle qui est écrite exactement comme dans le fichier est mise à jour. S'il n'y en a aucune, ou si plusieurs s'écrivent de la même façon, la ligne est refusée et rien n'est écrit : renseignez la colonne `reference` ou `id`, ou renommez les fiches en trop. Un import qui crée seulement laisse cette ligne de côté. Deux lignes de même nom, majuscules et espaces en trop mis à part, sont des doublons, sauf si chacune désigne sa propre fiche.
 
 **Personnes.** Une cellule qui nomme une personne par son e-mail, comme un responsable, retrouve le compte quelles que soient les majuscules. Quand deux comptes ont des adresses qui ne diffèrent que par les majuscules, écrivez l'adresse exactement comme elle est enregistrée.
 
