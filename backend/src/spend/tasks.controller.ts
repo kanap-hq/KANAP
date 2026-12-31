@@ -31,6 +31,7 @@ import { Public } from '../auth/public.decorator';
 import { TaskLinkedScopes, TasksService } from './tasks.service';
 import { TasksDeleteService } from '../tasks/tasks-delete.service';
 import { TasksUnifiedService, RelatedType } from '../tasks/tasks-unified.service';
+import { assertTaskRecordRight, type TaskRecord } from '../tasks/record-tasks-access';
 import { TaskActivitiesService, ActivityBodyDto, postedActivityBody } from '../tasks/task-activities.service';
 import { TaskAttachmentsService } from '../tasks/task-attachments.service';
 import { TaskTimeEntriesService } from '../tasks/task-time-entries.service';
@@ -151,6 +152,14 @@ export class TasksController {
     const effective = await this.perms.listForRoles(roleIds, { manager });
     const current = effective.get(resource);
     return current ? rank[current] >= rank[level] : false;
+  }
+
+  /**
+   * A task is given to a record by a person who reads the record's module. The project's own check
+   * (`ensureProjectTargetAccess`, contributor and participation) comes on top.
+   */
+  private targetReader(req: any): (type: TaskRecord) => void {
+    return (type) => assertTaskRecordRight(req, type, 'read');
   }
 
   private async ensureProjectTargetAccess(projectId: string, req: any) {
@@ -468,7 +477,7 @@ export class TasksController {
     return this.unified.moveTask(
       { id, next: { type: nextType, id: nextId } },
       req.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id ?? '' },
+      { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id ?? '', assertTarget: this.targetReader(req) },
     );
   }
 
@@ -482,7 +491,7 @@ export class TasksController {
     const id = await this.resolve(idOrRef, req);
     await this.ensureTaskAccess(id, req, 'member');
     const tenantId = req?.tenant?.id ?? '';
-    return this.unified.updateById(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId });
+    return this.unified.updateById(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId, assertTarget: this.targetReader(req) });
   }
 
   // ==================== SHARE ====================

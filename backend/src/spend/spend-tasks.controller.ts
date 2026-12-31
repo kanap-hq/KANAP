@@ -1,7 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
+import { RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { SpendTasksService } from './spend-tasks.service';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { EntityManager } from 'typeorm';
@@ -16,17 +15,15 @@ export class SpendTasksController {
     return resolveToUuid(id, 'spend', manager);
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'reader')
+  @RecordTasksRoute('spend_item', 'read')
   @Get()
   async list(@Param('id') idOrRef: string, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
     const itemId = await this.resolveItemId(idOrRef, manager);
-    return this.svc.listForItem(itemId, { manager });
+    return this.svc.listForItem(itemId, { manager, tenantId: req?.tenant?.id, accessScope: await recordTasksScope(req, 'read') });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('spend_item', 'write')
   @Post()
   async create(@Param('id') idOrRef: string, @Body() body: any, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
@@ -37,13 +34,12 @@ export class SpendTasksController {
   }
 
   // PATCH expects body.id of the task to update
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('spend_item', 'write')
   @Patch()
   async update(@Param('id') idOrRef: string, @Body() body: any, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
     const manager = req?.queryRunner?.manager as EntityManager;
     const itemId = await this.resolveItemId(idOrRef, manager);
-    return this.svc.updateForItem(itemId, body, req.user?.sub ?? null, { manager, tenantId });
+    return this.svc.updateForItem(itemId, body, req.user?.sub ?? null, { manager, tenantId, accessScope: await recordTasksScope(req, 'write') });
   }
 }

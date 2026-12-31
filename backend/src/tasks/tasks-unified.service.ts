@@ -20,6 +20,7 @@ import { TaskActivitiesService } from './task-activities.service';
 import { TaskAttachmentsService } from './task-attachments.service';
 import { detectChanges, resolveDisplayNames, TASK_TRACKED_FIELDS, FieldConfig } from '../common/change-detection';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
+import { assertTaskOfRecord, isTaskOfRecord, type TaskRecord } from './record-tasks-access';
 import { assertTaskModifiable, prepareTaskWrite } from './task-data-access';
 import { assertLinesEditable } from '../data-access/line-write-checks';
 import { assertContractsEditable } from '../data-access/contract-write-checks';
@@ -53,7 +54,15 @@ type TaskMutationOptions = {
   manager?: EntityManager;
   tenantId?: string;
   audit?: TaskAuditOptions;
+  /** Refuses a new object of the task (`updateById`) whose module the person does not read. */
+  assertTarget?: (type: TaskRecord) => void;
 };
+
+/**
+ * The tasks a Business Contributor takes part in (`recordTasksScope`), `undefined` for every task.
+ * The key is required: a caller says on whose behalf it reads or changes a record's tasks.
+ */
+type RecordTasksOptions = { accessScope: ParticipationAccessScope | undefined };
 
 type TaskRelationPayload = Partial<Task> & {
   application_ids?: string[];
@@ -739,7 +748,7 @@ export class TasksUnifiedService {
 
   listForTarget(
     target: { type: RelatedType; id: string | null },
-    opts?: { manager?: EntityManager; tenantId?: string | null; viewer?: IncidentViewer | null },
+    opts: RecordTasksOptions & { manager?: EntityManager; tenantId?: string | null; viewer?: IncidentViewer | null },
   ) {
     const repo = (opts?.manager ?? this.repo.manager).getRepository(Task);
     // RLS already scopes the manager; the explicit tenant predicate is the
@@ -760,6 +769,9 @@ export class TasksUnifiedService {
       if (incidentVisibility.clause) {
         qb.andWhere(incidentVisibility.clause, incidentVisibility.params);
       }
+    }
+    if (opts.accessScope) {
+      qb.andWhere(taskParticipantCondition('t', ':accessScopeUserId'), { accessScopeUserId: opts.accessScope.userId });
     }
     return qb.orderBy('t.created_at', 'DESC').getMany();
   }
@@ -814,7 +826,8 @@ export class TasksUnifiedService {
         'SELECT source_id, category_id, stream_id, company_id FROM portfolio_projects WHERE id = $1',
         [target.id],
       );
-      if (project) defaults = project;
+      if (!project) throw new NotFoundException('Project not found');
+      defaults = project;
     }
     const membership = canEditClassification
       ? await this.settleTaskMembership(manager, payload as Record<string, unknown>, null, defaults, opts?.tenantId)
@@ -888,7 +901,8 @@ export class TasksUnifiedService {
     return saved;
   }
 
-  async updateForTarget(target: { type: RelatedType; id: string | null; payload: TaskRelationPayload & { id: string } }, userId?: string, opts?: TaskMutationOptions) {
+  /** A change made from the record: the task is one of its own (and in `accessScope`), or 404. */
+  async updateForTarget(target: { type: RelatedType; id: string | null; payload: TaskRelationPayload & { id: string } }, userId: string | undefined, opts: TaskMutationOptions & RecordTasksOptions) {
     const manager = opts?.manager ?? this.repo.manager;
     const tenantId = opts?.tenantId;
     const repo = manager.getRepository(Task);
@@ -901,9 +915,12 @@ export class TasksUnifiedService {
     delete (payload as any).application_ids;
     delete (payload as any).asset_ids;
     if (!payload?.id) throw new BadRequestException('id is required');
-    const found = await repo.findOne({ where: { id: payload.id } });
-    if (!found) throw new NotFoundException('Task not found');
+    const found = await repo.findOne({ where: { id: payload.id, ...(tenantId ? { tenant_id: tenantId } : {}) } });
+    if (!found || !isTaskOfRecord(found, target)) throw new NotFoundException('Task not found');
+    if (opts?.accessScope) await assertTaskOfRecord(manager, target, found.id, opts.accessScope);
     const existing = await this.lockForMembership(manager, repo, found, payloadRecord);
+    // Read again under the lock: a move in between makes it another record's task.
+    if (!isTaskOfRecord(existing, target)) throw new NotFoundException('Task not found');
 
     const normalizedDescription = this.hasOwn(payload, 'description')
       ? await normalizeMarkdownRichText(payload.description, { fieldName: 'description', storedValue: existing.description })
@@ -912,17 +929,8 @@ export class TasksUnifiedService {
     // Capture "before" state for notification comparison
     const before = { ...existing };
 
-    const isStandalone = existing.related_object_type === null;
-
-    // Validate task belongs to target (skip for standalone tasks)
-    if (!isStandalone) {
-      if (existing.related_object_type !== target.type || existing.related_object_id !== target.id) {
-        throw new BadRequestException('Task does not belong to target');
-      }
-    }
-
     // Strip classification fields for non-standalone, non-project tasks (defense in depth)
-    const canEditClassification = isStandalone || existing.related_object_type === 'project';
+    const canEditClassification = existing.related_object_type === null || existing.related_object_type === 'project';
     if (!canEditClassification) {
       delete payload.source_id;
       delete payload.company_id;
@@ -1053,6 +1061,7 @@ export class TasksUnifiedService {
 
     let resolvedTarget: { type: RelatedType; id: string | null; projectDefaults?: ProjectDefaults };
     if (relationChanged) {
+      if (requestedTarget.type !== null) opts?.assertTarget?.(requestedTarget.type);
       // A new object that is a line: one the person may modify (placement trigger of the tasks),
       // read plainly before the lock (`resolveTargetContext`): read only 403, hidden 404.
       if (requestedTarget.type === 'spend_item') {
@@ -1244,7 +1253,7 @@ export class TasksUnifiedService {
   async moveTask(
     params: { id: string; next: { type: RelatedType; id: string | null } },
     userId?: string | null,
-    opts?: { manager?: EntityManager; tenantId?: string },
+    opts?: Pick<TaskMutationOptions, 'manager' | 'tenantId' | 'assertTarget'>,
   ) {
     return this.updateById(
       params.id,
@@ -1253,7 +1262,7 @@ export class TasksUnifiedService {
         related_object_id: params.next.id,
       } as Partial<Task>,
       userId ?? undefined,
-      { manager: opts?.manager ?? this.repo.manager, tenantId: opts?.tenantId },
+      { manager: opts?.manager ?? this.repo.manager, tenantId: opts?.tenantId, assertTarget: opts?.assertTarget },
     );
   }
 

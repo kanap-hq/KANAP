@@ -29,6 +29,7 @@ import { RATE_LIMITS } from '../common/rate-limit';
 import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
+import { RecordTasksRoute } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import {
   ParticipationAccessScope,
@@ -372,8 +373,7 @@ export class ApplicationsController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('applications', 'reader')
+  @RecordTasksRoute('application', 'read')
   @Get(':id/related-tasks')
   async listRelatedTasks(
     @Param('id') id: string,
@@ -389,8 +389,7 @@ export class ApplicationsController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('applications', 'member')
+  @RecordTasksRoute('application', 'link')
   @Post(':id/related-tasks/bulk-replace')
   async bulkReplaceRelatedTasks(
     @Param('id') id: string,

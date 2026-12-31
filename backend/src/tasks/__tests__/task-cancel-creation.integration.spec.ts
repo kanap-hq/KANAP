@@ -3,10 +3,11 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { BadRequestException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import type { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
+import { RECORD_TASKS_KEY, taskRecordRight } from '../record-tasks-access';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
 import { ItemNumberService } from '../../common/item-number.service';
@@ -36,7 +37,7 @@ import { TasksUnifiedService } from '../tasks-unified.service';
 // since the creation (fields, description included, attachments, time entries, comments);
 // `DELETE /tasks/:id/creation` deletes it for its creator at the create level (tasks member, no
 // admin), through the task delete and its audit entry. A project task goes the same way through its
-// project's routes (portfolio_projects contributor), never through another project's. Another
+// project's routes (tasks member and portfolio_projects contributor), never through another project's. Another
 // person's token, another task's, none or an expired one is refused (`CREATION_CANCEL_EXPIRED`), and
 // so is the cancel of a task another person wrote on. A person with limited data access cancels a
 // task they created on a budget line they may modify, under their limited role.
@@ -92,8 +93,10 @@ function testRoutesNeedTheCreateLevel() {
     assert.deepEqual(meta, { resource: 'tasks', level: 'member' }, `${method} needs tasks:member`);
   }
   for (const method of ['createTask', 'creationChanges', 'cancelCreation'] as const) {
-    const meta = Reflect.getMetadata(REQUIRE_LEVEL_KEY, (PortfolioProjectTasksController.prototype as any)[method]);
-    assert.deepEqual(meta, { resource: 'portfolio_projects', level: 'contributor' }, `project ${method} needs portfolio_projects:contributor`);
+    const handler = (PortfolioProjectTasksController.prototype as any)[method];
+    assert.deepEqual(Reflect.getMetadata(REQUIRE_LEVEL_KEY, handler), { resource: 'tasks', level: 'member' }, `project ${method} needs tasks:member`);
+    const { record, action } = Reflect.getMetadata(RECORD_TASKS_KEY, handler);
+    assert.deepEqual(taskRecordRight(record, action), { resource: 'portfolio_projects', level: 'contributor' }, `project ${method} needs portfolio_projects:contributor`);
   }
 }
 
@@ -187,7 +190,7 @@ async function testCreatorCancelsTheCreation() {
 
 async function testProjectTaskThroughItsProject() {
   await inRolledBackTransaction(async (runner) => {
-    const seed = await seedCreationTenant(runner, { tasks: 'reader', portfolio_projects: 'contributor' });
+    const seed = await seedCreationTenant(runner, { tasks: 'member', portfolio_projects: 'contributor' });
     const { tenantId, creatorId } = seed;
     const { projectTasks } = services(runner);
     const asCreator = req(seed, creatorId, runner);
@@ -202,7 +205,7 @@ async function testProjectTaskThroughItsProject() {
     // Through another project: the task is not that project's.
     await assert.rejects(
       projectTasks.cancelCreation(otherProjectId, created.id, { token: created.creation_token }, asCreator),
-      (error: unknown) => error instanceof BadRequestException,
+      (error: unknown) => error instanceof NotFoundException,
       'another project refuses the cancel',
     );
     assert.equal(await taskCount(runner, tenantId, created.id), 1, 'the task stays');

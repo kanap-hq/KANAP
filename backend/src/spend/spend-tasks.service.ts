@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import type { ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 
 @Injectable()
@@ -8,7 +9,7 @@ export class SpendTasksService {
     private readonly unified: TasksUnifiedService,
   ) {}
 
-  listForItem(itemId: string, opts?: { manager?: EntityManager }) {
+  listForItem(itemId: string, opts: { manager?: EntityManager; tenantId?: string; accessScope: ParticipationAccessScope | undefined }) {
     return this.unified.listForTarget({ type: 'spend_item', id: itemId }, opts);
   }
 
@@ -17,7 +18,7 @@ export class SpendTasksService {
     return this.unified.createForTarget({ type: 'spend_item', id: itemId, payload: body }, userId, opts);
   }
 
-  updateForItem(itemId: string, body: any, userId?: string, opts?: { manager?: EntityManager; tenantId?: string }) {
+  updateForItem(itemId: string, body: any, userId: string | undefined, opts: { manager?: EntityManager; tenantId?: string; accessScope: ParticipationAccessScope | undefined }) {
     return this.unified.updateForTarget({ type: 'spend_item', id: itemId, payload: body }, userId, opts);
   }
 }

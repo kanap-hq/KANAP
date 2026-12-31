@@ -206,10 +206,10 @@ async function testTasks() {
     assert.deepEqual([standalone.category_id, standalone.stream_id], [ids.biz, ids.opsBiz]);
     // Updates, by id and through the project.
     await refused(tasks.updateById(dev.id, { stream_id: ids.opsBiz } as any, creatorId, opts), 'STREAM_OUTSIDE_CATEGORY', { child: 'Ops', childParent: 'Business', parent: 'IT' });
-    await refused(tasks.updateForTarget({ ...target, payload: { id: dev.id, category_id: ids.it, stream_id: ids.opsBiz } as any }, creatorId, opts), 'STREAM_OUTSIDE_CATEGORY', { child: 'Ops', childParent: 'Business', parent: 'IT' });
+    await refused(tasks.updateForTarget({ ...target, payload: { id: dev.id, category_id: ids.it, stream_id: ids.opsBiz } as any }, creatorId, { ...opts, accessScope: undefined }), 'STREAM_OUTSIDE_CATEGORY', { child: 'Ops', childParent: 'Business', parent: 'IT' });
     await tasks.updateById(dev.id, { category_id: ids.biz } as any, creatorId, opts);
     assert.deepEqual(await row(runner, 'tasks', dev.id), { category_id: ids.biz, stream_id: null }, 'the category alone drops the stream');
-    await tasks.updateForTarget({ ...target, payload: { id: dev.id, stream_id: ids.opsBiz } as any }, creatorId, opts);
+    await tasks.updateForTarget({ ...target, payload: { id: dev.id, stream_id: ids.opsBiz } as any }, creatorId, { ...opts, accessScope: undefined });
     assert.equal((await row(runner, 'tasks', dev.id)).stream_id, ids.opsBiz, 'the stream alone, in the task category');
     // Moved into a project (A1): the project's stream goes on the task only within the task's category.
     const businessProject: any = await projects.create({ name: 'Project Business', origin: 'fast_track', category_id: ids.biz, stream_id: ids.opsBiz } as any, tenantId, creatorId, { manager: runner.manager });

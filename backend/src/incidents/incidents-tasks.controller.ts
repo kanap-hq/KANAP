@@ -1,10 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { resolveToUuid } from '../common/resolve-item-id';
+import { RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import { withCreationToken } from '../common/creation/creation-routes';
 import { IncidentsService } from './services';
@@ -18,8 +17,7 @@ export class IncidentsTasksController {
     private readonly incidents: IncidentsService,
   ) {}
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'reader')
+  @RecordTasksRoute('incident', 'read')
   @Get()
   async list(@Param('id') idOrRef: string, @Tenant() ctx: TenantRequest) {
     const id = await resolveToUuid(idOrRef, 'incident', ctx.manager as EntityManager);
@@ -28,11 +26,11 @@ export class IncidentsTasksController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       viewer: incidentViewerFromContext(ctx),
+      accessScope: await recordTasksScope(ctx, 'read'),
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('incident', 'write')
   @Post()
   async create(@Param('id') idOrRef: string, @Body() body: any, @Tenant() ctx: TenantRequest) {
     const id = await resolveToUuid(idOrRef, 'incident', ctx.manager as EntityManager);
@@ -51,8 +49,7 @@ export class IncidentsTasksController {
   }
 
   // PATCH expects body.id of the task to update
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('incident', 'write')
   @Patch()
   async update(@Param('id') idOrRef: string, @Body() body: any, @Tenant() ctx: TenantRequest) {
     const id = await resolveToUuid(idOrRef, 'incident', ctx.manager as EntityManager);
@@ -60,6 +57,7 @@ export class IncidentsTasksController {
     return this.unified.updateForTarget({ type: 'incident', id, payload: body }, ctx.userId || undefined, {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
+      accessScope: await recordTasksScope(ctx, 'write'),
     });
   }
 }

@@ -133,7 +133,7 @@ async function testUpdateForTargetAssignedToTheActorSendsNothing() {
   await service.updateForTarget(
     { type: 'project', id: PROJECT_ID, payload: { id: TASK_ID, assignee_user_id: ACTOR_ID } as any },
     ACTOR_ID,
-    { manager: manager as any, tenantId: TENANT_ID },
+    { manager: manager as any, tenantId: TENANT_ID, accessScope: undefined },
   );
   assert.deepEqual(await settled(calls), []);
 }
