@@ -1,7 +1,7 @@
 import { DASH } from '../workspace/relations/helpers';
 import { formatAmount } from '../../i18n/formatters';
 import type { Translate } from '../../lib/audit/auditLogLabels';
-import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
+import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, sortByFieldLabel, type AuditValueContext } from '../../lib/audit/auditLogValues';
 import type { TFunction } from 'i18next';
 import { roleLabel } from '../../utils/roleLabel';
 import { RESOURCE_LABELS, moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
@@ -1132,6 +1132,23 @@ const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'interfaces.interface_job': 'interface_jobs',
 };
 
+/** What is no field of a list keeps its place: an event, an amount, a renewal decision and its reason, a costed line, a right of a role and the role it was copied from, a node of a person's data access. */
+function keepsItsPlace(change: RecordHistoryChange): boolean {
+  return Boolean(change.event || change.column || change.resource || MEASURE_LABEL_KEYS[change.field]
+    || CALC_LINE_FIELDS[change.field] || COPY_CALENDAR_FIELDS[change.field] || change.field.startsWith('renewal_'))
+    || ['calendar_days', 'duplicated_from', 'data_access_node'].includes(change.field);
+}
+
+/** The lines of an entry, its fields in the order of the audit log: alphabetical, in the reader's language. */
+function orderedLines(changes: RecordHistoryChange[], context: HistoryTextContext): Array<HistoryLine | null> {
+  const entries = changes.map((change) => ({ change, line: fieldLine(change, context) }));
+  const isField = ({ change, line }: (typeof entries)[number]) => line !== null && !keepsItsPlace(change);
+  const fields = sortByFieldLabel(entries.filter(isField), context.locale, ({ change, line }) => (
+    { label: line?.label ?? line?.text ?? '', key: change.field }
+  ));
+  return entries.map((entry) => (isField(entry) ? fields.shift()!.line : entry.line));
+}
+
 /** Every line an entry shows, newest entry first as the service returns it. */
 export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextContext): HistoryLine[] {
   const sheetTable = CHILD_SHEET_TABLES[`${entryContext.table ?? ''}.${item.subject.kind}`];
@@ -1152,7 +1169,7 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
           ? changes.map((change) => costLine(change, context))
           : item.subject.kind === 'cost_baseline'
             ? changes.map((change) => costBaselineLine(change, context))
-            : changes.map((change) => fieldLine(change, context));
+            : orderedLines(changes, context);
   // One change made to several interfaces: how many others it reached.
   const others = item.scope?.interfaces ?? 0;
   if (others > 0) {

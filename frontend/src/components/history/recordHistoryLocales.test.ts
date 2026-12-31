@@ -319,15 +319,15 @@ describe('record history locales', () => {
     ];
     const enCost = { ...context('en'), table: 'cost_centers' };
     const costEn = historyLines(item({ changes: costChanges }), enCost);
-    expect(lineText(costEn[0], enCost)).toBe('Type: Cost center → Group');
+    expect(lineText(costEn[0], enCost)).toBe('Company: a company');
     expect(lineText(costEn[1], enCost)).toBe('Parent group: CC-B · Centre B');
-    expect(lineText(costEn[2], enCost)).toBe('Company: a company');
+    expect(lineText(costEn[2], enCost)).toBe('Type: Cost center → Group');
 
     const frCost = { ...context('fr'), table: 'cost_centers' };
     const costFr = historyLines(item({ changes: costChanges }), frCost);
-    expect(lineText(costFr[0], frCost)).toBe('Type\u00a0: Centre de coûts → Groupe');
-    expect(lineText(costFr[1], frCost)).toBe('Groupe parent\u00a0: CC-B · Centre B');
-    expect(lineText(costFr[2], frCost)).toBe('Société\u00a0: une société');
+    expect(lineText(costFr[0], frCost)).toBe('Groupe parent\u00a0: CC-B · Centre B');
+    expect(lineText(costFr[1], frCost)).toBe('Société\u00a0: une société');
+    expect(lineText(costFr[2], frCost)).toBe('Type\u00a0: Centre de coûts → Groupe');
   });
 
   it('reads a document entry: a content word, a version and its status in French and English', () => {
@@ -340,16 +340,16 @@ describe('record history locales', () => {
     const docEn = { ...context('en'), table: 'documents' };
     const enLines = historyLines(item({ changes: docChanges }), docEn);
     expect(lineText(enLines[0], docEn)).toBe('Content changed');
-    expect(lineText(enLines[1], docEn)).toBe('Version 3 → 4');
+    expect(lineText(enLines[1], docEn)).toBe('Status: Published');
     expect(lineText(enLines[2], docEn)).toBe('Version 1');
-    expect(lineText(enLines[3], docEn)).toBe('Status: Published');
+    expect(lineText(enLines[3], docEn)).toBe('Version 3 → 4');
 
     const docFr = { ...context('fr'), table: 'documents' };
     const frLines = historyLines(item({ changes: docChanges }), docFr);
     expect(lineText(frLines[0], docFr)).toBe('Contenu modifié');
-    expect(lineText(frLines[1], docFr)).toBe('Version 3 → 4');
+    expect(lineText(frLines[1], docFr)).toBe('Statut\u00a0: Publié');
     expect(lineText(frLines[2], docFr)).toBe('Version 1');
-    expect(lineText(frLines[3], docFr)).toBe('Statut\u00a0: Publié');
+    expect(lineText(frLines[3], docFr)).toBe('Version 3 → 4');
   });
 
   it('names a budget year and a month range in each language', () => {
@@ -430,8 +430,8 @@ describe('record history locales', () => {
         { field: 'is_primary', before: false, after: true },
       ],
     }), frCtx)).toEqual([
-      { label: 'Rôle', before: 'Commercial', after: 'Technique' },
       { label: 'Principal', before: 'Non', after: 'Oui' },
+      { label: 'Rôle', before: 'Commercial', after: 'Technique' },
     ]);
 
     const frHidden = historyLines(item({
@@ -475,8 +475,8 @@ describe('record history locales', () => {
         { field: 'is_primary', before: false, after: true },
       ],
     }), enCtx)).toEqual([
-      { label: 'Role', before: 'Commercial', after: 'Technical' },
       { label: 'Primary', before: 'No', after: 'Yes' },
+      { label: 'Role', before: 'Commercial', after: 'Technical' },
     ]);
   });
 });

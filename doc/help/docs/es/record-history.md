@@ -30,7 +30,7 @@ El historial lista una entrada por cambio, la más reciente arriba. Cada entrada
 - para el registro en sí, el evento: **Creado**, **Actualizado** o **Eliminado**; para sus partes, el título o el evento de la parte;
 - cada campo cambiado, con su valor antes y después (`antes → después`).
 
-Un cambio de importe indica el año, la columna y los valores antes y después.
+Un cambio de importe indica el año, la columna, los meses cambiados y los valores de esos meses antes y después. Los campos de una entrada siguen el orden alfabético de sus nombres, como en el [Registro de auditoría](audit-log.md).
 
 Un cambio hecho por Kad deja las mismas entradas que el mismo cambio hecho en la pantalla, marcadas **Kad para** la persona que lo aprobó. Cuando pide a Kad que deshaga un cambio, la reversión deja sus entradas de la misma manera.
 
