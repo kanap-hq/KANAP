@@ -354,10 +354,10 @@ describe('record history locales', () => {
 
   it('names a budget year and a month range in each language', () => {
     const expected = {
-      en: { subject: 'Budget 2027', created: 'Budget 2027 added', deleted: 'Budget 2027 deleted', months: 'months March to May 2027' },
-      fr: { subject: 'Budget 2027', created: 'Budget 2027 ajouté', deleted: 'Budget 2027 supprimé', months: 'mois de mars à mai 2027' },
-      de: { subject: 'Budget 2027', created: 'Budget 2027 hinzugefügt', deleted: 'Budget 2027 gelöscht', months: 'Monate März bis Mai 2027' },
-      es: { subject: 'Presupuesto 2027', created: 'Presupuesto 2027 añadido', deleted: 'Presupuesto 2027 eliminado', months: 'meses de marzo a mayo de 2027' },
+      en: { subject: 'Budget 2027', created: 'Budget 2027 added', deleted: 'Budget 2027 deleted', months: 'changed months: March to May 2027', month: 'changed month: March 2027' },
+      fr: { subject: 'Budget 2027', created: 'Budget 2027 ajouté', deleted: 'Budget 2027 supprimé', months: 'mois modifiés\u00a0: mars à mai 2027', month: 'mois modifié\u00a0: mars 2027' },
+      de: { subject: 'Budget 2027', created: 'Budget 2027 hinzugefügt', deleted: 'Budget 2027 gelöscht', months: 'geänderte Monate: März bis Mai 2027', month: 'geänderter Monat: März 2027' },
+      es: { subject: 'Presupuesto 2027', created: 'Presupuesto 2027 añadido', deleted: 'Presupuesto 2027 eliminado', months: 'meses modificados: marzo a mayo de 2027', month: 'mes modificado: marzo de 2027' },
     };
     for (const language of LANGUAGE_NAMES) {
       const ctx = context(language);
@@ -365,11 +365,12 @@ describe('record history locales', () => {
       expect(historySubjectText({ kind: 'version', label: '2027' }, ctx.t)).toBe(expected[language].subject);
       expect(historyChildTitle(created, ctx.t)).toBe(expected[language].created);
       expect(historyChildTitle({ ...created, action: 'delete' }, ctx.t)).toBe(expected[language].deleted);
-      const lines = historyLines(item({
+      const suffix = (months: string[]) => historyLines(item({
         subject: { kind: 'amounts' },
-        changes: [{ field: 'planned', before: '1.00', after: '2.00', year: 2027, column: 'planned', months: ['2027-03', '2027-04', '2027-05'] }],
-      }), ctx);
-      expect(lines[0].suffix).toEqual([expected[language].months]);
+        changes: [{ field: 'planned', before: '1.00', after: '2.00', year: 2027, column: 'planned', months }],
+      }), ctx)[0].suffix;
+      expect(suffix(['2027-03', '2027-04', '2027-05'])).toEqual([expected[language].months]);
+      expect(suffix(['2027-03'])).toEqual([expected[language].month]);
     }
   });
 
@@ -396,12 +397,12 @@ describe('record history locales', () => {
       subject: { kind: 'amounts' },
       changes: [{ field: 'planned', before: '100.00', after: '150.00', year: 2027, column: 'planned', months: frYear }],
     }), frCtx);
-    expect(frMonths[0].suffix).toEqual(['mois de janvier à décembre 2027']);
+    expect(frMonths[0].suffix).toEqual(['mois modifiés\u00a0: janvier à décembre 2027']);
     const frSpring = historyLines(item({
       subject: { kind: 'amounts' },
       changes: [{ field: 'planned', before: '100.00', after: '150.00', year: 2027, column: 'planned', months: ['2027-04', '2027-05', '2027-06'] }],
     }), frCtx);
-    expect(frSpring[0].suffix).toEqual(["mois d'avril à juin 2027"]);
+    expect(frSpring[0].suffix).toEqual(['mois modifiés\u00a0: avril à juin 2027']);
 
     expect(historyLines(item({
       subject: { kind: 'link', label: 'Spec link' },

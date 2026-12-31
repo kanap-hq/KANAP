@@ -89,7 +89,7 @@ describe('history lines', () => {
       label: 'Amount 2026, Budget',
       before: '100',
       after: '150',
-      suffix: ['months Jan 2026, Mar 2026'],
+      suffix: ['changed months: January 2026, March 2026'],
     }]);
 
     const wholeYear = historyLines(item({ kind: 'amounts' }, [
@@ -117,6 +117,10 @@ describe('history lines', () => {
       { field: 'planned', before: '200.00', after: '200.00', year: 2026, column: 'planned', monthlyOnly: true },
     ]), context);
     expect(monthly).toEqual([{ text: 'Amount 2026, Budget: monthly distribution changed' }]);
+    const moved = historyLines(item({ kind: 'amounts' }, [
+      { field: 'planned', before: '200.00', after: '200.00', year: 2026, column: 'planned', months: ['2026-01', '2026-02'], monthlyOnly: true },
+    ]), context);
+    expect(moved).toEqual([{ text: 'Amount 2026, Budget: monthly distribution changed', suffix: ['changed months: January to February 2026'] }]);
 
     const copied = historyLines(item({ kind: 'amounts' }, [
       { field: 'forecast', before: '100.00', after: '150.00', year: 2027, column: 'forecast', sourceColumn: 'committed', sourceYear: 2026 },
@@ -238,10 +242,10 @@ describe('history lines', () => {
     ]), context);
 
     const year = Array.from({ length: 12 }, (_, index) => `2027-${String(index + 1).padStart(2, '0')}`);
-    expect(amount(year, true)[0].suffix).toEqual(['months January to December 2027']);
-    expect(amount(['2027-05', '2027-03', '2027-04'])[0].suffix).toEqual(['months March to May 2027']);
-    expect(amount(['2027-03', '2027-01'])[0].suffix).toEqual(['months Jan 2027, Mar 2027']);
-    expect(amount(['2026-12', '2027-01', '2027-02'])[0].suffix).toEqual(['months December 2026 to February 2027']);
+    expect(amount(year, true)[0].suffix).toEqual(['changed months: January to December 2027']);
+    expect(amount(['2027-05', '2027-03', '2027-04'])[0].suffix).toEqual(['changed months: March to May 2027']);
+    expect(amount(['2027-03', '2027-01'])[0].suffix).toEqual(['changed months: January 2027, March 2027']);
+    expect(amount(['2026-12', '2027-01', '2027-02'])[0].suffix).toEqual(['changed months: December 2026 to February 2027']);
   });
 
   it('names the version in the header and the budget column of a round input', () => {

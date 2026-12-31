@@ -746,7 +746,7 @@ describe('AuditLogsPage', () => {
 
     const rows = within(within(dialog).getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['Amount 2026, Budget', '100', '250 (months Mar 2026)'],
+      ['Amount 2026, Budget', '100', '250 (changed month: March 2026)'],
     ]);
   });
 

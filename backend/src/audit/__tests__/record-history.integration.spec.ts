@@ -127,8 +127,8 @@ async function testEntriesAndChildren(seedRow: Seeded) {
   assert.equal(amount.column, 'planned');
   // January was written again at the same amount: February alone changed.
   assert.deepEqual(amount.months, ['2026-02'], 'the months whose amount changed');
-  assert.equal(amount.before, '0.00');
-  assert.equal(amount.after, '50.00');
+  assert.equal(amount.before, '100.00', 'the total of the year');
+  assert.equal(amount.after, '150.00');
   assert.equal(amount.wholeYear, undefined, 'one month is not a whole year');
 
   const allocations = findChange(page, 'allocations');

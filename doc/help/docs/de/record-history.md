@@ -30,7 +30,7 @@ Der Verlauf listet einen Eintrag pro Änderung, den neuesten oben. Jeder Eintrag
 - für den Datensatz selbst das Ereignis: **Erstellt**, **Aktualisiert** oder **Gelöscht**; für seine Teile der Titel oder das Ereignis des Teils;
 - jedes geänderte Feld mit seinem Wert vorher und nachher (`vorher → nachher`).
 
-Eine Betragsänderung nennt das Jahr, die Spalte, die geänderten Monate und die Werte dieser Monate vorher und nachher. Die Felder eines Eintrags folgen der alphabetischen Reihenfolge ihrer Namen, wie im [Audit-Protokoll](audit-log.md).
+Eine Betragsänderung nennt das Jahr, die Spalte, die Jahressumme vorher und nachher sowie die geänderten Monate. Die Felder eines Eintrags folgen der alphabetischen Reihenfolge ihrer Namen, wie im [Audit-Protokoll](audit-log.md).
 
 Eine Änderung durch Kad hinterlässt dieselben Einträge wie dieselbe Änderung auf dem Bildschirm, markiert mit **Kad für** die Person, die sie genehmigt hat. Wenn Sie Kad bitten, eine Änderung rückgängig zu machen, hinterlässt das Rückgängigmachen seine Einträge auf dieselbe Weise.
 

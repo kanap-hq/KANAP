@@ -478,12 +478,6 @@ function countText(value: unknown): string {
   return Number.isFinite(number) ? String(number) : String(value);
 }
 
-function monthText(month: string, locale: string): string {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return month;
-  return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
-}
-
 type MonthPart = { year: number; month: number; index: number };
 
 function parseMonth(month: string): MonthPart | null {
@@ -495,18 +489,13 @@ function parseMonth(month: string): MonthPart | null {
   return { year, month: monthNumber, index: year * 12 + (monthNumber - 1) };
 }
 
-function longMonth(part: MonthPart, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
+function longMonth(part: MonthPart, locale: string, withYear = false): string {
+  return new Intl.DateTimeFormat(locale, { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' })
     .format(new Date(Date.UTC(part.year, part.month - 1, 1)));
 }
 
-/** French elides "de" before a vowel: « d'avril », « d'août », « d'octobre ». */
-const STARTS_WITH_VOWEL = /^[aeiouàâäéèêëîïôöùûü]/i;
-
 function monthRunText(from: MonthPart, to: MonthPart, locale: string, t: Translate): string {
-  if (from.index === to.index) {
-    return monthText(`${from.year}-${String(from.month).padStart(2, '0')}`, locale);
-  }
+  if (from.index === to.index) return longMonth(from, locale, true);
   const fromName = longMonth(from, locale);
   const toName = longMonth(to, locale);
   if (from.year !== to.year) {
@@ -517,18 +506,12 @@ function monthRunText(from: MonthPart, to: MonthPart, locale: string, t: Transla
       toYear: to.year,
     });
   }
-  const vowel = locale.toLowerCase().startsWith('fr') && STARTS_WITH_VOWEL.test(fromName);
-  return t('auditLogs.history.monthRange', {
-    from: fromName,
-    to: toName,
-    year: from.year,
-    ...(vowel ? { context: 'vowel' } : {}),
-  });
+  return t('auditLogs.history.monthRange', { from: fromName, to: toName, year: from.year });
 }
 
 /**
  * Consecutive months as one range ("January to December 2027", "March to May 2027").
- * A month on its own keeps the short name it already had ("Jan 2027").
+ * A month on its own is named with its year ("January 2027").
  */
 function formatMonths(months: string[], locale: string, t: Translate): string {
   const parsed: MonthPart[] = [];
@@ -552,11 +535,12 @@ function formatMonths(months: string[], locale: string, t: Translate): string {
   return [...runs, ...raw].join(', ');
 }
 
-/** The months a write touched, or the whole year, as the amount line's parenthesised detail. */
+/** The months a write changed, or the whole year, as the amount line's parenthesised detail: the amounts beside it are the totals of the year. */
 function amountScope(change: RecordHistoryChange, context: HistoryTextContext): string | null {
   const months = (change.months ?? []).filter((month) => typeof month === 'string' && month.trim() !== '');
   if (months.length > 0) {
     return context.t('auditLogs.history.amountMonths', {
+      count: months.length,
       months: formatMonths(months, context.locale, context.t),
     });
   }
@@ -750,11 +734,11 @@ function amountLine(change: RecordHistoryChange, context: HistoryTextContext): H
   const label = typeof change.year === 'number'
     ? context.t('auditLogs.history.amountYear', { year: change.year, column })
     : context.t('auditLogs.history.amount', { column });
+  const scope = amountScope(change, context);
   if (change.monthlyOnly) {
-    return { text: context.t('auditLogs.history.amountMonthly', { label }) };
+    return { text: context.t('auditLogs.history.amountMonthly', { label }), ...(scope ? { suffix: [scope] } : {}) };
   }
   const suffix: string[] = [];
-  const scope = amountScope(change, context);
   if (scope) suffix.push(scope);
   if (change.sourceColumn || change.sourceYear) {
     const source = [columnText(change.sourceColumn, context.t), change.sourceYear]

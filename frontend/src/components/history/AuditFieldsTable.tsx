@@ -207,7 +207,7 @@ export function AuditHistoryTable({
           {lines.map((line, index) => (
             <Box component="tr" key={index}>
               {line.text ? (
-                <Box component="td" colSpan={span}>{line.text}</Box>
+                <HistoryValueCell text={line.text} suffix={line.suffix} colSpan={span} />
               ) : (
                 <>
                   <Box component="td">{line.label}</Box>

@@ -30,7 +30,7 @@ L'historique liste une entrée par modification, la plus récente en haut. Chaqu
 - pour la fiche elle-même, l'évènement : **Création**, **Modification** ou **Suppression** ; pour ses parties, le titre ou l'évènement de la partie ;
 - chaque champ modifié, avec sa valeur avant et après (`avant → après`).
 
-Une modification de montant indique l'année, la colonne, les mois modifiés et les valeurs de ces mois avant et après. Les champs d'une entrée suivent l'ordre alphabétique de leur nom, comme dans le [Journal d'audit](audit-log.md).
+Une modification de montant indique l'année, la colonne, le total de l'année avant et après, et les mois modifiés. Les champs d'une entrée suivent l'ordre alphabétique de leur nom, comme dans le [Journal d'audit](audit-log.md).
 
 Une modification faite par Kad laisse les mêmes entrées que la même modification faite à l'écran, marquées **Kad pour** la personne qui l'a approuvée. Quand vous demandez à Kad d'annuler une modification, l'annulation laisse ses entrées de la même façon.
 
