@@ -19,11 +19,12 @@ The set describes Fromage & Co, a fictional cheese maker:
 - **19 fictional users**, who cannot sign in and receive no e-mail
 - **Applications and their landscape**: instances, interfaces and connections
 - **Contracts, the budget of the current year, projects and tasks**
+- **A year of planned work**: about twenty projects with their teams, phases and milestones, the skills and availability of fifteen contributors, six months of recorded time and two saved versions of the roadmap
 - **Budget lines classified on the [recommended dimensions](analytics.md#recommended-dimensions)**: every line has a cost pool and an IT tower, CAPEX lines and build lines have a purpose, and CAPEX lines have a priority. The set also adds **Recurrence**, **Business domain** and **Budget reference**, with their values, in the workspace's language
 
 Open the [Costs](portfolio-projects.md#costs) tab of the Workday project to compare its frozen budget with six months of recorded time and the forecast cost at completion. The training cost was added after the budget was frozen.
 
-Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell: projects running late, deadlines that cannot hold, a request that would push another project back. Loading takes about two minutes.
+Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell: teams busy at 80 to 90% over the coming three months, three projects running late and the person who holds each of them, two deadlines that cannot hold, a request that would push two other projects back. Loading takes about two minutes.
 
 The set loads in the workspace's language: English, French, German or Spanish (English for any other language). Titles, descriptions, task labels, incidents and documents are translated. Asset types added by the set are named in that language. The names of companies, people, suppliers and applications stay as they are, and a few local names of the French, Dutch and Italian companies keep their own language. After an erase, a new load comes in the same language.
 
