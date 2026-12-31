@@ -2272,7 +2272,10 @@ export class AiAgentControlService {
         ),
       });
     const agentKey = await this.uniqueAgentKey(context, input.agent_key ? cleanAgentKey(input.agent_key) : null, name);
-    const providerBindings = inputBindings ?? defaults.provider_bindings_json;
+    // A body that names no connection of the agent's kind chooses nothing: the agent takes the default one.
+    const providerBindings = providerKeyFromBindings(inputBindings, agentType === 'sre' ? 'monitoring' : 'ticketing')
+      ? inputBindings
+      : { ...inputBindings, ...defaults.provider_bindings_json };
     const allowedCapabilities = input.allowed_capabilities_json !== undefined
       ? normalizeAllowedCapabilitiesForConfig(input.allowed_capabilities_json, agentType)
       : defaults.allowed_capabilities_json;

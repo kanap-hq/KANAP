@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { In } from 'typeorm';
+import { In, IsNull, Not } from 'typeorm';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiSettings } from '../../ai-settings.entity';
 import {
@@ -24,6 +24,7 @@ import { AiObservation } from '../entities/ai-observation.entity';
 import { AiRun } from '../entities/ai-run.entity';
 import { hashStableJson, redactSensitiveText } from '../evidence/ai-evidence.service';
 import { AiAdapterConfig } from '../providers/adapter-config.entity';
+import { parseCredentialRef } from '../providers/adapter-config.service';
 import { LEGACY_GLPI_TICKETING_PROVIDER_KEY } from '../providers/provider-constants';
 import {
   deriveServiceDeskTargetingFetchConfig,
@@ -825,12 +826,17 @@ export class AiAgentWorkQueueService {
     const configs = await context.manager.getRepository(AiAdapterConfig).find({
       where: { tenant_id: context.tenantId, provider_kind: providerKind, enabled: true },
     });
-    const keys = new Set(configs.map((config) => String(config.provider_key ?? '').trim()).filter(Boolean).sort());
+    // Same predicates as the import-tool gate in ai-tool.registry; a monitoring tool needs its address too.
+    const complete = configs.filter((config) => config.implementation === 'mock'
+      || ((parseCredentialRef(config.credential_ref_json)?.kind ?? 'none') !== 'none' && (providerKind === 'ticketing' || !!config.base_url)));
+    const keys = new Set(complete.map((config) => String(config.provider_key ?? '').trim()).filter(Boolean).sort());
     if (providerKind === 'monitoring') return Array.from(keys);
-    // Same predicate as the import-tool gate in ai-tool.registry.
-    const settings = await context.manager.getRepository(AiSettings).findOne({ where: { tenant_id: context.tenantId } });
-    const glpiReady = settings?.glpi_enabled === true && !!settings.glpi_url && !!settings.glpi_user_token_encrypted;
-    return Array.from(new Set([...(glpiReady ? [LEGACY_GLPI_TICKETING_PROVIDER_KEY] : []), ...keys]));
+    // The token column is left out of the entity's reads: the database says whether one is stored.
+    const glpi = await context.manager.getRepository(AiSettings).findOne({
+      select: { id: true },
+      where: { tenant_id: context.tenantId, glpi_enabled: true, glpi_url: Not(IsNull()), glpi_user_token_encrypted: Not(IsNull()) },
+    });
+    return Array.from(new Set([...(glpi ? [LEGACY_GLPI_TICKETING_PROVIDER_KEY] : []), ...keys]));
   }
 
   assertHelpdeskTicketingDefinitionRunnable(definition: AiAgentDefinition, trigger?: AiAgentTrigger | null): void {
