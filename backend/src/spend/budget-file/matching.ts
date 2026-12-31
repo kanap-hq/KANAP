@@ -7,7 +7,7 @@ import {
   type RecommendedDimensionKey,
   SEED_LANGUAGES,
 } from '../../analytics/recommended-dimensions.seed';
-import { accentFreeKey, foldKey, nameWords as words, similarity as similarityOf } from '../../common/name-matching';
+import { accentFreeKey, foldKey, nameWords as words, rowsNamed, similarity as similarityOf } from '../../common/name-matching';
 import type { BudgetFileChoice, BudgetFileLookalikeTarget, CatalogDimension } from './types';
 
 /**
@@ -128,7 +128,7 @@ export function translatedValues<T extends { name: string }>(table: ReadonlyMap<
   if (!table) return [];
   const wanted = table.get(accentFreeKey(cell));
   if (!wanted) return [];
-  return rows.filter((row) => table.get(accentFreeKey(row.name)) === wanted);
+  return [...table].flatMap(([name, value]) => (value === wanted ? rowsNamed(rows, name, 'accents') : []));
 }
 
 /** pg_trgm's default threshold: below it, two names are not alike. */
