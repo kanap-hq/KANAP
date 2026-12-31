@@ -1111,6 +1111,18 @@
       "de": "Disaster-Recovery-Werkzeug von Broadcom für vSphere (heute VMware Live Site Recovery): repliziert virtuelle Maschinen und führt Failover-Pläne an einen zweiten Standort aus.",
       "es": "Herramienta de recuperación ante desastres de Broadcom para vSphere (ahora VMware Live Site Recovery): replica las máquinas virtuales y ejecuta los planes de conmutación a un segundo sitio."
     },
+    "esxi": {
+      "en": "VMware hypervisor installed on the physical servers that run the virtual machines, managed one by one or by vCenter Server.",
+      "fr": "Hyperviseur de VMware installé sur les serveurs physiques qui exécutent les machines virtuelles, administré seul ou par vCenter Server.",
+      "de": "Hypervisor von VMware auf den physischen Servern, die die virtuellen Maschinen ausführen, einzeln oder über vCenter Server verwaltet.",
+      "es": "Hipervisor de VMware instalado en los servidores físicos que ejecutan las máquinas virtuales, administrado por separado o con vCenter Server."
+    },
+    "vcenter": {
+      "en": "VMware server that manages the ESXi hosts, their clusters and their virtual machines from one place.",
+      "fr": "Serveur de VMware qui administre depuis un seul endroit les hôtes ESXi, leurs clusters et leurs machines virtuelles.",
+      "de": "Server von VMware, der die ESXi-Hosts, ihre Cluster und ihre virtuellen Maschinen zentral verwaltet.",
+      "es": "Servidor de VMware que administra desde un solo lugar los hosts ESXi, sus clústeres y sus máquinas virtuales."
+    },
     "vsphere": {
       "en": "VMware virtualization platform: ESXi hypervisors running the virtual machines and vCenter managing them.",
       "fr": "Plateforme de virtualisation de VMware : les hyperviseurs ESXi exécutent les machines virtuelles et vCenter les administre.",

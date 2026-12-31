@@ -22,20 +22,24 @@ function testClearOrNothing() {
   assert.equal(proposed('FortiOS'), 'fortios');
   assert.equal(proposed('fortios', 'Fortinet Inc.'), 'fortios');
   assert.equal(proposed('Amazon Linux'), 'amazon-linux');
-  assert.equal(proposed('vSphere'), 'vsphere');
-  assert.equal(proposed('vSphere', 'VMware'), 'vsphere', 'the vendor of the CPE products is a publisher too');
+  // vSphere is two products, each with its versions: nothing says which one a record so named is.
+  assert.equal(proposed('vSphere'), null);
+  assert.equal(proposed('VMware vSphere', 'VMware'), null);
   assert.equal(proposed('SQL Server'), 'mssqlserver');
   assert.equal(proposed('Microsoft Windows Server'), 'windows-server');
   assert.equal(proposed('Postgre SQL'), 'postgresql');
   assert.equal(proposed('NodeJS'), 'nodejs');
 
-  assert.equal(proposed('vSphere', 'Contoso'), null, 'another publisher rules it out');
   // An entry also answers to the products the NVD and CVE.org name it by.
-  assert.equal(proposed('VMware ESXi'), 'vsphere');
-  assert.equal(proposed('ESXi'), 'vsphere');
+  assert.equal(proposed('VMware ESXi'), 'esxi');
+  assert.equal(proposed('ESXi'), 'esxi');
+  assert.equal(proposed('ESXi', 'VMware'), 'esxi', 'the vendor of the CPE products is a publisher too');
+  assert.equal(proposed('vCenter'), 'vcenter');
+  assert.equal(proposed('vCenter Server'), 'vcenter');
+  assert.equal(proposed('VMware vCenter Server'), 'vcenter');
   assert.equal(proposed('VMware ESXi', 'Contoso'), null, 'another publisher rules it out');
   assert.equal(proposed('SAP HANA'), null);
-  // The vSphere entry as the catalog ships it: an ESXi host is one of its products.
+  // An entry of two products, as vSphere was offered before it was split.
   const vsphere: CatalogProduct = {
     key: 'vsphere', name: 'VMware vSphere', editor: 'Broadcom', family: 'hypervisor', mode: 'installed',
     cpe_products: ['a:vmware:vcenter_server', 'o:vmware:esxi'], source_url: null, versions: [],
@@ -65,7 +69,7 @@ function testClearOrNothing() {
   assert.equal(proposed('Billing gateway'), null);
 
   assert.equal(suggestCatalogEntry({ name: 'FortiOS', editor: null }, catalog, { keys: new Set(['fortios']), names: new Set() }), null, 'already held');
-  assert.equal(suggestCatalogEntry({ name: 'vSphere', editor: null }, catalog, { keys: new Set(), names: new Set(['vmware vsphere']) }), null, 'another technology carries the entry name');
+  assert.equal(suggestCatalogEntry({ name: 'ESXi', editor: null }, catalog, { keys: new Set(), names: new Set(['vmware esxi']) }), null, 'another technology carries the entry name');
 
   const entry = (key: string, editor: string): CatalogProduct => ({ key, name: `${editor} Widget`, editor, family: 'other', mode: 'installed', cpe_products: [], source_url: null, versions: [] });
   const two = [entry('a', 'Alpha'), entry('b', 'Beta')];
@@ -95,22 +99,22 @@ async function testAttach() {
     const audit: AuditEntry[] = [];
     const { technologies, products } = services(audit);
     const opts = { manager: runner.manager, tenantId };
-    const typed = await technologies.create({ name: 'vSphere', family: 'hypervisor' }, opts);
+    const typed = await technologies.create({ name: 'ESXi', family: 'hypervisor' }, opts);
     const v8 = await version(runner, tenantId, typed.id, '8.0');
     const server = await asset(runner, tenantId, 'esx-01');
     await installed(runner, tenantId, server, typed.id, v8);
 
     const before = await products.suggestion(typed.reference!, opts);
-    assert.deepEqual(before.suggestion, { target: { kind: 'catalog', key: 'vsphere' }, name: 'VMware vSphere', editor: 'Broadcom' });
+    assert.deepEqual(before.suggestion, { target: { kind: 'catalog', key: 'esxi' }, name: 'VMware ESXi', editor: 'Broadcom' });
 
     audit.length = 0;
-    const result = await products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts);
+    const result = await products.link(typed.id, { kind: 'catalog', key: 'esxi' }, opts);
     assert.equal(result.created, false);
-    assert.equal(result.technology.name, 'vSphere', 'the chosen name stays');
+    assert.equal(result.technology.name, 'ESXi', 'the chosen name stays');
     assert.equal(result.technology.id, typed.id);
     const [row] = await runner.query(`SELECT name, catalog_key, cpe_products, editor FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, typed.id]);
-    assert.equal(row.name, 'vSphere');
-    assert.equal(row.catalog_key, 'vsphere');
+    assert.equal(row.name, 'ESXi');
+    assert.equal(row.catalog_key, 'esxi');
     assert.ok(row.cpe_products.includes('o:vmware:esxi'));
     assert.equal(row.editor, 'Broadcom');
     const labels = (await runner.query(`SELECT label FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, typed.id])).map((r: any) => r.label);
@@ -120,10 +124,10 @@ async function testAttach() {
     assert.equal((await runner.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1`, [tenantId]))[0].n, 1, 'no second record');
 
     assert.equal((await products.suggestion(typed.id, opts)).suggestion, null, 'nothing left to propose');
-    await assert.rejects(() => products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts), /no longer applies/);
+    await assert.rejects(() => products.link(typed.id, { kind: 'catalog', key: 'esxi' }, opts), /no longer applies/);
 
     // Two hand-typed records of one product: the second one is not proposed once the first holds it.
-    const second = await technologies.create({ name: 'VMware vSphere', family: 'hypervisor' }, opts);
+    const second = await technologies.create({ name: 'VMware ESXi', family: 'hypervisor' }, opts);
     assert.equal((await products.suggestion(second.id, opts)).suggestion, null);
 
     const retired = await technologies.create({ name: 'FortiOS', family: 'network' }, opts);
@@ -143,7 +147,7 @@ async function testTypedVersions() {
     const audit: AuditEntry[] = [];
     const { technologies, products } = services(audit);
     const opts = { manager: runner.manager, tenantId };
-    const typed = await technologies.create({ name: 'vSphere', family: 'hypervisor' }, opts);
+    const typed = await technologies.create({ name: 'ESXi', family: 'hypervisor' }, opts);
     const v8 = await version(runner, tenantId, typed.id, '8.0');
     const v7 = await version(runner, tenantId, typed.id, '7.0', '2030-01-01');
     // An extended end typed before the catalog's standard end: that catalog date would contradict it.
@@ -154,14 +158,14 @@ async function testTypedVersions() {
     const link = await installed(runner, tenantId, server, typed.id, v8);
 
     audit.length = 0;
-    await products.link(typed.id, { kind: 'catalog', key: 'vsphere' }, opts);
+    await products.link(typed.id, { kind: 'catalog', key: 'esxi' }, opts);
     const rows: Array<{ id: string; label: string; catalog_key: string | null; standard: string | null; extended: string | null }> = await runner.query(
       `SELECT id, label, catalog_key, to_char(standard_support_end, 'YYYY-MM-DD') AS standard, to_char(extended_support_end, 'YYYY-MM-DD') AS extended
          FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2`, [tenantId, typed.id]);
     const by = (id: string) => rows.find((row) => row.id === id)!;
-    assert.deepEqual([by(v8).catalog_key, by(v8).standard], ['vsphere:8.0', '2027-10-11'], 'the typed version became the catalog one');
-    assert.deepEqual([by(v7).catalog_key, by(v7).standard], ['vsphere:7.0', '2030-01-01'], 'the typed date stays');
-    assert.deepEqual([by(v9).catalog_key, by(v9).standard, by(v9).extended], ['vsphere:9.0', null, '2026-01-01'], 'a contradicting date is not applied');
+    assert.deepEqual([by(v8).catalog_key, by(v8).standard], ['esxi:8.0', '2027-10-11'], 'the typed version became the catalog one');
+    assert.deepEqual([by(v7).catalog_key, by(v7).standard], ['esxi:7.0', '2030-01-01'], 'the typed date stays');
+    assert.deepEqual([by(v9).catalog_key, by(v9).standard, by(v9).extended], ['esxi:9.0', null, '2026-01-01'], 'a contradicting date is not applied');
     assert.equal(by(own).catalog_key, null, 'another label stays typed');
     assert.equal(rows.filter((row) => row.label === '8.0').length, 1);
     const [kept] = await runner.query(`SELECT technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, link]);

@@ -679,8 +679,8 @@ export class InventoryApplyService {
     const written = new Set(once.map(({ id }) => id));
     const [{ glpi }]: Array<{ glpi: boolean }> = await mg.query(`SELECT ${glpiReadSql('$1')} AS glpi`, [tenantId]);
     const speaks = (host: HostRow, current: { source: string; source_ref: string | null }) => speaksFor(host.source, current) || (!!taken?.has(systemKey(host.id)) && isPersons(current)) || (host.source === 'glpi' && current.source === 'netbox' && glpi);
-    // The number of the record, as an inventory writes it: a person types the build of a Windows with or without its `10.0`.
-    const ownNumber = ({ installed_version }: Mark) => publishedNumber(installed_version ?? '', ['o:microsoft:windows']);
+    // The number of the record, as an inventory writes it: a person types the build of a Windows with or without its `10.0`, and that of an ESXi as its console shows it.
+    const ownNumber = ({ installed_version }: Mark) => publishedNumber(installed_version ?? '', ['o:microsoft:windows', 'o:vmware:esxi']);
     const numberOf = (said: SystemRead, current: Mark) => {
       const system = besideRecord(said, current);
       if (!current.version || !system.installed_version || !sameSystem(this.operatingSystems, system, current) || !saysMore(system.installed_version, current.version)) return null;

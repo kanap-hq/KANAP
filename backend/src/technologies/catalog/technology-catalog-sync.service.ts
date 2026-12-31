@@ -469,7 +469,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
       dates_kept: [], malformed_states: 0,
     };
     if (refreshEnabled) await this.refresh(runtime, summary);
-    const products = await this.catalog.effectiveProducts(this.dataSource.manager, undefined, { now: runtime.now() });
+    const products = await this.catalog.effectiveProducts(this.dataSource.manager, this.catalog.keys(), { now: runtime.now() });
     for (const tenantId of await this.tenantIds()) {
       try {
         const result = await withTenant(this.dataSource, tenantId, (mg) => this.syncTenant(mg, tenantId, products));
