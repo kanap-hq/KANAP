@@ -1,0 +1,97 @@
+import '../../i18n';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ThemeProvider } from '@mui/material/styles';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The page on the real grid (AG Grid under jsdom): the filters of an address, the columns a reader has,
+// a row opened by a click or by Enter, and the "+" of a cell, which opens its list alone.
+vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: () => true, profile: { id: 'u-1' } }) }));
+vi.mock('../../config/ThemeContext', async (original) => ({ ...(await original() as any), useThemeMode: () => ({ resolvedMode: 'light' }) }));
+vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'test' }) }));
+
+import api from '../../api';
+import { createAppTheme } from '../../config/ThemeContext';
+import { flushAgGridTimers } from '../../test/agGridTimers';
+import { stubOffsetParent } from '../../test/jsdomOffsetParent';
+import EndOfSupportReportPage, { type DeadlineRow } from './EndOfSupportReportPage';
+
+const get = vi.mocked(api.get);
+const LIST = '/technologies/reports/end-of-support';
+const ROW: DeadlineRow = {
+  key: 'hardware:end_of_life:asset-9', type: 'hardware', item_id: 'asset-9', item_name: 'ESX-09', item_reference: 'AST-9', version: null, milestone: 'end_of_life',
+  date: '2027-01-31', standard_support_end: null, extended_support_end: null, state: 'upcoming', server_count: 1, servers: [{ id: 'asset-9', name: 'ESX-09', reference: 'AST-9' }],
+  application_count: 0, applications: [], actions: [], hidden_actions: 0, other_actions: [], action_state: 'none', uncovered_servers: null,
+};
+const settle = (ms = 800) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
+const Address = () => <div data-testid="address">{useLocation().search}</div>;
+
+async function open(path: string, types: string[]) {
+  get.mockImplementation(async (url: string) => (url === LIST
+    ? { data: { items: [ROW], total: 1, page: 1, limit: 50, applications_visible: true, action_types: types } }
+    : { data: { items: [], total: 0 } }) as any);
+  const { container } = render(
+    <ThemeProvider theme={createAppTheme('light')}>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={[path]}><EndOfSupportReportPage /><Address /></MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
+  );
+  await settle();
+  return {
+    headers: () => Array.from(container.querySelectorAll('.ag-header-row-column .ag-header-cell')).map((header) => header.getAttribute('col-id')),
+    cell: (id: string) => container.querySelector(`.ag-row:not(.ag-row-pinned) .ag-cell[col-id="${id}"]`) as HTMLElement,
+    asked: () => get.mock.calls.filter(([url]) => url === LIST).map(([, config]) => (config as any).params),
+  };
+}
+
+describe('EndOfSupportReportPage on the real grid', () => {
+  beforeEach(() => {
+    stubOffsetParent();
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); }, removeItem: (key: string) => { stored.delete(key); } });
+    get.mockReset();
+  });
+  afterEach(async () => {
+    cleanup();
+    await flushAgGridTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('opens an old address on its filters, then a row by click and by Enter', async () => {
+    const { cell, asked, headers } = await open('/it/technologies/end-of-support?type=hardware&handling=none&horizon=24', ['project']);
+    const filters = { subject_type: { filterType: 'set', values: ['hardware'] }, action_state: { filterType: 'set', values: ['none'] } };
+    const [first] = asked();
+    expect({ ...first, filters: JSON.parse(first.filters) }).toEqual({ page: 1, limit: 50, sort: 'date:ASC', horizon_months: 24, filters });
+    expect(headers()).toEqual(expect.arrayContaining(['subject_type', 'subject_name', 'action_state']));
+    expect(headers()).not.toContain('servers');
+
+    fireEvent.click(within(cell('action_state')).getByRole('button', { name: 'Attach a project, a request or a task' }));
+    expect(await screen.findByRole('listbox')).toBeTruthy();
+    expect(screen.queryByRole('region')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('listbox'), { key: 'Escape' });
+    await settle();
+
+    const before = asked().length;
+    fireEvent.click(cell('subject_name'));
+    fireEvent.click(within(await screen.findByRole('region', { name: 'ESX-09' })).getByRole('button', { name: 'Close' }));
+    await settle(400);
+    expect(screen.queryByRole('region')).toBeNull();
+    fireEvent.keyDown(cell('subject_name'), { key: 'Enter' });
+    expect(await screen.findByRole('region', { name: 'ESX-09' })).toBeTruthy();
+    // Neither opening nor closing asked the list again.
+    expect(asked()).toHaveLength(before);
+  }, 20_000);
+
+  it('takes away the column of what the reader does not read, and its filter', async () => {
+    const { headers, asked } = await open('/it/technologies/end-of-support?handling=none', []);
+    await settle();
+    expect(headers()).not.toContain('action_state');
+    expect(headers()).toContain('application_count');
+    expect(asked()[asked().length - 1].filters).toBeUndefined();
+    expect(new URLSearchParams(screen.getByTestId('address').textContent!).get('filters')).toBeNull();
+  }, 20_000);
+});

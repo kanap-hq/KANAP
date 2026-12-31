@@ -16,6 +16,49 @@ const auth = vi.hoisted(() => ({ allowed: true, denied: [] as string[] }));
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ profile: { id: 'me' }, hasLevel: (resource: string, level: string) => auth.allowed && !(level === 'member' && auth.denied.includes(resource)) }),
 }));
+// The common grid as a plain table: it asks the page's endpoint and draws the page's own columns.
+vi.mock('../../components/ServerDataGrid', async () => {
+  const { useEffect, useState } = await import('react');
+  const { useLocation: useAddress } = await import('react-router-dom');
+  const { default: client } = await import('../../api');
+  return {
+    DATE_COLUMN_FILTER: { filter: 'agDateColumnFilter' },
+    default: ({ columns, endpoint, extraParams, refreshKey, defaultSort, toolbarExtras, emptyState, onCellClicked, onGridApiReady, onListRequestChange, onListAnswer }: any) => {
+      const [rows, setRows] = useState<any[] | null>(null);
+      const filters = new URLSearchParams(useAddress().search).get('filters');
+      const shown = columns.filter((column: any) => !column.defaultHidden);
+      const id = (column: any) => column.colId ?? column.field;
+      useEffect(() => { onGridApiReady({ addEventListener: () => {}, getAllDisplayedColumns: () => shown.map((column: any) => ({ getColId: () => id(column) })) }); });
+      useEffect(() => {
+        const params = { sort: `${defaultSort.field}:${defaultSort.direction}`, ...extraParams, ...(filters ? { filters } : {}) };
+        void client.get(endpoint, { params }).then(({ data }: any) => {
+          onListRequestChange({ params, total: data.items.length });
+          onListAnswer?.(data);
+          setRows(data.items);
+        });
+      }, [endpoint, extraParams, filters, refreshKey]);
+      return (
+        <>
+          {toolbarExtras}
+          {rows?.length === 0 && emptyState}
+          <table>
+            <thead><tr>{shown.map((column: any) => <th key={id(column)}>{column.headerName}</th>)}</tr></thead>
+            <tbody>
+              {rows?.map((data) => (
+                <tr key={data.key}>
+                  {shown.map(({ cellRenderer: Cell, ...column }: any) => {
+                    const value = column.valueGetter ? column.valueGetter({ data }) : data[column.field];
+                    return <td key={id(column)} onClick={(event) => onCellClicked({ data, event: event.nativeEvent })}>{Cell ? <Cell data={data} /> : column.valueFormatter?.({ value }) ?? value}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      );
+    },
+  };
+});
 vi.mock('../ForbiddenPage', () => ({ default: () => <div>Forbidden</div> }));
 vi.mock('../../utils/downloadBlob', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/downloadBlob')>()),
@@ -110,6 +153,7 @@ const GAP_BARE: GapRow = {
   related_type: null,
   related_id: null,
   related_name: null,
+  related_reference: null,
   version: null,
 };
 const GAP: GapRow = {
@@ -122,6 +166,7 @@ const GAP: GapRow = {
   related_type: null,
   related_id: null,
   related_name: null,
+  related_reference: null,
   version: null,
 };
 
@@ -153,6 +198,7 @@ function respondWithActions(types = ['project', 'request', 'task']) {
   const base = getMock.getMockImplementation()!;
   getMock.mockImplementation(async (url: string, config?: any) => {
     const answer: any = await base(url, config);
+    if (config?.params?.key) return { data: { items: WITH_ACTIONS.filter((row) => row.key === config.params.key) } } as any;
     if (url === '/portfolio/team-members/me') return { data: { default_category_id: 'category-1' } } as any;
     if (url === '/portfolio/classification/task-types') return { data: [{ id: 'type-bug', code: 'bug', is_active: true }, { id: 'type-task', code: 'task', is_active: true }] } as any;
     if (url === '/portfolio/projects') return { data: { items: [{ id: 'project-4', name: 'Database upgrade', item_number: 4 }, { id: 'project-20', name: 'Other work', item_number: 20 }] } } as any;
@@ -213,206 +259,141 @@ describe('EndOfSupportReportPage', () => {
     auth.denied = [];
   });
 
-  it('lists the deadlines with their state, and filters by type', async () => {
+  const LIST = '/technologies/reports/end-of-support';
+  const set = (values: string[]) => ({ filterType: 'set', values });
+  const address = () => Object.fromEntries(new URLSearchParams(screen.getByTestId('address').textContent ?? ''));
+  const rowOf = async (name: string) => (await screen.findByRole('cell', { name: new RegExp(name) })).closest('tr')!;
+  const cellOf = (row: HTMLElement, header: string) => {
+    const headers = Array.from(row.closest('table')!.querySelectorAll('th')).map((th) => th.textContent);
+    return row.querySelectorAll('td')[headers.indexOf(header)] as HTMLElement;
+  };
+  const openRow = async (name: string) => {
+    fireEvent.click(cellOf(await rowOf(name), 'Item'));
+    return screen.findByRole('region', { name });
+  };
+  const exportAs = async (format: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: format }));
+  };
+  const COMMON = { language: 'en', tz: expect.any(String) };
+  const COLUMNS = 'subject_type,subject_name,version,date,state,server_count,application_count';
+
+  it('lists the deadlines with their state', async () => {
     respond();
     renderPage();
-    expect(await screen.findByText('SQL Server')).toBeTruthy();
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 12 } });
-    expect(screen.getByText('Out of support')).toBeTruthy();
-    expect(screen.getAllByText('Ends soon')).toHaveLength(2);
-    // In extended support: the standard end in the date column, the extended one beside the state.
-    const extended = screen.getByText('Extended support').closest('tr')!;
-    expect(extended.textContent).toMatch(/Oct 23Extended support\s*until.*Oct 31/);
-    expect(screen.getByText('End of life')).toBeTruthy();
-    expect(screen.getByRole('columnheader', { name: 'Applications' })).toBeTruthy();
-
-    const typeField = () => screen.getByRole('combobox', { name: 'Type' });
-    expect(typeField().textContent).toBe('All types');
-    fireEvent.mouseDown(typeField());
-    const listbox = await screen.findByRole('listbox');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Hardware' }));
-    await waitFor(() => expect(screen.queryByText('SQL Server')).toBeNull());
-    expect(screen.getByText('ESX-09')).toBeTruthy();
-    expect(screen.getByTestId('address').textContent).toBe('?type=hardware');
-    // Several types: the rows of any of them, in the address in the order of the list.
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Application' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?type=application%2Chardware'));
-    expect(screen.getByText('Legacy HR')).toBeTruthy();
-    expect(screen.getByText('ESX-09')).toBeTruthy();
-    expect(screen.queryByText('Windows Server')).toBeNull();
-    // Unticked one by one, back to every type.
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Hardware' }));
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Application' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
-    expect(screen.getByText('SQL Server')).toBeTruthy();
-    // The request does not change with the type: the page narrows what the server sent.
-    expect(getMock.mock.calls.filter(([url]) => url === '/technologies/reports/end-of-support')).toHaveLength(1);
+    const sql = await rowOf('SQL Server');
+    expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: 12 } });
+    expect(Array.from(sql.querySelectorAll('td')).map((td) => td.textContent)).toEqual(['Technology', 'TEC-1 SQL Server', '2016', '14 Jul 26', 'Out of support', '1', '1']);
+    // In extended support: the standard end in the date column, the extended one on the state, in full in the panel.
+    const extended = await rowOf('Windows Server');
+    expect([cellOf(extended, 'End date').textContent, cellOf(extended, 'State').textContent]).toEqual(['10 Oct 23', 'Extended support']);
+    expect(cellOf(extended, 'State').querySelector('[aria-description]')!.getAttribute('aria-description')).toBe('until 14 Oct 31');
+    expect(cellOf(await rowOf('ESX-09'), 'Version').textContent).toBe('End of life');
+    expect(screen.queryByRole('button', { name: /print/i })).toBeNull();
+    expect((await openRow('Windows Server')).textContent).toContain('10 Oct 23 Extended support until 14 Oct 31');
   });
 
-  it('opens an address of one type as before, and one of several types', async () => {
-    respond();
-    renderPage('/it/technologies/end-of-support?type=operating_system,technology,printer');
-    expect(await screen.findByText('Windows Server')).toBeTruthy();
-    expect(screen.getByText('SQL Server')).toBeTruthy();
-    expect(screen.queryByText('ESX-09')).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toContain('Technology');
-    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
-      params: { list: 'deadlines', horizon_months: 12, type: 'technology,operating_system', format: 'csv', language: 'en', tz: expect.any(String) },
-      responseType: 'blob',
-    }));
-  });
-
-  it('asks the chosen horizon', async () => {
-    respond();
-    renderPage();
-    await screen.findByText('SQL Server');
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Horizon' }));
-    fireEvent.click(await screen.findByRole('option', { name: '24 months' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 24 } }));
-    expect(screen.getByTestId('address').textContent).toBe('?horizon=24');
-  });
-
-  it('reads horizon_months from the address, and lets horizon win', async () => {
-    respond();
-    renderPage('/it/technologies/end-of-support?horizon_months=24');
-    await screen.findByText('SQL Server');
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 24 } });
-    expect(screen.getByRole('combobox', { name: 'Horizon' }).textContent).toBe('24 months');
-
+  it('opens the addresses of before the list, their choices as column filters', async () => {
+    respondWithActions();
+    renderPage('/it/technologies/end-of-support?type=operating_system,technology,printer&handling=uncovered,late&horizon_months=24');
+    await rowOf('SQL Server');
+    const { filters, ...others } = address();
+    expect(others).toEqual({ horizon: '24' });
+    expect(JSON.parse(filters)).toEqual({ subject_type: set(['technology', 'operating_system']), action_state: set(['late', 'uncovered']) });
+    expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: 24, filters } });
+    expect(getMock.mock.calls.filter(([url]) => url === LIST)).toHaveLength(1);
+    // The horizon keeps the filters of the address.
     fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Horizon' }));
     fireEvent.click(await screen.findByRole('option', { name: '36 months' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 36 } }));
-    expect(screen.getByTestId('address').textContent).toBe('?horizon=36');
-
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Horizon' }));
-    fireEvent.click(await screen.findByRole('option', { name: '12 months' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe(''));
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 12 } });
+    await waitFor(() => expect(address()).toEqual({ horizon: '36', filters }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: 36, filters } }));
   });
 
-  it('falls back to 12 months for an unknown horizon_months', async () => {
+  it.each([
+    ['', 12, {}], ['?horizon=24', 24, { horizon: '24' }], ['?horizon_months=24', 24, { horizon: '24' }], ['?horizon_months=18', 12, {}],
+    ['?horizon=6&horizon_months=24', 6, { horizon: '6' }], ['?type=printer', 12, {}],
+  ])('reads the horizon of %s', async (search, months, written) => {
     respond();
-    renderPage('/it/technologies/end-of-support?horizon_months=18');
-    await screen.findByText('SQL Server');
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 12 } });
-    expect(screen.getByRole('combobox', { name: 'Horizon' }).textContent).toBe('12 months');
+    renderPage(`/it/technologies/end-of-support${search}`);
+    await rowOf('SQL Server');
+    expect(getMock).toHaveBeenCalledWith(LIST, { params: { sort: 'date:ASC', horizon_months: months } });
+    expect(screen.getByRole('combobox', { name: 'Horizon' }).textContent).toBe(`${months} months`);
+    expect(address()).toEqual(written);
   });
 
-  it('keeps horizon when the address also carries horizon_months', async () => {
-    respond();
-    renderPage('/it/technologies/end-of-support?horizon=6&horizon_months=24');
-    await screen.findByText('SQL Server');
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support', { params: { horizon_months: 6 } });
-    expect(screen.getByRole('combobox', { name: 'Horizon' }).textContent).toBe('6 months');
-  });
-
-  it('links each item to its record and opens a row on what it touches', async () => {
+  it('opens a row in the side panel, and leaves the list where it is', async () => {
     respond();
     renderPage();
-    const item = await screen.findByRole('link', { name: /SQL Server/ });
-    expect(item.getAttribute('href')).toBe('/it/technologies/TEC-1');
-    expect(screen.getByRole('link', { name: /Legacy HR/ }).getAttribute('href')).toBe('/it/applications/APP-7');
-    expect(screen.getByRole('link', { name: /ESX-09/ }).getAttribute('href')).toBe('/it/assets/AST-9');
-    expect(screen.getByRole('link', { name: /Windows Server/ }).getAttribute('href')).toBe('/it/technologies/TEC-12');
-    expect(screen.queryByText(/^Open the/)).toBeNull();
-
-    const row = item.closest('tr')!;
-    expect(row.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(row);
-    expect(row.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('link', { name: 'SRV-SQL-01' }).getAttribute('href')).toBe('/it/assets/AST-4');
-    expect(screen.getByRole('link', { name: /ERP/ }).getAttribute('href')).toBe('/it/applications/APP-3');
-    fireEvent.click(row);
-    expect(screen.queryByRole('link', { name: 'SRV-SQL-01' })).toBeNull();
-
-    fireEvent.click(item);
-    expect(await screen.findByText('Technology page TEC-1')).toBeTruthy();
+    const panel = await openRow('SQL Server');
+    const link = (name: RegExp | string) => within(panel).getByRole('link', { name }).getAttribute('href');
+    expect(link(/SQL Server/)).toBe('/it/technologies/TEC-1');
+    expect(link('SRV-SQL-01')).toBe('/it/assets/AST-4');
+    expect(link(/ERP/)).toBe('/it/applications/APP-3');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+    // One read of the list, none for the panel: the row has it all.
+    expect(getMock).toHaveBeenCalledTimes(1);
   });
 
-  it('never shows the item itself in its detail, and opens nothing empty', async () => {
+  it('never shows the item itself among what it touches', async () => {
     respond();
     renderPage();
-    const hardware = (await screen.findByRole('link', { name: /ESX-09/ })).closest('tr')!;
-    fireEvent.click(hardware);
-    const detail = hardware.nextElementSibling as HTMLElement;
-    expect(within(detail).getByRole('link', { name: 'VM-APP-10' }).getAttribute('href')).toBe('/it/assets/AST-10');
-    expect(within(detail).getByRole('link', { name: /CRM/ }).getAttribute('href')).toBe('/it/applications/APP-5');
-    expect(within(detail).queryByRole('link', { name: /ESX-09/ })).toBeNull();
-
-    const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
-    expect(application.hasAttribute('aria-expanded')).toBe(false);
-    expect(application.getAttribute('tabindex')).toBeNull();
-    expect(application.querySelector('svg')).toBeNull();
-    fireEvent.click(application);
-    expect(document.querySelectorAll('tr.detail')).toHaveLength(1);
+    const panel = await openRow('ESX-09');
+    expect(within(panel).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/it/assets/AST-9', '/it/assets/AST-10', '/it/applications/APP-5']);
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+    expect(within(await openRow('Legacy HR')).getAllByRole('link')).toHaveLength(1);
   });
 
-  it('shows the servers count the server gives, the one the detail lists', async () => {
-    respond();
-    renderPage();
-    const row = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
-    const headers = Array.from(row.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent);
-    const servers = row.querySelectorAll('td')[headers.indexOf('Servers')];
-    expect(servers.textContent).toBe(String(SQL.server_count));
-    fireEvent.click(row);
-    expect(within(row.nextElementSibling as HTMLElement).getAllByRole('link', { name: /^SRV-/ })).toHaveLength(SQL.server_count);
-  });
-
-  it('shows the short type label, the full one on hover', async () => {
-    respond();
-    renderPage();
-    const cell = await screen.findByText('OS');
-    expect(cell.getAttribute('aria-description')).toBe('Operating system');
-  });
-
-  it('hides the application column and lists without the applications right', async () => {
+  it('hides the applications without the right to read them', async () => {
     respond({ applicationsVisible: false });
     renderPage();
-    const row = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
-    expect(screen.queryByRole('columnheader', { name: 'Applications' })).toBeNull();
-    fireEvent.click(row);
-    const detail = row.nextElementSibling as HTMLElement;
-    expect(within(detail).getByText('Servers')).toBeTruthy();
-    expect(within(detail).queryByText('Applications')).toBeNull();
+    const panel = await openRow('SQL Server');
+    expect(screen.queryByRole('columnheader', { name: 'Applications', hidden: true })).toBeNull();
+    expect(within(panel).getByText('Servers')).toBeTruthy();
+    expect(within(panel).queryByText('Applications')).toBeNull();
   });
 
   it('lists the missing data and opens the record to complete', async () => {
     respond();
-    renderPage();
-    await screen.findByText('SQL Server');
+    renderPage('/it/technologies/end-of-support?horizon=24&sort=date%3ADESC&filters=%7B%7D');
+    await rowOf('SQL Server');
     fireEvent.click(screen.getByRole('tab', { name: 'Missing data' }));
-    const gap = await screen.findByText('Virtual machine without a host');
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/gaps');
+    const gap = await rowOf('VM-ORPHAN');
+    // The search, the sort and the filters of one list say nothing of the other.
+    expect(address()).toEqual({ view: 'gaps', horizon: '24' });
+    expect(getMock).toHaveBeenCalledWith(`${LIST}/gaps`, { params: { sort: 'gap:ASC' } });
     expect(screen.queryByRole('combobox', { name: 'Horizon' })).toBeNull();
-    expect(gap.closest('tr')!.getAttribute('data-href')).toBe('/it/assets/AST-20');
-    const bare = screen.getByText('Database server without a database technology').closest('tr')!;
-    expect(bare.getAttribute('data-href')).toBe('/it/assets/asset-6');
-    fireEvent.click(within(gap.closest('tr')!).getByText('VM-ORPHAN'));
+    fireEvent.click(cellOf(gap, 'Missing data'));
     expect(await screen.findByText('Asset page AST-20')).toBeTruthy();
   });
 
-  it('exports the list on screen', async () => {
+  it('exports the list on screen: its filters, its sort and its columns', async () => {
     respond();
     renderPage('/it/technologies/end-of-support?type=hardware&horizon=36');
-    await screen.findByText('ESX-09');
-    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    await rowOf('ESX-09');
+    await exportAs('Excel (.xlsx)');
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'eos.csv'));
-    expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
-      params: { list: 'deadlines', horizon_months: 36, type: 'hardware', format: 'xlsx', language: 'en', tz: expect.any(String) },
+    expect(getMock).toHaveBeenCalledWith(`${LIST}/export`, {
+      params: { list: 'deadlines', horizon_months: 36, sort: 'date:ASC', filters: JSON.stringify({ subject_type: set(['hardware']) }), fields: COLUMNS, format: 'xlsx', ...COMMON },
       responseType: 'blob',
     });
-
     fireEvent.click(screen.getByRole('tab', { name: 'Missing data' }));
-    await screen.findByText('VM-ORPHAN');
-    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
-      params: { list: 'gaps', format: 'csv', language: 'en', tz: expect.any(String) },
+    await rowOf('VM-ORPHAN');
+    await exportAs('CSV');
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith(`${LIST}/export`, {
+      params: { list: 'gaps', sort: 'gap:ASC', fields: 'gap,subject_name,related,version', format: 'csv', ...COMMON },
       responseType: 'blob',
     }));
+  });
+
+  it('says that the export failed', async () => {
+    respond();
+    renderPage();
+    await rowOf('SQL Server');
+    getMock.mockRejectedValue(new Error('down'));
+    await exportAs('CSV');
+    expect((await screen.findByRole('alert')).textContent).toBe('The export failed. Try again.');
   });
 
   const ATTACH = 'Attach a project, a request or a task';
@@ -420,51 +401,38 @@ describe('EndOfSupportReportPage', () => {
   it('names what deals with each deadline, and what its state adds', async () => {
     respondWithActions();
     renderPage();
-    const row = async (name: RegExp) => (await screen.findByRole('link', { name })).closest('tr')!;
-    const cell = (tr: HTMLElement) => {
-      const headers = Array.from(tr.closest('table')!.querySelectorAll('thead th')).map((th) => th.textContent);
-      return tr.querySelectorAll('td')[headers.indexOf('Handled by')] as HTMLElement;
-    };
-    const hardware = cell(await row(/ESX-09/));
-    expect(within(hardware).getByRole('link', { name: /Host replacement/ }).getAttribute('href')).toBe('/portfolio/projects/PRJ-8');
-    expect(within(hardware).getByText('Ends too late').getAttribute('aria-description')).toBe('Planned end 30 Jun 27');
-    expect(cell(await row(/SQL Server/)).textContent).toBe('2 projects, 1 task1 server not covered');
-    expect(cell(await row(/Windows Server/)).textContent).toBe('Nothing planned');
-    const application = cell(await row(/Legacy HR/));
-    expect(within(application).getByRole('link', { name: /HR rewrite/ }).getAttribute('href')).toBe('/portfolio/requests/REQ-9');
-    expect(within(application).getByText('Requested').getAttribute('aria-description')).toBe('Wanted by 28 Feb 27');
-    expect(within(application).getByText('1 item you do not have access to')).toBeTruthy();
+    const cell = async (name: string) => cellOf(await rowOf(name), 'Handled by');
+    const hardware = await cell('ESX-09');
+    expect(hardware.textContent).toBe('PRJ-8Ends too late');
+    expect(hardware.querySelector('[aria-description]')!.getAttribute('aria-description')).toBe('PRJ-8 Host replacement: Planned end 30 Jun 27\nEnds too late');
+    expect((await cell('SQL Server')).textContent).toBe('2 projects, 1 task1 server not covered');
+    expect((await cell('Windows Server')).textContent).toBe('Nothing planned');
+    expect((await cell('Legacy HR')).textContent).toBe('REQ-9Requested1 item you do not have access to');
   });
 
-  it('lists what deals with an open row, where it comes from, and what is only linked', async () => {
+  it('lists in the panel what deals with the deadline, where it comes from, and what is only linked', async () => {
     respondWithActions();
     renderPage();
-    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
-    fireEvent.click(sql);
-    const detail = sql.nextElementSibling as HTMLElement;
-    const linesUnder = (title: string) => within(within(detail).getByText(title).parentElement!).getAllByRole('listitem').map((line) => line.textContent);
+    const panel = await openRow('SQL Server');
+    const linesUnder = (title: string) => within(within(panel).getByText(title).parentElement!).getAllByRole('listitem').map((line) => line.textContent);
     expect(linesUnder('Handled by')).toEqual([
       'PRJ-4 Database upgradeOn holdNo planned end0 of 2 servers', 'PRJ-5 Data moveIn progressPlanned end 30 Jun 271 of 2 serversFrom REQ-2', 'T-3 Check backupsOpenDue 31 Mar 271 of 2 servers',
     ]);
     expect(linesUnder('Other linked projects and requests')).toEqual([
       'PRJ-6 Server renewalIn progressPlanned end 30 Jun 271 of 2 serversAttach', 'REQ-7 AuditCandidateWanted by 30 Jun 27Attach',
     ]);
-    expect(within(detail).getByRole('link', { name: 'SRV-SQL-02' }).parentElement!.textContent).toBe('SRV-SQL-02Not covered');
-    expect(within(detail).getByRole('link', { name: 'SRV-SQL-01' }).parentElement!.textContent).toBe('SRV-SQL-01');
-    // Neither a server nor another application, but a request: the row opens too.
-    const application = screen.getByRole('link', { name: /Legacy HR/ }).closest('tr')!;
-    expect(application.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(application);
-    expect(within(application.nextElementSibling as HTMLElement).getByRole('link', { name: /HR rewrite/ })).toBeTruthy();
+    expect(within(panel).getByText('1 server not covered')).toBeTruthy();
+    expect(linesUnder('Servers')).toEqual(['SRV-SQL-01 ', 'SRV-SQL-02 Not covered']);
+    // The same "+" as in the row.
+    expect(within(panel).getByRole('button', { name: ATTACH })).toBeTruthy();
   });
 
   const SQL_ACTIONS = '/technologies/reports/end-of-support/technology%3Av16/actions';
   const HOST_ACTIONS = '/technologies/reports/end-of-support/hardware%3Aend_of_life%3Aasset-9/actions';
-  const pick = async (name: RegExp) => {
-    const row = (await screen.findByRole('link', { name })).closest('tr')!;
-    fireEvent.click(within(row).getByRole('button', { name: ATTACH }));
-    // Its own button: the row stays closed.
-    expect(row.getAttribute('aria-expanded')).not.toBe('true');
+  const pick = async (name: string) => {
+    fireEvent.click(within(await rowOf(name)).getByRole('button', { name: ATTACH }));
+    // Its own button: the panel stays closed.
+    expect(screen.queryByRole('region')).toBeNull();
     return screen.findByRole('listbox', { name: ATTACH });
   };
   const reads = () => getMock.mock.calls.filter(([url]) => url === '/technologies/reports/end-of-support').length;
@@ -472,7 +440,7 @@ describe('EndOfSupportReportPage', () => {
   it('attaches one of the open records of the three families, without those already attached', async () => {
     respondWithActions();
     renderPage();
-    const listbox = await pick(/SQL Server/);
+    const listbox = await pick('SQL Server');
     await within(listbox).findByRole('option', { name: /Other work/ });
     // PRJ-4 is attached, and so is REQ-2, whose project the row shows.
     expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual(['PRJ-20Other work', 'REQ-21Ask for it', 'T-22Do it', 'New task', 'New request', 'New project']);
@@ -492,7 +460,7 @@ describe('EndOfSupportReportPage', () => {
   it('attaches a linked record, and detaches the request a project came out of', async () => {
     respondWithActions();
     renderPage();
-    fireEvent.click((await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!);
+    await openRow('SQL Server');
     fireEvent.click(screen.getByRole('button', { name: 'Attach PRJ-6 to this deadline' }));
     await waitFor(() => expect(postMock).toHaveBeenCalledWith(SQL_ACTIONS, { type: 'project', id: 'project-6' }));
     await waitFor(() => expect((screen.getByRole('button', { name: 'Detach REQ-2' }) as HTMLButtonElement).disabled).toBe(false));
@@ -501,7 +469,7 @@ describe('EndOfSupportReportPage', () => {
     expect(screen.queryByRole('button', { name: 'Detach PRJ-5' })).toBeNull();
   });
 
-  const open = async (row: RegExp, kind: string) => {
+  const open = async (row: string, kind: string) => {
     const listbox = await pick(row);
     fireEvent.click(await within(listbox).findByRole('option', { name: kind }));
     return screen.findByRole('dialog', { name: kind });
@@ -513,7 +481,7 @@ describe('EndOfSupportReportPage', () => {
   it('creates in one click a project, a request or a task linked to every server and application of the row', async () => {
     respondWithActions();
     renderPage();
-    let dialog = await open(/ESX-09/, 'New project');
+    let dialog = await open('ESX-09', 'New project');
     expect(postMock).not.toHaveBeenCalled();
     // The item itself is not one of the choices: attaching links it.
     expect(within(dialog).queryByRole('checkbox', { name: 'ESX-09' })).toBeNull();
@@ -526,7 +494,7 @@ describe('EndOfSupportReportPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await free();
 
-    dialog = await open(/ESX-09/, 'New request');
+    dialog = await open('ESX-09', 'New request');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(sent(HOST_ACTIONS)).toHaveLength(2));
     expect(sent('/portfolio/requests')).toEqual([expect.objectContaining({ name: 'End of support: ESX-09', target_delivery_date: '2027-01-31', category_id: 'category-1' })]);
@@ -535,7 +503,7 @@ describe('EndOfSupportReportPage', () => {
     await free();
 
     // A task takes its links with it; the date is past: none.
-    dialog = await open(/SQL Server/, 'New task');
+    dialog = await open('SQL Server', 'New task');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
     await waitFor(() => expect(sent(SQL_ACTIONS)).toEqual([{ type: 'task', id: 'new' }]));
     const [body] = sent('/tasks/standalone');
@@ -549,7 +517,7 @@ describe('EndOfSupportReportPage', () => {
   it('links only what stays ticked, under the name given', async () => {
     respondWithActions();
     renderPage();
-    const dialog = await open(/SQL Server/, 'New project');
+    const dialog = await open('SQL Server', 'New project');
     fireEvent.click(box(dialog, 'SRV-SQL-01'));
     expect([box(dialog, 'Servers').checked, box(dialog, 'Servers').dataset.indeterminate]).toEqual([false, 'true']);
     // The title of a list ticks the whole list, then clears it.
@@ -570,7 +538,7 @@ describe('EndOfSupportReportPage', () => {
     respondWithActions();
     postMock.mockRejectedValueOnce(new Error('refused'));
     renderPage();
-    const dialog = await open(/ESX-09/, 'New task');
+    const dialog = await open('ESX-09', 'New task');
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Name' }), { target: { value: 'Mine' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('The creation failed.');
@@ -587,7 +555,7 @@ describe('EndOfSupportReportPage', () => {
       return { data: { id: 'new' } } as any;
     });
     renderPage();
-    const dialog = await open(/ESX-09/, 'New project');
+    const dialog = await open('ESX-09', 'New project');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
     expect((await screen.findByRole('alert')).textContent).toBe('End of support: ESX-09 was created and attached, but its servers and applications could not be linked.');
     expect(sent(HOST_ACTIONS)).toHaveLength(1);
@@ -603,7 +571,7 @@ describe('EndOfSupportReportPage', () => {
       return base(url, config);
     });
     renderPage();
-    fireEvent.click((await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!);
+    await openRow('SQL Server');
     fireEvent.click(screen.getByRole('button', { name: 'Link servers and applications to PRJ-5' }));
     let dialog = await screen.findByRole('dialog', { name: 'Link servers and applications to PRJ-5' });
     expect([box(dialog, 'SRV-SQL-01').disabled, box(dialog, 'SRV-SQL-02').disabled, box(dialog, 'SRV-SQL-02').checked, box(dialog, 'APP-3 ERP').disabled]).toEqual([true, false, true, true]);
@@ -630,7 +598,7 @@ describe('EndOfSupportReportPage', () => {
       : Promise.resolve({ data: {} } as any)));
     renderPage();
     const searches = () => getMock.mock.calls.filter(([url]) => url === '/portfolio/projects').length;
-    const dialog = await open(/ESX-09/, 'New project');
+    const dialog = await open('ESX-09', 'New project');
     const save = within(dialog).getByRole('button', { name: 'Create' }) as HTMLButtonElement;
     fireEvent.click(save);
     await waitFor(() => expect(created).toBeTruthy());
@@ -639,14 +607,14 @@ describe('EndOfSupportReportPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await free();
     const before = searches();
-    await pick(/SQL Server/);
+    await pick('SQL Server');
     await waitFor(() => expect(searches()).toBe(before + 1));
   });
 
   it('keeps the refusal on the page when its row is gone', async () => {
     respondWithActions();
-    renderPage('/it/technologies/end-of-support?type=hardware');
-    const listbox = await pick(/ESX-09/);
+    renderPage();
+    const listbox = await pick('ESX-09');
     const option = await within(listbox).findByRole('option', { name: /Other work/ });
     postMock.mockRejectedValue(new Error('gone'));
     const base = getMock.getMockImplementation()!;
@@ -666,7 +634,7 @@ describe('EndOfSupportReportPage', () => {
       throw new Error('refused');
     });
     renderPage();
-    fireEvent.click(within(await open(/ESX-09/, 'New task')).getByRole('button', { name: 'Create' }));
+    fireEvent.click(within(await open('ESX-09', 'New task')).getByRole('button', { name: 'Create' }));
     expect((await screen.findByRole('alert')).textContent).toBe('End of support: ESX-09 was created but could not be attached.');
   });
 
@@ -674,95 +642,42 @@ describe('EndOfSupportReportPage', () => {
     auth.denied = ['infrastructure', 'portfolio_projects'];
     respondWithActions(['project', 'task']);
     renderPage();
-    const sql = (await screen.findByRole('link', { name: /SQL Server/ })).closest('tr')!;
-    expect(within(sql).queryByRole('button', { name: ATTACH })).toBeNull();
-    fireEvent.click(sql);
-    expect(screen.queryByRole('button', { name: /^(Attach PRJ|Detach|Link servers)/ })).toBeNull();
+    expect(within(await rowOf('SQL Server')).queryByRole('button', { name: ATTACH })).toBeNull();
+    const panel = await openRow('SQL Server');
+    expect(within(panel).queryByRole('button', { name: /^(Attach|Detach|Link servers)/ })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
     // An application follows its own right. The families read are searched, those edited are created.
-    const listbox = await pick(/Legacy HR/);
+    const listbox = await pick('Legacy HR');
     expect(await within(listbox).findByRole('option', { name: /Other work/ })).toBeTruthy();
     expect(getMock.mock.calls.some(([url]) => url === '/portfolio/requests')).toBe(false);
     expect(within(listbox).getAllByRole('option', { name: /^New/ }).map((option) => option.textContent)).toEqual(['New task']);
   });
 
-  it('filters by state, in the address and in the export', async () => {
+  it('reads the list and the open row again on the return to the tab, and shows the row as it is now', async () => {
     respondWithActions();
-    renderPage('/it/technologies/end-of-support?handling=late');
-    expect(await screen.findByText('ESX-09')).toBeTruthy();
-    expect(screen.queryByText('SQL Server')).toBeNull();
-    const field = screen.getByRole('combobox', { name: 'Handled by' });
-    expect(field.textContent).toContain('Ends too late');
-    fireEvent.mouseDown(field);
-    const listbox = await screen.findByRole('listbox');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Nothing planned' }));
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Requested' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?handling=none%2Crequested%2Clate'));
-    expect(screen.getByText('Windows Server')).toBeTruthy();
-    expect(screen.getByText('Legacy HR')).toBeTruthy();
-    expect(screen.queryByText('SQL Server')).toBeNull();
-    // All three ticked is not every deadline: the field names them.
-    expect(field.textContent).not.toContain('All');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Ends too late' }));
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Requested' }));
-    await waitFor(() => expect(screen.getByTestId('address').textContent).toBe('?handling=none'));
-    fireEvent.click(screen.getByRole('button', { name: 'Export table', hidden: true }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'CSV' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
-      params: { list: 'deadlines', horizon_months: 12, handling: 'none', format: 'csv', language: 'en', tz: expect.any(String) },
-      responseType: 'blob',
-    }));
-  });
-
-  it('reads the deadlines again on every return, however recent the last read', async () => {
-    respondWithActions();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000, refetchOnWindowFocus: false } } });
-    const { unmount } = renderPage(undefined, client);
-    await screen.findByRole('link', { name: /HR rewrite/ });
-    unmount();
-    // Meanwhile the request became a project.
+    renderPage();
+    const panel = await openRow('Legacy HR');
+    expect(within(panel).getByRole('link', { name: /HR rewrite/ })).toBeTruthy();
+    // Meanwhile the request became a project, and the row left the page of the list.
     const base = getMock.getMockImplementation()!;
-    getMock.mockImplementation(async (url: string, config?: any) => {
-      const answer: any = await base(url, config);
-      return url === '/technologies/reports/end-of-support'
-        ? { data: { ...answer.data, items: WITH_ACTIONS.map((row) => (row.key === APPLICATION.key ? { ...row, action_state: 'planned', actions: [project(30, 'HR project')] } : row)) } } as any
-        : answer;
-    });
-    renderPage(undefined, client);
-    expect(await screen.findByRole('link', { name: /HR project/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /HR rewrite/ })).toBeNull();
-    const before = reads();
-    fireEvent(window, new Event('visibilitychange'));
-    await waitFor(() => expect(reads()).toBe(before + 1));
+    getMock.mockImplementation(async (url: string, config?: any) => (url === LIST
+      ? { data: { applications_visible: true, action_types: ['project'], items: config.params.key ? [{ ...APPLICATION, action_state: 'planned', hidden_actions: 0, other_actions: [], actions: [project(30, 'HR project')] }] : [] } } as any
+      : base(url, config)));
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await within(panel).findByRole('link', { name: /HR project/ })).toBeTruthy();
+    expect(within(panel).queryByRole('link', { name: /HR rewrite/ })).toBeNull();
+    expect(screen.getByText('Nothing reaches its end of support within this horizon.')).toBeTruthy();
   });
 
-  it('filters the deadlines that leave servers out', async () => {
-    respondWithActions();
-    renderPage('/it/technologies/end-of-support?handling=uncovered');
-    expect(await screen.findByText('SQL Server')).toBeTruthy();
-    // Nothing planned at all is another filter.
-    expect(screen.queryByText('Windows Server')).toBeNull();
-    expect(screen.getByRole('combobox', { name: 'Handled by' }).textContent).toContain('Servers not covered');
-  });
-
-  it('says that no deadline matches the filter', async () => {
-    respondWithActions();
-    renderPage('/it/technologies/end-of-support?type=application&handling=none');
-    expect(await screen.findByText('No deadline matches this filter.')).toBeTruthy();
-  });
-
-  it('has no such column, filter or export parameter for a reader of none of the three families', async () => {
+  it('has no such column for a reader of none of the three families', async () => {
     respond();
     renderPage('/it/technologies/end-of-support?handling=none');
-    expect(await screen.findByText('SQL Server')).toBeTruthy();
-    expect(screen.queryByRole('columnheader', { name: 'Handled by' })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Handled by' })).toBeNull();
+    await rowOf('SQL Server');
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: 'Handled by' })).toBeNull());
     expect(screen.queryByText('Nothing planned')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Export table' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/technologies/reports/end-of-support/export', {
-      params: { list: 'deadlines', horizon_months: 12, format: 'csv', language: 'en', tz: expect.any(String) },
-      responseType: 'blob',
-    }));
+    const panel = await openRow('SQL Server');
+    expect(within(panel).queryByText('Handled by')).toBeNull();
   });
 
   it('refuses a reader without the infrastructure right', () => {
