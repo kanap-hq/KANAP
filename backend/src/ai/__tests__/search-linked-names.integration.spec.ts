@@ -18,7 +18,9 @@ import { incidentOwnVectorSql, interfaceOwnVectorSql, lineOwnVectorSql, taskOwnV
 // - The former name of a linked record, which the entry holds until the night, neither.
 // - The contract of a line and the business process of an interface are left out of the metadata of
 //   who does not read them, and the answer says so.
-// - The words of the record alone are computed in the query: they stay the ones the index holds.
+// - The words of the record alone are computed in the query: they stay the ones the index holds. A
+//   field or a table added to a function that writes the index fails this spec: a name of another
+//   module goes to `search-index-readable-vector.ts`, any other field to its text there.
 
 process.env.STRIPE_SECRET_KEY = '';
 process.env.JWT_SECRET ||= 'test-jwt-secret';
@@ -342,6 +344,72 @@ async function testSameWordsAsTheIndex(runner: QueryRunner, s: Seed) {
   }
 }
 
+/** The fields each function puts in the words of an entry it is computed again from (`search-index-readable-vector.ts`). */
+const FIELDS: Record<string, string> = {
+  tasks: 'co.name pc.name ps.name rel_ct.name rel_inc.confidential rel_inc.title rel_proj.name rel_si.product_name t.description '
+    + 't.item_number t.labels t.priority_level t.related_object_type t.status t.title tt.name u_assign.email u_assign.first_name '
+    + 'u_assign.last_name u_creator.email u_creator.first_name u_creator.last_name',
+  incidents: 'a.asset_reference a.fqdn a.hostname a.id a.name a.tenant_id app.id app.name app.sequential_id app.tenant_id d.content_plain '
+    + 'i.description i.id i.item_number i.source_ref i.tenant_id i.title ia.asset_id ia.incident_id ia.tenant_id iap.application_id '
+    + 'iap.incident_id iap.tenant_id it.incident_id it.technology_id it.tenant_id tec.id tec.item_number tec.kind tec.name tec.tenant_id',
+  spend_items: 'acc.account_name acc.account_number c.id c.name c.tenant_id comp.name csi.contract_id csi.spend_item_id la.analytics_text '
+    + 'si.currency si.description si.id si.item_number si.legacy_number si.notes si.product_name si.tenant_id sup.name',
+  capex_items: 'acc.account_name acc.account_number c.id c.name c.tenant_id ci.currency ci.description ci.id ci.item_number ci.legacy_number '
+    + 'ci.notes ci.product_name ci.tenant_id comp.name csi.contract_id csi.spend_item_id la.analytics_text sup.name',
+  interfaces: 'bp.name i.business_purpose i.criticality i.data_category i.data_class i.interface_id i.interface_reference i.lifecycle i.name '
+    + 'i.overview_notes sa.name ta.name',
+};
+/** The tables each function reads. */
+const TABLES: Record<string, string> = {
+  accounts: 'accounts chart_of_accounts search_index',
+  analytics_categories: 'analytics_categories search_index',
+  applications: 'application_owners applications search_index suppliers users',
+  assets: 'assets search_index',
+  budget_lines: 'spend_items',
+  business_processes: 'business_processes search_index',
+  capex_items: 'accounts companies contract_spend_items contracts search_index search_index_line_analytics spend_items suppliers',
+  chart_of_accounts: 'chart_of_accounts search_index',
+  companies: 'companies search_index',
+  connections: 'assets connection_protocols connections search_index',
+  contacts: 'contacts search_index suppliers',
+  contracts: 'companies contracts search_index suppliers',
+  departments: 'companies departments search_index',
+  documents: 'documents search_index',
+  incidents: 'applications assets documents incident_applications incident_assets incident_technologies incidents integrated_document_bindings '
+    + 'search_index technologies',
+  interfaces: 'applications business_processes interfaces search_index',
+  locations: 'location_sub_items locations search_index',
+  projects: 'companies departments portfolio_categories portfolio_project_team portfolio_projects portfolio_streams search_index users',
+  requests: 'companies departments portfolio_categories portfolio_request_team portfolio_requests portfolio_streams search_index users',
+  spend_items: 'accounts companies contract_spend_items contracts search_index search_index_line_analytics spend_items suppliers',
+  suppliers: 'search_index suppliers',
+  tasks: 'companies contracts incidents jsonb_array_elements_text portfolio_categories portfolio_projects portfolio_streams '
+    + 'portfolio_task_types search_index spend_items tasks users',
+  technologies: 'search_index technologies',
+  users: 'companies departments jsonb_array_elements_text portfolio_team_member_configs portfolio_teams roles search_index users',
+};
+
+/** The deployed functions hold what this file and `search-index-readable-vector.ts` know, and nothing else. */
+async function testNothingElseInTheIndex(runner: QueryRunner) {
+  const rows: Array<{ family: string; body: string }> = await runner.query(
+    `SELECT replace(proname::text, 'search_index_refresh_', '') AS family, pg_get_functiondef(oid) AS body
+       FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'search\\_index\\_refresh\\_%'`,
+  );
+  const sorted = (values: Iterable<string>) => [...new Set(values)].sort().join(' ');
+  const tables: Record<string, string> = {};
+  const fields: Record<string, string> = {};
+  for (const { family, body } of rows) {
+    tables[family] = sorted([...body.matchAll(/\b(?:FROM|JOIN)\s+(?:LATERAL\s+)?([a-z_]+)[\s(]/gi)].map((match) => match[1]));
+    if (!(family in FIELDS)) continue;
+    const words = /search_index_tsv\('A'[\s\S]*?(?=,\s*\w+\.updated_at,\s*now\(\))/.exec(body);
+    assert.ok(words, `${family}: the words of the entry`);
+    fields[family] = sorted([...words[0].matchAll(/\b([a-z_]\w*\.[a-z_]\w*)\b/g)].map((match) => match[1]));
+  }
+  const review = 'the deployed function changed: see the head of this spec';
+  assert.deepEqual(tables, TABLES, review);
+  assert.deepEqual(fields, FIELDS, review);
+}
+
 async function run() {
   const h = await createHarness();
   const failures: string[] = [];
@@ -360,6 +428,7 @@ async function run() {
         ['no trace of the name', () => testNoTraceOfTheName(h, runner, s)],
         ['former name', () => testFormerName(h, runner, s)],
         ['same words as the index', () => testSameWordsAsTheIndex(runner, s)],
+        ['nothing else in the index', () => testNothingElseInTheIndex(runner)],
       ] as Array<[string, () => Promise<void>]>) {
         await test().then(() => console.log(`ok - ${name}`), (error) => {
           failures.push(name);
