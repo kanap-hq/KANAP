@@ -834,7 +834,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
             {glpi && <Button variant="action" component={RouterLink} to="/it/settings/glpi">{t('pages.netbox.tabs.mappings')}</Button>}
             {glpi ? <GlpiReadButton glpi={glpi} onRefused={setRefusal} /> : !dropping && <Button variant="action" onClick={() => setDropping(true)}>{t(`${K}actions.otherFile`)}</Button>}
             <HistoryPanelButton><InventoryHistory /></HistoryPanelButton>
-            {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite + newSystems }))}
+            {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite + (ofSystems?.created ?? 0) }))}
           </>
         )}
       />

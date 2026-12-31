@@ -581,6 +581,16 @@ describe('Inventory import', () => {
       await waitFor(() => expect(screen.queryByRole('group', { name: /^Technologies/ })).not.toBeInTheDocument());
     });
 
+    it('counts on the button all that will be written, whatever is searched', async () => {
+      server = new FakeInventory([], Array.from({ length: 11 }, (_, index) => NEW(`h${index}`, `CEN-${index + 10}`)));
+      server.systems = ['CentOS Stream'];
+      show();
+      await writeButton(12);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'cen-13' } });
+      await heading('What will change (1)');
+      expect(await writeButton(12)).toBeEnabled();
+    });
+
     it('counts the technologies of the operating systems apart from the software linked', async () => {
       server = new FakeInventory([aSoftware('n1', 'Collector', { state: 'ready', reason: 'person', target: { kind: 'new', name: 'Collector', editor: null } })], [NEW()]);
       server.systems = ['Debian', 'Rocky Linux'];
