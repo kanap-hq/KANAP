@@ -58,7 +58,7 @@ The **Status** section is read-only: it is where every fact about the agent's cu
 - **Last check**: the outcome of the most recent check.
 - **Next check**: **Every N minutes**, following the **Check every (minutes)** setting, while the agent is watching. Otherwise **Not set**, because nothing is scheduled.
 - **Queue** (*N waiting · N in progress*): proposals waiting for your decision, and tickets the agent is working right now.
-- **N failed**, in red, when something stalled and won't retry on its own. These are the items you'll find under **Needs attention** in [Approvals](agents-approvals.md).
+- **N failed**, in red, when something stalled. A ticket whose checks keep failing is tried again a day later, or as soon as it changes. These are the items you'll find under **Needs attention** in [Approvals](agents-approvals.md).
 - **Runs today**, **Tokens today**, and **Cost today**, each as *used / cap*. These are the daily safety limits set on **Settings**, and this is where you notice an agent that is about to go quiet for the day. (Desk agents only. Monitoring agents don't meter this way, so the figures are hidden rather than shown as misleading zeros.)
 
 ### Test on a ticket

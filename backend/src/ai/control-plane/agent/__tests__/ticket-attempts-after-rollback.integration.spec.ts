@@ -2,6 +2,7 @@ import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import dataSource from '../../../../data-source';
+import { stampAttentionAcknowledged } from '../../agent-control/ai-agent-attention.util';
 import { AiAgentControlService } from '../../agent-control/ai-agent-control.service';
 import { AiAgentDefinition } from '../../entities/ai-agent-definition.entity';
 import { AiAgentWorkItem } from '../../entities/ai-agent-work-item.entity';
@@ -12,7 +13,7 @@ import { AiAgentWorkQueueService, markWorkItemAttemptFailure } from '../ai-agent
 
 /**
  * A ticket whose triage fails keeps its attempts, its delays and its cost after the savepoint of
- * the poller is rolled back, then waits for the ticket to change. Real PostgreSQL, migrations
+ * the poller is rolled back, then waits for the ticket to change or for a day to pass. Real PostgreSQL, migrations
  * applied: one of the failures is a database error, which aborts the transaction of the attempt.
  */
 
@@ -134,10 +135,25 @@ async function run() {
     item = await failing();
     assert.deepEqual([item.status, item.attempt_count, attempts], ['dead_letter', 3, 3]);
 
-    // The run of each attempt is kept, and counts toward the daily limits.
-    const kept = await manager.getRepository(AiRun).findOneByOrFail({ id: item.last_run_id!, tenant_id: tenantId });
-    assert.equal(kept.status, 'failed');
-    assert.equal((await queue.dailyUsageSummary(context, definition)).runs, 3);
+    // An attempt that failed before any model call takes nothing of the daily limits.
+    assert.equal((await queue.dailyUsageSummary(context, definition)).runs, 0);
+
+    // The same ticket, unchanged: it waits a day after the last attempt, whenever its row is
+    // acknowledged, and whatever an older row of the ticket becomes.
+    const unchanged = { id: '101', updatedAt: createdAt };
+    const readiness = async (hours: number) => (await queue.targetReviewReadiness(context, {
+      definition, ticket: unchanged, now: new Date(Date.now() + hours * 3_600_000),
+    })).ready;
+    assert.equal(await readiness(23), false, 'an unchanged ticket waits');
+    assert.equal(await readiness(25), true, 'and is queued again a day later');
+    await stampAttentionAcknowledged(manager, tenantId, { userId: null });
+    await items.update({ id: item.id }, { updated_at: new Date(Date.now() + 20 * 3_600_000) });
+    assert.equal(await readiness(25), true, 'an acknowledged row does not start the day again');
+    const later = await items.save(items.create({
+      ...(await failing()), id: randomUUID(), status: 'completed', attempt_count: 1, created_at: new Date(Date.now() + 1000), updated_at: new Date(),
+    }));
+    assert.equal(await readiness(0), true, 'a later analysis succeeded: the older failure no longer holds the ticket');
+    await items.delete({ id: later.id });
 
     await poller.pollTenant(context);
     assert.equal(await items.countBy({ tenant_id: tenantId, source_object_ref: '101' }), 1, 'an unchanged ticket is not queued again');
@@ -149,12 +165,28 @@ async function run() {
     // What a failed attempt used is counted, and stops the day like any other run.
     const queued = await items.findOneByOrFail({ tenant_id: tenantId, source_object_ref: '101', status: 'failed' });
     await assert.rejects(queue.runWorkItemInSavepoint(context, queued.id, async () => {
-      const error = new Error('The model answered, the write failed.');
+      const error = new Error('The model answered, the write failed. password=hunter22');
       markWorkItemAttemptFailure(error, queued.id, { runId: randomUUID(), estimatedTokens: 12_000, estimatedCostEur: 0.02 });
       throw error;
     }));
     const usage = await queue.dailyUsageSummary(context, definition);
-    assert.deepEqual([usage.runs, usage.estimatedTokens, usage.reachedReasons], [5, 12_000, ['daily_token_cap']]);
+    assert.deepEqual([usage.runs, usage.estimatedTokens, usage.reachedReasons], [1, 12_000, ['daily_token_cap']]);
+    const kept = await manager.getRepository(AiRun).findOneByOrFail({ id: (await items.findOneByOrFail({ id: queued.id })).last_run_id!, tenant_id: tenantId });
+    assert.equal(kept.status, 'failed');
+    assert.doesNotMatch(JSON.stringify(kept.output_summary), /hunter22/);
+
+    // A message PostgreSQL cannot store as it is: the attempt still counts when the message can be
+    // cleaned, and the cycle goes on in any case.
+    const failWith = (message: string) => assert.rejects(queue.runWorkItemInSavepoint(context, queued.id, async () => {
+      const error = new Error(message);
+      markWorkItemAttemptFailure(error, queued.id, { runId: null, estimatedTokens: 0, estimatedCostEur: 0 });
+      throw error;
+    }), (error: Error) => error.message === message);
+    await items.update({ id: queued.id }, { status: 'failed', attempt_count: 0 });
+    await failWith(`${'x'.repeat(499)}\u{1F600}\0`);
+    assert.equal((await items.findOneByOrFail({ id: queued.id })).attempt_count, 1);
+    await failWith('half \uD83D character');
+    assert.equal((await items.findOneByOrFail({ id: queued.id })).attempt_count, 1, 'the transaction is still usable');
 
     console.log('ticket-attempts-after-rollback.integration.spec: ok');
   } finally {
