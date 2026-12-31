@@ -43,15 +43,15 @@ function Where() {
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><App /><Where /></MemoryRouter>);
 
 describe('App routes: the address of a record', () => {
-  it.each(['/it/interfaces/ids', '/it/interfaces/job-runners/overview', '/it/applications/ids'])('says that %s is no record', async (path) => {
+  it.each(['/it/interfaces/ids', '/it/interfaces/job-runners/overview', '/it/interfaces/JOBS', '/it/applications/ids'])('says that %s is no record', async (path) => {
     open(path);
     expect(await screen.findByText('recordNotFound.message')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'recordNotFound.backToList' })).toHaveAttribute('href', path.split('/').slice(0, 3).join('/'));
     expect(screen.queryByText(/ page$/)).toBeNull();
   });
 
-  // A new record, a reference, a uuid, and the free code an old link may name an interface by.
-  it.each(['new', 'INT-12', 'int-12-billing', '3f1c9a52-7d4e-4b8a-9c21-5e6f7a8b9c01', 'SAP-ORDERS'])('opens /it/interfaces/%s', async (id) => {
+  // A new record, a reference, a uuid, and the free code an old link may name an interface by, in any case.
+  it.each(['new', 'INT-12', 'int-12-billing', '3f1c9a52-7d4e-4b8a-9c21-5e6f7a8b9c01', 'SAP-ORDERS', 'sap-orders', 'crm'])('opens /it/interfaces/%s', async (id) => {
     open(`/it/interfaces/${id}/overview`);
     expect(await screen.findByText('interface page')).toBeInTheDocument();
   });
