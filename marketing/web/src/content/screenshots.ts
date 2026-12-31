@@ -26,8 +26,9 @@ export const FEATURE_SCREENSHOTS = {
     '/screenshots/it-applications-2026-11-09.png',
     '/screenshots/it-interface-technical-2026-11-09.png',
     '/screenshots/it-assets-2026-11-09.png',
+    '/screenshots/blog/inventory-import-review-2026-12-31.png',
     '/screenshots/release-26-10-6-technology-2026-11-09.png',
-    '/screenshots/release-26-10-6-vulnerabilities-2026-11-09.png',
+    '/screenshots/blog/vulnerabilities-updates-2026-12-31.png',
     '/screenshots/it-interface-map-2026-11-09.png',
   ],
   portfolio: [

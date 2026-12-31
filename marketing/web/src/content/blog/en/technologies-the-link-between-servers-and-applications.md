@@ -73,7 +73,7 @@ Your technologies can be entered as you go or in bulk.
 Once the technologies are linked, the questions from the introduction get their answer with no extra work.
 
 - **End of support can't be missed**: the report names the servers and applications using a version that reaches end of support, within the horizon you choose.
-- **Vulnerabilities**: published vulnerabilities are matched version by version, all the way to business applications. This is the subject of the article [Vulnerabilities: from the CVE to the business application](/blog/vulnerabilities-from-cve-to-business-application).
+- **Vulnerabilities**: published vulnerabilities are matched version by version, all the way to business applications. This is the subject of the article [Vulnerability management: how Kadratis helps you](/blog/vulnerability-management-updates-to-make).
 - **Privileged access**: a directory service such as Entra ID is placed in an administration zone, for example Tier 0. The zones view flags the servers that carry a directory outside the most sensitive zone.
 - **Cost**: a technology's Relations tab gathers its contracts, with their due date and annual amount, and its budget lines, with their total. What vSphere costs can be read on its record, next to the servers that carry it.
 
