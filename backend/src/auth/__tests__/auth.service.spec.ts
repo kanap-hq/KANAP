@@ -6,7 +6,7 @@ import * as argon2 from 'argon2';
 import { AuthService, FIXED_PASSWORD_HASH } from '../auth.service';
 import { JwtAuthGuard } from '../jwt-auth.guard';
 import { ACCESS_TOKEN_PURPOSE, PASSWORD_RESET_PURPOSE } from '../access-token.util';
-import { deriveSecret } from '../token-secret.util';
+import { deriveSecret, getPasswordResetSecret } from '../token-secret.util';
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -243,6 +243,44 @@ async function testPasswordResetConsumesTokenAndRevokesSessions() {
   await assert.rejects(() => service.resetPasswordWithToken(token, 'OtherPassword!2026'));
 }
 
+/** A refused link always gets the same answer: it never says whether the link or the account existed. */
+async function testEveryRefusedResetLinkGetsTheSameAnswer() {
+  process.env.JWT_SECRET = 'auth-service-spec-secret';
+  const saved: any[] = [];
+  const resetTokenRepo = {
+    manager: { query: async () => [] },
+    create: (value: any) => ({ id: `link-${saved.length}`, ...value }),
+    save: async (value: any) => { saved.push(value); return value; },
+    findOne: async ({ where }: any) => saved.find((link) => link.token_hash === where.token_hash && !link.used_at) ?? null,
+    update: async () => ({ affected: 1 }),
+  };
+  const person = { id: 'user-1', email: 'user@example.com', tenant_id: 'tenant-1', status: 'enabled', role: { role_name: 'Member' } };
+  let account: any = person;
+  const service = new AuthService({ findById: async () => account } as any, {} as any, resetTokenRepo as any);
+  const issued = () => service.createPasswordResetToken({ id: 'user-1', email: person.email, tenant_id: 'tenant-1' });
+  const cases: Array<[string, () => Promise<string>, any?]> = [
+    ['no link at all', async () => 'nothing'],
+    ['another kind of token', async () => {
+      const claims = jwt.decode(await issued()) as any;
+      return jwt.sign({ ...claims, purpose: 'other' }, getPasswordResetSecret());
+    }],
+    ['a used link', async () => { const token = await issued(); saved[saved.length - 1].used_at = new Date(); return token; }],
+    ['an expired link', async () => { const token = await issued(); saved[saved.length - 1].expires_at = new Date(0); return token; }],
+    ['a deleted account', issued, null],
+    ['another address', issued, { ...person, email: 'moved@example.com' }],
+    ['a disabled account', issued, { ...person, status: 'disabled' }],
+    ['an account of the company sign-in', issued, { ...person, external_auth_provider: 'entra' }],
+  ];
+  for (const [label, link, holder = person] of cases) {
+    const token = await link();
+    account = holder;
+    await assert.rejects(() => service.resetPasswordWithToken(token, 'NextPassword!2026'), (error: any) => {
+      assert.deepEqual(error.getResponse?.(), { code: 'PASSWORD_LINK_INVALID', message: 'invalid or expired token' }, label);
+      return true;
+    });
+  }
+}
+
 async function testEveryAccessTokenPathIsMarkedAsAnAccessToken() {
   process.env.JWT_SECRET = 'auth-service-spec-secret';
   // No deadline: the guard refuses a token without the marker, so each acceptance below proves
@@ -446,6 +484,7 @@ async function run() {
   await testRefreshAccessTokenRejectsTenantMismatchAndMintsTenantBoundTokens();
   await testRevokeTokenDeletesByHashAndTenant();
   await testPasswordResetConsumesTokenAndRevokesSessions();
+  await testEveryRefusedResetLinkGetsTheSameAnswer();
   await testEveryAccessTokenPathIsMarkedAsAnAccessToken();
   await testLegacyPasswordResetTokenSignedWithJwtSecretIsRejected();
   await testEveryRefusedSignInRunsOnePasswordCheck();

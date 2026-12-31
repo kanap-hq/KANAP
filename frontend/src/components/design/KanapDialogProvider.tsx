@@ -246,8 +246,13 @@ export function KanapDialogProvider({ children }: { children: React.ReactNode })
   );
 }
 
+/** The dialogs, or null outside the provider: for a shared component some screens mount without it. */
+export function useOptionalKanapDialogs() {
+  return React.useContext(KanapDialogContext);
+}
+
 export function useKanapDialogs() {
-  const context = React.useContext(KanapDialogContext);
+  const context = useOptionalKanapDialogs();
   if (!context) {
     throw new Error('useKanapDialogs must be used inside KanapDialogProvider');
   }

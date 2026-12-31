@@ -27,6 +27,7 @@ import { languageOf, parseDateOrder, parseDecimalMark } from '../common/csv-shee
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvExportBody } from '../common/csv/send-csv-export';
+import { InvitationRateLimit } from './invitation-rate-limit';
 import { parseInviteSignIn } from './invite-sign-in';
 import { isContactRole } from '../roles/system-roles';
 import { OWN_LAST_ROLE_MESSAGE, peopleHoldingAFormerMainRole, readAdditionalRoleIds, readPersonRoles, withMainRole, writePersonRoles } from './person-roles';
@@ -353,6 +354,7 @@ export class UsersController {
   }
 
   @ReservedToUnscopedDataAccess()
+  @InvitationRateLimit()
   @Post(':id/invite')
   @UseGuards(PermissionGuard)
   @RequireLevel('users', 'admin')

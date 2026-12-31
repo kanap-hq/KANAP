@@ -1,15 +1,17 @@
 import TextTooltip from '../../../components/workspace/TextTooltip';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Checkbox,
   Dialog,
   FormControlLabel,
   IconButton,
+  Paper,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
   Typography,
+  useTheme,
 } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import ViewListIcon from '@mui/icons-material/ViewList';
@@ -18,11 +20,10 @@ import CloseIcon from '@mui/icons-material/Close';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import ImageIcon from '@mui/icons-material/Image';
 import { useTranslation } from 'react-i18next';
-import { Gantt } from '@svar-ui/react-gantt';
+import { Gantt, WillowDark } from '@svar-ui/react-gantt';
 import type { IApi } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import api from '../../../api';
-import LightModeIsland from '../../../components/LightModeIsland';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { useKanapDialogs } from '../../../components/design';
 import { getDotColor, MILESTONE_STATUS_COLORS, PHASE_STATUS_COLORS } from '../../../utils/statusColors';
@@ -30,6 +31,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
 import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
+import { GANTT_LIBRARY_SX } from './gantt-library-sx';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 
 interface ProjectPhase {
@@ -60,21 +62,25 @@ interface Props {
   tableView: React.ReactNode; // The existing table view to render
 }
 
-// Bar colors derive from the centralized status palette (utils/statusColors.ts).
-// The gantt renders inside a LightModeIsland, so the light-mode hexes apply.
-const STATUS_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(PHASE_STATUS_COLORS).map(([status, mui]) => [status, getDotColor(mui, 'light')]),
-);
+// Colors derive from the centralized status palette (utils/statusColors.ts).
+const phaseColor = (status: string, mode: 'light' | 'dark'): string =>
+  getDotColor(PHASE_STATUS_COLORS[status] ?? PHASE_STATUS_COLORS.pending, mode);
 
-const MILESTONE_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(MILESTONE_STATUS_COLORS).map(([status, mui]) => [status, getDotColor(mui, 'light')]),
-);
+const milestoneColor = (status: string, mode: 'light' | 'dark'): string =>
+  getDotColor(MILESTONE_STATUS_COLORS[status] ?? MILESTONE_STATUS_COLORS.pending, mode);
+
+const CHART_SURFACE_SX = { p: 0, bgcolor: 'background.default', borderRadius: 1, overflow: 'hidden' } as const;
 
 // Shared chart container styling — used both inline and in the fullscreen dialog.
 const GANTT_CONTAINER_SX = {
   height: '100%',
   minHeight: 0,
   overflow: 'hidden',
+  ...GANTT_LIBRARY_SX,
+  // The task template paints the status. The dark theme's blue layer would show under it.
+  '& .wx-gantt .wx-bar.wx-task, & .wx-gantt .wx-bar.wx-task .wx-progress-percent': {
+    background: 'transparent',
+  },
   // Constrain the SVAR Gantt root to the container so its internal chart area is
   // bounded and renders its own horizontal scrollbar (mirrors PortfolioGantt).
   '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
@@ -135,6 +141,9 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   const { t } = useTranslation(['portfolio', 'errors']);
   const dialogs = useKanapDialogs();
   const locale = useLocale();
+  const theme = useTheme();
+  const mode = theme.palette.mode;
+  const ChartTheme = mode === 'dark' ? WillowDark : Fragment;
   const [viewMode, setViewMode] = useState<'table' | 'gantt'>('table');
   const [zoom, setZoom] = useState<ZoomLevel>('week');
   const [showMilestones, setShowMilestones] = useState(true);
@@ -394,6 +403,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   }, [scrollTodayIntoView, syncTodayLine]);
 
   // Keep the line synchronized on reflow (zoom / data / resize changes).
+  // A change of theme mounts the chart again: the observer follows the new one.
   useEffect(() => {
     if (viewMode !== 'gantt') return undefined;
     const timers: number[] = [];
@@ -416,14 +426,14 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       timers.forEach((timer) => window.clearTimeout(timer));
       observer?.disconnect();
     };
-  }, [viewMode, zoom, ganttTasks.length, scrollTodayIntoView, syncTodayLine]);
+  }, [viewMode, mode, zoom, ganttTasks.length, scrollTodayIntoView, syncTodayLine]);
 
   // Custom task template for phase bars (status colors) and milestone diamonds.
   const taskTemplate = useCallback(({ data }: { data: any }) => {
     if (!data) return null;
 
     if (data.type === 'milestone') {
-      const color = MILESTONE_COLORS[data._status] || MILESTONE_COLORS.pending;
+      const color = milestoneColor(data._status, mode);
       return (
         <TextTooltip asChild title={data.text}>
           <div
@@ -433,8 +443,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       );
     }
 
-    const status = data._status || 'pending';
-    const color = STATUS_COLORS[status] || STATUS_COLORS.pending;
+    const color = phaseColor(data._status, mode);
     return (
       <div
         style={{
@@ -444,7 +453,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
           display: 'flex',
           alignItems: 'center',
           paddingLeft: '8px',
-          color: '#fff',
+          color: theme.palette.getContrastText(color),
           fontSize: '11px',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -454,10 +463,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
         {data.text}
       </div>
     );
-  }, []);
+  }, [mode, theme]);
 
   // Export the chart as PNG by redrawing the current rows over the displayed
   // range (period + milestone setting), independent of the on-screen viewport.
+  // The image keeps its light drawing whatever the theme.
   const handleExportPng = useCallback(async () => {
     if (ganttTasks.length === 0) return;
     const rows = ganttTasks.map((task) => ({
@@ -467,8 +477,8 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       end: task.end,
       type: task.type,
       color: task.type === 'milestone'
-        ? (MILESTONE_COLORS[(task as any)._status] || MILESTONE_COLORS.pending)
-        : (STATUS_COLORS[(task as any)._status] || STATUS_COLORS.pending),
+        ? milestoneColor((task as any)._status, 'light')
+        : phaseColor((task as any)._status, 'light'),
     }));
     try {
       await exportProjectTimelineGanttAsPng({
@@ -499,27 +509,29 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     }
     return (
       <Box ref={attachRef ? containerRef : undefined} sx={GANTT_CONTAINER_SX}>
-        <Gantt
-          key={chartVersion}
-          tasks={ganttTasks}
-          scales={scales}
-          start={startDate}
-          end={chartEnd}
-          cellWidth={cellWidth}
-          cellHeight={38}
-          autoScale={false}
-          columns={[
-            // No flexgrow: a growing grid column squeezes the chart to a sliver and
-            // hides its horizontal scroll. Fixed width keeps the chart usable (mirrors
-            // PortfolioGantt).
-            { id: 'text', header: t('workspace.project.fields.phase'), width: 200 },
-          ]}
-          highlightTime={highlightTime}
-          taskTemplate={taskTemplate}
-          readonly={!canManage}
-          onUpdateTask={handleGanttUpdate}
-          init={handleInit}
-        />
+        <ChartTheme>
+          <Gantt
+            key={chartVersion}
+            tasks={ganttTasks}
+            scales={scales}
+            start={startDate}
+            end={chartEnd}
+            cellWidth={cellWidth}
+            cellHeight={38}
+            autoScale={false}
+            columns={[
+              // No flexgrow: a growing grid column squeezes the chart to a sliver and
+              // hides its horizontal scroll. Fixed width keeps the chart usable (mirrors
+              // PortfolioGantt).
+              { id: 'text', header: t('workspace.project.fields.phase'), width: 200 },
+            ]}
+            highlightTime={highlightTime}
+            taskTemplate={taskTemplate}
+            readonly={!canManage}
+            onUpdateTask={handleGanttUpdate}
+            init={handleInit}
+          />
+        </ChartTheme>
       </Box>
     );
   };
@@ -595,11 +607,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
 
       {/* Gantt View */}
       {viewMode === 'gantt' && (
-        <LightModeIsland sx={{ p: 0 }}>
+        <Paper variant="outlined" sx={CHART_SURFACE_SX}>
           <Box sx={{ height: 400 }}>
             {renderGanttSurface(!fullscreen)}
           </Box>
-        </LightModeIsland>
+        </Paper>
       )}
 
       {/* Fullscreen Gantt — same chart at the current period and display settings. */}
@@ -628,11 +640,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
               </IconButton>
             </Tooltip>
           </Box>
-          <LightModeIsland sx={{ p: 0, flex: 1, minHeight: 0 }}>
+          <Paper variant="outlined" sx={{ ...CHART_SURFACE_SX, flex: 1, minHeight: 0 }}>
             <Box sx={{ height: '100%' }}>
               {renderGanttSurface(fullscreen)}
             </Box>
-          </LightModeIsland>
+          </Paper>
         </Box>
       </Dialog>
     </Box>

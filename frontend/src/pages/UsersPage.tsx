@@ -1,14 +1,15 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import PageHeader from '../components/PageHeader';
 import ServerDataGrid, { EnhancedColDef, type ListRequest } from '../components/ServerDataGrid';
-import { ICellRendererParams } from 'ag-grid-community';
-import { Button, Stack, Box, IconButton, Menu, MenuItem, useTheme } from '@mui/material';
+import { ICellRendererParams, IRowNode } from 'ag-grid-community';
+import { Button, Stack, Box, IconButton, Menu, MenuItem, Typography, useTheme } from '@mui/material';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import { levelCellSx, wholeCellLinkSx } from '../components/grid/renderers';
 import CsvExportDialog from '../components/csv/CsvExportDialog';
 import CsvImportDialog from '../components/csv/CsvImportDialog';
 import api from '../api';
 import { useAuth } from '../auth/AuthContext';
+import { DeleteConfirmKept } from '../components/DeleteConfirmDialog';
 import DeleteSelectedButton from '../components/DeleteSelectedButton';
 import { recordRefusal, recordsInUseCheck } from '../utils/deleteCheck';
 import { deleteFailureReason } from '../utils/deleteRefusal';
@@ -24,7 +25,7 @@ import CheckboxSetFloatingFilter from '../components/CheckboxSetFloatingFilter';
 import { useDataAccessLimited } from '../auth/dataAccess';
 import { userAccessColumnText } from '../components/dataAccess/dataAccess';
 import UserDialog, { type UserDialogTab } from './users/UserDialog';
-import { postInvite, useInviteConfirm, type InviteChoice } from './users/inviteConfirm';
+import { postInvite, postInvites, useInviteConfirm, type InviteChoice } from './users/inviteConfirm';
 import { roleLabel } from '../utils/roleLabel';
 import { ImportLabel } from '../components/csv/importFiles';
 
@@ -422,20 +423,35 @@ export default function UsersPage() {
     if (!choice) return;
     setInviting(true);
     try {
-      const results = await Promise.allSettled(
-        selectedRows.map((row) => postInvite(row.id, choice))
-      );
-      const success = results.filter((r) => r.status === 'fulfilled').length;
-      const failed = results.length - success;
-      if (failed === 0) {
-        await dialogs.alert(t('users.messages.inviteSuccess', { count: success }));
-      } else {
-        await dialogs.alert(t('users.messages.invitePartialFail', { count: success, failed }));
-      }
+      const { left, refusals, limit } = await postInvites(selectedRows, choice);
+      const success = selectedRows.length - left.length;
       setRefreshKey((k) => k + 1);
-    } catch (err) {
-      console.error(err);
-      await dialogs.alert(t('users.messages.inviteFailed'));
+      // The people invited are no longer selected, in the list on screen or not: the next click sends
+      // to the others alone.
+      const notInvited = new Set(left);
+      const invitedIds = new Set(selectedRows.filter((row) => !notInvited.has(row)).map((row) => String(row.id)));
+      gridApiRef.current?.getSelectedNodes?.()?.forEach((node: IRowNode) => {
+        if (invitedIds.has(String(node.id))) node.setSelected(false);
+      });
+      if (left.length === 0) {
+        await dialogs.alert(t('users.messages.inviteSuccess', { count: success }));
+        return;
+      }
+      await dialogs.alert({
+        message: (
+          <>
+            {!!limit && <Typography variant="body2" sx={{ mb: 2 }}>{getApiErrorMessage(limit, t, '')}</Typography>}
+            <DeleteConfirmKept
+              label={t('users.messages.invitePartialFail', { count: success, failed: left.length })}
+              items={left.map((row) => ({
+                id: row.id,
+                name: userDisplayName(row),
+                reason: refusals.has(row) ? getApiErrorMessage(refusals.get(row), t, '') : undefined,
+              }))}
+            />
+          </>
+        ),
+      });
     } finally {
       setInviting(false);
     }
