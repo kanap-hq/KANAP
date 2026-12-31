@@ -165,6 +165,7 @@
       "helpdesk": "Helpdesk",
       "description": "Beschreibung",
       "connection": "Verbindung",
+      "connectionHint": "Es ist noch kein Ticketsystem verbunden. Verbinden Sie eines unter Integrationen und erstellen Sie dann den Agenten.",
       "manageConnections": "Integrationen verwalten",
       "reviewBody": "Der Agent wird als Nicht gestartet erstellt. Legen Sie in den Einstellungen fest, was er überwacht, testen Sie ihn mit einem Ticket und aktivieren Sie ihn dann.",
       "cancel": "Abbrechen",

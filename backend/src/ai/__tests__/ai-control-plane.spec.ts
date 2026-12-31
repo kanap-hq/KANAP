@@ -115,6 +115,7 @@ import { AiApprovalPolicyResolverService } from '../control-plane/policy/ai-appr
 import { AiAutonomyCeilingService } from '../control-plane/policy/ai-autonomy-ceiling.service';
 import { AiAutonomyDemotionService } from '../control-plane/policy/ai-autonomy-demotion.service';
 import { AiAutonomyRoutineService } from '../control-plane/policy/ai-autonomy-routine.service';
+import { AiSettings } from '../ai-settings.entity';
 import { AiAdapterConfig } from '../control-plane/providers/adapter-config.entity';
 import { AiAdapterConfigService } from '../control-plane/providers/adapter-config.service';
 import { isAwxLiveDryRunGateEnabled, MockAutomationProvider } from '../control-plane/providers/mocks/mock-automation.provider';
@@ -408,6 +409,7 @@ function createMemoryManager() {
         const filters: Array<{ condition: string; params?: Record<string, any> }> = [];
         let order: { field: string; direction: 'ASC' | 'DESC' } | null = null;
         let takeValue: number | null = null;
+        let skipValue = 0;
         const builder: any = {
           where: (condition: string, params?: Record<string, any>) => {
             filters.length = 0;
@@ -426,11 +428,18 @@ function createMemoryManager() {
             takeValue = value;
             return builder;
           },
+          // The rows of one date keep the order they were stored in.
+          addOrderBy: () => builder,
+          skip: (value: number) => {
+            skipValue = value;
+            return builder;
+          },
           getMany: async () => {
             let result = rows.filter((row) => filters.every((filter) => matchesQueryCondition(row, filter.condition, filter.params)));
             if (order) {
               result = applyOrderAndTake(result, { order: { [order.field]: order.direction } });
             }
+            result = result.slice(skipValue);
             if (takeValue != null) {
               result = result.slice(0, takeValue);
             }
@@ -17969,9 +17978,26 @@ async function testHelpdeskPollOnAgentlessTenantIsDisabled() {
 
 // The internal notes setting: written "used" on a new agent, kept by an update that does not
 // give it, and only "used" or "ignored".
+async function connectTicketing(context: any, providerKey = 'mock') {
+  const repo = context.manager.getRepository(AiAdapterConfig);
+  await repo.save(repo.create({
+    tenant_id: context.tenantId,
+    provider_kind: 'ticketing',
+    provider_key: providerKey,
+    implementation: 'mock',
+    environment: 'sandbox',
+    enabled: true,
+    credential_ref_json: { kind: 'none' },
+    live_test_safety: 'mock_only',
+    created_at: new Date(),
+    updated_at: new Date(),
+  }));
+}
+
 async function testTheInternalNotesSettingIsKeptUnlessAnUpdateGivesIt() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk reading notes' });
@@ -18021,6 +18047,7 @@ async function testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes(
   const LIBRARY_ID = '6f1c2b0e-8d4a-4c1e-9b7a-3e5d2c1f0a94';
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk kept sources' });
@@ -18045,6 +18072,7 @@ async function testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes(
 async function testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk kept closed' });
@@ -18077,6 +18105,7 @@ async function testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem() {
 async function testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabilities() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk from defaults' });
@@ -18112,6 +18141,32 @@ async function testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabiliti
     (asked.agent_definition.scope_policy_json as any)?.knowledge_sources?.knowledge,
     { enabled: true, all_libraries: false, library_ids: [LIBRARY_ID] },
   );
+}
+
+async function testAHelpdeskAgentIsCreatedOnAConnectionThatIsSetUp() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, new AiAgentWorkQueueService());
+  const glpi = { provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } } };
+  const refused = (error: any) => error?.getResponse?.()?.code === 'AGENT_TICKETING_CONNECTION_MISSING';
+  const boundTo = async (input: Record<string, unknown>) => {
+    const created = await service.createAgentDefinition(context, { name: 'Desk', ...input });
+    return (created.agent_definition.provider_bindings_json as any).ticketing.provider_key;
+  };
+
+  await assert.rejects(() => boundTo({}), refused, 'nothing is connected');
+  await assert.rejects(() => boundTo(glpi), refused, 'GLPI is not connected');
+  await connectTicketing(context, 'desk-a');
+  assert.equal(await boundTo({}), 'desk-a');
+  await assert.rejects(() => boundTo(glpi), refused);
+  await connectTicketing(context, 'desk-b');
+  await assert.rejects(() => boundTo({}), refused, 'two connections: the caller chooses');
+  const settings = manager.getRepository(AiSettings);
+  await settings.save(settings.create({
+    tenant_id: context.tenantId, glpi_enabled: true, glpi_url: 'https://glpi.example.invalid', glpi_user_token_encrypted: 'token',
+  }));
+  assert.equal(await boundTo({}), 'glpi', 'the GLPI connection of the settings is the default');
+  assert.equal(await boundTo(glpi), 'glpi');
 }
 
 async function testCreateSreAgentFromCodeDefaultsUsesA1AndCapabilities() {
@@ -18705,6 +18760,7 @@ async function run() {
   await testListAgentDefinitionsOnVirginTenantStaysEmpty();
   await testHelpdeskPollOnAgentlessTenantIsDisabled();
   await testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabilities();
+  await testAHelpdeskAgentIsCreatedOnAConnectionThatIsSetUp();
   await testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem();
   await testTheInternalNotesSettingIsKeptUnlessAnUpdateGivesIt();
   await testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes();

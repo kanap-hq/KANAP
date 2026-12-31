@@ -745,6 +745,8 @@ export type AiAgentControlTargetLink = {
   url: string;
 };
 
+export type AiAgentControlActionPage = { items: AiAgentControlActionRequest[]; next_offset: number | null };
+
 export type AiAgentControlQueueOverview = {
   definitions: AiAgentControlAgentDefinition[];
   work_items: AiAgentControlWorkItem[];
@@ -756,6 +758,8 @@ export type AiAgentControlQueueOverview = {
   // Fleet LLM spend across every agent of the tenant (desk + SRE), today and
   // over the trailing 7 days.
   cost?: { today_eur: number; last_7_days_eur: number };
+  // The connections set up in the space, by provider key: the ones a new agent can use.
+  connections?: { ticketing: string[]; monitoring: string[] };
   helpdesk?: {
     summary: AiAgentControlHelpdeskSummary | null;
     summaries?: AiAgentControlHelpdeskSummary[];
@@ -1662,7 +1666,7 @@ export const aiAgentControlApi = {
     const res = await api.get(`/ai/admin/control-plane/runs/${id}`);
     return res.data;
   },
-  async listActions(params?: { limit?: number; status?: string }): Promise<{ items: AiAgentControlActionRequest[] }> {
+  async listActions(params?: { limit?: number; status?: string; offset?: number }): Promise<AiAgentControlActionPage> {
     const res = await api.get('/ai/admin/control-plane/actions', { params });
     return res.data;
   },

@@ -65,6 +65,8 @@ The **Status** section is read-only: it is where every fact about the agent's cu
 
 **Test on a ticket** runs the agent once against a single ticket you name. It is the fastest way to see how it behaves before you let it watch on its own, or to check its reasoning on a specific case. Type a ticket number (for example `64`) and press **Run test**. The agent does a full pass on just that ticket; whatever it proposes lands in the **Approvals** tab for your review like any other work. Nothing is sent to the requester without approval.
 
+The ticket has to be one the agent watches: outside its targeting, the test is refused with a short explanation. An agent administrator can test the agent on any ticket. The same rule applies to **Re-run analysis** in [Approvals](agents-approvals.md), and to alerts.
+
 A monitoring agent gets **Test on an alert** instead: give it an alert ID and its diagnosis appears underneath, in the same dossier layout as a stored one.
 
 Testing works in **Manual only** as well as in **Watching**, which is exactly the point: it is the companion to a not-yet-trusted agent.

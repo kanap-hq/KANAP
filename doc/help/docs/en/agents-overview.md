@@ -90,7 +90,7 @@ Admins get a **New agent** button at the top right of the page. It opens a dialo
 
 - **Agent type**: **Helpdesk** or **Infrastructure monitoring (SRE)**. Name and description come pre-filled with sensible defaults, which are swapped if you change type and haven't edited them yourself.
 - **Name** and **Description**.
-- **Connection**: the ticketing system (**GLPI**) for a helpdesk agent, or the **Monitoring tool** for an SRE one. **Manage integrations** jumps to **Administration → Integrations** if the connection isn't set up yet. If no monitoring tool is connected, the agent is still created. It just stays inactive until one is.
+- **Connection**: the ticketing system (**GLPI**) for a helpdesk agent, or the **Monitoring tool** for an SRE one. Only the connections set up in your workspace are listed. **Manage integrations** jumps to **Administration → Integrations** if the connection isn't set up yet. A helpdesk agent needs a connected ticketing tool: connect one first, then create the agent. If no monitoring tool is connected, a monitoring agent is still created. It just stays inactive until one is.
 
 Watching, targeting, and limits are not collected here. **Create** opens the new agent's **Settings** tab on its [workspace](agents-workspace.md), where you finish that setup. The agent is always created as **Not started**, so nothing runs until you set its run mode. The recommended path is to finish Settings, put the agent in **Manual only** and test it on real tickets (or alerts), then move it to **Watching** once you trust its output.
 

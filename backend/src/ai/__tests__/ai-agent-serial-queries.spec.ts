@@ -190,6 +190,7 @@ async function testHelpdeskSummariesAreSerial() {
         finds += 1;
         return finds === 1 ? definitions : [];
       }),
+      findOne: () => track.occupy(() => null),
       createQueryBuilder: () => queryBuilder(track.occupy, () => []),
     }),
   };

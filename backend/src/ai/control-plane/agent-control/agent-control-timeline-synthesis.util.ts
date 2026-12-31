@@ -181,6 +181,8 @@ type TriageNoteTexts = {
   header: string;
   footer: string;
   ticket: (id: string, title: string) => string;
+  alert: (id: string) => string;
+  preparedAt: (date: string) => string;
   status: (value: string) => string;
   priority: (value: string) => string;
   historyHeading: string;
@@ -221,7 +223,9 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
   en: {
     header: `[${PRODUCT_NAME} triage proposal]`,
     footer: `No external change has been made. This note was prepared by ${PRODUCT_NAME} and requires human approval before posting.`,
-    ticket: (id, title) => `Ticket #${id} - ${title}`,
+    ticket: (id, title) => (title ? `Ticket #${id} - ${title}` : `Ticket #${id}`),
+    alert: (id) => `Alert: ${id}`,
+    preparedAt: (date) => `Prepared on ${date}`,
     status: (value) => `Status: ${value}`,
     priority: (value) => `Priority: ${value}`,
     historyHeading: 'Ticket history considered:',
@@ -264,7 +268,9 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
   fr: {
     header: `[Proposition de ${PRODUCT_NAME} pour le ticket]`,
     footer: `Aucune modification externe n'a été faite. Cette note a été préparée par ${PRODUCT_NAME} et doit être approuvée par une personne avant publication.`,
-    ticket: (id, title) => `Ticket #${id} - ${title}`,
+    ticket: (id, title) => (title ? `Ticket #${id} - ${title}` : `Ticket #${id}`),
+    alert: (id) => `Alerte : ${id}`,
+    preparedAt: (date) => `Préparée le ${date}`,
     status: (value) => `Statut : ${value}`,
     priority: (value) => `Priorité : ${value}`,
     historyHeading: 'Historique du ticket pris en compte :',
@@ -307,7 +313,9 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
   de: {
     header: `[${PRODUCT_NAME}-Vorschlag zum Ticket]`,
     footer: `Es wurde keine externe Änderung vorgenommen. Diese Notiz wurde von ${PRODUCT_NAME} vorbereitet und muss vor dem Veröffentlichen von einer Person freigegeben werden.`,
-    ticket: (id, title) => `Ticket #${id} - ${title}`,
+    ticket: (id, title) => (title ? `Ticket #${id} - ${title}` : `Ticket #${id}`),
+    alert: (id) => `Alarm: ${id}`,
+    preparedAt: (date) => `Vorbereitet am ${date}`,
     status: (value) => `Status: ${value}`,
     priority: (value) => `Priorität: ${value}`,
     historyHeading: 'Berücksichtigter Ticketverlauf:',
@@ -350,7 +358,9 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
   es: {
     header: `[Propuesta de ${PRODUCT_NAME} para el ticket]`,
     footer: `No se ha realizado ningún cambio externo. Esta nota la ha preparado ${PRODUCT_NAME} y debe aprobarla una persona antes de publicarse.`,
-    ticket: (id, title) => `Ticket #${id} - ${title}`,
+    ticket: (id, title) => (title ? `Ticket #${id} - ${title}` : `Ticket #${id}`),
+    alert: (id) => `Alerta: ${id}`,
+    preparedAt: (date) => `Preparada el ${date}`,
     status: (value) => `Estado: ${value}`,
     priority: (value) => `Prioridad: ${value}`,
     historyHeading: 'Historial del ticket considerado:',
@@ -400,6 +410,30 @@ export function triageNoteLanguage(value: string | null | undefined): TriageNote
 
 function noteTexts(language: TriageNoteLanguage | null | undefined): TriageNoteTexts {
   return TRIAGE_NOTE_TEXTS[language ?? 'en'] ?? TRIAGE_NOTE_TEXTS.en;
+}
+
+/**
+ * The internal note a sample triage proposes, read on the Approvals page. The alert is named only
+ * when the caller chose one: the default sample alert is an internal identifier. The header is one
+ * of the marks that recognise a note the agent wrote.
+ */
+export function triageNoteBody(input: {
+  alertId: string | null;
+  ticketId: string;
+  preparedAt: Date;
+  language: TriageNoteLanguage;
+}): string {
+  const texts = noteTexts(input.language);
+  const preparedAt = new Intl.DateTimeFormat(input.language, {
+    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC', timeZoneName: 'short',
+  }).format(input.preparedAt);
+  return [
+    texts.header,
+    ...(input.alertId ? [texts.alert(input.alertId)] : []),
+    texts.ticket(input.ticketId, ''),
+    texts.preparedAt(preparedAt),
+    texts.footer,
+  ].join('\n');
 }
 
 /** The sentence of the note saying that the triage withdrew a planned reply. */

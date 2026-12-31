@@ -6,13 +6,13 @@ import { AiAgentWorkItem } from '../entities/ai-agent-work-item.entity';
 
 /**
  * Server-side definition of a "Needs attention" row, mirroring the operator UI
- * predicate (`actionNeedsAttention` / `workItemNeedsAttention` in the frontend)
- * for terminal outcomes only: expired, failed, or dead-lettered proposals that
- * carry an explanation, and failed or dead-lettered checks. Rows already
- * acknowledged carry `metadata_json.attention_acknowledged` and are excluded.
+ * predicate (`actionNeedsAttention` / `workItemNeedsAttention` in the frontend):
+ * failed or dead-lettered proposals and checks, and expired or approved proposals
+ * that carry an explanation. Rows already acknowledged carry
+ * `metadata_json.attention_acknowledged` and are excluded.
  *
- * Approved proposals with a transient execution error are deliberately left
- * out: they are still being retried and must not be hidden in bulk.
+ * An approved proposal whose execution is queued is left out: it is still being
+ * retried and must not be hidden in bulk.
  */
 type Manager = AiExecutionContextWithManager['manager'];
 
@@ -25,7 +25,7 @@ export type AttentionStampInput = AttentionScope & {
   reason?: string | null;
 };
 
-const ACTION_ATTENTION_STATUSES = ['expired', 'failed', 'dead_letter'];
+const ACTION_ATTENTION_STATUSES = ['expired', 'failed', 'dead_letter', 'approved'];
 const WORK_ITEM_ATTENTION_STATUSES = ['failed', 'dead_letter'];
 
 function record(value: unknown): Record<string, unknown> {
@@ -48,7 +48,15 @@ export function actionRowNeedsAttention(action: Pick<AiActionRequest, 'status' |
   if (isAcknowledged(metadata)) {
     return false;
   }
+  // A failure counts by its status alone, with or without a message, as on the screen.
+  if (action.status === 'failed' || action.status === 'dead_letter') {
+    return true;
+  }
   const batch = record(metadata.approved_batch_context);
+  // A queued execution is tried again by itself.
+  if (action.status === 'approved' && batch.execution_queued === true) {
+    return false;
+  }
   return nonEmpty(action.error_message)
     || nonEmpty(batch.dead_letter_reason)
     || nonEmpty(batch.last_execution_error)

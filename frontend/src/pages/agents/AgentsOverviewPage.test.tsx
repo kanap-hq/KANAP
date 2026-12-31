@@ -19,6 +19,7 @@ let capabilitiesState: { data: any } = { data: undefined };
 let canOpenAiSettings = true;
 let fleetCost: { today_eur: number; last_7_days_eur: number } | undefined;
 let fleetDefinitions: Array<Record<string, unknown>> = [];
+let fleetConnections: { ticketing: string[]; monitoring: string[] } = { ticketing: [], monitoring: [] };
 
 vi.mock('../../ai/useAiCapabilities', () => ({
   useAiCapabilities: () => capabilitiesState,
@@ -38,7 +39,7 @@ const idleMutation = { isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }
 
 vi.mock('./useAgentControlData', () => ({
   useAgentControlData: () => ({
-    queueQuery: { data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost }, isLoading: false },
+    queueQuery: { data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost, connections: fleetConnections }, isLoading: false },
     badgesQuery: { data: { pendingApprovals: 0 } },
     error: null,
     message: null,
@@ -185,6 +186,7 @@ describe('AgentsOverviewPage new agent', () => {
     fleetCost = undefined;
     idleMutation.mutateAsync.mockReset();
     idleMutation.mutateAsync.mockResolvedValue({ agent_definition: { agent_key: 'new-agent' } });
+    fleetConnections = { ticketing: ['glpi'], monitoring: ['prtg'] };
     await i18n.changeLanguage('en');
   });
 
@@ -214,6 +216,18 @@ describe('AgentsOverviewPage new agent', () => {
     const body = await createAgent('Helpdesk');
     expect(body.agent_type).toBe('helpdesk');
     expect(body.scope_policy_json.knowledge_sources?.knowledge).toBeUndefined();
+    expect(body.provider_bindings_json.ticketing.provider_key).toBe('glpi');
+  });
+
+  it('offers no connection and no creation of a helpdesk agent while no ticketing tool is connected', () => {
+    fleetConnections = { ticketing: [], monitoring: [] };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByText('GLPI')).not.toBeInTheDocument();
+    expect(dialog.getByText('No ticketing tool is connected yet. Connect one in Integrations, then create the agent.')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Manage integrations' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
   });
 });
 

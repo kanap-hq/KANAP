@@ -439,10 +439,12 @@ export class AiAgentControlController {
     @Req() req: any,
     @Query('limit') limit?: string,
     @Query('status') status?: string,
+    @Query('offset') offset?: string,
   ) {
     const context = this.buildContext(req);
     return this.runRead(context, (tenantContext) => this.control.listActionRequests(tenantContext, {
       limit: parseLimit(limit, 50),
+      offset: parseLimit(offset, 0),
       status: status ?? 'pending',
     }));
   }

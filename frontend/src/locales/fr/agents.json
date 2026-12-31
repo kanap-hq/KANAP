@@ -165,6 +165,7 @@
       "helpdesk": "Helpdesk",
       "description": "Description",
       "connection": "Connexion",
+      "connectionHint": "Aucun outil de tickets n'est encore connecté. Connectez-en un dans Intégrations, puis créez l'agent.",
       "manageConnections": "Gérer les intégrations",
       "reviewBody": "L'agent est créé avec le statut Non démarré. Définissez ce qu'il surveille dans ses paramètres, testez-le sur un ticket, puis activez-le.",
       "cancel": "Annuler",

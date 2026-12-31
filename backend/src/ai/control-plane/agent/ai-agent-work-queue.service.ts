@@ -282,6 +282,8 @@ export type AgentQueueOverview = {
   // "dossier card" (check/device names, one-line conclusion). Read-time join
   // over ai_observations so historical rows need no backfill.
   monitoringDiagnoses: MonitoringDiagnosisCard[];
+  /** The provider keys a new agent can be created on. */
+  connections: { ticketing: string[]; monitoring: string[] };
 };
 
 export type MonitoringDiagnosisCard = {
@@ -801,35 +803,24 @@ export class AiAgentWorkQueueService {
     return context.manager.getRepository(AiEmergencyPause);
   }
 
-  async defaultTicketingProviderKeyForNewDefinition(context: AiExecutionContextWithManager): Promise<string> {
-    try {
-      // Legacy GLPI settings are the authoritative signal for existing tenants:
-      // a tenant with working glpi_* credentials must seed a GLPI-bound agent
-      // even when an unrelated ticketing adapter config (e.g. a mock UAT row)
-      // also exists. Same predicate as the import-tool gate in ai-tool.registry.
-      const settings = await context.manager.getRepository(AiSettings).findOne({
-        where: { tenant_id: context.tenantId },
-      });
-      if (settings?.glpi_enabled === true && settings.glpi_url && settings.glpi_user_token_encrypted) {
-        return LEGACY_GLPI_TICKETING_PROVIDER_KEY;
-      }
-      const configs = await context.manager.getRepository(AiAdapterConfig).find({
-        where: {
-          tenant_id: context.tenantId,
-          provider_kind: 'ticketing',
-          enabled: true,
-        },
-      });
-      const providerKeys = Array.from(new Set(configs
-        .map((config) => typeof config.provider_key === 'string' ? config.provider_key.trim() : '')
-        .filter(Boolean)));
-      return providerKeys.length === 1 ? providerKeys[0] : LEGACY_GLPI_TICKETING_PROVIDER_KEY;
-    } catch (error) {
-      this.logger.warn(
-        `Ticketing provider lookup failed while seeding a helpdesk definition; falling back to the legacy default: ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return LEGACY_GLPI_TICKETING_PROVIDER_KEY;
-    }
+  /**
+   * The connections of one kind that are set up in the workspace, by provider key: the ones an
+   * agent can be created on. The GLPI connection of the settings comes first, so a workspace that
+   * also has another ticketing connection keeps GLPI as its default.
+   */
+  async configuredConnections(
+    context: AiExecutionContextWithManager,
+    providerKind: 'ticketing' | 'monitoring',
+  ): Promise<string[]> {
+    const configs = await context.manager.getRepository(AiAdapterConfig).find({
+      where: { tenant_id: context.tenantId, provider_kind: providerKind, enabled: true },
+    });
+    const keys = new Set(configs.map((config) => String(config.provider_key ?? '').trim()).filter(Boolean).sort());
+    if (providerKind === 'monitoring') return Array.from(keys);
+    // Same predicate as the import-tool gate in ai-tool.registry.
+    const settings = await context.manager.getRepository(AiSettings).findOne({ where: { tenant_id: context.tenantId } });
+    const glpiReady = settings?.glpi_enabled === true && !!settings.glpi_url && !!settings.glpi_user_token_encrypted;
+    return Array.from(new Set([...(glpiReady ? [LEGACY_GLPI_TICKETING_PROVIDER_KEY] : []), ...keys]));
   }
 
   assertHelpdeskTicketingDefinitionRunnable(definition: AiAgentDefinition, trigger?: AiAgentTrigger | null): void {
@@ -3246,12 +3237,17 @@ export class AiAgentWorkQueueService {
       ...workItems.filter((item) => item.source_provider_kind === 'monitoring').map((item) => item.source_object_ref),
     ].filter((ref): ref is string => typeof ref === 'string' && ref.length > 0)));
     const monitoringDiagnoses = await this.latestMonitoringDiagnosisCards(context, monitoringTargetRefs);
+    const connections = {
+      ticketing: await this.configuredConnections(context, 'ticketing'),
+      monitoring: await this.configuredConnections(context, 'monitoring'),
+    };
     return {
       definitions,
       workItems,
       targetStates,
       counts,
       monitoringDiagnoses,
+      connections,
       helpdesk: {
         summary: helpdeskDefinition
           ? helpdeskSummaries.find((summary) => summary.agentDefinitionId === helpdeskDefinition.id) ?? null

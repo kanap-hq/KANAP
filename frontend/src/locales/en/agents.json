@@ -165,6 +165,7 @@
       "helpdesk": "Helpdesk",
       "description": "Description",
       "connection": "Connection",
+      "connectionHint": "No ticketing tool is connected yet. Connect one in Integrations, then create the agent.",
       "manageConnections": "Manage integrations",
       "reviewBody": "The agent is created as Not started. Set what it watches in Settings, test it on a ticket, then enable it.",
       "cancel": "Cancel",

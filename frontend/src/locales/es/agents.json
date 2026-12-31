@@ -165,6 +165,7 @@
       "helpdesk": "Helpdesk",
       "description": "Descripción",
       "connection": "Conexión",
+      "connectionHint": "Aún no hay ninguna herramienta de tickets conectada. Conecte una en Integraciones y cree después el agente.",
       "manageConnections": "Gestionar integraciones",
       "reviewBody": "El agente se crea como No iniciado. Defina en su configuración lo que vigila, pruébelo en un ticket y actívelo después.",
       "cancel": "Cancelar",

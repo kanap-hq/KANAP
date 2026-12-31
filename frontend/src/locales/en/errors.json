@@ -549,6 +549,7 @@
   "AGENT_SETTINGS_INVALID": "The settings of this agent do not allow this run. Review its targeting and operating settings.",
   "AGENT_SHARED_CONTEXT_UNAVAILABLE": "Shared context profiles are not available on this installation.",
   "AGENT_ALERT_NOT_WATCHED": "This agent does not watch this alert. Choose an alert it watches, or ask an agent administrator to run it.",
+  "AGENT_TICKETING_CONNECTION_MISSING": "This agent needs a connected ticketing tool. Connect one in Integrations, or choose one that is connected.",
   "AGENT_TICKET_NOT_WATCHED": "This agent does not watch this ticket. Choose a ticket it watches, or ask an agent administrator to run it.",
   "AGENT_TURNED_OFF": "This agent is turned off. Set its run mode to Manual only or Watching first.",
   "AGENT_WATCHING_OFF": "Automatic watching is turned off for this agent. Turn it on in its settings.",

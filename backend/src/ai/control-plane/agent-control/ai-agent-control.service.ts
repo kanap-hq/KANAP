@@ -2,7 +2,7 @@ import { resolvePlannerClassificationProposal } from '../providers/ticket-classi
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PRODUCT_NAME } from '../../../config/product';
-import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
 import { escapeLikePattern } from '../../../common/ag-grid-filtering';
 import { AiExecutionContextWithManager } from '../../ai.types';
@@ -337,7 +337,9 @@ import {
   renderSynthesizedRequesterReply,
   citedSourceCount,
   renderSynthesizedTriageNote,
+  triageNoteBody,
   triageNoteLanguage,
+  type TriageNoteLanguage,
   buildRequesterReply,
   buildStatusUpdateProposal,
   MAX_SYNTHESIZED_REQUESTER_BODY_CHARS,
@@ -350,6 +352,7 @@ export type AgentControlListRunsOptions = {
 
 export type AgentControlListActionsOptions = {
   limit?: number;
+  offset?: number;
   status?: string | null;
 };
 
@@ -727,28 +730,6 @@ export const RUN_STEP_STAGES = {
   technicianBrief: { kind: 'synthesis', capabilityName: 'technician_brief_synthesis' },
   administrativeReply: { kind: 'synthesis', capabilityName: 'administrative_reply_synthesis' },
 } as const;
-
-/**
- * The internal note a sample triage proposes, read on the Approvals page. The alert is named only
- * when the caller chose one: the default sample alert is an internal identifier.
- */
-export function triageNoteBody(input: {
-  alertId: string | null;
-  ticketId: string;
-  runId: string;
-  recommendationId: string;
-  preparedAt: Date;
-}): string {
-  return [
-    `[${PRODUCT_NAME} triage]`,
-    ...(input.alertId ? [`Alert: ${input.alertId}`] : []),
-    `Ticket: ${input.ticketId}`,
-    `Run: ${input.runId}`,
-    `Recommendation: ${input.recommendationId}`,
-    `Prepared at: ${input.preparedAt.toISOString()}`,
-    'This internal note was prepared by the Agent Control Center and requires human approval before posting.',
-  ].join('\n');
-}
 
 @Injectable()
 export class AiAgentControlService {
@@ -1784,24 +1765,36 @@ export class AiAgentControlService {
     }));
   }
 
+  /** One page of the agents' actions, the most recent first; `next_offset` is null on the last page. */
   async listActionRequests(context: AiExecutionContextWithManager, options: AgentControlListActionsOptions = {}) {
     const limit = safeLimit(options.limit, 50, 100);
-    const where: FindOptionsWhere<AiActionRequest> = { tenant_id: context.tenantId, ...agentActionWhere() };
+    const offset = Math.max(0, Math.trunc(Number(options.offset) || 0));
+    const qb = whereAgentAction(
+      context.manager.getRepository(AiActionRequest).createQueryBuilder('action')
+        .where('action.tenant_id = :tenantId', { tenantId: context.tenantId }),
+      'action',
+    );
     if (options.status && options.status !== 'all') {
-      where.status = options.status;
+      qb.andWhere('action.status = :status', { status: options.status });
     }
-    const items = await context.manager.getRepository(AiActionRequest).find({
-      where,
-      order: { created_at: 'DESC' },
-      take: options.status === 'pending' ? Math.max(limit * 4, 100) : limit,
-    });
-    const visibleItems = options.status === 'pending'
-      ? items.filter((action) => actionIsActivePending(action)).slice(0, limit)
-      : items;
-    const readiness = await this.executionReadinessForActions(context, visibleItems);
-    const agentLinks = await this.agentLinksForActions(context, visibleItems);
-    const readable = await this.actionResultAccess(context, visibleItems);
-    return { items: visibleItems.map((action) => serializeActionRequest(action, readable(action.id), readiness.get(action.id), agentLinks.get(action.id))) };
+    if (options.status === 'pending') {
+      qb.andWhere('(action.expires_at IS NULL OR action.expires_at > now())');
+    }
+    // One row more than the page says whether another page follows.
+    const rows = await qb
+      .orderBy('action.created_at', 'DESC')
+      .addOrderBy('action.id', 'DESC')
+      .skip(offset)
+      .take(limit + 1)
+      .getMany();
+    const items = rows.slice(0, limit);
+    const readiness = await this.executionReadinessForActions(context, items);
+    const agentLinks = await this.agentLinksForActions(context, items);
+    const readable = await this.actionResultAccess(context, items);
+    return {
+      items: items.map((action) => serializeActionRequest(action, readable(action.id), readiness.get(action.id), agentLinks.get(action.id))),
+      next_offset: rows.length > limit ? offset + limit : null,
+    };
   }
 
   private async uniqueAgentKey(
@@ -1822,20 +1815,31 @@ export class AiAgentControlService {
     return candidate;
   }
 
+  /**
+   * The connection of a new helpdesk agent: the one asked for, else GLPI or the only one there is.
+   * It has to be set up in the workspace: an agent cannot be moved to another connection later.
+   */
+  private async ticketingConnectionForNewAgent(
+    context: AiExecutionContextWithManager,
+    requested: string | null,
+  ): Promise<string> {
+    const keys = this.agentQueue ? await this.agentQueue.configuredConnections(context, 'ticketing') : [];
+    const chosen = requested
+      ?? (keys.length === 1 || keys[0] === LEGACY_GLPI_TICKETING_PROVIDER_KEY ? keys[0] : null);
+    if (!chosen || !keys.includes(chosen)) {
+      throw codedForbidden(
+        'AGENT_TICKETING_CONNECTION_MISSING',
+        'A helpdesk agent needs a ticketing connection that is set up in Integrations.',
+      );
+    }
+    return chosen;
+  }
+
   private async uniqueEnabledMonitoringProviderKey(
     context: AiExecutionContextWithManager,
   ): Promise<string | null> {
-    const configs = await context.manager.getRepository(AiAdapterConfig).find({
-      where: {
-        tenant_id: context.tenantId,
-        provider_kind: 'monitoring',
-        enabled: true,
-      },
-    });
-    const providerKeys = Array.from(new Set(configs
-      .map((config) => typeof config.provider_key === 'string' ? config.provider_key.trim() : '')
-      .filter(Boolean)));
-    return providerKeys.length === 1 ? providerKeys[0] : null;
+    const keys = this.agentQueue ? await this.agentQueue.configuredConnections(context, 'monitoring') : [];
+    return keys.length === 1 ? keys[0] : null;
   }
 
   async listAgentDefinitions(context: AiExecutionContextWithManager) {
@@ -2259,10 +2263,10 @@ export class AiAgentControlService {
           ?? await this.uniqueEnabledMonitoringProviderKey(context),
       })
       : helpdeskAgentDefaults({
-        ticketingProviderKey: providerKeyFromBindings(inputBindings, 'ticketing')
-          ?? (this.agentQueue
-            ? await this.agentQueue.defaultTicketingProviderKeyForNewDefinition(context)
-            : LEGACY_GLPI_TICKETING_PROVIDER_KEY),
+        ticketingProviderKey: await this.ticketingConnectionForNewAgent(
+          context,
+          providerKeyFromBindings(inputBindings, 'ticketing'),
+        ),
       });
     const agentKey = await this.uniqueAgentKey(context, input.agent_key ? cleanAgentKey(input.agent_key) : null, name);
     const providerBindings = inputBindings ?? defaults.provider_bindings_json;
@@ -3606,6 +3610,7 @@ export class AiAgentControlService {
         cost: { today_eur: 0, last_7_days_eur: 0 },
         helpdesk: { summary: null, summaries: [], fleet: null, audit_events: [] },
         emergency_pause: null,
+        connections: { ticketing: [], monitoring: [] },
       };
     }
     const overview = await this.agentQueue.listOverview(context, { limit: safeLimit(options.limit, 50, 100) });
@@ -3719,6 +3724,7 @@ export class AiAgentControlService {
         audit_events: overview.helpdesk.auditEvents.map(serializeAgentAuditEvent),
       },
       emergency_pause: null,
+      connections: overview.connections,
     };
   }
 
@@ -3745,6 +3751,12 @@ export class AiAgentControlService {
       }
     }
     return links;
+  }
+
+  /** The language of the internal notes the agents propose: the workspace's. */
+  private async workspaceNoteLanguage(context: AiExecutionContextWithManager): Promise<TriageNoteLanguage> {
+    const tenant = await context.manager.getRepository(Tenant).findOne({ where: { id: context.tenantId } });
+    return triageNoteLanguage(tenantSeedLanguage(tenant?.metadata));
   }
 
   async runMockTriage(context: AiExecutionContextWithManager, input: AgentControlMockTriageInput = {}) {
@@ -3779,9 +3791,8 @@ export class AiAgentControlService {
     const noteBody = trimmedString(input.note_body) ?? triageNoteBody({
       alertId: chosenAlertId ?? null,
       ticketId,
-      runId,
-      recommendationId: diagnostic.recommendation_id,
       preparedAt: new Date(),
+      language: await this.workspaceNoteLanguage(context),
     });
 
     const proposal = await this.diagnostics.proposeInternalNoteForRecommendation(context, {
@@ -5941,9 +5952,7 @@ export class AiAgentControlService {
     }
 
     const synthesisLanguage = resolveReplyLanguage(agentDefinition, ticket, knowledgeSearchPlan.language, publicTimeline);
-    const noteLanguage = triageNoteLanguage(tenantSeedLanguage(
-      (await context.manager.getRepository(Tenant).findOne({ where: { id: context.tenantId } }))?.metadata,
-    ));
+    const noteLanguage = await this.workspaceNoteLanguage(context);
     // Assigned inside the `runReplySynthesis` closure below. Flow analysis cannot see that write,
     // so without keeping the declared union here the reads after the closure call narrow to `null`.
     let replySynthesisResult: ReplySynthesisResult | null = null as ReplySynthesisResult | null;

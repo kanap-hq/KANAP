@@ -695,7 +695,8 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
   const needsDecisionGroups = React.useMemo(() => grouped.groups.filter((group) => group.lifecycle === 'needs_decision'), [grouped.groups]);
   const inProgressRows = React.useMemo(() => buildInProgressRows(grouped.groups.filter((group) => group.lifecycle === 'in_progress'), t), [grouped.groups, t]);
   const allAttentionRows = React.useMemo(
-    () => buildAttentionRows(grouped.groups.filter((group) => group.lifecycle === 'needs_attention'), t, agentDefinition?.id ?? null),
+    // Every group: a failure stays listed beside a proposal of the same ticket, as the count has it.
+    () => buildAttentionRows(grouped.groups, t, agentDefinition?.id ?? null),
     [agentDefinition?.id, grouped.groups, t],
   );
   // Acknowledged rows leave the list immediately; the server-side stamp keeps
@@ -938,6 +939,19 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
               )}
             </Stack>
           </Section>
+        )}
+
+        {!loading && data.actionsQuery.hasNextPage && (
+          <Button
+            size="small"
+            variant="action"
+            disabled={data.actionsQuery.isFetchingNextPage}
+            startIcon={data.actionsQuery.isFetchingNextPage ? <CircularProgress size={14} /> : undefined}
+            onClick={() => { void data.actionsQuery.fetchNextPage(); }}
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {t('activity.loadMore')}
+          </Button>
         )}
 
         <KanapDialog

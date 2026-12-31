@@ -1,8 +1,9 @@
 import React from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   aiAgentControlApi,
+  type AiAgentControlActionPage,
   type AiAgentControlActionRequest,
   type AiAgentControlAgentDefinitionInput,
   type AiAgentControlQueueOverview,
@@ -142,7 +143,7 @@ export function useAgentControlData(input: { targetAgentKey?: string | null } = 
 
   const refetchInterval = React.useCallback(() => {
     const overview = queryClient.getQueryData<AiAgentControlQueueOverview>(QUEUE_QUERY_KEY) ?? null;
-    const actions = queryClient.getQueryData<{ items: AiAgentControlActionRequest[] }>(ACTIONS_QUERY_KEY)?.items ?? [];
+    const actions = queryClient.getQueryData<InfiniteData<AiAgentControlActionPage>>(ACTIONS_QUERY_KEY)?.pages.flatMap((page) => page.items) ?? [];
     const overlaidOverview = overview
       ? { ...overview, action_requests: applyOptimisticDecisionOverlay(overview.action_requests ?? [], optimisticDecisions) }
       : null;
@@ -162,9 +163,11 @@ export function useAgentControlData(input: { targetAgentKey?: string | null } = 
     ? queueQuery.data?.definitions.find((definition) => definition.agent_key === targetAgentKey) ?? null
     : null;
   const ticketingProviderKey = ticketingProviderKeyForDefinition(targetDefinition);
-  const actionsQuery = useQuery({
+  const actionsQuery = useInfiniteQuery({
     queryKey: ACTIONS_QUERY_KEY,
-    queryFn: () => aiAgentControlApi.listActions({ limit: 100, status: 'all' }),
+    queryFn: ({ pageParam }) => aiAgentControlApi.listActions({ limit: 100, status: 'all', offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage) => lastPage.next_offset,
     refetchInterval,
   });
   const badgesQuery = useQuery({
@@ -540,7 +543,7 @@ export function useAgentControlData(input: { targetAgentKey?: string | null } = 
   const serverActionPool = React.useMemo(() => {
     const byId = new Map<string, AiAgentControlActionRequest>();
     for (const action of queueQuery.data?.action_requests ?? []) byId.set(action.id, action);
-    for (const action of actionsQuery.data?.items ?? []) byId.set(action.id, action);
+    for (const action of actionsQuery.data?.pages.flatMap((page) => page.items) ?? []) byId.set(action.id, action);
     return Array.from(byId.values());
   }, [actionsQuery.data, queueQuery.data]);
 

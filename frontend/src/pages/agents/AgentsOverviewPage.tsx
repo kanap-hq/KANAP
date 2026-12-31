@@ -36,7 +36,6 @@ import {
   LifecycleText,
   lifecycleStatusKey,
   MetricBlock,
-  providerBindingForDefinition,
   ReasonDialog,
   ticketingProviderKeyForDefinition,
   Section,
@@ -99,12 +98,14 @@ type NewAgentWizardForm = {
   dailyCost: string;
 };
 
-function defaultWizardForm(t: (key: string) => string, statusValues: string[] = []): NewAgentWizardForm {
+const NO_CONNECTIONS: string[] = [];
+
+function defaultWizardForm(t: (key: string) => string, statusValues: string[] = [], providerKey = ''): NewAgentWizardForm {
   return {
     name: t('overview.newAgentDefaultName'),
     description: t('overview.newAgentDescription'),
     agentType: 'helpdesk',
-    providerKey: LEGACY_GLPI_TICKETING_PROVIDER_KEY,
+    providerKey,
     watchEnabled: false,
     filters: targetingPresetFilters('new_tickets', DEFAULT_HORIZON_HOURS, statusValues),
     agentPriority: '100',
@@ -342,20 +343,9 @@ export default function AgentsOverviewPage() {
   const updateWizard = <K extends keyof NewAgentWizardForm>(field: K, value: NewAgentWizardForm[K]) => {
     setWizardForm((current) => ({ ...current, [field]: value }));
   };
-  // Monitoring connections the dialog can bind to. There is no adapter-config
-  // list endpoint, so this mirrors what the backend seed exposes indirectly:
-  // the monitoring bindings already present on the fleet's SRE definitions
-  // (the seed binds automatically when exactly one enabled monitoring adapter
-  // config exists). Empty means "none known" — the agent is created unbound.
-  // Manage integrations is the escape hatch when that harvested list is empty.
-  const monitoringProviderKeys = React.useMemo(() => {
-    const keys = new Set<string>();
-    for (const definition of definitions) {
-      const binding = providerBindingForDefinition(definition, 'monitoring');
-      if (binding) keys.add(binding.providerKey);
-    }
-    return Array.from(keys);
-  }, [definitions]);
+  // The connections set up in the space: the only ones the dialog offers.
+  const ticketingProviderKeys = overview?.connections?.ticketing ?? NO_CONNECTIONS;
+  const monitoringProviderKeys = overview?.connections?.monitoring ?? NO_CONNECTIONS;
   // Switching agent type swaps the provider slot and, when the user has not
   // customized them, the default name/description.
   const changeWizardType = React.useCallback((next: NewAgentWizardForm['agentType']) => {
@@ -372,7 +362,7 @@ export default function AgentsOverviewPage() {
       agentType: next,
       providerKey: next === 'sre'
         ? (monitoringProviderKeys[0] ?? '')
-        : LEGACY_GLPI_TICKETING_PROVIDER_KEY,
+        : (ticketingProviderKeys[0] ?? ''),
       name: current.name === defaultNames.helpdesk || current.name === defaultNames.sre
         ? defaultNames[next]
         : current.name,
@@ -380,7 +370,11 @@ export default function AgentsOverviewPage() {
         ? defaultDescriptions[next]
         : current.description,
     }));
-  }, [monitoringProviderKeys, t]);
+  }, [monitoringProviderKeys, t, ticketingProviderKeys]);
+  const wizardConnections = wizardForm.agentType === 'sre' ? monitoringProviderKeys : ticketingProviderKeys;
+  const wizardConnectionLabel = t(wizardForm.agentType === 'sre' ? 'overview.wizard.monitoringConnection' : 'overview.wizard.connection');
+  // A helpdesk agent works on its connection only: without one there is nothing to create.
+  const wizardReady = !!wizardForm.name.trim() && (wizardForm.agentType === 'sre' || !!wizardForm.providerKey);
   const helpdeskTemplateDefinition = React.useMemo(
     () => definitions.find((definition) => definition.agent_type === 'helpdesk') ?? null,
     [definitions],
@@ -436,12 +430,12 @@ export default function AgentsOverviewPage() {
   }, [data.createPauseMutation]);
 
   const openWizard = React.useCallback(() => {
-    setWizardForm(defaultWizardForm(t, presetStatusValues));
+    setWizardForm(defaultWizardForm(t, presetStatusValues, ticketingProviderKeys[0]));
     setWizardOpen(true);
-  }, [presetStatusValues, t]);
+  }, [presetStatusValues, t, ticketingProviderKeys]);
 
   const createAgent = React.useCallback(async () => {
-    if (!wizardForm.name.trim()) return;
+    if (!wizardReady) return;
     try {
       const result = await data.createAgentMutation.mutateAsync({
         name: wizardForm.name.trim(),
@@ -454,7 +448,7 @@ export default function AgentsOverviewPage() {
     } catch {
       // Mutation handler surfaces the API error.
     }
-  }, [data.createAgentMutation, navigate, wizardForm]);
+  }, [data.createAgentMutation, navigate, wizardForm, wizardReady]);
 
   return (
     <Box>
@@ -464,7 +458,7 @@ export default function AgentsOverviewPage() {
           <Button
             variant="action-primary"
             startIcon={<AddIcon sx={{ fontSize: '14px !important' }} />}
-            disabled={data.createAgentMutation.isPending}
+            disabled={data.queueQuery.isLoading || data.createAgentMutation.isPending}
             onClick={openWizard}
           >
             {t('overview.newAgent')}
@@ -628,7 +622,7 @@ export default function AgentsOverviewPage() {
         onClose={() => setWizardOpen(false)}
         onSave={() => { void createAgent(); }}
         saveLabel={t('overview.wizard.create')}
-        saveDisabled={!wizardForm.name.trim() || data.createAgentMutation.isPending}
+        saveDisabled={!wizardReady || data.createAgentMutation.isPending}
         saveLoading={data.createAgentMutation.isPending}
         cancelLabel={t('overview.wizard.cancel')}
       >
@@ -665,8 +659,8 @@ export default function AgentsOverviewPage() {
               onChange={(event) => updateWizard('description', event.target.value)}
             />
           </PropertyRow>
-          {wizardForm.agentType === 'helpdesk' ? (
-            <PropertyRow label={t('overview.wizard.connection')}>
+          {wizardConnections.length > 0 ? (
+            <PropertyRow label={wizardConnectionLabel}>
               <Select
                 variant="standard"
                 value={wizardForm.providerKey}
@@ -674,27 +668,15 @@ export default function AgentsOverviewPage() {
                 sx={pageSelectSx}
                 MenuProps={compactSelectMenuProps}
               >
-                <MenuItem value={LEGACY_GLPI_TICKETING_PROVIDER_KEY} sx={drawerMenuItemSx}>GLPI</MenuItem>
-              </Select>
-            </PropertyRow>
-          ) : monitoringProviderKeys.length > 0 ? (
-            <PropertyRow label={t('overview.wizard.monitoringConnection')}>
-              <Select
-                variant="standard"
-                value={wizardForm.providerKey}
-                onChange={(event) => updateWizard('providerKey', event.target.value)}
-                sx={pageSelectSx}
-                MenuProps={compactSelectMenuProps}
-              >
-                {monitoringProviderKeys.map((key) => (
+                {wizardConnections.map((key) => (
                   <MenuItem key={key} value={key} sx={drawerMenuItemSx}>{key.toUpperCase()}</MenuItem>
                 ))}
               </Select>
             </PropertyRow>
           ) : (
             <PropertyRow
-              label={t('overview.wizard.monitoringConnection')}
-              helperText={t('overview.wizard.monitoringConnectionHint')}
+              label={wizardConnectionLabel}
+              helperText={t(wizardForm.agentType === 'sre' ? 'overview.wizard.monitoringConnectionHint' : 'overview.wizard.connectionHint')}
             >
               <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('common.notSet')}</Box>
             </PropertyRow>

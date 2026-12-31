@@ -53,7 +53,7 @@ This is the section to watch, and it is no longer a dead end: see [Clearing an a
 
 ### Recently finished
 
-A collapsible history of the most recently completed items: applied, rejected, dismissed, skipped, or done. It stays folded until you open it, remembers that choice, and shows up to 30 rows with a **+N more** line telling you how many older items exist. Use it to confirm that an approval actually went through, or to check what an agent did while you were away. Rows you acknowledged in **Needs attention** end up here too.
+A collapsible history of the most recently completed items: applied, rejected, dismissed, skipped, or done. It stays folded until you open it, remembers that choice, and shows up to 30 rows with a **+N more** line telling you how many older items exist. Use it to confirm that an approval actually went through, or to check what an agent did while you were away. The page opens on the 100 most recent proposals; **Load more**, at the bottom, adds older ones to every section. Rows you acknowledged in **Needs attention** end up here too.
 
 ---
 
@@ -111,7 +111,7 @@ Rows in **Needs attention** used to be read-only: you could see that a proposal 
 
 **Re-run analysis** only appears where a re-run is actually possible: the row has to name a ticket (or alert) the agent can still reach, and the agent itself has to still exist. Where it can't, **Acknowledge** is offered on its own, which is the honest outcome: there is nothing to retry, only something to close. Rows left behind by an agent that has since been deleted say so in place of the button: *Agent no longer exists*.
 
-When the backlog is large (a run of proposals that expired before anyone reviewed them, say), clearing rows one by one is not the answer. Use **Acknowledge all** in the section header instead. It asks you to confirm with the real count, which covers the whole backlog and not only the rows on screen (the section says *Showing the most recent N of M* when there are more), then clears every expired, failed, or dead-lettered item in one go. Proposals that are still being executed are left alone, and the batch is recorded once in the [Activity](agents-activity.md) timeline as a **Decision**. Deleting an agent does the same for its own leftovers automatically, so an agent you retire does not leave a pile behind.
+When the backlog is large (a run of proposals that expired before anyone reviewed them, say), clearing rows one by one is not the answer. Use **Acknowledge all** in the section header instead. It asks you to confirm with the real count, which covers the whole backlog and not only the rows on screen (the section says *Showing the most recent N of M* when there are more, and **Load more** at the bottom of the page brings older proposals), then clears every expired, failed, or dead-lettered item in one go. Proposals that are still being executed are left alone, and the batch is recorded once in the [Activity](agents-activity.md) timeline as a **Decision**. Deleting an agent does the same for its own leftovers automatically, so an agent you retire does not leave a pile behind.
 
 The pairing is deliberate. **Re-run** is for "try that again"; **Acknowledge** is for "I've seen it, it's handled". Between them, **Needs attention** should return to empty rather than growing into a list nobody reads.
 

@@ -549,6 +549,7 @@
   "AGENT_SETTINGS_INVALID": "Die Einstellungen dieses Agenten erlauben diese Ausführung nicht. Prüfen Sie seine Ziel- und Betriebseinstellungen.",
   "AGENT_SHARED_CONTEXT_UNAVAILABLE": "Gemeinsame Kontextprofile sind in dieser Installation nicht verfügbar.",
   "AGENT_ALERT_NOT_WATCHED": "Dieser Agent überwacht diesen Alarm nicht. Wählen Sie einen Alarm, den er überwacht, oder bitten Sie einen Agenten-Administrator, ihn darauf auszuführen.",
+  "AGENT_TICKETING_CONNECTION_MISSING": "Dieser Agent benötigt ein verbundenes Ticketsystem. Verbinden Sie eines unter Integrationen oder wählen Sie ein verbundenes aus.",
   "AGENT_TICKET_NOT_WATCHED": "Dieser Agent überwacht dieses Ticket nicht. Wählen Sie ein Ticket, das er überwacht, oder bitten Sie einen Agenten-Administrator, ihn darauf auszuführen.",
   "AGENT_TURNED_OFF": "Dieser Agent ist ausgeschaltet. Stellen Sie seinen Betriebsmodus zuerst auf Nur manuell oder Beobachtung.",
   "AGENT_WATCHING_OFF": "Die automatische Beobachtung ist für diesen Agenten ausgeschaltet. Aktivieren Sie sie in seinen Einstellungen.",
