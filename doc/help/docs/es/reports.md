@@ -162,7 +162,7 @@ Vea las asignaciones de costes entre todas las empresas con KPI resumen y flujos
 | Costes IT por usuario | Importe dividido por plantilla |
 | Costes IT por usuario IT | Importe dividido por usuarios IT |
 
-Una fila de totales está fijada en la parte inferior.
+Una fila de totales está fijada en la parte inferior. Cada ratio de la fila de totales relaciona el coste de las empresas que tienen el dato (facturación, plantilla o usuarios IT) con ese dato.
 
 ### Exportar
 
@@ -194,7 +194,7 @@ Profundice en las asignaciones de contracargo de una empresa entre departamentos
 
 **Tarjeta resumen de la empresa**: Nombre de la empresa, importe total, moneda de reporte, plantilla, usuarios IT, coste por usuario, coste por usuario IT y costes IT vs facturación.
 
-**Facturación en los informes de contracargo**: cada empresa introduce su facturación en millones de su moneda base. Los dos informes de contracargo la convierten a la moneda de reporte, a los tipos de la versión presupuestaria del año, como los importes. La facturación, el ratio costes IT vs facturación y la facturación global de las tablas de KPI usan el valor convertido. Cuando una moneda no tiene tipo para el año, las empresas en esa moneda quedan fuera de los indicadores de facturación, y un aviso en la parte superior del informe nombra cada una de ellas. El ratio global costes IT vs facturación se calcula entonces solo sobre las empresas cuya facturación se ha convertido, tanto para los costes como para la facturación. Kadratis obtiene el tipo que falta en segundo plano.
+**Facturación en los informes de contracargo**: cada empresa introduce su facturación en millones de su moneda base. Los dos informes de contracargo la convierten a la moneda de reporte, a los tipos de la versión presupuestaria del año, como los importes. La facturación, el ratio costes IT vs facturación y la facturación global de las tablas de KPI usan el valor convertido. Cuando una moneda no tiene tipo para el año, las empresas en esa moneda reciben igualmente su parte de los costes. Solo faltan sus indicadores de facturación, y un aviso en la parte superior del informe lo indica para cada una de ellas. Una empresa queda excluida de la asignación únicamente en las líneas presupuestarias repartidas por facturación: un aviso distinto la nombra. El ratio global costes IT vs facturación se calcula entonces solo sobre las empresas cuya facturación se ha convertido, tanto para los costes como para la facturación. Kadratis obtiene el tipo que falta en segundo plano.
 
 **Totales por departamento** (cuando está habilitado):
 

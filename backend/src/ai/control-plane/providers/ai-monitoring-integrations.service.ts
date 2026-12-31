@@ -5,7 +5,8 @@ import { assertPublicHttpUrl } from '../../../common/ssrf-guard';
 import { asRecord } from '../../../common/object-guards';
 import { textOrNull } from '../../../common/text-or-null';
 import { AiSecretCipherService } from '../../ai-secret-cipher.service';
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { AiExecutionContext, AiExecutionContextWithManager, AiExecutionContextWithRun } from '../../ai.types';
+import { inTenant } from '../../execution/ai-tenant-execution.service';
 import { PrtgService, sanitizePrtgText } from '../../prtg/prtg.service';
 import { PrtgApiError, PrtgAuth } from '../../prtg/prtg.types';
 import { AiAdapterConfig } from './adapter-config.entity';
@@ -409,17 +410,18 @@ export class AiMonitoringIntegrationsService {
    * address and credential, and only if they are still saved when it ends.
    */
   async testPrtgIntegration(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
     input: PrtgIntegrationTestInput,
   ): Promise<PrtgIntegrationTestResult> {
-    const config = await this.adapterConfigs.getConfig(context, 'monitoring', PRTG_MONITORING_PROVIDER_KEY);
+    const config = await inTenant(context, (managed) => this.adapterConfigs.getConfig(managed, 'monitoring', PRTG_MONITORING_PROVIDER_KEY));
     const outcome = await this.runPrtgTest(context, config, input);
     const testedAt = new Date().toISOString();
     let persisted = false;
     if (config && outcome.storedValues) {
       try {
         const { ok, code, prtg_version: version, sensor_count } = outcome.result;
-        persisted = await recordAdapterConnectionTest(context.manager, config, { ok, tested_at: testedAt, code, version, sensor_count });
+        persisted = await inTenant(context, ({ manager }) =>
+          recordAdapterConnectionTest(manager, config, { ok, tested_at: testedAt, code, version, sensor_count }));
       } catch {
         // The outcome still shows on the card for this session.
       }
@@ -428,7 +430,7 @@ export class AiMonitoringIntegrationsService {
   }
 
   private async runPrtgTest(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContext,
     config: AiAdapterConfig | null,
     input: PrtgIntegrationTestInput,
   ): Promise<{ storedValues: boolean; result: Omit<PrtgIntegrationTestResult, 'tested_at' | 'persisted'> }> {

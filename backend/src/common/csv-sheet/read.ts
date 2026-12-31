@@ -4,6 +4,7 @@ import { parse } from 'csv-parse';
 import { Features } from '../../config/features';
 import { denormalizeCsvFormulaValue } from '../csv/csv-export.service';
 import { Decimal } from '../decimal';
+import { trailingRun } from '../text-scan';
 import { GUARDED_DASH, quotePrefixedText } from './clear';
 import {
   hasOldExcelSignature,
@@ -147,6 +148,12 @@ function isWorkbookBytes(input: Buffer): boolean {
   return Features.IMPORT_XLSX && (hasZipSignature(input) || hasOldExcelSignature(input));
 }
 
+/**
+ * Characters of the cells of a workbook written out as one CSV text: 50,000,000, about the largest
+ * CSV file an import accepts (48 MB). The text is held whole, a shared text once per cell.
+ */
+export const IMPORT_TEXT_MAX_LENGTH = 50_000_000;
+
 /** The text of an import file, CSV or converted from the first sheet of an .xlsx workbook. */
 export interface ImportFileText {
   /** CSV text: the file's own, decoded, or the sheet's cells written with `;`. */
@@ -172,7 +179,10 @@ export async function readImportText(input: Buffer, options: { keepsGuardedDash?
   if (!isWorkbookBytes(input)) return { text: decodeCsv(input).text, format: 'csv' };
   let grid: XlsxGrid;
   try {
-    grid = await readXlsxGridAsync(input, { maxValueRows: CSV_ROW_CAP + 1 + XLSX_BLANK_ROW_MARGIN });
+    grid = await readXlsxGridAsync(input, {
+      maxValueRows: CSV_ROW_CAP + 1 + XLSX_BLANK_ROW_MARGIN,
+      maxTextLength: IMPORT_TEXT_MAX_LENGTH,
+    });
   } catch (error) {
     if (!(error instanceof XlsxReadError)) throw error;
     if (error.limit === 'maxValueRows') throw new BadRequestException(rowCapMessage());
@@ -206,14 +216,14 @@ function takeRows(rows: GridRow[], schema: CsvReadSchema): (row: GridRow) => voi
   const { onRow } = schema;
   if (!onRow) return (row) => { rows.push(row); };
   const textDecimal = schema.typedNumbersInLanguage ? csvProfile(schema.language).decimal : '.';
-  let slots: readonly (CsvColumn | null)[] = [];
+  let slots: ReadSlots = readSlots([]);
   return (row) => {
     if (rows.length > 0) {
       onRow(buildRow(row, slots, schema, null, false, null, false, textDecimal));
       return;
     }
     rows.push(row);
-    slots = classifyHeaders(withoutTrailingBlanks(row.cells.map(sheetCellText)), schema).slots;
+    slots = readSlots(classifyHeaders(withoutTrailingBlanks(row.cells.map(sheetCellText)), schema).slots);
   };
 }
 
@@ -275,8 +285,10 @@ export function sheetCellText(cell: SheetCell): string {
 
 const NUMBER_LITERAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
 
+const TRAILING_ZEROS = trailingRun('0', false);
+
 function significantDigits(digits: string): number {
-  return digits.replace(/^0+/, '').replace(/0+$/, '').length;
+  return digits.replace(/^0+/, '').replace(TRAILING_ZEROS, '').length;
 }
 
 /**
@@ -318,7 +330,7 @@ function plainDecimal(match: RegExpExecArray): string {
     fraction = digits.slice(point);
   }
   whole = whole.replace(/^0+/, '') || '0';
-  fraction = fraction.replace(/0+$/, '');
+  fraction = fraction.replace(TRAILING_ZEROS, '');
   const body = fraction ? `${whole}.${fraction}` : whole;
   return sign === '-' && body !== '0' ? `-${body}` : body;
 }
@@ -571,8 +583,9 @@ function buildRows(
   // mark of the language the file records (the budget file's token); when it records none, the mark of
   // the import's language if the schema asks for it, a point otherwise.
   const textDecimal = hint ? csvProfile(hint).decimal : schema.typedNumbersInLanguage ? csvProfile(schema.language).decimal : '.';
+  const read = readSlots(slots);
   const rows = data.map((row) =>
-    buildRow(row, slots, schema, decision.order, decision.error !== null, amountsDecision.decimal, amountsDecision.error !== null, textDecimal),
+    buildRow(row, read, schema, decision.order, decision.error !== null, amountsDecision.decimal, amountsDecision.error !== null, textDecimal),
   );
   const dates: CsvDateReading | null =
     decision.error || decision.order === null
@@ -586,9 +599,19 @@ function buildRows(
   return { rows, fileErrors, dates, amounts };
 }
 
+/** The columns a row is read by, and the width of the header: the columns left out cost a row nothing. */
+interface ReadSlots {
+  width: number;
+  columns: ReadonlyArray<{ slot: CsvColumn; index: number }>;
+}
+
+function readSlots(slots: readonly (CsvColumn | null)[]): ReadSlots {
+  return { width: slots.length, columns: slots.flatMap((slot, index) => (slot ? [{ slot, index }] : [])) };
+}
+
 function buildRow(
   row: GridRow,
-  slots: readonly (CsvColumn | null)[],
+  slots: ReadSlots,
   schema: CsvReadSchema,
   order: CsvReadSchema['dateOrder'] | null,
   datesBlocked: boolean,
@@ -600,11 +623,10 @@ function buildRow(
   const amounts: CsvDataRow['amounts'] = {};
   const dates: CsvDataRow['dates'] = {};
   const errors: CsvDataRow['errors'] = [];
-  if (hasExtra(row.cells, slots.length)) {
+  if (hasExtra(row.cells, slots.width)) {
     errors.push({ column: null, message: 'This row has more cells than the header.', code: 'CSV_ROW_TOO_MANY_CELLS' });
   }
-  slots.forEach((slot, index) => {
-    if (!slot) return;
+  slots.columns.forEach(({ slot, index }) => {
     const cell: SheetCell = index < row.cells.length ? row.cells[index] : { kind: 'empty' };
     const value = sheetCellText(cell);
     const dateField = slot.kind === 'field' && !!schema.dateFields?.includes(slot.id);

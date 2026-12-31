@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 import { User } from './user.entity';
@@ -226,9 +226,9 @@ async function assertPersonEmailFree(repo: Repository<User>, email: unknown, exc
 
 const INVITATION_EMAIL_NOT_SENT_MESSAGE = 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.';
 
-/** 502 `INVITATION_EMAIL_NOT_SENT`: the invitation is committed, its e-mail failed. */
-function invitationEmailNotSent(): BadGatewayException {
-  return new BadGatewayException({ statusCode: 502, error: 'Bad Gateway', code: 'INVITATION_EMAIL_NOT_SENT', message: INVITATION_EMAIL_NOT_SENT_MESSAGE });
+/** 503 `INVITATION_EMAIL_NOT_SENT`: the invitation is committed, its e-mail failed. A proxy would replace a 502 by its own page. */
+function invitationEmailNotSent(): ServiceUnavailableException {
+  return new ServiceUnavailableException({ statusCode: 503, error: 'Service Unavailable', code: 'INVITATION_EMAIL_NOT_SENT', message: INVITATION_EMAIL_NOT_SENT_MESSAGE });
 }
 
 /** 400 `MICROSOFT_SIGN_IN_NOT_SET_UP`: a Microsoft invitation in a workspace without Microsoft sign-in. */

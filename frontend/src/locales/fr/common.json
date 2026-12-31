@@ -1505,6 +1505,9 @@
     "blockStyle": "Style de bloc",
     "outline": "Sommaire",
     "placeholder": "Commencez à écrire…",
+    "imagesRefusedTitle_one": "Image non ajoutée",
+    "imagesRefusedTitle_other": "{{count}} images non ajoutées",
+    "imageRefused": "L'image n'a pas pu être ajoutée.",
     "mdx": {
       "admonitions": {
         "caution": "Prudence",

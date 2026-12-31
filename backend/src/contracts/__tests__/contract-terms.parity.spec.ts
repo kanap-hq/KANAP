@@ -5,6 +5,7 @@ import { computeContractTerms, contractCommitmentCents, contractCommitmentSql, c
 import {
   CONTRACT_COMMITMENT_CASES,
   CONTRACT_DECISION_CASES,
+  CONTRACT_EXTREME_ROWS,
   CONTRACT_TERM_CASES,
   contractCommitmentSweep,
   contractTermSweep,
@@ -185,6 +186,14 @@ async function main() {
         assert.equal(got[i].term_state, c.expected, `${label}, decisions, ${c.name}`);
         assert.deepEqual(strip(got[i]), expectedOf(confirmedCases[i], 'column'), `${label}, decisions, ${c.name}: same as TypeScript`);
       });
+    }
+
+    // Extreme stored values, their end given to PostgreSQL as it writes a year of five digits.
+    const extremes = Object.values(CONTRACT_EXTREME_ROWS) as Input[];
+    const extremesInSql = extremes.map((row) => ({ ...row, disabledAt: row.disabledAt?.replace(/^\+0/, '') ?? null }));
+    for (const [label, run] of [['lateral row', viaLateral], ['scalar expressions', viaScalars]] as const) {
+      const got = await run(extremesInSql);
+      Object.keys(CONTRACT_EXTREME_ROWS).forEach((name, i) => assert.deepEqual(strip(got[i]), expectedOf(extremes[i]), `${label}, ${name}: same as TypeScript`));
     }
 
     const sweep = contractTermSweep();

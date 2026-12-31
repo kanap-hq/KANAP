@@ -52,6 +52,11 @@ const userDisabled = () => ({ code: 'USER_DISABLED', message: 'User disabled' })
 export const FIXED_PASSWORD_HASH =
   '$argon2id$v=19$m=65536,t=3,p=4$V5LNDp12AiVieMN+ulsB0w$GD7GrvNK44bSx+DBIZDW7iWFBj63NFiIFRow90TNJhs';
 
+/** The one answer to a password link that cannot be used: it never says whether the link or the account existed. */
+function passwordLinkRefused(): BadRequestException {
+  return new BadRequestException({ code: 'PASSWORD_LINK_INVALID', message: 'invalid or expired token' });
+}
+
 /**
  * A change of one's own password refused on its current password: 400 `CURRENT_PASSWORD_INVALID`
  * for the client, whether the password is wrong or the account has none; `reason` only goes to the
@@ -403,10 +408,10 @@ export class AuthService {
     try {
       payload = jwt.verify(token, secret, { algorithms: [...ISSUED_TOKEN_ALGORITHMS] });
     } catch {
-      throw new BadRequestException('invalid or expired token');
+      throw passwordLinkRefused();
     }
     if (!payload || payload.purpose !== PASSWORD_RESET_PURPOSE || typeof payload.sub !== 'string' || typeof payload.jti !== 'string') {
-      throw new BadRequestException('invalid token payload');
+      throw passwordLinkRefused();
     }
     const resetRepo = opts?.manager ? opts.manager.getRepository(PasswordResetToken) : this.passwordResetTokenRepo;
     // The person first, then their links: the order of every writer of both (a change of one's own
@@ -421,23 +426,23 @@ export class AuthService {
       },
     });
     if (!resetToken || resetToken.expires_at < new Date()) {
-      throw new BadRequestException('invalid or expired token');
+      throw passwordLinkRefused();
     }
     const consumed = await resetRepo.update(
       { id: resetToken.id, used_at: IsNull() },
       { used_at: new Date() },
     );
     if (!consumed.affected) {
-      throw new BadRequestException('invalid or expired token');
+      throw passwordLinkRefused();
     }
     const user = await this.users.findById(payload.sub, { manager: opts?.manager });
     if (!user) {
-      throw new BadRequestException('user cannot reset password');
+      throw passwordLinkRefused();
     }
     // A link opens the account of the address it was sent to: once the account has another address,
     // the link is refused like an expired one. The case of the address does not count.
     if (typeof payload.email !== 'string' || payload.email.toLowerCase() !== (user.email ?? '').toLowerCase()) {
-      throw new BadRequestException('invalid or expired token');
+      throw passwordLinkRefused();
     }
     const roleName = (user.role?.role_name ?? '').toLowerCase();
     const isContactRole = roleName === 'contact' && !(await this.holdsAnotherRole(user, opts?.manager));
@@ -446,7 +451,7 @@ export class AuthService {
     const isExternallyManaged = !!user.external_auth_provider;
     const allowedStatuses = new Set(['enabled', 'invited']);
     if (isContactRole || isExternallyManaged || !allowedStatuses.has(user.status)) {
-      throw new BadRequestException('user cannot reset password');
+      throw passwordLinkRefused();
     }
     await this.users.updateUser(user.id, { password: nextPassword }, null, { manager: opts?.manager });
     if (user.status !== 'enabled') {

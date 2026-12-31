@@ -1390,7 +1390,7 @@
       "loadingData": "Cargando datos…",
       "run": "Ejecutar",
       "noDataForYear": "No hay datos de KPI disponibles para el año seleccionado.",
-      "warningsTitle": "Algunas asignaciones fueron omitidas",
+      "warningsTitle": "Advertencias",
       "keyTable": "Tabla clave",
       "summaryTable": "Tabla resumen",
       "chart": "Gráfico",
@@ -1412,6 +1412,7 @@
         "driverSumZero": "La suma de los valores del generador debe ser positiva.",
         "companiesUnavailable": "Algunas empresas no están disponibles para la asignación manual.",
         "turnoverRate": "No hay tipo de cambio para la facturación de las empresas seleccionadas.",
+        "turnoverRatioFxMissing": "{{company}} recibe su parte de los costes. Solo falta su ratio Costes IT vs. facturación: no hay tipo de cambio de {{currency}} a {{reportingCurrency}} para {{year}}.",
         "provideDriver": "Proporcione {{driver}} para las empresas seleccionadas."
       },
       "unnamedAccount": "Cuenta sin nombre",

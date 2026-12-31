@@ -1505,6 +1505,9 @@
     "blockStyle": "Estilo de bloque",
     "outline": "Índice",
     "placeholder": "Empiece a escribir…",
+    "imagesRefusedTitle_one": "Imagen no añadida",
+    "imagesRefusedTitle_other": "{{count}} imágenes no añadidas",
+    "imageRefused": "No se pudo añadir la imagen.",
     "mdx": {
       "admonitions": {
         "caution": "Precaución",

@@ -13,6 +13,8 @@ import { PortfolioActivity } from '../portfolio-activity.entity';
 import { normalizeMarkdownRichText } from '../../common/markdown-worker';
 import { ParticipationAccessScope } from '../../auth/business-contributor-scope';
 import type { AuditSourceOptions } from '../../audit/audit.service';
+import { timeZoneOf } from '../../common/csv-sheet/request-options';
+import { todayIn } from './portfolio-flow-report.service';
 
 /**
  * Common options for service methods.
@@ -37,6 +39,11 @@ export interface ServiceOpts {
    * `ai_chat` and its preview); the person's own when absent.
    */
   audit?: AuditSourceOptions;
+  /**
+   * The zone of the person who writes (the browser's, or the chat's): it dates the actual start and
+   * end a status sets. Absent or unknown: the person's own zone, then UTC (`timeZoneOf`).
+   */
+  timeZone?: string | null;
 }
 
 /**
@@ -158,6 +165,15 @@ export abstract class PortfolioProjectsBaseService {
         `Cannot move to 'in_progress'. Missing required fields: ${missing.join(', ')}`
       );
     }
+  }
+
+  /**
+   * The actual start or end a status sets: today for the person who changes it. Without a person or
+   * a known zone, the UTC day.
+   */
+  protected async actualDay(mg: EntityManager, tenantId: string, userId: string | null, timeZone?: string | null): Promise<Date> {
+    // The column takes the day as text; the entity's `Date` type is what the driver reads back.
+    return todayIn(await timeZoneOf(mg, tenantId, userId, timeZone)) as unknown as Date;
   }
 
   async ensureProject(id: string, manager?: EntityManager): Promise<PortfolioProject> {

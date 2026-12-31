@@ -162,7 +162,7 @@ View cost allocations across all companies with summary KPIs and intercompany fl
 | IT costs per user | Amount divided by headcount |
 | IT costs per IT user | Amount divided by IT users |
 
-A totals row is pinned at the bottom.
+A totals row is pinned at the bottom. Each ratio of the totals row sets the cost of the companies that have the figure (turnover, headcount or IT users) against that figure.
 
 ### Export
 
@@ -194,7 +194,7 @@ Drill down into a single company's chargeback allocations across departments, bu
 
 **Company summary card**: Company name, total amount, reporting currency, headcount, IT users, cost per user, cost per IT user, and IT costs vs turnover.
 
-**Turnover in the chargeback reports**: each company enters its turnover in millions of its base currency. Both chargeback reports convert it to the reporting currency, at the rates of the year's budget version, like the amounts. The turnover, the IT costs vs turnover ratio and the global turnover of the KPI tables use the converted value. When a currency has no rate for the year, the companies in that currency are left out of the turnover figures, and a warning at the top of the report names each of them. The global IT costs vs turnover ratio is then computed on the companies whose turnover was converted, on both sides: their costs and their turnover. Kadratis fetches the missing rate in the background.
+**Turnover in the chargeback reports**: each company enters its turnover in millions of its base currency. Both chargeback reports convert it to the reporting currency, at the rates of the year's budget version, like the amounts. The turnover, the IT costs vs turnover ratio and the global turnover of the KPI tables use the converted value. When a currency has no rate for the year, the companies in that currency still receive their share of the costs. Only their turnover figures are missing, and a warning at the top of the report says so for each of them. A company is left out of the allocation only for the budget lines split by turnover: a separate warning names it. The global IT costs vs turnover ratio is then computed on the companies whose turnover was converted, on both sides: their costs and their turnover. Kadratis fetches the missing rate in the background.
 
 **Department totals** (when enabled):
 

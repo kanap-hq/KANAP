@@ -40,6 +40,7 @@ import {
   noteRefusedProposal,
   proposalFor,
   proposedRecord,
+  rowsNamed,
   undoneMatch,
   type ImportMatchState,
   type ImportNameMatch,
@@ -775,8 +776,7 @@ function recordByName<T extends { name: string }>(
   });
   if (proposed?.kind === 'one') return proposed.row;
   if (proposed?.kind === 'many') return ambiguousAmong(line, column, name, proposed.names);
-  const key = foldKey(name);
-  const hits = rows.filter((row) => foldKey(row.name) === key);
+  const hits = rowsNamed(rows, name);
   if (hits.length > 1) return rowError(line, column, 'CSV_NAME_AMBIGUOUS', `Several records are named "${name}".`, { value: name });
   if (hits.length === 1) return hits[0];
   if (!reads || undoneMatch(request.unmatched, column, name)) return missing();

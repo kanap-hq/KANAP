@@ -36,8 +36,8 @@ export const RATE_LIMITS = {
   authPasswordChangeFailures: { limit: 5, ttl: 15 * 60_000 },
   /**
    * Sign-in with Microsoft or an OpenID Connect server (`GET /auth/{entra,oidc}/callback`,
-   * `POST /auth/{entra,oidc}/session`, `GET /auth/oidc/login`): every
-   * successful sign-in passes through both routes, and the staff of one organisation often share
+   * `POST /auth/{entra,oidc}/session`, `GET /auth/{entra,oidc}/login`): every
+   * successful sign-in passes through these routes, and the staff of one organisation often share
    * one outbound address, so this budget is a wide one.
    */
   ssoSignIn: { limit: 60, ttl: 60_000 },
@@ -128,6 +128,25 @@ export const RATE_LIMITS = {
   entraApplicationTest: { limit: 10, ttl: 60_000 },
   /** Test of the workspace's OpenID Connect settings (`POST admin/auth/oidc/test`), per user: each one calls the server. */
   oidcSettingsTest: { limit: 10, ttl: 60_000 },
+  /**
+   * Test of a connection to an outside server (Netbox, GLPI, PRTG, a model), per workspace and
+   * per route: the whole workspace shares the count, whoever presses the button
+   * (`OutsideCallLimit`, common/rate-limit.guard.ts).
+   */
+  outsideServerTest: { limit: 10, ttl: 60_000 },
+  /**
+   * What a screen reads on an outside server while its person waits (the Netbox matches, preview
+   * and decisions, the preview of an agent's scope), per workspace and per route. A person who
+   * settles a Netbox preview asks it again at each choice, most often without a call.
+   */
+  outsideServerRead: { limit: 60, ttl: 60_000 },
+  /** The choices a person searches while typing (the scope of an agent), per workspace and per route. */
+  outsideServerSearch: { limit: 120, ttl: 60_000 },
+  /**
+   * The images a pasted text names by their address, one request each, per workspace and per route:
+   * a pasted page may bring dozens.
+   */
+  remoteImageImport: { limit: 120, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**
@@ -154,4 +173,17 @@ export const RATE_LIMITS = {
    * Multi-tenant mode only: on-premise the tenant is the whole installation.
    */
   shareLinkRecipientsPerTenant: { limit: 1000, ttl: 60 * 60_000 },
+  /**
+   * Invitations e-mailed by one person over an hour, first ones and repeated ones together, in both
+   * modes (`InvitationRateLimit`, users/invitation-rate-limit.ts). The users page sends one request
+   * per person ticked: two hundred people invited at once on the first day, and again after a
+   * mistake, stay under it.
+   */
+  invitationsPerUser: { limit: 500, ttl: 60 * 60_000 },
+  /**
+   * Invitations e-mailed by one tenant over an hour, all its administrators together: as many as its
+   * "Send link" recipients. Every tenant shares one mail queue, about 5,000 e-mails an hour with
+   * Resend. Multi-tenant mode only: on-premise the tenant is the whole installation.
+   */
+  invitationsPerTenant: { limit: 1000, ttl: 60 * 60_000 },
 };

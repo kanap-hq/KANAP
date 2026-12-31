@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { BudgetNature } from '../budget-nature';
 import type { InterpretedRow } from './interpret';
-import { accentFreeKey, similarity } from './matching';
+import { trigramSimilarity, trigrams } from '../../common/name-matching';
+import { accentFreeKey } from './matching';
 import type { BudgetFileLookalikeReason, LineHint } from './types';
 
 /**
@@ -22,6 +23,9 @@ import type { BudgetFileLookalikeReason, LineHint } from './types';
  */
 
 export const CLOSE_TITLE_THRESHOLD = 0.6;
+
+/** The stored lines one row's title is compared with, at most: the smallest line numbers of each amount first. */
+export const CLOSE_TITLE_COMPARED = 1000;
 
 /** An amount ten times above or below its reference is told (a warning, never a refusal). */
 export const UNUSUAL_RATIO = 10n;
@@ -102,6 +106,8 @@ export class LineIndex {
   private readonly byAmount = new Map<string, Indexed[]>();
   private readonly entries = new Map<LineHint, Indexed>();
   private readonly byItem = new Map<number, LineHint>();
+  /** The trigrams of each stored title, taken once. */
+  private readonly grams = new Map<Indexed, Set<string>>();
   private readonly medians = new Map<string, Array<{ id: string | undefined; cents: bigint }>>();
 
   constructor(hints: readonly LineHint[]) {
@@ -143,14 +149,28 @@ export class LineIndex {
     if (amounts) return { hint: amounts.hint, reason: 'amounts' };
     if (row.supplier === undefined || !row.currency) return null;
     let close: Indexed | null = null;
+    const title = trigrams(row.name);
+    const compared = new Set<Indexed>();
     for (const [key, cents] of row.sums) {
+      // By line number: the first close title of an amount is its smallest.
       for (const entry of this.byAmount.get(`${row.nature}|${key}|${cents}`) ?? []) {
+        if (close && close.hint.itemNumber <= entry.hint.itemNumber) break;
         if ((entry.hint.supplierId ?? null) !== row.supplier || (entry.hint.currency ?? '') !== row.currency || !fits(entry)) continue;
-        if (close && close.hint.itemNumber <= entry.hint.itemNumber) continue;
-        if (similarity(row.name, entry.hint.name) >= CLOSE_TITLE_THRESHOLD) close = entry;
+        if (compared.has(entry)) continue;
+        if (compared.size >= CLOSE_TITLE_COMPARED) break;
+        compared.add(entry);
+        if (this.closeTitle(title, entry)) close = entry;
       }
     }
     return close ? { hint: close.hint, reason: 'close_title' } : null;
+  }
+
+  private closeTitle(title: ReadonlySet<string>, entry: Indexed): boolean {
+    let stored = this.grams.get(entry);
+    if (!stored) this.grams.set(entry, (stored = trigrams(entry.hint.name)));
+    // Shared trigrams over all of them: below the threshold whenever one title has too few for the other.
+    const [few, many] = title.size < stored.size ? [title.size, stored.size] : [stored.size, title.size];
+    return few >= CLOSE_TITLE_THRESHOLD * many && trigramSimilarity(title, stored) >= CLOSE_TITLE_THRESHOLD;
   }
 
   /** Every non-zero amount equal: one is enough with the same supplier, two at least without. */

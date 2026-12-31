@@ -59,8 +59,10 @@ describe('getApiErrorMessage', () => {
   it('words the refusals of an invitation in the language of the screen', () => {
     const refusal = (status: number, code: string, message: string) => ({ response: { status, data: { statusCode: status, code, message } } });
     const fr = i18n.getFixedT('fr');
-    expect(getApiErrorMessage(refusal(502, 'INVITATION_EMAIL_NOT_SENT', 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.'), fr, 'fallback'))
+    expect(getApiErrorMessage(refusal(503, 'INVITATION_EMAIL_NOT_SENT', 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.'), fr, 'fallback'))
       .toBe("L'invitation est enregistrée, mais son e-mail n'a pas pu être envoyé. Envoyez l'invitation de nouveau.");
+    expect(getApiErrorMessage(refusal(400, 'PASSWORD_LINK_INVALID', 'invalid or expired token'), fr, 'fallback'))
+      .toBe('Ce lien est invalide ou a expiré. Demandez-en un nouveau.');
     expect(getApiErrorMessage(refusal(400, 'APP_URL_NOT_CONFIGURED', 'application URL is not configured: set APP_BASE_URL'), fr, 'fallback'))
       .toBe("L'adresse de l'application n'est pas configurée. Demandez à votre administrateur de la renseigner.");
     expect(getApiErrorMessage(refusal(400, 'MICROSOFT_SIGN_IN_NOT_SET_UP', 'Microsoft sign-in is not set up for this workspace.'), fr, 'fallback'))
@@ -1035,10 +1037,10 @@ describe('getApiErrorMessage', () => {
       {
         code: 'ERR_BAD_RESPONSE',
         response: {
-          status: 502,
+          status: 503,
           data: {
-            statusCode: 502,
-            error: 'Bad Gateway',
+            statusCode: 503,
+            error: 'Service Unavailable',
             code: 'INVITATION_EMAIL_NOT_SENT',
             message: 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.',
           },

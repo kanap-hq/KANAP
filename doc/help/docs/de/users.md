@@ -117,6 +117,8 @@ Wenn Sie einen Benutzer bearbeiten, hat das Fenster zwei Reiter: **Identität**,
 
 **Einladung senden**, **Einladen** und **Speichern und einladen** senden der Person nach einer Bestätigung eine Einladung per E-Mail.
 
+Eine Person kann bis zu 500 Einladungen pro Stunde senden. In der Cloud kann ein Arbeitsbereich bis zu 1.000 senden. Ist die Grenze erreicht, gibt **Einladen** an, wie viele Personen eingeladen wurden, und nennt die übrigen. Sie bleiben ausgewählt: Klicken Sie eine Stunde später erneut auf **Einladen**.
+
 In einem Arbeitsbereich ohne Single Sign-On enthält die Einladung einen Link zum Festlegen eines Passworts. Der Link ist standardmäßig 7 Tage gültig; eine neue Einladung sendet einen neuen Link.
 
 In einem Arbeitsbereich, in dem [Microsoft Entra ID](authentication.md#microsoft-entra-id) verbunden oder [OpenID Connect](authentication.md#openid-connect) eingeschaltet ist, fragt die Bestätigung außerdem, wie sich die Person anmelden wird:
