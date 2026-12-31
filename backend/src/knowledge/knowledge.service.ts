@@ -7423,8 +7423,12 @@ export class KnowledgeService {
     userId?: string | null,
     opts?: ImportExecutionOptions & { sourceField?: string | null },
   ) {
-    const { file, manager } = await this.readRemoteImage(sourceUrl, opts);
-    return this.uploadAttachment(documentId, file, userId || null, { manager, sourceField: opts?.sourceField });
+    // The document is the person's to change before its image is asked for, and still is after.
+    const before = this.getManager(opts);
+    const id = await this.resolveDocumentId(documentId, before);
+    await this.assertDocumentWritable(id, before, userId || null);
+    const { file, manager } = await this.readRemoteImage(sourceUrl, { ...opts, manager: before });
+    return this.uploadAttachment(id, file, userId || null, { manager, sourceField: opts?.sourceField });
   }
 
   /** An image read at its address, and the manager to save it with (`importForRequest`). */
