@@ -1,11 +1,13 @@
 import { assertLegacyStructure } from '../interface-legacy-route';
-import { businessEndSql, endNamesSql, interfacesAtApplication, only, readBusinessRoutes, routeTypesSql } from '../interface-business';
+import {
+  END_COLUMNS, interfacesAtApplication, only, readBusinessRoutes, readBusinessSides, readEndColumns, type EndColumns, type Header,
+} from '../interface-business';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { textSortKey } from '../../common/list-sort';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
-import { effectiveCompanyIdsSql, hasOutOfRuleSql, readGroupCompanyIds, readInterfaceRestrictions } from '../interface-companies';
+import { effectiveCompanyIdsSql, hasOutOfRuleSql, readGroupCompanyIds, readInterfaceRestrictions, readRestrictionNames } from '../interface-companies';
 import { readServedCompanyIds, readServedCompanyNames } from '../interface-served-companies';
 import { flowGroup, FlowField, readFlowCodes } from '../interface-flow-values';
 import { middlewareJoins, readDeclaredMiddleware, readMiddleware } from '../interface-middleware';
@@ -25,7 +27,6 @@ import {
   FilterTargetConfig,
   assertSetFilterModes,
   normalizeAgFilterModel,
-  type CompiledCondition,
 } from '../../common/ag-grid-filtering';
 import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bindings.service';
 import { deploymentRefs, readDeploymentDesignations } from '../../app-instances/deployment-designation';
@@ -148,22 +149,11 @@ function byCounter(ids: string[], counts: Map<string, TargetCounts>, field: Targ
   return [...ids].sort((a, b) => sign * (value(a) - value(b)) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** The restriction of the row `i`, as uuid[]. */
-const RESTRICTED_COMPANY_IDS = `ARRAY(SELECT ic_l.company_id FROM interface_companies ic_l WHERE ic_l.tenant_id = i.tenant_id AND ic_l.interface_id = i.id)`;
-
-/** The names of the companies `idsSql` names, sorted, as the Companies column shows them. */
-function companyNamesSql(idsSql: string): string {
-  return `COALESCE((SELECT string_agg(c_n.name, ', ' ORDER BY lower(c_n.name), c_n.name) FROM companies c_n
-    WHERE c_n.tenant_id = i.tenant_id AND c_n.id = ANY(${idsSql})), '')`;
-}
-
 /** Grid columns the interfaces list filters on, by the SQL each one reads. */
 const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   interface_reference: { expression: 'i.interface_reference' },
   interface_id: { expression: 'i.interface_id' },
   name: { expression: 'i.name' },
-  source_application_name: { expression: endNamesSql('source') },
-  target_application_name: { expression: endNamesSql('target') },
   business_process_id: { expression: 'i.business_process_id', textExpression: 'CAST(i.business_process_id AS TEXT)' },
   business_process_name: { expression: 'bp.name' },
   lifecycle: { expression: 'i.lifecycle' },
@@ -171,57 +161,23 @@ const INTERFACE_FILTER_TARGETS: Record<string, FilterTargetConfig> = {
   interface_type: { expression: 'i.interface_type' },
   data_category: { expression: 'i.data_category' },
   data_class: { expression: 'i.data_class' },
-  integration_route_type: { expression: 'i.integration_route_type' },
   contains_pii: { expression: 'i.contains_pii', dataType: 'boolean' },
   created_at: { expression: 'i.created_at', dataType: 'date' },
-  // The text model of a saved view reads the names, as the column shows them; the set model is read below.
-  restricted_companies: { expression: 'i.id', textExpression: companyNamesSql(RESTRICTED_COMPANY_IDS), dataType: 'string' },
   companies_out_of_rule: { expression: `(${hasOutOfRuleSql('i')})`, numericExpression: `(${hasOutOfRuleSql('i')})`, dataType: 'boolean' },
 };
 
-/** What the quick search looks for: a LIKE pattern, and the interfaces with a job of this name. */
-type QuickSearch = { pattern: string; jobOwners: string[] };
+/** What the quick search looks for: a LIKE pattern, and the interfaces whose other tables hold it (`quickSearch`). */
+type QuickSearch = { pattern: string; found: string[] };
 
 /** The columns filtered on values read by ids before the list (`computedFilterIds`). */
-const COMPUTED_FILTER_FIELDS = ['integration_pattern', 'data_format', 'companies'] as const;
+const COMPUTED_FILTER_FIELDS = [...END_COLUMNS, 'middleware', 'environment', 'binding_environments', 'integration_pattern', 'data_format',
+  'companies', 'restricted_companies'] as const;
 type ComputedFilterField = (typeof COMPUTED_FILTER_FIELDS)[number];
 const isComputedFilter = (field: string): field is ComputedFilterField => (COMPUTED_FILTER_FIELDS as readonly string[]).includes(field);
+const isEndColumn = (field: string): field is (typeof END_COLUMNS)[number] => (END_COLUMNS as readonly string[]).includes(field);
 
 /** The columns whose set filter may exclude values (the others take the values to keep). */
-const SUPPORTS_EXCLUDE = (field: string) => field !== 'middleware' && !isComputedFilter(field)
-  && !ENVIRONMENT_FILTER_FIELDS.has(field) && !(field in COMPANY_SET_FIELDS);
-
-/** Columns filtering on the environments of the interface's bindings. */
-const ENVIRONMENT_FILTER_FIELDS = new Set(['environment', 'binding_environments']);
-
-/**
- * The restriction's set filter (`compileCompanySetFilter`): the companies by name, the blank
- * value (null) for none. Its set model takes the ticked values only (an exclude model is a 400).
- */
-const COMPANY_SET_FIELDS: Record<string, string> = {
-  restricted_companies: RESTRICTED_COMPANY_IDS,
-};
-
-/**
- * A set filter on company names: the interfaces whose companies (`idsSql`, a uuid[]) name one of the
- * ticked values, and, for the blank value, those that have none. Null for another model.
- */
-function compileCompanySetFilter(model: any, idsSql: string, nextParam: () => string): CompiledCondition | null {
-  const normalized = normalizeAgFilterModel(model);
-  if (!normalized || normalized.filterType !== 'set' || !Array.isArray(normalized.values)) return null;
-  const values = normalized.values.filter((v: unknown) => v !== null && v !== undefined && v !== '').map(String);
-  const blank = normalized.values.some((v: unknown) => v === null || v === undefined || v === '');
-  const clauses: string[] = [];
-  const params: Record<string, unknown> = {};
-  if (values.length > 0) {
-    const param = nextParam();
-    clauses.push(`EXISTS (SELECT 1 FROM companies c_f WHERE c_f.tenant_id = i.tenant_id AND c_f.id = ANY(${idsSql}) AND c_f.name IN (:...${param}))`);
-    params[param] = values;
-  }
-  if (blank) clauses.push(`cardinality(${idsSql}) = 0`);
-  if (clauses.length === 0) return { sql: '1=0', params: {} };
-  return { sql: clauses.length === 1 ? clauses[0] : `(${clauses.join(' OR ')})`, params };
-}
+const SUPPORTS_EXCLUDE = (field: string) => isEndColumn(field) || !isComputedFilter(field);
 
 /** The values of a filter of the map: a list or comma-separated, each once. */
 function mapCodes(value: unknown): string[] {
@@ -240,15 +196,13 @@ function mapCompanyIds(value: unknown): string[] {
  * Sort keys. The reference sorts by its number (INT-2 before INT-10). Criticality sorts by its rank in the tenant catalog, from the least severe up,
  * as the connections list does; a value outside the catalog has no rank and sorts last.
  * The business process column sorts by the process name; interface type and data category by their stored code.
+ * The columns of the ends (`END_COLUMNS`) sort on values read by ids (`orderByEnds`).
  */
 const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
   interface_reference: `CAST(NULLIF(substring(i.interface_reference FROM '([0-9]+)$'), '') AS integer)`,
   interface_id: 'i.interface_id',
   name: 'i.name',
-  source_application_name: endNamesSql('source'),
-  target_application_name: endNamesSql('target'),
   business_process_id: 'bp.name',
-  integration_route_type: `array_to_string(${routeTypesSql}, ',')`,
   lifecycle: 'i.lifecycle',
   criticality: classificationRankSql('i.criticality', 'sortCritCodes', 'sortCritRanks'),
   interface_type: 'i.interface_type',
@@ -262,8 +216,6 @@ const INTERFACE_SORT_EXPRESSIONS: Record<string, string> = {
 const INTERFACE_TEXT_SORTS = new Set([
   'interface_id',
   'name',
-  'source_application_name',
-  'target_application_name',
   'business_process_id',
 ]);
 
@@ -283,11 +235,48 @@ export class InterfacesListService extends InterfacesBaseService {
     super(repo, legs, middlewareApps, apps, bindings, itOpsSettings);
   }
 
-  /** The typed value is read as it is (`\`, `%` and `_` are characters of it), and the interfaces with a job of this name. */
+  /**
+   * The typed value is read as it is (`\`, `%` and `_` are characters of it), and the interfaces with a job, a flow, a
+   * mapping, a middleware, a source or a target of this name. Each table is read once: as one condition per interface, a
+   * planner with stale statistics reads a whole table for each of them.
+   */
   private async quickSearch(mg: EntityManager, q: string | undefined): Promise<QuickSearch | undefined> {
     if (!q) return undefined;
     const pattern = `%${escapeLikePattern(q)}%`;
-    return { pattern, jobOwners: await interfacesWithJob(mg, pattern) };
+    const ids = async (sql: string, ...params: unknown[]) => (await mg.query<Array<{ id: string }>>(sql, params)).map((row) => row.id);
+    const found = await interfacesWithJob(mg, pattern);
+    found.push(...await ids('SELECT fl.interface_id AS id FROM interface_legs fl WHERE fl.tenant_id = app_current_tenant() AND fl.flow_label ILIKE $1', pattern));
+    found.push(...await ids('SELECT ms.interface_id AS id FROM interface_mapping_sets ms WHERE ms.tenant_id = app_current_tenant() AND ms.name ILIKE $1', pattern));
+    found.push(...await ids(`SELECT mr.interface_id AS id FROM interface_mapping_rules mr WHERE mr.tenant_id = app_current_tenant()
+      AND (mr.title ILIKE $1 OR EXISTS (SELECT 1 FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(mr.source_bindings)='array' THEN mr.source_bindings ELSE '[]'::jsonb END ||
+        CASE WHEN jsonb_typeof(mr.target_bindings)='array' THEN mr.target_bindings ELSE '[]'::jsonb END) f WHERE f->>'path' ILIKE $1))`, pattern));
+    const middleware = await ids('SELECT ma.id FROM applications ma WHERE ma.tenant_id = app_current_tenant() AND ma.name ILIKE $1', pattern);
+    found.push(...await ids(`SELECT im.interface_id AS id FROM interface_middleware_applications im
+      WHERE im.tenant_id = app_current_tenant() AND im.application_id = ANY($1::uuid[])`, middleware));
+    // The names as their column shows them: several, the text may run over two of them.
+    const ends = [...await this.endColumns(mg)].flatMap(([id, { source_application_name: source, target_application_name: target }]) =>
+      [source.text, target.text].flatMap((text) => (text ? [{ id, text }] : [])));
+    const named = new Set((await mg.query<Array<{ text: string }>>('SELECT v.text FROM unnest($1::text[]) AS v(text) WHERE v.text ILIKE $2',
+      [[...new Set(ends.map((end) => end.text))], pattern])).map((row) => row.text));
+    found.push(...ends.filter((end) => named.has(end.text)).map((end) => end.id));
+    return { pattern, found: [...new Set(found)] };
+  }
+
+  /** The names of the ends and the routes of the workspace's interfaces, or of `interfaceIds`. */
+  private async endColumns(mg: EntityManager, interfaceIds?: string[]): Promise<Map<string, EndColumns>> {
+    const { tenantId, rows } = await this.workspaceInterfaces(mg, interfaceIds);
+    return readEndColumns(mg, tenantId, await readBusinessSides(mg, tenantId, rows));
+  }
+
+  /** `ids` by a column of the ends, then by id, as `applySort` orders the other columns. */
+  private async orderByEnds(mg: EntityManager, ids: string[], sort: { field: string; direction: string }): Promise<string[]> {
+    const field = sort.field as (typeof END_COLUMNS)[number];
+    const columns = await this.endColumns(mg, ids);
+    const key = field === 'integration_route_type' ? 'r.value' : (await textSortKey(mg))('r.value');
+    return (await mg.query<Array<{ id: string }>>(`SELECT r.id::text AS id FROM unnest($1::uuid[], $2::text[]) AS r(id, value)
+      ORDER BY ${key} ${sort.direction === 'ASC' ? 'ASC' : 'DESC'} NULLS LAST, r.id ASC`, [ids, ids.map((id) => columns.get(id)?.[field].text ?? null)]))
+      .map((row) => row.id);
   }
 
   /**
@@ -309,17 +298,8 @@ export class InterfacesListService extends InterfacesBaseService {
       qb.andWhere(
         new Brackets((expr) => {
           expr.where(`i.name ILIKE :q OR i.interface_reference ILIKE :q OR i.interface_id ILIKE :q OR i.business_purpose ILIKE :q
-            OR ${endNamesSql('source')} ILIKE :q OR ${endNamesSql('target')} ILIKE :q
-            OR EXISTS (SELECT 1 FROM interface_legs fl WHERE fl.tenant_id=i.tenant_id AND fl.interface_id=i.id AND fl.flow_label ILIKE :q)
-            OR EXISTS (SELECT 1 FROM interface_middleware_applications im JOIN applications ma ON ma.tenant_id=im.tenant_id AND ma.id=im.application_id
-              WHERE im.tenant_id=i.tenant_id AND im.interface_id=i.id AND ma.name ILIKE :q)
-            OR EXISTS (SELECT 1 FROM interface_mapping_sets ms WHERE ms.tenant_id=i.tenant_id AND ms.interface_id=i.id AND ms.name ILIKE :q)
-            OR i.id = ANY(CAST(:jobOwners AS uuid[]))
-            OR EXISTS (SELECT 1 FROM interface_mapping_rules mr WHERE mr.tenant_id=i.tenant_id AND mr.interface_id=i.id
-              AND (mr.title ILIKE :q OR EXISTS (SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(mr.source_bindings)='array' THEN mr.source_bindings ELSE '[]'::jsonb END ||
-                CASE WHEN jsonb_typeof(mr.target_bindings)='array' THEN mr.target_bindings ELSE '[]'::jsonb END) f WHERE f->>'path' ILIKE :q)))`, {
-            q: search.pattern, jobOwners: search.jobOwners,
+            OR i.id = ANY(CAST(:found AS uuid[]))`, {
+            q: search.pattern, found: search.found,
           });
         }),
       );
@@ -336,57 +316,6 @@ export class InterfacesListService extends InterfacesBaseService {
         if (kept) qb.andWhere(`i.id = ANY(CAST(:${param} AS uuid[]))`, { [param]: kept });
         continue;
       }
-      if (field === 'source_application_name' || field === 'target_application_name' || field === 'integration_route_type') {
-        const route = field === 'integration_route_type';
-        const filter = model as { type?: string; mode?: string };
-        const positive = filter?.type === 'notEqual' ? 'equals' : filter?.type === 'notContains' ? 'contains' : null;
-        const exclude = isExcludeSetModel(model);
-        const condition = compileAgFilterCondition(positive ? { ...filter, type: positive } : exclude
-          ? { ...filter, mode: 'include' } : model, { expression: 'opt.name' }, nextParam);
-        if (condition) {
-          const options = route ? `unnest(${routeTypesSql}) opt(name)` :
-            `unnest(${businessEndSql(field === 'source_application_name' ? 'source' : 'target')}) ids(id)
-             LEFT JOIN applications opt ON opt.tenant_id = i.tenant_id AND opt.id = ids.id`;
-          qb.andWhere(`${exclude || positive ? 'NOT ' : ''}EXISTS (SELECT 1 FROM ${options} WHERE (${condition.sql}))`, condition.params);
-        }
-        continue;
-      }
-      if (field === 'middleware') {
-        // Match any application of the route, without multiplying the list rows or their count.
-        const condition = compileAgFilterCondition(model, { expression: 'ma.sequential_id' }, nextParam);
-        if (condition) {
-          qb.andWhere(
-            `i.id IN (SELECT route.id FROM interfaces route ${middlewareJoins('route').join(' ')}
-                       WHERE route.tenant_id = app_current_tenant() AND (${condition.sql}))`,
-            condition.params,
-          );
-        }
-        continue;
-      }
-      if (field in COMPANY_SET_FIELDS) {
-        const condition = compileCompanySetFilter(model, COMPANY_SET_FIELDS[field], nextParam);
-        if (condition) {
-          qb.andWhere(`(${condition.sql})`, condition.params);
-          continue;
-        }
-      }
-      if (ENVIRONMENT_FILTER_FIELDS.has(field)) {
-        // An interface matches when one of its bindings matches.
-        const condition = compileAgFilterCondition(model, { expression: 'b.environment' }, nextParam);
-        if (condition) {
-          qb.andWhere(
-            `EXISTS (
-              SELECT 1
-              FROM interface_bindings b
-              WHERE b.tenant_id = i.tenant_id
-                AND b.interface_id = i.id
-                AND (${condition.sql})
-            )`,
-            condition.params,
-          );
-        }
-        continue;
-      }
       const target = INTERFACE_FILTER_TARGETS[field];
       if (!target) continue;
       const condition = compileAgFilterCondition(model, target, nextParam);
@@ -397,11 +326,11 @@ export class InterfacesListService extends InterfacesBaseService {
   }
 
   /**
-   * The interfaces each filter on computed values keeps: a flow column those one of whose codes, or the blank value for a
-   * route without any, meets its condition; the Companies column those one of whose companies served does
-   * (`interface-served-companies.ts`), or whose names as the column shows them for a text model. The condition runs on
-   * the values of the workspace's interfaces read by ids: joined for each interface, a planner with stale statistics
-   * reads the legs of the workspace each time.
+   * The interfaces each filter on computed values keeps: those one of whose values, or the blank value when there is
+   * none, meets its condition. The values are the codes of the flows, the environments of the usages, the names of the
+   * sources, targets and companies (`interface-served-companies.ts`, or those of the restriction), the references of the
+   * middlewares. The condition runs on the values of the workspace's interfaces read by ids: joined for each interface, a
+   * planner with stale statistics reads the legs of the workspace each time.
    */
   private async computedFilterIds(mg: EntityManager, filters: any): Promise<Partial<Record<ComputedFilterField, string[]>>> {
     const out: Partial<Record<ComputedFilterField, string[]>> = {};
@@ -415,33 +344,57 @@ export class InterfacesListService extends InterfacesBaseService {
         throw interfaceQueryInvalid(field, `The ${field} column takes a text or set filter.`);
       }
     }
-    const { tenantId, ids } = await this.workspaceInterfaces(mg);
-    const codes = fields.some((field) => field !== 'companies') ? await readFlowCodes(mg, tenantId, ids) : null;
-    const companies = fields.includes('companies') ? await readServedCompanyNames(mg, tenantId, ids) : null;
+    const { tenantId, rows } = await this.workspaceInterfaces(mg);
+    const ids = rows.map((row) => row.id);
+    const wants = (...some: ComputedFilterField[]) => some.some((field) => fields.includes(field));
+    const ends = wants(...END_COLUMNS) ? await readEndColumns(mg, tenantId, await readBusinessSides(mg, tenantId, rows)) : null;
+    const codes = wants('integration_pattern', 'data_format') ? await readFlowCodes(mg, tenantId, ids) : null;
+    const middleware = wants('middleware') ? await readMiddleware(mg, tenantId, ids) : null;
+    const companies = wants('companies') ? await readServedCompanyNames(mg, tenantId, ids) : null;
+    const restricted = wants('restricted_companies') ? await readRestrictionNames(mg, tenantId, ids) : null;
+    const usages: Array<{ interface_id: string; environment: string }> = wants('environment', 'binding_environments') ? await mg.query(
+      'SELECT DISTINCT b.interface_id::text AS interface_id, b.environment FROM interface_bindings b WHERE b.tenant_id = $1', [tenantId]) : [];
     for (const field of fields) {
-      const condition = compileAgFilterCondition(filters[field], { expression: 'v.value' }, createParamNameGenerator('cmp'));
+      // A negated model on an end keeps the interfaces none of whose values meets the positive one.
+      const given = filters[field];
+      // The blank value of the restriction is also written ''.
+      const model = field === 'restricted_companies' && Array.isArray(given?.values)
+        ? { ...given, values: given.values.map((value: unknown) => (value === '' ? null : value)) } : given;
+      const positive = !isEndColumn(field) ? null : isExcludeSetModel(model) ? { ...model, mode: 'include' }
+        : model?.type === 'notEqual' ? { ...model, type: 'equals' } : model?.type === 'notContains' ? { ...model, type: 'contains' } : null;
+      const condition = compileAgFilterCondition(positive ?? model, { expression: 'v.value' }, createParamNameGenerator('cmp'));
       if (!condition) continue;
-      const valuesOf = (id: string) => {
-        if (field !== 'companies') return codes!.get(id)![field];
-        return normalizeAgFilterModel(filters.companies)?.filterType === 'set' ? companies!.get(id)! : [companies!.get(id)!.join(', ')];
+      const named = (names: string[]) => (normalizeAgFilterModel(model)?.filterType === 'set' ? names : [names.join(', ')]);
+      const valuesOf = (id: string): Array<string | null> => {
+        if (isEndColumn(field)) return ends!.get(id)![field].values;
+        if (field === 'middleware') return (middleware!.get(id) ?? []).map((application) => application.reference);
+        if (field === 'companies') return named(companies!.get(id)!);
+        if (field === 'restricted_companies') return named(restricted!.get(id) ?? []);
+        return codes!.get(id)![field as FlowField];
       };
-      const pairs = ids.flatMap((id): Array<[string, string | null]> => {
-        const values = valuesOf(id);
-        return values.length ? values.map((value) => [id, value]) : [[id, null]];
-      });
+      // An interface without a usage has no environment, not a blank one.
+      const pairs = field === 'environment' || field === 'binding_environments'
+        ? usages.map((usage): [string, string | null] => [usage.interface_id, usage.environment])
+        : ids.flatMap((id): Array<[string, string | null]> => {
+          const values = valuesOf(id);
+          return values.length ? values.map((value) => [id, value]) : [[id, null]];
+        });
       const [sql, params] = mg.connection.driver.escapeQueryWithParameters(
         `SELECT DISTINCT v.interface_id::text AS id FROM unnest(CAST(:valueInterfaceIds AS uuid[]), CAST(:computedValues AS text[])) AS v(interface_id, value)
           WHERE (${condition.sql})`, { ...condition.params, valueInterfaceIds: pairs.map(([id]) => id), computedValues: pairs.map(([, value]) => value) }, {});
-      out[field] = (await mg.query(sql, params)).map((row: { id: string }) => row.id);
+      const met = (await mg.query(sql, params)).map((row: { id: string }) => row.id);
+      const refused = positive && new Set(met);
+      out[field] = refused ? ids.filter((id) => !refused.has(id)) : met;
     }
     return out;
   }
 
-  /** The session's workspace and the ids of its interfaces. */
-  private async workspaceInterfaces(mg: EntityManager): Promise<{ tenantId: string; ids: string[] }> {
+  /** The session's workspace and its interfaces, or those of `ids`. */
+  private async workspaceInterfaces(mg: EntityManager, ids?: string[]): Promise<{ tenantId: string; rows: Header[] }> {
     const [{ tenant_id: tenantId }] = await mg.query('SELECT app_current_tenant() AS tenant_id');
-    const rows: Array<{ id: string }> = await mg.query('SELECT i.id::text AS id FROM interfaces i WHERE i.tenant_id = $1', [tenantId]);
-    return { tenantId: tenantId ?? '', ids: rows.map((row) => row.id) };
+    const rows: Header[] = await mg.query(`SELECT i.id::text AS id, i.source_application_id, i.target_application_id, i.integration_route_type
+      FROM interfaces i WHERE i.tenant_id = $1 AND ($2::uuid[] IS NULL OR i.id = ANY($2::uuid[]))`, [tenantId, ids ?? null]);
+    return { tenantId: tenantId ?? '', rows };
   }
 
   /** The target projection's instance selection, once its reader is checked; null for the historical projection. */
@@ -468,7 +421,7 @@ export class InterfacesListService extends InterfacesBaseService {
 
   /**
    * Orders a query built by buildFilteredQuery; the id breaks ties so pages never overlap. A sort on a counter of the
-   * target projection is made in `list` and `listIds`, on the counters read by id.
+   * target projection, or on a column of the ends, is made in `list` and `listIds`, on the values read by id.
    */
   private async applySort(
     qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager,
@@ -512,6 +465,11 @@ export class InterfacesListService extends InterfacesBaseService {
       const ids = (await qb.clone().select('i.id', 'id').getRawMany<{ id: string }>()).map((row) => row.id);
       counts = await readTargetCounts(mg, tenantId, target.kept!, ids);
       order = byCounter(ids, counts, target.counterSort, sort.direction).slice(skip, skip + limit);
+      total = ids.length;
+      qb.andWhere('i.id = ANY(CAST(:pageIds AS uuid[]))', { pageIds: order });
+    } else if (isEndColumn(sort.field)) {
+      const ids = (await qb.clone().select('i.id', 'id').getRawMany<{ id: string }>()).map((row) => row.id);
+      order = (await this.orderByEnds(mg, ids, sort)).slice(skip, skip + limit);
       total = ids.length;
       qb.andWhere('i.id = ANY(CAST(:pageIds AS uuid[]))', { pageIds: order });
     } else {
@@ -663,6 +621,9 @@ export class InterfacesListService extends InterfacesBaseService {
       const refOf = new Map(all.map((row) => [row.id, row.ref]));
       rows = byCounter([...refOf.keys()], counts, target.counterSort, sort.direction).slice(0, limit)
         .map((id) => ({ id, ref: refOf.get(id) ?? null }));
+    } else if (isEndColumn(sort.field)) {
+      const refOf = new Map((await qb.getRawMany<{ id: string; ref: string | null }>()).map((row) => [row.id, row.ref]));
+      rows = (await this.orderByEnds(mg, [...refOf.keys()], sort)).slice(0, limit).map((id) => ({ id, ref: refOf.get(id) ?? null }));
     } else {
       await this.applySort(qb, sort, mg);
       // limit, not take: with joins TypeORM only applies take through its entity paging.
@@ -718,7 +679,8 @@ export class InterfacesListService extends InterfacesBaseService {
    */
   async companyFilterValues(opts?: ServiceOpts): Promise<Array<{ value: string | null; label: string | null }>> {
     const mg = opts?.manager ?? this.repo.manager;
-    const { tenantId, ids } = await this.workspaceInterfaces(mg);
+    const { tenantId, rows: interfaces } = await this.workspaceInterfaces(mg);
+    const ids = interfaces.map((row) => row.id);
     const served = [...(await readServedCompanyIds(mg, tenantId, ids)).values()];
     const rows: Array<{ name: string }> = await mg.query(
       'SELECT DISTINCT c.name FROM companies c WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) ORDER BY c.name', [tenantId, [...new Set(served.flat())]]);

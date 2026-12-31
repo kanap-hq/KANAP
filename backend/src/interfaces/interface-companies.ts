@@ -76,20 +76,48 @@ export async function readInterfaceCompanies(mg: EntityManager, tenantId: string
   return result;
 }
 
+type RestrictionRow = { interface_id: string; company_id: string; name: string };
+
+/** The restrictions of the interfaces `ids` by name. The links then their companies by ids: joined, a planner with stale
+ * statistics reads the restrictions of the workspace for each interface. */
+async function readRestrictionRows(mg: EntityManager, tenantId: string, ids: string[]): Promise<RestrictionRow[]> {
+  const links: Array<{ interface_id: string; company_id: string }> = ids.length ? await mg.query(
+    `SELECT r.interface_id::text AS interface_id, r.company_id::text AS company_id
+       FROM interface_companies r WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[])`, [tenantId, ids]) : [];
+  const companies: InterfaceCompanyName[] = links.length ? await mg.query(`SELECT c.id::text AS id, c.name FROM companies c
+    WHERE c.tenant_id = $1 AND c.id = ANY($2::uuid[]) ORDER BY lower(c.name), c.name, c.id`, [tenantId, [...new Set(links.map((link) => link.company_id))]]) : [];
+  const at = new Map(companies.map((company, i) => [company.id, i]));
+  return links.filter((link) => at.has(link.company_id)).sort((a, b) => at.get(a.company_id)! - at.get(b.company_id)!)
+    .map((link) => ({ ...link, name: companies[at.get(link.company_id)!].name }));
+}
+
+/** The names of the companies of the restriction of each interface of `ids`, in the order the column shows them. */
+export async function readRestrictionNames(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, string[]>> {
+  const names = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const row of await readRestrictionRows(mg, tenantId, ids)) names.get(row.interface_id)?.push(row.name);
+  return names;
+}
+
 /** The restriction of the interfaces `ids`, each link with its I2 flag, by name. */
 export async function readInterfaceRestrictions(mg: EntityManager, tenantId: string, ids: string[]): Promise<Map<string, InterfaceRestrictionLink[]>> {
   const result = new Map<string, InterfaceRestrictionLink[]>(ids.map((id) => [id, []]));
-  if (ids.length === 0) return result;
-  const rows: Array<{ interface_id: string; company_id: string; name: string; out_of_rule: boolean }> = await mg.query(
-    `SELECT r.interface_id::text AS interface_id, r.company_id::text AS company_id, c.name, ${outOfRuleSql('r', 'i')} AS out_of_rule
-       FROM interface_companies r
-       JOIN interfaces i ON i.tenant_id = r.tenant_id AND i.id = r.interface_id
-       JOIN companies c ON c.tenant_id = r.tenant_id AND c.id = r.company_id
-      WHERE r.tenant_id = $1 AND r.interface_id = ANY($2::uuid[])
-      ORDER BY lower(c.name), c.name, c.id`,
-    [tenantId, ids],
-  );
-  for (const row of rows) result.get(row.interface_id)?.push({ company_id: row.company_id, name: row.name, out_of_rule: row.out_of_rule === true });
+  const rows = await readRestrictionRows(mg, tenantId, ids);
+  if (!rows.length) return result;
+  // The companies the rule allows: those of the applications of the deliveries and of the header.
+  const ends: Array<{ interface_id: string; application_id: string }> = await mg.query(
+    `SELECT DISTINCT e.interface_id::text AS interface_id, e.application_id::text AS application_id FROM (
+       SELECT d.interface_id, d.application_id FROM interface_delivery_ends($1, $2::uuid[]) d
+       UNION ALL SELECT i.id, unnest(ARRAY[i.source_application_id, i.target_application_id]) FROM interfaces i
+        WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])) e WHERE e.application_id IS NOT NULL`, [tenantId, [...new Set(rows.map((row) => row.interface_id))]]);
+  const owned: Array<{ application_id: string; company_id: string }> = await mg.query(
+    `SELECT a.application_id::text AS application_id, a.company_id::text AS company_id FROM application_companies a
+      WHERE a.tenant_id = $1 AND a.application_id = ANY($2::uuid[])`, [tenantId, [...new Set(ends.map((end) => end.application_id))]]);
+  const companiesOf = new Map<string, string[]>();
+  for (const { application_id, company_id } of owned) companiesOf.set(application_id, [...(companiesOf.get(application_id) ?? []), company_id]);
+  const allowed = new Set(ends.flatMap((end) => (companiesOf.get(end.application_id) ?? []).map((company) => `${end.interface_id}:${company}`)));
+  for (const { interface_id, company_id, name } of rows) {
+    result.get(interface_id)?.push({ company_id, name, out_of_rule: !allowed.has(`${interface_id}:${company_id}`) });
+  }
   return result;
 }
 
