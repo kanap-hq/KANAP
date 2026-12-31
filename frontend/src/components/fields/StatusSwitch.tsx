@@ -48,7 +48,7 @@ const StatusSwitch = React.forwardRef<HTMLButtonElement, StatusSwitchProps>(func
         label={value ? (onDisplayLabel ?? label) : (offLabel ?? label)}
       />
       {helperText ? (
-        <FormHelperText error={!!error} sx={{ ml: 1.75 }}>
+        <FormHelperText error={!!error} sx={{ ml: 0 }}>
           {helperText}
         </FormHelperText>
       ) : null}

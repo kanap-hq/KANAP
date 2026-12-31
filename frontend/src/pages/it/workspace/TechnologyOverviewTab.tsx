@@ -823,7 +823,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
 
   const includeLabel = t('workspace.technology.versions.includeInAlerts');
   const technologySwitch = showAlerts ? (
-    <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 13, color: 'kanap.text.secondary' }}>
+    <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, fontSize: 13, color: 'kanap.text.secondary' }}>
       <AlertSwitch
         checked={technologyAlerts}
         disabled={!canManage || alertsBusy}

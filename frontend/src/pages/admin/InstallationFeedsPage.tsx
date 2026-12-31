@@ -104,7 +104,7 @@ function FeedSwitch({
     <Box sx={{ mb: 1.5 }}>
       <Stack direction="row" alignItems="center" spacing={0.5}>
         <FormControlLabel
-          sx={{ m: 0, gap: 0.75, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
+          sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 13 } }}
           control={(
             <Switch
               size="small"
