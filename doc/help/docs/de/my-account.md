@@ -55,7 +55,7 @@ Jede Änderung und jedes abgelehnte aktuelle Passwort wird im [Audit-Protokoll](
 
 Steuern Sie, welche E-Mail-Benachrichtigungen Sie erhalten.
 
-**Hauptschalter**: Schalten Sie alle E-Mail-Benachrichtigungen mit dem Schalter **E-Mail-Benachrichtigungen** oben ein oder aus.
+**Hauptschalter**: Schalten Sie alle E-Mail-Benachrichtigungen mit dem Schalter **E-Mail-Benachrichtigungen** oben ein oder aus. Er ist ausgeschaltet, bis Sie ihn einschalten: Niemand erhält eine E-Mail, um die er nicht gebeten hat.
 
 **Modul-Kategorien** (jeweils mit eigenem Ein-/Ausschalter):
 

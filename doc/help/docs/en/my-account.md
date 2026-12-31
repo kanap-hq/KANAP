@@ -56,7 +56,7 @@ Each change and each refused current password is written to the [Audit log](audi
 
 Control which email notifications you receive.
 
-**Master toggle**: Turn all email notifications on or off with the **Email Notifications** switch at the top.
+**Master toggle**: Turn all email notifications on or off with the **Email notifications** switch at the top. It is off until you turn it on: nobody receives an email they did not ask for.
 
 **Module categories** (each with its own enable/disable toggle):
 

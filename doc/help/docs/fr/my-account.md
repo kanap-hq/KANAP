@@ -55,7 +55,7 @@ Chaque changement et chaque mot de passe actuel refusé est inscrit au [Journal 
 
 Contrôlez quelles notifications par e-mail vous recevez.
 
-**Bascule principale** : Activez ou désactivez toutes les notifications par e-mail avec le commutateur **Notifications par e-mail** en haut.
+**Bascule principale** : Activez ou désactivez toutes les notifications par e-mail avec le commutateur **Notifications par e-mail** en haut. Il est désactivé tant que vous ne l'activez pas : personne ne reçoit d'e-mail sans l'avoir demandé.
 
 **Catégories par module** (chacune avec sa propre bascule activer/désactiver) :
 

@@ -55,7 +55,7 @@ Cada cambio y cada contraseña actual rechazada se anotan en el [Registro de aud
 
 Controle qué notificaciones por correo electrónico recibe.
 
-**Conmutador principal**: Active o desactive todas las notificaciones por correo electrónico con el interruptor **Notificaciones por correo electrónico** en la parte superior.
+**Conmutador principal**: Active o desactive todas las notificaciones por correo electrónico con el interruptor **Notificaciones por correo electrónico** en la parte superior. Está desactivado hasta que usted lo active: nadie recibe un correo que no haya pedido.
 
 **Categorías por módulo** (cada una con su propio conmutador de activar/desactivar):
 
