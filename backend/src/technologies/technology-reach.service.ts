@@ -373,11 +373,16 @@ export class TechnologyReachService {
     if (technologyIds.length === 0) return [];
     const rows = await withoutJit<Omit<ReachedApplication, 'deployment'>>(mg,
       `WITH RECURSIVE ${REACH_FROM_TECHNOLOGIES},
-       -- One row per instance and server, whatever the roles, with every server of the instance
-       -- (an array: looking them up per reached row reads the whole CTE each time).
-       eff AS MATERIALIZED (
-         SELECT s.app_instance_id, s.asset_id, array_agg(s.asset_id) OVER (PARTITION BY s.app_instance_id) AS instance_assets
-           FROM (SELECT DISTINCT a.app_instance_id, a.asset_id FROM (${effectiveAssignmentsSql({ tenant: '$1' })}) a) s)
+       -- One row per instance and server, whatever the roles.
+       eff AS MATERIALIZED (SELECT DISTINCT a.app_instance_id, a.asset_id FROM (${effectiveAssignmentsSql({ tenant: '$1' })}) a),
+       -- The paths that pass through a server of an instance before their end, by instance: looked up
+       -- by hash below. One row per path and instance, so it grows with the assignments, never with
+       -- the square of an instance's servers.
+       blocked AS MATERIALIZED (
+         SELECT DISTINCT p.path, y.app_instance_id
+           FROM (SELECT DISTINCT path, depth FROM reach WHERE depth > 0) p
+          CROSS JOIN LATERAL unnest(p.path[1:p.depth]) AS passed(asset_id)
+           JOIN eff y ON y.asset_id = passed.asset_id)
        SELECT h.technology_id, h.application_id, 'hosted' AS kind, h.environment, h.app_instance_id, h.asset_id, h.via_asset_id,
               h.technology_version_id, h.installed_version, NULL::uuid AS link_id, h.source
          FROM (
@@ -389,7 +394,7 @@ export class TechnologyReachService {
              JOIN eff x ON x.asset_id = r.asset_id
              JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
              ${HOSTING_IN_SERVICE}
-            WHERE (r.depth = 0 OR NOT (array_remove(r.path, r.asset_id) && x.instance_assets))
+            WHERE NOT EXISTS (SELECT 1 FROM blocked b WHERE b.app_instance_id = x.app_instance_id AND b.path = r.path)
               AND ${hostedForApplicationSql('$1', 'r.technology_id', 'i.application_id')}
             ORDER BY r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on, r.through_host, r.depth
          ) h
