@@ -8,7 +8,7 @@
 # Dependabot proposes the new digest; `docker compose build --pull` fetches exactly this image.
 
 # node:24-alpine, index digest pinned on 2026-10-23 (later digests: Dependabot)
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 # Document converters (pandoc, typst, inkscape) and fonts, all from the repositories of the
 # Alpine release of the image. The font folders get a whole-second time before fc-cache: image
 # layers keep whole seconds only, and fontconfig ignores a cache whose recorded folder time
@@ -40,7 +40,10 @@ RUN find /manual -type f ! -name '*.md' -delete && find /manual -depth -mindepth
 # Every dependency, the sources and the compiled dist/.
 FROM base AS build
 COPY package.json package-lock.json* ./
-RUN npm ci
+# No install script of a dependency runs, except the one of argon2: it picks the native binary, or
+# builds it when none is shipped. A new package that needs its script is named here and in ci.yml
+# (`hasInstallScript` in package-lock.json).
+RUN npm ci --ignore-scripts && npm rebuild argon2
 COPY tsconfig*.json ./
 COPY src ./src
 COPY scripts ./scripts

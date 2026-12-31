@@ -8,6 +8,7 @@ import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import GridOnIcon from '@mui/icons-material/GridOn';
 import { useTranslation } from 'react-i18next';
+import { useKanapDialogs } from '../design';
 import MultiChoiceField from '../fields/MultiChoiceField';
 import { STEP_LINE_HEIGHT } from '../onboarding/stepLineHeight';
 import { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../reports/ReportLayout';
@@ -166,8 +167,16 @@ export function useMapTools() {
 }
 
 function MapToolbar({ tools }: { tools: ReturnType<typeof useMapTools> }) {
-  const { t } = useTranslation(['it']);
+  const { t } = useTranslation(['it', 'common']);
+  const dialogs = useKanapDialogs();
   const { frozen, setFrozen, autoCenter, setAutoCenter, controls } = tools;
+  const exportPng = async () => {
+    try {
+      await controls.current?.exportPng();
+    } catch {
+      await dialogs.alert({ message: t('common:messages.exportFailed'), intent: 'danger' });
+    }
+  };
   const tool = (title: string, icon: React.ReactNode, onClick: () => void, on = false) => (
     <Tooltip placement="right" title={title}>
       <IconButton size="small" onClick={onClick} color={on ? 'primary' : 'default'}>{icon}</IconButton>
@@ -188,7 +197,7 @@ function MapToolbar({ tools }: { tools: ReturnType<typeof useMapTools> }) {
         <Box sx={{ borderTop: '1px solid', borderColor: 'divider', my: 0.5 }} />
         {tool(t('pages.maps.snapToGrid'), <GridOnIcon fontSize="small" />, () => controls.current?.snapToGrid())}
         {tool(t('pages.maps.exportSvg'), word('SVG'), () => controls.current?.exportSvg())}
-        {tool(t('pages.maps.exportPng'), word('PNG'), () => controls.current?.exportPng())}
+        {tool(t('pages.maps.exportPng'), word('PNG'), () => { void exportPng(); })}
       </Stack>
     </Box>
   );

@@ -21,6 +21,8 @@ import ReportLayout, {
 } from '../../components/reports/ReportLayout';
 import { textTabSx, textTabsSx } from '../../theme/formSx';
 import api from '../../api';
+import { useKanapDialogs } from '../../components/design';
+import { downloadSvgAsPng } from '../../utils/svgToPng';
 import ContributorDrilldownDialog from './components/ContributorDrilldownDialog';
 import { useTranslation } from 'react-i18next';
 import { formatPercentPoints } from '../../i18n/formatters';
@@ -124,7 +126,6 @@ const exportElementAsPng = async (node: HTMLElement, fileName: string) => {
 
   const serializer = new XMLSerializer();
   const cloned = node.cloneNode(true) as HTMLElement;
-  cloned.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
   if (cloned.classList.contains('ag-theme-quartz-dark')) {
     cloned.classList.remove('ag-theme-quartz-dark');
     cloned.classList.add('ag-theme-quartz');
@@ -133,33 +134,21 @@ const exportElementAsPng = async (node: HTMLElement, fileName: string) => {
     gridNode.classList.remove('ag-theme-quartz-dark');
     gridNode.classList.add('ag-theme-quartz');
   });
+  // The drawing is read as XML: a style sheet that holds a picture (`<svg` in a data: address) breaks it.
+  const styleText = cssText.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-      <style>${cssText}</style>
+      <style>${styleText}</style>
       <foreignObject width="100%" height="100%">${serializer.serializeToString(cloned)}</foreignObject>
     </svg>
   `;
 
-  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    ctx?.drawImage(img, 0, 0);
-    URL.revokeObjectURL(url);
-    const link = document.createElement('a');
-    link.download = `${fileName}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-  };
-  img.src = url;
+  await downloadSvgAsPng({ svg, width, height }, fileName);
 };
 
 export default function CapacityHeatmapReport() {
-  const { t } = useTranslation('portfolio');
+  const { t } = useTranslation(['portfolio', 'common']);
+  const dialogs = useKanapDialogs();
   const locale = useLocale();
   const [capacityMode, setCapacityMode] = useState<'historical' | 'theoretical'>('historical');
   const [groupBy, setGroupBy] = useState<'contributor' | 'team'>('contributor');
@@ -384,9 +373,13 @@ export default function CapacityHeatmapReport() {
     },
   ]), [formatNumberLabel, formatPercentLabel, statusLabelMap, t]);
 
-  const handleExportPng = () => {
+  const handleExportPng = async () => {
     if (!heatmapExportRef.current) return;
-    exportElementAsPng(heatmapExportRef.current, `capacity-heatmap-${groupBy}`);
+    try {
+      await exportElementAsPng(heatmapExportRef.current, `capacity-heatmap-${groupBy}`);
+    } catch {
+      await dialogs.alert({ message: t('common:messages.exportFailed'), intent: 'danger' });
+    }
   };
 
   return (

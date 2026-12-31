@@ -227,6 +227,8 @@ En el panel de propiedades de la dimensión, marque los campos en **Campos vincu
 
 En la página de un valor, cada campo vinculado de la dimensión tiene su propio campo. Elija **Run** o **Build**, o un valor activo de la dimensión que rellena: es el **valor vinculado** del valor para ese campo. Vaciar el campo quita el vínculo; el valor vinculado se conserva. Un valor desactivado no se puede elegir como valor vinculado. Un valor vinculado desactivado después de elegirlo sigue visible, con un icono junto a la etiqueta del campo. Para definir los valores vinculados de muchos valores a la vez, use el archivo de valores. Consulte [Importación/exportación CSV](#importacionexportacion-csv).
 
+Un valor vinculado solo se propone a las líneas a las que se aplica. Cuando el valor vinculado, o su dimensión, es solo para líneas CAPEX, las líneas OPEX que contienen el valor nunca lo reciben (y a la inversa). Un icono junto a la etiqueta del campo lo indica, por ejemplo «No se propone a las líneas OPEX: el valor vinculado es solo para líneas CAPEX.»
+
 Un valor vinculado es una propuesta. Una línea presupuestaria que contiene el valor sin su valor vinculado se marca por verificar, consulte [Valores vinculados](budget-lines.md#linked-values).
 
 Desmarcar un campo en **Campos vinculados** lo quita junto con sus valores vinculados. Cuando hay valores que los tienen, una confirmación los cuenta antes, por ejemplo «3 valores pierden su vínculo con Actividad. Ninguna línea presupuestaria cambia.» Eliminar un valor o una dimensión quita también sus vínculos: los que tiene y los de otros valores que apuntan a ella. Los valores del otro extremo se conservan. Eliminar una dimensión que otra dimensión rellena quita también ese campo vinculado. La confirmación de eliminación cuenta los vínculos quitados. Quitar vínculos no cambia ninguna línea presupuestaria.
@@ -377,7 +379,7 @@ Los siete informes presupuestarios también se pueden limitar a un valor de una 
 - Para crear un valor o vaciar una celda, indique la dimensión.
 - Kad puede definir, cambiar o quitar los valores vinculados de un valor, en un valor que crea o actualiza. Pida por ejemplo: «Pon la Actividad de la orden interna 4100 en Proyectos». La vista previa nombra el campo y el valor vinculado. Se aplican las mismas reglas que en la página del valor: solo un campo que la dimensión rellena, y solo un valor activo.
 - Con derecho de lectura sobre la analítica, Kad también lee la configuración de cada dimensión, su número de valores y las líneas que la usan. Pregunte, por ejemplo: «¿Qué dimensiones son obligatorias?»
-- Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»
+- Kad y el servidor MCP leen los campos vinculados de cada dimensión y los valores vinculados de cada valor, con los tipos de línea a los que un valor vinculado no se propone. Pregunte, por ejemplo: «¿A qué actividad pertenece la orden interna 4100?»
 
 ---
 

@@ -268,6 +268,15 @@ async function testKadAndMcpRead(): Promise<void> {
       const target: any = await query.executeDetail(ctx, { entity_type: 'analytics_categories', entity_id: s.projects.id });
       assert.equal(target.entity.metadata.linked_values, undefined, 'a dimension that fills nothing gives none');
 
+      // A linked value for CAPEX lines only: the lines it is not proposed to are named, there only.
+      await runner.query(`UPDATE analytics_categories SET applies_to = 'capex' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.projects.id]);
+      const restricted: any = await query.execute(ctx, { entity_type: 'analytics_categories', filters: { axis_code: ['orders'] } });
+      assert.deepEqual(restricted.items[0].metadata.linked_values, [
+        { field: 'run_build', field_name: 'Run or build', value: 'Run', active: null },
+        { field: 'analytics:activity', field_name: 'Activité', value: 'Projets', active: true, not_proposed_to: 'opex' },
+      ], surface);
+      await runner.query(`UPDATE analytics_categories SET applies_to = NULL WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.projects.id]);
+
       const dimensions: any = await query.execute(ctx, { entity_type: 'analytics_axes' });
       const byRef = new Map(dimensions.items.map((item: any) => [item.ref, item.metadata]));
       assert.deepEqual((byRef.get('orders') as any).linked_fields, [
@@ -275,6 +284,7 @@ async function testKadAndMcpRead(): Promise<void> {
         { field: 'analytics:activity', field_name: 'Activité' },
       ]);
       assert.equal((byRef.get('activity') as any).filled_by, 'Ordre');
+      assert.match(dimensions.values_note, /`not_proposed_to`/);
       const axis: any = await query.executeDetail(ctx, { entity_type: 'analytics_axes', entity_id: 'orders' });
       assert.deepEqual(axis.data.linked_fields, (byRef.get('orders') as any).linked_fields);
     }
