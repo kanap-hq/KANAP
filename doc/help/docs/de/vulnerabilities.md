@@ -254,13 +254,12 @@ Es gibt eine Zeile pro Technologie, Version und genauer installierter Nummer. Zw
 | **Supportende** | Das Supportende der vorhandenen Version |
 | **Behebt**, **Zu bestätigen**, **Bleibt offen** | Siehe [Behoben, zu bestätigen, bleiben offen](#closed-to-confirm-left-open). Standardmäßig ausgeblendet |
 
-Eine Zeile über dem Raster schätzt vor jeder Installation, was die Updates ändern würden, zum Beispiel „225 ausgenutzt. Mit den vorgeschlagenen Updates: 184 würden nicht mehr gemeldet · 8 blieben in einem Teil der Umgebung · 33 blieben zu bearbeiten oder zu prüfen“. Sie folgt Ihren Filtern, und jede Schwachstelle zählt dort einmal:
+Eine Zeile über dem Raster schätzt vor jeder Installation, was die vorgeschlagenen Updates übrig ließen, zum Beispiel „225 ausgenutzt · 8 teilweise behebbar · 33 gesondert zu behandeln“. Sie folgt Ihren Filtern, und jede Schwachstelle zählt dort einmal:
 
-- **Würden nicht mehr gemeldet**: In jeder Zeile, in der sie vorkommt, behebt das unter **Zu tun** gezeigte Update sie, oder die zu installierende Version ist nicht betroffen.
-- **Blieben in einem Teil der Umgebung**: Das Update behebt sie in einigen Zeilen, in anderen bleibt sie offen oder zu bestätigen.
-- **Blieben zu bearbeiten oder zu prüfen**: Kein gezeigtes Update behebt sie mit Sicherheit. Hier stehen auch die Schwachstellen, die in allen ihren Zeilen zu bestätigen sind, und jene, die erst eine spätere Version beheben würde.
+- **Teilweise behebbar**: Das unter **Zu tun** gezeigte Update behebt sie in einigen Zeilen, in anderen bleibt sie offen oder zu bestätigen.
+- **Gesondert zu behandeln**: Kein gezeigtes Update behebt sie mit Sicherheit. Hier stehen auch die Schwachstellen, die in allen ihren Zeilen zu bestätigen sind, und jene, die erst eine spätere Version beheben würde.
 
-Klicken Sie auf eine der beiden letzten Zahlen, um **Schwachstellen** mit dem zu öffnen, was sie zählt: nur die Zeilen, die noch offen oder zu bestätigen sind. Eine Zeile über der Liste nennt diesen Filter, zum Beispiel **Blieben in einem Teil der Umgebung · entfernen**, und **entfernen** hebt ihn auf. Die Zurück-Schaltfläche Ihres Browsers führt zu den Updates zurück.
+Die übrigen würden nicht mehr gemeldet. Klicken Sie auf eine dieser beiden Zahlen, um **Schwachstellen** mit dem zu öffnen, was sie zählt: nur die Zeilen, die noch offen oder zu bestätigen sind. Eine Zeile über der Liste nennt diesen Filter, zum Beispiel **Teilweise behebbar · entfernen**, und **entfernen** hebt ihn auf. Die Zurück-Schaltfläche Ihres Browsers führt zu den Updates zurück.
 
 Diese Zahlen lassen aus, was nicht in den Warnungen ist, etwa standardmäßig die Dienstprogramme und die meisten Betriebssysteme. Sind darunter ausgenutzte Schwachstellen, die auch sonst nirgends in den Warnungen sind, nennt eine weitere Zeile ihre Anzahl unter Ihren Filtern, zum Beispiel „Nicht in den Warnungen: 47 ausgenutzte Schwachstellen“. Klicken Sie darauf, um sie unter **Schwachstellen** zu öffnen, mit **Warnungen** auf **Ausgeschlossen** und eingeschaltetem **Nur ausgenutzte**. Konnte diese Zahl nicht gelesen werden, zeigt die Zeile „Nicht in den Warnungen: konnte nicht gelesen werden“, und **Erneut versuchen** startet das Lesen neu.
 
@@ -281,7 +280,7 @@ Kadratis schlägt die Versionen vor, die die NVD, die Einträge oder die Ankünd
 - **Version zu präzisieren**: Die erfasste Version enthält keine Nummer, zum Beispiel „Cloud Premium“. Erfassen Sie die installierte Nummer. Wird die Software vom Hersteller betrieben, nehmen Sie sie aus den Warnungen.
 - **Produkt zu präzisieren**: Die Technologie umfasst vCenter Server und ESXi, deren Versionsnummern nicht aufeinander folgen. Verknüpfen Sie jeden Server mit der Technologie seines Produkts.
 
-Wenn ein Update innerhalb der installierten Version nicht alles behebt, sagt der Seitenbereich, was eine spätere Version zusätzlich bringt, zum Beispiel „11.0 (11.0.23) würde 2 weitere beheben“. Die Zeile über dem Raster zählt diese 2 nicht zu denen, die nicht mehr gemeldet würden.
+Wenn ein Update innerhalb der installierten Version nicht alles behebt, sagt der Seitenbereich, was eine spätere Version zusätzlich bringt, zum Beispiel „11.0 (11.0.23) würde 2 weitere beheben“. Die Zeile über dem Raster zählt diese 2 zu den gesondert zu behandelnden oder teilweise behebbaren.
 
 ### Behoben, zu bestätigen, bleiben offen { #closed-to-confirm-left-open }
 

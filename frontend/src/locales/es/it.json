@@ -1058,17 +1058,14 @@
         "unknownNumber": "Número exacto desconocido: la corrección quizá ya esté instalada",
         "enterNumber": "Introducir el número",
         "summary": {
-          "exploited_one": "{{count, count}} explotada.",
-          "exploited_other": "{{count, count}} explotadas.",
-          "all_one": "{{count, count}} vulnerabilidad.",
-          "all_other": "{{count, count}} vulnerabilidades.",
-          "after": "Con las actualizaciones propuestas:",
-          "closed_one": "{{count, count}} dejaría de señalarse",
-          "closed_other": "{{count, count}} dejarían de señalarse",
-          "partly_one": "{{count, count}} seguiría en una parte del parque",
-          "partly_other": "{{count, count}} seguirían en una parte del parque",
-          "open_one": "{{count, count}} quedaría por tratar o verificar",
-          "open_other": "{{count, count}} quedarían por tratar o verificar"
+          "exploited_one": "{{count, count}} explotada",
+          "exploited_other": "{{count, count}} explotadas",
+          "all_one": "{{count, count}} vulnerabilidad",
+          "all_other": "{{count, count}} vulnerabilidades",
+          "partly_one": "{{count, count}} corregible en parte",
+          "partly_other": "{{count, count}} corregibles en parte",
+          "open_one": "{{count, count}} por tratar aparte",
+          "open_other": "{{count, count}} por tratar aparte"
         },
         "outOfAlerts": {
           "label": "Fuera de las alertas:",
@@ -1076,14 +1073,14 @@
           "exploited_other": "{{count, count}} vulnerabilidades explotadas"
         },
         "cves": {
-          "partlyExploited_one": "{{count, count}} vulnerabilidad explotada que seguiría en una parte del parque",
-          "partlyExploited_other": "{{count, count}} vulnerabilidades explotadas que seguirían en una parte del parque",
-          "partly_one": "{{count, count}} vulnerabilidad que seguiría en una parte del parque",
-          "partly_other": "{{count, count}} vulnerabilidades que seguirían en una parte del parque",
-          "openExploited_one": "{{count, count}} vulnerabilidad explotada que quedaría por tratar o verificar",
-          "openExploited_other": "{{count, count}} vulnerabilidades explotadas que quedarían por tratar o verificar",
-          "open_one": "{{count, count}} vulnerabilidad que quedaría por tratar o verificar",
-          "open_other": "{{count, count}} vulnerabilidades que quedarían por tratar o verificar",
+          "partlyExploited_one": "{{count, count}} vulnerabilidad explotada corregible en parte",
+          "partlyExploited_other": "{{count, count}} vulnerabilidades explotadas corregibles en parte",
+          "partly_one": "{{count, count}} vulnerabilidad corregible en parte",
+          "partly_other": "{{count, count}} vulnerabilidades corregibles en parte",
+          "openExploited_one": "{{count, count}} vulnerabilidad explotada por tratar aparte",
+          "openExploited_other": "{{count, count}} vulnerabilidades explotadas por tratar aparte",
+          "open_one": "{{count, count}} vulnerabilidad por tratar aparte",
+          "open_other": "{{count, count}} vulnerabilidades por tratar aparte",
           "left": "Queda: {{places}}",
           "leftToConfirm": "Por confirmar: {{places}}",
           "toConfirm": "por confirmar",
@@ -1285,11 +1282,11 @@
       "internetFacing": "Accesible desde Internet",
       "outcomeFilter": {
         "partly_closed": {
-          "label": "Seguirían en una parte del parque",
+          "label": "Corregibles en parte",
           "hint": "Vulnerabilidades que una actualización corrige en algunas filas y deja abiertas en otras. Solo se muestran las filas que siguen abiertas."
         },
         "not_closed": {
-          "label": "Quedarían por tratar o verificar",
+          "label": "Por tratar aparte",
           "hint": "Vulnerabilidades que ninguna actualización pendiente corrige con certeza: no se indica ninguna corrección, solo una versión posterior las corrige, la versión no está registrada o no se puede comparar, el programa procede de un paquete o las fuentes se contradicen."
         },
         "out_of_alerts": {

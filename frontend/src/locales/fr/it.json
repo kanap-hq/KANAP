@@ -1058,17 +1058,14 @@
         "unknownNumber": "Numéro exact inconnu : le correctif est peut-être déjà installé",
         "enterNumber": "Saisir le numéro",
         "summary": {
-          "exploited_one": "{{count, count}} exploitée.",
-          "exploited_other": "{{count, count}} exploitées.",
-          "all_one": "{{count, count}} vulnérabilité.",
-          "all_other": "{{count, count}} vulnérabilités.",
-          "after": "Avec les mises à jour proposées :",
-          "closed_one": "{{count, count}} ne serait plus signalée",
-          "closed_other": "{{count, count}} ne seraient plus signalées",
-          "partly_one": "{{count, count}} resterait sur une partie du parc",
-          "partly_other": "{{count, count}} resteraient sur une partie du parc",
-          "open_one": "{{count, count}} resterait à traiter ou à vérifier",
-          "open_other": "{{count, count}} resteraient à traiter ou à vérifier"
+          "exploited_one": "{{count, count}} exploitée",
+          "exploited_other": "{{count, count}} exploitées",
+          "all_one": "{{count, count}} vulnérabilité",
+          "all_other": "{{count, count}} vulnérabilités",
+          "partly_one": "{{count, count}} corrigeable en partie",
+          "partly_other": "{{count, count}} corrigeables en partie",
+          "open_one": "{{count, count}} à traiter à part",
+          "open_other": "{{count, count}} à traiter à part"
         },
         "outOfAlerts": {
           "label": "Hors des alertes :",
@@ -1076,14 +1073,14 @@
           "exploited_other": "{{count, count}} vulnérabilités exploitées"
         },
         "cves": {
-          "partlyExploited_one": "{{count, count}} vulnérabilité exploitée qui resterait sur une partie du parc",
-          "partlyExploited_other": "{{count, count}} vulnérabilités exploitées qui resteraient sur une partie du parc",
-          "partly_one": "{{count, count}} vulnérabilité qui resterait sur une partie du parc",
-          "partly_other": "{{count, count}} vulnérabilités qui resteraient sur une partie du parc",
-          "openExploited_one": "{{count, count}} vulnérabilité exploitée qui resterait à traiter ou à vérifier",
-          "openExploited_other": "{{count, count}} vulnérabilités exploitées qui resteraient à traiter ou à vérifier",
-          "open_one": "{{count, count}} vulnérabilité qui resterait à traiter ou à vérifier",
-          "open_other": "{{count, count}} vulnérabilités qui resteraient à traiter ou à vérifier",
+          "partlyExploited_one": "{{count, count}} vulnérabilité exploitée corrigeable en partie",
+          "partlyExploited_other": "{{count, count}} vulnérabilités exploitées corrigeables en partie",
+          "partly_one": "{{count, count}} vulnérabilité corrigeable en partie",
+          "partly_other": "{{count, count}} vulnérabilités corrigeables en partie",
+          "openExploited_one": "{{count, count}} vulnérabilité exploitée à traiter à part",
+          "openExploited_other": "{{count, count}} vulnérabilités exploitées à traiter à part",
+          "open_one": "{{count, count}} vulnérabilité à traiter à part",
+          "open_other": "{{count, count}} vulnérabilités à traiter à part",
           "left": "Reste : {{places}}",
           "leftToConfirm": "À confirmer : {{places}}",
           "toConfirm": "à confirmer",
@@ -1285,11 +1282,11 @@
       "internetFacing": "Accessible depuis Internet",
       "outcomeFilter": {
         "partly_closed": {
-          "label": "Resteraient sur une partie du parc",
+          "label": "Corrigeables en partie",
           "hint": "Vulnérabilités qu'une mise à jour corrige sur certaines lignes et laisse ouvertes sur d'autres. Seules les lignes encore ouvertes sont affichées."
         },
         "not_closed": {
-          "label": "Resteraient à traiter ou à vérifier",
+          "label": "À traiter à part",
           "hint": "Vulnérabilités qu'aucune mise à jour à faire ne corrige avec certitude : aucun correctif n'est nommé, seule une version suivante les corrige, la version n'est pas renseignée ou ne se compare pas, le logiciel vient d'un paquet, ou les sources se contredisent."
         },
         "out_of_alerts": {

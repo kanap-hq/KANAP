@@ -254,13 +254,12 @@ Hay una fila por tecnología, versión y número exacto instalado. Dos servidore
 | **Fin de soporte** | El fin de soporte de la versión instalada |
 | **Corrige**, **Por confirmar**, **Sigue abierta** | Consulte [Corregidas, por confirmar, siguen abiertas](#closed-to-confirm-left-open). Ocultas por defecto |
 
-Una línea encima de la cuadrícula estima, antes de instalar nada, lo que cambiarían las actualizaciones, por ejemplo «225 explotadas. Con las actualizaciones propuestas: 184 dejarían de señalarse · 8 seguirían en una parte del parque · 33 quedarían por tratar o verificar». Sigue sus filtros, y cada vulnerabilidad cuenta una vez:
+Una línea encima de la cuadrícula estima, antes de instalar nada, lo que dejarían las actualizaciones propuestas, por ejemplo «225 explotadas · 8 corregibles en parte · 33 por tratar aparte». Sigue sus filtros, y cada vulnerabilidad cuenta una vez:
 
-- **Dejarían de señalarse**: en todas las filas donde está presente, la actualización indicada en **Por hacer** la corrige, o la versión que se debe instalar no está afectada.
-- **Seguirían en una parte del parque**: la actualización la corrige en algunas filas, y en otras sigue abierta o por confirmar.
-- **Quedarían por tratar o verificar**: ninguna actualización indicada la corrige con certeza. Aquí están las que quedan por confirmar en todas sus filas, y las que solo corregiría una versión posterior.
+- **Corregibles en parte**: la actualización indicada en **Por hacer** la corrige en algunas filas, y en otras sigue abierta o por confirmar.
+- **Por tratar aparte**: ninguna actualización indicada la corrige con certeza. Aquí están las que quedan por confirmar en todas sus filas, y las que solo corregiría una versión posterior.
 
-Haga clic en uno de los dos últimos números para abrir **Vulnerabilidades** con lo que cuenta: solo las filas que siguen abiertas o por confirmar. Una línea encima de la lista nombra este filtro, por ejemplo **Seguirían en una parte del parque · quitar**, y **quitar** lo elimina. El botón de retroceso de su navegador vuelve a las actualizaciones.
+Las demás dejarían de señalarse. Haga clic en uno de estos dos números para abrir **Vulnerabilidades** con lo que cuenta: solo las filas que siguen abiertas o por confirmar. Una línea encima de la lista nombra este filtro, por ejemplo **Corregibles en parte · quitar**, y **quitar** lo elimina. El botón de retroceso de su navegador vuelve a las actualizaciones.
 
 Estos números dejan aparte lo que está fuera de las alertas, como las utilidades y la mayoría de los sistemas operativos por defecto. Cuando hay ahí vulnerabilidades explotadas que no están en las alertas en ningún otro sitio, otra línea indica su número con sus filtros, por ejemplo «Fuera de las alertas: 47 vulnerabilidades explotadas». Haga clic en él para abrirlas en **Vulnerabilidades**, con **Alertas** en **Excluidas** y **Solo explotadas** activado. Cuando no se ha podido leer este número, la línea indica «Fuera de las alertas: no se pudo leer», y **Reintentar** repite la lectura.
 
@@ -281,7 +280,7 @@ Kadratis propone las versiones que la NVD, las fichas de los editores o los anun
 - **Versión por precisar**: la versión registrada no contiene ningún número, por ejemplo «Cloud Premium». Introduzca el número instalado. Si el editor aloja el software, sáquelo de las alertas.
 - **Producto por precisar**: la tecnología reúne vCenter Server y ESXi, cuyos números de versión no son correlativos. Vincule cada servidor a la tecnología de su producto.
 
-Cuando una actualización dentro de la versión instalada no lo corrige todo, el panel lateral dice lo que aportaría una versión posterior, por ejemplo «11.0 (11.0.23) corregiría 2 más». La línea encima de la cuadrícula no cuenta estas 2 entre las que dejarían de señalarse.
+Cuando una actualización dentro de la versión instalada no lo corrige todo, el panel lateral dice lo que aportaría una versión posterior, por ejemplo «11.0 (11.0.23) corregiría 2 más». La línea encima de la cuadrícula cuenta estas 2 entre las que hay que tratar aparte o son corregibles en parte.
 
 ### Corregidas, por confirmar, siguen abiertas { #closed-to-confirm-left-open }
 

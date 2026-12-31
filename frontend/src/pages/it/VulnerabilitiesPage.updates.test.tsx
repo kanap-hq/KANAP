@@ -439,7 +439,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(screen.queryByTestId('vulnerabilities-other-filters')).toBeNull();
   });
 
-  it('says in one line what the updates close, and opens the rest in the list', async () => {
+  it('says in one line what the updates would leave, and opens it in the list', async () => {
     const page = renderPage('/it/vulnerabilities?view=updates&exploited=1');
     expect(screen.queryByTestId('updates-summary')).toBeNull();
     const filters = { ...SEVERITY, target: { filterType: 'set', values: ['update', 'none'] } };
@@ -447,13 +447,13 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     listed(filters);
     act(() => grid.props!.onListAnswer({ total: 49, cves: 225, cves_closed: 184, cves_partly_closed: 8, cves_not_closed: 33 }));
     const line = screen.getByTestId('updates-summary');
-    expect(line).toHaveTextContent('225 exploited. With the updates proposed: 184 would no longer be reported · 8 would remain on part of the estate · 33 would remain to handle or check');
-    fireEvent.click(within(line).getByRole('button', { name: '8 would remain on part of the estate' }));
+    expect(line).toHaveTextContent(/^225 exploited · 8 fixable in part · 33 to handle separately$/);
+    fireEvent.click(within(line).getByRole('button', { name: '8 fixable in part' }));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities'));
     // The filters go with it, what there is to do beside them, and the list is about what is to review in the alerts.
     expect(grid.props!.extraParams).toEqual({ alerts: 'included', exploited: 'yes', outcome: 'partly_closed', action: 'update,none' });
     expect(grid.props!.initialState.filter.filterModel).toEqual({ ...SEVERITY, state: { filterType: 'set', values: ['to_review'] } });
-    expect(screen.getByTestId('vulnerabilities-outcome')).toHaveTextContent('Would remain on part of the estate · To do: Update, No fix · remove');
+    expect(screen.getByTestId('vulnerabilities-outcome')).toHaveTextContent('Fixable in part · To do: Update, No fix · remove');
     expect(screen.queryByTestId('updates-summary')).toBeNull();
     fireEvent.click(within(screen.getByTestId('vulnerabilities-outcome')).getByRole('button', { name: 'remove' }));
     await waitFor(() => expect(grid.props!.extraParams).toEqual({ alerts: 'included', exploited: 'yes' }));
@@ -461,7 +461,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     // The way back to the updates gives them their filter again.
     const left = renderPage('/it/vulnerabilities?view=list&outcome=not_closed&action=none');
     act(() => grid.props!.onGridApiReady({ getFilterModel: () => SEVERITY }));
-    expect(screen.getByTestId('vulnerabilities-outcome')).toHaveTextContent('Would remain to handle or check · To do: No fix · remove');
+    expect(screen.getByTestId('vulnerabilities-outcome')).toHaveTextContent('To handle separately · To do: No fix · remove');
     fireEvent.click(screen.getByRole('tab', { name: 'To update' }));
     await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities/updates'));
     expect(grid.props!.initialState.filter.filterModel).toEqual({ ...SEVERITY, target: { filterType: 'set', values: ['none'] } });
@@ -472,7 +472,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     act(() => grid.props!.onListAnswer({ total: 0, cves: 0 }));
     expect(screen.queryByTestId('updates-summary')).toBeNull();
     act(() => grid.props!.onListAnswer({ total: 1, cves: 1, cves_closed: 1 }));
-    expect(screen.getByTestId('updates-summary')).toHaveTextContent(/^1 vulnerability\. With the updates proposed: 1 would no longer be reported$/);
+    expect(screen.getByTestId('updates-summary')).toHaveTextContent(/^1 vulnerability$/);
   });
 
   it('counts the exploited vulnerabilities kept out of the alerts, and opens them in the list', async () => {
@@ -557,20 +557,20 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     const line = screen.getByTestId('vulnerabilities-aside');
     expect(line).toHaveTextContent('233 CVE in all, 8 of them on Linux packages only · See them');
     fireEvent.click(within(line).getByRole('button', { name: 'See them' }));
-    expect(await screen.findByRole('heading', { name: '8 vulnerabilities that would remain on part of the estate' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '8 vulnerabilities fixable in part' })).toBeInTheDocument();
     expect(rows()).toEqual(['To confirm: openssl on PAR-APP-01', 'Left: openssl on PAR-APP-01 + 2, openssl 3.0.13 (to confirm)']);
     expect(getMock.mock.calls.find(([url]) => url === '/vulnerabilities/updates/cves')![1]).toMatchObject({ params: { filters: JSON.stringify(SEVERITY), outcome: 'partly_closed', on: 'packages' } });
     // A CVE opens over the panel, and closes on it.
     fireEvent.click(screen.getByRole('button', { name: CVE }));
     fireEvent.keyDown(await screen.findByRole('heading', { name: CVE }), { key: 'Escape' });
-    expect(await screen.findByRole('heading', { name: '8 vulnerabilities that would remain on part of the estate' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '8 vulnerabilities fixable in part' })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('update-cves')).toBeNull());
     page.unmount();
     renderPage('/it/vulnerabilities?view=list&outcome=not_closed');
     act(() => grid.props!.onListAnswer({ total: 0, cves: 0, packages_cves: 33, cves_total: 33 }));
     fireEvent.click(within(screen.getByTestId('vulnerabilities-aside')).getByRole('button', { name: 'See them' }));
-    expect(await screen.findByRole('heading', { name: '33 vulnerabilities that would remain to handle or check' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '33 vulnerabilities to handle separately' })).toBeInTheDocument();
     await waitFor(() => expect(rows()).toEqual(['openssl on PAR-APP-01 · to confirm', 'openssl on PAR-APP-01 (to confirm), openssl on SRV-9']));
   });
 

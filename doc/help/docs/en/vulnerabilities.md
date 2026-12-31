@@ -254,13 +254,12 @@ There is one line per technology, version and exact number installed. Two server
 | **End of support** | The end of support of the version in place |
 | **Closed**, **To confirm**, **Left open** | See [Closed, to confirm, left open](#closed-to-confirm-left-open). Hidden by default |
 
-A line above the grid estimates, before anything is installed, what the updates would change, for example "225 exploited. With the updates proposed: 184 would no longer be reported · 8 would remain on part of the estate · 33 would remain to handle or check". It follows your filters, and each vulnerability counts once:
+A line above the grid estimates, before anything is installed, what the updates proposed would leave, for example "225 exploited · 8 fixable in part · 33 to handle separately". It follows your filters, and each vulnerability counts once:
 
-- **Would no longer be reported**: on every line that has it, the update shown under **To do** fixes it, or the version to move to is not concerned.
-- **Would remain on part of the estate**: the update fixes it on some lines, and it stays open or to confirm on others.
-- **Would remain to handle or check**: no update shown fixes it for certain. Those to confirm on every line are here, and those that only a later version would fix.
+- **Fixable in part**: the update shown under **To do** fixes it on some lines, and it stays open or to confirm on others.
+- **To handle separately**: no update shown fixes it for certain. Those to confirm on every line are here, and those that only a later version would fix.
 
-Click one of the last two numbers to open **Vulnerabilities** on what it counts: only the rows still open or to confirm. A line above the list names this filter, for example **Would remain on part of the estate · remove**, and **remove** clears it. The back button of your browser returns to the updates.
+The others would no longer be reported. Click one of these two numbers to open **Vulnerabilities** on what it counts: only the rows still open or to confirm. A line above the list names this filter, for example **Fixable in part · remove**, and **remove** clears it. The back button of your browser returns to the updates.
 
 These numbers leave out what is out of the alerts, such as the utilities and most operating systems by default. When exploited vulnerabilities are found there and nowhere in the alerts, another line gives their number under your filters, for example "Out of the alerts: 47 exploited vulnerabilities". Click it to open them in **Vulnerabilities**, with **Alerts** on **Excluded** and **Exploited only** on. When this number could not be read, the line says "Out of the alerts: could not be read", and **Retry** reads it again.
 
@@ -281,7 +280,7 @@ Kadratis proposes the versions that the NVD, the publishers' records or the vend
 - **Version to specify**: the version recorded has no number, for example "Cloud Premium". Enter the number installed. If the publisher hosts the software, take it out of the alerts.
 - **Product to specify**: the technology gathers vCenter Server and ESXi, whose version numbers do not follow each other. Link each server to the technology of its own product.
 
-When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more". The line above the grid does not count these 2 among those that would no longer be reported.
+When an update inside the version installed does not close everything, the side panel says what a later version would add, for example "11.0 (11.0.23) would close 2 more". The line above the grid counts these 2 among those to handle separately or fixable in part.
 
 ### Closed, to confirm, left open { #closed-to-confirm-left-open }
 

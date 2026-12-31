@@ -1058,17 +1058,14 @@
         "unknownNumber": "Genaue Nummer unbekannt: Die Korrektur ist vielleicht schon installiert",
         "enterNumber": "Nummer eintragen",
         "summary": {
-          "exploited_one": "{{count, count}} ausgenutzt.",
-          "exploited_other": "{{count, count}} ausgenutzt.",
-          "all_one": "{{count, count}} Schwachstelle.",
-          "all_other": "{{count, count}} Schwachstellen.",
-          "after": "Mit den vorgeschlagenen Updates:",
-          "closed_one": "{{count, count}} würde nicht mehr gemeldet",
-          "closed_other": "{{count, count}} würden nicht mehr gemeldet",
-          "partly_one": "{{count, count}} bliebe in einem Teil der Umgebung",
-          "partly_other": "{{count, count}} blieben in einem Teil der Umgebung",
-          "open_one": "{{count, count}} bliebe zu bearbeiten oder zu prüfen",
-          "open_other": "{{count, count}} blieben zu bearbeiten oder zu prüfen"
+          "exploited_one": "{{count, count}} ausgenutzt",
+          "exploited_other": "{{count, count}} ausgenutzt",
+          "all_one": "{{count, count}} Schwachstelle",
+          "all_other": "{{count, count}} Schwachstellen",
+          "partly_one": "{{count, count}} teilweise behebbar",
+          "partly_other": "{{count, count}} teilweise behebbar",
+          "open_one": "{{count, count}} gesondert zu behandeln",
+          "open_other": "{{count, count}} gesondert zu behandeln"
         },
         "outOfAlerts": {
           "label": "Nicht in den Warnungen:",
@@ -1076,14 +1073,14 @@
           "exploited_other": "{{count, count}} ausgenutzte Schwachstellen"
         },
         "cves": {
-          "partlyExploited_one": "{{count, count}} ausgenutzte Schwachstelle, die in einem Teil der Umgebung bliebe",
-          "partlyExploited_other": "{{count, count}} ausgenutzte Schwachstellen, die in einem Teil der Umgebung blieben",
-          "partly_one": "{{count, count}} Schwachstelle, die in einem Teil der Umgebung bliebe",
-          "partly_other": "{{count, count}} Schwachstellen, die in einem Teil der Umgebung blieben",
-          "openExploited_one": "{{count, count}} ausgenutzte Schwachstelle, die zu bearbeiten oder zu prüfen bliebe",
-          "openExploited_other": "{{count, count}} ausgenutzte Schwachstellen, die zu bearbeiten oder zu prüfen blieben",
-          "open_one": "{{count, count}} Schwachstelle, die zu bearbeiten oder zu prüfen bliebe",
-          "open_other": "{{count, count}} Schwachstellen, die zu bearbeiten oder zu prüfen blieben",
+          "partlyExploited_one": "{{count, count}} ausgenutzte, teilweise behebbare Schwachstelle",
+          "partlyExploited_other": "{{count, count}} ausgenutzte, teilweise behebbare Schwachstellen",
+          "partly_one": "{{count, count}} teilweise behebbare Schwachstelle",
+          "partly_other": "{{count, count}} teilweise behebbare Schwachstellen",
+          "openExploited_one": "{{count, count}} ausgenutzte, gesondert zu behandelnde Schwachstelle",
+          "openExploited_other": "{{count, count}} ausgenutzte, gesondert zu behandelnde Schwachstellen",
+          "open_one": "{{count, count}} gesondert zu behandelnde Schwachstelle",
+          "open_other": "{{count, count}} gesondert zu behandelnde Schwachstellen",
           "left": "Verbleibt: {{places}}",
           "leftToConfirm": "Zu bestätigen: {{places}}",
           "toConfirm": "zu bestätigen",
@@ -1285,11 +1282,11 @@
       "internetFacing": "Aus dem Internet erreichbar",
       "outcomeFilter": {
         "partly_closed": {
-          "label": "Blieben in einem Teil der Umgebung",
+          "label": "Teilweise behebbar",
           "hint": "Schwachstellen, die ein Update in einigen Zeilen behebt und in anderen offen lässt. Nur die offenen Zeilen werden angezeigt."
         },
         "not_closed": {
-          "label": "Blieben zu bearbeiten oder zu prüfen",
+          "label": "Gesondert zu behandeln",
           "hint": "Schwachstellen, die kein anstehendes Update sicher behebt: Es ist keine Korrektur genannt, erst eine spätere Version behebt sie, die Version ist nicht erfasst oder nicht vergleichbar, die Software stammt aus einem Paket, oder die Quellen widersprechen sich."
         },
         "out_of_alerts": {

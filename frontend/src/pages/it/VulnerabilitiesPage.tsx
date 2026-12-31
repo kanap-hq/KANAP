@@ -1293,7 +1293,7 @@ function saidBy(answer: Record<string, unknown>): Said {
   return {
     notSearched: number('not_searched'),
     withoutIdentifier: Array.isArray(answer.without_identifier) ? answer.without_identifier : [],
-    figures: { cves: number('cves'), cves_closed: number('cves_closed'), cves_partly_closed: number('cves_partly_closed'), cves_not_closed: number('cves_not_closed') },
+    figures: { cves: number('cves'), cves_partly_closed: number('cves_partly_closed'), cves_not_closed: number('cves_not_closed') },
     packageCves: number('packages_cves'),
     packages: number('packages_updates'),
     allCves: number('cves_total'),

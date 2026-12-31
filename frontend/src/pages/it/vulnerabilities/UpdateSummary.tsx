@@ -15,15 +15,15 @@ const K = 'pages.vulnerabilities.updates';
 /** The most a page of the answer holds; the panel says when there are more. */
 const SHOWN = 200;
 
-/** The distinct CVE of the updates, by what they do of them (`GET /vulnerabilities/updates`). */
-export type UpdateFigures = { cves: number; cves_closed: number; cves_partly_closed: number; cves_not_closed: number };
+/** The distinct CVE of the updates, and those the updates would leave (`GET /vulnerabilities/updates`). */
+export type UpdateFigures = { cves: number; cves_partly_closed: number; cves_not_closed: number };
 /** The totals that open in the list of the vulnerabilities, on what no update closes. */
 export const UPDATE_OUTCOMES = ['partly_closed', 'not_closed'] as const;
 export type UpdateOutcome = (typeof UPDATE_OUTCOMES)[number];
 
 /**
- * "225 exploited. With the updates proposed: 184 would no longer be reported · 8 would remain on some of the servers ·
- * 33 would remain to handle or check": the last two open their CVE in the list. An estimate, before anything is installed.
+ * "225 exploited · 8 fixable in part · 33 to handle separately": the last two open their
+ * CVE in the list. An estimate, before anything is installed.
  */
 export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures: UpdateFigures; exploitedOnly: boolean; onOpen: (outcome: UpdateOutcome) => void }) {
   const { t } = useTranslation('it');
@@ -32,7 +32,6 @@ export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures:
     <MLink component="button" type="button" underline="hover" onClick={() => onOpen(outcome)} sx={{ fontSize: 13, color: 'inherit', verticalAlign: 'baseline', '&:hover': { color: 'primary.main' } }}>{text}</MLink>
   );
   const parts = [
-    figures.cves_closed > 0 && t(`${K}.summary.closed`, { count: figures.cves_closed }),
     figures.cves_partly_closed > 0 && open('partly_closed', t(`${K}.summary.partly`, { count: figures.cves_partly_closed })),
     figures.cves_not_closed > 0 && open('not_closed', t(`${K}.summary.open`, { count: figures.cves_not_closed })),
   ].filter(Boolean);
@@ -41,9 +40,7 @@ export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures:
       <Box component="span" sx={exploitedOnly ? { color: 'kanap.orangeText', fontWeight: 500 } : { fontWeight: 500 }}>
         {t(`${K}.summary.${exploitedOnly ? 'exploited' : 'all'}`, { count: figures.cves })}
       </Box>
-      {' '}
-      {t(`${K}.summary.after`)}{' '}
-      {parts.map((part, index) => <Fragment key={index}>{index > 0 && ' · '}{part}</Fragment>)}
+      {parts.map((part, index) => <Fragment key={index}>{' · '}{part}</Fragment>)}
     </Typography>
   );
 }

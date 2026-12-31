@@ -1058,17 +1058,14 @@
         "unknownNumber": "Exact number unknown: the fix may already be installed",
         "enterNumber": "Enter the number",
         "summary": {
-          "exploited_one": "{{count, count}} exploited.",
-          "exploited_other": "{{count, count}} exploited.",
-          "all_one": "{{count, count}} vulnerability.",
-          "all_other": "{{count, count}} vulnerabilities.",
-          "after": "With the updates proposed:",
-          "closed_one": "{{count, count}} would no longer be reported",
-          "closed_other": "{{count, count}} would no longer be reported",
-          "partly_one": "{{count, count}} would remain on part of the estate",
-          "partly_other": "{{count, count}} would remain on part of the estate",
-          "open_one": "{{count, count}} would remain to handle or check",
-          "open_other": "{{count, count}} would remain to handle or check"
+          "exploited_one": "{{count, count}} exploited",
+          "exploited_other": "{{count, count}} exploited",
+          "all_one": "{{count, count}} vulnerability",
+          "all_other": "{{count, count}} vulnerabilities",
+          "partly_one": "{{count, count}} fixable in part",
+          "partly_other": "{{count, count}} fixable in part",
+          "open_one": "{{count, count}} to handle separately",
+          "open_other": "{{count, count}} to handle separately"
         },
         "outOfAlerts": {
           "label": "Out of the alerts:",
@@ -1076,14 +1073,14 @@
           "exploited_other": "{{count, count}} exploited vulnerabilities"
         },
         "cves": {
-          "partlyExploited_one": "{{count, count}} exploited vulnerability that would remain on part of the estate",
-          "partlyExploited_other": "{{count, count}} exploited vulnerabilities that would remain on part of the estate",
-          "partly_one": "{{count, count}} vulnerability that would remain on part of the estate",
-          "partly_other": "{{count, count}} vulnerabilities that would remain on part of the estate",
-          "openExploited_one": "{{count, count}} exploited vulnerability that would remain to handle or check",
-          "openExploited_other": "{{count, count}} exploited vulnerabilities that would remain to handle or check",
-          "open_one": "{{count, count}} vulnerability that would remain to handle or check",
-          "open_other": "{{count, count}} vulnerabilities that would remain to handle or check",
+          "partlyExploited_one": "{{count, count}} exploited vulnerability fixable in part",
+          "partlyExploited_other": "{{count, count}} exploited vulnerabilities fixable in part",
+          "partly_one": "{{count, count}} vulnerability fixable in part",
+          "partly_other": "{{count, count}} vulnerabilities fixable in part",
+          "openExploited_one": "{{count, count}} exploited vulnerability to handle separately",
+          "openExploited_other": "{{count, count}} exploited vulnerabilities to handle separately",
+          "open_one": "{{count, count}} vulnerability to handle separately",
+          "open_other": "{{count, count}} vulnerabilities to handle separately",
           "left": "Left: {{places}}",
           "leftToConfirm": "To confirm: {{places}}",
           "toConfirm": "to confirm",
@@ -1285,11 +1282,11 @@
       "internetFacing": "Open to the Internet",
       "outcomeFilter": {
         "partly_closed": {
-          "label": "Would remain on part of the estate",
+          "label": "Fixable in part",
           "hint": "Vulnerabilities an update fixes on some rows and leaves open on others. Only the rows left open are listed."
         },
         "not_closed": {
-          "label": "Would remain to handle or check",
+          "label": "To handle separately",
           "hint": "Vulnerabilities no update to make fixes for certain: no fix is named, only a later version fixes them, the version is not recorded or cannot be compared, the software comes from a package, or the sources disagree."
         },
         "out_of_alerts": {

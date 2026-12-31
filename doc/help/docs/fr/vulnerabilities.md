@@ -254,13 +254,12 @@ Il y a une ligne par technologie, version et numéro exact installé. Deux serve
 | **Fin de support** | La fin de support de la version en place |
 | **Corrige**, **À confirmer**, **Reste ouverte** | Voir [Corrigées, à confirmer, restent ouvertes](#closed-to-confirm-left-open). Masquées par défaut |
 
-Une ligne au-dessus de la grille estime, avant toute installation, ce que changeraient les mises à jour, par exemple « 225 exploitées. Avec les mises à jour proposées : 184 ne seraient plus signalées · 8 resteraient sur une partie du parc · 33 resteraient à traiter ou à vérifier ». Elle suit vos filtres, et chaque vulnérabilité y compte une fois :
+Une ligne au-dessus de la grille estime, avant toute installation, ce que laisseraient les mises à jour proposées, par exemple « 225 exploitées · 8 corrigeables en partie · 33 à traiter à part ». Elle suit vos filtres, et chaque vulnérabilité y compte une fois :
 
-- **Ne seraient plus signalées** : sur toutes les lignes où elle est présente, la mise à jour affichée sous **À faire** la corrige, ou la version à installer n'est pas concernée.
-- **Resteraient sur une partie du parc** : la mise à jour la corrige sur certaines lignes, et elle reste ouverte ou à confirmer sur d'autres.
-- **Resteraient à traiter ou à vérifier** : aucune mise à jour affichée ne la corrige avec certitude. Celles à confirmer sur toutes leurs lignes sont ici, ainsi que celles que seule une version suivante corrigerait.
+- **Corrigeables en partie** : la mise à jour affichée sous **À faire** la corrige sur certaines lignes, et elle reste ouverte ou à confirmer sur d'autres.
+- **À traiter à part** : aucune mise à jour affichée ne la corrige avec certitude. Celles à confirmer sur toutes leurs lignes sont ici, ainsi que celles que seule une version suivante corrigerait.
 
-Cliquez sur l'un des deux derniers nombres pour ouvrir **Vulnérabilités** sur ce qu'il compte : seulement les lignes encore ouvertes ou à confirmer. Une ligne au-dessus de la liste nomme ce filtre, par exemple **Resteraient sur une partie du parc · retirer**, et **retirer** l'enlève. Le bouton de retour de votre navigateur ramène aux mises à jour.
+Les autres ne seraient plus signalées. Cliquez sur l'un de ces deux nombres pour ouvrir **Vulnérabilités** sur ce qu'il compte : seulement les lignes encore ouvertes ou à confirmer. Une ligne au-dessus de la liste nomme ce filtre, par exemple **Corrigeables en partie · retirer**, et **retirer** l'enlève. Le bouton de retour de votre navigateur ramène aux mises à jour.
 
 Ces nombres laissent de côté ce qui est hors des alertes, comme les utilitaires et la plupart des systèmes d'exploitation par défaut. Quand des vulnérabilités exploitées s'y trouvent sans être ailleurs dans les alertes, une autre ligne en donne le nombre sous vos filtres, par exemple « Hors des alertes : 47 vulnérabilités exploitées ». Cliquez dessus pour les ouvrir dans **Vulnérabilités**, avec **Alertes** sur **Exclues** et **Exploitées seulement** activé. Quand ce nombre n'a pas pu être lu, la ligne indique « Hors des alertes : lecture impossible », et **Réessayer** relance la lecture.
 
@@ -281,7 +280,7 @@ Kadratis propose les versions que la NVD, les fiches des éditeurs ou les annonc
 - **Version à préciser** : la version enregistrée ne contient aucun numéro, par exemple « Cloud Premium ». Saisissez le numéro installé. Si l'éditeur héberge le logiciel, sortez-le des alertes.
 - **Produit à préciser** : la technologie réunit vCenter Server et ESXi, dont les numéros de version ne se suivent pas. Reliez chaque serveur à la technologie de son produit.
 
-Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ». La ligne au-dessus de la grille ne compte pas ces 2 vulnérabilités parmi celles qui ne seraient plus signalées.
+Quand une mise à jour dans la version installée ne corrige pas tout, le panneau latéral dit ce qu'une version suivante apporterait, par exemple « 11.0 (11.0.23) en corrigerait 2 de plus ». La ligne au-dessus de la grille compte ces 2 vulnérabilités parmi celles à traiter à part ou corrigeables en partie.
 
 ### Corrigées, à confirmer, restent ouvertes { #closed-to-confirm-left-open }
 
