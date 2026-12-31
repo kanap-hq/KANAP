@@ -1,6 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { assetNameKey } from '../assets/asset-rules';
 import { ENVIRONMENTS } from '../assets/services/assets-base.service';
 import { writeAuditLogs } from '../audit/audit.service';
 import { moduleRightRequired } from '../auth/module-right-required';
@@ -20,7 +19,7 @@ import { DIFFERENCE_ANSWERS, withAnswers, type DeploymentChoice } from './differ
 import { newServerDefaults, onSite, type NewServerProposal } from './new-server';
 import { isWithin, placeAndAbove, placeKey, sitesOf, type NewSite, type Site, type SiteAnswer, type SiteFound } from './server-places';
 import { GlpiInventoryConfigService } from './glpi/glpi-inventory-config.service';
-import { foldKey } from '../common/name-matching';
+import { foldKey, namedSql } from '../common/name-matching';
 import { applicationsNamed, type ApplicationRights, type NamedApplication } from './inventory-applications';
 import { netboxReadSql } from './glpi/glpi-hold';
 import { InventoryApplyService, PROPOSED_PLACE, type DeploymentChoices, type Difference, type Placement, type ServerUpdate } from './inventory-apply.service';
@@ -452,7 +451,7 @@ export class InventoryListsService {
       if (decision.action === 'set_aside') changes.push({ row, proposal: { ...by, action: 'set_aside' } });
       else if (decision.action === 'create') {
         // Refused now, when the person can still answer something else.
-        const names = [`|${assetNameKey(row.name)}`, `${row.source}|${assetNameKey(row.name)}`];
+        const names = [`|${foldKey(row.name)}`, `${row.source}|${foldKey(row.name)}`];
         const { asset: created, missing }: NewServerProposal = asset ? { asset } : proposed!(row.source, row.observed, { answer });
         const refusal = row.asset_id && (row.state === 'applied' || row.state === 'missing') ? 'already_linked' : names.some((name) => named.has(name)) ? 'asset_name_taken' : missing === 'no_location' ? missing : null;
         if (refusal && ids.length === 1) {
@@ -483,14 +482,14 @@ export class InventoryListsService {
 
   /** The names no new record can take: those of the assets, and, for a machine of the same source, those of the records it already asks for (`<source>|<name>`). */
   private async takenNames(rows: readonly ServerRow[], { manager: mg, tenantId }: InventoryOpts): Promise<Set<string>> {
-    const held: Array<{ key: string }> = await mg.query(
-      `SELECT '|' || lower(btrim(name)) AS key FROM assets WHERE tenant_id = $1 AND lower(btrim(name)) = ANY($2::text[])
+    const held: Array<{ source: string; name: string }> = await mg.query(
+      `SELECT '' AS source, name FROM assets WHERE tenant_id = $1 AND ${namedSql('name', '$2')}
        UNION ALL
-       SELECT source || '|' || lower(btrim(external_name)) FROM asset_external_links
-        WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND (proposal->>'action' = 'create' OR proposal->>'reason' = 'site_unknown') AND lower(btrim(external_name)) = ANY($2::text[]) AND NOT id = ANY($3::uuid[])`,
-      [tenantId, rows.map((row) => assetNameKey(row.name)), rows.map(({ id }) => id)],
+       SELECT source, external_name FROM asset_external_links
+        WHERE tenant_id = $1 AND observed IS NOT NULL AND state = 'ambiguous' AND (proposal->>'action' = 'create' OR proposal->>'reason' = 'site_unknown') AND ${namedSql('external_name', '$2')} AND NOT id = ANY($3::uuid[])`,
+      [tenantId, rows.map((row) => row.name), rows.map(({ id }) => id)],
     );
-    return new Set(held.map(({ key }) => key));
+    return new Set(held.map(({ source, name }) => `${source}|${foldKey(name)}`));
   }
 
   /** The machines the rules or Kad gave a record that a person now gives another one: questions again. */

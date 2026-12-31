@@ -112,6 +112,11 @@ async function testRefusedAtOnce(world: World) {
   const several = await decideServerId(world, [await id('ploermel-1'), await id('ploermel-2'), ...twins]);
   assert.deepEqual([several.updated, several.skipped.map(({ reason }) => reason).sort()], [1, ['already_linked', 'asset_name_taken', 'asset_name_taken']]);
   assert.deepEqual([(await apply(world)).servers.created], [1]);
+  // Spaces and case aside, as on the server's page: another record has the name.
+  await asset(world, 'Ploermel\u00a0 4', { serial: 'QQ11WW22' });
+  await read(world, [host('ploermel 4', [], { external_id: 'c', serial: 'ZZ00YY00' })]);
+  const spaced = await id('ploermel 4');
+  await refused(world, async () => decideServerId(world, [spaced]), 409, 'asset_name_taken');
 }
 
 /** One answer for the machines of two inventories: each may take the record both say. */
