@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../components/design';
 import { createAppTheme } from '../../config/ThemeContext';
 import InterfaceMapPage from './InterfaceMapPage';
 
@@ -92,14 +93,16 @@ function renderPage(entry: string, answer: (params: Record<string, unknown>) => 
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[entry]}>
-          <Routes>
-            <Route path="/it/interface-map" element={<><InterfaceMapPage /><Where /></>} />
-            <Route path="/it/interfaces/:id/:tab" element={<Where />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Routes>
+              <Route path="/it/interface-map" element={<><InterfaceMapPage /><Where /></>} />
+              <Route path="/it/interfaces/:id/:tab" element={<Where />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>,
   );
   return client;

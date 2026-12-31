@@ -262,10 +262,12 @@ Les délais et les seuils dépendent de votre juridiction et de votre secteur. K
 - Les preuves elles-mêmes, sous forme de pièces jointes et de documents liés
 - La revue d'incident, avec la cause racine, les actions correctives et le retour d'expérience, conservée version par version, et les tâches de suivi qui prouvent que les actions ont été menées
 - Des vues filtrées par période, gravité, catégorie ou indicateur de conformité, directement depuis la liste
-- Un export du registre en CSV ou Excel (**Exporter** dans la liste), pour les auditeurs et pour vos propres archives. Le fichier commence par la référence INC. Il suit les filtres, la recherche et le tri de la liste, et quand un filtre est actif, le dialogue indique combien d'incidents partent dans le fichier. Les incidents restreints sont omis sauf si vous avez le droit de les voir ; le fichier comporte une colonne **Restreindre aux administrateurs du registre**, importable
+- Un export du registre en CSV ou Excel (**Exporter** dans la liste), pour les auditeurs et pour vos propres archives. Le fichier commence par la référence INC et donne la **Durée** de chaque incident résolu, telle que sa page l'affiche. Il suit les filtres, la recherche et le tri de la liste, et quand un filtre est actif, le dialogue indique combien d'incidents partent dans le fichier. Les incidents restreints sont omis sauf si vous avez le droit de les voir ; le fichier comporte une colonne **Restreindre aux administrateurs du registre**, importable
 - Un rapport PDF d'un incident (**Exporter en PDF** dans l'espace de travail), pour l'auditeur qui veut une fiche plutôt que tout le registre
 
 **Importer un registre existant** : **Importer** dans la liste accepte un fichier CSV ou un classeur Excel (`.xlsx`). Laissez la colonne référence vide pour créer des incidents (Kadratis attribue les numéros INC suivants), ou conservez la référence INC-N pour mettre à jour les enregistrements correspondants. Une référence qui ne correspond à aucun incident que vous pouvez voir refuse la ligne, et la vérification le signale : videz la cellule pour créer l'incident. Avec **Mettre à jour l'existant uniquement**, une telle ligne est ignorée. Chaque incident importé reçoit une entrée de journal indiquant qu'il provient d'un fichier. Exportez d'abord, ou téléchargez le modèle vide, si vous voulez la disposition exacte des colonnes. Le modèle ignore les filtres de la liste.
+
+La colonne **Durée** est calculée à partir des dates de détection et de résolution. L'import l'ignore et le signale dans son rapport.
 
 Les en-têtes, la gravité et le statut sont écrits dans la langue de l'export. L'import accepte les en-têtes et les valeurs dans chacune des quatre langues, ainsi que les codes techniques (`major`, `in_progress`). Une valeur inconnue est refusée, et le message liste les noms acceptés.
 
@@ -289,7 +291,7 @@ Ouvrez un incident et cliquez sur **Exporter en PDF** dans les actions de l'en-t
 
 Le rapport suit la langue de l'interface (anglais, français, allemand ou espagnol). Il est assemblé dans cet ordre :
 
-1. En-tête et propriétés de l'incident
+1. En-tête (gravité, statut, dates et, une fois l'incident résolu, sa durée) et propriétés de l'incident
 2. La description courte
 3. La revue d'incident telle qu'elle se lit aujourd'hui, avec sa mise en forme et ses images
 4. Le journal dans l'ordre chronologique, avec les versions de revue auxquelles les entrées se rapportent

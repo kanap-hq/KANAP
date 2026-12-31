@@ -226,8 +226,15 @@ export function timeZoneHeader(column: string, timeZone: string): string {
 
 /** A header that names a zone, split into its column and its zone (as written, unchecked); null otherwise. */
 export function readTimeZoneHeader(header: string): { column: string; zone: string } | null {
-  const match = /^\s*(.*?\S)\s*\(\s*([^()]*?)\s*\)\s*$/.exec(header);
-  return match ? { column: match[1], zone: match[2] } : null;
+  // `/^\s*(.*?\S)\s*\(\s*([^()]*?)\s*\)\s*$/`, read from the end in one pass.
+  const text = header.trim();
+  if (!text.endsWith(')')) return null;
+  const open = text.lastIndexOf('(');
+  if (open === -1) return null;
+  const column = text.slice(0, open).trim();
+  const zone = text.slice(open + 1, -1);
+  if (column === '' || zone.includes(')') || /[\n\r\u2028\u2029]/.test(column)) return null;
+  return { column, zone: zone.trim() };
 }
 
 const ZONE_CLOCKS = new Map<string, Intl.DateTimeFormat>();

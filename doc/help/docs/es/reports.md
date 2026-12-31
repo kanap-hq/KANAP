@@ -162,7 +162,7 @@ Vea las asignaciones de costes entre todas las empresas con KPI resumen y flujos
 | Costes IT por usuario | Importe dividido por plantilla |
 | Costes IT por usuario IT | Importe dividido por usuarios IT |
 
-Una fila de totales está fijada en la parte inferior.
+Una fila de totales está fijada en la parte inferior. Cada ratio de la fila de totales relaciona el coste de las empresas que tienen el dato (facturación, plantilla o usuarios IT) con ese dato.
 
 ### Exportar
 

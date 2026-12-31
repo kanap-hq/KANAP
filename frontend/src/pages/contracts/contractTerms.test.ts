@@ -158,6 +158,13 @@ describe('contract terms', () => {
     expect(got).toEqual({ ...c.expected, renewed: c.expected.term_index > 0 });
   });
 
+  it('opens a contract stored with extreme values', () => {
+    const terms = (values: object) => computeContractTerms({ start_date: '2026-01-31', duration_months: 1, notice_period_months: 0, auto_renewal: true, ...values }, '2026-06-15');
+    expect(terms({ disabled_at: '9999-12-31T12:00:00Z' })).toMatchObject({ term_index: 4, current_term_end: '2026-06-29' });
+    expect(terms({ disabled_at: '+020000-01-01T00:00:00Z' })).toMatchObject({ term_index: 4 });
+    expect(terms({ duration_months: 2147483647, notice_period_months: 2147483647 })).toMatchObject({ term_index: 0, current_term_end: '3026-01-30' });
+  });
+
   it('waits for a valid start date', () => {
     expect(computeContractTerms({ start_date: '', duration_months: 12 }, '2026-10-12')).toBeNull();
     expect(computeContractTerms({ start_date: '2026-1', duration_months: 12 }, '2026-10-12')).toBeNull();

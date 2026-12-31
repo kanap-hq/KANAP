@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../components/design';
 import { createAppTheme } from '../../config/ThemeContext';
 import ConnectionMapPage from './ConnectionMapPage';
 
@@ -138,13 +139,15 @@ function renderPage(map: unknown, entry = '/it/connection-map') {
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={[entry]}>
-          <Routes>
-            <Route path="/it/connection-map" element={<ConnectionMapPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Routes>
+              <Route path="/it/connection-map" element={<ConnectionMapPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>,
   );
 }

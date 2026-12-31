@@ -47,6 +47,16 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
   const yearly = new Set<string>();
   const monthly = new Set<string>();
 
+  const keyOf = schema.lenientHeaders ? (title: string) => looseKey(title.normalize('NFD').replace(/\p{M}/gu, '')) : looseKey;
+  // The first field each key names, by its column or one of its titles.
+  const fieldByKey = new Map<string, string>();
+  for (const name of schema.fields) {
+    for (const title of [name, ...(schema.fieldLabels?.[name] ?? [])]) {
+      const key = keyOf(title);
+      if (!fieldByKey.has(key)) fieldByKey.set(key, name);
+    }
+  }
+
   headers.forEach((raw, index) => {
     const header = raw.trim().replace(/^\uFEFF/, '');
     if (header === '') {
@@ -109,9 +119,7 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
       return;
     }
 
-    const keyOf = schema.lenientHeaders ? (title: string) => looseKey(title.normalize('NFD').replace(/\p{M}/gu, '')) : looseKey;
-    const key = keyOf(header);
-    const field = schema.fields.find((name) => keyOf(name) === key || (schema.fieldLabels?.[name] ?? []).some((label) => keyOf(label) === key));
+    const field = fieldByKey.get(keyOf(header));
     if (field) {
       if (seenFields.has(field)) {
         slots.push(null);
@@ -189,10 +197,14 @@ function matchAnalytics(
   header: string,
   dimensions: readonly string[],
 ): { unknown: true; code: string; id?: undefined; schemaCode?: undefined } | { unknown: false; code: string; id: string; schemaCode: string } | null {
-  const match = /^analytics\s*:\s*(.*)$/i.exec(header.trim());
-  if (!match) return null;
-  const code = match[1].trim();
-  const found = dimensions.find((dimension) => looseKey(dimension) === looseKey(code));
+  const text = header.trim();
+  const prefix = /^analytics\s*:/i.exec(text);
+  if (!prefix) return null;
+  const code = text.slice(prefix[0].length).trim();
+  // A code is one line.
+  if (/[\n\r\u2028\u2029]/.test(code)) return null;
+  const key = looseKey(code);
+  const found = dimensions.find((dimension) => looseKey(dimension) === key);
   if (!found) return { unknown: true, code };
   return { unknown: false, code, id: `analytics:${found}`, schemaCode: found };
 }

@@ -10,6 +10,7 @@ import { withTenantExecution } from '../common/tenant-runner';
 import { trackBackgroundWork } from '../common/background-work';
 import { lockRateSetWrite } from './rate-set-lock';
 import { isUsableRate } from './usable-rate';
+import { isRateYear } from './rate-years';
 
 type RateSnapshot = Record<string, number | null>;
 
@@ -310,7 +311,7 @@ export class FxIngestionService implements OnModuleInit, OnModuleDestroy {
     opts: RefreshRequestOptions | undefined,
   ): { done: Promise<RefreshOutcome>; created: boolean } {
     const requested = (Array.isArray(years) ? years : years != null ? [years] : [new Date().getFullYear()])
-      .filter((year) => Number.isInteger(year));
+      .filter(isRateYear);
     if (!requested.length) requested.push(new Date().getFullYear());
     const target = normalizeCode(opts?.reportingCurrency);
     const label = opts?.label ?? 'manual';

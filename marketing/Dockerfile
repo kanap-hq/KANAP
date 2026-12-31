@@ -19,9 +19,10 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 
 WORKDIR /app
 
-# Install dependencies first for better layer caching
+# Install dependencies first for better layer caching. No install script of a dependency runs:
+# none is needed (`hasInstallScript` in package-lock.json).
 COPY web/package.json web/package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --ignore-scripts --no-audit --no-fund
 
 # Copy the rest of the Astro project
 COPY web/ ./

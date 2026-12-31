@@ -364,7 +364,8 @@ async function testExportImportRoundTrip() {
     );
     assert.deepEqual(dry.errors, []);
     assert.deepEqual([dry.updated, dry.unchanged, dry.cleared], [0, 1, 0], 'the exported row is unchanged');
-    assert.deepEqual(dry.warnings, [], 'every date-time names its zone');
+    // Every date-time names its zone: the only warning is the computed column, which the import leaves out.
+    assert.deepEqual(dry.warnings.map((w) => [w.code, w.params]), [['CSV_HEADER_IGNORED_COLUMNS', { extra: 'Durée' }]]);
     // An edited review is an update.
     const edited = await services.csv.import(
       csvFile(exportedFile.replace('- 300 mailboxes', '- 400 mailboxes')),
@@ -645,6 +646,8 @@ async function testDateTimesInTheExportersZone() {
     );
     assert.deepEqual(await instants(), original, 'the export restores the same instants');
 
+    // Beside the warning on the export's computed column, which the import leaves out.
+    const aboutTimes = (warning: { code?: string }) => warning.code !== 'CSV_HEADER_IGNORED_COLUMNS';
     // A header without a zone (an older file, a hand-made one) is read in the person's zone: UTC
     // when none is known.
     const plain = file.replace(/ \(Europe\/Paris\)/g, '');
@@ -656,7 +659,7 @@ async function testDateTimesInTheExportersZone() {
     assert.deepEqual(utc.errors, []);
     const columns = ['started_at', 'detected_at', 'resolved_at', 'closed_at', 'authority_notified_at'];
     assert.deepEqual(
-      utc.warnings.map((w) => [w.row, w.code, w.params]),
+      utc.warnings.filter(aboutTimes).map((w) => [w.row, w.code, w.params]),
       [[0, 'CSV_HEADER_ZONELESS_DATE_TIMES', { columns: columns.join(', '), example: columns[0], zone: 'UTC' }]],
       'the report names the date-times read as UTC',
     );
@@ -671,7 +674,7 @@ async function testDateTimesInTheExportersZone() {
     );
     assert.deepEqual(paris.errors, []);
     assert.deepEqual(
-      paris.warnings.map((w) => [w.code, w.params?.zone, w.message.startsWith('Times without a time zone, read in Europe/Paris:')]),
+      paris.warnings.filter(aboutTimes).map((w) => [w.code, w.params?.zone, w.message.startsWith('Times without a time zone, read in Europe/Paris:')]),
       [['CSV_HEADER_ZONELESS_DATE_TIMES', 'Europe/Paris', true]],
     );
     assert.deepEqual(await instants(), original, 'read in Paris time, as the person sees them');
@@ -694,7 +697,8 @@ async function testDateTimesInTheExportersZone() {
         { ...importOpts(runner, f, f.users.admin), language: 'en' as const, ...(timeZone ? { timeZone } : {}) },
       );
       assert.deepEqual(again.errors, [], `${timeZone}`);
-      assert.deepEqual([again.updated, again.unchanged, again.warnings.length], [0, 1, 0], `${timeZone}: the New York export is unchanged`);
+      assert.deepEqual([again.updated, again.unchanged], [0, 1], `${timeZone}: the New York export is unchanged`);
+      assert.deepEqual(again.warnings.map((w) => w.code), ['CSV_HEADER_IGNORED_COLUMNS'], `${timeZone}: only the computed column is left out`);
     }
     // Its times without their zone, imported by the person in New York: the same instants again.
     const newYorkPlain = await services.csv.import(

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, HttpStatus, Injectable, NotFoun
 import { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { markLinkedEnds, type LinkedEnd, type LinkedTable } from '../common/relations/linked-ends';
+import { BUDGET_YEAR_MAX, BUDGET_YEAR_MIN } from '../common/csv-sheet/types';
 import { ItemNumberService } from '../common/item-number.service';
 import { EDIT_CONFLICT_CODE } from '../common/edit-conflicts';
 import { deriveStatusFromDisabledAt, isActiveAt, parseEndOfValidityInput } from '../common/status';
@@ -347,7 +348,9 @@ export class BudgetLineTypeChangeService {
     };
     const later: number[] = [];
     if (firstYear !== null && lastYear !== null) {
-      for (let year = firstYear + 1; year <= lastYear; year += 1) if (!refusal(year)) later.push(year);
+      // The budget years only: a line may hold an older version stored before its year was checked.
+      const last = Math.min(lastYear, BUDGET_YEAR_MAX);
+      for (let year = Math.max(firstYear + 1, BUDGET_YEAR_MIN); year <= last; year += 1) if (!refusal(year)) later.push(year);
     }
     const years = firstYear === null ? [] : [firstYear, ...later];
     // Why the dialog offers no later year (the first one that fails says it).
