@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as path from 'path';
+import type { EntityManager } from 'typeorm';
+import type { ImportExecutionOptions } from './import-connection';
 import { openValidatedFetch } from './pinned-fetch';
 
 const MAX_REMOTE_INLINE_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -24,6 +26,19 @@ export class RemoteInlineImageImportService {
     } finally {
       await target.close();
     }
+  }
+
+  /**
+   * The image a route saves on a record: read with the request's connection given back
+   * (`releaseConnection`). `manager` is the one to save the image with.
+   */
+  async importForRequest(
+    sourceUrl: string,
+    opts?: ImportExecutionOptions,
+  ): Promise<{ file: Express.Multer.File; manager: EntityManager | undefined }> {
+    if (!opts?.releaseConnection) return { file: await this.importFromUrl(sourceUrl), manager: opts?.manager };
+    const { result: file, manager } = await opts.releaseConnection(() => this.importFromUrl(sourceUrl));
+    return { file, manager };
   }
 
   private async download(url: URL, boundFetch: typeof fetch): Promise<Express.Multer.File> {

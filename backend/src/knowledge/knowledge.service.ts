@@ -7421,10 +7421,15 @@ export class KnowledgeService {
     documentId: string,
     sourceUrl: string,
     userId?: string | null,
-    opts?: { manager?: EntityManager; sourceField?: string | null } & DocumentAccessOptions,
+    opts?: ImportExecutionOptions & { sourceField?: string | null },
   ) {
-    const file = await this.remoteInlineImages.importFromUrl(sourceUrl);
-    return this.uploadAttachment(documentId, file, userId || null, opts);
+    const { file, manager } = await this.readRemoteImage(sourceUrl, opts);
+    return this.uploadAttachment(documentId, file, userId || null, { manager, sourceField: opts?.sourceField });
+  }
+
+  /** An image read at its address, and the manager to save it with (`importForRequest`). */
+  readRemoteImage(sourceUrl: string, opts?: ImportExecutionOptions) {
+    return this.remoteInlineImages.importForRequest(sourceUrl, opts);
   }
 
   async getAttachmentMeta(
