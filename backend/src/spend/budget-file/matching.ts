@@ -7,7 +7,7 @@ import {
   type RecommendedDimensionKey,
   SEED_LANGUAGES,
 } from '../../analytics/recommended-dimensions.seed';
-import { accentFreeKey, foldKey, nameWords as words, similarity as similarityOf } from '../../common/name-matching';
+import { accentFreeKey, foldKey, nameWords as words, rowsNamed, trigramSimilarity, trigrams } from '../../common/name-matching';
 import type { BudgetFileChoice, BudgetFileLookalikeTarget, CatalogDimension } from './types';
 
 /**
@@ -128,7 +128,7 @@ export function translatedValues<T extends { name: string }>(table: ReadonlyMap<
   if (!table) return [];
   const wanted = table.get(accentFreeKey(cell));
   if (!wanted) return [];
-  return rows.filter((row) => table.get(accentFreeKey(row.name)) === wanted);
+  return [...table].flatMap(([name, value]) => (value === wanted ? rowsNamed(rows, name, 'accents') : []));
 }
 
 /** pg_trgm's default threshold: below it, two names are not alike. */
@@ -143,30 +143,40 @@ const INCLUDED_NAME_MIN_CHARACTERS = 3;
  * word of the shorter is a whole word of the longer, case and accents aside, and the shorter counts
  * three letters or digits at least.
  */
-function holdsWordForWord(a: string, b: string): boolean {
-  const left = words(a);
-  const right = words(b);
+function holdsWordForWord(left: readonly string[], right: readonly string[]): boolean {
   const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
   if (shorter.join('').length < INCLUDED_NAME_MIN_CHARACTERS) return false;
   const whole = new Set(longer);
   return shorter.every((word) => whole.has(word));
 }
 
+/** A name as it is compared: its key, its words and its trigrams, taken once per record. */
+type ReadName = { key: string; words: string[]; grams: Set<string> };
+const READ_NAMES = new WeakMap<{ name: string }, ReadName>();
+
+function readName(row: { name: string }): ReadName {
+  let read = READ_NAMES.get(row);
+  if (!read) READ_NAMES.set(row, (read = { key: foldKey(row.name), words: words(row.name), grams: trigrams(row.name) }));
+  return read;
+}
+
 /**
- * The names of the list closest to `value`, three at most: a name that holds the other word for word
+ * The names of the records closest to `value`, three at most: a name that holds the other word for word
  * first (`Dell Technologies` for `Dell`, below the threshold), then the others from the threshold up,
  * the closest first. Each carries its trigram score.
  */
-export function closestNames(value: string, names: readonly string[]): Array<{ name: string; score: number }> {
+export function closestNames(value: string, rows: ReadonlyArray<{ name: string }>): Array<{ name: string; score: number }> {
+  const valueWords = words(value);
+  const valueGrams = trigrams(value);
   const seen = new Set<string>();
   const scored: Array<{ name: string; score: number; included: boolean }> = [];
-  for (const name of names) {
-    const key = foldKey(name);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const score = similarityOf(value, name);
-    const included = holdsWordForWord(value, name);
-    if (included || score >= CANDIDATE_THRESHOLD) scored.push({ name, score: Math.round(score * 100) / 100, included });
+  for (const row of rows) {
+    const read = readName(row);
+    if (seen.has(read.key)) continue;
+    seen.add(read.key);
+    const score = trigramSimilarity(valueGrams, read.grams);
+    const included = holdsWordForWord(valueWords, read.words);
+    if (included || score >= CANDIDATE_THRESHOLD) scored.push({ name: row.name, score: Math.round(score * 100) / 100, included });
   }
   return scored
     .sort((a, b) => Number(b.included) - Number(a.included) || b.score - a.score || a.name.localeCompare(b.name))

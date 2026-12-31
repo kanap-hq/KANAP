@@ -3,6 +3,7 @@ import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { emptyCounts, bucketIndex, LATENCY_BUCKETS_MS, percentileOf } from '../latency-histogram';
 import { evaluateOpsHealth, OPS_THRESHOLDS, OpsHealthInput } from '../ops-health';
 import { OpsMetricsStore } from '../ops-metrics.store';
+import { createRequestMetricsMiddleware } from '../request-metrics.middleware';
 import { OpsMetricsTokenGuard } from '../ops-metrics.controller';
 import { aggregateProcesses, newestPerSlot, ProcessSummary } from '../ops-snapshot.service';
 import { opsMetricsTokenWarning } from '../ops-metrics-token';
@@ -275,7 +276,38 @@ function testMonitoringToken() {
   }
 }
 
+/** Addresses no route answers share one label; the requests kept are capped, the oldest leaving first. */
+function testUnknownRoutesAndCap() {
+  class SmallStore extends OpsMetricsStore { protected override maxEntries = 100; }
+  const store = new SmallStore();
+  try {
+    const middleware = createRequestMetricsMiddleware(store);
+    const answer = (originalUrl: string, method: string, statusCode: number, route?: string) => {
+      let finish = () => undefined as void;
+      const res = { statusCode, on: (_event: string, listener: () => void) => { finish = listener; } };
+      middleware({ originalUrl, path: originalUrl, method, baseUrl: '', ...(route ? { route: { path: route } } : {}) } as any, res as any, () => undefined);
+      finish();
+    };
+    for (let i = 0; i < 40; i += 1) answer(`/nowhere-${i}?q=1`, 'GET', 404);
+    for (let i = 0; i < 20; i += 1) answer(`/spend-items/${i}`, 'GET', 200, '/spend-items/:id');
+    answer('/auth/login', 'POST', 413);
+    answer('/health', 'GET', 200);
+    const before = store.snapshot();
+    assert.deepEqual(before.topRoutes.map((r) => [r.method, r.route, r.count]).sort(), [
+      ['GET', '(unmatched)', 40], ['GET', '/spend-items/:id', 20], ['POST', '/auth/login', 1],
+    ]);
+    assert.equal(before.auth.loginFailures, 1, 'a sign-in refused before its route is still counted');
+    for (let i = 0; i < 1_000; i += 1) answer(`/spend-items/${i}`, 'GET', 200, '/spend-items/:id');
+    const after = store.snapshot();
+    assert.ok(after.totalEntriesInMemory > 80 && after.totalEntriesInMemory <= 100, String(after.totalEntriesInMemory));
+    assert.deepEqual(after.topRoutes.map((r) => r.route), ['/spend-items/:id'], 'the oldest left first');
+  } finally {
+    store.onModuleDestroy();
+  }
+}
+
 async function run() {
+  testUnknownRoutesAndCap();
   testHistogram();
   await testPoolWaitAndUse();
   testShortPoolWaitCappedAtMax();

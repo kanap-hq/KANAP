@@ -1,6 +1,6 @@
 import type { AiQueryEntityType, AiToolListItemDto, AiToolName } from './ai.types';
 import type { AiProviderToolDef } from './providers/ai-provider.types';
-import { wordsInOrder } from '../common/text-scan';
+import { trailingRun, wordsInOrder } from '../common/text-scan';
 
 export type AiContextProfileName =
   | 'minimal'
@@ -533,7 +533,7 @@ function isQuestion(rawText: string, text: string): boolean {
 function createsIncident(text: string, rawText: string): boolean {
   const named = containsAny(text, [
     /\b(?:ouvre|ouvrir|declare|declarer|signale|signaler)\b[\s\S]{0,40}\bincident\b/,
-    /\b(?:open|report|log)\s+(?:a|an|the)?\s*incident\b/,
+    /\b(?:open|report|log)\s+(?:(?:a|an|the)\s*)?incident\b/,
   ]);
   if (!named) return false;
   // "Ouvre un incident" creates one. "Ouvre la fiche de l'incident INC-3" reads an existing
@@ -544,7 +544,7 @@ function createsIncident(text: string, rawText: string): boolean {
 /** "Crée l'incident puis lie-le à..." starts an incident: the creation wins over the link branch. */
 function createsIncidentRecord(text: string): boolean {
   return containsAny(text, [
-    /\b(?:cree|creer|create|ouvre|ouvrir|open|declare|declarer|signale|signaler|report|log)\b(?:\s+\S+){0,3}\s+(?:un|une|an|a|the|l['’]|le|la)?\s*incident\b/,
+    /\b(?:cree|creer|create|ouvre|ouvrir|open|declare|declarer|signale|signaler|report|log)\b(?:\s+\S+){0,3}\s+(?:(?:un|une|an|a|the|l['’]|le|la)\s*)?incident\b/,
   ]);
 }
 
@@ -565,7 +565,7 @@ const DIRECTIVE_PREFIX_RE = /^(?:(?:bonjour|bonsoir|salut|hello|hi|hey)[\s,!.]+)
 const READING_TURN_RE = /^(?:(?:mets|mettez|mettre|met)\s+en\s+evidence|(?:change|changez|changer)\s+de\s+vue|update\s+me\s+(?:on|about)|keep\s+me\s+(?:updated|posted|informed))\b/;
 
 /** Where a request goes on to another clause: "… et passe leur criticité à basse", "… and set APP-3 to retired". */
-const CLAUSE_BREAK_RE = /\s*(?:[,;:]|\b(?:et|and|puis|then|ensuite)\b)\s*/i;
+const CLAUSE_BREAK_RE = /(?:[,;:]|\b(?:et|and|puis|then|ensuite)\b)\s*/i;
 
 /** A verb whose object is a pronoun: "mets-les", "passe-la". */
 const CLITIC_VERB_RE = /^\s*(\S+?)-(?:les|la|le|leur|lui|y)\b/i;
@@ -579,7 +579,8 @@ const CLITIC_VERB_RE = /^\s*(\S+?)-(?:les|la|le|leur|lui|y)\b/i;
 function isReadingTurn(raw: string, text: string): boolean {
   const head = text.trim().replace(DIRECTIVE_PREFIX_RE, '');
   if (!READING_TURN_RE.test(head)) return false;
-  const [first, ...later] = raw.split(CLAUSE_BREAK_RE);
+  // The spaces before a break are no part of the clause it ends.
+  const [first, ...later] = raw.split(CLAUSE_BREAK_RE).map((clause, index, all) => (index < all.length - 1 ? clause.trimEnd() : clause));
   const object = normalizeText(first).trim().replace(DIRECTIVE_PREFIX_RE, '').replace(READING_TURN_RE, '').trim();
   return later.every((clause) => {
     if (!clause.trim()) return true;
@@ -789,6 +790,9 @@ function hasAccessAdministrationWrite(rawText: string, text: string): boolean {
 const SOFTWARE_TYPE_VERB_RE = /^(?:change|passe|convertis|convertissez|convertir|convert|transforme|turn|make|move|set|mets|mettez|mettre|bascule)(?:r|z)?$/;
 const SOFTWARE_TYPE_WORD = String.raw`(?:applications?|technolog(?:ie|y|ies)|utilitaires?|utility|utilities)`;
 
+/** The spaces and marks that end a sentence. */
+const SENTENCE_END = trailingRun('.!', true);
+
 /**
  * Another type for a software: "Passe TEC-12 en utilitaire", "Turn 7-Zip into a utility", "Change le type
  * de APP-3", "Make UTI-4 an application". The new type ends the sentence: "Passe les applications de X en
@@ -797,7 +801,7 @@ const SOFTWARE_TYPE_WORD = String.raw`(?:applications?|technolog(?:ie|y|ies)|uti
 function hasSoftwareTypeWrite(rawText: string, text: string): boolean {
   if (isTechnologyQuestion(rawText)) return false;
   if (!SOFTWARE_TYPE_VERB_RE.test(normalizeText(directiveFirstWord(rawText) ?? ''))) return false;
-  const sentence = text.trim().replace(/[\s.!]*(?:please|stp|svp|merci)?[\s.!]*$/, '');
+  const sentence = text.replace(SENTENCE_END, '').replace(/(?:please|stp|svp|merci)$/, '').replace(SENTENCE_END, '').trimStart();
   return new RegExp(String.raw`\b(?:en|into|to|as)\s+(?:(?:une?|an?)\s+)?${SOFTWARE_TYPE_WORD}$`).test(sentence)
     || new RegExp(String.raw`^\S+\s[\s\S]*\b(?:TEC|UTI|APP)-\d+\s+(?:an?|une?)\s+${SOFTWARE_TYPE_WORD}$`, 'i').test(sentence)
     || /\b(?:type (?:de|d['’]|du|of)|(?:tec|uti|app)-\d+['’]s type)\b/.test(sentence) && /\b(?:tec|uti|app)-\d+\b|\b(?:logiciels?|software|utilitaires?|utility|utilities)\b/.test(sentence);
@@ -1130,7 +1134,7 @@ function hasBudgetLineBulkEditWrite(rawText: string, text: string): boolean {
   const first = directiveFirstWord(rawText);
   if (first != null && LINKED_ALIGN_VERBS.has(first)) return LINKED_VALUES_RE.test(text);
   // German puts the infinitive last: "Verknüpfte Werte der Zeilen von Acme ausrichten".
-  if (/\bausrichten\s*[.!]?\s*$/.test(text) && LINKED_VALUES_RE.test(text)) return true;
+  if (/\bausrichten\s*(?:[.!]\s*)?$/.test(text) && LINKED_VALUES_RE.test(text)) return true;
   if (first == null || !BUDGET_LINE_BULK_VERBS.has(first)) return false;
   if (!/\b(?:lignes|lines)\b/.test(text) || BULK_EDIT_RENDERING_RE.test(text)) return false;
   if (VULNERABILITY_OTHER_FAMILY_RE.test(text.replace(/\b(?:bl|opx|cpx|opex)-\d+\b/g, ''))) return false;
@@ -1189,7 +1193,7 @@ export function listAiContextProfiles(): AiContextProfile[] {
 }
 
 /** A question on what to update, at its head, then what makes it one on the vulnerabilities or their order. */
-const UPDATES_TO_MAKE_RE = /^(?:(?:et|and|alors|so)\s+)?(?:(?:que|qu'est-ce|quoi|quels?|quelles?)\b.*\b(?:mettre a (?:jour|niveau)|mises? a (?:jour|niveau)|patcher)|(?:what|which)\b.*\b(?:updates?|upgrades?|patch(?:es)?)|(?:was|welche)\b.*\b(?:aktualisier(?:en|t)|updates?|patchen)|¿?\s*(?:que|cuales)\b.*\b(?:actualizar|actualizaciones|parchear))\b/;
+const UPDATES_TO_MAKE_RE = /^(?:(?:et|and|alors|so)\s+)?(?:(?:que|qu'est-ce|quoi|quels?|quelles?)\b.*\b(?:mettre a (?:jour|niveau)|mises? a (?:jour|niveau)|patcher)|(?:what|which)\b.*\b(?:updates?|upgrades?|patch(?:es)?)|(?:was|welche)\b.*\b(?:aktualisier(?:en|t)|updates?|patchen)|(?:¿\s*|^\s+)?(?:que|cuales)\b.*\b(?:actualizar|actualizaciones|parchear))\b/;
 const UPDATES_ORDER_RE = /\b(?:premier|priorit\w*|urgen\w*|abord|failles?|vulnerabilit\w*|first|flaws?|zuerst|dringend\w*|schwachstellen?|primero|vulnerabilidad\w*)\b/;
 
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
@@ -1199,7 +1203,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const hasUnknownReference = hasEntityReference(raw) && referencedTypes.size === 0;
   // The request and project stay unchanged when a person tries a scenario on the roadmap.
   const whatIf = /\b(simul(?:e|er|erait|ation|ate|ating|ieren|a|ar|acion)|what if|was ware wenn)\b/.test(text)
-    || /\b(?:teste?|essaye|prueba|probar|ausprobieren)\b.*\b(?:echeance|deadline|fecha limite|frist)\b/.test(text);
+    || wordsInOrder(/\b(?:teste?|essaye|prueba|probar|ausprobieren)\b/, /\b(?:echeance|deadline|fecha limite|frist)\b/).test(text);
   const settingsTrial = /\b(et si|si on|what if|wenn|y si)\b/.test(text)
     && /\b(projets? (?:en parallele|a la fois)|charge metier|business effort|pauses?|simultaneous projects?)\b/.test(text);
   const roadmapTrial = settingsTrial || (whatIf && /\b(roadmap|feuille de route|hoja de ruta|(?:req|prj)-\d+|echeance|deadline|rang|rank|projects? at a time|projets? (?:simultanes?|a la fois)|sans pause)\b/.test(text));

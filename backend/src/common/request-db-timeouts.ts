@@ -74,9 +74,10 @@ export const BULK_WRITE_TIMEOUTS: Readonly<Partial<RequestDbTimeouts>> = Object.
 });
 
 /**
- * Outside work while the request transaction waits idle: Netbox inventory
- * pages, the Microsoft Graph directory sync, pandoc document rendering, an AI
- * provider test, Stripe calls (its client waits up to 80 s per attempt). Only
+ * Outside work while the request transaction waits idle: the Microsoft Graph
+ * directory sync, pandoc document rendering, Stripe calls (its client waits up
+ * to 80 s per attempt). A route that needs nothing of its transaction meanwhile
+ * gives its connection back instead (`createRequestReleaseConnection`). Only
  * the idle limit is raised (10 min). The transaction may hold a lock meanwhile:
  * `POST /billing/pay-invoice` holds the tenant's billing lock (shared with the
  * Stripe webhook) during its Stripe calls. A request waiting for that lock

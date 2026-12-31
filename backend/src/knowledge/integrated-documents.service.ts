@@ -3956,27 +3956,16 @@ export class IntegratedDocumentsService {
     slotKey: string,
     sourceUrl: string,
     userId: string | null | undefined,
-    opts?: { manager?: EntityManager },
+    opts?: ImportExecutionOptions,
   ) {
-    const manager = this.getManager(opts);
+    const before = this.getManager(opts);
     const normalizedUserId = this.normalizeUserId(userId);
-    const documentId = await this.resolveManagedDocumentId(
-      sourceEntityType,
-      sourceEntityId,
-      slotKey,
-      'edit',
-      normalizedUserId,
-      manager,
-    );
-    const sourceContext = await this.buildSourceAccessContext(
-      sourceEntityType, sourceEntityId, slotKey, normalizedUserId, manager,
-    );
-    return this.knowledge.importInlineAttachmentFromUrl(documentId, sourceUrl, normalizedUserId, {
-      manager,
-      sourceField: 'content_markdown',
-      sourceContext,
-      sourceGrant: this.sourceGrant(sourceEntityType, sourceEntityId, slotKey, documentId, 'edit', sourceContext),
-    });
+    this.assertSupportedSlot(sourceEntityType, slotKey);
+    await this.assertSourcePermission(sourceEntityType, 'edit', normalizedUserId, before);
+    await this.assertSourceEntityExists(sourceEntityType, sourceEntityId, before, normalizedUserId);
+    const { file, manager } = await this.knowledge.readRemoteImage(sourceUrl, { ...opts, manager: before });
+    // The document and what the person may do on it are read after the call, as for an image they send.
+    return this.uploadInlineAttachmentBySource(sourceEntityType, sourceEntityId, slotKey, file, normalizedUserId, { manager });
   }
 
   async listVersionsBySource(

@@ -20,6 +20,12 @@ const SCALE = 10n ** BigInt(DECIMAL_SCALE_DIGITS);
 // ±324, and a huge exponent would make the bigint power explode.
 const MAX_EXPONENT = 400;
 
+/**
+ * The longest text read as a number, spaces and separators included. Every double written in full
+ * stays below it (up to 309 digits before the point, or about 340 after it).
+ */
+export const DECIMAL_TEXT_MAX_LENGTH = 500;
+
 const LITERAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
 
 /**
@@ -27,13 +33,17 @@ const LITERAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i;
  * Numbers are read through `String(value)`, their shortest round-trip form, so
  * `1.005` is the decimal 1.005 and not the binary double just below it.
  * Accepts whitespace and `_` as digit group separators and a comma as the
- * decimal separator.
+ * decimal separator. A text longer than `DECIMAL_TEXT_MAX_LENGTH` is refused before it is read:
+ * this is the one place that turns a text into digits, so the bound holds for every caller.
  */
 export function parseDecimalLiteral(value: string | number | bigint): { mantissa: bigint; scale: number } {
   if (typeof value === 'number' && !Number.isFinite(value)) {
     throw new Error(`Invalid amount: '${value}'`);
   }
   const raw = String(value);
+  if (raw.length > DECIMAL_TEXT_MAX_LENGTH) {
+    throw new Error(`Invalid amount: '${raw.slice(0, 20)}...' is longer than ${DECIMAL_TEXT_MAX_LENGTH} characters`);
+  }
   const sanitized = raw.trim().replace(/\s+/g, '').replace(/_/g, '').replace(/,/g, '.');
   const match = LITERAL.exec(sanitized);
   if (!match || (match[2] === '' && (match[3] ?? '') === '')) {

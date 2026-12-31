@@ -146,6 +146,30 @@ describe('ContractWorkspacePage creation', () => {
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/ops/contracts/c-new/overview', { replace: true }));
   });
 
+  it.each([
+    ['contracts.fields.durationMonths', 'duration_months'],
+    ['contracts.fields.noticeMonths', 'notice_period_months'],
+  ])('shows why the API refuses %s past the limit, and keeps what is typed', async (label, field) => {
+    mocked.post.mockRejectedValue({ response: { status: 400, data: { code: 'CONTRACT_MONTHS_OUT_OF_RANGE', message: 'The duration and the notice period are 12000 months at most.', params: { max: 12000 } } } });
+    renderNew();
+    const title = screen.getByRole('textbox', { name: TITLE_FIELD });
+    fireEvent.change(title, { target: { value: 'Oracle support' } });
+    fireEvent.blur(title);
+    const drawer = screen.getByRole('complementary');
+    fireEvent.change(within(drawer).getByLabelText('contracts.fields.supplier'), { target: { value: 'sup-1' } });
+    fireEvent.change(within(drawer).getByLabelText('contracts.fields.company'), { target: { value: 'co-1' } });
+    fireEvent.change(within(drawer).getByLabelText('start-date'), { target: { value: '2026-01-01' } });
+    await waitFor(() => expect(within(drawer).getByRole('combobox', { name: 'contracts.fields.currency' })).toHaveValue('EUR · Euro'));
+    const typed = within(drawer).getByRole('textbox', { name: label });
+    const duration = within(drawer).getByRole('textbox', { name: 'contracts.fields.durationMonths' });
+    fireEvent.change(typed, { target: { value: '99999' } });
+    if (typed !== duration) fireEvent.change(duration, { target: { value: '24' } });
+    fireEvent.blur(duration, { relatedTarget: title });
+    await waitFor(() => expect(mocked.post).toHaveBeenCalledWith('/contracts', expect.objectContaining({ [field]: 99999 })));
+    expect(await screen.findByText(/CONTRACT_MONTHS_OUT_OF_RANGE/)).toBeInTheDocument();
+    expect(typed).toHaveValue('99999');
+  });
+
   it('declares its notes as the place of the cursor once the contract is created', async () => {
     renderNew();
     const notes = await screen.findByLabelText('markdown-editor');

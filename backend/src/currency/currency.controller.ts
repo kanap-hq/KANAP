@@ -4,7 +4,8 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel, RequireAnyLevelMeta } from '../auth/require-level.decorator';
 import { CurrencySettings, CurrencySettingsService, settingsRefreshScope } from './currency-settings.service';
 import { FxIngestionService } from './fx-ingestion.service';
-import { ManualRatesService, MissingRatePair, ReportingChangeImpact, parseCurrency } from './manual-rates.service';
+import { ManualRatesService, MissingRatePair, ReportingChangeImpact, parseCurrency, parseRateYear } from './manual-rates.service';
+import { isRateYear } from './rate-years';
 import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-timeouts';
 import { EntityManager, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -338,10 +339,7 @@ export class CurrencyController {
 
     const yearsSet = new Set<number>();
     if (requested && requested.length) {
-      requested.forEach((year) => {
-        const num = Number(year);
-        if (Number.isFinite(num)) yearsSet.add(Math.trunc(num));
-      });
+      requested.forEach((year) => yearsSet.add(parseRateYear(Number(year))));
     } else {
       const currentYear = new Date().getFullYear();
       yearsSet.add(currentYear - 1);
@@ -349,11 +347,11 @@ export class CurrencyController {
       yearsSet.add(currentYear + 1);
       // Read only. Reporting here would queue a refresh, and the forced sync would see it as already running.
       const missing = await this.manualRates.listMissingPairs(tenantId, manager, { report: false });
-      missing.forEach((pair) => yearsSet.add(pair.year));
+      missing.filter((pair) => isRateYear(pair.year)).forEach((pair) => yearsSet.add(pair.year));
     }
 
     const budgetYears = await this.findBudgetYears(manager);
-    budgetYears.forEach((year) => yearsSet.add(year));
+    budgetYears.filter(isRateYear).forEach((year) => yearsSet.add(year));
 
     if (!yearsSet.size) {
       const currentYear = new Date().getFullYear();

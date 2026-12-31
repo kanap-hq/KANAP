@@ -103,6 +103,32 @@ function kpiTotals() {
     'no headcount, IT users or turnover: no ratio',
   );
   assert.equal(chargebackKpiTotals([]), null, 'no company: no totals row');
+
+  // A company without a figure leaves both sides of that ratio, and stays in the other one and in the amount.
+  const known = [
+    { amount: 700, headcount: 10, itUsers: 7, turnover: null },
+    { amount: 480, headcount: 6, itUsers: 4, turnover: null },
+  ];
+  for (const missing of [null, 0]) {
+    const withoutItUsers = chargebackKpiTotals([...known, { amount: 300, headcount: 4, itUsers: missing, turnover: null }])!;
+    assert.deepEqual(
+      [withoutItUsers.amount, withoutItUsers.headcount, withoutItUsers.itUsers, withoutItUsers.costPerUser, withoutItUsers.costPerItUser],
+      [1480, 20, 11, 74, 1180 / 11],
+      `IT users ${missing}: 1,480 / 20 per user, 1,180 / 11 per IT user`,
+    );
+    assert.ok(withoutItUsers.costPerItUser! >= 100 && withoutItUsers.costPerItUser! <= 120, 'between the lowest and the highest ratio');
+
+    const withoutHeadcount = chargebackKpiTotals([...known, { amount: 330, headcount: missing, itUsers: 3, turnover: null }])!;
+    assert.deepEqual(
+      [withoutHeadcount.amount, withoutHeadcount.headcount, withoutHeadcount.itUsers, withoutHeadcount.costPerUser, withoutHeadcount.costPerItUser],
+      [1510, 16, 14, 73.75, 1510 / 14],
+      `headcount ${missing}: 1,180 / 16 per user, 1,510 / 14 per IT user`,
+    );
+    assert.ok(withoutHeadcount.costPerUser! >= 70 && withoutHeadcount.costPerUser! <= 80, 'between the lowest and the highest ratio');
+
+    const none = chargebackKpiTotals([{ amount: 10, headcount: missing, itUsers: missing, turnover: null }])!;
+    assert.deepEqual([none.amount, none.costPerUser, none.costPerItUser], [10, null, null], `every figure ${missing}: no ratio`);
+  }
 }
 
 function intercompany() {

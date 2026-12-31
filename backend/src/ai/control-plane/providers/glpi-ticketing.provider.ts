@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { inTenant } from '../../execution/ai-tenant-execution.service';
 import { createHash } from 'crypto';
 import { PRODUCT_NAME } from '../../../config/product';
 import { AiSettingsService } from '../../ai-settings.service';
@@ -686,7 +687,7 @@ export class GlpiTicketingProvider implements TicketingProvider {
       return { available: true };
     }
 
-    const settings = await this.settings.get(context.tenantId, { manager: context.manager });
+    const settings = await inTenant(context, ({ manager }) => this.settings.get(context.tenantId, { manager }));
     if (!settings.glpi_enabled) {
       return {
         available: false,
@@ -802,7 +803,7 @@ export class GlpiTicketingProvider implements TicketingProvider {
     if (runtimeConnection) {
       baseUrl = runtimeConnection.error ? null : textOrNull(runtimeConnection.overrides.glpi_url);
     } else {
-      const settings = await this.settings.get(context.tenantId, { manager: context.manager });
+      const settings = await inTenant(context, ({ manager }) => this.settings.get(context.tenantId, { manager }));
       baseUrl = settings.glpi_enabled ? textOrNull(settings.glpi_url) : null;
     }
     const urls: Record<string, string | null> = {};
@@ -829,7 +830,7 @@ export class GlpiTicketingProvider implements TicketingProvider {
   ): Promise<AdapterResult<T>> {
     let session: Awaited<ReturnType<GlpiService['initSession']>> | null = null;
     try {
-      session = await this.glpi.initSession(context.tenantId, context.manager, this.runtimeConnectionOverrides(context)?.overrides);
+      session = await this.glpi.initSession(context.tenantId, 'tenantRun' in context ? context.tenantRun : context.manager, this.runtimeConnectionOverrides(context)?.overrides);
       return await fn(session);
     } catch (error) {
       return mapError<T>(error);

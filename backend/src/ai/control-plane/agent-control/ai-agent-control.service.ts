@@ -5,7 +5,9 @@ import { PRODUCT_NAME } from '../../../config/product';
 import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
 import { escapeLikePattern } from '../../../common/ag-grid-filtering';
-import { AiExecutionContextWithManager } from '../../ai.types';
+import { TimeLimitError, withinTotalTime } from '../../../admin/ops/with-timeout';
+import type { TenantRun } from '../../../common/tenant-runner';
+import { AiExecutionContextWithManager, AiExecutionContextWithRun } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
 import {
   AGENT_AUTONOMY_POLICY_SOURCE,
@@ -88,7 +90,7 @@ import {
 import { AiAgentBuiltinQuotaService } from '../agent/ai-agent-builtin-quota.service';
 import { AiCapabilityDispatcherService } from '../dispatcher/ai-capability-dispatcher.service';
 import { AiReadonlyDiagnosticWorkflowService } from '../diagnostics/ai-readonly-diagnostic-workflow.service';
-import { AiTenantExecutionService } from '../../execution/ai-tenant-execution.service';
+import { AiTenantExecutionService, inTenant } from '../../execution/ai-tenant-execution.service';
 import { AiActionRequest } from '../entities/ai-action-request.entity';
 import { ACTION_REQUEST_NOT_FOUND, agentActionWhere, isAgentAction, whereAgentAction } from '../action-request/ai-action-request.service';
 import { hashStableJson, redactSensitiveText } from '../evidence/ai-evidence.service';
@@ -742,6 +744,24 @@ export function triageNoteBody(input: {
     `Prepared at: ${input.preparedAt.toISOString()}`,
     'This internal note was prepared by the Agent Control Center and requires human approval before posting.',
   ].join('\n');
+}
+
+/** All the calls the preview of a scope makes to the connected tool, one ticket after the other. */
+const TARGETING_PREVIEW_MAX_MS = 2 * 60_000;
+/** The same, for one list of choices. */
+const TARGETING_OPTIONS_MAX_MS = 60_000;
+
+/** One total time for the calls to the connected tool, said in plain words when it has passed. */
+export function withinTargetingTime(totalMs: number): <T>(call: () => Promise<T>) => Promise<T> {
+  const bounded = withinTotalTime(totalMs, 'Targeting');
+  return async (call) => {
+    try {
+      return await bounded(call);
+    } catch (error) {
+      if (error instanceof TimeLimitError) throw new BadRequestException('The connected tool did not answer in time.');
+      throw error;
+    }
+  };
 }
 
 @Injectable()
@@ -1946,16 +1966,16 @@ export class AiAgentControlService {
   }
 
   async previewAgentTargeting(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
     id: string,
     input: AgentControlTargetingPreviewInput = {},
   ): Promise<{ preview: TargetingPreviewSummary }> {
     if (!this.agentQueue) {
       throw codedForbidden('AGENT_RUNS_UNAVAILABLE', 'Agent work queue is not available.');
     }
-    const definition = await context.manager.getRepository(AiAgentDefinition).findOne({
+    const definition = await inTenant(context, ({ manager }) => manager.getRepository(AiAgentDefinition).findOne({
       where: { id, tenant_id: context.tenantId },
-    });
+    }));
     if (!definition) {
       throw new NotFoundException('Agent definition not found.');
     }
@@ -1975,8 +1995,11 @@ export class AiAgentControlService {
     const config = this.agentQueue.resolveScopeIngestionConfig(previewDefinition, { trigger: 'manual' });
     const maxResults = Math.max(1, Math.min(config.maxTicketsPerCycle, config.maxProviderRequestsPerCycle, 20));
     const ticketingBinding = requireTicketingBinding(definition);
-    const provider = await this.providers.ticketing(context, ticketingBinding.providerKey);
-    const subtreeResolver = createProviderSubtreeResolver(provider, context);
+    const provider = await inTenant(context, (managed) => this.providers.ticketing(managed, ticketingBinding.providerKey));
+    // Every call of the preview shares one total time: the first that passes it ends the preview.
+    const bounded = withinTargetingTime(TARGETING_PREVIEW_MAX_MS);
+    const providerSubtrees = createProviderSubtreeResolver(provider, context);
+    const subtreeResolver: typeof providerSubtrees = (kind, ids) => bounded(() => providerSubtrees(kind, ids));
     // One entity or category, or several: the fetch is bounded on the subtrees of all of them.
     const entityRoots = scopeRootIds(config.entityIds, config.entityId);
     const categoryRoots = scopeRootIds(config.categoryIds, config.categoryId);
@@ -1985,9 +2008,9 @@ export class AiAgentControlService {
     const expandedTargeting = await expandServiceDeskTargetingSubtrees(targeting, subtreeResolver);
     const tickets: TicketRecord[] = [];
     if (config.mode === 'agent_involved') {
-      const refs = await this.agentQueue.listAgentTouchedTicketRefs(context, previewDefinition, maxResults);
+      const refs = await inTenant(context, (managed) => this.agentQueue!.listAgentTouchedTicketRefs(managed, previewDefinition, maxResults));
       for (const ref of refs.slice(0, maxResults)) {
-        const fetched = await provider.getTicket(context, { ticketId: ref });
+        const fetched = await bounded(() => provider.getTicket(context, { ticketId: ref }));
         if (fetched.ok !== false) {
           tickets.push(fetched.data);
         }
@@ -2018,7 +2041,7 @@ export class AiAgentControlService {
           entityRootIds: entityRoots,
           categoryRootIds: categoryRoots,
         };
-      const listed = await provider.listTicketsForScope(context, { scope });
+      const listed = await bounded(() => provider.listTicketsForScope(context, { scope }));
       if (listed.ok === false) {
         throw new BadRequestException(listed.message);
       }
@@ -2030,7 +2053,7 @@ export class AiAgentControlService {
     }));
     const matchRefs = Array.from(new Set(matches.map((ticket) => ticket.id).filter(Boolean)));
     const overlapStates = matchRefs.length > 0
-      ? await context.manager.getRepository(AiAgentTargetState).find({
+      ? await inTenant(context, ({ manager }) => manager.getRepository(AiAgentTargetState).find({
         where: {
           tenant_id: context.tenantId,
           provider_kind: ticketingBinding.providerKind,
@@ -2038,7 +2061,7 @@ export class AiAgentControlService {
           target_type: 'ticket',
           target_ref: In(matchRefs),
         },
-      })
+      }))
       : [];
     const overlapRefs = new Set(overlapStates
       .filter((state) => state.agent_definition_id !== definition.id)
@@ -2068,19 +2091,19 @@ export class AiAgentControlService {
   }
 
   async getAgentTargetingOptions(
-    context: AiExecutionContextWithManager,
+    context: AiExecutionContextWithManager | AiExecutionContextWithRun,
     id: string,
     fieldInput: string,
     input: { query?: string | null; limit?: number | string | null } = {},
   ): Promise<{ options: RefItem[]; total?: number }> {
     const limit = cleanTargetingOptionLimit(input.limit);
     const query = cleanTargetingOptionQuery(input.query);
-    const definition = await context.manager.getRepository(AiAgentDefinition).findOne({
+    const definition = await inTenant(context, ({ manager }) => manager.getRepository(AiAgentDefinition).findOne({
       where: {
         id,
         tenant_id: context.tenantId,
       },
-    });
+    }));
     if (!definition) {
       throw new NotFoundException('Agent definition not found.');
     }
@@ -2131,15 +2154,16 @@ export class AiAgentControlService {
           || item.value.toLocaleLowerCase().includes(normalizedQuery))
         .slice(0, limit);
     };
-    const fetchAndCache = async (fetchContext: AiExecutionContextWithManager): Promise<{ options: RefItem[]; total?: number }> => {
+    const fetchAndCache = async (fetchContext: AiExecutionContextWithManager | AiExecutionContextWithRun): Promise<{ options: RefItem[]; total?: number }> => {
       let options: RefItem[];
       // Catalogue size when the provider knows it cheaply; enum fields are fully
       // listed, so their page length is already the total.
       let total: number | undefined;
+      const bounded = withinTargetingTime(TARGETING_OPTIONS_MAX_MS);
       if (monitoringOptions) {
-        const provider = await this.providers.monitoring(fetchContext, providerKey);
+        const provider = await inTenant(fetchContext, (managed) => this.providers.monitoring(managed, providerKey));
         if (isEnumField) {
-          const result = await provider.describeReferenceEnums(fetchContext);
+          const result = await bounded(() => provider.describeReferenceEnums(fetchContext));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
@@ -2151,20 +2175,20 @@ export class AiAgentControlService {
           options = filterEnumOptions(source);
           total = options.length;
         } else {
-          const result = await provider.searchReferenceCatalog(fetchContext, {
+          const result = await bounded(() => provider.searchReferenceCatalog(fetchContext, {
             kind: field as MonitoringReferenceCatalogKind,
             query,
             limit,
-          });
+          }));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
           options = result.data.items.slice(0, limit);
         }
       } else {
-        const provider = await this.providers.ticketing(fetchContext, providerKey);
+        const provider = await inTenant(fetchContext, (managed) => this.providers.ticketing(managed, providerKey));
         if (isEnumField) {
-          const result = await provider.describeReferenceEnums(fetchContext);
+          const result = await bounded(() => provider.describeReferenceEnums(fetchContext));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
@@ -2176,11 +2200,11 @@ export class AiAgentControlService {
           options = filterEnumOptions(source);
           total = options.length;
         } else {
-          const result = await provider.searchReferenceCatalog(fetchContext, {
+          const result = await bounded(() => provider.searchReferenceCatalog(fetchContext, {
             kind: field as TicketReferenceCatalogKind,
             query,
             limit,
-          });
+          }));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
@@ -2211,8 +2235,9 @@ export class AiAgentControlService {
     if (cached && cached.staleUntil > now && this.tenantExecutor) {
       if (!cached.refreshing) {
         cached.refreshing = true;
-        void this.tenantExecutor
-          .runWithContext(context, (managedContext) => fetchAndCache(managedContext), { transaction: false })
+        const executor = this.tenantExecutor;
+        const tenantRun: TenantRun = (read) => executor.runWithContext(context, ({ manager }) => read(manager), { transaction: false });
+        void fetchAndCache({ ...context, tenantRun })
           .catch((error: any) => {
             this.logger.warn(`Targeting options background refresh failed for ${field} (tenant ${context.tenantId}): ${String(error?.message ?? error)}`);
           })
