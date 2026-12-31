@@ -13,6 +13,7 @@
   "INVALID_ID": "Ungültige Kennung.",
   "TOKEN_REQUIRED": "Ein Zurücksetzungs-Token ist erforderlich.",
   "TOKEN_EXPIRED": "Dieser Link ist abgelaufen. Bitte fordern Sie einen neuen an.",
+  "PASSWORD_LINK_INVALID": "Dieser Link ist ungültig oder abgelaufen. Fordern Sie einen neuen an.",
   "MISSING_TOKEN": "Authentifizierung erforderlich. Bitte melden Sie sich an.",
   "WEEKLY_REVIEW_USER_NOT_FOUND": "Benutzer nicht gefunden oder deaktiviert.",
   "WEEKLY_REVIEW_ROLE_INELIGIBLE": "Die wöchentliche Übersicht ist für Ihre aktuelle Rolle nicht verfügbar.",

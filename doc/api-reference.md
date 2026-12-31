@@ -70,6 +70,7 @@ Request bodies (`backend/src/common/body-parsers.ts`):
 - POST `/auth/password-reset/complete` → `{ ok: true }`
   - Body: `{ token: string, password: string }`. Minimum length 8.
   - Token expires based on `PASSWORD_RESET_TTL` (defaults to 1 hour), or `INVITE_LINK_TTL` (defaults to 7 days) for the link of an invitation.
+  - A link that cannot be used (unknown, used, expired, or of an account that may not set a password): `400` `PASSWORD_LINK_INVALID`, the same answer in every case.
 - POST `/auth/change-password` → `{ ok: true, session_kept: boolean }`
   - The person signed in changes their own password (`JwtAuthGuard`), whether e-mail is set up or not. Body: `{ current_password: string, new_password: string }`. Returns 403 `ORIGIN_NOT_ALLOWED` under the same origin rule as `/auth/refresh`, before anything is read.
   - Checks, in order: 401 `USER_DISABLED`; 400 `PASSWORD_TOO_SHORT` (fewer than 8 characters); 400 `PASSWORD_UNCHANGED` (the two values typed are equal); then 400 `CURRENT_PASSWORD_INVALID`, the same answer and the same argon2 check for an account without a password. The first two read nothing of the current password, so they say nothing of it.

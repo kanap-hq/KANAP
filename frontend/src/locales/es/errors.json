@@ -13,6 +13,7 @@
   "INVALID_ID": "Identificador no válido.",
   "TOKEN_REQUIRED": "Se requiere un token de restablecimiento.",
   "TOKEN_EXPIRED": "Este enlace ha expirado. Solicite uno nuevo.",
+  "PASSWORD_LINK_INVALID": "Este enlace no es válido o ha caducado. Solicite uno nuevo.",
   "MISSING_TOKEN": "Se requiere autenticación. Inicie sesión.",
   "WEEKLY_REVIEW_USER_NOT_FOUND": "Usuario no encontrado o desactivado.",
   "WEEKLY_REVIEW_ROLE_INELIGIBLE": "La revisión semanal no está disponible para su rol actual.",

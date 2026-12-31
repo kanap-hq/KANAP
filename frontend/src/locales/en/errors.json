@@ -13,6 +13,7 @@
   "INVALID_ID": "Invalid identifier.",
   "TOKEN_REQUIRED": "A reset token is required.",
   "TOKEN_EXPIRED": "This link has expired. Please request a new one.",
+  "PASSWORD_LINK_INVALID": "This link is invalid or has expired. Request a new one.",
   "MISSING_TOKEN": "Authentication required. Please sign in.",
   "WEEKLY_REVIEW_USER_NOT_FOUND": "User not found or disabled.",
   "WEEKLY_REVIEW_ROLE_INELIGIBLE": "Weekly review is unavailable for your current role.",

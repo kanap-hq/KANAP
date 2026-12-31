@@ -13,6 +13,7 @@
   "INVALID_ID": "Identifiant invalide.",
   "TOKEN_REQUIRED": "Un jeton de réinitialisation est requis.",
   "TOKEN_EXPIRED": "Ce lien a expiré. Veuillez en demander un nouveau.",
+  "PASSWORD_LINK_INVALID": "Ce lien est invalide ou a expiré. Demandez-en un nouveau.",
   "MISSING_TOKEN": "Authentification requise. Veuillez vous connecter.",
   "WEEKLY_REVIEW_USER_NOT_FOUND": "Utilisateur introuvable ou désactivé.",
   "WEEKLY_REVIEW_ROLE_INELIGIBLE": "La revue hebdomadaire n'est pas disponible pour votre rôle actuel.",
