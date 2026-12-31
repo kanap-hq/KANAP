@@ -47,7 +47,7 @@ async function seedTasks(race: Race, count: number): Promise<Seeded> {
 }
 
 /** The import's first read of the tasks it names, before the lock. */
-const firstRead = (text: string) => /^\s*SELECT \* FROM tasks WHERE tenant_id = \$1 AND id = ANY/.test(text) && !/\bFOR\s+(NO\s+KEY\s+)?UPDATE\b/i.test(text);
+const firstRead = (text: string) => /^\s*SELECT r\.\* FROM tasks r WHERE r\.tenant_id = \$1 AND r\.id = ANY/.test(text) && !/\bFOR\s+(NO\s+KEY\s+)?UPDATE\b/i.test(text);
 
 /** The screen moves the task to P2, phase Run, and saves. */
 function moveToP2(manager: EntityManager, seeded: Seeded, taskId: string) {

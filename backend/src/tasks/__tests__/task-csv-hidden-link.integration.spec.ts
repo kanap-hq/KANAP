@@ -182,9 +182,84 @@ async function testExportFollowsLinkedReads() {
   });
 }
 
+/** A task of an incident the importer cannot see is no task: found neither by its name, nor by its id, and named in no refusal. */
+async function testUnseenTaskByName() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, task } = await seed(runner);
+    const importer = await seedUser(runner, tenantId, 'importer@example.invalid');
+    const reporter = await seedUser(runner, tenantId, 'reporter@example.invalid');
+    const [incident] = await runner.query(
+      `INSERT INTO incidents (tenant_id, item_number, title, severity, detected_at, confidential, reporter_user_id) VALUES ($1, 1, 'Private', 'major', now(), true, $2) RETURNING id`,
+      [tenantId, reporter],
+    );
+    const unseen = await task('Rotate keys', 'incident', incident.id, 1);
+    const load = (csv: string, params: Partial<CsvImportParams>) => service.import(file(csv), { dryRun: false, operation: 'upsert', ...params }, {
+      manager: runner.manager, tenantId, userId: importer, isAdmin: false,
+    });
+    const stored = async () => (await runner.query(`SELECT id, title, labels FROM tasks WHERE tenant_id = $1 ORDER BY item_number`, [tenantId])) as Array<{ id: string; title: string; labels: string[] }>;
+    const [before] = await stored();
+    for (const title of ['Rotate keys', 'rotate  keys']) {
+      for (const dryRun of [true, false]) {
+        const only = await load(`title;labels\n${title};found`, { dryRun, operation: 'update_only' });
+        assert.deepEqual([only.updated, only.errors, only.warnings], [0, [], []], title);
+        assert.ok(!JSON.stringify(only).includes('T-1') && !JSON.stringify(only).includes(unseen), title);
+      }
+    }
+    assert.deepEqual(await stored(), [before], 'left as it is');
+    assert.equal((await load(`id;title;labels\n${unseen};Rotate keys;found`, { dryRun: true })).ok, false, 'by its id');
+    // Beside a task the person sees, the name means that one; two of them are named, never the third.
+    const seen = await task('Rotate  keys', null, null, 2);
+    const one = await load('title;labels\nROTATE KEYS;found', {});
+    assert.deepEqual([one.ok, one.updated], [true, 1], JSON.stringify(one.errors));
+    assert.deepEqual((await stored()).map(({ id, labels }) => [id, (labels ?? []).includes('found')]), [[unseen, false], [seen, true]]);
+    await task('Rotate   keys', null, null, 3);
+    const several = await load('title;labels\nROTATE KEYS;found', { dryRun: true });
+    assert.deepEqual(several.errors.map(({ code, params }) => [code, String(params?.names).split(', ').sort()]), [['CSV_UPDATE_TARGET_SHARED', ['T-2', 'T-3']]]);
+  });
+}
+
+/** An address two accounts have, neither written so, may be both: the row is refused, as its assignee, viewers and owners. */
+async function testSharedAddress() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId } = await seed(runner);
+    for (const email of ['ann@example.invalid', 'Ann@example.invalid']) await seedUser(runner, tenantId, email);
+    const problems = async (email: string) => (await importCsv(runner, tenantId, `title;assignee_email;viewer_email_1\nNew;${email};${email}`, { dryRun: true }))
+      .errors.map(({ column, code }) => [column, code]);
+    assert.deepEqual(await problems('Ann@example.invalid'), []);
+    assert.deepEqual(await problems('ANN@example.invalid'), [['assignee_email', 'CSV_NAME_AMBIGUOUS']]);
+    assert.deepEqual((await importCsv(runner, tenantId, 'title;viewer_email_1\nNew;ANN@example.invalid', { dryRun: true })).errors.map(({ column, code }) => [column, code]),
+      [['viewer_email_1', 'CSV_NAME_AMBIGUOUS']]);
+  });
+}
+
+/** A new task names one of two projects of the same name: refused, naming both; the task it updates keeps its own. */
+async function testObjectOfASharedName() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, task } = await seed(runner);
+    const [first, second] = await runner.query(
+      `INSERT INTO portfolio_projects (tenant_id, item_number, name, status) VALUES ($1, 1, 'Atlas', 'in_progress'), ($1, 2, 'Atlas', 'in_progress') RETURNING id`, [tenantId],
+    );
+    for (const { id } of [first, second]) await runner.query(`INSERT INTO portfolio_project_phases (tenant_id, project_id, name) VALUES ($1, $2, 'Build'), ($1, $2, 'Build')`, [tenantId, id]);
+    const [phase] = await runner.query(`SELECT id FROM portfolio_project_phases WHERE project_id = $1 ORDER BY id DESC LIMIT 1`, [second.id]);
+    const stored = await task('Known', 'project', second.id, 1);
+    await runner.query(`UPDATE tasks SET phase_id = $2 WHERE id = $1`, [stored, phase.id]);
+    const load = (csv: string) => importCsv(runner, tenantId, csv, { dryRun: true });
+    const added = await load('title;related_object_type;related_object_name\nNew;project;Atlas');
+    assert.deepEqual(added.errors.map(({ column, code, params }) => [column, code, params?.names]), [['related_object_name', 'CSV_NAME_AMBIGUOUS_AMONG', 'PRJ-1, PRJ-2']]);
+    const [kept, moved] = [`Known;project;${second.id};Atlas;Build`, `New;project;${second.id};Atlas;Build`];
+    const header = 'title;related_object_type;related_object_id;related_object_name;phase_name';
+    const same = await load(`${header}\n${kept}`);
+    assert.deepEqual([same.errors, same.unchanged], [[], 1]);
+    assert.deepEqual((await load(`${header}\n${moved}`)).errors.map(({ column, code }) => [column, code]), [['phase_name', 'CSV_NAME_AMBIGUOUS_AMONG']]);
+  });
+}
+
 void runSpecs('task-csv-hidden-link.integration.spec', [
   ['hidden objects kept', testHiddenObjectsAreKept],
   ['label names no contract', testLabelNamesNoContract],
   ['viewers reach the row\'s task', testViewersReachTheRowsTask],
   ['export follows the linked reads', testExportFollowsLinkedReads],
+  ['a task the person cannot see, by its name', testUnseenTaskByName],
+  ['an address two accounts have', testSharedAddress],
+  ['one of two projects of a name', testObjectOfASharedName],
 ]);

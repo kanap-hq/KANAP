@@ -157,6 +157,12 @@ export interface CsvEntityConfig {
   exportPresets?: CsvExportPreset[];
   /** Relation handlers for complex relationships */
   relationHandlers?: CsvRelationHandler[];
+  /**
+   * The records of the table `r` the importer may see, as an `AND ...` condition (its values pushed in
+   * `params`), empty when all are: a record outside it is never found, by its id or its name, and never
+   * named in a refusal.
+   */
+  visibleSql?: (alias: string, context: CsvImportContext, params: unknown[]) => string;
   /** Hook called before import validation */
   beforeValidate?: (rows: CsvImportRow[], context: CsvImportContext) => Promise<void>;
   /**

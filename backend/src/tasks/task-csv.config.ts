@@ -1081,6 +1081,9 @@ export const taskCsvConfig: CsvEntityConfig = {
     },
   ],
 
+  /** A task of a restricted incident the importer cannot see is no task: not found by its name, never named. */
+  visibleSql: (alias, context, params) => taskIncidentVisibilitySql(alias, context.viewer, params),
+
   /**
    * A row that names a task by id must not reach a task of a restricted incident the
    * importer cannot see: the id reads as nonexistent, so update-only refuses the row

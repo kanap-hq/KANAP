@@ -1562,8 +1562,9 @@ export class CsvImportService {
     const named = new Map<string, { rows: any[]; several: boolean }>();
     if (keys.size > 0) {
       const params: unknown[] = [context.tenantId];
+      const visible = config.visibleSql?.('r', context, params) ?? '';
       const stored: any[] = await context.manager.query(
-        `SELECT r.id, ${config.upsertKey.map((property) => `r.${property}`).join(', ')} FROM ${config.tableName} r WHERE r.tenant_id = $1`,
+        `SELECT r.id, ${config.upsertKey.map((property) => `r.${property}`).join(', ')} FROM ${config.tableName} r WHERE r.tenant_id = $1${visible}`,
         params,
       );
       const targets = new ImportTargets(stored, (entity) => config.upsertKey.map((property) => String(entity[property] ?? '')).join('|'));
@@ -1576,8 +1577,9 @@ export class CsvImportService {
     const wanted = new Set([...ids, ...[...named.values()].flatMap((found) => found.rows.map((entity) => String(entity.id)))]);
     if (wanted.size > 0) {
       const params: unknown[] = [context.tenantId, [...wanted]];
+      const visible = config.visibleSql?.('r', context, params) ?? '';
       const found: any[] = await context.manager.query(
-        `SELECT r.* FROM ${config.tableName} r WHERE r.tenant_id = $1 AND r.id = ANY($2)`,
+        `SELECT r.* FROM ${config.tableName} r WHERE r.tenant_id = $1 AND r.id = ANY($2)${visible}`,
         params,
       );
       const byId = new Map(found.map((entity) => [String(entity.id), entity]));
