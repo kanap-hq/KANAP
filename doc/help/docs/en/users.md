@@ -117,6 +117,8 @@ When you edit a user, the window has two tabs: **Identity**, with the fields abo
 
 **Send invite**, **Invite** and **Save and invite** email the person an invitation, after a confirmation.
 
+One person can send up to 500 invitations an hour. In the cloud, a workspace can send up to 1,000. When the limit is reached, **Invite** says how many people were invited and names the others. They stay selected: click **Invite** again an hour later.
+
 In a workspace without single sign-on, the invitation holds a link to set a password. The link is valid for 7 days by default; a new invitation sends a new link.
 
 In a workspace where [Microsoft Entra ID](authentication.md#microsoft-entra-id) is connected, or [OpenID Connect](authentication.md#openid-connect) turned on, the confirmation also asks how the person will sign in:

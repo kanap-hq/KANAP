@@ -2,7 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as path from 'path';
 import type { EntityManager } from 'typeorm';
 import type { ImportExecutionOptions } from './import-connection';
-import { openValidatedFetch } from './pinned-fetch';
+import { openValidatedFetch, ValidatedFetchTarget } from './pinned-fetch';
+import { codedUploadRefusal } from './upload-validation';
 
 const MAX_REMOTE_INLINE_IMAGE_BYTES = 20 * 1024 * 1024;
 const REMOTE_IMAGE_FETCH_TIMEOUT_MS = 15_000;
@@ -14,6 +15,18 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/webp': '.webp',
 };
 
+/** The codes of an image refused at its address (`errors:<code>`). */
+export const IMAGE_IMPORT_TIMEOUT = 'IMAGE_IMPORT_TIMEOUT';
+export const IMAGE_IMPORT_STATUS = 'IMAGE_IMPORT_STATUS';
+export const IMAGE_IMPORT_TOO_LARGE = 'IMAGE_IMPORT_TOO_LARGE';
+export const IMAGE_IMPORT_EMPTY = 'IMAGE_IMPORT_EMPTY';
+export const IMAGE_IMPORT_ADDRESS = 'IMAGE_IMPORT_ADDRESS';
+export const IMAGE_IMPORT_FAILED = 'IMAGE_IMPORT_FAILED';
+
+function tooLargeRefusal(): BadRequestException {
+  return codedUploadRefusal('Image size exceeds 20 MB limit', IMAGE_IMPORT_TOO_LARGE);
+}
+
 @Injectable()
 export class RemoteInlineImageImportService {
   /** Replaced in specs. */
@@ -23,7 +36,13 @@ export class RemoteInlineImageImportService {
     // Always block private targets for user-supplied image URLs, in both deployment
     // modes, and connect to the validated addresses only. The connection is
     // released once the image is read.
-    const target = await openValidatedFetch(sourceUrl, { enforcePrivateBlock: true });
+    let target: ValidatedFetchTarget;
+    try {
+      target = await openValidatedFetch(sourceUrl, { enforcePrivateBlock: true });
+    } catch (error) {
+      if (error instanceof BadRequestException) throw codedUploadRefusal(error.message, IMAGE_IMPORT_ADDRESS);
+      throw error;
+    }
     try {
       return await this.download(target.url, target.fetch);
     } finally {
@@ -54,25 +73,30 @@ export class RemoteInlineImageImportService {
         signal: AbortSignal.timeout(this.fetchTimeoutMs),
       });
       if (!response.ok) {
-        throw new BadRequestException(`Unable to fetch remote image: HTTP ${response.status}`);
+        throw codedUploadRefusal(
+          `Unable to fetch remote image: HTTP ${response.status}`,
+          IMAGE_IMPORT_STATUS,
+          { status: response.status },
+        );
       }
 
       const declaredLength = Number(response.headers.get('content-length') || 0);
       if (Number.isFinite(declaredLength) && declaredLength > MAX_REMOTE_INLINE_IMAGE_BYTES) {
-        throw new BadRequestException('Image size exceeds 20 MB limit');
+        throw tooLargeRefusal();
       }
 
       buffer = await this.readResponseBuffer(response, MAX_REMOTE_INLINE_IMAGE_BYTES);
     } catch (error: any) {
       if (error instanceof BadRequestException) throw error;
-      const reason = error?.name === 'TimeoutError'
-        ? 'the server did not send it in time'
-        : String(error?.message || error || 'request failed');
-      throw new BadRequestException(`Unable to fetch remote image: ${reason}`);
+      if (error?.name === 'TimeoutError') {
+        throw codedUploadRefusal('Unable to fetch remote image: the server did not send it in time', IMAGE_IMPORT_TIMEOUT);
+      }
+      const reason = String(error?.message || error || 'request failed');
+      throw codedUploadRefusal(`Unable to fetch remote image: ${reason}`, IMAGE_IMPORT_FAILED);
     }
 
     if (buffer.length === 0) {
-      throw new BadRequestException('Remote image is empty');
+      throw codedUploadRefusal('Remote image is empty', IMAGE_IMPORT_EMPTY);
     }
 
     const mimeType = String(response.headers.get('content-type') || '')
@@ -146,7 +170,7 @@ export class RemoteInlineImageImportService {
           } catch {
             // Ignore cancellation failures when enforcing the size limit.
           }
-          throw new BadRequestException('Image size exceeds 20 MB limit');
+          throw tooLargeRefusal();
         }
 
         chunks.push(Buffer.from(value));

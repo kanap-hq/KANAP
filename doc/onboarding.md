@@ -232,6 +232,9 @@ workspace, whoever created it (`backend/src/onboarding/onboarding-step-evidence.
   stays. Nothing is logged for the undo.
 - The interface reads the state again each time the first steps tile shows, and after a creation
   is cancelled. The hint of such a step offers "Got it" instead of "Done".
+- While `sample_data.status` is `loading` or `resetting`, the home page shows placeholders instead
+  of its tiles, and the lists of the shared grid a waiting sentence instead of their rows
+  (`SampleDataWorkContext`, set by the layout). Both read the new content when it ends.
 
 ## Audit log
 

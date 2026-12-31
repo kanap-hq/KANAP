@@ -745,7 +745,7 @@ describe('UserDialog save and invite', () => {
     post.mockImplementation(async (url: string) => {
       if (url === '/users') return { data: { id: 'new-1' } };
       if (url === '/users/new-1/invite' && invites++ === 0) {
-        throw { response: { status: 502, data: { code: 'INVITATION_EMAIL_NOT_SENT', message: 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.' } } };
+        throw { response: { status: 503, data: { code: 'INVITATION_EMAIL_NOT_SENT', message: 'The invitation is saved, but its e-mail could not be sent. Send the invitation again.' } } };
       }
       return { data: {} };
     });

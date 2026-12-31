@@ -1,5 +1,5 @@
 import * as assert from 'node:assert/strict';
-import { BadGatewayException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { UsersService } from '../users.service';
 
 // A user invitation never holds the request transaction open while its e-mail
@@ -71,7 +71,7 @@ async function testFailedSendSaysTheInvitationIsSaved() {
   try {
     await assert.rejects(
       service.inviteUser('u-1', 'admin-1', 'https://acme.kanap.net', { manager, commitThenRun }),
-      (error: unknown) => error instanceof BadGatewayException
+      (error: unknown) => error instanceof ServiceUnavailableException
         && /saved, but its e-mail could not be sent/.test((error as Error).message)
         && (error.getResponse() as { code?: string }).code === 'INVITATION_EMAIL_NOT_SENT',
     );

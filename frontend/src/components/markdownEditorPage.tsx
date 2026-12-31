@@ -199,9 +199,10 @@ export const arrowIntoBlockPlugin = realmPlugin({
   },
 });
 
-/** Hands the text of a cell or of a note to the text around it, the caret still in it. */
+/** Hands the text of a cell or of a note to the text around it, the caret where it is. */
 function giveTo(editor: LexicalEditor) {
-  for (let around = editor._parentEditor; around; around = around._parentEditor) {
+  const holdsFocus = editor.getRootElement()?.contains(document.activeElement);
+  for (let around = holdsFocus ? editor._parentEditor : null; around; around = around._parentEditor) {
     // A text around that keeps a caret of its own would take the focus with it.
     if (around.getEditorState().read($getSelection)) around.update(() => { $setSelection(null); }, { discrete: true });
   }
