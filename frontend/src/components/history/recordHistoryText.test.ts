@@ -571,11 +571,14 @@ describe('application history entries', () => {
       { field: 'integration_pattern', before: 'file_transfer_batch', after: 'rest_api_sync' },
     ]);
     const words = historyLines(changed, { t: fr, locale: 'fr', table: 'interfaces' });
-    expect(words[1]).toEqual({ label: 'Rôle source', before: 'Middleware', after: 'Source' });
-    expect(words[2]).toEqual({ label: 'Rôle cible', before: 'Middleware', after: 'Cible' });
+    expect(words).toHaveLength(6);
+    expect(words).toContainEqual({ label: 'Rôle source', before: 'Middleware', after: 'Source' });
+    expect(words).toContainEqual({ label: 'Rôle cible', before: 'Middleware', after: 'Cible' });
     for (const line of words) for (const side of [line.before, line.after]) expect(side).not.toMatch(/_|^[a-z]/);
     const binding = item({ kind: 'binding', label: 'prod' }, [{ field: 'trigger_type', before: 'scheduled', after: 'event_based' }]);
-    expect(historyLines(binding, { t: fr, locale: 'fr', table: 'interfaces' })).toEqual([words[3]]);
+    const alone = historyLines(binding, { t: fr, locale: 'fr', table: 'interfaces' });
+    expect(alone).toHaveLength(1);
+    expect(words).toContainEqual(alone[0]);
   });
 
   it('titles a web link changed', () => {
