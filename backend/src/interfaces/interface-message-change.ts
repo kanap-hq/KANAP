@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpStatus, NotFoundException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
+import { takenRefusal } from '../common/duplicate-name';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { dropMessageJobs } from '../interface-bindings/interface-job-writes';
@@ -56,7 +57,10 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
   let key = 'message_id' in change ? change.message_id : null;
   if (key && !items.some(m => m.id === key)) throw invalid();
   if ('name' in change && (change.name === 'Default' || items.some(m =>
-    m.id !== key && m.name.toLowerCase() === change.name.toLowerCase()))) throw invalid();
+    m.id !== key && m.name.toLowerCase() === change.name.toLowerCase()))) {
+    throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping set with this name already exists', {
+      code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', params: { name: change.name } });
+  }
   const ends = await mg.query<Array<{ id: string; leg_type: string }>>(
     'SELECT id, leg_type FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 ORDER BY id', [tenant, id]);
   const bindings = await mg.query<Array<{ id: string; interface_instance_id: string; interface_leg_id: string }>>(

@@ -16,6 +16,7 @@ import { readInterfaceUsageImpact } from '../interface-usage-impact';
 import { InterfaceInstanceCommandsService, type InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import { editorFixture } from './interface-editor.fixtures';
 import { services } from './interface-instance.fixtures';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 async function exercise(runner: QueryRunner) {
   const { manager } = runner;
@@ -150,6 +151,19 @@ async function deletionWithRules(runner: QueryRunner) {
   assert.ok(logged.every(r => r.parent_id === interface_id));
 }
 
+/** A name another message has is refused as such, whatever its case, on creation and on renaming. */
+async function takenName(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id } = await editorFixture(runner);
+  const { mappings } = services(manager);
+  const other = (await mappings.createSet(interface_id, { name: 'Orders' }, actor.userId, { manager }))!.id as string;
+  const run = (change: unknown) => editMessage(manager, actor, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }));
+  const refused = { status: 400, code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', message: 'A mapping set with this name already exists', params: { name: 'employees' } } as const;
+  await expectCodedRefusal(refused, () => run({ action: 'create', name: 'employees' }));
+  await expectCodedRefusal(refused, () => run({ action: 'rename', name: 'employees', message_id: other }));
+  assert.ok((await run({ action: 'rename', name: 'ORDERS', message_id: other })).fingerprint, 'its own name in another case is free');
+}
+
 /** An instance uses no message of an output it excludes: a move of the instance leaves that message's rules out. */
 async function excludedOutput(runner: QueryRunner) {
   const { manager } = runner;
@@ -188,5 +202,6 @@ async function excludedOutput(runner: QueryRunner) {
 void runSpecs('Interface messages', [
   ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],
   ['a message goes with its rules after one preview', () => inRolledBackTransaction(deletionWithRules)],
+  ['a message name already taken is refused as such', () => inRolledBackTransaction(takenName)],
   ['an excluded output brings no message to the instance', () => inRolledBackTransaction(excludedOutput)],
 ]);
