@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { caretOf, mountEditor, mountEditorPair } from './markdownEditorTestSupport';
 
 const { t } = vi.hoisted(() => ({ t: (key: string) => key }));
@@ -111,5 +111,94 @@ describe('MarkdownEditor: the dialog that inserts an image', () => {
     expect(caretOf(first.content())).toEqual({ text: 'un texte', offset: 2 });
     expect(caretOf(second.content())).toEqual({ text: 'un autre texte', offset: 3 });
     unmount();
+  }, 15_000);
+});
+
+describe('MarkdownEditor: the size of an image', () => {
+  const EDIT_IMAGE = 'markdownEditor.mdx.imageEditor.editImage';
+  const ALT_FIELD = 'markdownEditor.mdx.uploadImage.alt';
+  const WIDTH_FIELD = 'markdownEditor.mdx.uploadImage.width';
+  const HEIGHT_FIELD = 'markdownEditor.mdx.uploadImage.height';
+
+  beforeEach(() => {
+    // jsdom loads no picture, and the editor shows one only once it is loaded.
+    vi.spyOn(HTMLImageElement.prototype, 'src', 'set').mockImplementation(function load(this: HTMLImageElement, address) {
+      this.setAttribute('src', address);
+      queueMicrotask(() => this.dispatchEvent(new Event('load')));
+    });
+    // jsdom lays nothing out: every element measures 800 by 400.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 400));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The picture the editor shows, once it is loaded. */
+  function pictureOf(content: HTMLElement) {
+    return waitFor(() => {
+      const picture = content.querySelector('img');
+      if (!picture) throw new Error('The editor shows no picture');
+      return picture;
+    });
+  }
+
+  /** The size the picture is drawn at; empty when it takes its natural size. */
+  const sizeOf = (picture: HTMLImageElement) => ({ width: picture.style.width, height: picture.style.height });
+
+  /** A person selects the picture, then drags its bottom right corner to the left. */
+  async function dragCorner(content: HTMLElement, picture: HTMLImageElement, distance: number) {
+    await act(async () => {
+      content.focus();
+    });
+    fireEvent.click(picture);
+    const corner = await waitFor(() => {
+      const handle = content.querySelector('[class*="imageResizerSe"]');
+      if (!handle) throw new Error('The picture shows no corner to drag');
+      return handle;
+    });
+    await act(async () => {
+      corner.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, clientX: 800 }));
+      document.dispatchEvent(new MouseEvent('pointermove', { clientX: 800 - distance }));
+      document.dispatchEvent(new MouseEvent('pointerup', { clientX: 800 - distance }));
+    });
+  }
+
+  it('gives the picture its previous size on undo and the new one on redo', async () => {
+    const editor = await mountEditor('![vue](/api/undo.png)', { onImageUpload: UPLOAD });
+    const picture = await pictureOf(editor.content());
+    expect(sizeOf(picture)).toEqual({ width: '', height: '' });
+
+    await dragCorner(editor.content(), picture, 400);
+    expect(sizeOf(picture)).toEqual({ width: '400px', height: '200px' });
+    await waitFor(() => expect(editor.lastChange()).toMatch(/width="400"/));
+    expect(editor.lastChange()).toMatch(/height="200"/);
+
+    fireEvent.keyDown(editor.content(), { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(editor.lastChange()).toBe('![vue](/api/undo.png)'));
+    await waitFor(() => expect(sizeOf(picture)).toEqual({ width: '', height: '' }));
+
+    fireEvent.keyDown(editor.content(), { key: 'y', ctrlKey: true });
+    await waitFor(() => expect(editor.lastChange()).toMatch(/width="400"/));
+    expect(editor.lastChange()).toMatch(/height="200"/);
+    await waitFor(() => expect(sizeOf(picture)).toEqual({ width: '400px', height: '200px' }));
+    editor.unmount();
+  }, 15_000);
+
+  it('keeps the size of an image whose alternative text alone changes', async () => {
+    const editor = await mountEditor('<img src="/api/alt.png" alt="vue" width="300" height="150" />', { onImageUpload: UPLOAD });
+    await pictureOf(editor.content());
+
+    fireEvent.click(screen.getByRole('button', { name: EDIT_IMAGE }));
+    const dialog = await screen.findByRole('dialog', { name: DIALOG_TITLE });
+    await waitFor(() => expect(within(dialog).getByLabelText(WIDTH_FIELD)).toHaveValue(300));
+    expect(within(dialog).getByLabelText(HEIGHT_FIELD)).toHaveValue(150);
+    fireEvent.change(within(dialog).getByLabelText(ALT_FIELD), { target: { value: 'vue du site' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: SAVE }));
+
+    await waitFor(() => expect(editor.lastChange()).toContain('alt="vue du site"'));
+    expect(editor.lastChange()).toMatch(/width="300"/);
+    expect(editor.lastChange()).toMatch(/height="150"/);
+    editor.unmount();
   }, 15_000);
 });

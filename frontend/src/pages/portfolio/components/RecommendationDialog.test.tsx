@@ -88,6 +88,25 @@ describe('RecommendationDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('sends an image pasted in its text', async () => {
+    const onImageUpload = vi.fn(async () => '/api/capture.png');
+    renderDialog({ onImageUpload });
+    const content = await loadedEditor();
+    const image = new File(['binary'], 'capture.png', { type: 'image/png' });
+    await act(async () => { content.focus(); });
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { getData: () => '', types: ['Files'], files: [image], items: [{ kind: 'file', type: image.type, getAsFile: () => image }] },
+    });
+    await act(async () => { content.dispatchEvent(paste); });
+    await settle();
+
+    // The app's own paste took it, not the editor's: its refusals have a message.
+    expect(paste.defaultPrevented).toBe(true);
+    expect(onImageUpload).toHaveBeenCalledTimes(1);
+    expect(onImageUpload).toHaveBeenCalledWith(image, 'content');
+  });
+
   it('stays open while the decision is on its way, then closes as before', async () => {
     const { onClose, onSubmit } = renderDialog();
     let answer: () => void = () => undefined;
