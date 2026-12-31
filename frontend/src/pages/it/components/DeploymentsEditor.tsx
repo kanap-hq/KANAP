@@ -195,8 +195,6 @@ export default function DeploymentsEditor({
   );
   const [assignments, setAssignments] = React.useState<Record<string, Assignment[]>>({});
   const [groupable, setGroupable] = React.useState<GroupableSet[]>([]);
-  /** The interface flows that use each deployment, by its id. */
-  const [interfaceFlows, setInterfaceFlows] = React.useState<Record<string, number>>({});
   const { resolveTargets, questionDialog } = useClusterAssignmentQuestion();
   const [deploymentDialogOpen, setDeploymentDialogOpen] = React.useState(false);
   const [deploymentDraft, setDeploymentDraft] = React.useState<DeploymentDraft>(() => createDeploymentDraft());
@@ -254,9 +252,10 @@ export default function DeploymentsEditor({
       }
       setAssignments(byDeployment);
       setGroupable(res.data.groupable || []);
-      setInterfaceFlows(res.data.interface_flows || {});
+      return { byDeployment, flows: res.data.interface_flows || {} };
     } catch (err: any) {
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.loadAssignmentsFailed')));
+      return null;
     }
   }, [applicationId, t]);
 
@@ -353,10 +352,16 @@ export default function DeploymentsEditor({
     }
   }, [applicationId, deploymentDraft, deployments, loadAssignments, offeredCompanies.length, onRefresh, queryClient, t]);
 
+  // A second click while the first one reads asks nothing more.
+  const reading = React.useRef(false);
   const deleteDeployment = React.useCallback(async (deployment: DeploymentRecord) => {
-    // What the server refuses on: its servers and the interface flows that use it.
-    const servers = new Map((assignments[deployment.id] || []).map((row) => [row.server_id, row.server?.name ?? '']));
-    const flows = interfaceFlows[deployment.id] ?? 0;
+    // What the server refuses on, as it stands now: its servers and the interface flows that use it. Unread, the server says it.
+    if (reading.current) return;
+    reading.current = true;
+    const now = await loadAssignments();
+    reading.current = false;
+    const servers = new Map((now?.byDeployment[deployment.id] || []).map((row) => [row.server_id, row.server?.name ?? '']));
+    const flows = now?.flows[deployment.id] ?? 0;
     if (servers.size + flows > 0) {
       const named = firstThreeNames([...servers.values()], t, locale);
       const held = t('common:delete.usages.server_assignments', { count: servers.size });
@@ -385,7 +390,7 @@ export default function DeploymentsEditor({
     } catch (err: any) {
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.removeFailed')));
     }
-  }, [assignments, dialogs, interfaceFlows, labelOf, locale, onRefresh, queryClient, t]);
+  }, [dialogs, labelOf, loadAssignments, locale, onRefresh, queryClient, t]);
 
   const openAssignmentDialog = React.useCallback((deploymentId: string, assignment?: Assignment) => {
     setAssignmentDraft({

@@ -11,9 +11,10 @@ import DeploymentsEditor, { type DeploymentRecord } from './DeploymentsEditor';
 const apiGet = vi.hoisted(() => vi.fn());
 const apiPost = vi.hoisted(() => vi.fn());
 const apiPatch = vi.hoisted(() => vi.fn());
+const apiDelete = vi.hoisted(() => vi.fn());
 
 vi.mock('../../../api', () => ({
-  default: { get: apiGet, post: apiPost, patch: apiPatch, delete: vi.fn() },
+  default: { get: apiGet, post: apiPost, patch: apiPatch, delete: apiDelete },
 }));
 
 vi.mock('../../../hooks/useItOpsEnumOptions', () => {
@@ -107,6 +108,7 @@ describe('DeploymentsEditor servers', () => {
     apiGet.mockReset();
     apiPost.mockReset();
     apiPatch.mockReset();
+    apiDelete.mockReset().mockResolvedValue({ data: {} });
     apiGet.mockImplementation((url: string) => routeGets(url));
   });
 
@@ -140,6 +142,24 @@ describe('DeploymentsEditor servers', () => {
     expect((await said('QA')).text).toContain('This deployment still has 1 server (CAVE-05). Remove it first.');
     expect((await said('Test')).text).toContain('This deployment still has 1 interface flow. Remove it first.');
     expect(await said('Dev')).toMatchObject({ offered: true });
+  });
+
+  it('reads what keeps a deployment again on the click, and leaves the refusal to the server when it cannot', async () => {
+    renderEditor(false);
+    await screen.findByRole('link', { name: 'CAVE-EDGE-01' });
+    // A colleague removes the server meanwhile.
+    apiGet.mockImplementation(() => Promise.resolve({ data: { items: [], interface_flows: {} } }));
+    const remove = () => fireEvent.click(screen.getByRole('button', { name: 'Delete Prod deployment' }));
+    // A double click asks once.
+    remove();
+    remove();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(apiDelete).toHaveBeenCalledWith('/app-deployments/dep-1'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    apiGet.mockImplementation(() => Promise.reject(new Error('offline')));
+    remove();
+    expect(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' })).toBeVisible();
   });
 
   it('keeps the row actions and opens no dialog on a link click', async () => {
