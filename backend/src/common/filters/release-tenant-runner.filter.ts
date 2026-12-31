@@ -12,6 +12,7 @@ import {
 import { invalidIdLogLine, mapInvalidIdError } from './invalid-id-error.mapping';
 import { mapMultipartError } from './multipart-error.mapping';
 import { mapNullCharacterError, nullCharacterLogLine } from './null-character-error.mapping';
+import { mapPaymentProviderError, paymentProviderErrorLogLine } from './payment-provider-error.mapping';
 
 /**
  * Global exception filter. Rolls back and releases the request's tenant runner
@@ -38,6 +39,9 @@ import { mapNullCharacterError, nullCharacterLogLine } from './null-character-er
  * - a null character PostgreSQL refused (22021 on byte 0x00, 22P05 on
  *   `\u0000`) as 400 `NULL_CHARACTER`, see `null-character-error.mapping.ts`
  *   (one warning line);
+ * - an error of the payment provider no route handled as 502
+ *   `PAYMENT_PROVIDER_ERROR`, without its text, see
+ *   `payment-provider-error.mapping.ts` (one error line);
  * - anything else as before (BaseExceptionFilter).
  */
 @Catch()
@@ -130,6 +134,12 @@ export class ReleaseTenantRunnerFilter extends BaseExceptionFilter {
       // eslint-disable-next-line no-console
       console.warn(nullCharacterLogLine(req));
       return super.catch(nullCharacter, host);
+    }
+    const paymentProvider = mapPaymentProviderError(exception);
+    if (paymentProvider) {
+      // eslint-disable-next-line no-console
+      console.error(paymentProviderErrorLogLine(req, exception));
+      return super.catch(paymentProvider, host);
     }
     return super.catch(mapMultipartError(exception) ?? exception, host);
   }

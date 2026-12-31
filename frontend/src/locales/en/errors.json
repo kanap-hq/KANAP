@@ -387,6 +387,7 @@
   "ROLE_NOT_FOUND": "This role does not exist.",
   "ROLE_OWN_USERS_ADMIN": "This role is the only one that gives you the administration of users. Ask another administrator to change it.",
   "INVITATION_EMAIL_NOT_SENT": "The invitation is saved, but its email could not be sent. Send the invitation again.",
+  "PAYMENT_PROVIDER_ERROR": "The payment service could not complete this request. Try again, or contact support if it continues.",
   "APP_URL_NOT_CONFIGURED": "The application address is not configured. Ask your administrator to set it.",
   "MICROSOFT_SIGN_IN_NOT_SET_UP": "Sign-in with Microsoft is not set up for this workspace.",
   "DEPLOYMENT_IN_USE_one": "This deployment still has {{usages}}. Remove it first.",
