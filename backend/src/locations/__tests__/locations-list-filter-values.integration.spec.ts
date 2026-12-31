@@ -10,7 +10,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spe
  * (labelled in the person's language), and the provider by what the column displays:
  * the catalog code for a hosted site, the operating company for an internal one.
  * `filter-values` offers those displayed values, and the list and its ids follow
- * the same set filters, including the blank value.
+ * the same set filters, including the blank value. The values offered for a column are those
+ * of the sites the other filters and the search leave.
  */
 
 async function seedCompany(runner: QueryRunner, tenantId: string, name: string): Promise<string> {
@@ -64,6 +65,31 @@ async function testFilterValuesAndSetFilters() {
   });
 }
 
+async function testFilterValuesFollowTheOtherFilters() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'loc-filter-others');
+    const company = await seedCompany(runner, tenantId, 'Acme');
+    await seedLocation(runner, tenantId, { name: 'Cloud site', hosting_type: 'public_cloud', provider: 'aws', country_iso: 'FR', city: 'Paris' });
+    await seedLocation(runner, tenantId, { name: 'Internal site', hosting_type: 'on_prem', operating_company_id: company, country_iso: 'DE', city: 'Berlin' });
+    await seedLocation(runner, tenantId, { name: 'Blank site', hosting_type: 'public_cloud', provider: null, country_iso: null, city: null });
+    const svc = new LocationsService(undefined as any, undefined as any, undefined as any, undefined as any);
+    const fields = 'country_iso,provider,hosting_type,city';
+    const values = (query: Record<string, unknown>) => svc.listFilterValues({ fields, ...query }, { manager: runner.manager, tenantId });
+    const set = (setValues: Array<string | null>) => ({ filterType: 'set', values: setValues });
+
+    // The filters arrive as text, as the screen sends them.
+    assert.deepEqual(await values({ filters: JSON.stringify({ country_iso: set(['FR']) }) }), {
+      country_iso: ['DE', 'FR', null], provider: ['aws'], hosting_type: ['public_cloud'], city: ['Paris'],
+    }, 'a country leaves the values of its sites in the other columns, and every country in its own');
+    assert.deepEqual(await values({ filters: JSON.stringify({ provider: set(['Acme']) }) }), {
+      country_iso: ['DE'], provider: ['Acme', 'aws', null], hosting_type: ['on_prem'], city: ['Berlin'],
+    }, 'so does an operating company shown as the provider');
+    assert.deepEqual(await values({ q: 'blank' }), {
+      country_iso: [null], provider: [null], hosting_type: ['public_cloud'], city: [null],
+    }, 'and the search');
+  });
+}
+
 async function testLegacyTextFiltersOnProviderAndCountry() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'loc-filter-text');
@@ -83,6 +109,7 @@ async function testLegacyTextFiltersOnProviderAndCountry() {
 
 void runSpecs('locations-list-filter-values', [
   ['testFilterValuesAndSetFilters', testFilterValuesAndSetFilters],
+  ['testFilterValuesFollowTheOtherFilters', testFilterValuesFollowTheOtherFilters],
   ['testLegacyTextFiltersOnProviderAndCountry', testLegacyTextFiltersOnProviderAndCountry],
 ]);
 

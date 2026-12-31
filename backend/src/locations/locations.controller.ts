@@ -57,7 +57,7 @@ export class LocationsController {
   @RequireLevel('locations', 'reader')
   @Get()
   list(@Query() query: any, @Req() req: any) {
-    return this.svc.list(query, { manager: req?.queryRunner?.manager });
+    return this.svc.list(query, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });
   }
 
   @UseGuards(PermissionGuard)

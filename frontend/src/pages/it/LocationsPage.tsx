@@ -60,6 +60,8 @@ export default function LocationsPage() {
     return known ? labelFor('serverProvider', value) || value : value;
   }, [byField.serverProvider, labelFor]);
 
+  const hostingTypeLabel = useCallback((code?: string | null) => labelFor('hostingType', code) || code || '', [labelFor]);
+
   const getLocationFilterValues = useCallback((
     field: string,
     opts?: { labelFn?: (value: string) => string },
@@ -81,6 +83,9 @@ export default function LocationsPage() {
       return options;
     };
   }, [t]);
+
+  // The server sorts the country column by its names in this language.
+  const gridParams = useMemo(() => ({ lang: locale }), [locale]);
 
   const lastQueryRef = useRef<{ sort: string; q: string; filters: any } | null>(null);
   const buildWorkspaceSearch = useCallback(() => {
@@ -132,10 +137,11 @@ export default function LocationsPage() {
       filter: CheckboxSetFilter,
       floatingFilterComponent: CheckboxSetFloatingFilter,
       filterParams: {
-        values: byField.hostingType.map((opt) => ({ value: opt.code, label: labelFor('hostingType', opt.code) })),
+        getValues: getLocationFilterValues('hosting_type', { labelFn: hostingTypeLabel }),
+        labelFormatter: (value: string | null) => (value == null ? t('common:filters.blank') : hostingTypeLabel(value)),
         searchable: false,
       },
-      valueFormatter: (p) => labelFor('hostingType', p.value) || p.value || '',
+      valueFormatter: (p) => hostingTypeLabel(p.value),
       cellRenderer: ClickableCell,
     },
     {
@@ -231,6 +237,7 @@ export default function LocationsPage() {
         endpoint="/locations"
         showRowCount
         queryKey="locations"
+        extraParams={gridParams}
         defaultSort={{ field: 'created_at', direction: 'DESC' }}
         enableSearch
         enableColumnChooser

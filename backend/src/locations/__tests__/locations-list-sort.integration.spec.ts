@@ -7,7 +7,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spe
 
 /**
  * The locations list sorts on the columns its screen shows: the reference by its number
- * (LOC-2 before LOC-10) and the asset count. The rows and the ids the
+ * (LOC-2 before LOC-10), the asset count, and the country by its name in the language of the
+ * screen. The rows and the ids the
  * navigation reads follow the same order, in both directions, whatever the creation dates say.
  */
 
@@ -58,8 +59,36 @@ async function testSortByReferenceAndServersCount() {
   });
 }
 
+async function testSortByCountryName() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'loc-sort-country');
+    const site = async (country: string | null) => {
+      const [row] = await runner.query(
+        `INSERT INTO locations (tenant_id, name, hosting_type, country_iso) VALUES ($1, $2, 'on_prem', $3) RETURNING id`,
+        [tenantId, `Site ${country}`, country],
+      );
+      return [row.id as string, country ?? ''] as const;
+    };
+    const codes = new Map([await site('AT'), await site('DE'), await site('ES'), await site('US'), await site(null)]);
+    const svc = new LocationsService(undefined as any, undefined as any, undefined as any, undefined as any);
+    const opts = { manager: runner.manager, tenantId };
+    const rows = async (sort: string, lang?: string) => (await svc.list({ page: 1, limit: 50, sort, lang }, opts)).items.map((row: any) => codes.get(row.id));
+    const ids = async (sort: string, lang?: string) => (await svc.listIds({ sort, lang }, opts)).ids.map((id) => codes.get(id));
+
+    // Allemagne, Autriche, Espagne, États-Unis.
+    assert.deepEqual(await rows('country_iso:ASC', 'fr'), ['DE', 'AT', 'ES', 'US', ''], 'the rows follow the French names, the blank last');
+    assert.deepEqual(await ids('country_iso:ASC', 'fr'), ['DE', 'AT', 'ES', 'US', ''], 'the ids follow the French names');
+    assert.deepEqual(await rows('country_iso:DESC', 'fr'), ['US', 'ES', 'AT', 'DE', ''], 'and downwards');
+    // Deutschland, Österreich, Spanien, Vereinigte Staaten.
+    assert.deepEqual(await rows('country_iso:ASC', 'de'), ['DE', 'AT', 'ES', 'US', ''], 'the German names, Österreich among the Os');
+    // Austria, Germany, Spain, United States.
+    assert.deepEqual(await rows('country_iso:ASC'), ['AT', 'DE', 'ES', 'US', ''], 'the English names without a language');
+  });
+}
+
 void runSpecs('locations-list-sort', [
   ['testSortByReferenceAndServersCount', testSortByReferenceAndServersCount],
+  ['testSortByCountryName', testSortByCountryName],
 ]);
 
 void dataSource;
