@@ -84,12 +84,14 @@ function renderEffortTab({
   form = baseForm,
   onUpdate = vi.fn<(patch: any) => void>(),
   taskTimeSummary = { it_hours: 0, business_hours: 0, total_hours: 0 },
+  tasksRead = true,
   taskTimeEntries = [],
 }: {
   canManage?: boolean;
   form?: any;
   onUpdate?: ReturnType<typeof vi.fn<(patch: any) => void>>;
   taskTimeSummary?: { it_hours: number; business_hours: number; total_hours: number };
+  tasksRead?: boolean;
   taskTimeEntries?: any[];
 } = {}) {
   const result = render(
@@ -109,7 +111,7 @@ function renderEffortTab({
         profileId="user-1"
         projectId="project-1"
         taskTimeEntries={taskTimeEntries}
-        taskTimeSummary={taskTimeSummary}
+        taskTimeSummary={tasksRead ? taskTimeSummary : undefined}
       />
     </ThemeProvider>,
   );
@@ -237,6 +239,12 @@ describe('ProjectEffortTab', () => {
     expect(screen.getByText('0.3 / 20 MD')).toBeInTheDocument();
     expect(screen.getByText('(Project 0.3 · Task 0.3)')).toBeInTheDocument();
     expect(screen.getByText('2.00h')).toBeInTheDocument();
+  });
+
+  it('gives no share to the tasks when their time is not read', () => {
+    renderEffortTab({ tasksRead: false });
+
+    expect(screen.queryByText(/· Task/)).toBeNull();
   });
 
   it('disables the estimate input and progress slider when the user cannot manage', () => {

@@ -17,12 +17,13 @@ vi.mock('react-i18next', () => ({
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({ t: i18n.t, i18n: { language: 'en', resolvedLanguage: 'en' } }),
 }));
-const auth = vi.hoisted(() => ({ budget: true, limited: false, level: 'admin' as 'admin' | 'reader' }));
+const auth = vi.hoisted(() => ({ budget: true, tasks: true, limited: false, level: 'admin' as 'admin' | 'reader' }));
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => {
       if (auth.level === 'reader' && level !== 'reader') return false;
       if (resource === 'budget') return auth.budget;
+      if (resource === 'tasks') return auth.tasks;
       return true;
     },
     profile: { id: 'user-1' },
@@ -594,6 +595,15 @@ describe('ContractsPage', () => {
     expect(columns().some((c) => (c.field ?? '').startsWith('budget_'))).toBe(false);
     expect(screen.queryByRole('button', { name: /contracts\.list\.noBudgetLine/ })).toBeNull();
     expect(screen.queryByRole('combobox', { name: 'contracts.list.budgetYear' })).toBeNull();
+  });
+
+  it('offers the latest task column to a reader of the tasks only', () => {
+    renderPage();
+    expect(column('latest_task_text')).toBeDefined();
+    auth.tasks = false;
+    renderPage();
+    expect(column('latest_task_text')).toBeUndefined();
+    auth.tasks = true;
   });
 
   it('says the list is empty in one line, with the creation for someone who may create', () => {

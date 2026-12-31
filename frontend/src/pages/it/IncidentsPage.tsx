@@ -46,6 +46,7 @@ export default function IncidentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { hasLevel } = useAuth();
+  const canReadTasks = hasLevel('tasks', 'reader');
   const { labelFor } = useItOpsEnumOptions();
   const [refreshKey, setRefreshKey] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
@@ -370,7 +371,7 @@ export default function IncidentsPage() {
       valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
     },
-    {
+    ...(canReadTasks ? [{
       headerName: t('pages.incidents.columns.tasks'),
       field: 'task_count',
       width: 100,
@@ -378,7 +379,7 @@ export default function IncidentsPage() {
       filter: false,
       valueFormatter: (p) => countValueFormatter({ value: p.value ?? 0 }),
       cellRenderer: ClickToWorkspace,
-    },
+    } satisfies EnhancedColDef<IncidentRow>] : []),
     {
       headerName: t('pages.incidents.columns.created'),
       field: 'created_at',
@@ -388,7 +389,7 @@ export default function IncidentsPage() {
       valueFormatter: (p) => formatShortInstantDate(p.value, locale),
       cellRenderer: ClickToWorkspace,
     },
-  ], [ClickToWorkspace, SeverityCell, StatusCell, categoryLabel, getIncidentFilterValues, locale, severityLabel, statusLabel, t]);
+  ], [ClickToWorkspace, SeverityCell, StatusCell, canReadTasks, categoryLabel, getIncidentFilterValues, locale, severityLabel, statusLabel, t]);
 
   if (!hasLevel('incidents', 'reader')) {
     return <ForbiddenPage resource="incidents" level="reader" />;

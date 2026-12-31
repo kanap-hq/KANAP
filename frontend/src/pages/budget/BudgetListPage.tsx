@@ -445,6 +445,7 @@ function BudgetListPageView() {
   const canAdmin = hasLevel('budget', 'admin');
   // Changing lines in bulk: whoever may change a line, a limited person included (their lines only).
   const canEdit = hasLevel('budget', 'member');
+  const canReadTasks = hasLevel('tasks', 'reader');
   // "Align linked values": beside "Change the selection", when the workspace has a linked field
   // whose dimension filled is enabled (a disabled one is neither written nor flagged).
   const { data: linkedFields = [] } = useQuery({
@@ -843,7 +844,7 @@ function BudgetListPageView() {
         />
       ),
     },
-    {
+    ...(canReadTasks ? [{
       colId: 'latest_task_text',
       headerName: t('opex.columns.task'),
       defaultHidden: true,
@@ -859,7 +860,7 @@ function BudgetListPageView() {
           onNavigate={(href) => navigate(href)}
         />
       ),
-    },
+    } satisfies EnhancedColDef<SummaryRow>] : []),
     {
       field: 'status',
       headerName: t('opex.columns.enabled'),
@@ -1133,7 +1134,7 @@ function BudgetListPageView() {
         />
       ),
     },
-  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
+  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, canReadTasks, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
 
   if (!hasLevel('budget', 'reader')) {
     return <ForbiddenPage resource="budget" level="reader" />;

@@ -569,7 +569,7 @@ export function IncidentWorkspacePage() {
       key: 'relations',
       label: t('workspace.incident.tabs.relations'),
       badge: counts
-        ? ((counts.assets ?? 0) + (counts.applications ?? 0) + (counts.technologies ?? 0) + counts.tasks) || undefined
+        ? ((counts.assets ?? 0) + (counts.applications ?? 0) + (counts.technologies ?? 0) + (counts.tasks ?? 0)) || undefined
         : undefined,
       disabled: isCreate,
     },

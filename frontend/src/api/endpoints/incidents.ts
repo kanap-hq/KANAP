@@ -32,7 +32,8 @@ export interface IncidentRow {
   authority_notified_at: string | null;
   asset_count: number;
   application_count: number;
-  task_count: number;
+  /** Null without the tasks right. */
+  task_count: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -57,7 +58,8 @@ export interface Incident extends IncidentRow {
     assets: number | null;
     applications: number | null;
     technologies: number | null;
-    tasks: number;
+    /** Null without the tasks right. */
+    tasks: number | null;
     documents: number;
     attachments: number;
   };

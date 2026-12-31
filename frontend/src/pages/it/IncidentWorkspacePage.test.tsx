@@ -663,6 +663,15 @@ describe('IncidentWorkspacePage — Relations badge', () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId('tab-relations')).toHaveTextContent('5'));
   });
+
+  it('counts the tasks it may not read as zero', async () => {
+    vi.mocked(incidentsApi.get).mockResolvedValue({
+      ...incident,
+      counts: { ...incident.counts, assets: 2, applications: null, technologies: null, tasks: null },
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('tab-relations')).toHaveTextContent('2'));
+  });
 });
 
 // QA lot 14: linking or unlinking a document left the Documents badge as it was until a reload.

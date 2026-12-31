@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -10,11 +10,11 @@ import { formatShortDate } from '../lib/dateFormat';
 import EntityTasksPanel from './EntityTasksPanel';
 import EntityTasksSection from './EntityTasksSection';
 
-const auth = vi.hoisted(() => ({ tasksMember: false, tasksAdmin: false }));
+const auth = vi.hoisted(() => ({ tasksReader: true, tasksMember: false, tasksAdmin: false }));
 vi.mock('../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => resource === 'tasks' && (
-      (level === 'member' && auth.tasksMember) || (level === 'admin' && auth.tasksAdmin)
+      (level === 'reader' && auth.tasksReader) || (level === 'member' && auth.tasksMember) || (level === 'admin' && auth.tasksAdmin)
     ),
   }),
 }));
@@ -72,6 +72,26 @@ describe('EntityTasksPanel task creation', () => {
 
     expect(await screen.findByText('Relire le contrat')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add task' })).toBeNull();
+  });
+
+  it.each([['panel', EntityTasksPanel], ['section', EntityTasksSection]] as const)('shows nothing and asks nothing without the tasks right (%s)', async (_name, Tasks) => {
+    auth.tasksReader = false;
+    try {
+      const { container } = render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ThemeProvider theme={createAppTheme('light')}>
+            <MemoryRouter>
+              <Tasks entityType="contract" entityId="contract-1" />
+            </MemoryRouter>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+      expect(container).toBeEmptyDOMElement();
+      expect(get).not.toHaveBeenCalled();
+    } finally {
+      auth.tasksReader = true;
+    }
   });
 
   it('offers to create a task with the tasks member right', async () => {
