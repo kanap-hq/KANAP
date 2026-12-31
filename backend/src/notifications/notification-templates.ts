@@ -1110,7 +1110,6 @@ export function buildVulnerabilityDigestEmail(params: {
   const body = `
     ${buildEmailIntro({
       title: s.heading,
-      badgeHtml: buildToneBadge(String(count), 'warning'),
       summaryHtml: `<p style="margin:0;">${escapeHtml(intro)}</p>`,
     })}
     ${buildActionButtons(buttons, pc)}

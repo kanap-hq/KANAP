@@ -85,7 +85,7 @@
     },
     "technologies": {
       "title": "Notificaciones de tecnologías",
-      "vulnerabilities": "Vulnerabilidades encontradas en las tecnologías de las que soy responsable de TI: a partir de la gravedad definida para el espacio de trabajo, o con explotación conocida"
+      "vulnerabilities": "Nuevas vulnerabilidades en las tecnologías de las que soy responsable de TI"
     },
     "weeklyReview": {
       "title": "Correo de revisión semanal",

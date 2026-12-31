@@ -85,7 +85,7 @@
     },
     "technologies": {
       "title": "Technology notifications",
-      "vulnerabilities": "Vulnerabilities found on technologies I own for IT: from the severity set for the workspace, or known to be exploited"
+      "vulnerabilities": "New vulnerabilities on technologies I own for IT"
     },
     "weeklyReview": {
       "title": "Weekly review email",
