@@ -23,6 +23,8 @@ import { PortfolioProjectsCrudService } from '../services/portfolio-projects-cru
 import { PortfolioStatusService } from '../services/portfolio-status.service';
 import { PortfolioCostBaselinesService } from '../portfolio-cost-baselines.service';
 import { costsService } from './costs.fixtures';
+import { todayIn } from '../services/portfolio-flow-report.service';
+import { AiBusinessRecordMutationSupportService } from '../../ai/mutation/ai-business-record-mutation-support.service';
 
 // Actual start and actual end come from the status (In progress, Done) and from the projects
 // import. Creation and update refuse both fields. The actual start is written once, the first
@@ -30,6 +32,8 @@ import { costsService } from './costs.fixtures';
 // The baseline (planned dates and estimated effort) is captured the same way: the first move
 // to In progress stores it, and a later return keeps it. A project with no baseline stored
 // still gets one from its current plan.
+// Both dates are the day of the person who changes the status: the zone sent, else the one of their
+// notification settings, else UTC.
 
 const PAST_START = '2020-01-15';
 const importer = new CsvImportService(new CsvResolverService(), new CsvJsonValidators());
@@ -416,6 +420,132 @@ async function testDecisionKeepsTheFirstActualStart() {
   });
 }
 
+// Kiritimati is UTC+14 and Pago Pago UTC-11: 25 hours apart, their dates always differ.
+const EAST = 'Pacific/Kiritimati';
+const WEST = 'Pacific/Pago_Pago';
+
+type Mover = (id: string, status: string, userId: string | null, timeZone?: string) => Promise<unknown>;
+
+/** The day `zone` lives while `run` runs. Run again when midnight passes there in between. */
+async function onOneDay(zone: string, run: () => Promise<Array<[string | null, string]>>) {
+  for (let attempt = 0; ; attempt += 1) {
+    const day = todayIn(zone);
+    const read = await run();
+    if (todayIn(zone) !== day && attempt === 0) continue;
+    for (const [value, what] of read) assert.equal(value, day, `${what}: the day in ${zone}`);
+    return;
+  }
+}
+
+/** The actual dates of the history row that moved the project to `status`, as stored. */
+async function historyOf(runner: QueryRunner, id: string, status: string) {
+  const [row] = await runner.query(
+    `SELECT after_json->>'actual_start' AS actual_start, after_json->>'actual_end' AS actual_end
+     FROM audit_log WHERE table_name = 'portfolio_projects' AND record_id = $1 AND after_json->>'status' = $2`,
+    [id, status],
+  );
+  return row as { actual_start: string | null; actual_end: string | null };
+}
+
+async function setPersonZone(runner: QueryRunner, tenantId: string, userId: string, timeZone: string) {
+  await runner.query(`DELETE FROM user_notification_preferences WHERE tenant_id = $1 AND user_id = $2`, [tenantId, userId]);
+  await runner.query(
+    `INSERT INTO user_notification_preferences (tenant_id, user_id, timezone) VALUES ($1, $2, $3)`,
+    [tenantId, userId, timeZone],
+  );
+}
+
+// Both status paths (the project update and a decision) date the start and the end the same way.
+async function datesTheDayOfThePerson(moverOf: (runner: QueryRunner, tenantId: string) => Mover) {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, creatorId } = await seedCreationTenant(runner, { portfolio_projects: 'member' });
+    const crud = crudFor(runner);
+    const move = moverOf(runner, tenantId);
+    const startAndEnd = (expected: string, userId: string | null, sent?: string) => onOneDay(expected, async () => {
+      const project = await projectReady(crud, runner, tenantId, creatorId, `Day in ${expected}`);
+      await move(project.id, 'in_progress', userId, sent);
+      const started = await datesOf(runner, project.id);
+      const startedHistory = await historyOf(runner, project.id, 'in_progress');
+      await move(project.id, 'done', userId, sent);
+      const done = await datesOf(runner, project.id);
+      const doneHistory = await historyOf(runner, project.id, 'done');
+      return [
+        [started.actual_start, 'actual start'],
+        [startedHistory.actual_start, 'actual start in the history'],
+        [done.actual_end, 'actual end'],
+        [doneHistory.actual_end, 'actual end in the history'],
+      ];
+    });
+
+    // No setting yet: the zone sent, else UTC.
+    await startAndEnd(EAST, creatorId, EAST);
+    await startAndEnd(WEST, creatorId, WEST);
+    await startAndEnd('UTC', creatorId, 'Not/AZone');
+    await startAndEnd('UTC', creatorId);
+    await startAndEnd('UTC', null);
+    // The person's setting, which a zone sent takes over.
+    for (const zone of [EAST, WEST]) {
+      await setPersonZone(runner, tenantId, creatorId, zone);
+      await startAndEnd(zone, creatorId);
+      await startAndEnd(zone, creatorId, 'Not/AZone');
+    }
+    await startAndEnd(EAST, creatorId, EAST);
+  });
+}
+
+async function testUpdateDatesTheDayOfThePerson() {
+  await datesTheDayOfThePerson((runner, tenantId) => {
+    const crud = crudFor(runner);
+    return (id, status, userId, timeZone) =>
+      crud.update(id, { status } as any, tenantId, userId, { manager: runner.manager, timeZone });
+  });
+}
+
+async function testDecisionDatesTheDayOfThePerson() {
+  await datesTheDayOfThePerson((runner, tenantId) => {
+    const decisions = statusFor(runner);
+    return (id, newStatus, userId, timeZone) =>
+      decisions.addComment(id, 'Status decision', null, tenantId, userId, {
+        manager: runner.manager, isDecision: true, newStatus, timeZone,
+      });
+  });
+}
+
+/** A status changed by an approved card of the assistant: the zone of the chat. */
+async function testAssistantDatesTheDayOfTheChat() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, creatorId } = await seedCreationTenant(runner, { portfolio_projects: 'member' });
+    const crud = crudFor(runner);
+    const projects = {
+      get: async (id: string) => (await runner.query(`SELECT * FROM portfolio_projects WHERE id = $1`, [id]))[0],
+      update: crud.update.bind(crud),
+    };
+    const none = {} as any;
+    const kad = new AiBusinessRecordMutationSupportService(
+      none, none, none, none, none, none, none, projects as any, none, none, none, none, none,
+    );
+    for (const zone of [EAST, WEST]) {
+      await onOneDay(zone, async () => {
+        const project = await projectReady(crud, runner, tenantId, creatorId, `Chat in ${zone}`);
+        await kad.executePreview(
+          {
+            tenantId, userId: creatorId, isPlatformHost: false, surface: 'chat', authMethod: 'jwt',
+            conversationId: randomUUID(), manager: runner.manager, timeZone: zone,
+          } as any,
+          {
+            id: randomUUID(),
+            target_entity_type: 'projects',
+            target_entity_id: project.id,
+            mutation_input: { action: 'update', entity_type: 'projects', fields: { status: 'in_progress' } },
+            current_values: { values: { status: 'waiting_list' } },
+          } as any,
+        );
+        return [[(await datesOf(runner, project.id)).actual_start, 'actual start by the assistant']];
+      });
+    }
+  });
+}
+
 function csvFile(text: string): Express.Multer.File {
   const content = '﻿' + text;
   return { buffer: Buffer.from(content, 'utf8'), originalname: 'projects.csv', mimetype: 'text/csv', size: content.length } as Express.Multer.File;
@@ -455,6 +585,12 @@ async function main() {
     console.log('  ok testUpdateKeepsTheFirstBaseline');
     await testDecisionKeepsTheFirstBaseline();
     console.log('  ok testDecisionKeepsTheFirstBaseline');
+    await testUpdateDatesTheDayOfThePerson();
+    console.log('  ok testUpdateDatesTheDayOfThePerson');
+    await testDecisionDatesTheDayOfThePerson();
+    console.log('  ok testDecisionDatesTheDayOfThePerson');
+    await testAssistantDatesTheDayOfTheChat();
+    console.log('  ok testAssistantDatesTheDayOfTheChat');
     await testImportWritesActualDates();
     console.log('  ok testImportWritesActualDates');
   } finally {

@@ -240,6 +240,9 @@ export function chargebackWarningWords(warning: ChargebackWarning): string {
     case 'amount_fx_missing':
     case 'turnover_fx_missing':
       return describeAllocationWarning(warning);
+    case 'turnover_ratio_fx_missing':
+      return warning.items.map((item) => `${item.companyName} receives its share of the costs. Only its IT costs vs turnover ratio is missing: `
+        + `no exchange rate from ${item.currency} to ${warning.reportingCurrency} for ${item.year}.`).join(' ');
     case 'stored_allocation_used':
       return `"${warning.item}" (${warning.year}) is spread on its stored allocation, which could not be recomputed: ${reasonWords(warning.reason)}`;
     case 'allocations_skipped':
