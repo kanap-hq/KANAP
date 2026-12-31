@@ -56,6 +56,7 @@ export class IncidentRecordService {
         manager: opts.manager,
         tenantId: opts.tenantId,
         viewer: opts.viewer,
+        accessScope: opts.taskScope,
       })
       : null;
     const documents = await this.knowledge.listDocumentsForEntity('incidents', id, {

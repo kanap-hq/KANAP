@@ -1,4 +1,4 @@
-import { projectReader, type BudgetReader, type ProjectReader, type ProjectVisibility } from './budget-projects';
+import { projectReader, taskReader, type BudgetReader, type ProjectReader, type ProjectVisibility } from './budget-projects';
 import type { EntityManager } from 'typeorm';
 import type { SummaryDeps, SummaryReadScopeConfig } from '../spend-summary.builder';
 import { loadCostCenterTree } from '../../cost-centers/cost-center-tree.util';
@@ -34,6 +34,7 @@ export interface BudgetListRuntime {
    */
   canReadAccounts: boolean;
   projects?: ProjectVisibility;
+  tasks?: ProjectVisibility;
   /** The shown and frozen columns the `quantity_price` check reads (`budget-line-entry-check.ts`). */
   entryCheck?: EntryCheckSettings;
   /** The checks the statement's `to_check` field evaluates (`budget-line-checks.ts`); none without the field. */
@@ -48,6 +49,8 @@ export interface BudgetListAccess {
   /** Reader of the accounts page or more: the consolidation fields hold values. */
   accounts: boolean;
   projects?: ProjectReader;
+  /** Reader of the tasks: the latest task of a line, its filter and its sort hold values. */
+  tasks?: ProjectReader;
 }
 
 const LEVEL_RANK: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
@@ -55,7 +58,8 @@ const LEVEL_RANK: Record<string, number> = { reader: 1, contributor: 2, member: 
 /** The access of a request, from what `PermissionGuard` set on it. */
 export function budgetListAccess(ctx: BudgetReader | null | undefined): BudgetListAccess {
   const projects = projectReader(ctx);
-  return { ...(projects ? { projects } : {}), accounts: ctx?.isAdmin === true || (LEVEL_RANK[ctx?.permissions?.accounts ?? ''] ?? 0) >= LEVEL_RANK.reader };
+  const tasks = taskReader(ctx);
+  return { ...(projects ? { projects } : {}), ...(tasks ? { tasks } : {}), accounts: ctx?.isAdmin === true || (LEVEL_RANK[ctx?.permissions?.accounts ?? ''] ?? 0) >= LEVEL_RANK.reader };
 }
 
 export interface RuntimeNeeds {
@@ -115,6 +119,7 @@ export async function loadBudgetRuntime(
 ): Promise<BudgetListRuntime> {
   const runtime: BudgetListRuntime = { scope, tenantId, currentYear, canReadAccounts: access?.accounts === true };
   if (access?.projects) runtime.projects = await access.projects(manager, tenantId);
+  if (access?.tasks) runtime.tasks = await access.tasks(manager, tenantId);
   // The request transaction has one connection: a client runs one statement at a time, so these
   // reads wait for each other instead of making `pg` queue them and warn about it.
   if (needs.fxYears?.length) {

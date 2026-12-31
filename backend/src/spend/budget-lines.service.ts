@@ -346,9 +346,9 @@ export class BudgetLinesService {
       entryChecks?: ReadonlyMap<string, LineEntryCheck>;
       linkedValues?: ReadonlyMap<string, readonly LinkedValueExpectation[]>;
     } = {},
-    opts: { manager: EntityManager },
+    opts: { manager: EntityManager; access?: BudgetListAccess },
   ) {
-    return budgetList.budgetListRowsByIds(SUMMARY_SCOPES.all, this.deps(), { ...query, ids }, opts.manager);
+    return budgetList.budgetListRowsByIds(SUMMARY_SCOPES.all, this.deps(opts.access), { ...query, ids }, opts.manager);
   }
 
   /** The lines of a list state grouped and measured, both natures (`budgetListAggregate`). */

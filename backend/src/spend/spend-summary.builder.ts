@@ -1,4 +1,4 @@
-import { visibleProject } from './budget-list/budget-projects';
+import { visibleProject, visibleTask } from './budget-list/budget-projects';
 import type { BudgetListAccess } from './budget-list/budget-list.runtime';
 import { BadRequestException } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
@@ -980,16 +980,20 @@ export async function buildBudgetSummaryRows(
   }
 
   const latestTaskByItem = new Map<string, NonNullable<BudgetSummaryRow['latest_task']>>();
-  if (options.includeLatestTask) {
+  // Without the tasks right, no key at all: a missing read is never "no task".
+  const taskVisibility = options.includeLatestTask ? await deps.access?.tasks?.(manager, tenantId) : undefined;
+  if (taskVisibility) {
+    const taskArgs: unknown[] = [tenantId, [config.taskObjectType], itemIds, ACTIVE_TASK_STATUSES];
     const tasks: Array<{ id: string; related_object_id: string; title: string | null; description: string | null; status: string; created_at: Date }> = await manager.query(
-      `SELECT DISTINCT ON (related_object_id) id, related_object_id, title, description, status, created_at
-       FROM tasks
-       WHERE tenant_id = $1
-         AND related_object_type = ANY($2::text[])
-         AND related_object_id = ANY($3::uuid[])
-         AND status = ANY($4)
-       ORDER BY related_object_id, created_at DESC, id DESC`,
-      [tenantId, [config.taskObjectType], itemIds, ACTIVE_TASK_STATUSES],
+      `SELECT DISTINCT ON (t.related_object_id) t.id, t.related_object_id, t.title, t.description, t.status, t.created_at
+       FROM tasks t
+       WHERE t.tenant_id = $1
+         AND t.related_object_type = ANY($2::text[])
+         AND t.related_object_id = ANY($3::uuid[])
+         AND t.status = ANY($4)
+         AND ${visibleTask(taskVisibility, id => '$' + taskArgs.push(id))}
+       ORDER BY t.related_object_id, t.created_at DESC, t.id DESC`,
+      taskArgs,
     );
     for (const { related_object_id: itemId, ...task } of tasks) {
       if (grid) delete (task as any).description;
@@ -1117,7 +1121,7 @@ export async function buildBudgetSummaryRows(
       project_name: joinNames(projectLists.project_name),
       project_stream_name: joinNames(projectLists.project_stream_name),
       project_category_name: joinNames(projectLists.project_category_name),
-      latest_task: options.includeLatestTask ? latestTaskByItem.get(item.id) ?? null : undefined,
+      latest_task: taskVisibility ? latestTaskByItem.get(item.id) ?? null : undefined,
       spread_mode_for_y: current ? (current.input_grain === 'annual' ? 'flat' : 'manual') : null,
       allocation_method_label: labelsFromList
         ? labelsFromList.get(item.id) ?? ''
