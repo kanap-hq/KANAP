@@ -9,6 +9,8 @@ import { PortfolioCostWritesService } from '../portfolio-cost-writes.service';
 import { effectiveAllocationPct } from '../utils/allocation-utils';
 import { readEffortAllocations } from '../services/portfolio-effort-allocations';
 import { fundedEffort } from '../funded-effort.service';
+import { PortfolioWeeklyReportService } from '../services/portfolio-weekly-report.service';
+import { todayIn } from '../services/portfolio-flow-report.service';
 
 async function raceAdjustment() {
   await withRace('funded-effort', async race => {
@@ -84,6 +86,12 @@ async function raceAdjustment() {
     assert.equal(moved.before_days, 35);
     assert.ok(moved.blockers.includes('stale'));
     assert.equal((await race.read("SELECT id FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND table_name = 'portfolio_project_effort_allocations'", [tenantId, project])).length, 1);
+    // The adjustment writes the mode on the project and on its allocations: the period review shows it once.
+    const today = todayIn('UTC');
+    const review = await race.start(read, manager => new PortfolioWeeklyReportService().list(
+      { tenantId, timeZone: 'UTC', startDate: today, endDate: today, entities: ['project'] }, { manager }));
+    assert.deepEqual(review.projects.modified.map(p => p.changes?.fields.map(f => [f.key, f.before, f.after])),
+      [[['estimated_effort_it', '30.00', '35'], ['it_effort_allocation_mode', 'auto', 'manual']]]);
 
     assert.deepEqual(moved.members.map(m => m.before_days).sort(), [12, 14, 9]);
     assert.ok(moved.blockers.includes('no_change'));
