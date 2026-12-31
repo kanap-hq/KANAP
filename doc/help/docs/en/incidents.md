@@ -262,10 +262,12 @@ Deadlines and thresholds depend on your jurisdiction and sector. Kadratis record
 - The evidence itself, as attachments and linked documents
 - The incident review, with the root cause, the corrective actions and what was learned, kept version by version, and the follow-up tasks that prove the actions were carried out
 - Filtered views by period, severity, category or compliance flag, straight from the list
-- An export of the register in CSV or Excel (**Export** on the list), for auditors and for your own archive. The file starts with the INC reference. It follows the filters, the search and the sort of the list, and when a filter is active the dialog shows how many incidents go into the file. Restricted incidents are omitted unless you are allowed to see them; the file includes a **Restricted to register administrators** column that can be imported
+- An export of the register in CSV or Excel (**Export** on the list), for auditors and for your own archive. The file starts with the INC reference and gives the **Duration** of each resolved incident, as its page shows it. It follows the filters, the search and the sort of the list, and when a filter is active the dialog shows how many incidents go into the file. Restricted incidents are omitted unless you are allowed to see them; the file includes a **Restricted to register administrators** column that can be imported
 - A PDF report of a single incident (**Export PDF** in the workspace), for the auditor who wants one record rather than the whole register
 
 **Importing an existing register**: **Import** on the list takes a CSV file or an Excel workbook (`.xlsx`). Leave the reference column empty to create incidents (Kadratis allocates the next INC numbers), or keep the INC-N reference to update the matching records. A reference that matches no incident you can see refuses the row, and the check says so: empty the cell to create the incident. With **Update existing only**, such a row is skipped instead. Each imported incident gets a journal entry saying it came from a file. Export first, or download the empty template, if you want the exact column layout. The template ignores the filters of the list.
+
+The **Duration** column is calculated from the detection and resolution dates. The import ignores it and says so in its report.
 
 The headers, the severity and the status are written in the language of the export. The import accepts headers and values in any of the four languages, and the technical codes too (`major`, `in_progress`). An unknown value is refused, and the message lists the accepted names.
 
@@ -289,7 +291,7 @@ Open an incident and click **Export PDF** in the header actions. Kadratis downlo
 
 The report follows the language of the interface (English, French, German or Spanish). It is assembled in this order:
 
-1. Header and properties of the incident
+1. Header (severity, status, dates and, once the incident is resolved, its duration) and properties of the incident
 2. The short description
 3. The incident review as it currently reads, with its formatting and its images
 4. The journal in chronological order, including the review versions the entries refer to

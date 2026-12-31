@@ -265,12 +265,13 @@ async function testRequests() {
 async function testIncidents() {
   const incident = stored(incidentCsvConfig, {
     id: 'i1', tenant_id: T, item_number: 4, title: 'Mail down', category: 'outage', severity: 'major', status: 'resolved',
-    confidential: false, detected_at: new Date('2026-09-01T08:30:00.000Z'), description: null,
+    confidential: false, detected_at: new Date('2026-09-01T08:30:00.000Z'), resolved_at: new Date('2026-09-01T11:05:00.000Z'), description: null,
     personal_data_affected: false, authority_notification_required: false, reporter_user_id: U1, owner_user_id: null,
   });
 
-  const header = 'ref;title;category;severity;status;confidential;detected_at;reporter;review';
-  const line = 'INC-4;Mail down;Service outage;major;resolved;false;2026-09-01T08:30:00.000Z;ann@example.com;Root cause found';
+  // The export's Duration column is computed: the import leaves it out, whatever it says.
+  const header = 'ref;title;category;severity;status;confidential;detected_at;resolved_at;Duration;reporter;review';
+  const line = 'INC-4;Mail down;Service outage;major;resolved;false;2026-09-01T08:30:00.000Z;2026-09-01T11:05:00.000Z;2h 35m;ann@example.com;Root cause found';
   await check('incident', incidentCsvConfig, header, line, {
     'another review': [line.replace('Root cause found', 'Still open'), 'review: Root cause found > Still open'],
   }, {
