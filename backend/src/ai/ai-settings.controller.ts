@@ -116,7 +116,7 @@ export class AiSettingsController {
     );
   }
 
-  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('test-glpi')
   async testGlpi(
     @Body() body: {

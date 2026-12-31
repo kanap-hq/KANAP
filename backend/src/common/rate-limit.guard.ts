@@ -110,11 +110,13 @@ export class UserRateLimitGuard extends RateLimitGuard {
  * The limit of a route that calls an outside server for the person who waits, counted for the
  * whole workspace: several people do not add up to more calls. With the total time of each call,
  * it bounds how many run at once. Place it above the route's `@UseGuards(PermissionGuard)`: the
- * permission check runs first and a refused request is not counted.
+ * permission check runs first and a refused request is not counted. A route that checks the right in
+ * its method (the AI routes) counts per person of the workspace (`perPerson`): the requests refused
+ * to someone take nothing from the others.
  */
-export function OutsideCallLimit(limit: { limit: number; ttl: number }) {
+export function OutsideCallLimit(limit: { limit: number; ttl: number }, options: { perPerson?: boolean } = {}) {
   return applyDecorators(
     UseGuards(UserRateLimitGuard),
-    Throttle({ default: { ...limit, getTracker: (req) => `tenant:${req?.tenant?.id ?? '-'}` } }),
+    Throttle({ default: options.perPerson ? limit : { ...limit, getTracker: (req) => `tenant:${req?.tenant?.id ?? '-'}` } }),
   );
 }

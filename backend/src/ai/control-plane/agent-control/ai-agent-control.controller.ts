@@ -361,7 +361,7 @@ export class AiAgentControlController {
     return this.runRead(context, (tenantContext) => this.control.getAgentEffectivePrompt(tenantContext, id));
   }
 
-  @OutsideCallLimit(RATE_LIMITS.outsideServerRead)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead, { perPerson: true })
   @Post('agents/:id/targeting-preview')
   async previewAgentTargeting(
     @Req() req: any,
@@ -373,7 +373,7 @@ export class AiAgentControlController {
       this.control.previewAgentTargeting(outside, id, body ?? {}));
   }
 
-  @OutsideCallLimit(RATE_LIMITS.outsideServerSearch)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerSearch, { perPerson: true })
   @Get('agents/:id/targeting-options/:field')
   async getAgentTargetingOptions(
     @Req() req: any,

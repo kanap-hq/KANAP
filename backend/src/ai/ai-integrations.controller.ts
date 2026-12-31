@@ -84,7 +84,7 @@ export class AiIntegrationsController {
     );
   }
 
-  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('monitoring/prtg/test')
   async testPrtg(
     @Body() body: PrtgIntegrationTestInput,

@@ -221,7 +221,7 @@ export class AiModelConfigsController {
   // for a saved one): the values sent are tested, a value not sent is the saved one. The
   // saved key is decrypted server-side and only sent to the destination it was saved for.
   @ReservedToUnscopedDataAccess()
-  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post(['test', ':id/test'])
   async test(
     @Param('id', new ParseUUIDPipe({ optional: true })) id: string | undefined,
