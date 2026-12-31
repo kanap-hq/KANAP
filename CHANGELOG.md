@@ -18,6 +18,61 @@ lists:
 To upgrade across several versions, read every entry between your version and the target: the
 actions add up. The release process is described in `doc/releasing.md`.
 
+## 26.12.5 (2026-12-31) · Action required
+
+Kadratis knows what really runs on your servers and says what to update first: exact versions from your inventory, the version to install, and the reason behind each vulnerability. Knowledge documents are written at the first click and published when you decide. Sign in with Keycloak or any OpenID Connect server.
+
+### Changes
+- Vulnerabilities opens on To update: which version to install, on which servers, and how many vulnerabilities it closes. Exploited vulnerabilities and critical applications come first, and a filter keeps the critical applications or those exposed to the internet. (#2375)
+- Inventory import: bring your servers and their software from a file, GLPI or Netbox, with their exact versions, on one screen. Kadratis asks only about what it does not recognise, and Kad can answer for you. A flaw already fixed on a server no longer counts there. (#2375)
+- Each vulnerability says why it concerns you, which source decided and since when. Sources that disagree are shown as such, and what Kadratis could not check is listed with what to fill in. (#2375)
+- Linux packages: the vulnerabilities of Ubuntu, Debian, Red Hat, AlmaLinux and SUSE servers follow the fixes of the distribution. Add the SBOM of a container to an application to examine it too, Alpine included. (#2375)
+- Fixes announced by vendors: Kadratis publishes a free, signed file of the versions that fix each vulnerability, with the proof, and reads it for you. An administrator can turn this source and the Linux packages off on their own under External feeds. (#2375)
+- Utilities: small tools get a light record and their own list. The software of an application can be tracked from the application itself. (#2375)
+- The technology catalog covers more products, and finds a product under the name its publisher uses. VMware ESXi and vCenter Server each have their entry. (#2375)
+- Vulnerability emails: an email that fails to leave is sent again, its button opens exactly what it announced, and you can choose who is told when nobody is responsible. They reach the people who turned on Email notifications under My account > Notifications. (#2375)
+- Knowledge: write in a document at the first click, without Edit or Done. Kadratis saves as you go, and Ctrl+S saves at once. One person writes at a time, and the page says who. Type / in an empty paragraph to insert a heading, a list, a table, a highlighted note or a code block. (#2345)
+- Knowledge: a published document keeps your edits as unpublished changes until you click Publish. Each publication adds a version, and earlier states of the text can be restored from the History tab. Request review opens a window where you choose who reviews and who approves. Only an approval publishes a document. (#2344)
+- Knowledge: a document opens in the same page as the other records. One tree holds the libraries and their folders, and the search covers them all, by title or by reference. (#2343)
+- Sign in with Keycloak or any OpenID Connect server, beside Microsoft Entra ID, in the cloud and on site. The administrator sets it up and tests it on the Authentication page. An invited person gets one email and enters at the first sign-in. (#2363)
+- End of support report: attach the tasks, requests and projects that deal with each deadline, or create one from the row. The report marks what ends too late and the servers nothing covers, and a filter lists the deadlines nothing is planned for. The export and Kad follow. (#2361)
+- Linked applications and assets follow when a task becomes a request, and a request a project. (#2361)
+- The Dependencies tab of an asset lists the network connections that stop with it and the interfaces they carry. The page of a firewall shows the exchanges that cross it. (#2366)
+- The import of interfaces offers a template and a complete example. A flow linked to a connection names the applications at both ends. (#2366)
+- Records open on the last tab you used for their type. Shared links and emails still show the same page to everyone. (#2342)
+- Kad reuses what it has already read in a long conversation, with the model providers that support it, and sends less text for each question. (#2360, #2362)
+- In the top bar, IT landscape comes before Portfolio. Switches have a more compact look, the same on every page. (#2359, #2373)
+- The tasks list shows the due date by default. If you had arranged your columns, use Reset columns to see the new layout. (#2357)
+
+### Fixes
+- Amounts are read the way you write them in your language, and a text that is not a number is refused with a message. (#2357)
+- A due date before the start date, a planned end before the planned start, a resolution before the detection or at a future date is refused, in the screens, the CSV imports and the assistant. (#2357, #2358)
+- Phone layout: the menu and the conversations open over the page, and headers, application compliance, contributors, planning settings and the end of support report fit the screen. (#2357, #2358)
+- Companies, departments, cost centers, accounts, working day calendars, analytics dimensions and contributors have a close button that leads back to their list. (#2358)
+- Lists: text filters apply the chosen condition, every sortable column sorts, and Next follows the order of the list. Locations are filtered by country and by provider. (#2350)
+- Contracts: a contract without tacit renewal disabled after its term keeps its term as its end. A contracts file exported and imported again as it is changes nothing. (#2349)
+- Chargeback: the global report lists the companies that pay without consuming. Both reports give the same IT cost to turnover ratio. (#2349)
+- People: an import with another role replaces the main role. Saving the record of a contact or an invited person no longer disables them. Sign-in works whatever the case of the email address. A users file accepts the role names as the screen shows them. (#2351, #2366)
+- Netbox: a new primary IP address replaces only the previous one, and a short name no longer links an object by itself to an asset with a longer name. (#2348)
+- The home page names the next milestone still to come. The weekly review email lists the tasks closed during the week. (#2347)
+- Changing a person's email address cancels the password links sent to the former address. (#2354)
+- The names of uploaded files keep their accents and special characters. (#2353)
+- Opening a trial activation link twice no longer shows a failure while the workspace is being created. (#2352)
+- Knowledge: restoring a version shows in the History tab. In text editors, typing over a block selected with the keyboard replaces that block only. A column you choose to show stays shown. (#2355)
+- A new application shows its number of users straight away. The history of an interface names the middleware and the inputs that changed. Attention texts and filled buttons are easier to read. (#2341, #2358)
+
+### On-premise
+- Action required: back up the database and the files before the upgrade. Going back to an earlier version needs this backup: the earlier version would show unpublished Knowledge changes to readers or lose them. (#2344)
+- Action required: upgrade the API and the web application together, then ask people to reload Kadratis. (#2344)
+- Action required: finish the open reviews of published Knowledge documents before the upgrade, or publish these documents afterwards. A review without an approver no longer publishes at its end, and AI agents stop reading a document that goes back to Draft. (#2344)
+- With the vulnerabilities on, allow outbound HTTPS to `raw.githubusercontent.com` and, when servers or containers list their Linux packages, to `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org` and `dl-cdn.alpinelinux.org`. The vulnerabilities stay off by default. (#2375)
+- Without internet access, `KADRATIS_FEED_URL` and `LINUX_PACKAGES_FEED_URL` name a mirror or, for the packages, a folder. `KADRATIS_FEED_ENABLED=false` leaves the fixes announced by vendors out, `LINUX_PACKAGES_FEED_ENABLED=false` the Linux packages. (#2375)
+- The first comparison of the vulnerabilities after the upgrade is silent: no email goes out for what it finds. (#2375)
+- To use OpenID Connect, set `SETTINGS_ENCRYPTION_SECRET` (or its former name `AI_SETTINGS_ENCRYPTION_SECRET`). When the certificate of the server comes from an internal authority, declare that authority with `NODE_EXTRA_CA_CERTS`. (#2363)
+- Scripts that call the API: JSON requests are limited to 1 MB on most routes, and compressed request bodies are refused. (#2352)
+- Migrations: run automatically at start (1856780000000-document-drafts, 1856810000000-tenant-oidc-settings, 1856820000000-end-of-support-actions, 1856830000000-vulnerability-verdicts, 1856840000000-installed-versions, 1856850000000-vulnerability-vendor-fixes, 1856860000000-software-inventory, 1856870000000-linux-packages, 1856880000000-application-containers, 1856890000000-suse-advisories, 1856900000000-containers-of-one-image, 1856910000000-software-kinds, 1856920000000-kadratis-feed-switch, 1856930000000-linux-packages-feed-switch).
+- Recommended: check the roles of the people whose role was changed by an import before this version, they may still hold their former role. Before importing again, check the rows whose role is Contact: they take every role away. (#2351)
+
 ## 26.12.4 (2026-12-24) · Action required
 
 Interfaces are rebuilt around three questions: which flows, where they run, and which messages they carry. The interface map and the connection map now work the same way.
