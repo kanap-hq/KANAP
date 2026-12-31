@@ -84,8 +84,8 @@ export function noRecordHistoryMessage(entityType: string): string {
 
 /** What the entries are, said with every page. */
 export const AI_RECORD_HISTORY_NOTE = 'These are the entries of the record\'s History tab, newest first, and nothing more: '
-  + 'an update with no visible change is left out, and a reference the person may not read is given as hidden '
-  + '(deleted when the record no longer exists). A value of a fixed list (a status, a priority...) comes with before_label '
+  + 'an update with no visible change is left out, and a reference the person may not read is given as hidden. '
+  + 'A record with deleted: true no longer exists: say it was deleted, never that the person cannot read it. A value of a fixed list (a status, a priority...) comes with before_label '
   + 'and after_label, the words of the History tab in the person\'s language: quote them. On an interface or a shared flow, '
   + 'scope.interfaces counts the other interfaces one operation changed (on a shared flow, all of them), on its first entry; '
   + 'an address of a job (source_addresses, target_addresses, monitoring_url; source_endpoint and target_endpoint in older entries) says only that it was added, changed or removed: its values are read on the History tab. '
@@ -132,7 +132,9 @@ function personLabel(label: unknown): unknown {
  * A value of an entry as Plaid and the MCP server give it: a person by their name only, never
  * their id or their email; another reference without its uuid when it has a business one (`TEC-3`,
  * `BL-5`), which the answer names. A reference without one keeps its id, the only handle on it.
- * The History tab of the screen is unchanged.
+ * A record that no longer exists is `deleted` alone, without the `hidden` of one the person may not
+ * read: the service says deleted only to a reader of its module. The History tab of the screen is
+ * unchanged.
  */
 function withoutRawIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutRawIds);
@@ -143,7 +145,7 @@ function withoutRawIds(value: unknown): unknown {
     && typeof record.reference === 'string' && record.reference.trim() !== '');
   return Object.fromEntries(
     Object.entries(record)
-      .filter(([key]) => !(named && key === 'id'))
+      .filter(([key]) => !(named && key === 'id') && !(record.deleted === true && key === 'hidden'))
       .map(([key, entry]) => [key, person && key === 'label' ? personLabel(entry) : withoutRawIds(entry)]),
   );
 }
