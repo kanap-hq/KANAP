@@ -475,7 +475,7 @@ function AssetWorkspaceRoute() {
     if (!value) return null;
     const minutes = Math.floor((Date.now() - new Date(value).getTime()) / 60000);
     if (!Number.isFinite(minutes)) return null;
-    if (minutes < 1) return t('pages.netbox.time.justNow');
+    if (minutes < 1) return t('pages.netbox.time.justNowInSentence');
     if (minutes < 60) return t('pages.netbox.time.minutesAgo', { count: minutes });
     const hours = Math.floor(minutes / 60);
     if (hours < 24) return t('pages.netbox.time.hoursAgo', { count: hours });

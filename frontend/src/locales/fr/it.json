@@ -2602,6 +2602,7 @@
       },
       "time": {
         "justNow": "À l'instant",
+        "justNowInSentence": "à l'instant",
         "minutesAgo_one": "il y a {{count}} minute",
         "minutesAgo_other": "il y a {{count}} minutes",
         "hoursAgo_one": "il y a {{count}} heure",

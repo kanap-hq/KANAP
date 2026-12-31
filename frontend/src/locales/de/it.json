@@ -2602,6 +2602,7 @@
       },
       "time": {
         "justNow": "Gerade eben",
+        "justNowInSentence": "gerade eben",
         "minutesAgo_one": "vor {{count}} Minute",
         "minutesAgo_other": "vor {{count}} Minuten",
         "hoursAgo_one": "vor {{count}} Stunde",
