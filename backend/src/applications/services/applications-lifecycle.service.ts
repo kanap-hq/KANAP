@@ -477,7 +477,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
       }
       return out;
     };
-    const names = await versionNames(mg, tenantId, targetAppName);
+    const names = await versionNames(mg, tenantId, targetAppName, userId);
     const originals = new Map((await repo.find({ where: { tenant_id: tenantId, id: In(ids) } })).map((row) => [row.id, row]));
     const children = { where: { tenant_id: tenantId, interface_id: In(ids) } };
     const middlewares = byInterface(await middlewareRepo.find(children));
@@ -530,12 +530,7 @@ export class ApplicationsLifecycleService extends ApplicationsBaseService {
         if (!retained) throw copyChanged();
       }
 
-      let nameSuffix: string;
-      if (isViaMiddleware) {
-        nameSuffix = `(via ${targetAppName})`;
-      } else {
-        nameSuffix = '(new version)';
-      }
+      const nameSuffix = isViaMiddleware ? names.viaSuffix : names.versionSuffix;
 
       const code = original.interface_id ? `${original.interface_id} ${nameSuffix}` : null;
       const name = `${original.name} ${nameSuffix}`;

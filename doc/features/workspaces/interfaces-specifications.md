@@ -92,7 +92,7 @@ When creating a new version of an application (via `POST /applications/:id/creat
 
 When interfaces are selected during version creation:
 1. Each selected interface is duplicated
-2. Interface ID and name are suffixed with ` (new version)` or ` (via NewAppName)` for middleware
+2. Interface ID and name are suffixed with ` (new version)` or ` (via NewAppName)` for middleware, in the language of the person who creates the version (`(nouvelle version)`, `(neue Version)`, `(nueva versión)`; `über`, `vía`)
 3. `source_application_id`, `target_application_id`, or middleware references are updated to point to the new app version (based on `app_role`)
 4. Lifecycle is reset to `proposed`
 5. The original interface remains linked to the old version

@@ -1,7 +1,14 @@
 import { lockCopyOwners } from '../../interfaces/interface-copy';
 import { businessEndSql, endNamesSql } from '../../interfaces/interface-business';
 import type { EntityManager } from 'typeorm';
+import { languageOf, type CsvLanguage } from '../../common/csv-sheet';
 import { applicationConflict, applicationNameKey } from '../application-rules';
+
+/** What the name of a copied interface ends with, in the language of the person who creates the version. */
+const SUFFIXES: Record<CsvLanguage, { version: string; via: string }> = {
+  en: { version: 'new version', via: 'via' }, fr: { version: 'nouvelle version', via: 'via' },
+  de: { version: 'neue Version', via: 'über' }, es: { version: 'nueva versión', via: 'vía' },
+};
 
 export async function lockVersionSharing(mg: EntityManager, tenantId: string, ids: string[], sourceId: string) {
   await lockCopyOwners(mg, tenantId, ids);
@@ -42,14 +49,17 @@ function reserve(values: string[]) {
   };
 }
 
-export async function versionNames(mg: EntityManager, tenantId: string, targetName: string) {
+export async function versionNames(mg: EntityManager, tenantId: string, targetName: string, userId: string | null) {
+  // The names already taken are read in every language: each person's copies end in their own.
+  const suffixes = Object.values(SUFFIXES).flatMap(({ version, via }) => [`(${version})`, `(${via} ${targetName})`]);
   const used: { name: string; interface_id: string | null }[] = await mg.query(
-    `SELECT name, interface_id FROM interfaces WHERE tenant_id = $1 AND (
-       strpos(lower(name), lower($2)) > 0 OR strpos(lower(interface_id), lower($2)) > 0 OR
-       strpos(lower(name), lower($3)) > 0 OR strpos(lower(interface_id), lower($3)) > 0
-     )`, [tenantId, '(new version)', `(via ${targetName})`],
+    `SELECT name, interface_id FROM interfaces WHERE tenant_id = $1 AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS s(suffix)
+       WHERE strpos(lower(name), lower(s.suffix)) > 0 OR strpos(lower(interface_id), lower(s.suffix)) > 0)`, [tenantId, suffixes],
   );
+  const { version, via } = SUFFIXES[await languageOf(mg, tenantId, userId, undefined)];
   return {
+    versionSuffix: `(${version})`,
+    viaSuffix: `(${via} ${targetName})`,
     name: reserve(used.map((row) => row.name)),
     code: reserve(used.flatMap((row) => row.interface_id ? [row.interface_id] : [])),
   };
