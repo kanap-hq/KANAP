@@ -116,6 +116,32 @@ describe('DeploymentsEditor servers', () => {
     expect(link.getAttribute('href')).toBe('/it/assets/srv-1');
   });
 
+  it('says at once what keeps a deployment, its servers named, and offers no removal the server would refuse', async () => {
+    const row = (index: number, app_instance_id = 'dep-1', role = 'web') => ({ ...serversPayload.items[0], id: `asg-${index}-${role}`, app_instance_id,
+      server_id: `srv-${index}`, role, server: { ...serversPayload.items[0].server, id: `srv-${index}`, name: `CAVE-0${index}` } });
+    apiGet.mockImplementation(() => Promise.resolve({ data: {
+      // A server with two roles is one server.
+      items: [row(1), row(1, 'dep-1', 'db'), row(2), row(3), row(4), row(5, 'dep-2')], interface_flows: { 'dep-1': 2, 'dep-3': 1 },
+    } }));
+    renderEditor(false, undefined, [deployment, { ...deployment, id: 'dep-2', environment: 'qa' }, { ...deployment, id: 'dep-3', environment: 'test' }, { ...deployment, id: 'dep-4', environment: 'dev' }]);
+    await screen.findByRole('link', { name: 'CAVE-05' });
+    const said = async (env: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `Delete ${env} deployment` }));
+      const dialog = await screen.findByRole('dialog');
+      const text = dialog.textContent ?? '';
+      const actions = within(dialog).getAllByRole('button').map((button) => button.textContent);
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      return { text, offered: actions.includes('Delete') };
+    };
+    const prod = await said('Prod');
+    expect(prod.text).toContain('This deployment still has 2 interface flows and 4 servers (CAVE-01, CAVE-02, CAVE-03, and 1 other). Remove them first.');
+    expect(prod.offered).toBe(false);
+    expect((await said('QA')).text).toContain('This deployment still has 1 server (CAVE-05). Remove it first.');
+    expect((await said('Test')).text).toContain('This deployment still has 1 interface flow. Remove it first.');
+    expect(await said('Dev')).toMatchObject({ offered: true });
+  });
+
   it('keeps the row actions and opens no dialog on a link click', async () => {
     renderEditor(false);
     const link = await screen.findByRole('link', { name: 'CAVE-EDGE-01' });

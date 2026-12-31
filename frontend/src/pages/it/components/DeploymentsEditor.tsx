@@ -35,6 +35,8 @@ import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { getDotColor, LIFECYCLE_COLORS } from '../../../utils/statusColors';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { firstThreeNames } from '../../../utils/deleteRefusal';
+import { joinNames } from '../../working-day-calendars/workingDayCalendarFields';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '../../../i18n/useLocale';
@@ -193,6 +195,8 @@ export default function DeploymentsEditor({
   );
   const [assignments, setAssignments] = React.useState<Record<string, Assignment[]>>({});
   const [groupable, setGroupable] = React.useState<GroupableSet[]>([]);
+  /** The interface flows that use each deployment, by its id. */
+  const [interfaceFlows, setInterfaceFlows] = React.useState<Record<string, number>>({});
   const { resolveTargets, questionDialog } = useClusterAssignmentQuestion();
   const [deploymentDialogOpen, setDeploymentDialogOpen] = React.useState(false);
   const [deploymentDraft, setDeploymentDraft] = React.useState<DeploymentDraft>(() => createDeploymentDraft());
@@ -243,13 +247,14 @@ export default function DeploymentsEditor({
   const deploymentIds = deployments.map((deployment) => deployment.id).join(',');
   const loadAssignments = React.useCallback(async () => {
     try {
-      const res = await api.get<{ items: Assignment[]; groupable?: GroupableSet[] }>(`/applications/${applicationId}/deployment-servers`);
+      const res = await api.get<{ items: Assignment[]; groupable?: GroupableSet[]; interface_flows?: Record<string, number> }>(`/applications/${applicationId}/deployment-servers`);
       const byDeployment: Record<string, Assignment[]> = {};
       for (const row of res.data.items || []) {
         (byDeployment[row.app_instance_id] ||= []).push(row);
       }
       setAssignments(byDeployment);
       setGroupable(res.data.groupable || []);
+      setInterfaceFlows(res.data.interface_flows || {});
     } catch (err: any) {
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.loadAssignmentsFailed')));
     }
@@ -349,6 +354,24 @@ export default function DeploymentsEditor({
   }, [applicationId, deploymentDraft, deployments, loadAssignments, offeredCompanies.length, onRefresh, queryClient, t]);
 
   const deleteDeployment = React.useCallback(async (deployment: DeploymentRecord) => {
+    // What the server refuses on: its servers and the interface flows that use it.
+    const servers = new Map((assignments[deployment.id] || []).map((row) => [row.server_id, row.server?.name ?? '']));
+    const flows = interfaceFlows[deployment.id] ?? 0;
+    if (servers.size + flows > 0) {
+      const named = firstThreeNames([...servers.values()], t, locale);
+      const held = t('common:delete.usages.server_assignments', { count: servers.size });
+      await dialogs.alert({
+        title: t('workspace.application.deployments.deleteAria', { env: labelOf(deployment) }),
+        message: t('errors:DEPLOYMENT_IN_USE', {
+          count: servers.size + flows,
+          usages: joinNames([
+            ...(flows > 0 ? [t('common:delete.usages.interface_bindings', { count: flows })] : []),
+            ...(servers.size > 0 ? [named ? `${held} (${named})` : held] : []),
+          ], locale),
+        }),
+      });
+      return;
+    }
     if (!(await dialogs.confirm({
       message: t('workspace.application.deployments.deleteConfirm', { env: labelOf(deployment) }),
       confirmLabel: t('common:buttons.delete'),
@@ -362,7 +385,7 @@ export default function DeploymentsEditor({
     } catch (err: any) {
       setError(getApiErrorMessage(err, t, t('workspace.application.deployments.removeFailed')));
     }
-  }, [dialogs, labelOf, onRefresh, queryClient, t]);
+  }, [assignments, dialogs, interfaceFlows, labelOf, locale, onRefresh, queryClient, t]);
 
   const openAssignmentDialog = React.useCallback((deploymentId: string, assignment?: Assignment) => {
     setAssignmentDraft({
