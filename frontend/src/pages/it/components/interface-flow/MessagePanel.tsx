@@ -67,6 +67,8 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const failed = React.useCallback((e: unknown) => setError(getApiErrorMessage(e, t, t('it:workspace.interface.mapping.errors.saveFailed'))), [t]);
   React.useEffect(() => { reviewLoss().catch(failed); }, [reviewLoss, failed]);
   const routes = new Set(catalog.links.flatMap(l => l.mapping_set_id === message?.id ? [l.output_leg_id + (l.interface_instance_id ?? '')] : [])).size;
+  // A rule written before its fields named an output is in no output's count: the total alone is then right.
+  const counted = loss?.outputs.reduce((sum, o) => sum + o.rule_count, 0) === loss?.rule_count;
   const destination = route ?? (action === 'create' && target ? { output_leg_id: target, interface_instance_id: null } : undefined);
   const label = action === 'create' && destination ? t(editor + 'createLink')
     : action === 'unlink' || action === 'link' ? t(editor + action)
@@ -119,22 +121,23 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
       </PropertyRow>}
       {action === 'unlink' && <Box>{t(editor + 'unlinkNote')}</Box>}
       {action === 'inherit' && <Box>{t(editor + 'inheritNote')}</Box>}
-      {loss && !loss.rule_count && <Box>{routes ? t(editor + 'deleteLinked', { count: routes }) : t('common:delete.cannotUndo')}</Box>}
+      {loss && !loss.rule_count && !routes && <Box>{t('common:delete.cannotUndo')}</Box>}
       {!!loss?.rule_count && <>
         <Box>{t(editor + 'deleteRules', { count: loss.rule_count })} {t('common:delete.cannotUndo')}</Box>
-        {loss.outputs.map(o => {
+        {loss.outputs.filter(o => (counted && o.rule_count) || o.instance_ids.length).map(o => {
           const output = outputs.find(l => l.id === o.leg_id);
           const environments = bindings.flatMap(b => b.interface_leg_id === o.leg_id && o.instance_ids.includes(b.interface_instance_id ?? '')
             ? [environmentLabel(t, b.environment)] : []);
           return <Box key={o.leg_id}>
             <Box sx={{ fontWeight: 500 }}>{output ? outputName(output) : t(editor + 'unknown')}</Box>
-            <Box>{t('it:workspace.interface.mapping.ruleCount', { count: o.rule_count })}</Box>
+            {counted && !!o.rule_count && <Box>{t('it:workspace.interface.mapping.ruleCount', { count: o.rule_count })}</Box>}
             {!!o.instance_ids.length && <Box>{t(editor + 'deleteInstances', {
               count: o.instance_ids.length, environments: [...new Set(environments)].join(', ') })}</Box>}
           </Box>;
         })}
         {graph && <MappingEffects effects={loss.effects} graph={graph} bindings={bindings} />}
       </>}
+      {loss && !!routes && <Box>{t(editor + 'deleteLinked', { count: routes })}</Box>}
       {!!loss?.groups.length && <Box>{t(editor + 'deleteGroups', { names: loss.groups.map(g => g.title).join(', ') })}</Box>}
       {!!loss?.jobs.length && <Box>{t(editor + 'deleteJobs', { names: loss.jobs.map(j => j.name).join(', ') })}</Box>}
     </Stack>

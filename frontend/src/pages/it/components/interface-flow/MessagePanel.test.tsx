@@ -104,6 +104,33 @@ describe('Delivery messages', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
+  it('counts the rules of an output only when every rule names its output', async () => {
+    const graph = { middleware: [], deliveries: [], contributions: [], legs: [
+      { id: output, leg_type: 'load', target_name: 'Sage' }, { id: 'other', leg_type: 'load', target_name: 'BI' }] } as never;
+    const shown = async (counts: [number, number]) => {
+      vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review', rule_count: 2, effects: [], groups: [], jobs: [],
+        outputs: [{ leg_id: output, rule_count: counts[0], instance_ids: ['prod'] }, { leg_id: 'other', rule_count: counts[1], instance_ids: [] }] } });
+      render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+        <KanapDialogProvider>
+          <MessageDialog interfaceId="int" catalog={catalog} action="delete" message={items[1]} graph={graph}
+            bindings={[{ interface_instance_id: 'prod', interface_leg_id: output, environment: 'prod' }] as never} onClose={vi.fn()} onApplied={vi.fn()} />
+        </KanapDialogProvider>
+      </ThemeProvider></QueryClientProvider>);
+      const dialog = await screen.findByRole('dialog');
+      await within(dialog).findByText(/Its 2 mapping rules are deleted with it/);
+      const text = dialog.textContent ?? '';
+      cleanup();
+      return text;
+    };
+    // Rules written before their fields named an output: the total only.
+    for (const counts of [[0, 0], [1, 0]] as Array<[number, number]>) {
+      const text = await shown(counts);
+      expect(text).toContain('Sage1 instance affected (Prod)');
+      expect(text).not.toMatch(/\d rules?(?! are)/);
+    }
+    expect(await shown([2, 0])).toContain('Sage2 rules1 instance affected (Prod)');
+  });
+
   it('returns to the list of the flow from the words that say the instance has its own', async () => {
     vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review' } }).mockResolvedValueOnce({ data: { message_id: null } });
     panel('qa');
