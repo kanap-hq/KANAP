@@ -63,5 +63,10 @@
     "typescript": "^5.9.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@mdxeditor/editor": {
+      "js-yaml": "^4.3.3"
+    }
   }
 }
