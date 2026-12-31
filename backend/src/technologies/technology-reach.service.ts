@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
 import type { LinkSource } from '../common/link-provenance';
 import { deploymentPieces, readDeploymentDesignations } from '../app-instances/deployment-designation';
+import { everyKind, kindAnd } from './software-kind';
 
 /** The pieces of a deployment's label a hosted row carries beside its environment (`deploymentPieces`). */
 export type ReachDeployment = NonNullable<ReturnType<typeof deploymentPieces>>;
@@ -78,13 +79,13 @@ const EDGES = edgesSql('$1');
  */
 const reachFromTechnologiesSql = (tenant: string, technology: string) => `
   reach AS (
-    SELECT at.technology_id, at.id AS link_id, at.asset_id, at.asset_id AS installed_on, at.technology_version_id,
+    SELECT at.technology_id, at.id AS link_id, at.asset_id, at.asset_id AS installed_on, at.technology_version_id, at.installed_version,
            at.source, 0 AS depth, ARRAY[at.asset_id] AS path, false AS through_host
       FROM asset_technologies at
       ${ASSET_IN_SERVICE_JOIN('a0', 'at.asset_id', tenant)}
      WHERE at.tenant_id = ${tenant} AND at.technology_id ${technology}
     UNION ALL
-    SELECT r.technology_id, r.link_id, e.carried, r.installed_on, r.technology_version_id, r.source, r.depth + 1, r.path || e.carried,
+    SELECT r.technology_id, r.link_id, e.carried, r.installed_on, r.technology_version_id, r.installed_version, r.source, r.depth + 1, r.path || e.carried,
            r.through_host OR e.kind = 'contains'
       FROM reach r
       JOIN ${edgesSql(tenant)} e ON e.carrier = r.asset_id
@@ -104,7 +105,7 @@ export const REACH_FROM_TECHNOLOGIES = reachFromTechnologiesSql('$1', '= ANY($2:
  */
 const serversOfTechnologiesSql = (tenant: string, technology: string) => `
   servers_of AS (
-    SELECT DISTINCT at.technology_id, at.technology_version_id, at.asset_id
+    SELECT DISTINCT at.technology_id, at.technology_version_id, at.installed_version, at.asset_id
       FROM asset_technologies at
       JOIN assets sa ON sa.tenant_id = ${tenant} AND sa.id = at.asset_id AND ${assetInServiceSql('sa')} AND sa.is_cluster IS NOT TRUE
      WHERE at.tenant_id = ${tenant} AND at.technology_id ${technology}
@@ -160,6 +161,8 @@ export type ReachedAsset = {
   /** The asset the technology is installed on, when not this one. */
   via_asset_id: string | null;
   technology_version_id: string | null;
+  /** The exact number of the link it is installed by. */
+  installed_version: string | null;
   /** The link row, for a direct link only (removable, editable). */
   link_id: string | null;
   source: LinkSource;
@@ -182,6 +185,8 @@ export type ReachedApplication = {
   /** Hosted: the asset the technology is installed on, when not the server itself. */
   via_asset_id: string | null;
   technology_version_id: string | null;
+  /** The exact number of the declaration, or of the link it is installed by. */
+  installed_version: string | null;
   /** Declared: the link row. */
   link_id: string | null;
   source: LinkSource;
@@ -194,6 +199,8 @@ export type ReachingTechnology = {
   technology_id: string;
   kind: 'installed' | 'carried' | 'hosted' | 'declared';
   technology_version_id: string | null;
+  /** The exact number of the link; carried by several assets, each of their numbers once. */
+  installed_version: string | null;
   /** Hosted: the environment of the instance. */
   environment: string | null;
   /** Hosted: the deployment, and the pieces of its label (an environment may hold several). Null otherwise. */
@@ -208,6 +215,8 @@ export type ReachingTechnology = {
    * members of a cluster), by name. Null otherwise.
    */
   via_asset_ids?: string[] | null;
+  /** Carried to an asset: the exact number of each of its carriers' links, in the order of `via_asset_ids`. Null otherwise. */
+  via_installed_versions?: Array<string | null> | null;
   link_id: string | null;
   source: LinkSource;
   /** True when this installed link is the server's operating system. */
@@ -248,6 +257,19 @@ export function inServiceSql(application: string, instance?: string): string {
   return instance ? `(${active(application)} AND ${active(instance)})` : `(${active(application)})`;
 }
 
+/**
+ * The software `software` of a server speaks for the application `application` that runs there: a
+ * technology does, and what the application itself is (`application_technologies` names it). A utility of
+ * the server does not, nor the software another application of the same server is. One rule for the
+ * reach, the counters and the lists; what is no row of `technologies` (a package) is left as it is.
+ */
+export function hostedForApplicationSql(tenant: string, software: string, application: string): string {
+  return `NOT EXISTS (SELECT 1 FROM technologies hk
+                        WHERE hk.tenant_id = ${tenant} AND hk.id = ${software}${kindAnd('hk', ['utility', 'application'])}
+                          AND NOT (hk.kind = 'application' AND EXISTS (SELECT 1 FROM application_technologies hd
+                                    WHERE hd.tenant_id = ${tenant} AND hd.application_id = ${application} AND hd.technology_id = ${software})))`;
+}
+
 /** A hosting: the instance `i` and its application, both in service. */
 const HOSTING_IN_SERVICE = `JOIN applications ap ON ap.tenant_id = $1 AND ap.id = i.application_id AND ${inServiceSql('ap', 'i')}`;
 /** A declaration `d` whose application is in service. */
@@ -263,7 +285,7 @@ const REACHED_ASSETS_SELECT = `
   SELECT DISTINCT ON (r.technology_id, r.asset_id, r.technology_version_id, r.installed_on)
          r.technology_id, r.asset_id,
          CASE WHEN r.depth = 0 THEN NULL ELSE r.installed_on END AS via_asset_id,
-         r.technology_version_id,
+         r.technology_version_id, r.installed_version,
          CASE WHEN r.depth = 0 THEN r.link_id ELSE NULL END AS link_id,
          r.source, r.depth, r.through_host
     FROM reach r
@@ -354,23 +376,24 @@ export class TechnologyReachService {
        -- One row per instance and server, whatever the roles.
        eff AS MATERIALIZED (SELECT DISTINCT a.app_instance_id, a.asset_id FROM (${effectiveAssignmentsSql({ tenant: '$1' })}) a)
        SELECT h.technology_id, h.application_id, 'hosted' AS kind, h.environment, h.app_instance_id, h.asset_id, h.via_asset_id,
-              h.technology_version_id, NULL::uuid AS link_id, h.source
+              h.technology_version_id, h.installed_version, NULL::uuid AS link_id, h.source
          FROM (
            SELECT DISTINCT ON (r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on)
                   r.technology_id, i.application_id, i.environment, x.app_instance_id, r.asset_id,
                   CASE WHEN r.depth = 0 THEN NULL ELSE r.installed_on END AS via_asset_id,
-                  r.technology_version_id, r.source
+                  r.technology_version_id, r.installed_version, r.source
              FROM reach r
              JOIN eff x ON x.asset_id = r.asset_id
              JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
              ${HOSTING_IN_SERVICE}
-            WHERE r.depth = 0
+            WHERE (r.depth = 0
                OR NOT EXISTS (SELECT 1 FROM eff y
-                               WHERE y.app_instance_id = x.app_instance_id AND y.asset_id = ANY(r.path) AND y.asset_id <> r.asset_id)
+                               WHERE y.app_instance_id = x.app_instance_id AND y.asset_id = ANY(r.path) AND y.asset_id <> r.asset_id))
+              AND ${hostedForApplicationSql('$1', 'r.technology_id', 'i.application_id')}
             ORDER BY r.technology_id, x.app_instance_id, r.asset_id, r.technology_version_id, r.installed_on, r.through_host, r.depth
          ) h
        UNION ALL
-       SELECT d.technology_id, d.application_id, 'declared', NULL, NULL, NULL, NULL, d.technology_version_id, d.id, d.source
+       SELECT d.technology_id, d.application_id, 'declared', NULL, NULL, NULL, NULL, d.technology_version_id, d.installed_version, d.id, d.source
          FROM application_technologies d
         WHERE d.tenant_id = $1 AND d.technology_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}`,
       [tenantId, technologyIds],
@@ -390,25 +413,27 @@ export class TechnologyReachService {
       `WITH RECURSIVE ${CARRIERS_OF_ASSETS},
        found AS (
          SELECT DISTINCT ON (u.asset_id, at.id) u.asset_id, u.carrier_id, u.depth, u.through_host, at.id AS link_id, at.technology_id,
-                at.technology_version_id, at.source, at.is_operating_system
+                at.technology_version_id, at.installed_version, at.source, at.is_operating_system
            FROM up u
            JOIN asset_technologies at ON at.tenant_id = $1 AND at.asset_id = u.carrier_id
           ORDER BY u.asset_id, at.id, u.through_host, u.depth
        )
-       SELECT f.asset_id AS subject_id, f.technology_id, 'installed' AS kind, f.technology_version_id,
+       SELECT f.asset_id AS subject_id, f.technology_id, 'installed' AS kind, f.technology_version_id, f.installed_version,
               NULL::text AS environment, NULL::uuid AS app_instance_id, NULL::uuid AS asset_id, NULL::uuid AS via_asset_id, NULL::uuid[] AS via_asset_ids,
-              f.link_id, f.source, f.is_operating_system, false AS through_host
+              NULL::text[] AS via_installed_versions, f.link_id, f.source, f.is_operating_system, false AS through_host
          FROM found f
         WHERE f.depth = 0
        UNION ALL
-       SELECT c.asset_id, c.technology_id, 'carried', c.technology_version_id, NULL, NULL, NULL,
-              c.via_asset_ids[1], c.via_asset_ids, c.link_ids[1], c.sources[1], false, c.through_host
+       SELECT c.asset_id, c.technology_id, 'carried', c.technology_version_id, c.installed_version, NULL, NULL, NULL,
+              c.via_asset_ids[1], c.via_asset_ids, c.via_installed_versions, c.link_ids[1], c.sources[1], false, c.through_host
          FROM (
            -- One line per technology and version: through a host only when every carrier is.
            SELECT f.asset_id, f.technology_id, f.technology_version_id,
                   array_agg(f.carrier_id ORDER BY lower(ca.name), ca.id) AS via_asset_ids,
+                  array_agg(f.installed_version ORDER BY lower(ca.name), ca.id) AS via_installed_versions,
                   array_agg(f.link_id ORDER BY lower(ca.name), ca.id) AS link_ids,
                   array_agg(f.source ORDER BY lower(ca.name), ca.id) AS sources,
+                  string_agg(DISTINCT f.installed_version, ', ' ORDER BY f.installed_version) AS installed_version,
                   bool_and(f.through_host) AS through_host
              FROM found f
              JOIN assets ca ON ca.tenant_id = $1 AND ca.id = f.carrier_id
@@ -452,23 +477,24 @@ export class TechnologyReachService {
        hosted AS (
          SELECT DISTINCT ON (s.app_instance_id, s.asset_id, at.id)
                 s.application_id, s.app_instance_id, s.environment, s.asset_id, u.carrier_id, u.depth, at.technology_id,
-                at.technology_version_id, at.source
+                at.technology_version_id, at.installed_version, at.source
            FROM servers s
            JOIN up u ON u.asset_id = s.asset_id
            JOIN asset_technologies at ON at.tenant_id = $1 AND at.asset_id = u.carrier_id
-          WHERE u.depth = 0
+          WHERE (u.depth = 0
              OR NOT EXISTS (SELECT 1 FROM servers s2
                              WHERE s2.app_instance_id = s.app_instance_id
-                               AND s2.asset_id = ANY(u.path) AND s2.asset_id <> s.asset_id)
+                               AND s2.asset_id = ANY(u.path) AND s2.asset_id <> s.asset_id))
+            AND ${hostedForApplicationSql('$1', 'at.technology_id', 's.application_id')}
           ORDER BY s.app_instance_id, s.asset_id, at.id, u.depth
        )
-       SELECT c.application_id AS subject_id, c.technology_id, 'hosted' AS kind, c.technology_version_id,
+       SELECT c.application_id AS subject_id, c.technology_id, 'hosted' AS kind, c.technology_version_id, c.installed_version,
               c.environment, c.app_instance_id, c.asset_id,
               CASE WHEN c.depth = 0 THEN NULL ELSE c.carrier_id END AS via_asset_id,
               NULL::uuid AS link_id, c.source
          FROM hosted c
        UNION ALL
-       SELECT d.application_id, d.technology_id, 'declared', d.technology_version_id, NULL, NULL, NULL, NULL, d.id, d.source
+       SELECT d.application_id, d.technology_id, 'declared', d.technology_version_id, d.installed_version, NULL, NULL, NULL, NULL, d.id, d.source
          FROM application_technologies d
         WHERE d.tenant_id = $1 AND d.application_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}`,
       [tenantId, applicationIds],
@@ -480,11 +506,11 @@ export class TechnologyReachService {
    * The servers of each technology of `technologyIds` (`serversOfTechnologiesSql`): one row per
    * technology, version and server in service it is installed on, clusters excluded.
    */
-  async serversOfTechnologies(mg: EntityManager, tenantId: string, technologyIds: string[]): Promise<Array<{ technology_id: string; technology_version_id: string | null; asset_id: string }>> {
+  async serversOfTechnologies(mg: EntityManager, tenantId: string, technologyIds: string[]): Promise<Array<{ technology_id: string; technology_version_id: string | null; installed_version: string | null; asset_id: string }>> {
     if (technologyIds.length === 0) return [];
     return mg.query(
       `WITH ${SERVERS_OF_TECHNOLOGIES}
-       SELECT technology_id, technology_version_id, asset_id FROM servers_of`,
+       SELECT technology_id, technology_version_id, installed_version, asset_id FROM servers_of`,
       [tenantId, technologyIds],
     );
   }
@@ -512,6 +538,7 @@ export class TechnologyReachService {
                JOIN (${effectiveAssignmentsSql({ tenant: '$1' })}) x ON x.tenant_id = $1 AND x.asset_id = r.asset_id
                JOIN app_instances i ON i.tenant_id = $1 AND i.id = x.app_instance_id
                ${HOSTING_IN_SERVICE}
+              WHERE ${hostedForApplicationSql('$1', 'r.technology_id', 'i.application_id')}
              UNION ALL
              SELECT d.technology_id, d.application_id FROM application_technologies d
               WHERE d.tenant_id = $1 AND d.technology_id = ANY($2::uuid[]) AND ${DECLARED_IN_SERVICE}
@@ -552,7 +579,7 @@ export class TechnologyReachService {
          LEFT JOIN servers s ON s.technology_id = t.id
          LEFT JOIN apps a ON a.technology_id = t.id
          LEFT JOIN versions v ON v.technology_id = t.id
-        WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])`,
+        WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])${everyKind('the counters of the rows the caller read')}`,
       [tenantId, technologyIds],
     );
     for (const row of rows) {

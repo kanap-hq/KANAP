@@ -7,10 +7,10 @@ El reparto de responsabilidades es deliberado. Netbox sigue siendo la referencia
 ## Dónde encontrarlo
 
 - Módulo: **Panorama IT**
-- Ruta: **Panorama IT > Configuración**, pestaña **Netbox**
-- Ruta: `/it/settings/netbox`. Las direcciones anteriores `/it/settings?tab=netbox` y `/it/netbox` abren la misma pestaña.
+- Ruta: **Panorama IT > Importación del inventario**, vista **Netbox**, para la revisión. Las correspondencias están en **Panorama IT > Configuración**, pestaña **Netbox**.
+- Dirección: `/it/inventory?source=netbox` para la revisión, `/it/settings/netbox` para las correspondencias. La dirección anterior `/it/netbox` abre la revisión, y `/it/settings?tab=netbox` abre la pestaña.
 - Configuración de la conexión: **Administración > Integraciones**
-- Permiso: `infrastructure:admin`, tanto para la tarjeta de conexión como para la pestaña **Netbox**. Con este permiso, la entrada **Configuración** del menú del Panorama IT aparece aunque usted no vea las listas de la pestaña **Listas**.
+- Permiso: `infrastructure:admin`, para la tarjeta de conexión, la revisión y la pestaña **Netbox**. Con este permiso, la entrada **Configuración** del menú del Panorama IT aparece aunque usted no vea las listas de la pestaña **Listas**.
 - Disponible en la nube y en la edición on-premise. No hay ningún indicador de funcionalidad que activar.
 
 ---
@@ -43,13 +43,13 @@ El icono de información junto a un campo indica dónde encontrar su valor.
 
 **Probar** hace una llamada de solo lectura con los valores de la tarjeta, guardados o no, en cuanto la dirección y el token están introducidos. La línea de estado arriba a la derecha de la tarjeta indica el resultado: «Última prueba correcta el …» con la versión de Netbox encontrada, o el motivo del fallo. Ejecútela después de cada cambio de dirección o de token. La prueba de los valores guardados se conserva y vuelve a mostrarse cuando regresa a la página, con la versión o el motivo; la prueba de valores sin guardar se muestra hasta que sale de la página. Sin prueba, la línea de estado indica **Guardado, aún sin probar** o **Nunca probado**, y **Cambios sin guardar** mientras la tarjeta tenga cambios. **Guardar** está disponible en cuanto algo cambia. Una vez guardada la configuración, la tarjeta ofrece un enlace **Configurar la sincronización**, que lleva a la pestaña **Netbox** de **Panorama IT > Configuración**.
 
-**Quitar la conexión.** Vacíe la dirección, guarde y confirme. Kadratis elimina la dirección y el token, desactiva la conexión y la sincronización automática, y escribe una entrada en el registro de auditoría. Los activos importados se conservan, con su vínculo a Netbox, y también sus correspondencias. Una nueva conexión vuelve a empezar con una sincronización que usted aplica antes de que se reanude la ejecución horaria.
+**Quitar la conexión.** Vacíe la dirección, guarde y confirme. Kadratis elimina la dirección y el token, desactiva la conexión y la sincronización automática, y escribe una entrada en el registro de auditoría. Los activos importados se conservan, con su vínculo a Netbox, y también sus correspondencias, salvo las de los clústeres. Una nueva conexión le pide que rehaga las de los clústeres y vuelve a empezar con una sincronización que usted inicia antes de que se reanude la ejecución horaria.
 
 ---
 
 ## Elegir qué se importa
 
-En la pestaña **Netbox**, abra **Correspondencias**. Ahí hay cuatro tablas. Las dos primeras deciden todo el alcance de la importación.
+La pestaña **Netbox** de **Panorama IT > Configuración** contiene cuatro tablas. Las dos primeras deciden todo el alcance de la importación.
 
 - **Rol de Netbox > Tipo de activo**. Cada rol de equipo que Netbox conoce recibe un tipo de activo, o **No importar**.
 - **Sitio de Netbox > Ubicación**. Cada sitio de Netbox recibe una de sus ubicaciones, o **No importar**.
@@ -60,7 +60,7 @@ Un tipo de activo elegido para un rol está en uso mientras la correspondencia e
 
 Una fila adicional acompaña a los roles: **Máquinas virtuales**. Todas las máquinas virtuales que contiene Netbox pasan por esa única fila, sea cual sea el rol que Netbox les dé, así que una sola decisión cubre el conjunto. Una máquina virtual toma el sitio de su clúster cuando no lleva uno propio.
 
-Cada fila muestra cuántos equipos y máquinas virtuales cubre, de modo que puede ver qué va a traer una elección. Cuando un nombre de Netbox coincide claramente con uno suyo, la fila viene rellenada y marcada como **Sugerido**. Una sugerencia es solo una propuesta: nada se usa hasta que se guarda. Una elección se guarda en cuanto la hace. Una sugerencia solo se guarda si la conserva. Mientras haya sugerencias pendientes, un aviso en la parte superior de la pestaña indica cuántas son, con **Conservar las sugerencias** al lado. Si pulsa **Sincronizar ahora** antes de que haya algún rol o algún sitio guardado, la vista previa lo indica y le devuelve a esta pestaña en lugar de enumerar todos los objetos como omitidos.
+Cada fila muestra cuántos equipos y máquinas virtuales cubre, de modo que puede ver qué va a traer una elección. Cuando un nombre de Netbox coincide claramente con uno suyo, la fila viene rellenada y marcada como **Sugerido**. Una sugerencia es solo una propuesta: nada se usa hasta que se guarda. Una elección se guarda en cuanto la hace. Una sugerencia solo se guarda si la conserva. Mientras haya sugerencias pendientes, un aviso en la parte superior de la pestaña indica cuántas son, con **Conservar las sugerencias** al lado. Mientras no haya ningún rol o ningún sitio guardado, la revisión lo indica y le devuelve a esta pestaña.
 
 Asignar un sitio de Netbox también trae sus ubicaciones de Netbox como sub-ubicaciones de la ubicación que haya elegido. Solo las ubicaciones de primer nivel de ese sitio, y solo aquellas en las que realmente se encuentra un equipo importado. Un equipo situado más abajo, en «Edificio A > Planta 1 > Sala 101», se asocia a «Edificio A»: Kadratis registra dónde está un equipo al nivel de un sitio y un edificio, no de una sala. No hay nada que configurar para esto.
 
@@ -80,17 +80,17 @@ Netbox concede permisos de lectura por tipo de objeto, así que un token autoriz
 
 La sección **Clústeres** asocia cada clúster de Netbox con un clúster de su espacio de trabajo: un activo marcado como clúster y en servicio. Cada fila muestra cuántas máquinas virtuales contiene el clúster de Netbox. Se sugiere un clúster con el mismo nombre y, como en el resto, una sugerencia solo cuenta una vez guardada.
 
-En la siguiente ejecución, cada máquina virtual de un clúster asociado se añade a las relaciones **Contiene** del clúster correspondiente. Una tecnología instalada en el clúster llega entonces a la máquina y a las aplicaciones alojadas en ella. Una máquina cuyo único cambio es su clúster aparece en **Por actualizar**, con una línea **Clúster**. Una máquina que crea la ejecución entra en su clúster de inmediato.
+En la siguiente ejecución, cada máquina virtual de un clúster asociado se añade a las relaciones **Contiene** del clúster correspondiente. Una tecnología instalada en el clúster llega entonces a la máquina y a las aplicaciones alojadas en ella. Una máquina cuyo único cambio es su clúster aparece en **Fichas actualizadas**, con una línea **Clúster**. Una máquina que crea la ejecución entra en su clúster de inmediato.
 
-Cuando un host miembro del clúster asociado contiene hoy la máquina, vincularla al clúster sustituye el vínculo del host. La vista previa lo muestra en la fila de la máquina, con una línea **Ubicación** del host al clúster. Consulte [Máquinas virtuales en un clúster](assets.md#virtual-machines-on-a-cluster).
+Cuando un host miembro del clúster asociado contiene hoy la máquina, vincularla al clúster sustituye el vínculo del host. La revisión lo muestra en la fila de la máquina, con una línea **Ubicación** del host al clúster. Consulte [Máquinas virtuales en un clúster](assets.md#virtual-machines-on-a-cluster).
 
 Fuera de ese caso, la importación solo añade:
 
-- Una máquina que ya está en otro clúster se queda ahí. La vista previa lo indica en la fila de la máquina, para que pueda quitar esa relación a mano si está desfasada.
+- Una máquina que ya está en otro clúster se queda ahí. Un aviso en **Lo que va a cambiar** lo indica antes de actualizar, para que pueda quitar esa relación a mano si está desfasada.
 - Cambiar una correspondencia añade las máquinas al nuevo clúster y las mantiene en el antiguo.
 - Una máquina que saca de su clúster vuelve en la siguiente ejecución, mientras esté en ese clúster de Netbox y la correspondencia exista. Para sacarla de forma definitiva, quite primero la correspondencia y después la relación.
 
-Un clúster de Netbox que quede en **Sin correspondencia** no vincula nada y no bloquea la importación. La vista previa lo menciona una vez. Una correspondencia con un activo eliminado, retirado o que ya no es un clúster tampoco vincula nada, y cada ejecución la señala como aviso. No le impide guardar las demás correspondencias.
+Un clúster de Netbox que quede en **Sin correspondencia** no vincula nada y no bloquea la importación. Los avisos de **Lo que va a cambiar** lo mencionan una vez. Una correspondencia con un activo eliminado, retirado o que ya no es un clúster tampoco vincula nada, y cada ejecución la señala como aviso. No le impide guardar las demás correspondencias.
 
 Los hosts no se vinculan: los miembros de un clúster los sigue gestionando usted desde la ficha del clúster. Si el token de API no puede leer los clústeres, la sección lo indica y el resto de la pestaña sigue funcionando.
 
@@ -98,33 +98,42 @@ Los hosts no se vinculan: los miembros de un clúster los sigue gestionando uste
 
 ## La primera sincronización
 
-Pulse **Sincronizar ahora**. Kadratis lee Netbox y muestra **Revisar antes de aplicar** antes de escribir nada.
+En la pestaña **Netbox**, haga clic en **Sincronizar ahora**, o abra **Panorama IT > Importación del inventario** y elija **Netbox**. Kadratis lee Netbox y muestra lo que ha encontrado, sin escribir nada. **Volver a leer Netbox** actualiza las listas.
 
-La vista previa está agrupada:
+La pantalla tiene las mismas partes que para un archivo o GLPI. Consulte [Importación del inventario](inventory-import.md).
 
-- **Sub-ubicaciones**: las filas compartidas que la ejecución crea, adopta o renombra, enumeradas una vez cada una con la ubicación a la que pertenecen y cuántos equipos acaban en ellas. Renombrar una ubicación de Netbox aparece aquí como una sola línea, no como el movimiento de cada activo.
-- **Por crear**: objetos sin equivalente en su espacio de trabajo. Se van a crear.
-- **Por actualizar**: objetos asociados a un activo existente que difiere. Todavía no se ha modificado nada, los valores se escriben cuando usted aplica. Cada uno enumera los campos que cambian, campo por campo, como `antes → después`.
-- **Por decidir**: objetos sobre los que Kadratis no decide por su cuenta. No les pasa nada hasta que los resuelva, aquí o más tarde en la página.
-- **Omitidos**: objetos fuera de alcance, contados por motivo (rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted). Se nombran los 20 primeros objetos de cada motivo y después el número de los demás.
-- **Ausentes de Netbox**: activos que una ejecución anterior vinculó y cuyo objeto de Netbox ha desaparecido.
-- **Avisos**: valores que Netbox devuelve y que Kadratis no ha podido retomar, por ejemplo un sistema operativo que Kadratis no encuentra entre sus tecnologías. Un objeto que no tiene nada que cambiar pero sí algo que señalar aparece también aquí.
+Si sus fichas ya coinciden con Netbox, no hay nada que cambiar. Haga clic una vez en **Vincular las fichas**, para que la sincronización automática pueda ejecutarse.
 
-Léala y pulse **Aplicar**. Los objetos que ya son idénticos se cuentan como sin cambios y no se tocan en absoluto. Un inventario grande se revisa en lotes de 500. **Aplicar este lote** solo escribe lo que la vista previa enumera; todo lo demás se deja exactamente como está. La página indica después cuántos objetos siguen en espera y ofrece **Revisar el lote siguiente**, hasta que no quede nada. Una sincronización que usted inicia nunca crea ni modifica un objeto que no se le haya mostrado. Los objetos fuera de alcance quedan aparte, en **Omitidos**, de modo que nunca ocupan el lugar de un objeto que usted debe leer. El filtro de la parte superior restringe la lista a un objeto o a un nombre de activo.
+### Su respuesta
 
-### Corregir la vista previa antes de aplicar
+Kadratis solo le pregunta lo que no sabe. Sin respuesta, la fila espera, y lo demás se puede escribir.
 
-Kadratis solo puede reconocer un activo por su número de serie, su nombre de host o su nombre. Un equipo que usted ha renombrado, sin ninguno de estos datos en común, aparece en **Por crear** y se crearía por segunda vez. La vista previa le permite resolverlo antes. Una fila para la que Kadratis propone algo tiene un botón, **Vincular en su lugar** en **Por crear** y **Por actualizar**, **Decidir** en los objetos que necesitan una decisión. Un objeto ya vinculado por una ejecución anterior no lo tiene: está resuelto, y la fila solo muestra lo que cambia. Una primera asociación indica en qué se basa («Reconocido por su número de serie»), para que pueda detectar un error. El botón abre estas opciones:
+- **¿Es su activo PAR-ESX-01?** o **¿Qué activo es?**: elija el activo correcto, o **Activo nuevo**. **Otra cosa** abre una búsqueda.
+- **Netbox ya no lo tiene. ¿Retirar su ficha?**: consulte [Ausentes de Netbox](#ausentes-de-netbox).
+- **La última vez no se pudo escribir.**: a continuación se indica el motivo.
 
-- **Vincular a un activo existente**: busque el activo y selecciónelo. La fila pasa a **Por actualizar** y muestra lo que Netbox va a cambiar en ese activo, campo por campo, para que siga leyendo antes de aplicar.
-- **Crear un activo nuevo**: para un objeto clasificado en **Por decidir**, o para uno que Kadratis ha asociado al activo equivocado.
-- **No importar este objeto**: el objeto queda fuera de esta sincronización y de las siguientes. Ningún activo se modifica. Pasa a **Resueltos por usted** en la vista previa y, una vez aplicado, a **Ignorados** en la página, donde podrá recuperarlo más tarde.
+**Ignorar** deja el objeto fuera de esta sincronización y de las siguientes. Ningún activo se modifica.
 
-Una fila sobre la que ha decidido lo indica y ofrece **Deshacer**. Cuando varios objetos clasificados en **Por decidir** tienen un único activo sugerido, **Vincular los N objetos que solo tienen una sugerencia** los resuelve todos de una vez. Pasan a **Por actualizar**, donde lee lo que cambia antes de aplicar.
+### Lo que va a cambiar
 
-No se escribe nada mientras decide. Sus decisiones se aplican junto con todo lo demás cuando pulsa **Aplicar**, y se mantienen después: la sincronización automática sigue los vínculos que usted ha creado. Cerrar la vista previa los descarta.
+- **Activos nuevos**: objetos sin equivalente en su espacio de trabajo.
+- **Fichas actualizadas**: objetos asociados a un activo existente. Cada uno enumera los campos que cambian, como `antes → después`.
+- **Fichas retiradas**: las fichas que usted ha elegido retirar.
+- **Sub-ubicaciones**: las que la actualización crea, vincula o renombra.
 
-La aplicación se ejecuta en segundo plano. La página la sigue y se actualiza sola cuando termina.
+Debajo están los **Avisos**, por ejemplo un sistema operativo que Kadratis no encuentra entre sus tecnologías.
+
+Lea primero **Activos nuevos**. Kadratis reconoce un activo por su número de serie, su nombre de host o su nombre. Un equipo que usted ha renombrado, sin ninguno de estos datos en común, aparece ahí y se crearía por segunda vez. Una primera asociación indica en qué se basa («Reconocido por su número de serie.»), para que pueda detectar un error. **Modificar** vincula el objeto con el activo correcto, lo convierte en un activo nuevo o lo ignora. Un objeto ya vinculado por una ejecución anterior no tiene este botón: la fila solo muestra lo que cambia.
+
+**Deshacer** anula su propia respuesta. **Ver lo que se deja de lado (12)** agrupa por motivo los objetos que se dejan fuera: rol sin correspondencia, sitio sin correspondencia, sin nombre en Netbox, ignorado por usted, fichas que se quedan como están. **Retomar** devuelve un objeto que usted ignoró a las preguntas o a los cambios.
+
+**Ignorar** y **Conservar** se guardan de inmediato. Los vínculos, los activos nuevos y las fichas por retirar se conservan en la pestaña abierta del navegador hasta que actualiza, y el navegador le avisa antes de cerrarla o recargarla.
+
+### Actualizar Kadratis
+
+Haga clic en **Actualizar Kadratis (42)**. Un clic escribe lo que enumera la página, y solo eso. La actualización se ejecuta en segundo plano; después, una línea indica lo que se ha hecho y lo que aún espera una respuesta. La sincronización automática sigue entonces los vínculos que usted ha creado.
+
+Un inventario grande se trata por partes de 500 objetos. Una línea indica cuántos más están en espera: aparecen después de la actualización.
 
 ---
 
@@ -137,14 +146,14 @@ Una primera importación en un Kadratis ya poblado tiene que encontrar los activ
 3. **El nombre de host**, tomado entero. `par-esx-01.example.com` en Netbox es el activo cuyo nombre de host está escrito así. También es el activo `par-esx-01` cuando `example.com` es uno de sus dominios, porque ese sufijo lo declaró usted mismo.
 4. **El nombre del activo**, ignorando mayúsculas, leído de la misma manera.
 
-Si un paso encuentra exactamente un activo, esa es la asociación. Si encuentra varios, Kadratis se detiene ahí y clasifica el objeto en **Por decidir** con los candidatos enumerados. Nunca fusiona por conjetura.
+Si un paso encuentra exactamente un activo, esa es la asociación. Si encuentra varios, Kadratis se detiene ahí y le pregunta en **Su respuesta**, con los candidatos enumerados. Nunca fusiona por conjetura.
 
 **Dos señales son propuestas, nunca asociaciones.** Cuando ninguno de los cuatro pasos identifica el objeto, Kadratis busca un parecido en lugar de crear sin más.
 
 - **Un nombre que empieza igual.** Un activo cuyo nombre o nombre de host solo coincide con la primera parte del nombre de Netbox, hasta el primer punto, se ofrece como candidato. En un inventario que nombra los equipos `dl3.robot-15ms.ie2000`, esa primera parte es un edificio y no una máquina, y un único activo llamado `dl3` absorbería toda la planta sin hacer ruido.
 - **Una dirección ya asignada.** Un activo que ya lleva la dirección principal del objeto se ofrece del mismo modo. Las direcciones se reutilizan, se comparten entre los miembros de un clúster o simplemente están obsoletas.
 
-En los dos casos el objeto no se crea. Pasa a **Por decidir** con ese activo como sugerencia, bajo «Un activo tiene un nombre parecido. Decida si es el mismo equipo.» o «Un activo ya usa la dirección...», y un clic lo resuelve. Ninguna de las dos señales vincula nada por sí sola, ni siquiera cuando se encuentra un único activo: un vínculo equivocado dejaría que Netbox sobrescribiera el activo equivocado. La sincronización automática sigue la misma regla y no escribe nada para un objeto así, de modo que un equipo nuevo de Netbox nunca se convierte en un duplicado a sus espaldas.
+En los dos casos el objeto no se crea. **Su respuesta** le pregunta por él, con ese activo como respuesta propuesta y el motivo: «Un activo tiene un nombre parecido. Decida si es el mismo equipo.» o «Un activo ya usa la dirección...». Un clic lo resuelve. Ninguna de las dos señales vincula nada por sí sola, ni siquiera cuando se encuentra un único activo: un vínculo equivocado dejaría que Netbox sobrescribiera el activo equivocado. La sincronización automática sigue la misma regla y no escribe nada para un objeto así, de modo que un equipo nuevo de Netbox nunca se convierte en un duplicado a sus espaldas.
 
 Otras dos reglas mantienen el resultado limpio:
 
@@ -170,6 +179,8 @@ Otras dos reglas mantienen el resultado limpio:
 
 En un activo vinculado a Netbox, un campo gestionado aparece como **Gestionado por Netbox** y no se puede editar. Cámbielo en Netbox y la siguiente ejecución lo trae. Todo lo demás del activo sigue siendo editable como siempre.
 
+**Cuando también se lee el inventario de GLPI, el sistema operativo viene de GLPI.** Netbox conserva los demás campos y vuelve a dar el sistema operativo cuando GLPI ya no ve el servidor. Vea [GLPI y Netbox juntos](inventory-import.md#glpi-y-netbox-juntos).
+
 **Solo se bloquean los campos que Netbox rellena de verdad para ese objeto.** Netbox no tiene noción de dominio, un equipo a menudo no tiene plataforma y a veces no tiene dirección principal. Esos campos quedan para que los complete usted y, como una sincronización nunca escribe un valor vacío, lo que escriba ahí nunca se sobrescribe. La página del activo lo dice en una línea: «Netbox rellena los campos que proporciona. Los demás puede completarlos usted.»
 
 Cada ejecución actualiza esa lista, incluso en un objeto en el que no cambió nada. Añada una plataforma en Netbox y el sistema operativo se retoma en la siguiente ejecución, y queda bloqueado a partir de ahí. Un activo importado antes de este comportamiento mantiene todos sus campos bloqueados hasta su próxima sincronización.
@@ -184,7 +195,7 @@ La página del activo lleva además una línea **Origen**: cuándo se hizo la ú
 
 **Un punto solo es un dominio si usted lo dice.** Un nombre de Netbox se divide en nombre de host y dominio cuando termina con un sufijo DNS de su lista de dominios, en **Panorama IT > Configuración**. Gana el sufijo más largo, así que un nombre acabado en `corp.example.com` toma ese dominio y no `example.com`. Todo lo demás es simplemente un nombre: `dl3.robot-15ms.ie2000` pasa a ser el nombre de host tal cual, puntos incluidos, y el dominio queda intacto. No se señala nada, porque no hay nada que corregir. Para que se reconozca un sufijo, añada el dominio en la configuración: la siguiente ejecución divide el nombre por sí sola.
 
-Los activos importados antes de esta regla, cuyo nombre de host se cortaba en el primer punto, los corrige la siguiente ejecución. La corrección aparece en la vista previa como un cambio de nombre de host cualquiera.
+Los activos importados antes de esta regla, cuyo nombre de host se cortaba en el primer punto, los corrige la siguiente ejecución. La corrección aparece en la revisión como un cambio de nombre de host cualquiera.
 
 **Los cambios de nombre se entienden.** Una diferencia de mayúsculas no es un cambio de nombre. Un sufijo de dominio que usted haya declarado, tampoco: `PAR-ESX-01` y `par-esx-01.example.com` son la misma máquina que `par-esx-01` cuando `example.com` es uno de sus dominios.
 
@@ -197,9 +208,9 @@ Los activos importados antes de esta regla, cuyo nombre de host se cortaba en el
 | Decommissioning | Obsoleto |
 | Cualquier otro | Se deja sin cambios, con un aviso |
 
-**Offline, Failed y Paused siguen a la vista.** El ciclo de vida se mantiene en Activo, porque el equipo sigue en servicio sobre el papel. Kadratis conserva el estado de Netbox y lo muestra como un aviso: en el activo, junto a su origen («Estado en Netbox: Averiado»), en la lista de objetos vinculados y entre las advertencias de la vista previa. Si en Netbox solo cambia este estado, el activo no se reescribe.
+**Offline, Failed y Paused siguen a la vista.** El ciclo de vida se mantiene en Activo, porque el equipo sigue en servicio sobre el papel. Kadratis conserva el estado de Netbox y lo muestra como un aviso: en el activo, junto a su origen («Estado en Netbox: Averiado»), en la lista de fichas vinculadas y entre los avisos que se muestran antes de actualizar. Si en Netbox solo cambia este estado, el activo no se reescribe.
 
-Una sincronización nunca pone un activo en **Retirado**. Retirar un equipo es una decisión que toma usted, desde la lista **Ausentes de Netbox**.
+Una sincronización nunca pone por sí sola un activo en **Retirado**. Retirar un equipo es decisión de usted: consulte [Ausentes de Netbox](#ausentes-de-netbox).
 
 **El entorno se establece una sola vez.** Los activos nuevos reciben el entorno elegido en la tarjeta de la integración. Las ejecuciones posteriores no lo tocan nunca, así que puede corregirlo y se queda corregido.
 
@@ -215,7 +226,7 @@ Una sincronización nunca pone un activo en **Retirado**. Retirar un equipo es u
 
 **Dos ubicaciones con el mismo nombre en un mismo sitio.** Netbox permite «Sala técnica» y «sala técnica» una junto a otra, Kadratis no. La primera que se importa gana, y la otra se señala como aviso. Lo mismo ocurre cuando dos sitios de Netbox están asignados a la misma ubicación y ambos contienen una ubicación con el mismo nombre.
 
-**Si Netbox no devuelve sus ubicaciones**, la ejecución continúa con los equipos y deja todas las sub-ubicaciones intactas, con una nota en la vista previa que lo indica. Una asignación parcial sería peor que ninguna.
+**Si Netbox no devuelve sus ubicaciones**, la ejecución continúa con los equipos y deja todas las sub-ubicaciones intactas, con una nota que lo indica antes de actualizar. Una asignación parcial sería peor que ninguna.
 
 **Un activo nuevo toma el proveedor de su ubicación** cuando ese proveedor existe en su configuración IT, y «Otro» en caso contrario. Netbox no tiene noción de proveedor de alojamiento.
 
@@ -229,9 +240,9 @@ Una sincronización nunca pone un activo en **Retirado**. Retirar un equipo es u
 
 ## Sincronización automática
 
-Active **Sincronización automática** en la tarjeta de la integración y Kadratis ejecuta el mismo trabajo cada hora, aplicando los cambios sin vista previa. El conmutador es por espacio de trabajo, y solo se visitan los espacios de trabajo que lo han activado. El trabajo horario nunca hace la primera importación: empieza cuando usted ha aplicado una sincronización y esta ha terminado sin errores. Hasta entonces el conmutador puede estar activado sin que se ejecute nada. Una dirección que lleva a otro servidor Netbox cuenta como una nueva primera importación. Lo mismo ocurre mientras una revisión no ha terminado: mientras haya objetos esperando su lote, el trabajo horario queda en pausa, porque importaría lo que nadie ha leído. Se reanuda en cuanto una sincronización que usted aplique no deje nada en espera.
+Active **Sincronización automática** en la tarjeta de la integración y Kadratis ejecuta el mismo trabajo cada hora, escribiendo los cambios sin vista previa. El conmutador es por espacio de trabajo, y solo se visitan los espacios de trabajo que lo han activado. El trabajo horario nunca hace la primera importación: empieza cuando usted ha iniciado una sincronización desde la revisión, con **Actualizar Kadratis** o **Vincular las fichas**, y esta ha terminado sin errores. Hasta entonces el conmutador puede estar activado sin que se ejecute nada. Una dirección que lleva a otro servidor Netbox cuenta como una nueva primera importación. Cada activo se reconoce por su número de serie, o por su nombre cuando no tiene. Los demás vuelven a pasar por la revisión, y usted rehace las correspondencias de los clústeres. El trabajo horario también queda en pausa mientras una revisión no ha terminado y haya objetos esperando la parte siguiente, porque importaría lo que nadie ha leído. Se reanuda en cuanto una de sus actualizaciones no deje nada en espera.
 
-Los objetos que necesitan una decisión no se resuelven nunca de forma automática. Se acumulan en **Por decidir** y le esperan.
+Los objetos que necesitan una respuesta no se resuelven nunca de forma automática. Le esperan en **Su respuesta**.
 
 Las sub-ubicaciones también las crea y renombra la ejecución automática. Un espacio de trabajo cuyo primer import ya está hecho las recibe en la siguiente ejecución horaria, sin vista previa previa.
 
@@ -241,27 +252,20 @@ Una ejecución manual y una ejecución programada no pueden solaparse: si ya hay
 
 ## La pestaña Netbox
 
-La pestaña **Netbox** de **Panorama IT > Configuración** es donde se trabaja una vez configurada la conexión. La banda superior muestra la última ejecución: cuándo fue, si se inició a mano o de forma automática, cuánto duró, su resultado, y cuántos objetos están vinculados o necesitan atención.
+La pestaña **Netbox** de **Panorama IT > Configuración** muestra la última ejecución: cuándo fue, si se inició a mano o de forma automática, cuánto duró, su resultado, y cuántos objetos están vinculados o necesitan atención. **Sincronizar ahora** abre la revisión. Debajo están las cuatro tablas de correspondencias.
 
-Debajo, la pestaña **Objetos** enumera todos los objetos de Netbox dentro del alcance, filtrados por estado.
+## Las fichas vinculadas
 
-La columna **Tipo** muestra el tipo de activo del activo vinculado, «Servidor físico» o «Máquina virtual» en lugar de la palabra «Equipo» para todo. Un objeto que todavía no tiene activo muestra su tipo de Netbox en gris, porque de momento no hay más que decir. Junto a los filtros de estado, un campo de búsqueda acota la lista. Busca en el nombre de Netbox, el nombre del activo y la referencia del activo, y la lista sigue al campo poco después de que deje de escribir.
+Al final de la revisión, **Ver las 240 fichas vinculadas a Netbox** abre la lista de los objetos unidos a un activo, con su tipo, su activo, el último mensaje y la fecha en que se vieron por última vez. El campo de búsqueda busca en el nombre de Netbox, el nombre del activo y la referencia del activo. Haga clic en el nombre para abrir el objeto en Netbox, o en el activo para abrir su ficha.
 
-| Estado | Qué significa | Qué puede hacer |
-|--------|---------------|-----------------|
-| **Por decidir** | Varios activos podrían ser este objeto, dos objetos han llegado al mismo activo, un activo tiene un nombre parecido, o un activo ya lleva la dirección IP del objeto. | **Vincular a...** uno de los candidatos, **Crear un activo**, o **Ignorar**. |
-| **Ausentes de Netbox** | El objeto ha desaparecido de Netbox. El activo queda intacto. | **Marcar el activo como retirado**, **Ignorar**, o dejarlo. |
-| **Errores** | El objeto no se ha podido escribir, con el motivo en la columna Mensaje. | Corrija la causa y vuelva a ejecutar, o **Ignorar** el objeto. |
-| **Ignorados** | Le ha dicho a Kadratis que deje este objeto en paz. Se omite en cada ejecución. | **Dejar de ignorar** lo devuelve a la lista. Cuando el registro no contiene nada que decidir, lo retira en su lugar y el objeto se vuelve a evaluar en la siguiente sincronización. |
-| **Vinculados** | El objeto y el activo están asociados y al día. | Abra cualquiera de los dos lados desde la fila. |
+## Ausentes de Netbox
 
-Cada fila enlaza con el objeto en Netbox y con el activo, con su referencia `AST-`.
+**Kadratis nunca elimina un activo.** Cuando un objeto desaparece de Netbox, el activo, sus vínculos y su historial se quedan exactamente como están. **Su respuesta** le pregunta qué hacer:
 
-Vincular o crear desde esta página aplica los valores de Netbox de inmediato. Lee ese único objeto en Netbox, así que sigue siendo rápido en un inventario grande. Los mensajes y los avisos se muestran en su propio idioma.
+- **Retirar la ficha** pone el ciclo de vida del activo en Retirado en la próxima actualización y conserva todo lo demás.
+- **Conservar** deja el activo como está, y la pregunta no vuelve mientras el objeto falte. La ficha queda entonces entre lo que se deja de lado, en **Fichas que se quedan como están**, donde **Retomar** vuelve a plantear la pregunta.
 
-### Ausentes de Netbox
-
-**Kadratis nunca elimina un activo.** Cuando un objeto desaparece de Netbox, el activo, sus vínculos y su historial se quedan exactamente como están, y el objeto se enumera como ausente para que usted decida. **Marcar el activo como retirado** pone el ciclo de vida en Retirado y conserva todo lo demás.
+Cuando GLPI todavía ve el servidor, solo se ofrece **Conservar**.
 
 Se aplican dos salvaguardas. No se señala nada como ausente cuando la llamada a Netbox ha fallado, ni cuando Netbox ha devuelto un inventario vacío: una interrupción no es un desmantelamiento. Y un activo cuyo objeto de Netbox ha desaparecido vuelve a estar libre, así que la misma máquina recreada en Netbox se vincula de nuevo a él en lugar de crear un duplicado.
 
@@ -271,7 +275,7 @@ Se aplican dos salvaguardas. No se señala nada como ausente cuando la llamada a
 
 Hay un widget **Sincronización con Netbox** disponible en su panel de control personal. Está desactivado de forma predeterminada. Para activarlo, haga clic en **Personalizar la página de inicio**, luego en **Añadir un mosaico** en la sección **Panorama IT**, y elija **Sincronización con Netbox**. Consulte [Personalizar su panel](my-dashboard.md#customizing-the-budget-section). El widget necesita `infrastructure:admin`, como el resto de la integración.
 
-El widget no molesta cuando no hay nada que hacer: una línea que dice que la sincronización está al día, con la hora de la última ejecución. Cuando algo necesita atención, enumera solo lo que la necesita: objetos por decidir, activos ausentes de Netbox, errores, o una ejecución fallida. Cada línea abre la lista filtrada correspondiente.
+El widget no molesta cuando no hay nada que hacer: una línea que dice que la sincronización está al día, con la hora de la última ejecución. Cuando algo necesita atención, enumera solo lo que la necesita: objetos que esperan una respuesta, activos ausentes de Netbox, errores, o una ejecución fallida. Cada línea abre la revisión, donde usted lo resuelve.
 
 ---
 
@@ -283,8 +287,8 @@ El widget no molesta cuando no hay nada que hacer: una línea que dice que la si
 | Esta dirección apunta a una red privada | La edición en la nube solo llega a direcciones públicas. Publique Netbox en una dirección que Kadratis pueda alcanzar, o ejecute Kadratis on-premise junto a él. |
 | No se ha podido comprobar el certificado de Netbox | Netbox presenta un certificado en el que Kadratis no confía. Instale un certificado de confianza, o active **Ignorar los errores de certificado** si el certificado es suyo. |
 | El servidor de Netbox no ha respondido a tiempo | Netbox está lento, inaccesible, o detrás de un cortafuegos que descarta la llamada. Compruébelo desde el servidor de Kadratis y luego suba el tiempo de espera de las solicitudes si la instancia es simplemente grande. |
-| Los objetos aparecen como omitidos, con el motivo «Rol sin correspondencia» o «Sitio sin correspondencia» | Es lo esperado para todo lo que dejó en **No importar**. Si no debía omitirse, asigne el rol o el sitio y vuelva a ejecutar. |
-| Un aviso dice que un sistema operativo no está en su catálogo | La plataforma de Netbox no tiene correspondencia en **Correspondencias > Sistemas operativos**, y su nombre no coincide con ninguna tecnología de la familia **Sistema operativo** ni con ningún sistema operativo del catálogo. Asóciela en la pestaña Correspondencias, o añada la tecnología en **Panorama IT > Tecnologías**, y vuelva a ejecutar. El sistema operativo se deja sin cambios hasta entonces. |
+| Los objetos se dejan de lado, con el motivo «Rol sin correspondencia» o «Sitio sin correspondencia» | Es lo esperado para todo lo que dejó en **No importar**. Si los quiere, asigne el rol o el sitio y vuelva a leer Netbox. |
+| Un aviso dice que un sistema operativo no está en su catálogo | La plataforma de Netbox no tiene correspondencia en **Correspondencias > Sistemas operativos**, y su nombre no coincide con ninguna tecnología de la familia **Sistema operativo** ni con ningún sistema operativo del catálogo. Asóciela ahí, o añada la tecnología en **Panorama IT > Tecnologías**, y vuelva a ejecutar. El sistema operativo se deja sin cambios hasta entonces. |
 | «Netbox no ha devuelto sus plataformas» | El token de API no puede leer las plataformas. Déle permiso sobre `dcim.platform` en Netbox, o déjelo así: los equipos se siguen importando y solo queda fuera la correspondencia de sistemas operativos. |
 | Un activo acaba con el nombre completo de Netbox como nombre de host | El nombre no termina con un sufijo DNS de su lista de dominios, así que Kadratis lo conserva tal cual. Es el resultado esperado para un nombre cuyos puntos forman parte del nombre. Si de verdad es un dominio, añádalo en **Panorama IT > Configuración** y vuelva a ejecutar. |
 | La ejecución ha fallado después de unos pocos objetos | Diez objetos seguidos no se han podido guardar, así que la ejecución se ha detenido. La causa suele ser la misma para todos, y los detalles están en el registro del servidor. |
@@ -300,7 +304,7 @@ El widget no molesta cuando no hay nada que hacer: una línea que dice que la si
 
 - **Primero las correspondencias, después la sincronización.** Las correspondencias son el alcance. Empiece por los roles y los sitios de los que esté seguro, ejecute una vez, y amplíe después.
 - **Declare antes sus sufijos DNS.** Un nombre de Netbox solo se divide en nombre de host y dominio si termina con un sufijo que tenga en **Panorama IT > Configuración**. Añada los dominios que usa antes de la primera ejecución y los nombres llegarán ya divididos.
-- **Lea la vista previa en la primera ejecución.** Es la única ejecución en la que todas las asociaciones son nuevas, así que es la que merece leerse línea por línea.
-- **Equipos renombrados: revise la lista Por crear.** Todo lo que reconozca ahí está a punto de duplicarse. Vincúlelo a su activo en la vista previa, o rellene su número de serie o su nombre de host en ese activo y vuelva a abrir la vista previa.
-- **Rellene los números de serie.** Es la asociación más sólida que existe. Los activos que llevan número de serie sobreviven a los cambios de nombre en ambos lados sin caer nunca en **Por decidir**.
+- **Lea las listas en la primera ejecución.** Es la única ejecución en la que todas las asociaciones son nuevas, así que es la que merece leerse línea por línea.
+- **Equipos renombrados: revise los activos nuevos.** Todo lo que reconozca ahí está a punto de duplicarse. Vincúlelo a su activo con **Modificar**, o rellene su número de serie o su nombre de host en ese activo y haga clic en **Volver a leer Netbox**.
+- **Rellene los números de serie.** Es la asociación más sólida que existe. Los activos que llevan número de serie sobreviven a los cambios de nombre en ambos lados sin plantear nunca una pregunta.
 - **Espere antes de activar la ejecución horaria.** Dos ejecuciones manuales limpias seguidas, la segunda sin nada que cambiar, significan que las correspondencias y las asociaciones son correctas.

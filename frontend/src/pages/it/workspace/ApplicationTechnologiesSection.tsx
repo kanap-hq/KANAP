@@ -14,8 +14,9 @@ import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
 import RelationAddPicker, { type RelationOption } from '../../../components/workspace/RelationAddPicker';
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import { HelpTip } from '../components/HelpTip';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 import { applicationRelationsKey, type ApplicationRelationsData, type TechnologyRow } from './ApplicationRelationsTab';
+import { saysVersion } from '../components/installedVersionFit';
 import TechnologyServersProposal from './TechnologyServersProposal';
 
 const PAGE = 30;
@@ -28,6 +29,20 @@ const PAGE = 30;
 const REPORT_STATE: Partial<Record<SupportState, string>> = { ended: 'out_of_support', extended: 'extended_support' };
 
 type Declaration = NonNullable<TechnologyRow['declarations']>[number];
+
+/**
+ * The versions of a line, each once: the exact numbers in place of the version they say (`said`, `16.1` for `16`), and
+ * the numbers that say none of them (`beside`, a build of Windows). A version of `without` is written already.
+ */
+export function versionsOnScreen(versions: readonly string[], numbers: readonly string[], without: ReadonlySet<string | null> = new Set()): { said: string[]; beside: string[] } {
+  // `1.24.0` is of `1.24` and of no `1`, when a technology has both.
+  const labelOf = (number: string) => versions.filter((label) => saysVersion(number, label)).sort((a, b) => b.length - a.length)[0];
+  const said = versions.flatMap((label) => {
+    const own = numbers.filter((number) => labelOf(number) === label);
+    return own.length > 0 ? own : without.has(label) ? [] : [label];
+  });
+  return { said, beside: numbers.filter((number) => !labelOf(number)) };
+}
 
 /** What a step of the add (or of "Record on a server") holds so far. */
 type Flow =
@@ -43,7 +58,7 @@ type Flow =
  * a declaration changes from the version; a declaration no server of the application carries can
  * be recorded on one. One read of `GET /applications/:id/relations`; each write is one call.
  */
-/** What the section lends to the content rendered after it. */
+/** What the section lends to another one that lists the same technologies. */
 export type ApplicationTechnologyTools = {
   /**
    * Opens "Record on a server" for a declared technology and version, the flow of the section's own
@@ -57,11 +72,11 @@ export type ApplicationTechnologyTools = {
 
 export default function ApplicationTechnologiesSection({
   id,
-  after,
+  render,
 }: {
   id: string;
-  /** Rendered after the section, even when the user may not see the technologies. */
-  after?: (tools: ApplicationTechnologyTools) => React.ReactNode;
+  /** Another content, with the tools of the section and in its place: shown even when the user may not see the technologies. */
+  render?: (tools: ApplicationTechnologyTools) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
@@ -108,7 +123,7 @@ export default function ApplicationTechnologiesSection({
     await refresh();
   }, [failed, id, refresh]);
 
-  const changeVersion = React.useCallback(async (row: TechnologyRow, declaration: Declaration, choice: VersionChoice) => {
+  const changeVersion = React.useCallback(async (row: TechnologyRow, declaration: Declaration, choice: VersionChoice | NumberChange) => {
     setError(null);
     try {
       await api.patch(`/technologies/${row.id}/application-links/${declaration.link_id}`, choice);
@@ -150,7 +165,7 @@ export default function ApplicationTechnologiesSection({
     return (res.data?.items || []).map((row) => ({ id: row.id, label: row.name, ref: row.reference, hint: row.editor }));
   }, []);
 
-  if (data && data.technologies === null) return after ? <>{after({})}</> : null;
+  if (data && data.technologies === null) return render ? <>{render({})}</> : null;
 
   const rows = data?.technologies ?? [];
   const servers = data?.deployment_servers ?? [];
@@ -199,23 +214,27 @@ export default function ApplicationTechnologiesSection({
     { key: 'name', header: t('workspace.application.relations.columns.name'), render: (row) => <TextTooltip title={row.name ?? undefined}>{row.name ?? dash}</TextTooltip> },
     { key: 'family', header: t('workspace.application.relations.columns.family'), width: 150, hideOrder: 3, render: (row) => familyLabel(row.family) },
     {
-      key: 'version', header: t('workspace.application.relations.columns.version'), width: 72,
+      key: 'version', header: t('workspace.application.relations.columns.version'), width: rows.some((row) => row.installed_versions?.length) ? 136 : 72,
       render: (row) => {
-        const declarations = canEdit ? row.declarations ?? [] : [];
-        if (declarations.length === 0) {
-          return row.versions.length > 0
-            ? <TextTooltip title={row.versions.join(', ')}>{row.versions.join(', ')}</TextTooltip>
-            : <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
+        // The declared versions change from here; the versions the servers carry change on their page. What a server
+        // says better leaves the line: a declaration without a version, or without the number the server gives.
+        const all = canEdit ? row.declarations ?? [] : [];
+        const declared = new Set(all.map((d) => d.version_label).filter(Boolean));
+        const declaredNumbers = new Set(all.map((d) => d.installed_version).filter(Boolean));
+        const numbers = (row.installed_versions ?? []).filter((number) => !declaredNumbers.has(number));
+        const declarations = all.filter(({ version_label: label, installed_version: number }) => !!number
+          || !(label ? numbers.some((one) => saysVersion(one, label)) : row.hosted && row.versions.length > 0));
+        const kept = new Set(declarations.map((d) => d.version_label));
+        const { said, beside } = versionsOnScreen(row.versions, numbers, kept);
+        if (declarations.length + said.length + beside.length === 0) {
+          return <TextTooltip asChild title={t('workspace.application.relations.versionUnknown')}><Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>;
         }
-        // The declared versions change from here; the versions the servers carry change on their page.
-        const declared = new Set(declarations.map((d) => d.version_label).filter(Boolean));
-        const hostedOnly = row.versions.filter((label) => !declared.has(label));
         return (
           <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {declarations.map((declaration, index) => (
               <React.Fragment key={declaration.link_id}>
                 {index > 0 && ', '}
-                <TextTooltip asChild title={declaration.version_label ?? t('workspace.application.relations.versionUnknown')}>
+                <TextTooltip asChild title={linkVersionTitle(declaration.version_label, declaration.installed_version) || t('workspace.application.relations.versionUnknown')}>
                   <Box
                     component="button"
                     type="button"
@@ -224,14 +243,19 @@ export default function ApplicationTechnologiesSection({
                       event.stopPropagation();
                       setVersionEdit({ row, declaration, anchor: event.currentTarget });
                     }}
-                    sx={{ all: 'unset', cursor: 'pointer', color: declaration.version_label ? 'inherit' : 'kanap.text.tertiary' }}
+                    sx={{ all: 'unset', cursor: 'pointer' }}
                   >
-                    {declaration.version_label ?? dash}
+                    <LinkVersion label={declaration.version_label} number={declaration.installed_version} />
                   </Box>
                 </TextTooltip>
               </React.Fragment>
             ))}
-            {hostedOnly.length > 0 && <TextTooltip title={hostedOnly.join(', ')}>{`, ${hostedOnly.join(', ')}`}</TextTooltip>}
+            {said.length + beside.length > 0 && (
+              <TextTooltip title={[...said, ...beside].join(', ')}>
+                {said.length > 0 && `${declarations.length > 0 ? ', ' : ''}${said.join(', ')}`}
+                {beside.length > 0 && <>{' '}<Box component="span" sx={{ ml: 0.25, fontSize: 12, color: 'kanap.text.tertiary' }}>{beside.join(', ')}</Box></>}
+              </TextTooltip>
+            )}
           </Box>
         );
       },
@@ -284,10 +308,29 @@ export default function ApplicationTechnologiesSection({
     },
   ];
   const searchLabel = t('workspace.application.relations.search.technologies');
+  const failure = !!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>;
+  const serversChoice = flow?.step === 'servers' && (
+    <TechnologyServersProposal
+      anchorEl={flow.anchor}
+      align={flow.mode === 'record' ? 'right' : 'left'}
+      technology={flow.technology.label}
+      version={flow.version}
+      servers={servers}
+      carrying={carryingOf(flow.technology.id)}
+      mode={flow.mode}
+      onConfirm={async (assetIds) => {
+        const { technology, choice } = flow;
+        setFlow(null);
+        await link(technology.id, choice, assetIds);
+      }}
+      onClose={() => setFlow(null)}
+    />
+  );
+  if (render) return <>{failure}{render({ recordOnServer })}{serversChoice}</>;
 
   return (
     <>
-      {!!error && <Alert severity="error" onClose={() => setError(null)}>{error}</Alert>}
+      {failure}
       <RelationsSection
         title={title}
         heading={(
@@ -321,29 +364,15 @@ export default function ApplicationTechnologiesSection({
             onClose={() => setFlow(null)}
           />
         )}
-        {flow?.step === 'servers' && (
-          <TechnologyServersProposal
-            anchorEl={flow.anchor}
-            align={flow.mode === 'record' ? 'right' : 'left'}
-            technology={flow.technology.label}
-            version={flow.version}
-            servers={servers}
-            carrying={carryingOf(flow.technology.id)}
-            mode={flow.mode}
-            onConfirm={async (assetIds) => {
-              const { technology, choice } = flow;
-              setFlow(null);
-              await link(technology.id, choice, assetIds);
-            }}
-            onClose={() => setFlow(null)}
-          />
-        )}
+        {serversChoice}
         {versionEdit && (
           <TechnologyVersionPicker
             anchorEl={versionEdit.anchor}
             align="right"
             versions={versions}
             current={versionEdit.declaration.technology_version_id}
+            installed={versionEdit.declaration.installed_version}
+            onNumber={(change) => { const { row, declaration } = versionEdit; setVersionEdit(null); void changeVersion(row, declaration, change); }}
             onPick={(choice) => { const { row, declaration } = versionEdit; setVersionEdit(null); void changeVersion(row, declaration, choice); }}
             onClose={() => setVersionEdit(null)}
           />
@@ -377,7 +406,7 @@ export default function ApplicationTechnologiesSection({
                         step: 'servers',
                         anchor: event.currentTarget,
                         technology: { id: row.id, label: row.name ?? row.reference ?? '' },
-                        choice: { technology_version_id: declaration.technology_version_id },
+                        choice: { technology_version_id: declaration.technology_version_id, ...(declaration.installed_version ? { installed_version: declaration.installed_version } : {}) },
                         version: declaration.version_label,
                         mode: 'record',
                       })}
@@ -392,7 +421,6 @@ export default function ApplicationTechnologiesSection({
           />
         )}
       </RelationsSection>
-      {after?.({ recordOnServer })}
     </>
   );
 }

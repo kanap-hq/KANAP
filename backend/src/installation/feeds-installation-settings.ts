@@ -8,10 +8,12 @@ import type { InstallationSettingsService } from './installation-settings.servic
 // except by the feeds' own passes (`feedSwitchNow`).
 
 /** The switches a feed's pass reads again before it calls out. */
-export type FeedPassSwitch = 'vulnerability_feed_enabled' | 'technology_catalog_sync_enabled';
+export type FeedPassSwitch = 'vulnerability_feed_enabled' | 'kadratis_feed_enabled' | 'linux_packages_feed_enabled' | 'technology_catalog_sync_enabled';
 
 const SNAPSHOT_SWITCH: Record<FeedPassSwitch, () => boolean> = {
   vulnerability_feed_enabled: () => Features.VULNERABILITY_FEED_ENABLED,
+  kadratis_feed_enabled: () => Features.KADRATIS_FEED_ENABLED,
+  linux_packages_feed_enabled: () => Features.LINUX_PACKAGES_FEED_ENABLED,
   technology_catalog_sync_enabled: () => Features.TECHNOLOGY_CATALOG_SYNC_ENABLED,
 };
 

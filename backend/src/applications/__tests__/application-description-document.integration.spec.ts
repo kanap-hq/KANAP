@@ -89,7 +89,7 @@ async function createHarness(): Promise<Harness> {
   const { ApplicationsListService } = require('../services/applications-list.service');
   const { ApplicationsDeleteService } = require('../applications-delete.service');
   const { IntegratedDocumentsService } = require('../../knowledge/integrated-documents.service');
-  const { ApplicationConversionService } = require('../../technologies/application-conversion.service');
+  const { SoftwareTypeChangeService } = require('../../technologies/software-type-change.service');
   const { NotificationsService } = require('../../notifications/notifications.service');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   // Nothing is sent from this spec.
@@ -111,7 +111,7 @@ async function createHarness(): Promise<Harness> {
     deletes: get(ApplicationsDeleteService),
     executor: get(AiQueryExecutor),
     entities: get(AiEntityService),
-    conversion: get(ApplicationConversionService),
+    conversion: get(SoftwareTypeChangeService),
   };
 }
 
@@ -352,8 +352,8 @@ async function testCopyConversionDelete(harness: Harness) {
     const counted = (await harness.deletes.deleteCheck([appId], { manager: runner.manager })).removes.find((usage: any) => usage.type === 'descriptions');
     assert.equal(counted?.total, 1, 'the document\'s description is counted');
 
-    const converted = await harness.conversion.convert(appId, { family: 'database' }, { manager: runner.manager, tenantId: s.tenantId, userId: s.userId });
-    const [technology] = await runner.query(`SELECT description FROM technologies WHERE tenant_id = $1 AND id = $2`, [s.tenantId, converted.technology.id]);
+    const { changed: [converted] } = await harness.conversion.change({ to: 'technology', family: 'database', items: [{ kind: 'application', id: appId }] }, { manager: runner.manager, tenantId: s.tenantId, userId: s.userId });
+    const [technology] = await runner.query(`SELECT description FROM technologies WHERE tenant_id = $1 AND id = $2`, [s.tenantId, converted.id]);
     assert.equal(technology.description, 'Written on the page', 'the technology takes the document\'s text');
   });
 }

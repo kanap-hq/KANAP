@@ -5693,6 +5693,8 @@
       "before": null,
       "after": {
         "vulnerability_feed_enabled": true,
+        "kadratis_feed_enabled": false,
+        "linux_packages_feed_enabled": false,
         "nvd_api_key_set": true
       }
     },
@@ -6283,6 +6285,210 @@
         },
         "projects": 12,
         "changed": 4
+      }
+    }
+  ],
+  "inventory_differences": [
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "version_differs",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": "00000000-0000-4000-8000-000000000003",
+        "application_id": null,
+        "recorded_value": "8.3.1",
+        "inventory_value": "8.3.6",
+        "answer": null
+      },
+      "after": {
+        "difference": "version_differs",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": "00000000-0000-4000-8000-000000000003",
+        "application_id": null,
+        "recorded_value": "8.3.1",
+        "inventory_value": "8.3.6",
+        "answer": "take"
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "no_deployment",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "take",
+        "app_instance_id": null,
+        "environment": "test"
+      },
+      "after": {
+        "difference": "no_deployment",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "keep",
+        "app_instance_id": null,
+        "environment": null
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-apply.service.ts#InventoryApplyService.answerDifferences",
+      "before": {
+        "difference": "deployment_proposed",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": null,
+        "app_instance_id": null,
+        "environment": null
+      },
+      "after": {
+        "difference": "deployment_proposed",
+        "asset_id": "00000000-0000-4000-8000-000000000005",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "recorded_value": null,
+        "inventory_value": null,
+        "answer": "take",
+        "app_instance_id": null,
+        "environment": "prod",
+        "deployment_name": "Bretagne",
+        "company_ids": [
+          "00000000-0000-4000-8000-000000000001"
+        ]
+      }
+    }
+  ],
+  "inventory_software": [
+    {
+      "action": "update",
+      "writer": "inventory/inventory-lists.service.ts#InventoryListsService.softwareChanged",
+      "before": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": null,
+        "application_id": null,
+        "product": null,
+        "decision_maker": "rule",
+        "decision_note": null,
+        "state": "to_decide"
+      },
+      "after": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": "00000000-0000-4000-8000-000000000003",
+        "application_id": null,
+        "product": null,
+        "decision_maker": "kad",
+        "decision_note": "The publisher and the name are those of the product.",
+        "state": "ready"
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-lists.service.ts#InventoryListsService.softwareChanged",
+      "before": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": null,
+        "application_id": null,
+        "product": null,
+        "decision_maker": "person",
+        "decision_note": null,
+        "state": "set_aside"
+      },
+      "after": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": null,
+        "application_id": null,
+        "product": "KeePassXC",
+        "decision_maker": "person",
+        "decision_note": null,
+        "state": "ready"
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-lists.service.ts#InventoryListsService.softwareChanged",
+      "before": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": null,
+        "application_id": null,
+        "product": null,
+        "decision_maker": "rule",
+        "decision_note": null,
+        "state": "to_decide"
+      },
+      "after": {
+        "name": "KeePassXC",
+        "publisher": "KeePassXC Team",
+        "technology_id": null,
+        "application_id": "00000000-0000-4000-8000-000000000004",
+        "product": null,
+        "decision_maker": "person",
+        "decision_note": null,
+        "state": "ready"
+      }
+    }
+  ],
+  "inventory_servers": [
+    {
+      "action": "update",
+      "writer": "inventory/inventory-lists.service.ts#InventoryListsService.serversChanged",
+      "before": {
+        "name": "Nantes web 01",
+        "asset_id": null,
+        "kind": null,
+        "environment": null,
+        "location_id": null,
+        "decision_maker": "rule",
+        "decision_note": null,
+        "state": "to_decide"
+      },
+      "after": {
+        "name": "Nantes web 01",
+        "asset_id": null,
+        "kind": "virtual_machine",
+        "environment": "prod",
+        "location_id": "00000000-0000-4000-8000-000000000001",
+        "decision_maker": "person",
+        "decision_note": null,
+        "state": "ready"
+      }
+    },
+    {
+      "action": "update",
+      "writer": "inventory/inventory-lists.service.ts#InventoryListsService.serversChanged",
+      "before": {
+        "name": "Nantes web 01",
+        "asset_id": "00000000-0000-4000-8000-000000000002",
+        "kind": null,
+        "environment": null,
+        "location_id": null,
+        "decision_maker": "rule",
+        "decision_note": null,
+        "state": "missing"
+      },
+      "after": {
+        "name": "Nantes web 01",
+        "asset_id": null,
+        "kind": null,
+        "environment": null,
+        "location_id": null,
+        "decision_maker": "person",
+        "decision_note": null,
+        "state": "set_aside"
       }
     }
   ]

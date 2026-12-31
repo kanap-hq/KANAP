@@ -20,6 +20,12 @@ export class InstallationFeedSettings {
   cve_list_feed_enabled!: boolean | null;
 
   @Column('boolean', { nullable: true })
+  kadratis_feed_enabled!: boolean | null;
+
+  @Column('boolean', { nullable: true })
+  linux_packages_feed_enabled!: boolean | null;
+
+  @Column('boolean', { nullable: true })
   technology_catalog_sync_enabled!: boolean | null;
 
   @Column('text', { nullable: true, select: false })

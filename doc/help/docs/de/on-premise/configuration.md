@@ -468,7 +468,7 @@ Jeder Benutzer öffnet ihn, bestätigt und meldet sich dann bei Kadratis an, wie
 
 ## Optional: Schwachstellen { #optional-vulnerabilities }
 
-Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigungen, die Schwachstellenzähler der Technologien, Assets und Anwendungen, die Dashboard-Kachel **Schwachstellen im Bestand** und die Antworten von Kad zu Schwachstellen sind On-Premise standardmäßig aus. Eingeschaltet liest Kadratis alle 6 Stunden zwei Quellen: die von der NVD (der US-amerikanischen National Vulnerability Database) veröffentlichten Schwachstellen, für die CPE-Produkte, die Ihre Technologien nennen, und die CVE.org-Liste, in der die Hersteller die Einträge ihrer eigenen Produkte schreiben. Derselbe Schalter liest die Ausnutzungssignale: den CISA-Katalog bekannter ausgenutzter Schwachstellen, die europäische Schwachstellendatenbank der ENISA (europäischer Katalog und EUVD-Kennungen) und die täglichen EPSS-Werte.
+Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigungen, die Schwachstellenzähler der Technologien, Assets und Anwendungen, die Dashboard-Kachel **Schwachstellen im Bestand** und die Antworten von Kad zu Schwachstellen sind On-Premise standardmäßig aus. Eingeschaltet liest Kadratis alle 6 Stunden drei Quellen: die von der NVD (der US-amerikanischen National Vulnerability Database) veröffentlichten Schwachstellen, für die CPE-Produkte, die Ihre Technologien nennen, die CVE.org-Liste, in der die Hersteller die Einträge ihrer eigenen Produkte schreiben, und die von Herstellern angekündigten Korrekturen, eine öffentliche, von Kadratis signierte Datei, die nur einige Produkte abdeckt. Derselbe Schalter liest die Ausnutzungssignale: den CISA-Katalog bekannter ausgenutzter Schwachstellen, die europäische Schwachstellendatenbank der ENISA (europäischer Katalog und EUVD-Kennungen) und die täglichen EPSS-Werte.
 
 | Variable | Beschreibung | Standard |
 |----------|-------------|---------|
@@ -478,6 +478,10 @@ Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigunge
 | `KEV_FEED_URL` | Adresse eines Spiegels des CISA-Katalogs bekannter ausgenutzter Schwachstellen. Standard ist der GitHub-Spiegel der CISA, weil `www.cisa.gov` Adressen von Rechenzentren abweist. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Adresse eines Spiegels der täglichen EPSS-Werte. EPSS ist bei [FIRST](https://www.first.org/epss) beschrieben. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse eines Spiegels der europäischen Schwachstellendatenbank der ENISA (europäischer Katalog und EUVD-Zuordnung). | `https://euvdservices.enisa.europa.eu` |
+| `LINUX_PACKAGES_FEED_ENABLED` | Schaltet nur die Korrekturen der Pakete der Linux-Distributionen aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
+| `LINUX_PACKAGES_FEED_URL` | Ein Spiegel der Hinweise und Paketlisten der Linux-Distributionen: eine http(s)-Adresse oder der absolute Pfad eines Ordners, der im Container `api` eingebunden ist. Siehe [Linux-Pakete von einem Spiegel](#linux-packages-mirror). | *nicht gesetzt* |
+| `KADRATIS_FEED_ENABLED` | Schaltet nur die von Herstellern angekündigten Korrekturen aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
+| `KADRATIS_FEED_URL` | Adresse eines Spiegels der Kadratis-Hinweise: der Ordner, der `feed.json.gz` und `feed.json.gz.sig` unverändert bereitstellt, ohne den Header `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Schaltet nur die CVE.org-Liste aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Ein Spiegel der CVE.org-Liste: eine http(s)-Adresse oder der absolute Pfad einer Datei, die im Container `api` eingebunden ist. Er bezeichnet das Zip des vollständigen Exports von cvelistV5: die Datei `*_all_CVEs_at_midnight.zip.zip` der GitHub-Releases oder das Zip, das sie enthält. Kadratis liest die ganze Datei bei jeder Änderung neu, ohne die täglichen Änderungen dazwischen. | *nicht gesetzt* |
 | `CVE_LIST_RELEASES_URL` | Adresse der GitHub-Releases-API der CVE.org-Liste. Nur hinter einem Proxy ändern, der sie umschreibt. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -486,13 +490,44 @@ Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigunge
 Hinweise:
 
 - Die API braucht ausgehenden HTTPS-Zugriff, Port 443, auf `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` und `euvdservices.enisa.europa.eu`, oder auf Ihre Spiegel (siehe [Firewall-Regeln](#firewall-regeln)).
+- Für Linux-Server, deren Inventar ihre Pakete aufführt, und für die Container der Anwendungen liest die API auch die Hinweise ihrer Distributionen: ausgehender HTTPS-Zugriff, Port 443, auf `security-metadata.canonical.com` und `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) und `dl-cdn.alpinelinux.org` (Alpine). Ohne sie und ohne [Spiegel](#linux-packages-mirror) werden die Pakete nicht untersucht, und der Datensatz jedes Servers oder jeder Anwendung sagt es.
+- Das Lesen der Hinweise von Ubuntu braucht weniger als eine Minute am Tag Arbeitsspeicher: etwa 150 MB mehr in der API und 65 MB für das Programm `unxz`, das sie im selben Container ausführt.
+- Eine Adresse, die die Hinweise oder die Paketlisten auf einen anderen Host umleitet, wird abgelehnt: `LINUX_PACKAGES_FEED_URL` nennt die endgültige Adresse eines Spiegels. Eine Adresse mit Benutzername und Passwort (`https://user:password@…`) wird ebenfalls abgelehnt, und die API meldet es beim Start.
 - Ohne Spiegel kommt die CVE.org-Liste aus den GitHub-Releases: beim ersten Lesen der vollständige Export (etwa 640 MB, in etwa einer Minute gelesen), danach die täglichen Änderungen, 0,5 bis 13 MB pro Tag. Die API braucht ausgehenden HTTPS-Zugriff, Port 443, auf `api.github.com`, `github.com` und `release-assets.githubusercontent.com`.
 - Die CVE.org-Liste belegt etwa 700 MB zusätzlich in der Datenbank. Während des ersten Lesens braucht der Container `api` etwa 1,4 GB temporären Speicherplatz.
-- Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei.
+- Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei, und Kadratis zeigt das Datum dieser Datei als Datum des Lesens an.
 - Eine leere Spiegeladresse behält die Standardadresse. Eine Quelle, die der Server nicht erreicht, lässt ihre Spalten unverändert und wird in der Zusammenfassung der Aufgabe genannt. Die anderen Quellen laufen weiter.
 - Die E-Mail-Benachrichtigungen setzen außerdem einen eingerichteten E-Mail-Versand voraus (Resend oder SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
 - Starten Sie die API nach einer Änderung dieser Werte in der Datei neu.
+
+### Linux-Pakete von einem Spiegel { #linux-packages-mirror }
+
+`LINUX_PACKAGES_FEED_URL` nennt einen Webserver oder einen Ordner, der die folgenden Dateien enthält, jede unter ihrem Host und ihrem Pfad. Kopieren Sie nur die Dateien der Distributionen und Versionen, die Ihre Server und Container nutzen.
+
+| Distribution | Dateien |
+|--------------|-------|
+| Ubuntu | `security-metadata.canonical.com/osv/osv-all.tar.xz`, einmal für alle Versionen |
+| Jede Version von Ubuntu | `archive.ubuntu.com/ubuntu/dists/<name>/<part>/binary-amd64/Packages.xz`, acht Dateien: `<name>` ist die Version (`noble` für 24.04), dann dieselbe mit `-updates` (`noble-updates`), und `<part>` ist `main`, `universe`, `restricted` und `multiverse` |
+| Debian | `osv-vulnerabilities.storage.googleapis.com/Debian/all.zip`, einmal für alle Versionen |
+| Jede Version von Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` und `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` für 12) |
+| Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
+| AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, einmal für alle Versionen |
+| Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, einmal für alle Versionen |
+| Jede Version von Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` und dieselbe mit `community` (`v3.22` für 3.22) |
+
+Auf einem Computer mit Internetzugang legt `wget -x -N` die Dateien in dieser Struktur ab und lädt nur die geänderten erneut herunter:
+
+```bash
+wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
+  https://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
+  https://deb.debian.org/debian-security/dists/bookworm-security/main/binary-amd64/Packages.xz
+```
+
+Eine Webadresse wird einmal am Tag abgefragt. Die Dateien eines Ordners werden nach einer Änderung bei der nächsten Ausführung der Aufgabe `vulnerability-feed` gelesen, und die Daten sind so aktuell wie die zuletzt kopierten Dateien. Eine fehlende Datei wird auf der Seite [Externe Datenquellen](../external-feeds.md) genannt.
+
+Kadratis zeigt das Datum der kopierten Hinweise (`Last-Modified` auf einem Webserver, das Änderungsdatum in einem Ordner) als Datum des Lesens an und warnt, wenn es mehr als 14 Tage zurückliegt. `wget -N` behält das Datum des Herausgebers bei, und manche Distributionen, etwa AlmaLinux und Alpine, veröffentlichen mitunter mehrere Tage nichts. Bei einer Kopie der CVE.org-Liste, die täglich veröffentlicht wird, kommt die Warnung nach drei Tagen.
 
 ## Optional: Technologiekatalog { #optional-technology-catalog }
 
@@ -695,6 +730,10 @@ S3_FORCE_PATH_STYLE=false
 # KEV_FEED_URL=
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
+# KADRATIS_FEED_ENABLED=
+# KADRATIS_FEED_URL=
+# LINUX_PACKAGES_FEED_ENABLED=
+# LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=
 # CVE_LIST_EXPORT_URL=
 # CVE_LIST_RELEASES_URL=
@@ -856,10 +895,11 @@ Nur erforderlich, wenn die entsprechende Funktion aktiviert ist.
 | `claude.ai` | 443 | Liest die Beschreibung von Claude, Claude Desktop oder Claude Code, wenn ein Benutzer es ohne Schlüssel über MCP verbindet | Wenn `AI_MCP_ENABLED=true` und Benutzer sich über OAuth verbinden (für API-Schlüssel nicht nötig) |
 | `chatgpt.com`, `grok.com` | 443 | Liest die Beschreibung von ChatGPT oder Grok, wenn ein Benutzer es ohne Schlüssel über MCP verbindet | Wie bei `claude.ai` |
 | `services.nvd.nist.gov` oder Ihr Spiegel | 443 | Veröffentlichte Schwachstellen (NVD) | Wenn `VULNERABILITY_FEED_ENABLED=true` |
-| `raw.githubusercontent.com` oder Ihr Spiegel | 443 | CISA-Katalog bekannter ausgenutzter Schwachstellen (GitHub-Spiegel der CISA) | Wenn `VULNERABILITY_FEED_ENABLED=true` |
+| `raw.githubusercontent.com` oder Ihr Spiegel | 443 | CISA-Katalog bekannter ausgenutzter Schwachstellen (GitHub-Spiegel der CISA) und die Kadratis-Hinweise | Wenn `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com` oder Ihr Spiegel | 443 | Tägliche EPSS-Werte | Wenn `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu` oder Ihr Spiegel | 443 | Europäische Schwachstellendatenbank (ENISA): europäischer Katalog und EUVD-Kennungen | Wenn `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | Die CVE.org-Liste (von den Herstellern geschriebene Einträge) | Wenn `VULNERABILITY_FEED_ENABLED=true`, außer bei `CVE_LIST_FEED_ENABLED=false` oder wenn `CVE_LIST_EXPORT_URL` einen Spiegel nennt |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine sowie die Paketlisten von Ubuntu, Debian und Alpine | Wenn `VULNERABILITY_FEED_ENABLED=true` und ein Inventar die Pakete von Linux-Servern aufführt oder eine Anwendung Container hat, außer wenn `LINUX_PACKAGES_FEED_ENABLED=false` gesetzt ist oder `LINUX_PACKAGES_FEED_URL` einen Spiegel nennt |
 | `endoflife.date` oder Ihr Spiegel | 443 | Versionen und Supportende-Daten des Technologiekatalogs | Wenn `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Jährliche Wechselkurse | Optional |
 | `open.er-api.com` | 443 | Tageswechselkurse | Optional |
@@ -899,6 +939,8 @@ Die API führt die folgenden geplanten Jobs aus. Die folgenden Zeiten sind die S
 | `ai-mutation-preview-expiration` | Alle 5 Minuten | Lässt KI-Änderungsvorschauen ablaufen, die niemand rechtzeitig genehmigt hat. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Alle 5 Minuten | Liest neue GLPI-Tickets für den Helpdesk-Agenten. |
 | `ai-sre-monitoring-alert-ingestion` | Alle 5 Minuten | Liest neue Alarme des verbundenen Monitoring-Tools für den SRE-Agenten. |
+| `glpi-inventory-read` | Alle 6 Stunden | Liest das Software-Inventar des verbundenen GLPI und aktualisiert die Server, über die bereits entschieden wurde. |
+| `kad-inventory-review` | Alle 5 Minuten und beim Start | Setzt die Inventarprüfungen von Kad fort, die ein Stopp oder ein Limit unterbrochen hat. |
 | `netbox-inventory-sync` | Stündlich | Hält die Assets mit dem verbundenen Netbox-Inventar abgeglichen. |
 
 Die Jobs der Funktionen Entra, Netbox, GLPI, Monitoring und KI haben nichts zu tun, solange die jeweilige Funktion nicht eingerichtet ist.

@@ -15,6 +15,7 @@ describe('WorkspaceTabs', () => {
           tabs={[
             { key: 'overview', label: 'Overview' },
             { key: 'relations', label: 'Relations', badge: 3 },
+            { key: 'vulnerabilities', label: 'Vulnerabilities', badge: 5248 },
             { key: 'history', label: 'History' },
           ]}
           activeTab="overview"
@@ -22,9 +23,13 @@ describe('WorkspaceTabs', () => {
         />
       </ThemeProvider>,
     );
-    const [overview, relations, history] = screen.getAllByRole('tab');
+    const [overview, relations, vulnerabilities, history] = screen.getAllByRole('tab');
     expect(overview).toHaveStyle({ marginRight: '16px' });
     expect(relations).toHaveStyle({ marginRight: '22px' });
+    // A long count grows to the right, off the label.
+    expect(vulnerabilities).toHaveStyle({ marginRight: '40px' });
+    expect(screen.getByText('5,248')).toHaveStyle({ right: '-34px' });
+    expect(screen.getByText('3')).toHaveStyle({ right: '-16px' });
     overview.focus();
     await user.keyboard('{End}');
     expect(history).toHaveFocus();

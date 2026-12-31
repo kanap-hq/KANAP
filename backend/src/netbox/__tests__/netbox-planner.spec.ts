@@ -1589,4 +1589,30 @@ function batchRow(id: number, overrides: Partial<NetboxPlanRow> = {}): NetboxPla
   );
 }
 
+// ---------------------------------------------------------------------------
+// Another Netbox: its id 1 is another machine, unless the serial number, or the name of
+// two machines without one, says otherwise.
+// ---------------------------------------------------------------------------
+{
+  const link = (overrides: Partial<ExistingLink> = {}): ExistingLink => ({
+    id: 'link-1', external_type: 'device', external_id: '1', asset_id: 'asset-1', state: 'linked', external_name: 'par-esx-01.fromage.lan', managed_fields: ['name', 'serial_number'], elsewhere: true, ...overrides,
+  });
+  const known = asset({ id: 'asset-1', name: 'par-esx-01', serial_number: 'SN-0001' });
+  const result = (object: NetboxObject, links: ExistingLink[], assets = [known]) => {
+    const { rows, released } = plan({ objects: [object], links, assets });
+    return { action: rows[0].action, asset: rows[0].asset?.id ?? null, candidates: rows[0].candidates.map(({ id }) => id), released: released.map(({ id }) => id) };
+  };
+  const stranger = device({ name: 'lyo-esx-09', serial: 'SN-0999', primary_ip4: { address: '10.10.1.99/24' } });
+  assert.deepEqual(result(stranger, [link({ elsewhere: false })]), { action: 'update', asset: 'asset-1', candidates: [], released: [] }, 'at the same address, a replaced and renamed device');
+  assert.deepEqual(result(stranger, [link()]), { action: 'create', asset: null, candidates: [], released: ['link-1'] });
+  assert.equal(result(device({ name: 'renamed' }), [link()]).asset, 'asset-1', 'the same serial number');
+  // The same name and another serial number: a person says.
+  assert.deepEqual(result(device({ serial: 'SN-0999' }), [link()]), { action: 'ambiguous', asset: null, candidates: ['asset-1'], released: ['link-1'] });
+  const bare = asset({ id: 'asset-1', name: 'par-esx-01', serial_number: null });
+  assert.equal(result(device({ serial: '' }), [link()], [bare]).asset, 'asset-1', 'no serial number on either side: the name');
+  assert.deepEqual(result(device({ name: 'lyo-esx-09', serial: '' }), [link()], [bare]).released, ['link-1']);
+  // What a person had set aside there is not this machine.
+  assert.equal(result(stranger, [link({ state: 'ignored', asset_id: null })]).action, 'create');
+}
+
 console.log('netbox-planner.spec.ts OK');

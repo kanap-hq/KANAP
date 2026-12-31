@@ -27,6 +27,8 @@ import {
   type FeedReadStates,
   type FeedSwitchKey,
   type InstallationFeedsState,
+  type KadratisReadState,
+  type WaitingEmails,
 } from './installationFeedsApi';
 
 /** The queries of the page; only the operator of the installation reads them. */
@@ -35,34 +37,91 @@ export const INSTALLATION_FEEDS_STATUS_QUERY_KEY = ['admin-installation-feeds-st
 
 /** How often the state of the readings is read again while the page is open. */
 const STATUS_REFRESH_MS = 30_000;
+/** The same once the Kadratis feed is turned on, until its file is read: a matter of seconds. */
+const KADRATIS_REFRESH_MS = 2_000;
 
-/** The switches in screen order, with the reading each one shows and whether it starts a first reading. */
-const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading: keyof FeedReadStates; firstReading: boolean }> = [
+type FeedSwitchKeyReading = Exclude<keyof FeedReadStates, 'distributions' | 'emails'>;
+
+/** The switches in screen order, with the reading each one shows (the Linux packages have one per distribution) and whether it starts a first reading that takes minutes. */
+const SWITCHES: ReadonlyArray<{ key: FeedSwitchKey; label: string; reading?: FeedSwitchKeyReading; firstReading: boolean }> = [
   { key: 'vulnerability_feed_enabled', label: 'feedsSettings.vulnerabilities', reading: 'vulnerabilities', firstReading: true },
   { key: 'cve_list_feed_enabled', label: 'feedsSettings.cveList', reading: 'cve_list', firstReading: false },
+  { key: 'kadratis_feed_enabled', label: 'feedsSettings.kadratis', reading: 'kadratis', firstReading: false },
+  { key: 'linux_packages_feed_enabled', label: 'feedsSettings.linuxPackages', firstReading: false },
   { key: 'technology_catalog_sync_enabled', label: 'feedsSettings.technologyCatalog', reading: 'technology_catalog', firstReading: true },
 ];
 
+/** The sources read with the vulnerabilities, unavailable while those are off: why, on the information icon. */
+const NEEDS_VULNERABILITIES: Partial<Record<FeedSwitchKey, string>> = {
+  cve_list_feed_enabled: 'feedsSettings.cveListNeedsVulnerabilities',
+  kadratis_feed_enabled: 'feedsSettings.sourceNeedsVulnerabilities',
+  linux_packages_feed_enabled: 'feedsSettings.sourceNeedsVulnerabilities',
+};
+
+/** What a source adds, on the information icon. */
+const ADDS: Partial<Record<FeedSwitchKey, string>> = {
+  kadratis_feed_enabled: 'feedsSettings.kadratisHint',
+  linux_packages_feed_enabled: 'feedsSettings.linuxPackagesHint',
+};
+
 const LINE_SX = { fontSize: 12, color: 'kanap.text.tertiary' } as const;
 
-/** One line under a switch: when it was last read, a failure since with its cause, a reading going on. */
-function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | undefined; scheduledTask: boolean }) {
-  const { t } = useTranslation(['admin']);
+/** An instant as the page writes it: its day and its time. */
+function useWhen() {
   const locale = useLocale();
-  if (!reading) return null;
-  const when = (iso: string) => {
+  return (iso: string) => {
     const at = new Date(iso);
     return {
       date: formatShortInstantDate(at, locale),
       time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at),
     };
   };
+}
+
+/** The lines of the Kadratis feed. Its file can age while the reads succeed: its date is shown, and stands out past a day. */
+function KadratisReading({ reading }: { reading: KadratisReadState }) {
+  const { t } = useTranslation(['admin']);
+  const when = useWhen();
+  return (
+    <Box data-testid="kadratis-reading">
+      {/* Its file says its age. */}
+      <ReadingLines reading={reading.generated_at ? { ...reading, stale: false } : reading} scheduledTask={false} />
+      {reading.generated_at ? (
+        <Typography sx={{ ...LINE_SX, pl: 4.5, ...(reading.stale ? { color: 'kanap.orangeText' } : {}) }}>
+          {t(reading.stale ? 'feedsSettings.reading.fileStale' : 'feedsSettings.reading.fileWritten', when(reading.generated_at))}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
+
+/** The advisories of the Linux distributions the servers run, under their switch: one line each, with their licence. */
+function DistributionReadings({ readings }: { readings: NonNullable<FeedReadStates['distributions']> }) {
+  const { t } = useTranslation(['admin']);
+  return (
+    <Box data-testid="distribution-readings">
+      {readings.map((reading) => (
+        <Box key={reading.source} sx={{ mb: 0.5 }}>
+          <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t(`feedsSettings.distributions.${reading.source}`)}</Typography>
+          <ReadingLines reading={{ ...reading, running: false, task_enabled: true }} scheduledTask={false} />
+          {reading.undated ? <Typography sx={{ ...LINE_SX, pl: 4.5 }}>{t('feedsSettings.reading.fileUndated')}</Typography> : null}
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+/** One line under a switch: when it was last read, a failure since with its cause, a reading going on. */
+function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | undefined; scheduledTask: boolean }) {
+  const { t } = useTranslation(['admin']);
+  const when = useWhen();
+  if (!reading) return null;
   return (
     <Box sx={{ pl: 4.5 }}>
-      <Typography sx={LINE_SX}>
+      <Typography sx={{ ...LINE_SX, ...(reading.stale && !reading.running ? { color: 'kanap.orangeText' } : {}) }}>
         {reading.running
           ? t('feedsSettings.reading.running')
-          : reading.last_success_at ? t('feedsSettings.reading.lastSuccess', when(reading.last_success_at)) : t('feedsSettings.reading.never')}
+          : reading.last_success_at ? t(`feedsSettings.reading.${reading.stale ? 'lastSuccessStale' : 'lastSuccess'}`, when(reading.last_success_at)) : t('feedsSettings.reading.never')}
       </Typography>
       {reading.last_failure_at && reading.last_error ? (
         <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>
@@ -74,13 +133,30 @@ function ReadingLines({ reading, scheduledTask }: { reading: FeedReadState | und
   );
 }
 
+/** The vulnerability emails that wait for the next reading, and the cause of the last failure until an email leaves: after a week they are given up. */
+function WaitingEmailsLines({ emails }: { emails: WaitingEmails | undefined }) {
+  const { t } = useTranslation(['admin', 'errors']);
+  const when = useWhen();
+  if (!emails?.waiting && !emails?.last_error) return null;
+  return (
+    <Box data-testid="waiting-emails" sx={{ pl: 4.5 }}>
+      <Typography sx={LINE_SX}>{emails.waiting ? t('feedsSettings.waitingEmails', { count: emails.waiting }) : t('feedsSettings.emailsGivenUp')}</Typography>
+      {emails.last_failure_at && emails.last_error ? (
+        <Typography sx={{ fontSize: 12, color: 'kanap.danger' }}>
+          {t('feedsSettings.reading.lastFailure', { ...when(emails.last_failure_at), cause: t([`errors:${emails.last_error}`, 'errors:email_test_failed']) })}
+        </Typography>
+      ) : null}
+    </Box>
+  );
+}
+
 /** A switch left of its label, its lock line, refusal and notice under it. */
 function FeedSwitch({
   label,
   checked,
   disabled,
   locked,
-  unavailableHint,
+  hint,
   error,
   notice,
   onChange,
@@ -90,7 +166,7 @@ function FeedSwitch({
   checked: boolean;
   disabled: boolean;
   locked: boolean;
-  unavailableHint?: string | null;
+  hint?: string | null;
   error?: string | null;
   notice?: string | null;
   onChange: (checked: boolean) => void;
@@ -116,7 +192,7 @@ function FeedSwitch({
           )}
           label={label}
         />
-        {unavailableHint ? <InfoHint text={unavailableHint} /> : null}
+        {hint ? <InfoHint text={hint} /> : null}
       </Stack>
       {locked ? (
         <Stack direction="row" alignItems="center" spacing={0.5} sx={{ pl: 4.5 }}>
@@ -252,9 +328,9 @@ function NvdKeyCard({ state, onSaved }: { state: InstallationFeedsState; onSaved
 }
 
 /**
- * Administration > Installation > External feeds: the vulnerabilities, the CVE.org list and the
- * living catalog of technologies, each switched on or off at once (saved by itself, without a
- * restart), with the state of its reading; the NVD key in a connection card. A value of the
+ * Administration > Installation > External feeds: the vulnerabilities, the CVE.org list, the fixes
+ * announced by vendors, the packages of the Linux distributions and the living catalog of technologies, each switched on or off at once
+ * (saved by itself, without a restart), with the state of its reading; the NVD key in a connection card. A value of the
  * configuration file is locked. In the cloud, turning the vulnerabilities off is confirmed first:
  * their pages and columns go for every workspace. Switching a feed on starts its first reading.
  */
@@ -268,10 +344,12 @@ export default function InstallationFeedsPage() {
     queryKey: INSTALLATION_FEEDS_QUERY_KEY,
     queryFn: () => installationFeedsApi.get(),
   });
+  const [kadratisStarted, setKadratisStarted] = React.useState(false);
   const status = useQuery<FeedReadStates>({
     queryKey: INSTALLATION_FEEDS_STATUS_QUERY_KEY,
     queryFn: () => installationFeedsApi.status(),
-    refetchInterval: STATUS_REFRESH_MS,
+    refetchInterval: ({ state: { data } }) => (
+      kadratisStarted && !data?.kadratis?.last_success_at && !data?.kadratis?.last_failure_at ? KADRATIS_REFRESH_MS : STATUS_REFRESH_MS),
   });
   const state = query.data;
   // What is on screen until the server answers, and the first readings started on this page.
@@ -303,6 +381,7 @@ export default function InstallationFeedsPage() {
         const next = await installationFeedsApi.update({ [key]: value });
         applyState(next);
         if (firstReading && value) setStarted((current) => ({ ...current, [key]: true }));
+        if (key === 'kadratis_feed_enabled') setKadratisStarted(value);
         // The menus, pages and columns of this browser follow at once.
         await refresh();
       } catch (failure) {
@@ -341,20 +420,25 @@ export default function InstallationFeedsPage() {
           <SettingsSection variant="flat" title={t('feedsSettings.sourcesSection')}>
             {SWITCHES.map(({ key, label, reading, firstReading }) => {
               const setting = state.settings[key];
-              const followsVulnerabilities = key === 'cve_list_feed_enabled' && !vulnerabilitiesOn;
+              const needs = vulnerabilitiesOn ? undefined : NEEDS_VULNERABILITIES[key];
+              const adds = ADDS[key];
+              const readNow = !needs && valueOf(key);
               return (
                 <FeedSwitch
                   key={key}
                   label={t(label)}
                   checked={valueOf(key)}
-                  disabled={followsVulnerabilities}
+                  disabled={!!needs}
                   locked={setting.locked}
-                  unavailableHint={followsVulnerabilities ? t('feedsSettings.cveListNeedsVulnerabilities') : null}
+                  hint={needs ? t(needs) : adds ? t(adds) : null}
                   error={refusal(key)}
                   notice={started[key] ? t('feedsSettings.firstReadingStarted') : null}
                   onChange={(value) => void choose(key, value, firstReading)}
                 >
-                  <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} />
+                  {reading && reading !== 'kadratis' ? <ReadingLines reading={status.data?.[reading]} scheduledTask={key !== 'cve_list_feed_enabled'} /> : null}
+                  {reading === 'kadratis' && readNow && status.data?.kadratis ? <KadratisReading reading={status.data.kadratis} /> : null}
+                  {key === 'linux_packages_feed_enabled' && readNow && status.data?.distributions?.length ? <DistributionReadings readings={status.data.distributions} /> : null}
+                  {key === 'vulnerability_feed_enabled' ? <WaitingEmailsLines emails={status.data?.emails} /> : null}
                 </FeedSwitch>
               );
             })}

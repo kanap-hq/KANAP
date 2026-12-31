@@ -251,3 +251,14 @@ export function useTechnologyItemNav(params: ModuleItemNavParams): ModuleItemNav
     defaultSort: 'name:ASC',
   });
 }
+
+/**
+ * Utility item navigation (routes use the UTI-n reference)
+ */
+export function useUtilityItemNav(params: ModuleItemNavParams): ModuleItemNavResult {
+  return useModuleItemNav(params, {
+    endpoint: '/utilities/ids',
+    queryKey: 'utilities-ids',
+    defaultSort: 'name:ASC',
+  });
+}

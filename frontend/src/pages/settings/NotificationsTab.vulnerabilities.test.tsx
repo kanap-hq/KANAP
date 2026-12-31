@@ -14,7 +14,7 @@ vi.mock('../../config/FeaturesContext', () => ({
 }));
 
 /** The sentence K2a wrote. A revert of the locale fails this test. The screen itself is unchanged. */
-const PHRASE = 'Vulnerabilities found on technologies I own for IT: critical or high, or known to be exploited';
+const PHRASE = 'New vulnerabilities on technologies I own for IT';
 
 const PREFS = {
   emails_enabled: true,

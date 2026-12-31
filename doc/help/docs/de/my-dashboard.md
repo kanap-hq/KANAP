@@ -101,7 +101,7 @@ Solange Sie die Seite nicht angepasst haben, zeigt sie **Meine Aufgaben**, **Pro
 
 ### Kacheln ohne Inhalt
 
-Mit **Kacheln ohne Inhalt ausblenden** (standardmäßig eingeschaltet) wird eine Kachel, die nichts anzuzeigen hat, von der Seite weggelassen. Das gilt für eine leere Liste, für Zähler, die alle bei null stehen (zum Beispiel **Datenqualität** mit allen Prüfungen bei null oder **Schwachstellen im Bestand** mit allen Zeilen bei null), für **Compliance** ohne Anwendung und für **Netbox-Synchronisierung**, wenn Netbox nicht verbunden ist oder nichts zu entscheiden ist. Eine Kachel kommt zurück, sobald sie etwas anzuzeigen hat. Eine Kachel, die noch lädt oder deren Laden fehlgeschlagen ist, bleibt sichtbar. Ein Bereich ohne verbleibende Kachel verschwindet.
+Mit **Kacheln ohne Inhalt ausblenden** (standardmäßig eingeschaltet) wird eine Kachel, die nichts anzuzeigen hat, von der Seite weggelassen. Das gilt für eine leere Liste, für Zähler, die alle bei null stehen (zum Beispiel **Datenqualität** mit allen Prüfungen bei null oder **Schwachstellen im Bestand** mit allen Zeilen bei null, ohne ungeprüfte Einträge und ohne Warnhinweis), für **Compliance** ohne Anwendung und für **Netbox-Synchronisierung**, wenn Netbox nicht verbunden ist oder nichts zu entscheiden ist. Eine Kachel kommt zurück, sobald sie etwas anzuzeigen hat. Eine Kachel, die noch lädt oder deren Laden fehlgeschlagen ist, bleibt sichtbar. Ein Bereich ohne verbleibende Kachel verschwindet.
 
 Wenn alle Bereiche leer sind, zeigt die Startseite eine einzige Zeile: „Ihre Kacheln haben noch nichts anzuzeigen.“ Schalten Sie die Option aus, um die leeren Kacheln mit ihrer üblichen Meldung zu sehen.
 
@@ -223,14 +223,19 @@ Die Stufen sind die in den Einstellungen der IT-Landschaft definierten; eine nic
 
 ### Schwachstellen im Bestand { #vulnerabilities }
 
-Zeigt die Schwachstellen, die in Ihrem Bestand Aufmerksamkeit brauchen, unter dem Untertitel „Zu prüfende CVEs in eingesetzten Technologien“. Die Zählungen folgen [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts): noch zu prüfende Schwachstellen in den Warnungen. Jede Zeile öffnet die passende Liste:
+Zeigt die Schwachstellen, die in Ihrem Bestand Aufmerksamkeit brauchen, unter dem Untertitel „Zu prüfende CVEs in eingesetzter Software“. Die Zählungen folgen [Was Kadratis zählt](vulnerabilities.md#what-kanap-counts): noch zu prüfende Schwachstellen in den Warnungen. Jede Zeile öffnet die passende Liste:
 
 - **Anwendungen der höchsten Kritikalität mit einer kritischen oder hohen CVE**, zum Beispiel „2 Anwendungen der Kritikalität Kritisch mit einer kritischen oder hohen CVE“: die Anwendungen auf der höchsten Stufe der Geschäftskritikalität Ihres Katalogs, die eine kritische oder hohe Schwachstelle erreicht. Öffnet die Anwendungsliste, gefiltert auf diese Stufe und auf **Mit schwerwiegenden Schwachstellen**. Erfordert `applications:reader` und zählt die Anwendungen, die Sie lesen dürfen.
-- **Kritische CVEs in den letzten 7 Tagen** und **in den letzten 30 Tagen veröffentlicht**, auf Technologien im Bestand: installiert auf einem Asset in Betrieb oder deklariert von einer Anwendung in Betrieb. Öffnet die Seite [Schwachstellen](vulnerabilities.md) auf diesen Schwachstellen, mit dem Filter **Im Bestand im Einsatz**.
-- **Bekanntermaßen ausgenutzte CVEs**, auf Technologien im Bestand. Öffnet die Seite Schwachstellen auf den ausgenutzten, mit demselben Filter.
+- **Kritische CVEs in den letzten 7 Tagen** und **in den letzten 30 Tagen veröffentlicht**, in der im Bestand eingesetzten Software: installiert auf einem Asset in Betrieb oder verwendet von einer Anwendung in Betrieb. Öffnet die Seite [Schwachstellen](vulnerabilities.md) auf diesen Schwachstellen, mit dem Filter **Im Bestand im Einsatz**.
+- **Bekanntermaßen ausgenutzte CVEs**, in der im Bestand eingesetzten Software, Linux-Pakete eingeschlossen. Öffnet [Zu aktualisieren](vulnerabilities.md#to-update) mit eingeschaltetem **Nur ausgenutzte**.
 - **Assets mit einer kritischen oder hohen CVE**. Öffnet die Asset-Liste, gefiltert auf **Mit schwerwiegenden Schwachstellen**.
 
-Eine Zeile mit null ist ausgeblendet. Stehen alle Zeilen auf null, zeigt die Kachel „Keine kritische Schwachstelle zu prüfen.“. Eine Warnung folgt, wenn eine Quelle seit mehr als 3 Tagen nicht gelesen wurde, zum Beispiel „Die NVD wurde seit 4 Tagen nicht gelesen“: Die Zahlen können dann veraltet sein. **Alle anzeigen** öffnet die Seite Schwachstellen.
+Eine Zeile mit null ist ausgeblendet. Stehen alle Zeilen auf null, zeigt die Kachel „Keine kritische Schwachstelle zu prüfen.“. **Alle anzeigen** öffnet die Seite Schwachstellen.
+
+Zwei Arten von Zeilen können folgen:
+
+- **Nicht geprüft**: die Software, die Server, die Geräte und die Container, die Kadratis nicht prüfen konnte, zum Beispiel „Nicht geprüft: 14 Software · 12 Server“. Klicken Sie auf eine Zahl, um die Namen zu sehen und was zu tun ist. Siehe [Nicht geprüft](vulnerabilities.md#not-verified).
+- **Ein Warnhinweis zu den Quellen**, in Orange: Das letzte Lesen ist fehlgeschlagen, die Daten der Quelle sind [veraltet](vulnerabilities.md#the-list), oder sie wurde noch nie gelesen, zum Beispiel „Seit 4 Tagen nicht aktualisiert: NVD“. Die Zahlen können dann unvollständig sein.
 
 Die Kachel ist standardmäßig eingeschaltet. Sie existiert nur, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](vulnerabilities.md#verfugbarkeit).
 

@@ -26,6 +26,7 @@ const ROW = {
   version: '9.0.80', technology_version_id: 'v-1', potential: false, state: 'to_review', note: null, servers: 1, applications: null,
 };
 
+const NONE = { total: 0, items: [] };
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
 const banner = () => screen.queryByTestId('vulnerabilities-selection')?.textContent ?? null;
 
@@ -42,7 +43,7 @@ describe('VulnerabilitiesPage on the real grid', () => {
     get.mockReset();
     get.mockImplementation(async (url: string) => (url === '/vulnerabilities'
       ? { data: { items: [ROW], total: 3, cves: 2, page: 1, limit: 50 } }
-      : { data: {} }) as any);
+      : { data: { software: NONE, search_failed: NONE, applications_to_identify: NONE, servers_without_system: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE, devices: { ...NONE, cves: 0, exploited: 0 } } }) as any);
   });
   afterEach(async () => {
     cleanup();
@@ -50,11 +51,27 @@ describe('VulnerabilitiesPage on the real grid', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each([[true, 'Fixed in', 'Summary'], [false, 'Summary', 'Severity']])('opens with its new columns over a layout nobody changed (%s)', async (untouched, there, away) => {
+    const hidden = ['exploited', 'cvss_score', 'editor', 'note', ...(untouched ? [] : ['severity'])];
+    localStorage.setItem('grid-columns:test:u-1:it-vulnerabilities', JSON.stringify(['select', 'cve_id', 'severity', 'exploited', 'cvss_score', 'epss', 'summary', 'technology', 'version', 'source', 'editor', 'asset', 'application', 'state', 'note', 'published_at']
+      .map((colId) => ({ colId, hide: hidden.includes(colId), width: 60 }))));
+    const { container } = render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={['/it/vulnerabilities?view=list']}><VulnerabilitiesPage /></MemoryRouter>
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await settle();
+    const headers = Array.from(container.querySelectorAll('.ag-header-cell-text'), (header) => header.textContent);
+    expect([headers.includes(there), headers.includes(away)]).toEqual([true, false]);
+  });
+
   it('has one box column, its own, ticked by click and by Space', async () => {
     const { container } = render(
       <ThemeProvider theme={createAppTheme('light')}>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <MemoryRouter initialEntries={['/it/vulnerabilities']}><VulnerabilitiesPage /></MemoryRouter>
+          <MemoryRouter initialEntries={['/it/vulnerabilities?view=list']}><VulnerabilitiesPage /></MemoryRouter>
         </QueryClientProvider>
       </ThemeProvider>,
     );

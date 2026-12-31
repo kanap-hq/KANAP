@@ -327,6 +327,7 @@ async function testReleaseRouteFreesTheLockAtOnce() {
       null as any,
       null as any,
       null as any,
+      null as any,
     );
     (controller as any).readApplicationOpts = async () => ({ manager, tenantId });
     const release = (userId: string, token: string | undefined) => controller.releaseIntegratedDocumentLock(

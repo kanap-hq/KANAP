@@ -54,6 +54,12 @@ const COMMON_READ_TOOLS: AiToolName[] = [
   // Who changed a record and when ("Qui a modifié AST-3 ?"), from its History tab.
   'get_record_history',
   'get_roadmap',
+  // The products published on CVE.org, for one the technology catalog does not have.
+  'search_cve_names',
+  // What the inventories found on the servers and what waits for a person.
+  'get_software_inventory',
+  // "What should we update first?", in general or on one server.
+  'get_vulnerability_updates',
 ];
 
 const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
@@ -66,6 +72,7 @@ const ENTITY_INSPECTION_TOOLS: AiToolName[] = [
   'get_entity_comments',
   'get_record_history',
   'get_roadmap',
+  'get_vulnerability_updates',
   'search_knowledge',
   'get_document',
 ];
@@ -118,6 +125,7 @@ const DOCUMENT_WRITE_TOOLS: AiToolName[] = [
 
 const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'search_all',
+  'search_cve_names',
   'describe_entity_filters',
   'query_entities',
   'get_filter_values',
@@ -133,6 +141,8 @@ const BUSINESS_WRITE_TOOLS: AiToolName[] = [
   'update_technology_people',
   'update_technology_web_links',
   'set_technology_vulnerability_alerts',
+  'change_software_type',
+  'set_application_software',
   'update_end_of_support_actions',
   'change_vulnerability_state',
   'change_interface_instances',
@@ -302,6 +312,7 @@ const CANONICAL_REF_ENTITY_TYPES: Array<{ pattern: RegExp; entityType: AiQueryEn
   // so it is read as a budget line only with a budget word in the phrase (see below).
   { pattern: /\b(?:OPEX|OPX|CPX)-\d+\b/i, entityType: 'budget_lines' },
   { pattern: /\bTEC-\d+\b/i, entityType: 'technologies' },
+  { pattern: /\bUTI-\d+\b/i, entityType: 'utilities' },
   // A CVE id names the vulnerability rows of that CVE.
   { pattern: /\bCVE-\d{4}-\d{4,}\b/i, entityType: 'vulnerabilities' },
 ];
@@ -318,6 +329,7 @@ const URL_ENTITY_TYPES: Array<{ pattern: RegExp; entityType: AiQueryEntityType }
   { pattern: /\/it\/interfaces\//i, entityType: 'interfaces' },
   { pattern: /\/it\/locations\//i, entityType: 'locations' },
   { pattern: /\/it\/technologies\//i, entityType: 'technologies' },
+  { pattern: /\/it\/utilities\//i, entityType: 'utilities' },
   { pattern: /\/it\/vulnerabilities\b/i, entityType: 'vulnerabilities' },
   { pattern: /\/ops\/contracts\//i, entityType: 'contracts' },
   // The neutral path and the two legacy paths: one family, both natures.
@@ -346,6 +358,7 @@ const BUSINESS_ENTITY_TYPES = new Set<AiQueryEntityType>([
   'contracts',
   'interfaces',
   'technologies',
+  'utilities',
   'locations',
   'projects',
   'requests',
@@ -401,7 +414,7 @@ function hasEntityReference(text: string): boolean {
  * Business references the inspection branch keeps. A cost center code is not one of these:
  * the segment TRV-600 inside FR-TRV-600 is not a record.
  */
-const RECORD_REFERENCE_RE = /\b(?:APP|AST|BL|BP|COMP|CONN|CON|CPX|CTCT|CTR|CVE|DEPT|DOC|INC|INT|LOC|MEM|OPEX|OPX|PRJ|REQ|SI|SUP|TEC|T)-\d+\b/i;
+const RECORD_REFERENCE_RE = /\b(?:APP|AST|BL|BP|COMP|CONN|CON|CPX|CTCT|CTR|CVE|DEPT|DOC|INC|INT|LOC|MEM|OPEX|OPX|PRJ|REQ|SI|SUP|TEC|UTI|T)-\d+\b/i;
 
 /**
  * Count words, accents already removed: French and English as the list branch below,
@@ -677,7 +690,7 @@ const TECHNOLOGY_STATE_WRITE_VERBS = new Set([
 function hasTechnologyStateWriteComplement(rawText: string, text: string): boolean {
   return /\b(?:alertes?(?: de failles?)?|vulnerability alerts?)\b/.test(text)
     || /\bversions?\s+\S*\d/.test(text)
-    || /\bTEC-\d+\b/i.test(rawText)
+    || /\b(?:TEC|UTI)-\d+\b/i.test(rawText)
     || /\b(?:service packs?|exceptions? de version)\b/.test(text);
 }
 
@@ -770,6 +783,43 @@ function hasAccessAdministrationWrite(rawText: string, text: string): boolean {
     /\b(?:access|acces)\s+(?:to|a|aux|au|complet|limite|total|en lecture|en edition)\b/,
     /\ben acces (?:limite|complet)\b/,
   ]);
+}
+
+/** The verbs that turn a record into another type, accents removed. */
+const SOFTWARE_TYPE_VERB_RE = /^(?:change|passe|convertis|convertissez|convertir|convert|transforme|turn|make|move|set|mets|mettez|mettre|bascule)(?:r|z)?$/;
+const SOFTWARE_TYPE_WORD = String.raw`(?:applications?|technolog(?:ie|y|ies)|utilitaires?|utility|utilities)`;
+
+/**
+ * Another type for a software: "Passe TEC-12 en utilitaire", "Turn 7-Zip into a utility", "Change le type
+ * de APP-3", "Make UTI-4 an application". The new type ends the sentence: "Passe les applications de X en
+ * criticité haute" is a field.
+ */
+function hasSoftwareTypeWrite(rawText: string, text: string): boolean {
+  if (isTechnologyQuestion(rawText)) return false;
+  if (!SOFTWARE_TYPE_VERB_RE.test(normalizeText(directiveFirstWord(rawText) ?? ''))) return false;
+  const sentence = text.trim().replace(/[\s.!]*(?:please|stp|svp|merci)?[\s.!]*$/, '');
+  return new RegExp(String.raw`\b(?:en|into|to|as)\s+(?:(?:une?|an?)\s+)?${SOFTWARE_TYPE_WORD}$`).test(sentence)
+    || new RegExp(String.raw`^\S+\s[\s\S]*\b(?:TEC|UTI|APP)-\d+\s+(?:an?|une?)\s+${SOFTWARE_TYPE_WORD}$`, 'i').test(sentence)
+    || /\b(?:type (?:de|d['’]|du|of)|(?:tec|uti|app)-\d+['’]s type)\b/.test(sentence) && /\b(?:tec|uti|app)-\d+\b|\b(?:logiciels?|software|utilitaires?|utility|utilities)\b/.test(sentence);
+}
+
+/**
+ * The software an application is: "APP-4 est développée en interne", "Mark APP-4 as developed in
+ * house", "Suis Sage X3 comme logiciel de APP-4", "Stop tracking the software of APP-4".
+ */
+function hasTrackedSoftwareWrite(rawText: string, text: string): boolean {
+  if (isTechnologyQuestion(rawText)) return false;
+  const first = normalizeText(directiveFirstWord(rawText) ?? '');
+  const namesApplication = /\bapp-\d+\b|\bapplications?\b/.test(text);
+  if (/\b(?:developpee?s? en interne|developed in[- ]house)\b/.test(text)) {
+    return /\bapp-\d+\b[\s\S]{0,40}\b(?:est|is)\b/.test(text)
+      || (namesApplication && /^(?:marque|mets|indique|passe|mark|set|record|note)(?:r|z)?$/.test(first));
+  }
+  if (!namesApplication && !/\b(?:logiciel suivi|tracked software)\b/.test(text)) return false;
+  if (/^(?:suis|suivez|suivre|track|follow)$/.test(first)) return /\b(?:logiciel|software|app-\d+)\b/.test(text);
+  if (/^(?:arrete|arretez|arreter|cesse|cessez|cesser|stop)$/.test(first)) return /\b(?:suivre|suivi|tracking|following)\b/.test(text);
+  return /\b(?:logiciel suivi|tracked software)\b/.test(text)
+    && /^(?:change|modifie|remplace|retire|enleve|supprime|mets|choisis|remove|replace|set|update|choose|delete)(?:r|z)?$/.test(first);
 }
 
 /** An imperative technology verb at the head: "Désinstalle nginx de AST-13", "Remove Java 8 from APP-3". */
@@ -1138,6 +1188,10 @@ export function listAiContextProfiles(): AiContextProfile[] {
   return Object.values(PROFILES);
 }
 
+/** A question on what to update, at its head, then what makes it one on the vulnerabilities or their order. */
+const UPDATES_TO_MAKE_RE = /^(?:(?:et|and|alors|so)\s+)?(?:(?:que|qu'est-ce|quoi|quels?|quelles?)\b.*\b(?:mettre a (?:jour|niveau)|mises? a (?:jour|niveau)|patcher)|(?:what|which)\b.*\b(?:updates?|upgrades?|patch(?:es)?)|(?:was|welche)\b.*\b(?:aktualisier(?:en|t)|updates?|patchen)|¿?\s*(?:que|cuales)\b.*\b(?:actualizar|actualizaciones|parchear))\b/;
+const UPDATES_ORDER_RE = /\b(?:premier|priorit\w*|urgen\w*|abord|failles?|vulnerabilit\w*|first|flaws?|zuerst|dringend\w*|schwachstellen?|primero|vulnerabilidad\w*)\b/;
+
 function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile {
   const raw = String(userMessage || '');
   const text = normalizeText(raw);
@@ -1174,6 +1228,11 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   if (roadmapTrial) {
     // A masked project or request stays unavailable. No second lookup through the record directory.
     return { profile: buildProfile('read_query', 'read', 'roadmap simulation', ['get_roadmap']), explicitIntent: true };
+  }
+
+  // "What should we update first?" asks what to update, it does not ask for a change of a record.
+  if (!hasEntityReference(raw) && UPDATES_TO_MAKE_RE.test(text) && UPDATES_ORDER_RE.test(text)) {
+    return { profile: withWebCapability(PROFILES.read_query, needsWeb), explicitIntent: true };
   }
 
   // A review is a read, not the "passe" write: "Passe en revue les technologies en fin de vie".
@@ -1320,7 +1379,8 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
   const hasInstalledDeclaration = declaresTechnologyInstalled(raw, text);
   const hasMainContactRelation = hasMainContactRelationWrite(raw, text);
   const hasEndOfSupportActionIntent = hasEndOfSupportActionWrite(raw, text);
-  const isWrite = hasTechnologyPeopleIntent || hasTechnologyWebLinkIntent || hasTaskFieldStateWriteIntent
+  const hasSoftwareWrite = hasSoftwareTypeWrite(raw, text) || hasTrackedSoftwareWrite(raw, text);
+  const isWrite = hasSoftwareWrite || hasTechnologyPeopleIntent || hasTechnologyWebLinkIntent || hasTaskFieldStateWriteIntent
     || hasUserAdministrationIntent || hasAccessAdministrationIntent || hasVulnerabilityStateIntent || hasBudgetLineBulkEditIntent
     || hasApplicationBulkEditIntent || hasRecordCostWriteIntent
     || hasApplicationRetirement || hasContractCancellationIntent || hasBudgetLineCancellationIntent
@@ -1378,6 +1438,10 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
       return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
     }
     if (!question && containsAny(text, [/\b(?:alertes? de failles?|vulnerability alerts?)\b/])) {
+      return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
+    }
+    // The type of a software, and the software an application is.
+    if (hasSoftwareWrite) {
       return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
     }
     // The state of vulnerability rows: "Traite toutes les failles critiques de TEC-3".
@@ -1462,7 +1526,7 @@ function classifyAiContextProfile(userMessage: string): ClassifiedContextProfile
     if (!hasTechnologyPeopleIntent && containsAny(text, [/\b(company|companies|supplier|suppliers|fournisseur|fournisseurs|contact|contacts|department|departement|service|location|site|account|compte|master data|referentiel|referential)\b/])) {
       return { profile: withWebCapability(PROFILES.write_master_data, needsWeb), explicitIntent: true };
     }
-    if (containsAny(text, [/\b(application|applications|asset|assets|actif|actifs|server|servers|serveur|serveurs|project|projects|projet|projets|request|requests|demande|demandes|contract|contracts|contrat|contrats|interface|connection|location|incident|incidents|technologie|technologies|technology|version)\b/])) {
+    if (containsAny(text, [/\b(application|applications|asset|assets|actif|actifs|server|servers|serveur|serveurs|project|projects|projet|projets|request|requests|demande|demandes|contract|contracts|contrat|contrats|interface|connection|location|incident|incidents|technologie|technologies|technology|utilitaires?|utility|utilities|logiciels?|software|version)\b/])) {
       return { profile: withWebCapability(PROFILES.write_business, needsWeb), explicitIntent: true };
     }
     return { profile: withWebCapability(PROFILES.write_general, needsWeb), explicitIntent: true };

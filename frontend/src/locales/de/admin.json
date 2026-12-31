@@ -28,12 +28,14 @@
       "retentionDuration": "Dauer (Tage)"
     },
     "glpi": {
-      "description": "Konfigurieren Sie die GLPI-Zugangsdaten dieses Arbeitsbereichs, damit {{agent}} ausgewählte GLPI-Tickets nach Benutzerbestätigung als Aufgaben importieren kann.",
+      "description": "Verbinden Sie GLPI, damit {{agent}} die von Ihnen bestätigten Tickets als Aufgaben importieren kann und das Software-Inventar Ihrer Server gelesen wird.",
       "fields": {
         "appToken": "App-Token",
         "enabled": "GLPI-Ticketimport aktivieren",
         "url": "GLPI-URL",
-        "userToken": "Benutzer-Token"
+        "userToken": "Benutzer-Token",
+        "inventory": "Software-Inventar lesen",
+        "inventoryAuto": "Automatisch aktualisieren"
       },
       "messages": {
         "testFailed": "GLPI-Verbindungstest fehlgeschlagen."
@@ -50,7 +52,9 @@
       "hints": {
         "url": "Die Adresse, unter der Sie GLPI öffnen, zum Beispiel https://glpi.example.com. Die API muss aktiv sein: in GLPI unter Konfiguration > Allgemein > API, Rest API aktivieren.",
         "userToken": "Öffnen Sie in GLPI Ihre Einstellungen (Ihr Name oben rechts), dann Schlüssel für Fernzugriff, und kopieren Sie das API-Token. Ist es leer, aktivieren Sie Neu erzeugen und speichern Sie.",
-        "appToken": "Optional. Öffnen Sie in GLPI unter Konfiguration > Allgemein > API den API-Client, über den sich Kadratis verbindet, und kopieren Sie sein Anwendungstoken. Leer lassen, wenn der Client keines hat."
+        "appToken": "Optional. Öffnen Sie in GLPI unter Konfiguration > Allgemein > API den API-Client, über den sich Kadratis verbindet, und kopieren Sie sein Anwendungstoken. Leer lassen, wenn der Client keines hat.",
+        "inventory": "Die Server von GLPI und ihre Software stehen unter IT-Landschaft > Inventarimport. Dort entscheiden Sie, was ein Datensatz wird. In GLPI wird nichts geschrieben.",
+        "inventoryAuto": "Liest GLPI alle 6 Stunden und aktualisiert, was Sie bereits entschieden haben. Neues wartet auf Sie. Beginnt nach dem ersten Lesen, das Sie selbst starten."
       }
     },
     "keys": {
@@ -302,6 +306,8 @@
   },
   "auditLogs": {
     "actions": {
+      "apply": "Anwendung eines Inventars",
+      "read": "Lesen eines Inventars",
       "create": "Erstellen",
       "delete": "Löschen",
       "disable": "Deaktivieren",
@@ -400,6 +406,7 @@
       "incidentReport": "Vorfallbericht",
       "incidents": "Vorfälle",
       "interfaceFiles": "Schnittstellendatei",
+      "softwareInventory": "Softwareinventar",
       "knowledgeDocument": "Dokument der Wissensdatenbank",
       "masterDataCopyPreview": "Vorschau der Kopie der Jahreskennzahlen",
       "opexBudgetFile": "OPEX-Budgetdatei",
@@ -411,7 +418,9 @@
       "technologyApplications": "Anwendungen einer Technologie",
       "technologyServerLinks": "Server und Technologien",
       "users": "Benutzer",
+      "utilities": "Dienstprogramme",
       "vulnerabilities": "Schwachstellen",
+      "vulnerabilityUpdates": "Anstehende Updates gegen Schwachstellen",
       "companyChargebackReport": "Bericht zur Leistungsverrechnung pro Unternehmen",
       "globalChargebackReport": "Bericht zur globalen Leistungsverrechnung",
       "analyticsReport": "Bericht nach Analysedimension",
@@ -525,7 +534,18 @@
       "admin_group": "Administratorgruppe",
       "api_key_replaced": "API-Schlüssel ersetzt",
       "contracts": "Verträge",
+      "decision_maker": "Entschieden von",
+      "decision_note": "Grund der Entscheidung",
+      "difference": "Abweichung",
+      "answer": "Antwort",
+      "recorded_value": "Im Datensatz",
+      "inventory_value": "Im Inventar",
       "decision_window_days": "Entscheidungsfenster (Tage)",
+      "operating_systems": "Betriebssysteme",
+      "mail_min_severity": "E-Mails ab diesem Schweregrad",
+      "mail_to_confirm": "E-Mails für zu bestätigende Schwachstellen",
+      "mail_without_owner": "E-Mail-Empfänger, wenn niemand verantwortlich ist",
+      "kad_checks_imports": "{{agent}} prüft jeden Inventarimport",
       "default_column": "Standardspalte",
       "deprecated": "Außer Betrieb",
       "distribution": "Verteilung",
@@ -610,11 +630,13 @@
       "external_facing": "Extern zugänglich",
       "first_name": "Vorname",
       "format": "Format",
+      "former_reference": "Frühere Referenz",
       "fte": "VZÄ",
       "go_live_date": "Datum der Inbetriebnahme",
       "hosting_model": "Hosting",
       "input_grain": "Eingabegranularität",
       "ip": "IP-Adresse",
+      "in_house": "Intern entwickelt",
       "is_suite": "Kann weitere Anwendungen enthalten",
       "it_lead_id": "IT-Leiter",
       "item_number": "Referenznummer",
@@ -708,6 +730,9 @@
       "mime_type": "Dateityp",
       "origin": "Herkunft",
       "original_filename": "Dateiname",
+      "generated_at": "Erstellt am",
+      "packages": "Pakete",
+      "others": "Andere Komponenten",
       "period": "Zeitraum",
       "planned": "Budget",
       "ppe_type": "PPE-Typ",
@@ -802,7 +827,8 @@
       "hosting_type": "Hosting-Typ",
       "cpe_products": "CPE-Produkte",
       "replaced_by_id": "Ersetzt durch",
-      "vulnerability_alerts": "Sicherheitslücken-Warnungen",
+      "vulnerability_alerts": "Schwachstellenwarnungen",
+      "vulnerability_alerts_chosen": "Schwachstellenwarnungen von einer Person festgelegt",
       "catalog_sync": "Katalogsynchronisierung",
       "versions_added": "Hinzugefügte Versionen",
       "versions_updated": "Aktualisierte Versionen",
@@ -822,11 +848,15 @@
       "build_prefixes": "Build-Präfixe",
       "standard_support_end": "Ende des Standard-Supports",
       "extended_support_end": "Ende des erweiterten Supports",
-      "vulnerability_alerts_effective": "Effektive Sicherheitslücken-Warnungen",
+      "vulnerability_alerts_effective": "Effektive Schwachstellenwarnungen",
       "owner_type": "Verantwortlichkeitstyp",
       "technology_version_id": "Version",
       "is_operating_system": "Betriebssystem",
+      "installed_version": "Genaue Version",
+      "alerting_versions": "Genaue Versionen in den Warnungen",
+      "cleared_versions": "Nicht betroffene genaue Versionen",
       "cve_id": "CVE",
+      "exploited": "Bekanntermaßen ausgenutzt",
       "note": "Notiz",
       "vulnerability_state": "Status",
       "asset_id": "Asset",
@@ -1221,6 +1251,8 @@
       "implementation": "Konnektor",
       "provider_key": "Verbundenes System",
       "auto_sync": "Automatische Synchronisierung",
+      "glpi_inventory_auto_sync": "GLPI-Inventar automatisch aktualisiert",
+      "glpi_inventory_enabled": "GLPI-Inventar gelesen",
       "default_environment": "Umgebung für neue Assets",
       "insecure_tls": "Zertifikatsfehler ignorieren",
       "request_timeout_seconds": "Anfrage-Timeout (Sekunden)",
@@ -1278,6 +1310,13 @@
       "match_basis": "Abgleichsgrundlage",
       "matching": "Abgleich",
       "match_sources": "Abgleichsquellen",
+      "verdict_at": "Abgleich entschieden am",
+      "verdict_fixed_version": "Behoben in Version",
+      "newly_concerned_at": "Neu betroffen am",
+      "newly_concerned_versions": "Neu betroffene Versionen",
+      "concerned_versions": "Betroffene Versionen",
+      "reopened_at": "Wieder zu prüfen seit",
+      "verdict_source": "Abgleich entschieden durch",
       "smtp_host": "SMTP-Serveradresse",
       "smtp_port": "SMTP-Port",
       "smtp_secure": "Implizites TLS",
@@ -1301,6 +1340,7 @@
       "classification_reviewer_name": "Prüfer der Einstufung",
       "data_access_updated_at": "Datenzugriff geändert am",
       "data_access_updated_by": "Datenzugriff geändert von",
+      "publisher": "Hersteller",
       "product": "Produkt",
       "copied_links": "Auf die neue Zeile kopiert",
       "from_lines": "Mit seinen bepreisten Zeilen kopiert",
@@ -1310,6 +1350,8 @@
       "sign_in_event_retention_days": "Aufbewahrung der Anmeldeereignisse (Tage)",
       "vulnerability_feed_enabled": "Abruf der Schwachstellen",
       "cve_list_feed_enabled": "Abruf der CVE.org-Liste",
+      "kadratis_feed_enabled": "Abruf der von Herstellern angekündigten Korrekturen",
+      "linux_packages_feed_enabled": "Abruf der Linux-Pakete",
       "technology_catalog_sync_enabled": "Abruf des Technologiekatalogs",
       "nvd_api_key_set": "NVD-API-Schlüssel festgelegt",
       "nvd_api_key_replaced": "NVD-API-Schlüssel ersetzt",
@@ -1326,9 +1368,12 @@
       "source_addresses": "Quelladressen",
       "target_addresses": "Zieladressen",
       "jobs": "Jobs",
-      "message_name": "Nachricht"
+      "message_name": "Nachricht",
+      "glpi_site_map": "Orte in GLPI",
+      "deployment_name": "Name der Bereitstellung"
     },
     "history": {
+      "numberFilledBy": "{{name}}, durch einen Import ausgefüllt ({{source}})",
       "empty": "Noch kein Verlauf",
       "error": "Der Verlauf konnte nicht geladen werden",
       "loadMore": "Mehr laden",
@@ -1507,6 +1552,10 @@
           "added": "Unterstandort hinzugefügt: {{label}}",
           "removed": "Unterstandort entfernt: {{label}}"
         },
+        "container": {
+          "added": "Container hinzugefügt: {{label}}",
+          "removed": "Container entfernt: {{label}}"
+        },
         "person": {
           "added": "Person hinzugefügt: {{label}}",
           "removed": "Person entfernt: {{label}}"
@@ -1671,6 +1720,7 @@
         "owner": "ein Verantwortlicher",
         "vulnerability": "eine Schwachstelle",
         "sub_item": "ein Unterstandort",
+        "container": "ein Container",
         "leg": "ein Fluss",
         "set": "ein Satz",
         "binding": "ein Fluss",
@@ -1739,6 +1789,7 @@
         "owner": "ein gelöschter Verantwortlicher",
         "vulnerability": "eine gelöschte Schwachstelle",
         "sub_item": "ein gelöschter Unterstandort",
+        "container": "ein gelöschter Container",
         "leg": "ein gelöschter Fluss",
         "set": "ein gelöschter Satz",
         "binding": "ein gelöschter Fluss",
@@ -1773,6 +1824,7 @@
       "hopCreated": "Hop {{index}} hinzugefügt",
       "hopDeleted": "Hop {{index}} entfernt",
       "subItem": "Unterstandort {{name}}",
+      "container": "Container {{name}}",
       "binding": "Fluss {{environment}}",
       "legCreated": "Fluss {{index}} hinzugefügt",
       "legDeleted": "Fluss {{index}} entfernt",
@@ -1861,7 +1913,7 @@
       "settingsPages": "Einstellungen"
     },
     "sources": {
-      "ai_chat": "KI-Chat",
+      "ai_chat": "KI-Assistent",
       "budget_file": "Import der Budgetdatei",
       "company_removal": "Entfernen eines Unternehmens",
       "import": "Import",
@@ -1916,6 +1968,7 @@
       "app_instances": "Bereitstellungen",
       "app_instance_companies": "Unternehmen der Bereitstellungen",
       "application_attachments": "Anwendungsanhänge",
+      "application_sboms": "Container einer Anwendung",
       "application_business_processes": "Geschäftsprozesse von Anwendungen",
       "application_capex_items": "CAPEX-Zeilen von Anwendungen",
       "application_companies": "Unternehmen von Anwendungen",
@@ -2047,6 +2100,10 @@
       "interface_shared_configs": "Gemeinsame Schnittstellenkonfigurationen",
       "interface_shared_legs": "Halbschnittstellen",
       "interfaces": "Schnittstellen",
+      "inventory_installations": "Installationen der Inventare",
+      "inventory_servers": "Server der Inventare",
+      "inventory_software": "Software der Inventare",
+      "inventory_differences": "Abweichungen von den Inventaren",
       "item_sequences": "Referenzzähler",
       "list_contexts": "Gespeicherte Listenansichten",
       "location_contacts": "Standortkontakte",
@@ -2059,6 +2116,8 @@
       "onboarding": "Erste Schritte",
       "onboarding_dismissals": "Ausgeblendete erste Schritte",
       "onboarding_steps": "Erste Schritte",
+      "package_updates": "Zu aktualisierende Pakete",
+      "package_update_counts": "Zählungen der zu aktualisierenden Pakete",
       "password_reset_tokens": "Links zum Zurücksetzen des Passworts",
       "platform_ai_config": "KI-Einstellungen der Plattform",
       "platform_ai_plan_limits": "Inklusive KI-Nachrichten",
@@ -2109,6 +2168,7 @@
       "scheduled_tasks": "Geplante Aufgaben",
       "search_index": "Suchindex",
       "share": "Linkversand",
+      "software_inventory": "Softwareinventar",
       "spend_allocations": "Zuordnungen von OPEX-Zeilen",
       "spend_amounts": "Beträge von OPEX-Zeilen",
       "spend_attachments": "Anhänge von OPEX-Zeilen",
@@ -2280,6 +2340,40 @@
         "public_cloud": "Public Cloud",
         "private_cloud": "Private Cloud"
       },
+      "inventoryDecider": {
+        "rule": "Die Erkennungsregeln",
+        "kad": "{{agent}}",
+        "person": "Eine Person"
+      },
+      "inventoryState": {
+        "to_decide": "Zu entscheiden",
+        "ready": "Bereit",
+        "set_aside": "Aussortiert",
+        "missing": "Nicht mehr gesehen"
+      },
+      "inventoryDifference": {
+        "version_differs": "Andere Version",
+        "numbers_differ": "Mehrere genaue Nummern gelesen",
+        "operating_system_differs": "Anderes Betriebssystem",
+        "software_missing": "Nicht mehr gelesen",
+        "link_left": "Wird nicht mehr aktualisiert",
+        "link_removed": "Verknüpfung von einer Person gelöscht",
+        "operating_system_removed": "Betriebssystem von einer Person gelöscht",
+        "server_missing": "Server nicht mehr gelesen",
+        "no_deployment": "Keine Bereitstellung für diesen Server",
+        "several_deployments": "Mehrere Bereitstellungen möglich",
+        "operating_system_netbox": "Netbox nennt ein anderes Betriebssystem",
+        "name_differs": "Anderer Name",
+        "serial_number_differs": "Andere Seriennummer",
+        "address_differs": "Andere IP-Adresse",
+        "rack_differs": "Anderes Rack",
+        "location_differs": "Anderer Standort",
+        "deployment_proposed": "Vorgeschlagene Bereitstellung für diesen Server"
+      },
+      "inventoryAnswer": {
+        "take": "Inventar übernehmen",
+        "keep": "Datensatz behalten"
+      },
       "vulnerabilityState": {
         "to_review": "Zu prüfen",
         "handled": "Behandelt",
@@ -2395,6 +2489,7 @@
         "recovery_test": "Wiederherstellungstest"
       },
       "matchBasis": {
+        "sources_disagree": "Zu bestätigen: Quellen widersprechen sich",
         "version_in_range": "Version im betroffenen Bereich",
         "version_not_comparable": "Version nicht vergleichbar",
         "version_unknown": "Version unbekannt"
@@ -3239,6 +3334,7 @@
       "check-expirations": "Sendet die Ablaufwarnungen für Verträge und Budgetzeilen, deren Enddatum näher rückt.",
       "contract-renewal-tasks": "Erstellt eine Aufgabe zur Verlängerungsentscheidung für den Verantwortlichen jedes Vertrags, dessen Kündigungstermin in den Entscheidungszeitraum fällt.",
       "entra-directory-sync": "Aktualisiert die Angaben der Microsoft-Entra-Benutzer und deaktiviert die im Verzeichnis entfernten oder deaktivierten Konten (Arbeitsbereiche mit Microsoft-Anmeldung und Administratorzustimmung).",
+      "kad-inventory-review": "Setzt die Inventarprüfungen von {{agent}} fort, die ein Stopp oder ein Limit unterbrochen hat.",
       "lifecycle-status-sync": "Hält den Status von Stammdaten, Verträgen und Budgetzeilen im Einklang mit ihrem Gültigkeitsende.",
       "list-context-purge": "Löscht die gespeicherten Listenfilter, die seit 90 Tagen niemand verwendet hat.",
       "netbox-inventory-sync": "Hält die Assets mit dem verbundenen Netbox-Inventar abgeglichen.",
@@ -3249,7 +3345,8 @@
       "trial-signup-retention": "Löscht Anmeldungen zur Testphase, die seit mehr als 90 Tagen ungenutzt sind.",
       "trial-workspace-expiry": "Löscht die Arbeitsbereiche, deren Testphase vor mehr als 30 Tagen ohne Abonnement endete, und entfernt die Notiz und das Datum des Kennenlerngesprächs 60 Tage nach dem Gespräch.",
       "vulnerability-feed": "Liest die von der NVD und CVE.org veröffentlichten Schwachstellen und gleicht sie mit jedem Arbeitsbereich ab.",
-      "vulnerability-signals": "Ermittelt, welche bekannten Schwachstellen ausgenutzt werden (CISA und EU), sowie ihren EPSS-Wert und ihre EUVD-Kennung."
+      "vulnerability-signals": "Ermittelt, welche bekannten Schwachstellen ausgenutzt werden (CISA und EU), sowie ihren EPSS-Wert und ihre EUVD-Kennung.",
+      "glpi-inventory-read": "Liest das Software-Inventar des verbundenen GLPI und aktualisiert die Server, über die bereits entschieden wurde."
     },
     "actions": {
       "runNow": "Jetzt ausführen",
@@ -3741,7 +3838,7 @@
     "secretAddressChanged": "Die Adresse hat sich geändert: Geben Sie den Wert erneut ein.",
     "removeConnection": {
       "title": "Verbindung {{name}} entfernen?",
-      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, und Tickets können nicht mehr importiert werden. Bereits importierte Tickets bleiben erhalten.",
+      "glpi": "Die Adresse und die gespeicherten Tokens werden gelöscht, Tickets können nicht mehr importiert werden, und das Inventar wird nicht mehr gelesen. Importierte Tickets bleiben erhalten, ebenso die bereits geschriebenen Datensätze und Versionen.",
       "prtg": "Die Adresse und der gespeicherte Schlüssel werden gelöscht. Monitoring-Agenten können PRTG nicht mehr auslesen.",
       "netbox": "Die Adresse und das gespeicherte Token werden gelöscht, und die automatische Synchronisierung endet. Bereits Synchronisiertes bleibt erhalten."
     },
@@ -4184,18 +4281,38 @@
     "loadFailed": "Die Konfigurationsdatei konnte nicht geladen werden."
   },
   "feedsSettings": {
+    "emailsGivenUp": "Einige E-Mails zu Schwachstellen wurden nicht versendet",
+    "waitingEmails_one": "{{count, count}} E-Mail wartet auf den Versand",
+    "waitingEmails_other": "{{count, count}} E-Mails warten auf den Versand",
     "title": "Externe Datenquellen",
     "cloudScope": "Diese Datenquellen dienen allen Arbeitsbereichen der Plattform.",
     "sourcesSection": "Quellen",
     "vulnerabilities": "Schwachstellen (NVD, CISA, EPSS, ENISA)",
     "cveList": "Veröffentlichte CVE-Liste (CVE.org)",
+    "kadratis": "Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)",
+    "kadratisHint": "Die Quelle Kadratis ergänzt Korrekturen der Hersteller: Amazon Corretto, Cisco, Docker, Grafana, Keycloak, NGINX, Node.js, Red Hat, Redis, Spring und weitere.",
+    "linuxPackages": "Linux-Pakete",
+    "linuxPackagesHint": "Diese Quelle ergänzt die Korrekturen der Linux-Distributionen: Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine.",
+    "distributions": {
+      "ubuntu": "Ubuntu, von Canonical (CC BY-SA 4.0)",
+      "debian": "Debian, über OSV.dev (CC BY 4.0)",
+      "redhat": "Red Hat, über OSV.dev (CC BY 4.0)",
+      "almalinux": "AlmaLinux (MIT)",
+      "suse": "SUSE, über OSV.dev (CC BY 4.0)",
+      "alpine": "Alpine, über OSV.dev (CC BY-SA 4.0)"
+    },
     "technologyCatalog": "Technologiekatalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "Die CVE.org-Liste wird mit den Schwachstellen gelesen: Schalten Sie diese zuerst ein.",
+    "sourceNeedsVulnerabilities": "Diese Quelle wird mit den Schwachstellen gelesen: Schalten Sie diese zuerst ein.",
     "firstReadingStarted": "Der erste Abruf hat begonnen. Er kann mehrere Minuten dauern.",
     "reading": {
       "never": "Noch nicht abgerufen",
       "running": "Abruf läuft…",
       "lastSuccess": "Zuletzt abgerufen am {{date}} um {{time}}",
+      "lastSuccessStale": "Zuletzt gelesen am {{date}} um {{time}}: Diese Daten sind zu alt",
+      "fileWritten": "Datei erstellt am {{date}} um {{time}}",
+      "fileStale": "Datei erstellt am {{date}} um {{time}}: über 24 Stunden alt, neue Korrekturen kommen nicht mehr an",
+      "fileUndated": "Datum der Dateien unbekannt: Der Spiegel gibt es nicht an",
       "lastFailure": "Fehlgeschlagen am {{date}} um {{time}}: {{cause}}",
       "taskDisabled": "Geplante Aufgabe ausgeschaltet: Abrufe erfolgen nur auf Anforderung."
     },

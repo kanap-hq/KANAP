@@ -12,6 +12,7 @@ import { taskRelatedFamily } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds, setStates } from './values';
+import { numberFromInventory } from '../../common/link-provenance';
 import { LEVEL_RANK, normalizePermissionLevel, normalizeResource, type PermissionLevel } from '../../permissions/permissions.service';
 
 /**
@@ -86,6 +87,10 @@ export type RecordHistoryChange = {
   access?: string;
   /** The covered member whose rate row a `covered_rate` change names. */
   member?: unknown;
+  /** What an `installed_version` change is the exact number of: the technology, the asset or the application of the link. */
+  on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
+  /** The inventory that filled it on the link of somebody else (`file`, `glpi`). */
+  filled_by?: string;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -207,6 +212,7 @@ const CHILD_KIND_LABELS: Record<RecordHistoryChildKind, string> = {
   round_input: 'round_input',
   link: 'link',
   attachment: 'attachment',
+  container: 'container',
   contact: 'contact',
   application: 'application',
   technology: 'technology',
@@ -1068,6 +1074,36 @@ function ownerChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   return changes;
 }
 
+/**
+ * A link moved from one version of the technology to another (the writer stored both labels, null
+ * for an unknown version: `versionChangeLabels`, `TechnologyLinksService.moveToVersion`), named after
+ * the record at the other end of the link, as this reader sees it.
+ */
+function linkVersionChange(
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown> | null,
+  other: RecordHistoryReference | RecordHistoryHiddenReference | null,
+): RecordHistoryChange[] {
+  const from = before?.version_label;
+  const to = after?.version_label;
+  if (from === undefined || to === undefined || from === to) return [];
+  const dimension = other && 'hidden' in other ? other : other?.label ?? null;
+  return [{ field: 'link_version', dimension, before: from, after: to }];
+}
+
+/**
+ * The exact number a technology link gained, changed or lost, with the record at the other end of
+ * the link: a technology has as many numbers as it has servers. A link removed says nothing of it.
+ */
+function installedVersionChanges(row: AuditRow, on: RecordHistoryChange['on']): RecordHistoryChange[] {
+  if (row.after_json === null || row.after_json === undefined) return [];
+  const before = isPlainObject(row.before_json) ? row.before_json.installed_version ?? null : null;
+  const after = isPlainObject(row.after_json) ? row.after_json.installed_version ?? null : null;
+  if (before === after) return [];
+  const link = isPlainObject(row.after_json) ? { source: String(row.after_json.source ?? ''), source_ref: row.after_json.source_ref == null ? null : String(row.after_json.source_ref) } : null;
+  return [{ field: 'installed_version', ...(isPlainObject(row.before_json) ? { before } : {}), after, on, ...(link?.source && after !== null && numberFromInventory(link) ? { filled_by: link.source_ref! } : {}) }];
+}
+
 /** The technology an `asset_technologies` row installs on this asset, from `record_id`. */
 function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<string, unknown> | null): RecordHistoryChange[] {
   const technologyId = isUuid(row.record_id) ? row.record_id : payload && isUuid(payload.technology_id) ? payload.technology_id : null;
@@ -1081,9 +1117,10 @@ function installedTechnology(row: AuditRow, ctx: PageContext, payload: Record<st
     event: added ? 'added' : 'removed',
     ...(added ? { after: referenceValue(ctx, 'technology', technologyId) } : { before: referenceValue(ctx, 'technology', technologyId) }),
   });
-  if (row.before_json === null || row.before_json === undefined) return [event(true)];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'technology', technologyId));
+  if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'technology', technologyId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1110,9 +1147,10 @@ function installedAsset(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
     event: added ? 'added' : 'removed',
     ...(added ? { after: referenceValue(ctx, 'asset', assetId) } : { before: referenceValue(ctx, 'asset', assetId) }),
   });
-  if (row.before_json === null || row.before_json === undefined) return [event(true)];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'asset', assetId));
+  if (row.before_json === null || row.before_json === undefined) return [event(true), ...numbers];
   if (row.after_json === null || row.after_json === undefined) return [event(false)];
-  const changes: RecordHistoryChange[] = [];
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'asset', assetId)), ...numbers];
   if (before && after && before.is_operating_system !== after.is_operating_system) {
     changes.push({
       field: 'operating_system',
@@ -1146,16 +1184,18 @@ function applicationLinkChanges(row: AuditRow, ctx: PageContext): RecordHistoryC
     ? after.application_id
     : before && isUuid(before.application_id) ? before.application_id : null;
   if (!applicationId) return [];
+  const numbers = installedVersionChanges(row, referenceValue(ctx, 'application', applicationId));
   if (row.before_json === null || row.before_json === undefined) {
-    return [{ field: 'application', event: 'added', after: referenceValue(ctx, 'application', applicationId) }];
+    return [{ field: 'application', event: 'added', after: referenceValue(ctx, 'application', applicationId) }, ...numbers];
   }
   if (row.after_json === null || row.after_json === undefined) {
     return [{ field: 'application', event: 'removed', before: referenceValue(ctx, 'application', applicationId) }];
   }
+  const changes: RecordHistoryChange[] = [...linkVersionChange(before, after, referenceValue(ctx, 'application', applicationId)), ...numbers];
   if (before && after && !deepEqual(before.notes, after.notes)) {
-    return [{ field: 'notes', before: before.notes ?? null, after: after.notes ?? null }];
+    changes.push({ field: 'notes', before: before.notes ?? null, after: after.notes ?? null });
   }
-  return [];
+  return changes;
 }
 
 /**
@@ -1230,7 +1270,7 @@ function renewalChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] 
   return changes;
 }
 
-/** A vulnerability row: its CVE, its state and its note, in words. */
+/** A vulnerability row: its CVE, its state, the versions that put it back to review and its note, in words. */
 function vulnerabilityChanges(row: AuditRow): RecordHistoryChange[] {
   const before = isPlainObject(row.before_json) ? row.before_json : {};
   const after = isPlainObject(row.after_json) ? row.after_json : {};
@@ -1241,6 +1281,9 @@ function vulnerabilityChanges(row: AuditRow): RecordHistoryChange[] {
   if (!deepEqual(before.state, after.state)) {
     changes.push({ field: 'vulnerability_state', before: before.state ?? null, after: after.state ?? null });
   }
+  // Written by the matching alone (`vulnerability-match.service.ts`); a link without a number has no name on a row without a version.
+  const concerned = Array.isArray(after.newly_concerned_versions) ? after.newly_concerned_versions.filter((name) => typeof name === 'string') : [];
+  if (concerned.length > 0) changes.push({ field: 'newly_concerned_versions', after: concerned });
   if (!deepEqual(before.note, after.note)) {
     changes.push({ field: 'note', before: before.note ?? null, after: after.note ?? null });
   }
@@ -1317,11 +1360,18 @@ function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   return [];
 }
 
-/** A sub-location: its creation and removal name it, its update reads its fields. */
-function subItemChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
-  const name = labelOf(row, ['name']);
-  if (row.action === 'create') return [{ field: 'sub_item', event: 'added', after: name }];
-  if (row.action === 'delete') return [{ field: 'sub_item', event: 'removed', before: name }];
+/** The image of a container and its tag, `registry.example/app/postgres:15`, as they are after the change. */
+function containerLabel(row: AuditRow): string | null {
+  const image = isPlainObject(row.after_json) ? row.after_json : row.before_json;
+  const [name, tag] = ['name', 'version'].map((field) => (isPlainObject(image) && typeof image[field] === 'string' ? String(image[field]).trim() : ''));
+  return name && tag ? `${name}:${tag}` : name || null;
+}
+
+/** A sub-location, a container of an application: its creation and removal name it, its update reads its fields. */
+function namedChildChanges(kind: 'sub_item' | 'container', row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
+  const name = kind === 'container' ? containerLabel(row) : labelOf(row, ['name']);
+  if (row.action === 'create') return [{ field: kind, event: 'added', after: name }];
+  if (row.action === 'delete') return [{ field: kind, event: 'removed', before: name }];
   return genericChanges(row, ctx, { label: row.table_name });
 }
 
@@ -2495,6 +2545,8 @@ function recordChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     .filter((change) => change.field !== 'middleware_application_ids' && !followsLegs(row, change));
   // An id list has no field line: each middleware application added or removed is one event.
   if (row.table_name === 'interfaces') return [...middlewareChanges(row, ctx), ...changes];
+  // The page a record was created on says its type.
+  if (row.table_name === 'technologies' && row.action === 'create') return changes.filter((change) => change.field !== 'kind');
   // An application's page shows its lifecycle only: a creation leaves out the status every one starts with.
   if (row.table_name === 'applications' && row.action === 'create') return changes.filter((change) => !(change.field === 'status' && change.after === 'enabled'));
   return changes;
@@ -2585,7 +2637,8 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
     case 'value':
       return valueChanges(row, ctx);
     case 'sub_item':
-      return subItemChanges(row, ctx);
+    case 'container':
+      return namedChildChanges(kind, row, ctx);
     case 'person':
       return personChanges(row, ctx);
     case 'leg':
@@ -2796,8 +2849,9 @@ function subjectLabel(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: P
       return null;
     }
     case 'sub_item':
+    case 'container':
       // The event line of a creation or removal carries the name; an update names it in its title.
-      return row.action === 'create' || row.action === 'delete' ? null : labelOf(row, ['name']);
+      return row.action === 'create' || row.action === 'delete' ? null : kind === 'container' ? containerLabel(row) : labelOf(row, ['name']);
     case 'leg': {
       const order = Array.isArray(row.before_json) || Array.isArray(row.after_json)
         ? (legOrderOf(row.after_json, row.record_id ? String(row.record_id).toLowerCase() : null)

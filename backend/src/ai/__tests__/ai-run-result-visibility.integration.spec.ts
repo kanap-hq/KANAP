@@ -945,6 +945,11 @@ const KEPT_COLUMN_FILES: Record<string, KeptColumnUse> = {
   'ai/control-plane/agent/ai-agent-approval-lifecycle-sweeper.service.ts': 'writes',
   'ai/control-plane/agent/ai-agent-work-queue.service.ts': 'agent work',
   'ai/control-plane/agent-control/ai-agent-attention.util.ts': 'agent work',
+  // Kad's checks of an inventory: counts, and why a pass stopped.
+  'ai/inventory/ai-inventory-review.service.ts': 'writes',
+  'inventory/inventory-kad.service.ts': 'agent work',
+  // The versions Kad looks for: the technology asked about, and what the run cost.
+  'ai/technology-versions/ai-technology-versions.service.ts': 'writes',
 };
 
 function testEverySourceThatNamesAKeptColumnIsClassified() {

@@ -62,12 +62,12 @@
       "sections": {
         "infrastructure": "Infrastruktur",
         "applications": "Anwendungen",
-        "operations": "Betrieb",
-        "referenceData": "Standorte und Technologien"
+        "securityAndRisks": "Sicherheit und Risiken"
       },
       "incidents": "Vorfälle",
       "locations": "Standorte",
       "assets": "Assets",
+      "inventory": "Inventarimport",
       "technologies": "Technologien",
       "endOfSupport": "Supportende",
       "vulnerabilities": "Schwachstellen",
@@ -75,6 +75,7 @@
       "connectionMap": "Verbindungskarte",
       "administrationView": "Administrationszonen",
       "applications": "Anwendungen",
+      "utilities": "Dienstprogramme",
       "interfaces": "Schnittstellen",
       "interfaceMap": "Schnittstellenkarte",
       "settings": "Einstellungen",

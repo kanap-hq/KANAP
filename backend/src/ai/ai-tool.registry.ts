@@ -9,12 +9,23 @@ import { Features } from '../config/features';
 import { PRODUCT_NAME } from '../config/product';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
+import { TechnologyCatalogService } from '../technologies/catalog/technology-catalog.service';
+import type { RecordKind } from '../technologies/software-kind';
+import { InventoryApplyService } from '../inventory/inventory-apply.service';
+import { InventoryListsService } from '../inventory/inventory-lists.service';
+import { cveListEnabled } from '../vulnerabilities/cve-list-feed.service';
+import { closeProducts } from '../vulnerabilities/close-products';
+import { CveNamesService } from '../vulnerabilities/cve-names.service';
+import { VulnerabilityReachService } from '../vulnerabilities/vulnerability-reach.service';
+import { VulnerabilityUpdatesService } from '../vulnerabilities/vulnerability-updates.service';
 import { AiMutationPreviewService } from './ai-mutation-preview.service';
 import { AiEntityService } from './ai-entity.service';
 import { AiPolicyService } from './ai-policy.service';
 import { simulateRoadmap } from './ai-roadmap-simulation';
 import { AiRoadmapInput, ROADMAP_ACCESS_MESSAGE, roadmapAnswer } from './ai-roadmap';
+import { readsSoftwareInventory, SOFTWARE_INVENTORY_DESCRIPTION, softwareInventoryAnswer, SoftwareInventoryInput } from './ai-software-inventory';
 import { roadmapHistoryAnswer } from './ai-roadmap-history';
+import { VULNERABILITY_UPDATES_DESCRIPTION, VulnerabilityUpdatesInputSchema, vulnerabilityUpdatesAnswer } from './ai-vulnerability-updates';
 import { openRoadmap } from '../portfolio/services/portfolio-planning-reading';
 import { timeZoneOf } from '../common/csv-sheet';
 import { AI_RECORD_HISTORY_ENTITY_TYPES, AI_RECORD_HISTORY_FAMILY_WORDS, AI_RECORD_HISTORY_TABLES, AiRecordHistoryService } from './ai-record-history.service';
@@ -26,6 +37,8 @@ import { AI_BUDGET_DELTA_DEFAULT_LIMIT, AI_BUDGET_GROUP_LIMIT, AiAggregateExecut
 import { AI_QUERY_DEFAULT_LIMIT, AI_QUERY_FAMILY_MAX_LIMIT, AI_QUERY_MAX_LIMIT, AiQueryExecutor } from './query/ai-query.executor';
 import { describeAiEntityFilters } from './query/ai-filter-description.util';
 import { AI_CONTRIBUTOR_COMPANY_WITHHELD, readsCompanyLookup } from './query/ai-contributors.query';
+import { resolveAiApplicationsReach } from './query/ai-technologies.query';
+import { assertAiVulnerabilitiesAvailable } from './query/ai-vulnerabilities.query';
 import { getAiEntityRegistry, resolveAiEntityRegistry } from './query/registries';
 import { readBudgetColumns } from '../budget-columns/budget-columns.util';
 import { localizedBudgetColumnsAiContext } from '../budget-columns/budget-column-labels';
@@ -102,13 +115,13 @@ const SearchAllInputSchema = z.object({
 
 const GetEntityContextInputSchema = z.object({
   entity_type: AiContextEntityTypeSchema.describe(`One of ${CONTEXT_ENTITY_TYPE_SUMMARY}.`),
-  entity_id: z.string().trim().min(1).describe('The UUID or reference of the record, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, TEC-3 or CTR-2.'),
+  entity_id: z.string().trim().min(1).describe('The UUID or reference of the record, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, TEC-3, UTI-5 or CTR-2.'),
 });
 
 const GetEntityDetailInputSchema = z.object({
   entity_type: AiDetailEntityTypeSchema.describe(`The entity family of the record: one of ${AI_DETAIL_ENTITY_TYPES.join(', ')}.`),
   entity_id: z.string().trim().min(1)
-    .describe('The UUID of the record, or its reference where the family has one, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, DOC-3, INC-12, BL-5, TEC-3, SUP-3, COMP-1, CTCT-2, DEPT-4 or CTR-2 (a contract; MEM-n is a contributor), or a CVE id such as CVE-2024-3094 on vulnerabilities. A cost center, a working-day calendar or an analytics dimension is also named by its code, such as FR-TRV-500, FR or it_tower.'),
+    .describe('The UUID of the record, or its reference where the family has one, such as APP-4, AST-9, PRJ-12, REQ-7, T-42, DOC-3, INC-12, BL-5, TEC-3, UTI-5, SUP-3, COMP-1, CTCT-2, DEPT-4 or CTR-2 (a contract; MEM-n is a contributor), or a CVE id such as CVE-2024-3094 on vulnerabilities. A cost center, a working-day calendar or an analytics dimension is also named by its code, such as FR-TRV-500, FR or it_tower.'),
   year: z.number().int().min(1900).max(3000).optional()
     .describe('Optional fiscal or calendar year for year-backed metrics, on companies and departments, and the year whose working days a working-day calendar gives.'),
   mapping_rules_from: z.number().int().min(1).optional()
@@ -126,7 +139,7 @@ const GetEntityCommentsInputSchema = z.object({
 const GetRecordHistoryInputSchema = z.object({
   entity_type: AiDetailEntityTypeSchema.describe(`The entity family of the record. The families with a history: ${AI_RECORD_HISTORY_ENTITY_TYPES.join(', ')}.`),
   entity_id: z.string().trim().min(1)
-    .describe('The UUID or reference of the record, such as TEC-3, AST-9, BL-5, OPX-12, CPX-3 or DOC-4; a record without a reference by its UUID or exact name. For the caller’s own contributor history use contributors and "me", even without portfolio settings access.'),
+    .describe('The UUID or reference of the record, such as TEC-3, UTI-5, AST-9, BL-5, OPX-12, CPX-3 or DOC-4; a record without a reference by its UUID or exact name. For the caller’s own contributor history use contributors and "me", even without portfolio settings access.'),
   cursor: z.string().trim().min(1).optional().describe('The next_cursor of the previous page, for older entries.'),
   limit: z.number().int().min(1).max(100).default(50).describe('Maximum number of entries (default 50, max 100).'),
 });
@@ -154,6 +167,14 @@ const ReadHelpSectionInputSchema = z.object({
   section: z.string().trim().min(1).max(300).optional()
     .describe('Optional section title as list_help_topics writes it (Relations, or Parent › Child when a title repeats). Without it, the whole page.'),
   language: z.enum(['en', 'fr', 'de', 'es']).optional().describe(HELP_LANGUAGE_DESCRIPTION),
+});
+
+/** The catalog entries `search_cve_names` lists at most. */
+const CVE_NAMES_CATALOG_LIMIT = 20;
+
+const SearchCveNamesInputSchema = z.object({
+  query: z.string().trim().min(2).max(200)
+    .describe('Words of the product or of its publisher, such as fortiweb or f5 big-ip. Every word has to be in the published publisher or product.'),
 });
 
 const FindSettingInputSchema = z.object({
@@ -441,6 +462,12 @@ export class AiToolRegistry {
     @Optional() private readonly recordHistory?: AiRecordHistoryService,
     @Optional() private readonly helpManual?: AiHelpManualService,
     @Optional() private readonly importMapping?: AiImportMappingService,
+    @Optional() private readonly technologyCatalog?: TechnologyCatalogService,
+    @Optional() private readonly cveNames?: CveNamesService,
+    @Optional() private readonly inventoryLists?: InventoryListsService,
+    @Optional() private readonly inventoryApply?: InventoryApplyService,
+    @Optional() private readonly vulnerabilityUpdates?: VulnerabilityUpdatesService,
+    @Optional() private readonly vulnerabilityReach?: VulnerabilityReachService,
   ) {
     this.definitions = new Map<AiToolName, AiToolDefinition<any, any>>([
       [
@@ -498,7 +525,7 @@ export class AiToolRegistry {
         {
           name: 'query_entities',
           category: 'authoritative',
-          description: 'Lists the records of one entity family with server-side filters, sort and pagination, and returns the exact `total`. On tasks and incidents, `fields_partial` names the `application` field when the person reads only the applications they take part in (a record without one, or the group without one, may be linked to others), and `fields_withheld` when they do not read applications: such a record is not "without an application". Each item carries its created_at and updated_at; the End of support report rows carry none (they are computed). `filters_ignored` lists the filters the server could not apply: the items are then not the requested set. A set filter given a value its field does not take (status active for enabled) is refused with status `invalid_filter_value` and `invalid_filter_values`, which lists the accepted values: nothing was searched, so it does not mean "none". On budget lines and contracts, `amount_totals` sums the amounts of every record the filters keep, all pages included: a total in the answer comes from it or from aggregate_entities, not from adding up items. `page_amount_totals` sums the same amounts over the items returned only: the total of the records listed, for example "the ten largest lines and their total" (a page of ten sorted on the amount). `data_access` limited means the person sees only part of the budget lines, contracts and their tasks: every count and total is "within your access", not the workspace total. For an administrator of users with access to all data, the families `roles` (each role with its count of people), `role_permissions` (one row per role and right it gives) and `data_access` (the people whose access is limited, one row per node; Administrators see all data and are not listed) read as Administration › Roles and Administration › Data access, and on users `primary_role` is the primary role only, `roles` every role of the person and `data_access` their access; a limited person without a node sees no budget or contract data, a limited access covers the budget and the contracts only, and who sees one company is in the company\'s get_entity_detail. `sort` is the order the items are in. `sort_ignored` names a requested sort field that is not supported: the items are then in the default order (with the reason in `fields_withheld` for a field this person may not read), and `sortable_fields` lists the fields a new query can sort by, which a question about order (latest, oldest, largest, first) needs. Items with the same sort value come in no particular order: when the first items share it (for example the same created_at), they tie, which a page of one item cannot show. A limit above the family\'s maximum is reduced and named in `limit_capped`. On budget lines and contracts, `amounts_currency` and `amounts_currency_note` give the currency of the returned amounts; an item\'s own `currency` is the one its amounts were entered in. On technologies, a question about what is out of support filters `support_status` on `out_of_support` (past every end of support, as the End of support report says); `extended_support` is past the standard end only, and `end_of_standard_support` and `end_of_support` date the first and the last end; each item\'s `versions_in_use` names the versions concerned. Every version of a technology is a row of the family `technology_versions`, with its own support dates, state and use: a question about versions no longer used filters `in_use` false, and one about versions ending in a year filters or groups `end_of_support_year`; a version has no detail of its own, and its technology\'s detail lists them. The records to complete and the deadlines of the End of support report are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`. On vulnerabilities, an item is a CVE on one version of a technology (`ref` is the CVE id, so one CVE can come once per technology version); without a `state` or `alerts` filter, the list and the aggregates keep, as the vulnerabilities page, the rows to review (`state` to_review) that alert (`alerts` true), and `all` on either lifts that default; the counts per asset and per application keep the same rows; `servers_reached`, `applications_reached` and the `asset` and `application` filters follow direct links only; `page_url` opens the vulnerabilities page on the item. On vulnerabilities, `total` counts rows (technology, version, CVE) and `distinct_total` the distinct CVE among them, the two figures the page quotes ("117 rows (112 CVE)"), `feeds` gives each feed\'s last success and whether it is failing, and `estate` true keeps the technologies in use in the estate, so the home tile\'s figures (critical CVE published in the last 7 and 30 days, exploited CVE, in the estate) read with `estate` true and `severity`, `published_at` or `exploited`. On assets and applications, each item carries `open_vulnerabilities` and `severe_vulnerabilities`, the CVE to review that alert, by direct links (null when retired, out of service or with the feed off), and the `vulnerabilities` filter takes severe, any or none. To find the critical applications touched by an exploited CVE, query applications filtered on the top criticality and `vulnerabilities` severe, then query vulnerabilities filtered on their `application` references and `exploited` true. On contracts, each item carries its current term as the Contracts list shows it: `term_state` (to_decide, in_progress, renewed, ending, expired), `next_due_date`, `cancellation_deadline`, and `covered_applications`, the applications it covers (a Business Contributor\'s: those they take part in; null when the user cannot read applications, which is not "none"); the contracts to decide within the workspace\'s decision window (`describe_entity_filters` gives it), with the applications they cover, are one query filtered on `term_state` to_decide, and the `application` filter (APP-8) lists the contracts that cover an application. ' + CHARGEBACK_FAMILIES_SENTENCE + ` ${REFERENCE_DATA_FAMILIES_SENTENCE} ${AI_FILTER_NAMES_SENTENCE} ${AI_PAGE_URL_NOTE}`,
+          description: 'Lists the records of one entity family with server-side filters, sort and pagination, and returns the exact `total`. On tasks and incidents, `fields_partial` names the `application` field when the person reads only the applications they take part in (a record without one, or the group without one, may be linked to others), and `fields_withheld` when they do not read applications: such a record is not "without an application". Each item carries its created_at and updated_at; the End of support report rows carry none (they are computed). `filters_ignored` lists the filters the server could not apply: the items are then not the requested set. A set filter given a value its field does not take (status active for enabled) is refused with status `invalid_filter_value` and `invalid_filter_values`, which lists the accepted values: nothing was searched, so it does not mean "none". On budget lines and contracts, `amount_totals` sums the amounts of every record the filters keep, all pages included: a total in the answer comes from it or from aggregate_entities, not from adding up items. `page_amount_totals` sums the same amounts over the items returned only: the total of the records listed, for example "the ten largest lines and their total" (a page of ten sorted on the amount). `data_access` limited means the person sees only part of the budget lines, contracts and their tasks: every count and total is "within your access", not the workspace total. For an administrator of users with access to all data, the families `roles` (each role with its count of people), `role_permissions` (one row per role and right it gives) and `data_access` (the people whose access is limited, one row per node; Administrators see all data and are not listed) read as Administration › Roles and Administration › Data access, and on users `primary_role` is the primary role only, `roles` every role of the person and `data_access` their access; a limited person without a node sees no budget or contract data, a limited access covers the budget and the contracts only, and who sees one company is in the company\'s get_entity_detail. `sort` is the order the items are in. `sort_ignored` names a requested sort field that is not supported: the items are then in the default order (with the reason in `fields_withheld` for a field this person may not read), and `sortable_fields` lists the fields a new query can sort by, which a question about order (latest, oldest, largest, first) needs. Items with the same sort value come in no particular order: when the first items share it (for example the same created_at), they tie, which a page of one item cannot show. A limit above the family\'s maximum is reduced and named in `limit_capped`. On budget lines and contracts, `amounts_currency` and `amounts_currency_note` give the currency of the returned amounts; an item\'s own `currency` is the one its amounts were entered in. On technologies, a question about what is out of support filters `support_status` on `out_of_support` (past every end of support, as the End of support report says); `extended_support` is past the standard end only, and `end_of_standard_support` and `end_of_support` date the first and the last end; each item\'s `versions_in_use` names the versions concerned. Every version of a technology is a row of the family `technology_versions`, with its own support dates, state and use: a question about versions no longer used filters `in_use` false, and one about versions ending in a year filters or groups `end_of_support_year`; a version has no detail of its own, and its technology\'s detail lists them. The records to complete and the deadlines of the End of support report are read through `support_gaps` and `support_deadlines`; an application\'s end of support is `end_of_support_date`. A software has one type, each with its own family: `technologies` (TEC-n: what applications depend on), `utilities` (UTI-n: common tools installed on servers), and the software an application is, which has no record of its own and is read on `applications` (`tracked_software`, `software_state`). The same name may be an application and a technology or a utility: these are different records, so name the reference. On utilities, `settings` says whether an inventory import records them and whether they are in the vulnerability alerts by default (find_setting gives the page). On vulnerabilities, `software_type` says which of the three an item is on, and `software_of` names the application (null when the person may not read it). On vulnerabilities, an item is a CVE on one version of a technology (`ref` is the CVE id, so one CVE can come once per technology version); without a `state` or `alerts` filter, the list and the aggregates keep, as the vulnerabilities page, the rows to review (`state` to_review) that alert (`alerts` true), and `all` on either lifts that default; the counts per asset and per application keep the same rows; `servers_reached`, `applications_reached` and the `asset` and `application` filters follow direct links only; `page_url` opens the vulnerabilities page on the item. On vulnerabilities, `total` counts rows (technology, version, CVE) and `distinct_total` the distinct CVE among them, the two figures the page quotes ("117 rows (112 CVE)"), `feeds` gives each feed\'s last success and its `warning` when its data is too old, its last read failed or no read succeeded yet (say it, as the page does), and `estate` true keeps the technologies in use in the estate, so the home tile\'s figures (critical CVE published in the last 7 and 30 days, exploited CVE, in the estate) read with `estate` true and `severity`, `published_at` or `exploited`. On technologies, `vulnerability_search` says what was searched (searched, unused, no_identifier, collecting, failed, cve_org_not_read, retired): only searched with 0 means no known vulnerability. On vulnerabilities filtered on a `technology`, `technology_search` says it for each one: an empty answer about a technology in another state is not "none". On assets and applications, each item carries `open_vulnerabilities` and `severe_vulnerabilities`, the CVE to review that alert, by direct links (null when retired, out of service or with the feed off), and the `vulnerabilities` filter takes severe, any or none. To find the critical applications touched by an exploited CVE, query applications filtered on the top criticality and `vulnerabilities` severe, then query vulnerabilities filtered on their `application` references and `exploited` true. On contracts, each item carries its current term as the Contracts list shows it: `term_state` (to_decide, in_progress, renewed, ending, expired), `next_due_date`, `cancellation_deadline`, and `covered_applications`, the applications it covers (a Business Contributor\'s: those they take part in; null when the user cannot read applications, which is not "none"); the contracts to decide within the workspace\'s decision window (`describe_entity_filters` gives it), with the applications they cover, are one query filtered on `term_state` to_decide, and the `application` filter (APP-8) lists the contracts that cover an application. ' + CHARGEBACK_FAMILIES_SENTENCE + ` ${REFERENCE_DATA_FAMILIES_SENTENCE} ${AI_FILTER_NAMES_SENTENCE} ${AI_PAGE_URL_NOTE}`,
           inputSchema: QueryEntitiesInputSchema,
           inputSummary: fieldDescriptions(QueryEntitiesInputSchema),
           surfaces: ['chat', 'mcp'],
@@ -569,7 +596,7 @@ export class AiToolRegistry {
         {
           name: 'get_entity_detail',
           category: 'inspection',
-          description: 'Returns one record with all its scalar fields and its attachment metadata, by UUID or reference (APP-4, PRJ-12, BL-5...). query_entities suits lists; this tool gives the full detail of one known record. A vulnerability read by its CVE id is that CVE\'s first row (exploited, then most severe), and `rows` lists every technology version the CVE concerns in the workspace. On budget lines and contracts, `amounts_currency_note` says which amounts are in the reporting currency and which in the record\'s own currency. A contract comes with its current term (`term_state`, `next_due_date`, `cancellation_deadline`) and what it covers: `linked_applications` (a Business Contributor\'s: those they take part in), `linked_assets`, `linked_technologies`, its budget lines (`linked_budget_lines`, each with its `nature` and `mismatches`) and `budget_lines_outside_access`, the linked lines outside the user\'s data access; a family the user cannot read is null, which is not "none". A task\'s `applications` and `assets`, a budget line\'s `linked_applications` and `projects` and an asset\'s `projects` follow the same rule: `fields_partial` says when the list holds only the records a Business Contributor takes part in (others may be linked), and `fields_withheld` names a family the user cannot read (null), with the reason. A task converted into a request the user cannot read carries `converted_request_hidden` true and a `fields_withheld` entry `converted_request`: the task is converted, and the answer names no request. `mismatches` on a linked budget line or a linked contract lists each differing field (`paying_company`, `cost_center`, `supplier`, `currency`) with `line_value` and `contract_value`; an empty array means the two records agree. A record the user cannot read is left out, so a missing row is not a match.' + ` ${AI_COST_BLOCK_SENTENCE} ${AI_PAGE_URL_NOTE}`,
+          description: 'Returns one record with all its scalar fields and its attachment metadata, by UUID or reference (APP-4, PRJ-12, BL-5...). query_entities suits lists; this tool gives the full detail of one known record. A vulnerability read by its CVE id is that CVE\'s first row (exploited, then most severe), and `rows` lists every technology version the CVE concerns in the workspace. An application comes with `software`: the software it is, when it tracks one, with its versions per server, their ends of support and vulnerabilities, or `in_house`, or a `suggestion` to confirm (`set_application_software`). A technology, like a utility, comes with `vulnerability_search` (what was searched), `unused_versions_published_vulnerabilities` (published flaws of the versions nothing uses, nothing to review), `published_vulnerabilities_any_version` (when no version is recorded: how many published flaws name it; which ones apply is unknown until a version is), `cited_versions` (on a technology without a catalog version: the most recent versions the published flaws cite and that are not recorded, of `cited_versions_total`; none is known to be in use, `update_technology_versions` records the ones the user confirms), `catalog_suggestion` (the product a hand-typed record looks like, from the catalog or from CVE.org; attach it with `create_business_record`) and `version_moves` (links on a typed version the catalog also has; `update_technology_links` moves them with `move_to_catalog_version`). On budget lines and contracts, `amounts_currency_note` says which amounts are in the reporting currency and which in the record\'s own currency. A contract comes with its current term (`term_state`, `next_due_date`, `cancellation_deadline`) and what it covers: `linked_applications` (a Business Contributor\'s: those they take part in), `linked_assets`, `linked_technologies`, `linked_utilities`, its budget lines (`linked_budget_lines`, each with its `nature` and `mismatches`) and `budget_lines_outside_access`, the linked lines outside the user\'s data access; a family the user cannot read is null, which is not "none". A task\'s `applications` and `assets`, a budget line\'s `linked_applications` and `projects` and an asset\'s `projects` follow the same rule: `fields_partial` says when the list holds only the records a Business Contributor takes part in (others may be linked), and `fields_withheld` names a family the user cannot read (null), with the reason. A task converted into a request the user cannot read carries `converted_request_hidden` true and a `fields_withheld` entry `converted_request`: the task is converted, and the answer names no request. `mismatches` on a linked budget line or a linked contract lists each differing field (`paying_company`, `cost_center`, `supplier`, `currency`) with `line_value` and `contract_value`; an empty array means the two records agree. A record the user cannot read is left out, so a missing row is not a match.' + ` ${AI_COST_BLOCK_SENTENCE} ${AI_PAGE_URL_NOTE}`,
           inputSchema: GetEntityDetailInputSchema,
           inputSummary: fieldDescriptions(GetEntityDetailInputSchema),
           surfaces: ['chat', 'mcp'],
@@ -591,7 +618,7 @@ export class AiToolRegistry {
         {
           name: 'get_entity_context',
           category: 'inspection',
-          description: 'Returns one application, asset, project, request, task, technology or contract with the records linked to it, by UUID or reference (APP-4, AST-9, PRJ-12, REQ-7, T-42, TEC-3, CTR-2). Applications and assets come with their related applications or assets, linked projects and requests, and their technologies (an asset: installed on it or carried to it; an application: declared, or deduced from its servers, for a user who reads technologies); technologies with the servers they are installed on and the applications that declare them or are deduced from those servers (for a user who reads applications); projects with their source requests, tasks, dependencies, linked applications, assets and documents; requests with their resulting projects, dependencies, linked applications and assets; tasks with their project, converted request, linked applications and assets; contracts with their current term and the applications, assets, technologies and budget lines they cover (a family that is empty or that the user cannot read is left out, so a missing family is not "none": get_entity_detail tells them apart). `fields_partial` names a group that holds only the records a Business Contributor takes part in (a task\'s `linked_applications`): others may be linked. `fields_withheld` names a linked record the user cannot read: `converted_request` on a task converted into a request the user cannot read, which is converted. A budget line in that contract context carries `contract_mismatches` in its metadata: null when the line agrees with the contract, otherwise one note per differing field with the value on the line and the value on the contract. get_entity_detail returns the same differences as `mismatches`. Every record but a technology or a contract also lists the knowledge documents linked to it, and projects and tasks their recent activity. A group with a `total` lists at most 25 records; `truncated` is true when a group or the recent activity holds more entries than returned. The entity carries an extract of its fields (`fields_note`): a field absent from its metadata is not read here, which is not "empty"; get_entity_detail gives every field (an application\'s context does carry its classifications, RTO, RPO, recovery wave, last recovery test and end of support).' + ` ${AI_COST_BLOCK_SENTENCE} ${AI_PAGE_URL_NOTE}`,
+          description: 'Returns one application, asset, project, request, task, technology, utility or contract with the records linked to it, by UUID or reference (APP-4, AST-9, PRJ-12, REQ-7, T-42, TEC-3, UTI-5, CTR-2). Applications and assets come with their related applications or assets, linked projects and requests, and their technologies (an asset: installed on it or carried to it; an application: declared, or deduced from its servers, for a user who reads technologies); technologies with the servers they are installed on and the applications that declare them or are deduced from those servers (for a user who reads applications); projects with their source requests, tasks, dependencies, linked applications, assets and documents; requests with their resulting projects, dependencies, linked applications and assets; tasks with their project, converted request, linked applications and assets; contracts with their current term and the applications, assets, technologies and budget lines they cover (a family that is empty or that the user cannot read is left out, so a missing family is not "none": get_entity_detail tells them apart). `fields_partial` names a group that holds only the records a Business Contributor takes part in (a task\'s `linked_applications`): others may be linked. `fields_withheld` names a linked record the user cannot read: `converted_request` on a task converted into a request the user cannot read, which is converted. A budget line in that contract context carries `contract_mismatches` in its metadata: null when the line agrees with the contract, otherwise one note per differing field with the value on the line and the value on the contract. get_entity_detail returns the same differences as `mismatches`. Every record but a technology, a utility or a contract also lists the knowledge documents linked to it, and projects and tasks their recent activity. A group with a `total` lists at most 25 records; `truncated` is true when a group or the recent activity holds more entries than returned. The entity carries an extract of its fields (`fields_note`): a field absent from its metadata is not read here, which is not "empty"; get_entity_detail gives every field (an application\'s context does carry its classifications, RTO, RPO, recovery wave, last recovery test and end of support).' + ` ${AI_COST_BLOCK_SENTENCE} ${AI_PAGE_URL_NOTE}`,
           inputSchema: GetEntityContextInputSchema,
           inputSummary: fieldDescriptions(GetEntityContextInputSchema),
           surfaces: ['chat', 'mcp'],
@@ -827,6 +854,80 @@ export class AiToolRegistry {
               features: settingsFeatureFlags(),
               origin: await this.mcpOrigin(context),
             });
+          },
+        },
+      ],
+      [
+        'search_cve_names',
+        {
+          name: 'search_cve_names',
+          category: 'discovery',
+          description: `Finds the products published on CVE.org whose name or publisher holds every word of the query, with their number of CVE (\`items\`, at most 20, the most CVE first): the way to follow the vulnerabilities of a product the ${PRODUCT_NAME} technology catalog does not have. `
+            + '`catalog_entries` are the catalog entries that match, by their name, their publisher or one of their CVE.org names, which bring versions and end of support dates once adopted, as a published name does not; `technology` is the reference of the technology that adopted one, or null; `kind` is what the entry is, a technology or a utility (a browser, an office suite, a common tool), and the entity type to create it as unless the person says otherwise. '
+            + 'A name that belongs to a catalog entry, or is another spelling of one that matches, is left out of `items`, and two spellings of one product are one item. In `items`, `name` is what the created technology is called and `publisher` its publisher, null when the records name none (`vendor` is then a placeholder such as n/a); `technology` is the technology of the workspace that already carries the name or is that product; the creation of a second one is refused, and one typed by hand without any identifier is linked to the name instead (its `name` with `cve_name`). '
+            + 'create_business_record takes the `vendor` and `product` of one item as `cve_name`: the vulnerabilities of the technology it creates are followed at once, without support dates. '
+            + 'When nothing holds every word, `close_products` gives the products whose name shares the words that tell the product, from the catalog, CVE.org and the NVD: a question for the person, who confirms one in the Vulnerabilities tab of the software. '
+            + '`enabled` false: this installation does not receive the CVE.org list, so nothing was searched there, which does not mean that no name exists.',
+          inputSchema: SearchCveNamesInputSchema,
+          inputSummary: fieldDescriptions(SearchCveNamesInputSchema),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            await this.policy.assertEntityTypeReadAccess(context, 'technologies', context.manager);
+            const { manager, tenantId, userId } = context;
+            const catalog = await this.technologyCatalog!.notAdopted({ q: input.query }, { manager, tenantId, userId });
+            const catalogEntries = [
+              ...catalog.items.map((item) => ({ name: item.name, publisher: item.editor, kind: item.kind as RecordKind, technology: null as string | null })),
+              ...catalog.adopted.map((item) => ({ name: item.name, publisher: item.editor, kind: item.kind, technology: item.reference as string | null })),
+            ];
+            const enabled = cveListEnabled();
+            const offers = enabled
+              ? (await this.cveNames!.offers(manager, tenantId, input.query, () => this.technologyCatalog!.cveNames(manager, input.query))).items
+              : [];
+            const close = offers.length + catalogEntries.length === 0 ? await closeProducts(manager, { name: input.query, editor: null }, this.technologyCatalog!.all()) : [];
+            return {
+              enabled,
+              items: offers.map(({ name, editor, vendor, product, cve_count, technology }) => ({
+                name, publisher: editor, vendor, product, cve_count, technology: technology && { reference: technology.reference, name: technology.name },
+              })),
+              catalog_entries: catalogEntries.slice(0, CVE_NAMES_CATALOG_LIMIT),
+              catalog_entries_total: catalogEntries.length,
+              ...(close.length > 0 ? { close_products: close.map(({ name, editor, vulnerabilities, cpe_products }) => ({ name, publisher: editor, vulnerabilities_at_least: vulnerabilities, cpe_products })) } : {}),
+              ...(enabled ? {} : { note: 'The CVE.org list is not received on this installation: no published name was searched. This is not "none".' }),
+            };
+          },
+        },
+      ],
+      [
+        'get_software_inventory',
+        {
+          name: 'get_software_inventory',
+          category: 'inspection',
+          description: SOFTWARE_INVENTORY_DESCRIPTION,
+          inputSchema: SoftwareInventoryInput,
+          inputSummary: fieldDescriptions(SoftwareInventoryInput),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => softwareInventoryAnswer({ lists: this.inventoryLists!, applying: this.inventoryApply! }, this.policy, context, input),
+        },
+      ],
+      [
+        'get_vulnerability_updates',
+        {
+          name: 'get_vulnerability_updates',
+          category: 'discovery',
+          description: VULNERABILITY_UPDATES_DESCRIPTION,
+          inputSchema: VulnerabilityUpdatesInputSchema,
+          inputSummary: fieldDescriptions(VulnerabilityUpdatesInputSchema),
+          surfaces: ['chat', 'mcp'],
+          readOnly: true,
+          execute: async (context, input) => {
+            await this.policy.assertEntityTypeReadAccess(context, 'vulnerabilities', context.manager);
+            assertAiVulnerabilitiesAvailable();
+            const { manager, tenantId, userId } = context;
+            return vulnerabilityUpdatesAnswer(
+              this.vulnerabilityUpdates!, this.vulnerabilityReach!, input, { manager, tenantId, userId }, await resolveAiApplicationsReach(context, this.policy), await this.mcpOrigin(context),
+            );
           },
         },
       ],
@@ -1081,6 +1182,12 @@ export class AiToolRegistry {
       case 'find_setting':
         // Every person who may use the assistant: the answer follows their rights.
         return true;
+      case 'search_cve_names':
+        return !!this.cveNames && !!this.technologyCatalog && avail.readableEntityTypes.includes('technologies');
+      case 'get_software_inventory':
+        return !!this.inventoryLists && !!this.inventoryApply && await readsSoftwareInventory(this.policy, context);
+      case 'get_vulnerability_updates':
+        return !!this.vulnerabilityUpdates && !!this.vulnerabilityReach && avail.readableEntityTypes.includes('vulnerabilities');
       case 'prepare_mutation_plan':
         return avail.writableMutationToolNames.size > 0;
       case 'describe_import_template':

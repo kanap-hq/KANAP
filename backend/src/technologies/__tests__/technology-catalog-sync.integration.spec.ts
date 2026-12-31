@@ -277,6 +277,23 @@ async function testTypedVersionIsAttached() {
   });
 }
 
+/** A version there before the catalog named its builds receives them, once; the tenant's own stay. */
+async function testBuildPrefixesFilled() {
+  await inRolledBackTransaction(async (runner) => {
+    const { catalog, sync } = syncService();
+    const tenantId = await seedTenant(runner, 'cat-sync-builds');
+    const { technology } = await catalog.adopt('windows-server', { manager: runner.manager, tenantId });
+    await runner.query(`UPDATE technology_versions SET build_prefixes = CASE label WHEN '2022' THEN '{10.0.99999}'::text[] ELSE '{}' END WHERE technology_id = $1`, [technology.id]);
+    const products = new Map([['windows-server', catalog.shippedProduct('windows-server')!]]);
+    const first = await sync.syncTenant(runner.manager, tenantId, products);
+    const stored = Object.fromEntries((await runner.query(`SELECT label, build_prefixes FROM technology_versions WHERE technology_id = $1`, [technology.id]))
+      .map((row: { label: string; build_prefixes: string[] }) => [row.label, row.build_prefixes]));
+    assert.deepEqual([stored['2019'], stored['2012 R2'], stored['2022']], [['10.0.17763'], ['6.3'], ['10.0.99999']]);
+    assert.equal(first.versions_updated, Object.keys(stored).length - 1);
+    assert.equal((await sync.syncTenant(runner.manager, tenantId, products)).versions_updated, 0);
+  });
+}
+
 /** C4 review, finding 9: a SQL Server release added by the living catalog brings its CPE product. */
 async function testReleaseProduct() {
   await inRolledBackTransaction(async (runner) => {
@@ -1050,6 +1067,27 @@ async function testTurnedOffFromAnotherProcess() {
   }
 }
 
+/** A technology adopted before a release that adds CVE.org names to its entry receives them on its next pass (26.12.5). */
+async function testNamesOfAWidenedEntry() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'cat-sync-widened');
+    const { catalog, sync } = syncService();
+    const entry = catalog.shippedProduct('nginx')!;
+    const shippedNames = entry.cve_names!;
+    const before = shippedNames.filter((name) => name.product !== 'NGINX Open Source');
+    assert.equal(before.length, shippedNames.length - 1);
+    entry.cve_names = before;
+    const adopted = await catalog.adopt('nginx', { manager: runner.manager, tenantId });
+    entry.cve_names = shippedNames;
+    const names = async () => (await runner.query(`SELECT cve_names FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, adopted.technology.id]))[0]
+      .cve_names.map((name: { product: string }) => name.product);
+    assert.equal((await names()).includes('NGINX Open Source'), false);
+    const result = await sync.syncTenant(runner.manager, tenantId, new Map([['nginx', entry]]));
+    assert.equal(result.cve_names_added, 1);
+    assert.equal((await names()).includes('NGINX Open Source'), true);
+  });
+}
+
 /** C4 review, finding 1 (S1, S2) and 5: unusable values never reach the cache, nor block anything. */
 async function testUnusableAnswers() {
   const enabled = Features.TECHNOLOGY_CATALOG_SYNC_ENABLED;
@@ -1086,9 +1124,6 @@ async function testUnusableAnswers() {
         `UPDATE technology_catalog_products SET versions = versions || $1::jsonb WHERE catalog_key = 'postgresql'`,
         [JSON.stringify([{ key: '97', label: '97', cpe_version: null, build_prefixes: [], release_date: '2026-01-01', standard_support_end: '2031-02-30', extended_support_end: null }])],
       );
-      // The adoption reads the cache against the real clock: the sync ran on the spec's clock.
-      const [{ last_success_at: syncedAt }] = await dataSource.query(`SELECT last_success_at FROM technology_catalog_products WHERE catalog_key = 'postgresql'`);
-      await dataSource.query(`UPDATE technology_catalog_products SET last_success_at = now() WHERE catalog_key = 'postgresql'`);
       const [other] = await dataSource.query(
         `INSERT INTO tenants (slug, name, status, metadata, branding, created_at, updated_at)
          VALUES ('catalog-sync-spec-' || substr(md5(random()::text), 1, 8), 'Catalog sync spec', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now())
@@ -1106,7 +1141,6 @@ async function testUnusableAnswers() {
       } finally {
         await withTenant(dataSource, other.id, (mg) => mg.query(`DELETE FROM technologies WHERE tenant_id = $1`, [other.id]));
         await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [other.id]);
-        await dataSource.query(`UPDATE technology_catalog_products SET last_success_at = $1 WHERE catalog_key = 'postgresql'`, [syncedAt]);
       }
 
       // An answer over 1 MB is refused, not retried, and the run says so.
@@ -1307,7 +1341,8 @@ async function testAixTechnologyLevel() {
     const { technology } = await catalog.adopt('ibm-aix', { manager: runner.manager, tenantId });
     const before = await versionsOf(runner, technology.id);
     assert.equal(before.get('7.3')!.catalog_key, 'ibm-aix:7.3');
-    assert.equal(before.get('7.3')!.standard_support_end, '2028-12-31');
+    const shippedEnd = catalog.shippedProduct('ibm-aix')!.versions.find((version) => version.key === '7.3')!.standard_support_end;
+    assert.equal(before.get('7.3')!.standard_support_end, shippedEnd);
     const [stored] = await runner.query(
       `SELECT build_prefixes FROM technology_versions WHERE technology_id = $1 AND label = '7.3'`,
       [technology.id],
@@ -1357,6 +1392,7 @@ async function main() {
       ['empty cpe_version completed', testEmptyCpeVersion],
       ['withdrawn and contradicting dates', testWithdrawnAndContradictingDates],
       ['version typed before the catalog had it', testTypedVersionIsAttached],
+      ['build prefixes filled on versions already there', testBuildPrefixesFilled],
       ['a SQL Server release brings its CPE product', testReleaseProduct],
       ['empty description filled once', testDescriptionFilled],
       ['shipped identifier withdrawn and matched again', testShippedIdentifierWithdrawn],
@@ -1376,6 +1412,7 @@ async function main() {
       ['scheduled run: refresh then sync', testRunRefreshesThenSyncs],
       ['gate off: no request, shipped catalog synced', testGateOff],
       ['turned off from another process: read at the head and before each product', testTurnedOffFromAnotherProcess],
+      ['names of a widened entry', testNamesOfAWidenedEntry],
       ['unusable answers of endoflife.date', testUnusableAnswers],
       ['one product fails, the others are synced', testOneProductFails],
       ['stale cache', testStaleCache],

@@ -165,8 +165,11 @@ export const de: EmailStrings = {
       subjectOne: '1 neue Schwachstelle in Ihren Technologien',
       subject: '{{count}} neue Schwachstellen in Ihren Technologien',
       heading: 'Neue Schwachstellen in Ihren Technologien',
-      introOne: '1 neue Schwachstelle betrifft Technologien, für die Sie IT-verantwortlich sind: kritisch, hoch oder bekanntermaßen ausgenutzt. Prüfen Sie sie und legen Sie ihren Status fest.',
-      intro: '{{count}} neue Schwachstellen betreffen Technologien, für die Sie IT-verantwortlich sind: kritisch, hoch oder bekanntermaßen ausgenutzt. Prüfen Sie sie und legen Sie ihren Status fest.',
+      introOne: '1 neue Schwachstelle betrifft Technologien, für die Sie IT-verantwortlich sind. Prüfen Sie sie und legen Sie ihren Status fest.',
+      intro: '{{count}} neue Schwachstellen betreffen Technologien, für die Sie IT-verantwortlich sind. Prüfen Sie sie und legen Sie ihren Status fest.',
+      introWithoutOwnerOne: '1 neue Schwachstelle betrifft die Technologien Ihres Arbeitsbereichs. Prüfen Sie sie und legen Sie ihren Status fest.',
+      introWithoutOwner: '{{count}} neue Schwachstellen betreffen die Technologien Ihres Arbeitsbereichs. Prüfen Sie sie und legen Sie ihren Status fest.',
+      withoutOwner: 'Ohne IT-Verantwortlichen',
       severities: {
         critical: 'Kritisch',
         high: 'Hoch',
@@ -181,6 +184,8 @@ export const de: EmailStrings = {
       unknownVersion: 'Version nicht erfasst (möglicherweise betroffen)',
       view: 'Schwachstellen öffnen',
       more: 'Und {{count}} weitere: Öffnen Sie die Seite, um alle zu sehen.',
+      ruledOut: 'Früher gemeldet und seither widerlegt: {{list}}.',
+      ruledOutMore: ' und {{count}} weitere',
     },
     weeklyReview: {
       subject: 'Ihre Woche {{range}} in {{organisation}}',

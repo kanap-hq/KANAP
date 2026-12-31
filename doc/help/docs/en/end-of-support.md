@@ -2,7 +2,7 @@
 
 The End of support report lists what has reached, or soon reaches, the end of its support, and what each item touches: the servers that run it and the applications that rely on it. It also names the projects, requests and tasks that deal with each deadline, and lets you attach or create one. A second view lists the missing data that keeps the report from answering.
 
-Open it from **IT Landscape > End of support**, in the **Operations** group. You need `infrastructure:reader`. The application columns and rows appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
+Open it from **IT Landscape > End of support**, in the **Security and risks** group. You need `infrastructure:reader`. The application columns and rows appear only if you can also read applications. What deals with each deadline has its own rights (see [Handled by](#handled-by)).
 
 ## Deadlines
 
@@ -14,10 +14,10 @@ What the report watches:
 |---|---|---|
 | **Technology** | A version in use on a server in service, or declared by an application in service | The version's end of standard and extended support, on the [technology](technologies.md#overview) |
 | **OS** | A version of an operating system in use on a server in service | The version's end of standard and extended support, on the technology of the **Operating system** family |
-| **Application** | An application in service | Its end of support date |
+| **Application** | An application in service | Its end of support date. Without one, the earliest end of support of its [tracked software](applications.md#tracked-software), with that version in the **Version** column |
 | **Hardware** | A physical asset in service | Its end of life or the end of its support contract, shown in the **Version** column |
 
-Retired assets, disabled applications and versions nobody uses are left out.
+Retired assets, disabled applications and versions nobody uses are left out. So are [utilities](utilities.md): their ends of support show on their own records.
 
 **Filters**:
 

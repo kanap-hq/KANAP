@@ -9,20 +9,22 @@ Für eine bessere Lesbarkeit der Karte enthalten **Entitäten** und **Serverroll
 - Modul: **IT-Landschaft**
 - Pfad: **IT-Landschaft → Einstellungen**, der letzte Eintrag des Menüs
 - Berechtigungen:
-  - Sie benötigen mindestens `settings:reader`, um den Tab **Listen** anzuzeigen.
+  - Sie benötigen mindestens `settings:reader`, um die Tabs **Listen** und **Schwachstellen** anzuzeigen.
   - Sie benötigen `settings:admin`, um Werte zu ändern.
-  - Sie benötigen `infrastructure:admin`, um den Tab **Netbox** zu sehen.
+  - Sie benötigen `infrastructure:admin`, um die Tabs **Netbox** und **GLPI** zu sehen.
 
 Sie sehen nur die Tabs, die Ihre Berechtigungen erlauben. Wenn Sie den Eintrag **Einstellungen** im Menü der IT-Landschaft nicht sehen, bitten Sie Ihren Administrator, Ihnen die passenden Berechtigungen zu erteilen. Andere Bildschirme nennen diese Seite die IT-Einstellungen.
 
 ## Wie die Seite organisiert ist
 
-Die Seite hat zwei Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
+Die Seite hat vier Tabs. Jeder hat seine eigene Adresse, sodass ein Link oder ein Lesezeichen den richtigen Tab öffnet:
 
 - **Listen** (`/it/settings/lists`) enthält die Dropdown-Werte, die auf dieser Seite beschrieben sind.
-- **Netbox** (`/it/settings/netbox`) enthält die Synchronisierung mit Ihrem Netbox-Inventar. Siehe [Netbox-Synchronisierung](netbox.md).
+- **Schwachstellen** (`/it/settings/vulnerabilities`) legt fest, welche Betriebssysteme zählen und welche E-Mails hinausgehen. Der Tab erscheint, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](#vulnerabilities).
+- **Netbox** (`/it/settings/netbox`) zeigt die letzte Synchronisierung und legt fest, welche Rollen, Standorte, Betriebssysteme und Cluster aus Netbox Ihren entsprechen. Im [Inventarimport](inventory-import.md#netbox) prüfen Sie die Objekte und aktualisieren Kadratis. Siehe [Netbox-Synchronisierung](netbox.md).
+- **GLPI** (`/it/settings/glpi`) zeigt, wann GLPI zuletzt gelesen wurde, und legt fest, welcher Ihrer Standorte jeder Ort von GLPI ist. Siehe [Standorte](inventory-import.md#standorte).
 
-`/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die früheren Adressen `/it/settings?tab=netbox` und `/it/netbox` öffnen den Tab **Netbox**.
+`/it/settings` öffnet den ersten Tab, den Sie sehen dürfen. Die frühere Adresse `/it/settings?tab=netbox` öffnet den Tab **Netbox**. `/it/netbox` öffnet die Prüfung im **Inventarimport**.
 
 Änderungen werden von selbst gespeichert. Eine einzige Anzeige in der Kopfzeile der Seite zeigt, ob sie gerade gespeichert werden, gespeichert oder nicht gespeichert sind. Wird eine Liste abgelehnt, erscheint der Grund unter dieser Liste, und die Liste kehrt zu ihren gespeicherten Werten zurück.
 
@@ -438,6 +440,28 @@ Kategorien zur Einordnung der Einträge im Vorfallsregister.
 
 **Verwendung**:
 - Vorfälle → Auswahl **Kategorie**
+
+---
+
+## Schwachstellen { #vulnerabilities }
+
+Der Tab **Schwachstellen** enthält sieben Einstellungen für den ganzen Arbeitsbereich. Jede Wahl wird sofort gespeichert.
+
+| Einstellung | Was sie bewirkt | Standard |
+|---|---|---|
+| **Betriebssysteme** | Wann die Schwachstellen des Betriebssystems eines Servers gezählt und per E-Mail gesendet werden. **Wenn die genaue Version bekannt ist**: für die Server, deren genaue Version erfasst und vergleichbar ist, etwa bei Windows Server. **Immer**: für alle Server, auch mit Linux. **Nie**: für keinen Server | **Wenn die genaue Version bekannt ist** |
+| **Schweregrad** | Der niedrigste Schweregrad, der per E-Mail gesendet wird: **Kritisch**, **Hoch**, **Mittel** oder **Niedrig** | **Hoch** |
+| **Zu bestätigende Schwachstellen** | Ob die E-Mails die Schwachstellen umfassen, die sich mit der bekannten Version oder den Quellen nicht klären lassen. Ihre Spalte **Abgleich** beginnt mit „Zu bestätigen“ | Ein |
+| **Benachrichtigen, wenn niemand verantwortlich ist** | Die Personen, die die E-Mails zu Technologien und Anwendungssoftware ohne IT-Verantwortlichen mit aktivem Konto erhalten. Jede Person muss die Infrastruktur lesen dürfen und E-Mail-Benachrichtigungen aktiviert haben. Für Dienstprogramme und Linux-Pakete geht keine E-Mail hinaus | Niemand |
+| **Kad prüft jeden Import** | Ob Kad nach jedem [Inventarimport](inventory-import.md#kad) die Fragen beantwortet, die er beantworten kann. Ist die Einstellung aus, prüft er auf Ihre Anfrage. Sie erscheint, wenn Ihr Arbeitsbereich den Assistenten hat | Ein |
+| **Im Inventar gelesene Dienstprogramme erfassen** | Ob der [Inventarimport](inventory-import.md#utilities) gängige Werkzeuge wie Chrome, 7-Zip oder Agenten erfasst. Ist die Einstellung aus, lässt er neue beiseite, und Ihre aktuellen Datensätze bleiben | Ein |
+| **Dienstprogramme in die Schwachstellenwarnungen aufnehmen** | Ob die Schwachstellen Ihrer [Dienstprogramme](utilities.md#alerts) in den Listen, in den Datensätzen und im Dashboard zählen. Ist die Einstellung aus, bleiben sie im Datensatz jedes Dienstprogramms und auf der Seite Schwachstellen sichtbar | Aus |
+
+**Betriebssysteme** gilt für die Betriebssysteme, deren Warnungen niemand eingestellt hat. Hat jemand ein Betriebssystem oder eine seiner Versionen aufgenommen oder ausgeschlossen, bleibt diese Wahl bestehen. Siehe [Server, deren genaue Version bekannt ist](vulnerabilities.md#known-servers).
+
+**Dienstprogramme in die Schwachstellenwarnungen aufnehmen** gilt für die Dienstprogramme, deren Warnungen niemand eingestellt hat. Hat jemand den Schalter eines Dienstprogramms oder einer seiner Versionen betätigt, bleibt diese Wahl bestehen. Das Einschalten kündigt nichts an, was vorher veröffentlicht wurde.
+
+**Schweregrad**, **Zu bestätigende Schwachstellen** und **Benachrichtigen, wenn niemand verantwortlich ist**, unter **E-Mail-Benachrichtigungen**, ändern nur die E-Mails. Die Seite Schwachstellen und die Zähler bleiben gleich. Eine bekanntermaßen ausgenutzte Schwachstelle wird immer gesendet. Siehe [E-Mail-Benachrichtigungen](vulnerabilities.md#e-mail-benachrichtigungen).
 
 ---
 

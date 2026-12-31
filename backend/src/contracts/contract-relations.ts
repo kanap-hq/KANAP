@@ -14,6 +14,7 @@ import { assertLinesEditable, isLimitedTransaction } from '../data-access/line-w
 import { assertContractsEditable } from '../data-access/contract-write-checks';
 import { auditedLinkSet } from '../data-access/hidden-links';
 import { lineMismatchesAgainstContract, type ContractLineMismatch } from './contract-line-match';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql, type RecordKind } from '../technologies/software-kind';
 
 /**
  * What a contract is linked to, from the contract's side: its budget lines of both natures
@@ -73,7 +74,8 @@ const SETS = {
     links: 'technology_contracts',
     otherFk: 'technology_id',
     linkScope: '',
-    exists: `SELECT id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+    // A utility too: one linked as a technology comes back with the whole set.
+    exists: `SELECT id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${kindAnd(null, RECORD_KINDS)}`,
     notFound: 'One or more technologies not found.',
   },
 } as const;
@@ -175,11 +177,11 @@ export async function listContractAssets(manager: EntityManager, contract: Relat
 export async function listContractTechnologies(
   manager: EntityManager,
   contract: RelationsContract,
-): Promise<{ items: Array<{ id: string; name: string; reference: string }> }> {
-  const items: Array<{ id: string; name: string; reference: string }> = await manager.query(
-    `SELECT t.id, t.name, 'TEC-' || t.item_number AS reference
+): Promise<{ items: Array<{ id: string; kind: RecordKind; name: string; reference: string }> }> {
+  const items: Array<{ id: string; kind: RecordKind; name: string; reference: string }> = await manager.query(
+    `SELECT t.id, t.kind, t.name, ${softwareReferenceSql('t')} AS reference
        FROM technology_contracts l
-       JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
+       JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', RECORD_KINDS)}
       WHERE l.tenant_id = $1 AND l.contract_id = $2
       ORDER BY t.name ASC, t.id ASC`,
     [contract.tenant_id, contract.id],
@@ -379,7 +381,8 @@ export type ContractRelatedAsset = {
 
 export type ContractRelatedTechnology = {
   id: string;
-  /** `TEC-n`. */
+  kind: RecordKind;
+  /** `TEC-n`, `UTI-n` for a utility. */
   reference: string;
   name: string;
   family: string;
@@ -478,9 +481,9 @@ export async function readContractRelations(
     : null;
   const technologies: ContractRelatedTechnology[] | null = opts.infrastructure
     ? await manager.query(
-      `SELECT t.id, 'TEC-' || t.item_number AS reference, t.name, t.family, t.editor AS vendor
+      `SELECT t.id, t.kind, ${softwareReferenceSql('t')} AS reference, t.name, t.family, t.editor AS vendor
          FROM technology_contracts l
-         JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
+         JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', RECORD_KINDS)}
         WHERE l.tenant_id = $1 AND l.contract_id = $2
         ORDER BY lower(t.name), t.id`,
       [contract.tenant_id, contract.id],

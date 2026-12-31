@@ -56,7 +56,7 @@ Each change and each refused current password is written to the [Audit log](audi
 
 Control which email notifications you receive.
 
-**Master toggle**: Turn all email notifications on or off with the **Email Notifications** switch at the top.
+**Master toggle**: Turn all email notifications on or off with the **Email notifications** switch at the top. It is off until you turn it on: nobody receives an email they did not ask for.
 
 **Module categories** (each with its own enable/disable toggle):
 
@@ -65,11 +65,11 @@ Control which email notifications you receive.
 | **Portfolio** | Status changes, when added to a team, team changes on items you lead, comments |
 | **Tasks** | Assignment (as assignee, requestor, or viewer), status changes, comments |
 | **Budget** | Expiration warnings, status changes, comments |
-| **Technologies** | Critical or high vulnerabilities found on technologies you own for IT. Shown when vulnerabilities are followed |
+| **Technologies** | Vulnerabilities found on the technologies, and on the tracked software of the applications, that you own for IT: from the severity set for the workspace, or known to be exploited. Shown when vulnerabilities are followed |
 
 **Expiration warnings** email the owners of a contract, an OPEX line or a CAPEX line 30, 14, 7 and 1 day(s) before its dates: a contract's next cancellation deadline, a contract's end when it will not renew (the end of its term, or its end of validity when that comes first), an OPEX or CAPEX line's end of validity. A contract that renews tacitly is not warned about the end of each term. Only owners who switched on Budget notifications and **Expiration warnings** receive them. The check runs every day at 08:00 UTC. Each reminder is sent once per day to each recipient, even if the check runs again that day, for example after a restart.
 
-**Technology notifications** email the IT owners of a technology about its new critical or high vulnerabilities, after the check that finds them. See [Vulnerabilities](vulnerabilities.md#email-notifications) for what is announced.
+**Technology notifications** email the IT owners of a technology about its new vulnerabilities, and the IT owners of an application about those of its [tracked software](applications.md#tracked-software), after the check that finds them. An administrator chooses the lowest severity sent in the [IT landscape settings](it-ops-settings.md#vulnerabilities): **High** by default. The same settings name the people told when nobody is responsible. See [Vulnerabilities](vulnerabilities.md#email-notifications) for what is announced.
 
 **Weekly Review Email**: Receive a periodic summary of your activity and upcoming items. Configure:
 - **Day of the week** (e.g., Monday)

@@ -5,6 +5,7 @@ import { applicationParticipantCondition, type ParticipationAccessScope } from '
 import { effectiveConnectionAssetsSql } from '../../connections/effective-connection-assets';
 import { readConnectionLinkUsages } from '../../interface-connection-links/connection-link-usages';
 import { inServiceSql, MAX_DEPTH } from '../../technologies/technology-reach.service';
+import { kindAnd } from '../../technologies/software-kind';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Each list of the answer keeps at most this many rows (the nearest first); `totals` gives the full counts. */
@@ -426,7 +427,7 @@ export class AssetImpactService {
       `SELECT t.id, t.item_number, t.name, at.asset_id, v.label AS version
          FROM asset_technologies at
          JOIN assets s ON s.tenant_id = $1 AND s.id = at.asset_id AND ${assetInService('s')}
-         JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id${kindAnd('t', ['technology'])}
          LEFT JOIN technology_versions v ON v.tenant_id = $1 AND v.id = at.technology_version_id
         WHERE at.tenant_id = $1 AND at.asset_id = ANY($2::uuid[])`,
       [tenantId, fallenIds],

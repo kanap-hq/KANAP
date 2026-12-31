@@ -130,6 +130,13 @@ export const TENANT_PURGE_TABLES = [
   'ai_settings',
   // After ai_settings and ai_agent_definitions: both hold FKs to the model registry.
   'ai_model_configs',
+  // The software inventory: before the links, the technologies, the applications and the machines it names
+  'inventory_installations',
+  'inventory_software',
+  // The packages of the Linux servers, and what their flaws count
+  'package_update_counts',
+  'package_updates',
+  'application_sboms',
   // Technologies: links first, then versions, then technologies; before assets, applications, contracts, budget lines and business processes
   'technology_vulnerabilities',
   'technology_attachments',

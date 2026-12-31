@@ -10,6 +10,8 @@ import {
   defaultRuntime, FEED_DISABLED_SUMMARY, NVD_FEED_TASK_NAME, NVD_MAX_WINDOW_MS, NVD_PAGE_SIZE, NvdFeedService, type FeedRuntime,
 } from '../nvd-feed.service';
 import { VulnerabilityMatchService } from '../vulnerability-match.service';
+import { LAST_RUN } from '../inventory-links';
+import { vulnerabilitySourceReadings } from '../vulnerabilities.service';
 import { Features } from '../../config/features';
 
 // The NVD feed (lot T6a) against a fake NVD served on 127.0.0.1, never the real one: pagination,
@@ -101,6 +103,12 @@ async function lastSuccess(product: string): Promise<{ last_success_at: Date | n
   return (await dataSource.query(`SELECT last_success_at, last_error FROM vulnerability_feed_products WHERE product = $1`, [product]))[0];
 }
 
+/** The products whose first pass the run marked: what they brought then is not news. */
+const firstReads = async () => {
+  const [row] = await dataSource.query(`SELECT cursor->'first_reads' AS reads FROM vulnerability_feed_sources WHERE source = 'nvd'`);
+  return (row?.reads ?? {}) as Record<string, string>;
+};
+
 async function testFirstPassPagination() {
   reset();
   handler = (s) => {
@@ -111,6 +119,7 @@ async function testFirstPassPagination() {
   };
   const startedAt = clock;
   const summary = await feed().collect(runtime());
+  const marked = await firstReads();
   assert.equal(summary.requests, 3, 'two pages for alpha, one for beta');
   assert.deepEqual(seen.map((s) => [s.product, s.startIndex]), [[ALPHA, 0], [ALPHA, 2], [BETA, 0]]);
   assert.equal(NVD_PAGE_SIZE, 500);
@@ -127,6 +136,7 @@ async function testFirstPassPagination() {
   assert.deepEqual(matches.map((m: any) => [m.cve_id, m.n]), [['CVE-2098-20001', 1], ['CVE-2098-20002', 0], ['CVE-2098-20003', 1]],
     'a CVE without configuration is kept, with no criterion');
   assert.equal(new Date((await lastSuccess(ALPHA))!.last_success_at!).getTime(), startedAt, 'the last success is the start of the pass');
+  assert.ok([ALPHA, BETA].every((product) => product in marked), 'both first passes are marked');
 }
 
 async function testIncremental() {
@@ -134,7 +144,9 @@ async function testIncremental() {
   const previous = new Date((await lastSuccess(ALPHA))!.last_success_at!).getTime();
   clock += DAY;
   handler = (s) => ({ status: 200, body: { totalResults: s.product === ALPHA ? 1 : 0, vulnerabilities: s.product === ALPHA ? [cveItem('CVE-2098-20002', ALPHA)] : [] } });
+  const marked = await firstReads();
   await feed().collect(runtime(null));
+  assert.deepEqual(await firstReads(), marked, 'a later pass marks nothing');
   assert.equal(seen[0].start, previous - 60 * 60 * 1000, 'from the last success, an hour of overlap');
   assert.equal(seen[0].end, clock - 6000, 'up to now');
   assert.deepEqual(sleeps, [6000], 'one request per 6 s without a key');
@@ -245,6 +257,147 @@ async function testRunMatchesTenants() {
       await mg.query(`DELETE FROM assets WHERE tenant_id = $1`, [tenant.id]);
     });
     await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenant.id]);
+  }
+}
+
+/** A run that stops between its matching and its e-mails: the next one looks from where it began. */
+async function testUnfinishedRun() {
+  const [tenant] = await dataSource.query(
+    `INSERT INTO tenants (slug, name, status, metadata, branding, created_at, updated_at)
+     VALUES ('nvd-unfinished-' || substr(md5(random()::text), 1, 8), 'Unfinished run', 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now()) RETURNING id`);
+  class Notified extends SpecFeed { protected async notifiedTenantIds() { return new Set<string>([tenant.id]); } }
+  let since: Date | null = null;
+  let broken = false;
+  const run = async () => {
+    since = null;
+    const service = new Notified(dataSource, { register: () => false } as any, new VulnerabilityMatchService(), {
+      claim: async (_mg: unknown, tenantId: string, from: Date) => {
+        if (tenantId === tenant.id) since = new Date(from);
+        if (broken) throw new Error('spec: stopped');
+        return [];
+      },
+      send: async () => undefined,
+    } as any);
+    service.products = [];
+    const before = Date.now();
+    await service.run(runtime());
+    return before;
+  };
+  const cursor = async () => (await dataSource.query(`SELECT cursor FROM vulnerability_feed_sources WHERE source = 'nvd'`))[0].cursor;
+  try {
+    await run();
+    let state = await cursor();
+    assert.deepEqual([state.unfinished_since, typeof state.completed_run_at], [undefined, 'string']);
+    broken = true;
+    const stopped = await run();
+    broken = false;
+    assert.ok((await cursor()).unfinished_since, 'the e-mails of that run are owed');
+    assert.equal((await cursor()).completed_run_at, state.completed_run_at, 'the last run that ended is still the one before: what this one received is news');
+    const next = await run();
+    assert.ok(since! >= new Date(stopped - 5) && since! < new Date(next), 'the next run looks from the start of the one that stopped');
+    state = await cursor();
+    assert.equal(state.unfinished_since, undefined);
+    const third = await run();
+    assert.ok(since! >= new Date(third - 5));
+    // Forgotten after a week.
+    await dataSource.query(`UPDATE vulnerability_feed_sources SET cursor = cursor || jsonb_build_object('unfinished_since', now() - interval '8 days') WHERE source = 'nvd'`);
+    const late = await run();
+    assert.ok(since! >= new Date(late - 5));
+  } finally {
+    await dataSource.query(`DELETE FROM tenants WHERE id = $1`, [tenant.id]);
+  }
+}
+
+/**
+ * What a run cannot do for one workspace: the others owe nothing to it, the page says what was not compared and since
+ * when, and its e-mails take up the news, and the severities raised, of the runs that missed them.
+ */
+async function testBehind() {
+  const ids: string[] = [];
+  for (const name of ['Behind', 'Other']) ids.push((await dataSource.query(
+    `INSERT INTO tenants (slug, name, status, metadata, branding, created_at, updated_at)
+     VALUES ('nvd-behind-' || substr(md5(random()::text), 1, 8), $1, 'active', '{}'::jsonb, '{"logo_version":0,"use_logo_in_dark":true}'::jsonb, now(), now()) RETURNING id`, [name]))[0].id);
+  const [behind, other] = ids;
+  type Failure = 'match' | 'packages' | 'claim';
+  let fails: Failure[] = [];
+  let raised: Array<{ cveId: string; before: string }> = [];
+  const down = (id: string, what: Failure) => { if (id === behind && fails.includes(what)) throw new Error(`spec: ${what}`); };
+  class Notified extends SpecFeed { protected async notifiedTenantIds() { return new Set(ids); } }
+  const claims = new Map<string, { from: number; raised: string[] }>();
+  const matcher = { matchTenant: async (_mg: unknown, id: string) => { down(id, 'match'); return { added: 0, removed: 0, rated: id === other ? raised : [] }; } };
+  const notifier = {
+    claim: async (_mg: unknown, id: string, from: Date, told: Array<{ cveId: string; before: string }>) => {
+      down(id, 'claim');
+      claims.set(id, { from: from.getTime(), raised: told.map(({ cveId, before }) => `${cveId} from ${before}`) });
+      return [];
+    },
+    send: async () => undefined,
+  };
+  const packages = { collect: async () => [], judge: async (_mg: unknown, id: string) => { down(id, 'packages'); return { on: true, technologies: [], raised: [] }; }, writeCounts: async () => undefined };
+  const run = async (...what: Failure[]) => {
+    fails = what;
+    claims.clear();
+    const service = new Notified(dataSource, { register: () => false } as any, matcher as any, notifier as any, undefined, undefined, undefined, undefined, undefined, packages as any);
+    service.products = [];
+    const before = Date.now() - 5;
+    await service.run(runtime());
+    const [{ cursor }] = await dataSource.query(`SELECT cursor FROM vulnerability_feed_sources WHERE source = 'nvd'`);
+    const [{ at }]: Array<{ at: Date }> = await dataSource.query(`SELECT at FROM (${LAST_RUN}) AS last(at)`, [behind]);
+    const { comparison } = await vulnerabilitySourceReadings(dataSource, behind);
+    assert.equal((await vulnerabilitySourceReadings(dataSource, other)).comparison, null, 'nothing is said to another workspace');
+    const during = (time: string | number | Date | null | undefined) => time != null && new Date(time).getTime() >= before && new Date(time).getTime() <= ended;
+    const ended = Date.now();
+    return { during, cursor, lastRun: at, said: comparison && [comparison.source, comparison.warning?.state], compared: comparison?.last_success_at, claim: claims.get(behind), others: claims.get(other)! };
+  };
+  try {
+    // Its software is not compared, twice: the run ends for the others, and nothing moves for it.
+    const a0 = await run();
+    assert.deepEqual([a0.said, a0.cursor.behind], [null, undefined]);
+    raised = [{ cveId: 'CVE-2097-1', before: 'low' }];
+    const a1 = await run('match');
+    assert.deepEqual([a1.claim, a1.others.raised, a1.cursor.unfinished_since, a1.during(a1.cursor.completed_run_at)], [undefined, ['CVE-2097-1 from low'], undefined, true]);
+    assert.deepEqual([a1.said, a0.during(a1.compared), a0.during(a1.lastRun)], [['comparison', 'failing'], true, true], 'what is shown is of the last run that compared it, and a link written since was looked at by no run');
+    raised = [{ cveId: 'CVE-2097-1', before: 'medium' }, { cveId: 'CVE-2097-2', before: 'medium' }];
+    const a2 = await run('match');
+    assert.deepEqual([a0.during(a2.compared), a0.during(a2.lastRun)], [true, true]);
+    raised = [];
+    // Compared again, its e-mails stop in turn: nothing is said any more, and its news still wait.
+    const a3 = await run('claim');
+    assert.deepEqual([a3.said, a0.during(a3.lastRun), !!a3.cursor.unfinished_since], [null, true, true]);
+    const a4 = await run();
+    assert.deepEqual([a1.during(a4.claim!.from), a4.claim!.raised], [true, ['CVE-2097-1 from low', 'CVE-2097-2 from medium']], 'the news since the first run that missed it, and the first severity');
+    assert.deepEqual([a4.cursor.behind, a4.cursor.unfinished_since, a4.during(a4.lastRun)], [undefined, undefined, true]);
+    const a5 = await run();
+    assert.deepEqual([a5.during(a5.claim!.from), a5.claim!.raised], [true, []]);
+
+    // Its packages alone, several times: its software is compared and its e-mails leave, and the page names the packages.
+    const b1 = await run('packages');
+    assert.deepEqual([b1.said, a5.during(b1.compared), b1.during(b1.lastRun), b1.during(b1.claim!.from)], [['packages_comparison', 'failing'], true, true, true]);
+    const b2 = await run('packages');
+    assert.equal(a5.during(b2.compared), true);
+    // Then its software: what was compared meanwhile stays compared, and is said to be.
+    const b3 = await run('match');
+    assert.deepEqual([b3.said, b2.during(b3.compared), b2.during(b3.lastRun)], [['comparison', 'failing'], true, true]);
+    // The e-mails that stop hide neither.
+    raised = [{ cveId: 'CVE-2097-3', before: 'medium' }];
+    const b4 = await run('packages', 'claim');
+    assert.deepEqual([b4.said, b3.during(b4.compared)], [['packages_comparison', 'failing'], true]);
+    raised = [];
+    const b5 = await run('match');
+    assert.deepEqual([b5.said, b4.during(b5.compared), b2.during(b5.lastRun)], [['comparison', 'failing'], true, true], 'compared by the last run, though its news still wait');
+    const b6 = await run();
+    assert.deepEqual([b6.said, b3.during(b6.claim!.from), b6.claim!.raised, b6.cursor.behind], [null, true, ['CVE-2097-3 from medium'], undefined]);
+
+    // Nothing older than a week is taken up.
+    const old = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+    await dataSource.query(`UPDATE vulnerability_feed_sources SET cursor = cursor || $1::jsonb WHERE source = 'nvd'`, [JSON.stringify({ behind: { [behind]: {
+      software: old(20), owed: { since: old(19), told: old(20), raised: [{ cveId: 'CVE-2097-4', before: 'low', at: old(19) }, { cveId: 'CVE-2097-5', before: 'low', at: old(2) }] },
+    } } })]);
+    const late = await run();
+    const age = (Date.now() - late.claim!.from) / 86_400_000;
+    assert.deepEqual([age > 6.99 && age < 7.01, late.claim!.raised], [true, ['CVE-2097-5 from low']]);
+  } finally {
+    await dataSource.query(`DELETE FROM tenants WHERE id = ANY($1::uuid[])`, [ids]);
   }
 }
 
@@ -582,6 +735,8 @@ async function main() {
       ['product errors do not stop the run', testProductErrorsDoNotStop],
       ['windows of at most 120 days', testLongGap],
       ['matching after a run', testRunMatchesTenants],
+      ['a run that stops before its e-mails', testUnfinishedRun],
+      ['what a run could not do for one workspace', testBehind],
       ['collection on demand', testOnDemand],
       ['rematch after the first collection of new products', testRematchAfterFirstCollection],
       ['a second tenant asking for the same product is matched', testSecondTenantMatched],

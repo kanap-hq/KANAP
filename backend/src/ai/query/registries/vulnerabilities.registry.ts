@@ -1,17 +1,27 @@
 import { AiEntityFilterRegistry } from '../ai-filter.types';
 import { SCORE_SOURCE_SQL } from '../../../vulnerabilities/vulnerabilities.service';
 import { EFFECTIVE_SCORE } from '../../../vulnerabilities/vulnerability-reach-counts';
-import { vulnerabilityAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
+import { mayBeFixedRowSql } from '../../../vulnerabilities/exact-number';
+import { kadratisFeedShipped } from '../../../vulnerabilities/vendor-fixes';
+import { rowAlertsSql } from '../../../vulnerabilities/vulnerability-alerts';
 import { EFFECTIVE_SEVERITY, exploitedSql, technologyInEstateSql } from '../../../vulnerabilities/vulnerability-reach-counts';
+import { SOFTWARE_KINDS } from '../../../technologies/software-kind';
+import { MATCH_BASES } from '../../../vulnerabilities/vulnerability-rules';
 import {
   ALL,
+  VULNERABILITY_MATCH_BASIS_SQL,
   VULNERABILITY_ROW_JOINS,
   VULNERABILITY_ROW_STATES,
   VULNERABILITY_SEVERITIES,
-  VULNERABILITY_SOURCES,
+  VULNERABILITY_UNMATCHED_BASES,
+  reachCountSql,
+  softwareGroupNameSql,
   vulnerabilityServersReachedByRowSql,
+  vulnerabilitySources,
 } from '../ai-vulnerabilities.query';
 
+/** A version that ships no key does not read the Kadratis feed: the assistant does not name it. */
+const KADRATIS = kadratisFeedShipped();
 const DIRECT_LINKS = 'Direct links only: servers that carry the technology and version themselves, not through a host or cluster.';
 const joins = [VULNERABILITY_ROW_JOINS];
 const asText = (condition: string) => `CASE WHEN ${condition} THEN 'true' ELSE 'false' END`;
@@ -98,7 +108,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'state',
       grid: 'state',
       type: 'set',
-      description: 'Review state of the CVE for this technology version: to_review, handled or not_affected. Without a state filter, the list and the aggregates keep to_review, as the vulnerabilities page does; all keeps every state.',
+      description: 'Review state of the CVE for this technology version: to_review, handled or not_affected. Without a state filter, the list and the aggregates keep to_review, as the vulnerabilities page does; all keeps every state. A handled row goes back to to_review by itself when a version number it did not concern becomes concerned after that decision (reopened_for in the detail names it; the note stays); not_affected never moves.',
       values: [...VULNERABILITY_ROW_STATES, ALL],
       discoverable: true,
       sortable: true,
@@ -116,13 +126,23 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'technology',
       grid: 'technology',
       type: 'set',
-      description: 'The technology the CVE concerns: its reference (TEC-n) or its exact name, without case. Each item carries the reference (technology) and the name (technology_name).',
-      acceptedValueKind: 'TEC-n reference or technology name',
+      description: 'The software the CVE concerns: its reference (TEC-n, or UTI-n for a utility) or its exact name, without case. Each item carries the reference (technology) and the name (technology_name). The software of an application has no reference: name that application, given in software_of. A technology and the software of an application may share a name, which then keeps both: software_type tells them apart, and "Grafana (application)" names the second alone.',
+      acceptedValueKind: 'TEC-n or UTI-n reference, or software name',
       examples: ['TEC-12'],
       lookupEntity: 'technologies',
       dynamic: true,
       discoverable: true,
       sortable: true,
+      groupable: true,
+    },
+    software_type: {
+      ai: 'software_type',
+      grid: 'software_type',
+      type: 'set',
+      description: 'What the software is: technology (what applications depend on, TEC-n), utility (a common tool installed on the servers, UTI-n), application (the software one or several applications are, named in software_of with those the user can read, null when the user reads no application). The utilities start out of the alerts: add alerts all to see them. With the application filter, application keeps the vulnerabilities of that application\'s own software.',
+      values: [...SOFTWARE_KINDS],
+      discoverable: true,
+      sortable: false,
       groupable: true,
     },
     version: {
@@ -137,8 +157,8 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'sources',
       grid: 'sources',
       type: 'set',
-      description: 'The feeds that matched the CVE to the technology: nvd, cve_org, or both. A row both matched is kept by either value.',
-      values: [...VULNERABILITY_SOURCES],
+      description: `The feeds that matched the CVE to the technology: nvd, cve_org${KADRATIS ? ', kadratis (the fixes the vendors announce in their release notes, read by Kadratis)' : ''}. A row several feeds matched is kept by any of them.${KADRATIS ? ' The detail gives the vendor\'s fix, its page and the passage quoted (vendor_fix); its next_fixed_version says that the version is older than the first fix above it, in a branch the vendor does not name: the row is to confirm.' : ''}`,
+      values: vulnerabilitySources(),
       discoverable: true,
       sortable: false,
       groupable: false,
@@ -147,7 +167,7 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       ai: 'alerts',
       grid: 'alerts',
       type: 'set',
-      description: 'Whether the row alerts: the version\'s alert setting, else its technology\'s (operating systems start excluded). Without an alerts filter, the list and the aggregates keep the rows that alert, as the vulnerabilities page does; all keeps every row. The counts per asset and per application keep the rows that alert and are to review.',
+      description: 'Whether the row alerts: the version\'s alert setting, else its technology\'s (operating systems start excluded, except the servers whose exact version is known, by the workspace\'s setting). Without an alerts filter, the list and the aggregates keep the rows that alert, as the vulnerabilities page does; all keeps every row. The counts per asset and per application keep the rows that alert and are to review.',
       values: ['true', 'false', ALL],
       discoverable: true,
       sortable: false,
@@ -163,15 +183,43 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       sortable: false,
       groupable: true,
     },
+    digest: {
+      ai: 'digest',
+      grid: 'digest',
+      type: 'set',
+      description: 'The id of a vulnerability email, the digest= part of the address its button opens: every row that email announced, whatever its state and its alerts are now. An id this workspace does not know matches nothing.',
+      sortable: false,
+      groupable: false,
+    },
     matching: {
       ai: 'matching',
       grid: 'matching',
       type: 'set',
-      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version; the row was kept for its review state (handled or not_affected), and the page marks it as no longer matching. A row that no longer matches and is to review (put back there since) disappears at the next matching; the others stay with matching false. To list them, add a state filter (all, handled or not_affected): the default keeps the rows to review only.',
+      description: 'Whether the matching still finds the row. false: the CVE no longer matches the technology version. Such a row stays as a trace when a person reviewed it (handled or not_affected), or when an email announced it before a source ruled it out (to_review). Without a matching filter, the ruled-out rows still to_review are left out of the list, the aggregates and every count, whatever the state filter; ask matching false, or match_basis ruled_out or no_longer_matches (with state all for the reviewed ones too), to list them. Each item says who decided (verdict_source: ' + (KADRATIS ? 'nvd, cve_org or kadratis' : 'nvd or cve_org') + '; null when no source did, for example a version no longer in use), since when (verdict_at) and the version that source says fixes the CVE (fixed_version). fixed_by_update_of, on a Windows Server row, is the month (YYYY-MM) of the Microsoft update that fixed the CVE: Microsoft published no build for it, the installed build is more recent, and fixed_version is then the build of a later update known to contain the fix.',
       values: ['true', 'false'],
       discoverable: true,
       sortable: false,
       groupable: false,
+    },
+    match_basis: {
+      ai: 'match_basis',
+      grid: 'match_basis',
+      type: 'set',
+      description: 'Why the row matches. version_in_range: the version is in the affected range. sources_disagree: the sources contradict each other on this version, one of them says it is fixed or not concerned; the row is kept, to confirm. version_not_comparable: what is published does not settle this version (it cannot be compared, Oracle names only the last version of its branch, or the NVD names the software only as some Linux distributions package it), to confirm too. version_unknown: no version recorded. ruled_out: a source ruled the version out since. no_longer_matches: the row no longer matches and no source ruled it out, for example its version is no longer in use. Asking for either of these two lists such rows, those still to_review included.',
+      values: [...MATCH_BASES, ...VULNERABILITY_UNMATCHED_BASES],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
+    },
+    may_be_fixed: {
+      ai: 'may_be_fixed',
+      grid: 'may_be_fixed',
+      type: 'set',
+      description: 'true: the row is open because at least one server or application gives the version without its exact number, and fixed_version is inside that version (version 23.4, fixed in 23.4.88.1429). It may already be fixed there: recording the exact number settles it. It stays open and counted until then. The detail gives, for each row of the CVE, the exact numbers in place (installed_versions: number, null where nobody recorded it, servers, and whether the CVE concerns it).',
+      values: ['true', 'false'],
+      discoverable: true,
+      sortable: false,
+      groupable: true,
     },
     published_at: {
       ai: 'published_at',
@@ -261,22 +309,24 @@ export const vulnerabilitiesRegistry: AiEntityFilterRegistry = {
       score_source: { expression: SCORE_SOURCE_SQL, joins },
       exploited: { expression: asText(exploitedSql('c')), joins },
       state: { expression: 'tv.state' },
-      technology: { expression: 't.name', joins },
+      technology: { expression: softwareGroupNameSql('t.kind', 't.name'), joins },
+      software_type: { expression: 't.kind', joins },
       // The technology and the version, as the page's summary by version; no version: the page's `version=none`.
       version: {
-        expression: `(CASE WHEN tv.technology_version_id IS NULL THEN t.name || ' (no version recorded)' ELSE t.name || ' ' || v.label END)`,
+        expression: `(CASE WHEN tv.technology_version_id IS NULL THEN ${softwareGroupNameSql('t.kind', 't.name')} || ' (no version recorded)' ELSE ${softwareGroupNameSql('t.kind', 't.name')} || ' ' || v.label END)`,
         joins,
       },
+      match_basis: { expression: VULNERABILITY_MATCH_BASIS_SQL },
+      may_be_fixed: { expression: asText(mayBeFixedRowSql()), joins },
       estate: { expression: asText(technologyInEstateSql('tv')) },
-      alerts: { expression: asText(vulnerabilityAlertsSql('v', 't')), joins },
+      alerts: { expression: asText(rowAlertsSql({ row: 'tv', technology: 't', version: 'v' })), joins },
     },
     metricFields: {
       cvss_score: { expression: EFFECTIVE_SCORE, joins, type: 'number' },
       epss: { expression: 'c.epss', joins, type: 'number' },
       // Rows first, over the aggregated rows (`$2`): never a subquery per row.
       servers_reached: {
-        expression: 'COALESCE(vsr.n, 0)',
-        joins: [`LEFT JOIN (${vulnerabilityServersReachedByRowSql('$1', '$2')}) vsr ON vsr.id = tv.id`],
+        expression: reachCountSql(vulnerabilityServersReachedByRowSql('$1', '$2'), 'tv.id'),
         type: 'number',
       },
       // As text, so a minimum or maximum reads as YYYY-MM-DD (same order as the dates).

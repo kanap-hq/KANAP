@@ -62,12 +62,12 @@
       "sections": {
         "infrastructure": "Infrastructure",
         "applications": "Applications",
-        "operations": "Exploitation",
-        "referenceData": "Sites et technologies"
+        "securityAndRisks": "Sécurité et risques"
       },
       "incidents": "Incidents",
       "locations": "Sites",
       "assets": "Actifs",
+      "inventory": "Import de l’inventaire",
       "technologies": "Technologies",
       "endOfSupport": "Fins de support",
       "vulnerabilities": "Vulnérabilités",
@@ -75,6 +75,7 @@
       "connectionMap": "Carte des connexions",
       "administrationView": "Zones d'administration",
       "applications": "Applications",
+      "utilities": "Utilitaires",
       "interfaces": "Interfaces",
       "interfaceMap": "Carte des interfaces",
       "settings": "Paramètres",

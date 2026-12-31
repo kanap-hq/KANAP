@@ -679,7 +679,7 @@ async function testVulnerabilityReadsAreDescribed() {
   const tools = await createRegistry().listAvailableTools(createContext());
   const text = (name: string) => tools.find((tool) => tool.name === name)?.description || '';
   assert.match(text('query_entities'), /On vulnerabilities, `total` counts rows \(technology, version, CVE\) and `distinct_total` the distinct CVE/);
-  assert.match(text('query_entities'), /`feeds` gives each feed's last success and whether it is failing/);
+  assert.match(text('query_entities'), /`feeds` gives each feed's last success and its `warning` when its data is too old, its last read failed or no read succeeded yet/);
   assert.match(text('query_entities'), /`estate` true keeps the technologies in use in the estate, so the home tile's figures \(critical CVE published in the last 7 and 30 days, exploited CVE, in the estate\) read with `estate` true and `severity`, `published_at` or `exploited`/);
   assert.match(text('aggregate_entities'), /On vulnerabilities, a group's `count` counts rows and its `distinct_count` the distinct CVE, and `distinct_total` is the distinct CVE of the whole set, not a sum of groups/);
   assert.match(text('aggregate_entities'), /add up on the fields of the CVE itself \(severity, score_source, exploited\)/);
@@ -809,6 +809,9 @@ async function testListRegisteredToolsExposesRuntimeRegistry() {
       'list_help_topics',
       'read_help_section',
       'find_setting',
+      'search_cve_names',
+      'get_software_inventory',
+      'get_vulnerability_updates',
       'describe_import_template',
       'prepare_mutation_plan',
       'update_task_assignees',

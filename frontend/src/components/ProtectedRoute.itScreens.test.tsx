@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -35,13 +35,19 @@ vi.mock('../config/FeaturesContext', () => ({
 vi.mock('../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ isLoading: false, isFetching: false, data: undefined }) }));
 vi.mock('../pages/PendingAccessPage', () => ({ default: () => null }));
 
+/** The right the refusal page names. */
+function Forbidden() {
+  const { resource, level } = (useLocation().state ?? {}) as { resource?: string; level?: string };
+  return <><div>forbidden</div><div>{`${resource}:${level}`}</div></>;
+}
+
 function renderAt(path: string) {
-  render(
+  return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<ProtectedRoute />}>
           <Route path="/it/*" element={<div>it page</div>} />
-          <Route path="/403" element={<div>forbidden</div>} />
+          <Route path="/403" element={<Forbidden />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -52,6 +58,7 @@ function renderAt(path: string) {
 const INFRASTRUCTURE_SCREENS = [
   '/it/technologies',
   '/it/technologies/end-of-support',
+  '/it/utilities',
   '/it/vulnerabilities',
   '/it/administration-view',
 ];
@@ -71,5 +78,18 @@ describe('ProtectedRoute for the infrastructure screens', () => {
   it.each(INFRASTRUCTURE_SCREENS)('sends someone without infrastructure from %s to the forbidden page', (path) => {
     renderAt(path);
     expect(screen.getByText('forbidden')).toBeInTheDocument();
+  });
+
+  // Its former address leads to it.
+  it.each(['/it/inventory', '/it/netbox'])('asks for the administrator of the infrastructure on %s, whatever the person has', (path) => {
+    for (const level of [0, 1]) {
+      rights.infrastructure = level;
+      const { unmount } = renderAt(path);
+      expect(screen.getByText('infrastructure:admin')).toBeInTheDocument();
+      unmount();
+    }
+    rights.infrastructure = 4;
+    renderAt(path);
+    expect(screen.getByText('it page')).toBeInTheDocument();
   });
 });

@@ -301,6 +301,20 @@ async function testList(harness: Harness, runner: QueryRunner, s: Seed) {
   assert.doesNotMatch(JSON.stringify(all.items.map((item: any) => ({ ...item, id: undefined }))), UUID_IN_TEXT, 'no id besides the item\'s own');
 }
 
+/** Without a key in the version, the Kadratis feed is no source: neither its values nor the texts name it. */
+function testSourcesOffered() {
+  const keys: string[] = require('../../vulnerabilities/kadratis-feed-keys').KADRATIS_FEED_KEYS;
+  const { vulnerabilitySources } = require('../query/ai-vulnerabilities.query');
+  const { vulnerabilitiesRegistry } = require('../query/registries/vulnerabilities.registry');
+  const shipped = keys.splice(0, keys.length);
+  try {
+    assert.deepEqual(vulnerabilitySources(), ['nvd', 'cve_org']);
+    if (shipped.length === 0) assert.doesNotMatch(JSON.stringify(vulnerabilitiesRegistry), /kadratis/i);
+    keys.push('spec');
+    assert.deepEqual(vulnerabilitySources(), ['nvd', 'cve_org', 'kadratis']);
+  } finally { keys.splice(0, keys.length, ...shipped); }
+}
+
 async function testFilters(harness: Harness, runner: QueryRunner, s: Seed) {
   const cases: Array<[Record<string, unknown>, string[]]> = [
     [{ severity: ['critical'] }, ['r1', 'r5']],
@@ -375,6 +389,54 @@ async function testSorts(harness: Harness, runner: QueryRunner, s: Seed) {
   const page = await list(harness, runner, s, { limit: 2, page: 3, filters: EVERY_ROW });
   assert.deepEqual(keys(s, page), ['r4'], 'third page');
   assert.equal(page.total, 5);
+}
+
+/**
+ * The reach is computed once for a statement, never once per row kept (162 s on 8,327 rows). With row level
+ * security the planner expects one row of a workspace and loops: here it may do nothing else.
+ */
+async function testReachReadOnce(harness: Harness, runner: QueryRunner, s: Seed) {
+  const manager = runner.manager as any;
+  const plain = manager.query;
+  const statements: Array<[string, unknown[]]> = [];
+  const captured = async (work: () => Promise<any>) => {
+    statements.length = 0;
+    manager.query = function query(sql: string, params: unknown[] = []) {
+      if (sql.includes('vrr AS MATERIALIZED')) statements.push([sql, params]);
+      return plain.call(this, sql, params);
+    };
+    try { await work(); } finally { delete manager.query; }
+    return [...statements];
+  };
+  const aggregate = (input: Record<string, unknown>) =>
+    harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', filters: EVERY_ROW, ...input });
+  const cases: Array<[string, number, () => Promise<any>]> = [
+    ['a page', 2, () => list(harness, runner, s, { filters: EVERY_ROW })],
+    ['a sort on the servers', 2, () => list(harness, runner, s, { filters: EVERY_ROW, sort: { field: 'servers_reached', direction: 'desc' } })],
+    ['a filter on the applications', 2, () => list(harness, runner, s, { filters: { ...EVERY_ROW, applications_reached: { op: 'gte', value: 0 } } })],
+    ['a count by severity', 0, () => aggregate({ group_by: 'severity' })],
+    ['a sum of the servers', 1, () => aggregate({ group_by: 'state', metric: 'servers_reached', function: 'sum' })],
+  ];
+  await runner.query('SAVEPOINT reach_plans');
+  await runner.query('SET LOCAL enable_hashjoin = off');
+  await runner.query('SET LOCAL enable_mergejoin = off');
+  for (const [label, expected, work] of cases) {
+    const reads = await captured(work);
+    assert.equal(reads.length, expected, `${label}: statements that compute a reach`);
+    for (const [sql, params] of reads) {
+      const [{ 'QUERY PLAN': [{ Plan: root }] }] = await runner.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`, params as any[]);
+      const loops: number[] = [];
+      const walk = (node: any) => {
+        const names = new Set((node.Plans ?? []).map((child: any) => child['CTE Name']));
+        if (names.has('vrr') && names.has('vrk')) loops.push(node['Actual Loops']);
+        (node.Plans ?? []).forEach(walk);
+      };
+      walk(root);
+      assert.ok(loops.length > 0, `${label}: the reach is in the plan`);
+      assert.deepEqual(loops.filter((n) => n > 1), [], `${label}: computed again for each row`);
+    }
+  }
+  await runner.query('ROLLBACK TO SAVEPOINT reach_plans');
 }
 
 async function testAggregatesAndFilterValues(harness: Harness, runner: QueryRunner, s: Seed) {
@@ -491,6 +553,31 @@ async function testVersionGroup(harness: Harness, runner: QueryRunner, s: Seed) 
   ], 'the technology and the version; no version as the page\'s version=none');
 }
 
+/** `digest`: the rows one e-mail announced, whatever their state, as the page its button opens; an unknown one matches nothing. */
+async function testDigest(harness: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query('SAVEPOINT digest');
+  try {
+    const digest = randomUUID();
+    // r3 is handled: out of the default rows, in with the e-mail that announced it.
+    const announced = [s.rows.r1, s.rows.r3].sort();
+    const trace = (tenantId: string) => runner.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
+       SELECT $1, 'vulnerability_notifications', tv.technology_id, 'create',
+              jsonb_build_object('key', tv.technology_id || ':' || tv.cve_id, 'digest', $2::text, 'cve_id', tv.cve_id, 'version_ids', jsonb_build_array(COALESCE(tv.technology_version_id::text, ''))),
+              'system', 'vulnerability-feed'
+         FROM technology_vulnerabilities tv WHERE tv.id = ANY($3::uuid[])`, [tenantId, digest, announced]);
+    await trace(s.tenantId);
+    const ids = async (filters: Record<string, unknown>) => (await list(harness, runner, s, { filters })).items.map((item: any) => item.id).sort();
+    assert.deepEqual(await ids({ digest: [digest] }), announced);
+    assert.deepEqual(await ids({ digest: [randomUUID()] }), [], 'an unknown e-mail');
+    assert.deepEqual(await ids({ digest: ['not-an-id'] }), [], 'no id at all');
+    const byState = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'state', filters: { digest: [digest] } });
+    assert.equal(byState.total, 2, 'the aggregates count the same rows');
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT digest');
+  }
+}
+
 /** `estate` and `matching`, on rows added in a savepoint. */
 async function testEstateAndMatching(harness: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT lot6_estate');
@@ -550,10 +637,10 @@ async function testEstateAndMatching(harness: Harness, runner: QueryRunner, s: S
   }
 }
 
-/** `feeds`: the feeds that are on, their last success and whether they fail, never the error text. */
+/** `feeds`: the feeds that are on, their last success, whether they fail and what the page warns about, never the error text; a catalogue only when it warns. */
 async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT lot6_feeds');
-  const cveList = harness.features.CVE_LIST_FEED_ENABLED;
+  const { CVE_LIST_FEED_ENABLED: cveList, KADRATIS_FEED_ENABLED: kadratis } = harness.features;
   try {
     // A platform table, without a tenant column.
     await runner.query(
@@ -562,23 +649,39 @@ async function testFeeds(harness: Harness, runner: QueryRunner, s: Seed) {
               ('cve_org', '2026-10-02T07:00:00Z', '2026-10-02T07:00:00Z', NULL)
        ON CONFLICT (source) DO UPDATE SET last_success_at = EXCLUDED.last_success_at, last_attempt_at = EXCLUDED.last_attempt_at, last_error = EXCLUDED.last_error`,
     );
+    await runner.query(
+      `INSERT INTO vulnerability_feed_sources (source, last_success_at, last_attempt_at, last_error)
+       SELECT unnest(ARRAY['cisa_kev', 'eu_kev', 'epss', 'euvd']), now(), now(), NULL
+       ON CONFLICT (source) DO UPDATE SET last_success_at = now(), last_attempt_at = now(), last_error = NULL`,
+    );
     harness.features.CVE_LIST_FEED_ENABLED = true;
+    harness.features.KADRATIS_FEED_ENABLED = true;
     // As text: the dispatcher's redaction would empty a Date (ai-mcp-directory-readiness.spec.ts).
     const feeds = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.name, feed.last_success_at, feed.failing]);
-    const expected = [['nvd', 'NVD', '2026-10-01T06:00:00.000Z', true], ['cve_org', 'CVE.org', '2026-10-02T07:00:00.000Z', false]];
+    const expected = [['nvd', 'NVD', '2026-10-01T06:00:00.000Z', true], ['cve_org', 'CVE.org', '2026-10-02T07:00:00.000Z', false], ['kadratis', 'Kadratis', null, false]];
     const listed = await list(harness, runner, s, {});
     assert.deepEqual(feeds(listed), expected, 'the list: an attempt newer than the last success, with an error kept, is failing');
     const aggregated = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'severity' });
     assert.deepEqual(feeds(aggregated), expected, 'the aggregates');
+    const warnings = (result: any) => result.feeds.map((feed: any) => [feed.source, feed.warning?.state ?? null]);
+    assert.deepEqual(warnings(listed), [['nvd', 'stale'], ['cve_org', 'stale'], ['kadratis', 'never']], 'an age is said before a failure, as on the page');
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = now() - interval '10 days' WHERE source = 'epss'`);
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = now(), last_error = NULL WHERE source = 'nvd'`);
+    assert.deepEqual(warnings(await list(harness, runner, s, {})), [['nvd', null], ['cve_org', 'stale'], ['kadratis', 'never'], ['epss', 'stale']], 'a catalogue that is out of date is named');
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_success_at = CASE source WHEN 'nvd' THEN '2026-10-01T06:00:00Z' ELSE now() END WHERE source IN ('nvd', 'epss')`);
+    await runner.query(`UPDATE vulnerability_feed_sources SET last_attempt_at = '2026-10-02T06:00:00Z', last_error = 'mirror https://mirror.internal.example failed' WHERE source = 'nvd'`);
     const empty = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'severity', filters: { cve_id: 'CVE-1999-0001' } });
     assert.deepEqual(feeds(empty), expected, 'an aggregate that keeps nothing too');
     for (const result of [listed, aggregated]) {
       assert.doesNotMatch(JSON.stringify(result), /mirror|last_error|last_attempt/, 'never the error text');
     }
     harness.features.CVE_LIST_FEED_ENABLED = false;
-    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd'], 'as the page: the feeds that are on');
+    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd', 'kadratis'], 'as the page: the feeds that are on');
+    harness.features.KADRATIS_FEED_ENABLED = false;
+    assert.deepEqual(feeds(await list(harness, runner, s, {})).map((feed: any) => feed[0]), ['nvd'], 'the Kadratis feed off too');
   } finally {
     harness.features.CVE_LIST_FEED_ENABLED = cveList;
+    harness.features.KADRATIS_FEED_ENABLED = kadratis;
     await runner.query('ROLLBACK TO SAVEPOINT lot6_feeds');
   }
 }
@@ -602,6 +705,37 @@ async function testDetail(harness: Harness, runner: QueryRunner, s: Seed) {
   await rejects(runner, () => detail('PostgreSQL'), /No vulnerabilities record matches/, 'not a CVE id');
   const tool = await harness.tools.execute(ctx(runner, s, 'full'), 'get_entity_detail', { entity_type: 'vulnerabilities', entity_id: s.cve.c3 });
   assert.equal(tool.data.note, 'Patched in March', 'through the tool registry');
+}
+
+/** A fix inside the version, and a server without its exact number: what tells two records of one version apart, by name and number. */
+async function testExactNumber(harness: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query('SAVEPOINT exact_number');
+  try {
+    await runner.query(
+      `UPDATE technology_vulnerabilities SET verdict_fixed_version = '15.4', concerned_versions = '{""}' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.rows.r1]);
+    const { items } = await list(harness, runner, s, { filters: { ...EVERY_ROW, may_be_fixed: ['true'] } });
+    assert.deepEqual(items.map((item: any) => [item.id, item.metadata.version, item.metadata.fixed_version, item.metadata.may_be_fixed]), [[s.rows.r1, '15', '15.4', true]]);
+    const groups = await harness.aggregates.execute(ctx(runner, s, 'full'), { entity_type: 'vulnerabilities', group_by: 'may_be_fixed', filters: EVERY_ROW });
+    assert.deepEqual(groups.groups.map((g: any) => [g.key, g.count]).sort(), [['false', 4], ['true', 1]]);
+
+    const read = async (type: string, id: string, user: keyof Seed['users'] = 'full') =>
+      (await harness.tools.execute(ctx(runner, s, user), 'get_entity_detail', { entity_type: type, entity_id: id })).data;
+    const [row] = (await read('vulnerabilities', s.cve.c1)).rows;
+    assert.deepEqual([row.fixed_version, row.may_be_fixed], ['15.4', true]);
+    assert.deepEqual(row.installed_versions.map((n: any) => [n.installed_version, n.server_count, n.concerned]), [[null, 1, true]]);
+    const versionOf = async (user: keyof Seed['users'] = 'full') => (await read('technologies', 'TEC-1', user)).versions.find((v: any) => v.label === '15');
+    assert.deepEqual([(await versionOf()).may_be_fixed_vulnerabilities, (await versionOf()).installed_versions.map((n: any) => n.installed_version)], [1, [null]]);
+    assert.deepEqual((await versionOf('infraOnly')).installed_versions.map((n: any) => [n.applications, n.application_count]), [[null, null]], 'null without the applications right, never none');
+
+    // The number recorded: the same read gives it, with its server.
+    await runner.query(`UPDATE asset_technologies SET installed_version = '15.6' WHERE tenant_id = $1 AND technology_id = (SELECT technology_id FROM technology_vulnerabilities WHERE id = $2)
+      AND technology_version_id = (SELECT technology_version_id FROM technology_vulnerabilities WHERE id = $2)`, [s.tenantId, s.rows.r1]);
+    const known = (await versionOf()).installed_versions.find((n: any) => n.installed_version === '15.6');
+    assert.equal(known.servers.length, 1);
+    assert.doesNotMatch(JSON.stringify(await versionOf()), UUID_IN_TEXT);
+  } finally {
+    await runner.query('ROLLBACK TO SAVEPOINT exact_number');
+  }
 }
 
 async function testInfrastructureRight(harness: Harness, runner: QueryRunner, s: Seed) {
@@ -781,14 +915,18 @@ async function run() {
       const s = await seed(runner);
       await testFamilies();
       await testList(harness, runner, s);
+      testSourcesOffered();
       await testFilters(harness, runner, s);
       await testSorts(harness, runner, s);
+      await testReachReadOnce(harness, runner, s);
       await testAggregatesAndFilterValues(harness, runner, s);
       await testDistinctCves(harness, runner, s);
       await testVersionGroup(harness, runner, s);
+      await testDigest(harness, runner, s);
       await testEstateAndMatching(harness, runner, s);
       await testFeeds(harness, runner, s);
       await testDetail(harness, runner, s);
+      await testExactNumber(harness, runner, s);
       await testInfrastructureRight(harness, runner, s);
       await testFeedOff(harness, runner, s);
       await testTenantIsolation(harness, runner, s);

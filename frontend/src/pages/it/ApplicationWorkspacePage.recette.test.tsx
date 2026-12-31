@@ -53,9 +53,12 @@ const application = {
   predecessor_id: 'app-0', is_suite: false, deployments: [],
 };
 
-function renderPage(path = '/it/applications/app-1/overview', detail: () => unknown = () => application) {
+const UNTRACKED = { state: 'untracked', software: null, suggestion: null, versions: [], servers: [] };
+
+function renderPage(path = '/it/applications/app-1/overview', detail: () => unknown = () => application, software: unknown = UNTRACKED) {
   mocked.get.mockImplementation(async (url: string) => {
     if (url === '/applications/app-1') return { data: detail() } as never;
+    if (url === '/applications/app-1/software') return { data: software } as never;
     if (url === '/companies/lookup') return { data: { items: [{ id: 'co-1', name: 'Fromage SA' }, { id: 'co-2', name: 'Kaas BV' }], has_more: false } } as never;
     if (url === '/departments/lookup') return { data: { items: [{ id: 'd-1', company_id: 'co-1', name: 'Finance' }], has_more: false } } as never;
     if (url === '/applications/app-1/version-lineage') {
@@ -75,6 +78,7 @@ function renderPage(path = '/it/applications/app-1/overview', detail: () => unkn
             <Routes>
               <Route path="/it/applications" element={<div data-testid="application-list" />} />
               <Route path="/it/applications/:id/:tab" element={<ApplicationWorkspacePage />} />
+              <Route path="/it/utilities/UTI-7" element={<div data-testid="utility" />} />
             </Routes>
           </MemoryRouter>
         </KanapDialogProvider>
@@ -107,6 +111,19 @@ describe('Application workspace, recette C1a', () => {
     expect(await screen.findByText(message)).toBeVisible();
     fireEvent.click(screen.getByRole('link'));
     expect(await screen.findByTestId('application-list')).toBeVisible();
+  });
+
+  it('goes to the record the application became, in place of its old address', async () => {
+    renderPage(undefined, () => { throw { response: { status: 404, data: { code: 'SOFTWARE_TYPE_CHANGED', moved_to: { kind: 'utility', reference: 'UTI-7' } } } }; });
+    expect(await screen.findByTestId('utility')).toBeInTheDocument();
+  });
+
+  it('shows the versions of the tracked software in place of the typed one, which no longer changes here', async () => {
+    const version = { link_id: 'l-1', asset: null, label: '3.1', installed_version: null, source: 'manual', source_ref: null, observed_at: null, standard_support_end: null, extended_support_end: null, vulnerabilities: null };
+    renderPage(undefined, () => ({ ...application, shown_version: '3.1' }), { ...UNTRACKED, state: 'tracked', software: { id: 's-1', name: 'Atlas', editor: null, vulnerability_alerts: true, shared_with: [] }, versions: [version] });
+    expect(await screen.findByRole('button', { name: 'v3.1' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByDisplayValue('2.0')).toBeNull());
+    expect(screen.getByText('3.1')).toBeInTheDocument();
   });
 
   it('shows a reader no new version button, no menu chips and no support notes hint', async () => {

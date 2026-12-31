@@ -79,7 +79,7 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
   // deleting a user removes their key there too (UsersDeleteService).
   'portfolio_project_opex.covered_user_ids': 'Team members a budget line covers in the project costs (jsonb list). Deleting a user removes it from the lists (UsersDeleteService).',
   'asset_external_links.candidate_asset_ids':
-    'Match candidates (uuid[]) recomputed at every Netbox sync; the reader drops the ids of assets that are gone.',
+    'Match candidates (uuid[]) recomputed at every Netbox sync and every reading of an inventory; the readers drop the ids of assets that are gone.',
   'allocation_rules.company_ids':
     'List of companies (uuid[]). A company named here cannot be deleted: the company delete check counts the ' +
     'default allocation methods that spread over it (companies/company-usages.ts).',
@@ -94,6 +94,16 @@ export const UNKEYED_REFERENCE_COLUMNS: Readonly<Record<string, string>> = {
     'Not a reference: the ENISA identifier of the same CVE (EUVD-AAAA-NNNNN), stored when the European mapping names one.',
   'vulnerability_cve_records.cve_id':
     'Not a reference: the CVE number published by CVE.org, primary key of the platform cache.',
+  'vulnerability_vendor_fixes.cve_id':
+    'Not a reference: the CVE number published by the Kadratis advisories feed, key of the platform cache with the product.',
+  'package_updates.asset_ids':
+    'The servers with this package (uuid[]), written whole by every judgement of the packages; the readers join the assets, so one that is gone counts for nothing.',
+  'package_updates.sbom_ids':
+    'The containers with this package (uuid[] of application_sboms), written whole by every judgement of the packages; the readers join the containers, so one that is gone counts for nothing.',
+  'package_update_counts.update_ids':
+    'Lines of package_updates (uuid[]), written again with them by the judgement of the packages, in the same transaction.',
+  'asset_external_links.packaged_link_ids':
+    'The links of a server to a technology (asset_technologies) that its packages answer for (uuid[]), written by the judgement of the packages; the readers look for the link, so one that is gone hides nothing.',
 
   // Identifiers of other systems.
   'ai_api_keys.oauth_client_id': EXTERNAL,

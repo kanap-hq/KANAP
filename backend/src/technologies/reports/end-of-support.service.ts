@@ -13,6 +13,8 @@ import { technologyReference } from '../technology-rows';
 import { ACTION_TYPES, actionFiltersOf, actionStateOf, deadlineActionsOf, matchesActionFilters, readsSomeAction, type ActionReach, type ActionState, type DeadlineAction, type OtherAction, type ServerRef } from './deadline-actions';
 import { versionInUseSql, versionSupportSql } from './version-support';
 import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './end-of-support-export-labels';
+import { everyKind, kindAnd } from '../software-kind';
+import { applicationLinksSql } from '../../vulnerabilities/vulnerability-reach-counts';
 
 /**
  * The "End of support" report (lot T4 of planning/cartographie-technologies): what reaches or has
@@ -302,7 +304,7 @@ export class EndOfSupportService {
     const lonely: Array<{ id: string; name: string; item_number: number }> = await mg.query(
       `SELECT t.id, t.name, t.item_number FROM technologies t
         WHERE t.tenant_id = $1 AND t.hosting_type = ANY($2::text[]) AND t.lifecycle <> 'retired'
-          AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = $1 AND at.technology_id = t.id)`,
+          AND NOT EXISTS (SELECT 1 FROM asset_technologies at WHERE at.tenant_id = $1 AND at.technology_id = t.id)${kindAnd('t', ['technology'])}`,
       [tenantId, onPrem],
     );
     items.push(...lonely.map((r) => subject('technology_not_installed', 'technology', r.id, r.name, technologyReference(r.item_number))));
@@ -310,7 +312,7 @@ export class EndOfSupportService {
     // A hosting type out of the tenant's catalog (a catalog emptied, a code removed by hand).
     const untyped: Array<{ id: string; name: string; item_number: number }> = await mg.query(
       `SELECT t.id, t.name, t.item_number FROM technologies t
-        WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired' AND NOT (t.hosting_type = ANY($2::text[]))`,
+        WHERE t.tenant_id = $1 AND t.lifecycle <> 'retired' AND NOT (t.hosting_type = ANY($2::text[]))${kindAnd('t', ['technology'])}`,
       [tenantId, (hostingTypes ?? []).map((item) => item.code)],
     );
     items.push(...untyped.map((r) => subject('technology_without_hosting_type', 'technology', r.id, r.name, technologyReference(r.item_number))));
@@ -361,7 +363,7 @@ export class EndOfSupportService {
         ? `UNION ALL
            SELECT 'application' AS side, t.id, t.name, t.item_number, ap.id AS related_id, ap.name AS related_name
              FROM application_technologies d
-             JOIN technologies t ON t.tenant_id = $1 AND t.id = d.technology_id
+             JOIN technologies t ON t.tenant_id = $1 AND t.id = d.technology_id${kindAnd('t', ['technology'])}
              JOIN applications ap ON ap.tenant_id = $1 AND ap.id = d.application_id AND ${inServiceSql('ap')} ${this.scopeSql('ap', params, applications)}
             WHERE d.tenant_id = $1 AND d.technology_version_id IS NULL
               AND (t.hosting_type = ANY($2::text[]) OR EXISTS (SELECT 1 FROM technology_versions v WHERE v.tenant_id = $1 AND v.technology_id = t.id))`
@@ -369,7 +371,7 @@ export class EndOfSupportService {
       const rows: Array<{ side: 'asset' | 'application'; id: string; name: string; item_number: number; related_id: string; related_name: string }> = await mg.query(
         `SELECT 'asset' AS side, t.id, t.name, t.item_number, a.id AS related_id, a.name AS related_name
            FROM asset_technologies at
-           JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id
+           JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id${kindAnd('t', ['technology'])}
            JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id AND ${assetInServiceSql('a')}
           WHERE at.tenant_id = $1 AND at.technology_version_id IS NULL
             AND (t.hosting_type = ANY($2::text[]) OR EXISTS (SELECT 1 FROM technology_versions v WHERE v.tenant_id = $1 AND v.technology_id = t.id))
@@ -387,7 +389,7 @@ export class EndOfSupportService {
        SELECT t.id, t.name, t.item_number, v.label
          FROM used u
          JOIN technology_versions v ON v.tenant_id = $1 AND v.id = u.version_id
-         JOIN technologies t ON t.tenant_id = $1 AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = v.technology_id${kindAnd('t', ['technology'])}
         WHERE v.standard_support_end IS NULL AND v.extended_support_end IS NULL
           AND (v.catalog_key IS NULL OR v.catalog_key <> ALL($2::text[]))`,
       [tenantId, shippedKeysWithoutPlannedEnd()],
@@ -531,7 +533,7 @@ export class EndOfSupportService {
               ${support.state} AS state, ${DAY(support.date)} AS date
          FROM used u
          JOIN technology_versions v ON v.tenant_id = $1 AND v.id = u.version_id
-         JOIN technologies t ON t.tenant_id = $1 AND t.id = v.technology_id
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = v.technology_id${kindAnd('t', ['technology'])}
         WHERE ${support.first} <= $2::date`,
       [tenantId, window.until, window.today],
     );
@@ -580,7 +582,12 @@ export class EndOfSupportService {
     });
   }
 
-  /** Applications in service whose end of support passed or falls within the window. */
+  /**
+   * Applications in service whose end of support passed or falls within the window: the date typed on the
+   * application, else that of the software it is, at the version of its servers or of its link
+   * (`applicationLinksSql`). Several versions: the first to end. A date typed later than the window
+   * keeps the application out, whatever its software says.
+   */
   private async applicationDeadlines(mg: EntityManager, tenantId: string, window: ReportWindow, applications: NonNullable<ApplicationsReach>): Promise<Candidate[]> {
     const params: unknown[] = [tenantId, window.until];
     const scope = this.scopeSql('ap', params, applications);
@@ -590,30 +597,54 @@ export class EndOfSupportService {
         WHERE ap.tenant_id = $1 AND ${inServiceSql('ap')} AND ap.end_of_support_date <= $2::date ${scope}`,
       params,
     );
-    if (rows.length === 0) return [];
+    const tracked = await this.trackedSoftwareDeadlines(mg, tenantId, window, applications);
+    if (rows.length + tracked.length === 0) return [];
     const servers: Array<{ application_id: string; asset_id: string }> = await mg.query(
       `SELECT DISTINCT i.application_id, x.asset_id
          FROM app_instances i
          JOIN (${effectiveAssignmentsSql({ tenant: '$1', applications: '$2' })}) x ON x.tenant_id = $1 AND x.app_instance_id = i.id
         WHERE i.tenant_id = $1 AND i.application_id = ANY($2::uuid[]) AND ${inServiceSql('i')}`,
-      [tenantId, rows.map((r) => r.id)],
+      [tenantId, [...rows, ...tracked].map((r) => r.id)],
     );
-    return rows.map((row) => ({
+    const typed = rows.map((row) => ({ ...row, version: null, date: row.day, standard: row.day, extended: null, state: row.day < window.today ? 'out_of_support' as const : 'upcoming' as const }));
+    return [...typed, ...tracked].map((row) => ({
       key: `application:${row.id}`,
       type: 'application' as const,
       item_id: row.id,
       item_name: row.name,
       item_reference: row.sequential_id,
       version_id: null,
-      version: null,
+      version: row.version,
       milestone: null,
-      date: row.day,
-      standard_support_end: row.day,
-      extended_support_end: null,
-      state: row.day < window.today ? 'out_of_support' as const : 'upcoming' as const,
+      date: row.date,
+      standard_support_end: row.standard,
+      extended_support_end: row.extended,
+      state: row.state,
       serverIds: servers.filter((s) => s.application_id === row.id).map((s) => s.asset_id),
       applicationIds: [row.id],
     }));
+  }
+
+  /** The applications without a typed date whose software ends within the window, one row each, at its version that ends first. */
+  private async trackedSoftwareDeadlines(mg: EntityManager, tenantId: string, window: ReportWindow, applications: NonNullable<ApplicationsReach>) {
+    const params: unknown[] = [tenantId, window.until, window.today];
+    const scope = this.scopeSql('ap', params, applications);
+    const support = versionSupportSql('v', '$3::date');
+    const rows: Array<{
+      id: string; name: string; sequential_id: string | null; version: string; date: string;
+      standard: string | null; extended: string | null; state: 'out_of_support' | 'extended_support' | 'supported';
+    }> = await mg.query(
+      `SELECT DISTINCT ON (ap.id) ap.id, ap.name, ap.sequential_id, v.label AS version, ${support.state} AS state, ${DAY(support.date)} AS date,
+              ${DAY('v.standard_support_end')} AS standard, ${DAY('v.extended_support_end')} AS extended
+         FROM (${applicationLinksSql({ tenant: '$1' })}) l
+         JOIN technologies t ON t.tenant_id = $1 AND t.id = l.technology_id${kindAnd('t', ['application'])}
+         JOIN technology_versions v ON v.tenant_id = $1 AND v.id = l.technology_version_id
+         JOIN applications ap ON ap.tenant_id = $1 AND ap.id = l.subject_id AND ap.end_of_support_date IS NULL
+        WHERE ${support.first} <= $2::date ${scope}
+        ORDER BY ap.id, ${support.first}, v.id`,
+      params,
+    );
+    return rows.map((row) => ({ ...row, state: row.state === 'supported' ? 'upcoming' as const : row.state }));
   }
 
   /**
@@ -703,7 +734,7 @@ export class EndOfSupportService {
     const wanted = Array.from(new Set(technologyIds));
     if (wanted.length === 0) return new Map();
     const rows: Array<{ id: string; family: string }> = await mg.query(
-      `SELECT id, family FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+      `SELECT id, family FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${everyKind('the families of what these servers and applications already have')}`,
       [tenantId, wanted],
     );
     return new Map(rows.map((row) => [row.id, row.family]));

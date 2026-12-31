@@ -1,8 +1,9 @@
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { netboxReviewPath } from './netbox/netboxReviewPath';
 
-/** `/it/netbox` now lives on the IT settings page, Netbox tab. The other query parameters stay. */
+/** The former `/it/netbox`: its objects are in the review, its mappings in the settings. */
 export default function ItNetboxRedirect() {
   const [searchParams] = useSearchParams();
-  const search = searchParams.toString();
-  return <Navigate to={`/it/settings/netbox${search ? `?${search}` : ''}`} replace />;
+  const to = searchParams.get('view') === 'mappings' ? '/it/settings/netbox' : netboxReviewPath(searchParams.get('state'));
+  return <Navigate to={to} replace />;
 }

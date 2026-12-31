@@ -221,6 +221,8 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     cluster: 'it:workspace.asset.meta.cluster',
     is_cluster: 'it:workspace.asset.overview.isCluster',
     operating_system: 'it:workspace.asset.technologies.operatingSystem',
+    operating_system_installed_version: 'it:workspace.technology.versionPicker.exact',
+    exact_version_warning: 'it:workspace.technology.versionPicker.exact',
     location_id: 'it:workspace.asset.overview.location',
     sub_location_id: 'it:workspace.asset.overview.subLocation',
     lifecycle: 'it:workspace.asset.overview.lifecycle',
@@ -302,6 +304,11 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     feasibility_review: 'portfolio:workspace.request.analysis.sections.feasibilityReview',
     risks: 'portfolio:workspace.request.analysis.fields.risksMitigations',
   },
+  utilities: {
+    name: 'it:workspace.technology.fields.name',
+    editor: 'it:workspace.technology.fields.editor',
+    notes: 'it:workspace.technology.fields.notes',
+  },
   technologies: {
     name: 'it:workspace.technology.fields.name',
     editor: 'it:workspace.technology.fields.editor',
@@ -318,6 +325,7 @@ const SCREEN_FIELD_KEYS: Record<string, Record<string, string>> = {
     rpo_minutes: 'it:classification.recovery_point_objective_rpo',
     admin_zone: 'it:workspace.technology.fields.adminZone',
     catalog_adoption: 'ai:previewCard.fields.catalog_adoption',
+    cve_name: 'ai:previewCard.fields.cve_name',
     technology_versions: 'ai:previewCard.fields.technology_versions',
     technology_owners: 'ai:previewCard.fields.technology_owners',
     technology_support_contacts: 'ai:previewCard.fields.technology_support_contacts',

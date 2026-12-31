@@ -46,31 +46,30 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 **Applications**
 
 - [Applications](applications.md): Documentez votre cartographie applicative
+- [Utilitaires](utilities.md): Recensez les outils courants installés sur vos serveurs et surveillez leurs vulnérabilités
 - [Interfaces](interfaces.md): Cartographiez les flux de données entre les applications
 - [Carte des interfaces](interface-map.md): Visualisez les relations entre interfaces
 
 **Infrastructure**
 
+- [Sites](locations.md): Suivez les datacenters et les régions cloud
 - [Actifs](assets.md): Gérez l'inventaire de l'infrastructure (serveurs, VM, conteneurs, instances cloud)
+- [Technologies](technologies.md): Suivez les produits sur lesquels tournent vos applications, leurs versions et leur fin de support
 - [Connexions](connections.md): Suivez les connexions réseau et système
 - [Carte des connexions](connection-map.md): Visualisez la topologie des connexions
-- [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
 
-**Sites et technologies**
+**Sécurité et risques**
 
-- [Sites](locations.md): Suivez les datacenters et les régions cloud
-- [Technologies](technologies.md): Suivez les produits sur lesquels tournent vos applications, leurs versions et leur fin de support
-
-**Exploitation**
-
-- [Incidents](incidents.md): Enregistrez les incidents et ce qu'ils touchent
+- [Vulnérabilités](vulnerabilities.md): Traitez les vulnérabilités publiées des logiciels en service
 - [Fins de support](end-of-support.md): Voyez ce qui atteint sa fin de support et ce que cela touche
-- [Vulnérabilités](vulnerabilities.md): Traitez les vulnérabilités publiées des technologies en service
+- [Zones d'administration](administration-view.md): Voyez qui administre quoi : zones, points de contrôle, domaines et contrôleurs de domaine
+- [Incidents](incidents.md): Enregistrez les incidents et ce qu'ils touchent
 
-**Paramètres**
+**Import de l'inventaire et paramètres**
 
+- [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, répondez à quelques questions, puis mettez à jour Kadratis
 - [Paramètres de la cartographie](it-ops-settings.md): Configurez les valeurs des listes déroulantes et les catalogues
-- [Synchronisation Netbox](netbox.md): Maintenez vos actifs alignés sur votre inventaire Netbox, depuis l'onglet **Netbox** des paramètres
+- [Synchronisation Netbox](netbox.md): Maintenez vos actifs alignés sur votre inventaire Netbox, à vérifier dans **Import de l'inventaire**
 
 ### Connaissances
 
@@ -140,7 +139,7 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Modèles IA](ai-models.md): Enregistrez les modèles IA utilisés par votre organisation, avec leurs tarifs, et désignez celui par défaut
 - [Paramètres Kad](ai-settings.md): Choisissez le modèle utilisé par Kad, ainsi que les fonctionnalités de chat, la rétention et les clés MCP
 - [Utilisation & coûts](ai-usage.md): L'utilisation de l'IA et les coûts réels du chat et des agents, par agent et par modèle
-- [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets et pour les agents
+- [Intégrations](integrations.md): Connectez GLPI pour l'import de tickets, pour les agents et pour l'inventaire des logiciels
 - [Tâches planifiées](scheduled-tasks.md): Consultez et gérez les tâches d'arrière-plan récurrentes
 - [Tous les paramètres](all-settings.md): Toutes les pages de paramètres que vous pouvez ouvrir, sur un seul écran
 - [Où se règle quoi](settings-map.md): Chaque page de paramètres par niveau, avec ses paramètres et le droit qu'il faut pour les modifier

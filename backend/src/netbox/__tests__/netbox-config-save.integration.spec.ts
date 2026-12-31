@@ -213,7 +213,7 @@ async function main() {
       const { tenantId, configId } = await seed(runner);
       await runner.query(
         `UPDATE ai_adapter_configs SET metadata_json = metadata_json || $2::jsonb WHERE id = $1`,
-        [configId, JSON.stringify({ ...SERVER_STATE, review_pending: 3 })],
+        [configId, JSON.stringify({ ...SERVER_STATE, review_pending: 3, cluster_map: { 9: '11111111-1111-4111-8111-111111111111' }, cluster_names: { 9: 'par-cluster' } })],
       );
       await service().save(runner.manager, tenantId, { base_url: 'HTTPS://NetBox.Example.com:443/' });
       let row = await readRow(runner, configId);
@@ -229,6 +229,7 @@ async function main() {
       assert.equal(row.metadata_json.sync_state, undefined, 'the last run of the previous server is not shown');
       assert.equal(row.metadata_json.auto_sync, true, 'the setting stays; it applies once the review is done');
       assert.deepEqual(row.metadata_json.role_map, { server: 'physical_server' }, 'the matches stay');
+      assert.deepEqual([row.metadata_json.cluster_map, row.metadata_json.cluster_names], [undefined, undefined], 'but those of the clusters: 9 is another cluster there');
     });
 
     await inTransaction('an enabled connection moved without its token is refused', async (runner) => {

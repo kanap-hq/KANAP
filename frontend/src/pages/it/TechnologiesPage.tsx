@@ -9,6 +9,7 @@ import ServerDataGrid, { EnhancedColDef } from '../../components/ServerDataGrid'
 import { LinkCellRenderer } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteSelectedButton, { type DeleteCheck } from '../../components/DeleteSelectedButton';
 import CsvExportDialog from '../../components/csv/CsvExportDialog';
 import CsvImportDialog from '../../components/csv/CsvImportDialog';
@@ -22,6 +23,7 @@ import { useLocale } from '../../i18n/useLocale';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { refusalCounts } from '../../utils/deleteRefusal';
 import { formatSupportDate, supportStateColor, supportStateNeedsAttention, supportStateOf } from '../../utils/supportState';
+import { softwarePath } from '../../utils/softwareKind';
 import ForbiddenPage from '../ForbiddenPage';
 import TechnologyCreateDialog from './components/TechnologyCreateDialog';
 import VulnerabilityCountCell from '../../components/vulnerabilities/VulnerabilityCountCell';
@@ -46,25 +48,32 @@ export type TechnologyRow = {
   /** CVE still to review, and those critical or high (null while the vulnerability feed is off). */
   vulnerabilities_to_review?: number | null;
   vulnerabilities_severe?: number | null;
+  cpe_products?: string[];
+  cve_names?: unknown[];
 };
 
 /**
- * The CVE still to review of a technology, the critical or high ones in orange: a link to the
- * Vulnerabilities page filtered on the technology.
+ * The CVE still to review of a technology or a utility, the critical or high ones in orange: a link to the
+ * Vulnerabilities page filtered on it (on every row for one out of the alerts, which it hides by default). Without any identifier nothing was looked up:
+ * the cell says so instead of staying blank.
  */
-function VulnerabilitiesCell({ data }: ICellRendererParams<TechnologyRow, any>) {
+export function VulnerabilitiesCell({ data }: ICellRendererParams<any, any>) {
+  const { t } = useTranslation(['it']);
   if (!data) return null;
+  if (!data.vulnerabilities_to_review && data.cpe_products?.length === 0 && data.cve_names?.length === 0) {
+    return <Box component="span" sx={{ fontSize: 12, color: 'kanap.text.tertiary' }}>{t('pages.technologies.identifiers.none')}</Box>;
+  }
   return (
     <VulnerabilityCountCell
       count={data.vulnerabilities_to_review}
       severe={data.vulnerabilities_severe}
-      to={`/it/vulnerabilities?technology=${encodeURIComponent(data.reference || data.id)}`}
+      to={`/it/vulnerabilities?technology=${encodeURIComponent(data.reference || data.id)}${data.vulnerability_alerts === false ? '&alerts=all' : ''}`}
     />
   );
 }
 
 /** While the vulnerability feed is on, an editor leads to the Vulnerabilities page filtered on it. */
-function EditorVulnerabilitiesCell({ value }: ICellRendererParams<TechnologyRow, any>) {
+export function EditorVulnerabilitiesCell({ value }: ICellRendererParams<any, any>) {
   if (!value) return null;
   return (
     <TextTooltip asChild title={String(value)}>
@@ -201,6 +210,11 @@ export default function TechnologiesPage() {
   const hostingTypeValues = useCallback(async () => (byField.hostingType || [])
     .map((option) => ({ value: option.code, label: labelFor('hostingType', option.code) })), [byField.hostingType, labelFor]);
 
+  const identifierValues = useCallback(async () => [
+    { value: 'none', label: t('pages.technologies.identifiers.none') },
+    { value: 'some', label: t('pages.technologies.identifiers.some') },
+  ], [t]);
+
   const columns: EnhancedColDef<TechnologyRow>[] = useMemo(() => [
     {
       headerName: t('pages.technologies.columns.reference'),
@@ -276,9 +290,20 @@ export default function TechnologiesPage() {
     },
     { headerName: t('pages.technologies.columns.nextSupportEndShort'), field: 'next_support_end', width: 130, headerTooltip: t('pages.technologies.columns.nextSupportEnd'), sortable: false, filter: false, cellRenderer: SupportEndCell },
     ...(vulnerabilityFeed
-      ? [{ headerName: t('pages.technologies.columns.vulnerabilitiesShort'), field: 'vulnerabilities_to_review' as const, width: 140, headerTooltip: t('pages.technologies.columns.vulnerabilities'), sortable: false, filter: false, cellRenderer: VulnerabilitiesCell }]
+      // The filter is on whether anything can be looked up at all ("No identifier").
+      ? [{
+        headerName: t('pages.technologies.columns.vulnerabilitiesShort'),
+        field: 'vulnerabilities_to_review' as const,
+        width: 140,
+        headerTooltip: t('pages.technologies.columns.vulnerabilities'),
+        sortable: false,
+        filter: CheckboxSetFilter,
+        floatingFilterComponent: CheckboxSetFloatingFilter,
+        filterParams: { getValues: identifierValues, searchable: false },
+        cellRenderer: VulnerabilitiesCell,
+      }]
       : []),
-  ], [LinkCell, SupportEndCell, editorValues, familyValues, hostingTypeValues, labelFor, lifecycleValues, t, vulnerabilityFeed]);
+  ], [LinkCell, SupportEndCell, editorValues, familyValues, hostingTypeValues, identifierValues, labelFor, lifecycleValues, t, vulnerabilityFeed]);
 
   if (!hasLevel('infrastructure', 'reader')) {
     return <ForbiddenPage resource="infrastructure" level="reader" />;
@@ -307,6 +332,15 @@ export default function TechnologiesPage() {
       <Button variant="action" aria-haspopup="menu" onClick={(event) => setCsvMenu({ action: 'export', anchor: event.currentTarget })}>
         {t('pages.technologies.exportCsv')}
       </Button>
+      <ChangeTypeButton
+        list
+        items={selectedRows.map(({ id, reference, name }) => ({ kind: 'technology', id, reference, name }))}
+        onChanged={() => {
+          gridApiRef.current?.deselectAll();
+          setRefreshKey((k) => k + 1);
+        }}
+        onUndone={() => setRefreshKey((k) => k + 1)}
+      />
       {canAdmin && (
         <DeleteSelectedButton
           selectedRows={selectedRows}
@@ -355,7 +389,7 @@ export default function TechnologiesPage() {
           columnPreferencesKey="it-technologies"
           refreshKey={refreshKey}
           enableSearch
-          enableRowSelection={canAdmin}
+          enableRowSelection={canCreate}
           onSelectionChanged={setSelectedRows}
           onGridApiReady={(gridApi) => { gridApiRef.current = gridApi; }}
           emptyState={(
@@ -406,9 +440,9 @@ export default function TechnologiesPage() {
       <TechnologyCreateDialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        onCreated={(reference) => {
+        onCreated={(reference, kind) => {
           setCreateOpen(false);
-          navigate(`/it/technologies/${reference}/overview?${buildWorkspaceSearch().toString()}`);
+          navigate(kind === 'technology' ? `/it/technologies/${reference}/overview?${buildWorkspaceSearch().toString()}` : softwarePath(kind, reference));
         }}
       />
     </>

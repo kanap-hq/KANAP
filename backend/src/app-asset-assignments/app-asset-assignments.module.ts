@@ -20,5 +20,6 @@ import { ItOpsSettingsModule } from '../it-ops-settings/it-ops-settings.module';
   ],
   providers: [AppAssetAssignmentsService],
   controllers: [AppAssetAssignmentsController],
+  exports: [AppAssetAssignmentsService],
 })
 export class AppAssetAssignmentsModule {}

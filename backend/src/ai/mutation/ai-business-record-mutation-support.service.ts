@@ -15,7 +15,12 @@ import { ConnectionsService } from '../../connections/services/connections.servi
 import { ContractsService } from '../../contracts/contracts.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
+import { hasIdentifiers, KnownProductsService } from '../../technologies/known-products.service';
 import { TechnologyCatalogService } from '../../technologies/catalog/technology-catalog.service';
+import { cveListEnabled } from '../../vulnerabilities/cve-list-feed.service';
+import { cveNamePairKey, CveNamesService, type CveNameTechnology } from '../../vulnerabilities/cve-names.service';
+import { publisherOf, sameProduct } from '../../vulnerabilities/cve-product-name';
+import { INSTALLED_VERSION_MAX, ofAnotherVersion } from '../../technologies/installed-version';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
 import { catalogValueRefusal, findCatalogOption, resolveOfferedCatalogCodes, type CatalogRefusalDetail } from '../../it-ops-settings/catalog-resolve';
@@ -66,7 +71,8 @@ import {
 } from './ai-mutation-operation.types';
 import { nameWithoutLeadingReference } from './name-without-leading-reference';
 import { loadSlotBodies } from '../../knowledge/integrated-document-bodies';
-import { familyReference, familyReferenceNumber } from '../ai-entity-reference.util';
+import { assertSoftwareNotMoved, familyReference, familyReferenceNumber } from '../ai-entity-reference.util';
+import { softwareEntityType } from './ai-technology-mutation-support.service';
 import { AiTaskMutationSupportService } from './ai-task-mutation-support.service';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, INCIDENT_STATUS_RANK } from '../../incidents/incident.entity';
 import {
@@ -82,6 +88,7 @@ import {
   INTERFACE_ROUTE_FIELDS_APPROVAL_MESSAGE,
   INTERFACE_ROUTE_FIELDS_MESSAGE,
   PREVIEW_INCIDENT_REVIEW_LOCKED_MESSAGE,
+  exactVersionWarning,
   incidentClosureWarning,
   incidentAccessWarning,
   previewSummaryText,
@@ -93,6 +100,7 @@ import { BUDGET_LINE_BULK_FIELD_LABELS, BUDGET_LINE_VALUE_WORDS } from '../ai-bu
 import { analyticsDimensionChoiceText, readAnalyticsChoices } from '../ai-analytics-dimensions-context';
 import { loadLinkedValuesCatalog } from '../../analytics/linked-values';
 import { linkedTargetKey, planLinkedFill, type LinkedFillOptions } from '../../spend/item-linked-fill';
+import { everyKind, kindAnd, RECORD_KINDS, softwareNumberOf, softwareReference, type RecordKind } from '../../technologies/software-kind';
 
 /** Kad's approval writes the linked fields its card announced as given fields: the gate fills nothing more. */
 const NO_LINKED_FILL: LinkedFillOptions = { mode: 'none' };
@@ -108,6 +116,7 @@ export const AI_BUSINESS_RECORD_ENTITY_TYPES = [
   'budget_lines',
   'incidents',
   'technologies',
+  'utilities',
 ] as const;
 
 export type AiBusinessRecordEntityType = typeof AI_BUSINESS_RECORD_ENTITY_TYPES[number];
@@ -342,6 +351,8 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       cluster: { label: 'Cluster', kind: 'text', nullable: true },
       is_cluster: { label: 'Cluster Asset', kind: 'boolean' },
       operating_system: { label: 'Operating System', kind: 'text', nullable: true },
+      // The exact number installed (10.0.20348.2700), beside the operating system and its version.
+      operating_system_installed_version: { label: 'Operating System Exact Version', kind: 'text', nullable: true, maxLength: INSTALLED_VERSION_MAX },
       // Every asset has a site: required at creation, and an update cannot clear it.
       location_id: { label: 'Location', kind: 'relation', requiredOnCreate: true, relationTarget: 'locations' as RelationTarget, aliases: ['location'] },
       sub_location_id: { label: 'Sub-location', kind: 'relation', nullable: true, relationTarget: 'location_sub_items' as RelationTarget, aliases: ['sub_location'] },
@@ -521,6 +532,17 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
       admin_zone: { label: 'Administration zone', kind: 'it_catalog', itCatalog: 'adminZones', nullable: true },
     },
   },
+  // What the page of a utility shows of it: the rest of a technology is not its own.
+  utilities: {
+    labelSingular: 'utility',
+    labelPlural: 'utilities',
+    businessResource: 'infrastructure',
+    fields: {
+      name: { label: 'Name', kind: 'text', requiredOnCreate: true, maxLength: 200 },
+      editor: { label: 'Editor', kind: 'text', nullable: true, maxLength: 200, aliases: ['publisher'] },
+      notes: { label: 'Notes', kind: 'text', nullable: true, maxLength: 20000 },
+    },
+  },
   budget_lines: {
     labelSingular: 'budget line',
     labelPlural: 'budget lines',
@@ -554,6 +576,11 @@ const ENTITY_CONFIG: Record<AiBusinessRecordEntityType, EntityConfig> = {
 
 };
 
+/** The kind of software a family writes, null for a family of other records. */
+function softwareKindOf(entityType: unknown): RecordKind | null {
+  return entityType === 'technologies' ? 'technology' : entityType === 'utilities' ? 'utility' : null;
+}
+
 /** Every field of the incident family, as the contributor screen accepts them. */
 export const AI_INCIDENT_WRITABLE_FIELDS: readonly string[] = Object.keys(ENTITY_CONFIG.incidents.fields);
 
@@ -564,7 +591,7 @@ export const AI_INCIDENT_WRITABLE_FIELDS: readonly string[] = Object.keys(ENTITY
  */
 const TECHNOLOGY_REFUSED_FIELDS: Record<string, string> = {
   cpe_products: 'CPE products are filled by the vulnerability matching, not by a record write.',
-  cve_names: 'CVE names are filled by the vulnerability matching, not by a record write.',
+  cve_names: 'CVE names are filled by the vulnerability matching, not by a record write. To create the record from one published name, pass `cve_name` with the `vendor` and `product` search_cve_names returns.',
   catalog_key: 'A catalog key comes from adopting the catalog entry, not from a record write.',
   mode: 'mode is replaced by hosting_type.',
   vulnerability_alerts: 'Vulnerability alerts are set with set_technology_vulnerability_alerts, not as a field of the record.',
@@ -573,6 +600,9 @@ const TECHNOLOGY_REFUSED_FIELDS: Record<string, string> = {
   file: "Attachments are added from the technology's Relations tab, not by a record write.",
   technology_attachments: "Attachments are added from the technology's Relations tab, not by a record write.",
 };
+
+/** Those a utility has too. */
+const UTILITY_REFUSED_FIELDS: ReadonlySet<string> = new Set(['cpe_products', 'cve_names', 'catalog_key', 'vulnerability_alerts']);
 
 /** The fields an update of the family writes (`update_business_record`): every field but the creation-only ones. */
 export function aiBusinessRecordUpdateFields(entityType: AiBusinessRecordEntityType): string[] {
@@ -743,6 +773,18 @@ function requireEntityType(value: unknown): AiBusinessRecordEntityType {
  * Reads the technology instruction `from_catalog` (true or false) out of the given fields and
  * removes it, so it never reaches normalization or the write. Absent means "the catalog first".
  */
+/**
+ * `catalog_entry`: attach the hand-typed technology named `name` to the product proposed for it, or
+ * to an entry of the catalog, as its page does. An instruction to the preparation, like `from_catalog`.
+ */
+function takeCatalogEntry(fields: Record<string, unknown>): string | null {
+  const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'catalog_entry');
+  if (!key) return null;
+  const value = String(fields[key] ?? '').trim();
+  delete fields[key];
+  return value || null;
+}
+
 function takeFromCatalogFlag(fields: Record<string, unknown>): boolean | undefined {
   const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'from_catalog');
   if (!key) return undefined;
@@ -751,6 +793,27 @@ function takeFromCatalogFlag(fields: Record<string, unknown>): boolean | undefin
   if (value === true || value === 'true') return true;
   if (value === false || value === 'false') return false;
   throw new BadRequestException('from_catalog must be true or false.');
+}
+
+/**
+ * Reads `cve_name` ({ vendor, product }) out of the given fields and removes it: the name published
+ * on CVE.org a technology is created from. It is checked against the published names before the card.
+ */
+function takeCveName(fields: Record<string, unknown>): { vendor: string; product: string } | undefined {
+  const key = Object.keys(fields).find((name) => normalizeFieldKey(name) === 'cve_name');
+  if (!key) return undefined;
+  const value = fields[key] as { vendor?: unknown; product?: unknown } | null | undefined;
+  delete fields[key];
+  if (value == null) return undefined;
+  const vendor = typeof value.vendor === 'string' ? value.vendor.trim() : '';
+  const product = typeof value.product === 'string' ? value.product.trim() : '';
+  if (!vendor || !product) throw new BadRequestException('cve_name needs the `vendor` and the `product` search_cve_names returns.');
+  return { vendor, product };
+}
+
+/** What the model reads when a technology of this workspace already carries the CVE.org name, or has it as its own name. */
+function carriedCveNameMessage(product: string, technology: CveNameTechnology): string {
+  return `The CVE.org name "${product}" leads to a ${technology.kind} already in this workspace: ${technology.reference}, named "${technology.name}". Give this reference and offer to open it. Prepare no creation.`;
 }
 
 /**
@@ -779,6 +842,8 @@ export class AiBusinessRecordMutationSupportService {
     private readonly technologyCatalog: TechnologyCatalogService,
     @Optional() private readonly operatingSystems?: OperatingSystemService,
     @Optional() private readonly policy?: AiPolicyService,
+    @Optional() private readonly cveNames?: CveNamesService,
+    @Optional() private readonly knownProducts?: KnownProductsService,
   ) {}
 
   getBusinessResource(entityType: unknown): string {
@@ -1146,10 +1211,11 @@ export class AiBusinessRecordMutationSupportService {
 
     for (const [rawName, rawValue] of this.parentsBeforeMembers(entityType, rawFields)) {
       if (rawValue === undefined) continue;
-      if (entityType === 'technologies') {
+      if (softwareKindOf(entityType)) {
+        // A utility has no attachment and no hosting: those are fields it does not have, as any unknown one.
         const refused = Object.entries(TECHNOLOGY_REFUSED_FIELDS)
           .find(([name]) => normalizeFieldKey(name) === normalizeFieldKey(rawName));
-        if (refused) throw new BadRequestException(refused[1]);
+        if (refused && (entityType === 'technologies' || UTILITY_REFUSED_FIELDS.has(refused[0]))) throw new BadRequestException(refused[1]);
       }
       const match = scope && rawName === 'analytics_value'
         ? await this.resolveUnqualifiedValue(context, await tenantAxes(), rawValue, scope)
@@ -1564,7 +1630,12 @@ export class AiBusinessRecordMutationSupportService {
     const normalized = textOrNull(ref);
     if (!normalized) throw new BadRequestException('Record reference is required.');
     const rows = await this.queryReferenceCandidates(context, entityType, normalized);
-    if (rows.length === 0) throw new NotFoundException(`No ${this.referenceLabelPlural(entityType)} found matching "${normalized}".`);
+    if (rows.length === 0) {
+      // A reference of another type of software says what the record is now.
+      const softwareNumber = softwareKindOf(entityType) ? parseItemNumber(softwareNumberOf(normalized) ?? '') : null;
+      if (softwareNumber) await assertSoftwareNotMoved(context.manager, context.tenantId, normalized.toUpperCase(), softwareNumber);
+      throw new NotFoundException(`No ${this.referenceLabelPlural(entityType)} found matching "${normalized}".`);
+    }
     if (rows.length > 1) {
       const labels = rows.map((row) => this.recordTitle(entityType, row)).join(', ');
       throw new BadRequestException(`Multiple ${this.referenceLabelPlural(entityType)} matched "${normalized}": ${labels}. Use a more specific reference.`);
@@ -1666,8 +1737,9 @@ export class AiBusinessRecordMutationSupportService {
         );
       }
       case 'technologies':
+      case 'utilities':
         return manager.query(
-          `SELECT * FROM technologies WHERE tenant_id = $1
+          `SELECT * FROM technologies WHERE tenant_id = $1${kindAnd(null, [softwareKindOf(entityType)!])}
             AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text) OR item_number = $3)
           ORDER BY item_number LIMIT 6`,
           [tenantId, ref, Number.isInteger(itemNumber) ? itemNumber : -1],
@@ -1813,7 +1885,8 @@ export class AiBusinessRecordMutationSupportService {
       case 'requests': return row.item_number == null ? null : `REQ-${row.item_number}`;
       case 'budget_lines': return row.item_number == null ? null : `${BUDGET_LINE_PREFIX}-${row.item_number}`;
       case 'incidents': return row.item_number == null ? null : `INC-${row.item_number}`;
-      case 'technologies': return row.item_number == null ? null : `TEC-${row.item_number}`;
+      case 'technologies':
+      case 'utilities': return softwareReference(softwareKindOf(entityType)!, row.item_number as number | null);
       case 'accounts': return textOrNull(row.account_number);
       case 'cost_centers': return textOrNull(row.code);
       // Contracts, companies, departments and suppliers: their business reference (CTR-2...).
@@ -1853,9 +1926,10 @@ export class AiBusinessRecordMutationSupportService {
         const reference = this.recordRef('incidents', row);
         return [reference, nameWithoutLeadingReference(reference, textOrNull(row.title))].map(textOrNull).filter(Boolean).join(' - ') || 'Untitled incident';
       }
-      case 'technologies': {
-        const reference = this.recordRef('technologies', row);
-        return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].map(textOrNull).filter(Boolean).join(' - ') || 'Untitled technology';
+      case 'technologies':
+      case 'utilities': {
+        const reference = this.recordRef(entityType, row);
+        return [reference, nameWithoutLeadingReference(reference, textOrNull(row.name))].map(textOrNull).filter(Boolean).join(' - ') || `Untitled ${softwareKindOf(entityType)}`;
       }
       case 'accounts':
         return [row.account_number, row.account_name].map(textOrNull).filter(Boolean).join(' - ') || 'Untitled account';
@@ -1923,6 +1997,20 @@ export class AiBusinessRecordMutationSupportService {
     };
   }
 
+  /** What the card says beside the changes: an incident's (`incidentWriteWarnings`), a server's exact number of another version. */
+  private async writeWarnings(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    existing: Record<string, unknown> | null,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown> | undefined> {
+    const number = entityType === 'assets' ? textOrNull(fields.operating_system_installed_version) : null;
+    if (!number || !this.operatingSystems) return this.incidentWriteWarnings(context, entityType, existing, fields);
+    const system = String(('operating_system' in fields ? fields.operating_system : existing?.operating_system) ?? '');
+    const version = await this.operatingSystems.versionFound(context.manager, context.tenantId, system);
+    return version && ofAnotherVersion(number, version) ? { exact_version: { number, version: version.label } } : undefined;
+  }
+
   async prepareCreatePreview(
     context: AiExecutionContextWithManager,
     input: AiCreateBusinessRecordInput,
@@ -1933,14 +2021,18 @@ export class AiBusinessRecordMutationSupportService {
     const rawFields = { ...coerceRecord(input.fields, 'fields') };
     // `from_catalog: false` asks for a typed technology, never for an adoption. It is an
     // instruction to this preparation, not a column the write carries.
-    const fromCatalog = entityType === 'technologies' ? takeFromCatalogFlag(rawFields) : undefined;
-    if (entityType === 'technologies') {
+    const kind = softwareKindOf(entityType);
+    const fromCatalog = kind ? takeFromCatalogFlag(rawFields) : undefined;
+    const cveName = kind ? takeCveName(rawFields) : undefined;
+    if (kind && cveName) return this.prepareTechnologyFromCveName(context, kind, rawFields, cveName);
+    const catalogEntry = kind ? takeCatalogEntry(rawFields) : null;
+    if (kind) {
       // The completion of a hand-typed record normalises against that record (update mode), so the
       // name is checked here rather than by a create-mode pass that would not know the current values.
       if (!String(rawFields.name ?? '').trim()) {
-        throw new BadRequestException('Name is required for technology creation.');
+        throw new BadRequestException(`Name is required for ${kind} creation.`);
       }
-      return this.prepareTechnologyCreate(context, rawFields, fromCatalog);
+      return this.prepareTechnologyCreate(context, kind, rawFields, fromCatalog, catalogEntry);
     }
     const normalized = await this.normalizeFields(context, entityType, rawFields, 'create');
     // An incident is created open when the request names no status: the card says which step it
@@ -1954,7 +2046,7 @@ export class AiBusinessRecordMutationSupportService {
       ? this.applicationClassificationPreviewState(normalized.fields, null)
       : null;
     const title = this.titleForPendingCreate(entityType, normalized.fields);
-    const warnings = await this.incidentWriteWarnings(context, entityType, null, normalized.fields);
+    const warnings = await this.writeWarnings(context, entityType, null, normalized.fields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, normalized.fields, normalized.displayValues, null)
       : null;
@@ -1981,7 +2073,7 @@ export class AiBusinessRecordMutationSupportService {
   }
 
   /**
-   * A technology is adopted from the Kadratis catalog when it knows the exact name, typed free
+   * A technology, or a utility (`kind`), is adopted from the Kadratis catalog when it knows the exact name, typed free
    * otherwise or when `from_catalog: false` asks for it. An entry this workspace already holds,
    * whatever its current name, is the one `notAdopted` lists in `adopted` (the screen's read, by
    * catalog key): the model is told that reference and that current name, and nothing is prepared.
@@ -1997,42 +2089,74 @@ export class AiBusinessRecordMutationSupportService {
    */
   private async prepareTechnologyCreate(
     context: AiExecutionContextWithManager,
+    kind: RecordKind,
     rawFields: Record<string, unknown>,
     fromCatalog: boolean | undefined,
+    catalogEntry: string | null,
   ): Promise<AiPreparedMutationPreview> {
+    const entityType = softwareEntityType(kind);
     const name = String(rawFields.name ?? '').trim();
-    const sameName: Array<{ id: string; item_number: number; catalog_key: string | null }> = await context.manager.query(
-      `SELECT id, item_number, catalog_key FROM technologies
-        WHERE tenant_id = $1 AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
+    // A name is taken by a technology or by a utility.
+    const sameName: Array<{ id: string; kind: RecordKind; item_number: number; catalog_key: string | null }> = await context.manager.query(
+      `SELECT id, kind, item_number, catalog_key FROM technologies
+        WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
       [context.tenantId, name],
     );
     const title = name;
-    if (fromCatalog !== false) {
-      const catalog = await this.technologyCatalog.notAdopted(
-        { q: name },
-        { manager: context.manager, tenantId: context.tenantId, userId: context.userId },
-      );
+    const taken = (record: { kind: RecordKind; item_number: number }) => new BadRequestException(
+      `A ${record.kind} with this name already exists: ${softwareReference(record.kind, record.item_number)}.`
+      + (record.kind === kind ? '' : ` One software has one record: change_software_type makes it a ${kind}, when the person asks.`),
+    );
+    const opts = { manager: context.manager, tenantId: context.tenantId, userId: context.userId };
+    // The product proposed for this record, or another entry while nothing identifies it: its name is kept.
+    let attach: { key: string; technologyId: string } | undefined;
+    if (catalogEntry) {
+      const typed = sameName[0];
+      if (!typed || typed.kind !== kind || typed.catalog_key) {
+        throw new BadRequestException(`catalog_entry attaches an existing ${kind} typed by hand: none without a catalog entry is named "${name}".`);
+      }
+      const reference = softwareReference(kind, typed.item_number);
+      const { record, suggestion } = await this.knownProducts!.suggestion(typed.id, opts);
+      const proposed = suggestion?.name.toLowerCase() === catalogEntry.toLowerCase() ? suggestion : null;
+      const product = proposed ?? (hasIdentifiers(record) || record.lifecycle === 'retired' ? null : this.knownProducts!.entryNamed(catalogEntry, kind));
+      if (!product) {
+        throw new BadRequestException(suggestion
+          ? `The product proposed for ${reference} is "${suggestion.name}"${hasIdentifiers(record) ? ': only that entry attaches to it' : `, and no ${PRODUCT_NAME} catalog entry is named "${catalogEntry}"`}.`
+          : `No product named "${catalogEntry}" can be attached to ${reference}: the ${PRODUCT_NAME} catalog has no such entry, or the record is retired or followed already.`);
+      }
+      if (product.target.kind === 'cve_name') return this.prepareProductLink(entityType, { id: typed.id, reference, name }, product.target, rawFields);
+      attach = { key: product.target.key, technologyId: typed.id };
+    }
+    if (fromCatalog !== false || attach) {
+      const catalog = await this.technologyCatalog.notAdopted(attach ? { attach } : { q: name }, opts);
       const wanted = name.toLowerCase();
       // `adopted.name` is the catalog product name. The current name is the technology that list
       // already resolved by catalog key.
       const adopted = catalog.adopted.find((item) => item.name.trim().toLowerCase() === wanted);
       if (adopted) {
         const [row] = await context.manager.query(
-          `SELECT name FROM technologies WHERE tenant_id = $1 AND id = $2`,
+          `SELECT name FROM technologies WHERE tenant_id = $1 AND id = $2${everyKind('the record the catalog named')}`,
           [context.tenantId, adopted.id],
         );
         const currentName = String(row?.name ?? '').trim() || adopted.name;
         throw new BadRequestException(adoptedCatalogTechnologyMessage(adopted.name, adopted.reference, currentName));
       }
-      const exact = catalog.items.find((item) => item.name.trim().toLowerCase() === wanted);
-      const existing = sameName[0] ?? null;
-      if (exact && (!existing || (!existing.catalog_key && exact.completes_id === existing.id))) {
+      const exact = catalog.items.find((item) => (attach ? item.key === attach.key : item.name.trim().toLowerCase() === wanted));
+      // A record of another name that is this product already is the one completed (`entryBearers`).
+      const borne: typeof sameName = !sameName[0] && exact?.completes_id ? await context.manager.query(
+        `SELECT id, kind, item_number, catalog_key FROM technologies WHERE tenant_id = $1 AND id = $2${kindAnd(null, RECORD_KINDS)}`, [context.tenantId, exact.completes_id],
+      ) : [];
+      if (exact && borne[0] && borne[0].kind !== kind) {
+        throw new BadRequestException(`"${exact.name}" is already in the workspace: ${exact.completes}. One software has one record: change_software_type makes it a ${kind}, when the person asks.`);
+      }
+      const existing = sameName[0] ?? borne[0] ?? null;
+      if (exact && (!existing || (existing.kind === kind && !existing.catalog_key && exact.completes_id === existing.id))) {
         // The adoption writes the record, or completes the hand-typed one the card names; the other
         // given fields are an update in the same transaction. The card lists them apart.
-        const existingRow = existing ? await this.getRecordSnapshot(context, 'technologies', existing.id) : null;
+        const existingRow = existing ? await this.getRecordSnapshot(context, entityType, existing.id) : null;
         const normalized = await this.normalizeFields(
           context,
-          'technologies',
+          entityType,
           rawFields,
           existingRow ? 'update' : 'create',
           existingRow,
@@ -2048,7 +2172,7 @@ export class AiBusinessRecordMutationSupportService {
         if (existingRow) {
           // A requested field equal to the current value is not a change: it leaves the card and
           // the write, and it is not part of the drift check.
-          const current = this.pickFieldValues('technologies', existingRow, Object.keys(fields));
+          const current = this.pickFieldValues(entityType, existingRow, Object.keys(fields));
           const changed = Object.keys(fields).filter((fieldName) => !sameValue(current[fieldName], fields[fieldName]));
           const changedFields: Record<string, unknown> = {};
           const changedDisplay: Record<string, string | null> = {};
@@ -2063,22 +2187,23 @@ export class AiBusinessRecordMutationSupportService {
           fields = changedFields;
           displayValues = changedDisplay;
           fieldLabels = changedLabels;
-          previousDisplayValues = await this.previousDisplayValues(context, 'technologies', previousValues);
+          previousDisplayValues = await this.previousDisplayValues(context, entityType, previousValues);
         }
         return {
-          targetEntityType: 'technologies',
+          targetEntityType: entityType,
           targetEntityId: existing?.id ?? null,
           mutationInput: {
             action: 'create',
-            entity_type: 'technologies',
+            entity_type: entityType,
             fields,
             display_values: displayValues,
             field_labels: fieldLabels,
             adopt: {
+              ...(attach ? { attach: true } : {}),
               catalog_key: exact.key,
               name: exact.name,
               // The code: the card's family field names it from the tenant's list on the frontend.
-              family: exact.family,
+              family: kind === 'technology' ? exact.family : null,
               versions: exact.versions,
               support_from: exact.support_from,
               support_to: exact.support_to,
@@ -2087,6 +2212,7 @@ export class AiBusinessRecordMutationSupportService {
                   id: exact.completes_id,
                   ref: exact.completes,
                   missing_versions: exact.completes_missing_versions ?? [],
+                  typed_versions: exact.completes_typed_versions ?? [],
                   fills_description: exact.completes_description_empty === true,
                 }
                 : null,
@@ -2101,7 +2227,7 @@ export class AiBusinessRecordMutationSupportService {
         };
       }
       if (existing) {
-        throw new BadRequestException(`A technology with this name already exists: TEC-${existing.item_number}.`);
+        throw taken(existing);
       }
       const closest = catalog.items
         .filter((item) => item.name.trim().toLowerCase().includes(wanted))
@@ -2114,18 +2240,29 @@ export class AiBusinessRecordMutationSupportService {
       }
     }
     if (sameName[0]) {
-      throw new BadRequestException(`A technology with this name already exists: TEC-${sameName[0].item_number}.`);
+      throw taken(sameName[0]);
     }
-    const normalized = await this.normalizeFields(context, 'technologies', rawFields, 'create');
+    // The product a hand-typed record of this name would be asked about on its page: the card says it, and the approval links it.
+    const givenEditor = textOrNull(rawFields.editor ?? rawFields.publisher);
+    const product = fromCatalog === false ? null : await this.knownProducts?.proposal({ kind, name, editor: givenEditor }, opts) ?? null;
+    if (product?.target.kind === 'catalog') {
+      throw new BadRequestException(`"${name}" looks like "${product.name}" of the ${PRODUCT_NAME} catalog, which brings its versions and dates. Prepare the creation again with the name "${product.name}", or ask for a free entry with from_catalog: false.`);
+    }
+    if (product?.editor && !givenEditor) {
+      delete rawFields.publisher;
+      rawFields.editor = product.editor;
+    }
+    const normalized = await this.normalizeFields(context, entityType, rawFields, 'create');
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: entityType,
       targetEntityId: null,
       mutationInput: {
         action: 'create',
-        entity_type: 'technologies',
+        entity_type: entityType,
         fields: normalized.fields,
         display_values: normalized.displayValues,
         field_labels: normalized.fieldLabels,
+        ...(product?.target.kind === 'cve_name' ? { cve_name: { vendor: product.target.vendor, product: product.target.product } } : {}),
       },
       currentValues: {
         target_ref: null,
@@ -2136,6 +2273,67 @@ export class AiBusinessRecordMutationSupportService {
     };
   }
 
+  /** A hand-typed record linked to a published name, as the question on its page does; nothing else is changed with it. */
+  private prepareProductLink(
+    entityType: AiBusinessRecordEntityType,
+    record: { id: string; reference: string | null; name: string },
+    { vendor, product }: { vendor: string; product: string },
+    rawFields: Record<string, unknown>,
+  ): AiPreparedMutationPreview {
+    const others = Object.keys(rawFields).filter((field) => normalizeFieldKey(field) !== 'name');
+    if (others.length > 0) throw new BadRequestException(`${record.reference} exists: this links it to its product and changes nothing else. Prepare it again without ${others.join(', ')}, then use update_business_record for the rest.`);
+    return {
+      targetEntityType: entityType,
+      targetEntityId: record.id,
+      mutationInput: { action: 'create', entity_type: entityType, fields: {}, display_values: {}, field_labels: {}, link: true, cve_name: { vendor, product } },
+      currentValues: { target_ref: record.reference, target_title: `${record.reference} - ${record.name}`, values: null, display_values: null },
+    };
+  }
+
+  /**
+   * A technology created from a name published on CVE.org, as the creation window does: the name the
+   * window shows and the publisher of the records unless the person gave others, and the name it is followed by.
+   * A record typed by hand that nothing identifies (the one `name` names, or the one of that product) is linked to it.
+   * A name a technology already carries, or a catalog entry carries, leads there.
+   */
+  private async prepareTechnologyFromCveName(
+    context: AiExecutionContextWithManager,
+    kind: RecordKind,
+    rawFields: Record<string, unknown>,
+    wanted: { vendor: string; product: string },
+  ): Promise<AiPreparedMutationPreview> {
+    if (!this.cveNames || !cveListEnabled()) {
+      throw new BadRequestException('This installation does not receive the CVE.org list, so a record cannot be created from a CVE.org name here. Say so, and offer one typed by hand.');
+    }
+    const offer = await this.cveNames.offer(context.manager, context.tenantId, wanted);
+    if (!offer) {
+      throw new BadRequestException(`No CVE.org record carries the publisher "${wanted.vendor}" with the product "${wanted.product}". Use the exact names search_cve_names returns.`);
+    }
+    const name = String(rawFields.name ?? '').trim().toLowerCase();
+    const rows: Array<{ id: string; item_number: number; name: string; catalog_key: string | null; cpe_products: string[]; cve_names: [] }> = await context.manager.query(
+      `SELECT id, item_number, name, catalog_key, cpe_products, cve_names FROM technologies
+        WHERE tenant_id = $1${kindAnd(null, [kind])} AND lifecycle <> 'retired' AND (id = $2::uuid OR ($2::uuid IS NULL AND lower(btrim(name)) = $3))`,
+      [context.tenantId, offer.technology?.id ?? null, name],
+    );
+    const typed = rows.find((row) => !hasIdentifiers(row) && (!name || row.name.trim().toLowerCase() === name));
+    if (offer.technology && !typed) throw new BadRequestException(carriedCveNameMessage(offer.product, offer.technology));
+    const pair = cveNamePairKey(offer);
+    const catalog = await this.technologyCatalog.cveNames(context.manager);
+    const entry = catalog.names.find((name) => cveNamePairKey(name) === pair) ?? catalog.listed.find((name) => sameProduct(name, offer));
+    if (entry) {
+      throw new BadRequestException(`This CVE.org name belongs to "${entry.entry}" of the ${PRODUCT_NAME} catalog, which also brings its versions and dates. Prepare the creation again with the name "${entry.entry}" and without cve_name.`);
+    }
+    if (typed) return this.prepareProductLink(softwareEntityType(kind), { id: typed.id, reference: softwareReference(kind, typed.item_number), name: typed.name }, offer, rawFields);
+    const fields: Record<string, unknown> = { ...rawFields };
+    if (!String(fields.name ?? '').trim()) fields.name = offer.name;
+    if (!('editor' in fields) && offer.editor) fields.editor = offer.editor;
+    const prepared = await this.prepareTechnologyCreate(context, kind, fields, false, null);
+    return {
+      ...prepared,
+      mutationInput: { ...prepared.mutationInput, cve_name: { vendor: offer.vendor, product: offer.product } },
+    };
+  }
+
   /**
    * The screen's checks before an update: a new name is free, and the replacement is not the
    * technology itself and makes no cycle. The service checks again at execution.
@@ -2143,10 +2341,11 @@ export class AiBusinessRecordMutationSupportService {
   private async assertTechnologyUpdateRules(
     context: AiExecutionContextWithManager,
     technologyId: string,
+    kind: RecordKind,
     fields: Record<string, unknown>,
   ): Promise<void> {
     if (fields.name != null && fields.name !== '') {
-      await this.technologies.assertNameFree(context.manager, context.tenantId, String(fields.name), technologyId);
+      await this.technologies.assertNameFree(context.manager, context.tenantId, String(fields.name), technologyId, kind);
     }
     if (fields.replaced_by_id != null && fields.replaced_by_id !== '') {
       const replacementId = String(fields.replaced_by_id);
@@ -2206,6 +2405,23 @@ export class AiBusinessRecordMutationSupportService {
     });
   }
 
+  /**
+   * Another operating system or version clears the server's exact number when it is not one of the
+   * new version, as the screen does: the card says it, and the undo puts the number back.
+   */
+  private async withClearedNumber(
+    context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
+    target: ResolvedReference,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (entityType !== 'assets' || !this.operatingSystems || !target.row.operating_system_installed_version) return fields;
+    if (!('operating_system' in fields) || 'operating_system_installed_version' in fields) return fields;
+    const label = String(fields.operating_system ?? '');
+    if (await this.operatingSystems.keepsInstalledVersion(context.manager, context.tenantId, target.id, label)) return fields;
+    return { ...fields, operating_system_installed_version: null };
+  }
+
   private async prepareUpdatePreviewForTarget(
     context: AiExecutionContextWithManager,
     entityType: AiBusinessRecordEntityType,
@@ -2216,10 +2432,9 @@ export class AiBusinessRecordMutationSupportService {
     if (entityType === 'incidents' && isFrozenIncidentStatus(String(target.row.status ?? ''))) {
       throw incidentLocked();
     }
-    const normalized = await this.normalizeFields(context, entityType, rawFields, 'update', target.row);
-    if (entityType === 'technologies') {
-      await this.assertTechnologyUpdateRules(context, target.id, normalized.fields);
-    }
+    const normalized = await this.normalizeFields(context, entityType, await this.withClearedNumber(context, entityType, target, rawFields), 'update', target.row);
+    const kind = softwareKindOf(entityType);
+    if (kind) await this.assertTechnologyUpdateRules(context, target.id, kind, normalized.fields);
     const requestedFieldNames = Object.keys(normalized.fields);
     const currentValues = this.pickFieldValues(entityType, target.row, requestedFieldNames);
     // An operating system is compared by what the server will hold, the label its text resolves to
@@ -2245,7 +2460,7 @@ export class AiBusinessRecordMutationSupportService {
     const classification = entityType === 'applications'
       ? this.applicationClassificationPreviewState(nextFields, target.row)
       : null;
-    const warnings = await this.incidentWriteWarnings(context, entityType, target.row, nextFields);
+    const warnings = await this.writeWarnings(context, entityType, target.row, nextFields);
     const linkedValues = isBudgetLineEntity(entityType)
       ? await this.budgetLineLinkedValues(context, nextFields, nextDisplayValues, target.row)
       : null;
@@ -2386,7 +2601,8 @@ export class AiBusinessRecordMutationSupportService {
     const config = this.getConfig(entityType);
     const mutation = preview.mutation_input ?? {};
     const current = preview.current_values ?? {};
-    const action = String(mutation.action || '');
+    // A link to a product completes a record that is there: its card reads as a change of it.
+    const action = mutation.link === true ? 'update' : String(mutation.action || '');
     const fields = coerceRecord(mutation.fields, 'mutation_input.fields');
     const displayValues = coerceRecord(mutation.display_values ?? {}, 'mutation_input.display_values');
     const fieldLabels = coerceRecord(mutation.field_labels ?? {}, 'mutation_input.field_labels');
@@ -2404,25 +2620,25 @@ export class AiBusinessRecordMutationSupportService {
       : {};
     const title = textOrNull(current.target_title) || this.titleForPendingCreate(entityType, fields);
     const fieldNames = previewFieldOrder(fields, config.fields);
-    const labelList = fieldNames.map((fieldName) => String(fieldLabels[fieldName] || fieldName)).join(', ');
+    const labelList = mutation.link === true ? 'known product' : fieldNames.map((fieldName) => String(fieldLabels[fieldName] || fieldName)).join(', ');
 
     let summary = `Preview ${preview.id} ${preview.status}.`;
     switch (preview.status) {
       case 'pending':
         summary = action === 'create'
           ? (adoptionKind === 'adoption'
-            ? `Adopt technology "${adoptionTitle}" from the ${PRODUCT_NAME} catalog.`
+            ? `Adopt ${config.labelSingular} "${adoptionTitle}" from the ${PRODUCT_NAME} catalog.`
             : adoptionKind === 'completion'
-              ? `Complete technology "${adoptionTitle}" with the ${PRODUCT_NAME} catalog.`
+              ? `Complete ${config.labelSingular} "${adoptionTitle}" with the ${PRODUCT_NAME} catalog.`
               : `Create ${config.labelSingular} "${title}".`)
           : `Update ${config.labelSingular} "${title}": ${labelList}.`;
         break;
       case 'executed':
         summary = action === 'create'
           ? (adoptionKind === 'adoption'
-            ? `Adopted technology "${adoptionTitle}" from the ${PRODUCT_NAME} catalog.`
+            ? `Adopted ${config.labelSingular} "${adoptionTitle}" from the ${PRODUCT_NAME} catalog.`
             : adoptionKind === 'completion'
-              ? `Completed technology "${adoptionTitle}" with the ${PRODUCT_NAME} catalog.`
+              ? `Completed ${config.labelSingular} "${adoptionTitle}" with the ${PRODUCT_NAME} catalog.`
               : `Created ${config.labelSingular} "${title}".`)
           : `Updated ${config.labelSingular} "${title}".`;
         break;
@@ -2470,6 +2686,9 @@ export class AiBusinessRecordMutationSupportService {
               missing_versions: Array.isArray(completes.missing_versions)
                 ? completes.missing_versions.map((label) => String(label))
                 : [],
+              typed_versions: Array.isArray(completes.typed_versions)
+                ? completes.typed_versions.map((label) => String(label))
+                : [],
               fills_description: completes.fills_description === true,
             }
             : null,
@@ -2496,11 +2715,20 @@ export class AiBusinessRecordMutationSupportService {
         } : {}),
       };
     }
+    const cveName = mutation.cve_name as { vendor?: unknown; product?: unknown } | undefined;
+    if (cveName) {
+      changes.cve_name = {
+        label: { en: 'CVE.org name', fr: 'Nom CVE.org', de: 'CVE.org-Name', es: 'Nombre de CVE.org' }[language],
+        from: null,
+        to: [publisherOf(String(cveName.vendor)), String(cveName.product)].filter(Boolean).join(' · '),
+        format: 'text',
+      };
+    }
     // A new adoption writes the catalog's family; the card names the code, the frontend localises
     // it from the tenant's list. A completion keeps the hand-typed record's family.
     if (adoption && !adoption.completes && !fieldNames.includes('family') && adoption.family) {
       changes.family = {
-        label: config.fields.family.label,
+        label: ENTITY_CONFIG.technologies.fields.family.label,
         from: null,
         to: String(adoption.family),
         format: 'text',
@@ -2522,6 +2750,10 @@ export class AiBusinessRecordMutationSupportService {
     }
     if (warnings?.lose_access) {
       changes.access_warning = { label: 'Access', from: null, to: incidentAccessWarning(language), format: 'text' };
+    }
+    const exact = warnings?.exact_version as { number: string; version: string } | undefined;
+    if (exact) {
+      changes.exact_version_warning = { label: 'Operating System Exact Version', from: null, to: exactVersionWarning(language, exact.number, exact.version), format: 'text' };
     }
     // A budget line's linked fields: those the write fills, and those that keep another value.
     const linked = mutation.linked_values && typeof mutation.linked_values === 'object'
@@ -2563,11 +2795,12 @@ export class AiBusinessRecordMutationSupportService {
     // The services write the record's audit rows themselves, with the preview's source and
     // reference: Kad adds none of its own (lots K1 and K2a).
     const audit = buildAiMutationAudit(preview);
+    const kind = softwareKindOf(entityType);
     if (action === 'create') {
       const adoption = mutation.adopt && typeof mutation.adopt === 'object'
         ? mutation.adopt as Record<string, unknown>
         : null;
-      if (entityType === 'technologies' && adoption) {
+      if (kind && adoption) {
         // The catalog adoption writes the record and its versions; the fields the person added
         // beside it are one update in the same transaction, with the same audit source. The
         // adoption checks under its advisory lock what the card announced: a new record, or the
@@ -2581,6 +2814,7 @@ export class AiBusinessRecordMutationSupportService {
         if (completesId) {
           await this.assertTechnologyFieldDrift(
             context,
+            entityType,
             completesId,
             coerceRecord(preview.current_values?.values, 'current_values.values'),
             mutation.field_labels,
@@ -2591,13 +2825,15 @@ export class AiBusinessRecordMutationSupportService {
           tenantId: context.tenantId,
           userId: context.userId,
           audit,
+          kind,
           expect: completesId ? { mode: 'complete', technologyId: completesId } : { mode: 'create' },
+          ...(adoption.attach === true ? { into: completesId } : {}),
         });
         if (completesId && adopted.technology.id !== completesId) {
-          throw new ConflictException(`Technology "${String(adoption.name ?? '')}" changed after the preview was created.`);
+          throw new ConflictException(`${kind === 'utility' ? 'Utility' : 'Technology'} "${String(adoption.name ?? '')}" changed after the preview was created.`);
         }
         if (!completesId && adopted.created !== true) {
-          throw new ConflictException(`Technology "${String(adoption.name ?? '')}" changed after the preview was created.`);
+          throw new ConflictException(`${kind === 'utility' ? 'Utility' : 'Technology'} "${String(adoption.name ?? '')}" changed after the preview was created.`);
         }
         const updateFields = { ...executionFields };
         delete updateFields.name;
@@ -2607,10 +2843,11 @@ export class AiBusinessRecordMutationSupportService {
             tenantId: context.tenantId,
             userId: context.userId,
             audit,
+            kind,
           });
         }
-        const adoptedSnapshot = await this.getRecordSnapshot(context, 'technologies', adopted.technology.id);
-        const adoptedRef = this.referenceFromRow('technologies', adoptedSnapshot);
+        const adoptedSnapshot = await this.getRecordSnapshot(context, entityType, adopted.technology.id);
+        const adoptedRef = this.referenceFromRow(entityType, adoptedSnapshot);
         preview.target_entity_id = adoptedRef.id;
         preview.current_values = {
           ...(preview.current_values ?? {}),
@@ -2621,24 +2858,34 @@ export class AiBusinessRecordMutationSupportService {
       }
       // A free technology creation: a record of the same name that appeared between the preview
       // and the approval is a drift, not the service's duplicate-name error.
-      if (entityType === 'technologies') {
-        const sameName: Array<{ item_number: number }> = await context.manager.query(
-          `SELECT item_number FROM technologies WHERE tenant_id = $1 AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
+      if (kind) {
+        const sameName: Array<{ kind: RecordKind; item_number: number }> = await context.manager.query(
+          `SELECT kind, item_number FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)} AND lower(btrim(name)) = lower(btrim($2)) LIMIT 1`,
           [context.tenantId, String(executionFields.name ?? '')],
         );
         if (sameName[0]) {
           throw new ConflictException(
-            `A technology with this name appeared after the preview was created: TEC-${sameName[0].item_number}.`,
+            `A ${sameName[0].kind} with this name appeared after the preview was created: ${softwareReference(sameName[0].kind, sameName[0].item_number)}.`,
           );
         }
+      }
+      const cveName = kind ? mutation.cve_name as { vendor: string; product: string } | undefined : undefined;
+      if (kind && cveName && mutation.link === true) {
+        await this.knownProducts!.link(String(preview.target_entity_id), { kind: 'cve_name', ...cveName }, { manager: context.manager, tenantId: context.tenantId, userId: context.userId, audit });
+        return;
+      }
+      if (cveName) {
+        const carrier = await this.cveNames?.technologyOf(context.manager, context.tenantId, cveName);
+        if (carrier) throw new ConflictException(`A ${carrier.kind} with this CVE.org name appeared after the preview was created: ${carrier.reference}.`);
+        executionFields.cve_names = await this.knownProducts?.spellings(cveName, null, context) ?? [cveName];
       }
       const linkedFields = entityType === 'budget_lines'
         ? await this.linkedExecution(context, mutation, fields, executionFields, null)
         : executionFields;
       const saved = await this.createRecord(context, entityType, linkedFields, audit, NO_LINKED_FILL).catch((error) => {
-        if (entityType === 'technologies' && (error as { getStatus?: () => number })?.getStatus?.() === 409) {
+        if (kind && (error as { getStatus?: () => number })?.getStatus?.() === 409) {
           throw new ConflictException(
-            `A technology with this name appeared after the preview was created: ${String(executionFields.name ?? '')}.`,
+            `A ${kind} with this name appeared after the preview was created: ${String(executionFields.name ?? '')}.`,
           );
         }
         throw error;
@@ -2646,7 +2893,7 @@ export class AiBusinessRecordMutationSupportService {
       // The incident and technology services already write the audit row with the preview's
       // source and reference: the created detail is the snapshot (its viewer stays the author's,
       // even when they no longer see the restricted incident they have just created).
-      const snapshot = entityType === 'incidents' || entityType === 'technologies'
+      const snapshot = entityType === 'incidents' || kind
         ? coerceRecord(saved, `created ${config.labelSingular}`)
         : await this.getRecordSnapshot(context, entityType, String((saved as any).id));
       const ref = this.referenceFromRow(entityType, snapshot);
@@ -2717,16 +2964,17 @@ export class AiBusinessRecordMutationSupportService {
   /** The `update_business_record` drift check, on the fields a completion writes beside the catalog. */
   private async assertTechnologyFieldDrift(
     context: AiExecutionContextWithManager,
+    entityType: AiBusinessRecordEntityType,
     technologyId: string,
     expectedValues: Record<string, unknown>,
     storedLabels: unknown,
   ): Promise<void> {
     const fieldNames = Object.keys(expectedValues);
     if (fieldNames.length === 0) return;
-    const live = await this.getRecordSnapshot(context, 'technologies', technologyId);
+    const live = await this.getRecordSnapshot(context, entityType, technologyId);
     for (const fieldName of fieldNames) {
       if (sameValue(live[fieldName] ?? null, expectedValues[fieldName])) continue;
-      const label = await this.conflictLabel(context, 'technologies', fieldName, storedLabels);
+      const label = await this.conflictLabel(context, entityType, fieldName, storedLabels);
       throw new ConflictException(`${label} changed after the preview was created.`);
     }
   }
@@ -2784,7 +3032,9 @@ export class AiBusinessRecordMutationSupportService {
       case 'incidents':
         return this.incidents.create(fields, context.userId, await this.incidentWriteOptions(context, audit));
       case 'technologies':
+      case 'utilities':
         return this.technologies.create(fields as any, {
+          kind: softwareKindOf(entityType)!,
           manager: context.manager,
           tenantId: context.tenantId,
           userId: context.userId,
@@ -2837,7 +3087,9 @@ export class AiBusinessRecordMutationSupportService {
       case 'incidents':
         return this.incidents.update(id, fields, context.userId, await this.incidentWriteOptions(context, audit));
       case 'technologies':
+      case 'utilities':
         return this.technologies.update(id, fields as any, {
+          kind: softwareKindOf(entityType)!,
           manager: context.manager,
           tenantId: context.tenantId,
           userId: context.userId,
@@ -2902,7 +3154,9 @@ export class AiBusinessRecordMutationSupportService {
       case 'incidents':
         return this.incidents.get(id, await this.incidentWriteOptions(context)) as any;
       case 'technologies':
+      case 'utilities':
         return this.technologies.get(id, {
+          kind: softwareKindOf(entityType)!,
           manager: context.manager,
           tenantId: context.tenantId,
           userId: context.userId,

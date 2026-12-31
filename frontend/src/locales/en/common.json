@@ -486,6 +486,7 @@
         "asset": "Asset",
         "interface": "Interface",
         "technology": "Technology",
+        "utility": "Utility",
         "connection": "Connection",
         "contract": "Contract",
         "task": "Task",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} error",
       "netboxErrors_other": "{{count}} errors",
       "vulnerabilities": "Vulnerabilities in your estate",
-      "vulnerabilitiesSubtitle": "CVE to review on technologies in use",
+      "vulnerabilitiesSubtitle": "CVE to review on software in use",
       "vulnerabilitiesLines": {
         "applications_one": "{{level}} application with a critical or high CVE",
         "applications_other": "{{level}} applications with a critical or high CVE",
@@ -531,10 +532,12 @@
         "assets_other": "assets with a critical or high CVE"
       },
       "vulnerabilitiesNone": "No critical vulnerability to review.",
-      "vulnerabilitiesStaleNvd_one": "The NVD has not been read for {{count}} day",
-      "vulnerabilitiesStaleNvd_other": "The NVD has not been read for {{count}} days",
-      "vulnerabilitiesStaleCveOrg_one": "CVE.org has not been read for {{count}} day",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org has not been read for {{count}} days"
+      "vulnerabilitiesSources": {
+        "stale_one": "Not updated for {{count}} day: {{sources}}",
+        "stale_other": "Not updated for {{count}} days: {{sources}}",
+        "failing": "Last read failed: {{sources}}",
+        "never": "Not read yet: {{sources}}"
+      }
     },
     "welcome": "Welcome",
     "budgetSettings": {
@@ -841,6 +844,7 @@
         "admin_zone": "Administration zone",
         "aliases": "Aliases",
         "operating_system": "Operating system",
+        "operating_system_installed_version": "Operating system exact version",
         "cluster": "Cluster membership",
         "ip_1_type": "IP 1 type",
         "ip_1_address": "IP 1 address",
@@ -1091,6 +1095,7 @@
         "technology_reference": "Technology reference",
         "technology_name": "Technology",
         "version": "Version",
+        "installed_version": "Exact version",
         "operating_system": "Operating system",
         "notes": "Notes"
       },
@@ -1100,7 +1105,23 @@
         "technology_reference": "Technology reference",
         "technology_name": "Technology",
         "version": "Version",
+        "installed_version": "Exact version",
         "notes": "Notes"
+      },
+      "inventory_file": {
+        "server": "Server",
+        "server_id": "Server ID",
+        "fqdn": "Full name (FQDN)",
+        "serial": "Serial number",
+        "server_type": "Machine type",
+        "operating_system": "Operating system",
+        "os_version": "System version",
+        "os_build": "System build",
+        "publisher": "Publisher",
+        "software": "Software",
+        "version": "Version",
+        "package_format": "Package format",
+        "component": "Component"
       }
     }
   },

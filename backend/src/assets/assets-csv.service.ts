@@ -5,6 +5,7 @@ import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service
 import { exportCatalogLabelsIn } from '../it-ops-settings/catalog-resolve';
 import { shippedLabelIn } from '../it-ops-settings/catalog-shipped-labels';
 import { AssetsListService } from './services/assets-list.service';
+import { operatingSystemNumbersOf } from '../technologies/installed-version';
 import { OperatingSystemService } from '../technologies/operating-system.service';
 import { EntityManager, SelectQueryBuilder } from 'typeorm';
 import { Asset } from './asset.entity';
@@ -78,6 +79,7 @@ export class AssetsCsvService {
       // for a cluster).
       const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
       const labels = await this.operatingSystems.labelsOf(manager, tenantId, assets.map((asset) => asset.id));
+      const numbers = await operatingSystemNumbersOf(manager, tenantId, assets.map((asset) => asset.id));
       const memberships = await clusterMembershipsOf(manager, tenantId, assets.map((asset) => asset.id));
       const ipTypeLabel = (code: string) => {
         const option = settings.ipAddressTypes.find((item) => item.code === code);
@@ -88,6 +90,7 @@ export class AssetsCsvService {
       const served = await servedCompaniesOf(manager, tenantId, assets.map((asset) => asset.id));
       for (const asset of assets) {
         asset.operating_system = labels.get(asset.id) ?? null;
+        asset.operating_system_installed_version = numbers.get(asset.id) ?? null;
         asset.cluster = clusterNamesText(memberships.get(asset.id));
         (asset as any).served_companies = (served.get(asset.id) ?? []).map((company) => company.name).join(', ');
         exportCatalogLabelsIn(asset, {

@@ -438,6 +438,22 @@ export const writeActionText = {
       case 'es': return `modificación de las alertas de vulnerabilidades de ${subject}`;
     }
   },
+  /** The type of a software: technology, utility or application. */
+  changeSoftwareType(language: AiTranslatedWriteLanguage, subject: string): string {
+    switch (language) {
+      case 'fr': return `changement du type de ${subject}`;
+      case 'de': return `Typ von ${subject} ändern`;
+      case 'es': return `cambio del tipo de ${subject}`;
+    }
+  },
+  /** The software an application is, its versions and its alerts. */
+  setApplicationSoftware(language: AiTranslatedWriteLanguage, subject: string): string {
+    switch (language) {
+      case 'fr': return `modification du logiciel suivi de ${subject}`;
+      case 'de': return `verfolgte Software von ${subject} ändern`;
+      case 'es': return `modificación del software seguido de ${subject}`;
+    }
+  },
   /** A project, a request or a task attached to an end of support deadline, or detached from it. */
   updateEndOfSupportActions(language: AiTranslatedWriteLanguage, p: { attach: boolean; type: ActionType; item: string; subject: string }): string {
     switch (language) {
@@ -565,6 +581,7 @@ const RECORD_NOUNS: Record<string, TranslatedTexts> = {
   budget_lines: { fr: 'de la ligne budgétaire', de: 'Budgetzeile', es: 'de la línea presupuestaria' },
   incidents: { fr: "de l'incident", de: 'Vorfall', es: 'del incidente' },
   technologies: { fr: 'de la technologie', de: 'Technologie', es: 'de la tecnología' },
+  utilities: { fr: "de l'utilitaire", de: 'Dienstprogramm', es: 'de la utilidad' },
   companies: { fr: 'de la société', de: 'Unternehmen', es: 'de la empresa' },
   departments: { fr: 'du département', de: 'Abteilung', es: 'del departamento' },
   suppliers: { fr: 'du fournisseur', de: 'Lieferant', es: 'del proveedor' },
@@ -742,6 +759,8 @@ export function escapeMarkdownLabel(value: string): string {
 export type TechnologyLinkCardGroup = {
   add: string[];
   remove: string[];
+  /** The links already there whose exact number changes. */
+  number?: string[];
   already: string[];
   absent: string[];
 };
@@ -755,14 +774,14 @@ export type TechnologyAdoptionCard = {
   support_from: string | null;
   support_to: string | null;
   /** The hand-typed record the adoption completes, when the catalog entry has one of its name. */
-  completes?: { reference: string; missing_versions: string[]; fills_description: boolean } | null;
+  completes?: { reference: string; missing_versions: string[]; typed_versions?: string[]; fills_description: boolean } | null;
 };
 
 /**
  * The catalog block of an adoption preview: the versions it brings, with the range of their
  * end-of-support dates. A completion under an existing hand-typed record says so and lists what
  * the adoption adds (the catalog key, the missing versions, the description when the record has
- * none). The family is a field of its own on the card, named from the tenant's list on the
+ * none) and which typed versions it completes. The family is a field of its own on the card, named from the tenant's list on the
  * frontend, in the person's language. The fields the person added are listed apart from this block.
  */
 export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: TechnologyAdoptionCard): string {
@@ -806,6 +825,15 @@ export function technologyAdoptionCardText(language: AiWriteLanguage, adoption: 
     const lines = [`- ${keyLabel}${separator}${escapeMarkdownLabel(String(adoption.catalog_key ?? ''))}`];
     if (adoption.completes.missing_versions.length) {
       lines.push(`- ${adoption.completes.missing_versions.length} ${missingLabel}${separator}${adoption.completes.missing_versions.join(', ')}`);
+    }
+    if (adoption.completes.typed_versions?.length) {
+      const typedLabel = {
+        en: 'Versions already there, completed from the catalog (dates already entered stay)',
+        fr: 'Versions déjà présentes, complétées par le catalogue (les dates saisies restent)',
+        de: 'Vorhandene Versionen, aus dem Katalog ergänzt (eingegebene Daten bleiben)',
+        es: 'Versiones ya presentes, completadas con el catálogo (las fechas indicadas se mantienen)',
+      }[language];
+      lines.push(`- ${typedLabel}${separator}${adoption.completes.typed_versions.join(', ')}`);
     }
     if (adoption.completes.fills_description) lines.push(`- ${description}`);
     lines.push(`- ${versions}, ${range}`);
@@ -879,6 +907,60 @@ export function technologyVersionEditCardText(
 }
 
 /**
+ * The card of a move to a catalog version: the two versions, what moves, the applications that stay
+ * because the person cannot read them, and that there is no undo.
+ */
+export function technologyVersionMoveCard(
+  language: AiWriteLanguage,
+  move: { from: { label: string }; to: { label: string }; servers: number; applications: number; applications_hidden: boolean },
+): Record<string, { label: string; from: string | null; to: string }> {
+  const count = (n: number, [one, many]: readonly [string, string]) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
+  const servers = ({
+    en: ['server', 'servers'], fr: ['serveur', 'serveurs'], de: ['Server', 'Server'], es: ['servidor', 'servidores'],
+  } as const)[language];
+  const applications = ({
+    en: ['application', 'applications'], fr: ['application', 'applications'],
+    de: ['Anwendung', 'Anwendungen'], es: ['aplicación', 'aplicaciones'],
+  } as const)[language];
+  const moved = [count(move.servers, servers), count(move.applications, applications)].filter(Boolean).join(', ');
+  const card: Record<string, { label: string; from: string | null; to: string }> = {
+    technology_version_move: {
+      label: { en: 'Version', fr: 'Version', de: 'Version', es: 'Versión' }[language],
+      from: move.from.label,
+      to: move.to.label,
+    },
+    technology_links_moved: {
+      label: { en: 'Links moved', fr: 'Liens déplacés', de: 'Verschobene Verknüpfungen', es: 'Vínculos movidos' }[language],
+      from: null,
+      to: moved,
+    },
+  };
+  if (move.applications_hidden) {
+    card.technology_applications_kept = {
+      label: { en: 'Applications that stay', fr: 'Applications qui restent', de: 'Verbleibende Anwendungen', es: 'Aplicaciones que se quedan' }[language],
+      from: null,
+      to: {
+        en: `Some applications stay on ${move.from.label}: you cannot read them.`,
+        fr: `Certaines applications restent sur ${move.from.label} : vous n’y avez pas accès.`,
+        de: `Einige Anwendungen bleiben auf ${move.from.label}: Sie haben keinen Lesezugriff darauf.`,
+        es: `Algunas aplicaciones se quedan en ${move.from.label}: no tiene acceso a ellas.`,
+      }[language],
+    };
+  }
+  card.technology_move_undo = {
+    label: { en: 'Undo', fr: 'Annulation', de: 'Rückgängig', es: 'Anulación' }[language],
+    from: null,
+    to: {
+      en: 'This move cannot be undone.',
+      fr: 'Ce déplacement ne peut pas être annulé.',
+      de: 'Diese Verschiebung kann nicht rückgängig gemacht werden.',
+      es: 'Este traslado no se puede anular.',
+    }[language],
+  };
+  return card;
+}
+
+/**
  * The markdown block of the applications or the servers of a technology: what the approval adds
  * and removes, then what it leaves as it is. A server that already has the technology is listed as
  * equipped, not as linked. French and Spanish headings agree with the subject (`applications`
@@ -905,13 +987,36 @@ export function technologyLinkCardText(
         : { en: 'Already linked', fr: 'Déjà liés', de: 'Bereits verknüpft', es: 'Ya vinculados' }[language],
       absent: { en: 'Not linked', fr: 'Non liés', de: 'Nicht verknüpft', es: 'No vinculados' }[language],
     };
+  const numbered = { en: 'Exact version', fr: 'Version exacte', de: 'Genaue Version', es: 'Versión exacta' }[language];
   const blocks: string[] = [];
-  for (const key of ['add', 'remove', 'already', 'absent'] as const) {
-    const items = group[key].filter((item) => item.trim().length > 0);
+  for (const [key, heading] of [['add', headings.add], ['remove', headings.remove], ['number', numbered], ['already', headings.already], ['absent', headings.absent]] as const) {
+    const items = (group[key] ?? []).filter((item) => item.trim().length > 0);
     if (items.length === 0) continue;
-    blocks.push([`**${headings[key]}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
+    blocks.push([`**${heading}**`, ...items.map((item) => `- ${escapeMarkdownLabel(item)}`)].join('\n'));
   }
   return blocks.join('\n\n');
+}
+
+/** A version of the technology card with the exact number the link gets (`exact version 13.2.9`), when it gets one. */
+export function technologyNumberCardText(language: AiWriteLanguage, version: string, installedVersion: string | null | undefined, ofAnother = false): string {
+  if (!installedVersion) return version;
+  return `${version}, ${{ en: 'exact version', fr: 'version exacte', de: 'genaue Version', es: 'versión exacta' }[language]} ${installedVersion}${ofAnother ? otherVersionNumberText(language) : ''}`;
+}
+
+/** Beside an exact number that reads as one of another version. */
+export function otherVersionNumberText(language: AiWriteLanguage): string {
+  return {
+    en: ' (does not look like one of this version)', fr: ' (ne semble pas être un numéro de cette version)',
+    de: ' (scheint keine Nummer dieser Version zu sein)', es: ' (no parece ser un número de esta versión)',
+  }[language];
+}
+
+/** The line of a server's card, for such a number of its operating system. */
+export function exactVersionWarning(language: AiWriteLanguage, number: string, version: string): string {
+  return {
+    en: `${number} does not look like a number of version ${version}.`, fr: `${number} ne semble pas être un numéro de la version ${version}.`,
+    de: `${number} scheint keine Nummer der Version ${version} zu sein.`, es: `${number} no parece ser un número de la versión ${version}.`,
+  }[language];
 }
 
 /**
@@ -1136,16 +1241,18 @@ export function endOfSupportActionCardText(
   ].join('\n');
 }
 
-/** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology. */
-export function technologyAlertStateText(language: AiWriteLanguage, value: boolean | null): string {
+/** The alert state of a version: `true` and `false` are its own setting, `null` follows the technology or the utility. */
+export function technologyAlertStateText(language: AiWriteLanguage, value: boolean | null, utility = false): string {
   if (value === true) return { en: 'alerts on', fr: 'alertes activées', de: 'Warnungen aktiv', es: 'alertas activadas' }[language];
   if (value === false) return { en: 'alerts off', fr: 'alertes désactivées', de: 'Warnungen inaktiv', es: 'alertas desactivadas' }[language];
+  if (utility) return { en: 'follows the utility', fr: "suit l'utilitaire", de: 'folgt dem Dienstprogramm', es: 'sigue la utilidad' }[language];
   return { en: 'follows the technology', fr: 'suit la technologie', de: 'folgt der Technologie', es: 'sigue la tecnología' }[language];
 }
 
 export type TechnologyAlertsCard = {
-  /** The technology's setting before and after, when the request names it. */
-  enabled: { from: boolean; to: boolean } | null;
+  utility?: boolean;
+  /** The technology's setting before and after, when the request names it; null, an operating system's default. */
+  enabled: { from: boolean | null; to: boolean | null } | null;
   /** The version labels whose exceptions the setting clears. */
   cleared: string[];
   /** The exceptions the request sets, with the service packs each base release carries. */
@@ -1164,7 +1271,10 @@ export function technologyAlertsCardText(language: AiWriteLanguage, card: Techno
   if (card.enabled) {
     const on = { en: 'on', fr: 'activées', de: 'aktiv', es: 'activadas' }[language];
     const off = { en: 'off', fr: 'désactivées', de: 'inaktiv', es: 'desactivadas' }[language];
-    state.push(`- ${card.enabled.to ? on : off}`);
+    const system = {
+      en: 'the default for operating systems', fr: 'valeur par défaut des systèmes d\'exploitation', de: 'Standard für Betriebssysteme', es: 'valor predeterminado de los sistemas operativos',
+    }[language];
+    state.push(`- ${card.enabled.to === null ? system : card.enabled.to ? on : off}`);
   }
   if (card.cleared.length) {
     const count = card.cleared.length;
@@ -1207,7 +1317,7 @@ export function technologyAlertsCardText(language: AiWriteLanguage, card: Techno
     }[language];
     const colon = language === 'fr' ? ' : ' : ': ';
     const lines = card.versions.flatMap((version) => {
-      const state = `${technologyAlertStateText(language, version.from)} → ${technologyAlertStateText(language, version.to)}`;
+      const state = `${technologyAlertStateText(language, version.from, card.utility)} → ${technologyAlertStateText(language, version.to, card.utility)}`;
       const items = [`- ${version.label}${colon}${state}`];
       if (version.propagated.length) items.push(`  - ${follow(version.label, version.propagated)}`);
       return items;
@@ -1298,33 +1408,33 @@ export function vulnerabilityStateRowText(row: VulnerabilityStateCardRow, langua
   const on = { en: 'on', fr: 'sur', de: 'auf', es: 'en' }[language];
   const missing = { en: 'version not recorded', fr: 'version non renseignée', de: 'Version nicht erfasst', es: 'versión no registrada' }[language];
   const version = row.version ? ` ${row.version}` : ` (${missing})`;
-  return `${row.cve_id} ${on} ${row.technology} ${row.technology_name}${version}`;
+  return `${row.cve_id} ${on} ${row.technology ? `${row.technology} ` : ''}${row.technology_name}${version}`;
 }
 
-/** Rows back to review that no longer match: the matching deletes them next time. */
+/** Rows back to review that no longer match: the lists and the counts leave them out. */
 function vulnerabilityNoLongerMatchingText(language: AiWriteLanguage, n: number): string {
   const one = n === 1;
   return {
     en: one
-      ? '1 no longer matches and will disappear at the next matching'
-      : `${n} no longer match and will disappear at the next matching`,
+      ? '1 no longer matches and will not come back to the list'
+      : `${n} no longer match and will not come back to the list`,
     fr: one
-      ? '1 ne correspond plus et disparaîtra au prochain rapprochement'
-      : `${n} ne correspondent plus et disparaîtront au prochain rapprochement`,
+      ? '1 ne correspond plus et ne reviendra pas dans la liste'
+      : `${n} ne correspondent plus et ne reviendront pas dans la liste`,
     de: one
-      ? '1 trifft nicht mehr zu und verschwindet beim nächsten Abgleich'
-      : `${n} treffen nicht mehr zu und verschwinden beim nächsten Abgleich`,
+      ? '1 trifft nicht mehr zu und kehrt nicht in die Liste zurück'
+      : `${n} treffen nicht mehr zu und kehren nicht in die Liste zurück`,
     es: one
-      ? '1 ya no coincide y desaparecerá en el próximo cotejo'
-      : `${n} ya no coinciden y desaparecerán en el próximo cotejo`,
+      ? '1 ya no coincide y no volverá a la lista'
+      : `${n} ya no coinciden y no volverán a la lista`,
   }[language];
 }
 
 /**
  * The card of a change of vulnerability state, as sober as the page's bulk dialog: the rows and
  * CVE, the states before and after, the note when one is given, up to five rows, and a line only
- * for what changes the decision (rows outside the alerts, rows that will disappear at the next
- * matching).
+ * for what changes the decision (rows outside the alerts, rows that no longer match and stay out of
+ * the list).
  */
 export function vulnerabilityStateCardText(card: VulnerabilityStateCard, language: AiWriteLanguage = 'en'): string {
   const colon = language === 'fr' ? ' : ' : ': ';
@@ -1395,7 +1505,7 @@ export type VulnerabilityStateUndoCard = {
   notes: boolean;
   /** The rows by the state and note they go back to. */
   groups: Array<{ state: string; note: string | null; rows: number }>;
-  /** Rows going back to review that no longer match (deleted at the next matching). */
+  /** Rows going back to review that no longer match (left out of the lists). */
   noLongerMatching?: number;
 };
 
@@ -1489,6 +1599,15 @@ type DeleteImpactRow = {
 };
 
 const DELETE_IMPACT_ROWS: Record<string, ReadonlyArray<DeleteImpactRow>> = {
+  utilities: [
+    { key: 'assets', link: true, labels: { en: 'Servers it is on', fr: 'Serveurs où il est installé', de: 'Server, auf denen es installiert ist', es: 'Servidores donde está instalada' } },
+    { key: 'applications', link: true, labels: { en: 'Links to applications', fr: 'Liens aux applications', de: 'Verknüpfungen mit Anwendungen', es: 'Vínculos con aplicaciones' } },
+    { key: 'contracts', link: true, labels: { en: 'Links to contracts', fr: 'Liens aux contrats', de: 'Verknüpfungen mit Verträgen', es: 'Vínculos con contratos' } },
+    { key: 'budget_lines', link: true, labels: { en: 'Links to budget lines', fr: 'Liens aux lignes budgétaires', de: 'Verknüpfungen mit Budgetzeilen', es: 'Vínculos con líneas presupuestarias' } },
+    { key: 'projects', link: true, labels: { en: 'Links to projects', fr: 'Liens aux projets', de: 'Verknüpfungen mit Projekten', es: 'Vínculos con proyectos' } },
+    { key: 'incidents', link: true, labels: { en: 'Links to incidents', fr: 'Liens aux incidents', de: 'Verknüpfungen mit Vorfällen', es: 'Vínculos con incidentes' } },
+    { key: 'attachments', labels: { en: 'Attachments', fr: 'Pièces jointes', de: 'Anhänge', es: 'Archivos adjuntos' } },
+  ],
   tasks: [
     { key: 'activities', labels: { en: 'Comments and changes', fr: 'Commentaires et changements', de: 'Kommentare und Änderungen', es: 'Comentarios y cambios' } },
     { key: 'time_entries', labels: { en: 'Time entries', fr: 'Temps saisis', de: 'Erfasste Zeiten', es: 'Tiempos registrados' } },
@@ -1596,6 +1715,7 @@ const DELETE_IMPACT_NONE: Record<string, Texts> = {
   connections: { en: 'Nothing else is deleted with this connection.', fr: 'Aucun autre élément ne part avec cette connexion.', de: 'Sonst wird mit dieser Verbindung nichts gelöscht.', es: 'No se elimina nada más con esta conexión.' },
   interfaces: { en: 'Nothing else is deleted with this interface.', fr: 'Aucun autre élément ne part avec cette interface.', de: 'Sonst wird mit dieser Schnittstelle nichts gelöscht.', es: 'No se elimina nada más con esta interfaz.' },
   documents: { en: 'Nothing else is deleted with this document.', fr: 'Aucun autre élément ne part avec ce document.', de: 'Sonst wird mit diesem Dokument nichts gelöscht.', es: 'No se elimina nada más con este documento.' },
+  utilities: { en: 'Nothing else is deleted with this utility.', fr: 'Aucun autre élément ne part avec cet utilitaire.', de: 'Sonst wird mit diesem Dienstprogramm nichts gelöscht.', es: 'No se elimina nada más con esta utilidad.' },
 };
 
 const DELETE_IMPACT_CLOSING: Record<string, Texts> = {
@@ -2521,6 +2641,8 @@ const PREVIEW_ERROR_THINGS: Record<string, { fr: string; de: string; es: string;
   departments: { fr: 'Départements', de: 'Abteilungen', es: 'los departamentos', plural: true },
   technology: { fr: 'Technologie', de: 'Technologie', es: 'la tecnología' },
   technologies: { fr: 'Technologies', de: 'Technologien', es: 'las tecnologías', plural: true },
+  utility: { fr: 'Utilitaire', de: 'Dienstprogramm', es: 'la utilidad' },
+  utilities: { fr: 'Utilitaires', de: 'Dienstprogramme', es: 'las utilidades', plural: true },
   contact: { fr: 'Contact', de: 'Kontakt', es: 'el contacto' },
   contacts: { fr: 'Contacts', de: 'Kontakte', es: 'los contactos', plural: true },
   link: { fr: 'Lien', de: 'Link', es: 'el enlace' },

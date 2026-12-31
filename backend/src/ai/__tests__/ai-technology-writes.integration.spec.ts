@@ -21,9 +21,16 @@ import { AGENT_NAME, PRODUCT_NAME } from '../../config/product';
 // - Undo removes exactly the added links and puts back exactly the removed rows (version and
 //   notes); a version created on the way stays.
 // - A link changed between the preview and the approval answers 409 and writes nothing.
+// - The exact number (13.2.9) is written with a link, changed or cleared on one that is there, and
+//   put back by the undo; a number changed in between answers 409. The server's page and the
+//   technology's detail read it.
 // - The rights are the screen's: infrastructure member, applications reader for an application,
 //   the Business Contributor's participation; a role lowered in between is refused at execution.
 // - An operating system is refused, towards an application as towards a server.
+// - The links of a typed version move to the catalog version as the screen moves them, for an
+//   operating system too: notes and provenance kept, a server already on the target keeps that link,
+//   applications out of the person's reach stay and the card says so, no undo, and a move that went
+//   away or changed between the card and the approval is refused with its reason.
 // The AI surface checks (tenant settings, provider) are stubbed open, as in the incident spec.
 
 process.env.AI_CHAT_ENABLED = 'true';
@@ -577,6 +584,113 @@ async function testServerOnly(harness: Harness) {
   });
 }
 
+const undoCard = async (harness: Harness, ctx: any, preview: any) => {
+  const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+  assert.equal(undo.status, 'pending');
+  return undo;
+};
+
+async function testExactNumber(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'exact-number');
+    const onServer = async () => (await runner.query(
+      `SELECT l.installed_version, l.source FROM asset_technologies l
+        WHERE l.tenant_id = $1 AND l.asset_id = $2 AND l.technology_id = $3`,
+      [seed.tenantId, seed.servers.db, seed.technologies.nginx],
+    ))[0];
+    const onApplication = async (versionId: string) => (await runner.query(
+      `SELECT installed_version, source, notes FROM application_technologies
+        WHERE tenant_id = $1 AND application_id = $2 AND technology_version_id = $3`,
+      [seed.tenantId, seed.apps.cheeseTrack, versionId],
+    ))[0];
+
+    // With a new link, on a server and on an application.
+    const added = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: ' 1.26.3 ' }] },
+    });
+    assert.equal(added.changes.technology_servers.to, '**Added**\n- AST-12 - srv-db-01: nginx 1.26 (existing, end of support 2028-01-31), exact version 1.26.3');
+    await approvePreview(harness, ctx, added);
+    assert.deepEqual(await onServer(), { installed_version: '1.26.3', source: 'ai' });
+
+    // On a link already there: the card says the former number and the new one.
+    const changed = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: '1.26.4' }] },
+    });
+    assert.equal(changed.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.3 → 1.26.4');
+    await approvePreview(harness, ctx, changed);
+    assert.equal((await onServer()).installed_version, '1.26.4');
+    const [audit] = await runner.query(
+      `SELECT before_json->>'installed_version' AS before, after_json->>'installed_version' AS after, source FROM audit_log
+        WHERE tenant_id = $1 AND table_name = 'asset_technologies' AND source_ref = $2`,
+      [seed.tenantId, changed.preview_id],
+    );
+    assert.deepEqual(audit, { before: '1.26.3', after: '1.26.4', source: 'ai_chat' });
+
+    // A number of another version: the card says it, on a new link as on one already there.
+    const other = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: '1.27.1' }] },
+    });
+    assert.equal(other.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.4 → 1.27.1 (does not look like one of this version)');
+    const fresh = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', applications: { add: [{ application: 'CheeseTrack', version: '1.26', installed_version: '1.27.1' }] },
+    });
+    assert.match(fresh.changes.technology_applications.to, /, exact version 1\.27\.1 \(does not look like one of this version\)$/);
+
+    // The same number again writes nothing, and saying no number is not asking to clear it.
+    for (const entry of [{ installed_version: '1.26.4' }, {}]) {
+      await expectRejects(() => executeToolPreview(harness, ctx, 'update_technology_links', {
+        technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', ...entry }] },
+      }), /Nothing to change/);
+    }
+
+    // The undo of the change puts the former number back.
+    const undo = await undoCard(harness, ctx, changed);
+    assert.equal(undo.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.4 → 1.26.3');
+    await approvePreview(harness, ctx, undo);
+    assert.equal((await onServer()).installed_version, '1.26.3');
+
+    // Null clears; a link removed then restored keeps its number.
+    const cleared = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'nginx', servers: { add: [{ server: 'AST-12', version: '1.26', installed_version: null }] },
+    });
+    assert.equal(cleared.changes.technology_servers.to, '**Exact version**\n- AST-12 - srv-db-01: nginx 1.26, 1.26.3 → -');
+    await approvePreview(harness, ctx, cleared);
+    assert.equal((await onServer()).installed_version, null);
+
+    // A declaration a person wrote stays theirs, and keeps its notes.
+    const declared = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { add: [{ application: 'CheeseTrack', version: '14', installed_version: '14.11' }] },
+    });
+    assert.equal(declared.changes.technology_applications.to, '**Exact version**\n- APP-36 - CheeseTrack: PostgreSQL 14, - → 14.11');
+    await approvePreview(harness, ctx, declared);
+    assert.deepEqual(await onApplication(seed.versions.pg14), { installed_version: '14.11', source: 'manual', notes: 'Database of the orders' });
+    const removed = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { remove: [{ application: 'CheeseTrack', version: '14' }] },
+    });
+    assert.match(removed.changes.technology_applications.to, /PostgreSQL 14 \(.*\), exact version 14\.11$/);
+    await approvePreview(harness, ctx, removed);
+    await approvePreview(harness, ctx, await undoCard(harness, ctx, removed));
+    assert.equal((await onApplication(seed.versions.pg14)).installed_version, '14.11', 'the undo restores the number with the declaration');
+
+    // The number moved between the card and the approval.
+    const drifting = await executeToolPreview(harness, ctx, 'update_technology_links', {
+      technology: 'PostgreSQL', applications: { add: [{ application: 'CheeseTrack', version: '14', installed_version: '14.12' }] },
+    });
+    await runner.query(
+      `UPDATE application_technologies SET installed_version = '14.13' WHERE tenant_id = $1 AND application_id = $2 AND technology_version_id = $3`,
+      [seed.tenantId, seed.apps.cheeseTrack, seed.versions.pg14],
+    );
+    const failed = await approveFailingPreview(harness, ctx, drifting);
+    assert.equal(failed.error_message, 'Links of TEC-1 - PostgreSQL changed after the preview was created.');
+    assert.equal((await onApplication(seed.versions.pg14)).installed_version, '14.13');
+
+    // Read back, from the technology.
+    const read = await harness.tools.execute(ctx, 'get_entity_context', { entity_type: 'technologies', entity_id: seed.technologies.postgres }) as any;
+    const declaredGroup = read.related.find((group: any) => group.relation === 'declared_applications');
+    assert.equal(declaredGroup.items.find((item: any) => item.label === 'CheeseTrack').metadata.exact_version, '14.13');
+  });
+}
+
 async function testRemoveOneDeclaration(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'remove-one');
@@ -751,7 +865,7 @@ async function testRights(harness: Harness) {
     const readerCtx = context(seed, runner, 'rights-reader', seed.users.reader);
     await expectRejects(
       () => harness.previews.createPreview(readerCtx, 'update_technology_links', FLAGSHIP),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
 
     const serverOnlyCtx = context(seed, runner, 'rights-server', seed.users.serverOnly);
@@ -787,7 +901,7 @@ async function testRights(harness: Harness) {
     );
     await expectRejects(
       () => harness.previews.executePreview(ctx, preview.preview_id),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
     const untouched = await runner.query(
       `SELECT 1 FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND technology_id = $3`,
@@ -810,6 +924,146 @@ async function testOperatingSystemIsRefused(harness: Harness) {
         "An operating system is recorded from the server's page, in its operating system field, not as a technology link.",
       );
     }
+  });
+}
+
+/** "22.04" typed by hand beside the catalog's "22.04 LTS" on the operating system TEC-3. */
+async function seedTypedOsVersion(runner: QueryRunner, seed: Seed) {
+  const linux = seed.technologies.linux;
+  const version = async (label: string, catalogKey: string | null) => {
+    const [row] = await runner.query(
+      `INSERT INTO technology_versions (tenant_id, technology_id, label, catalog_key) VALUES ($1, $2, $3, $4) RETURNING id`,
+      [seed.tenantId, linux, label, catalogKey],
+    );
+    return String(row.id);
+  };
+  const typed = await version('22.04', null);
+  const catalog = await version('22.04 LTS', '22.04');
+  const install = (serverId: string, versionId: string, notes: string | null, source: string, mark = false) => runner.query(
+    `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, notes, source, source_ref, is_operating_system)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [seed.tenantId, serverId, linux, versionId, notes, source, source === 'netbox' ? 'netbox-7' : null, mark],
+  );
+  await install(seed.servers.db, typed, 'Kernel pinned', 'netbox', true);
+  // Already on the catalog version too: that link is kept and takes the notes and the mark.
+  await install(seed.servers.web, typed, 'Typed note', 'manual', true);
+  await install(seed.servers.web, catalog, null, 'manual');
+  for (const applicationId of [seed.apps.cheeseTrack, seed.apps.mail]) {
+    await runner.query(
+      `INSERT INTO application_technologies (tenant_id, application_id, technology_id, technology_version_id, notes, source)
+       VALUES ($1, $2, $3, $4, 'Declared by hand', 'import')`,
+      [seed.tenantId, applicationId, linux, typed],
+    );
+  }
+  const rows = (table: 'asset' | 'application') => runner.query(
+    `SELECT l.${table}_id::text AS subject, v.label, l.notes, l.source
+            ${table === 'asset' ? ', l.source_ref, l.is_operating_system' : ''}
+       FROM ${table}_technologies l JOIN technology_versions v ON v.tenant_id = l.tenant_id AND v.id = l.technology_version_id
+      WHERE l.tenant_id = $1 AND l.technology_id = $2 ORDER BY v.label`,
+    [seed.tenantId, linux],
+  ) as Promise<any[]>;
+  return { linux, typed, catalog, install, rows };
+}
+
+const MOVE_LINUX = { technology: 'Linux', move_to_catalog_version: { from: '22.04' } };
+
+async function testVersionMoveKeepsNotesAndProvenance(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const os = await seedTypedOsVersion(runner, seed);
+    const ctx = context(seed, runner, 'move');
+    const preview = await executeToolPreview(harness, ctx, 'update_technology_links', MOVE_LINUX);
+    assert.equal(preview.changes.technology_version_move.from, '22.04');
+    assert.equal(preview.changes.technology_version_move.to, '22.04 LTS');
+    assert.equal(preview.changes.technology_links_moved.to, '2 servers, 2 applications');
+    assert.equal(preview.changes.technology_applications_kept, undefined);
+    assert.equal(preview.changes.technology_move_undo.to, 'This move cannot be undone.');
+    await approvePreview(harness, ctx, preview);
+
+    const servers = await os.rows('asset');
+    assert.deepEqual(servers.map((row) => row.label), ['22.04 LTS', '22.04 LTS']);
+    const db = servers.find((row) => row.subject === seed.servers.db);
+    assert.deepEqual([db.notes, db.source, db.source_ref, db.is_operating_system], ['Kernel pinned', 'netbox', 'netbox-7', true]);
+    const web = servers.find((row) => row.subject === seed.servers.web);
+    assert.deepEqual([web.notes, web.is_operating_system], ['Typed note', true], 'the kept link takes the notes and the mark');
+    const applications = await os.rows('application');
+    assert.deepEqual(applications.map((row) => [row.label, row.notes, row.source]),
+      [['22.04 LTS', 'Declared by hand', 'import'], ['22.04 LTS', 'Declared by hand', 'import']]);
+    const audited = await runner.query(
+      `SELECT 1 FROM audit_log WHERE tenant_id = $1 AND record_id = $2 AND source = 'ai_chat' AND source_ref = $3`,
+      [seed.tenantId, os.linux, preview.preview_id],
+    );
+    assert.ok(audited.length > 0, 'the move is audited under the preview');
+    await expectRejects(
+      () => harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }),
+      'A move to a catalog version cannot be undone.',
+    );
+  });
+
+  // Two notes of one server too long together: said before any card.
+  await withSeededTransaction(harness, async (runner, seed) => {
+    await seedTypedOsVersion(runner, seed);
+    await runner.query(`UPDATE asset_technologies SET notes = repeat(technology_version_id::text, 40) WHERE tenant_id = $1 AND asset_id = $2`, [seed.tenantId, seed.servers.web]);
+    await expectRejects(
+      () => executeToolPreview(harness, context(seed, runner, 'move-long-notes'), 'update_technology_links', MOVE_LINUX),
+      /are longer than 2000 characters together/,
+    );
+  });
+}
+
+async function testVersionMoveLeavesHiddenApplications(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const os = await seedTypedOsVersion(runner, seed);
+    // The Business Contributor takes part in CheeseTrack only.
+    const ctx = context(seed, runner, 'move-hidden', seed.users.bc);
+    const preview = await executeToolPreview(harness, ctx, 'update_technology_links', MOVE_LINUX);
+    assert.equal(preview.changes.technology_links_moved.to, '2 servers, 1 application');
+    assert.equal(preview.changes.technology_applications_kept.to, 'Some applications stay on 22.04: you cannot read them.');
+    await approvePreview(harness, ctx, preview);
+    const applications = await os.rows('application');
+    assert.deepEqual(applications.map((row) => [row.subject, row.label]),
+      [[seed.apps.mail, '22.04'], [seed.apps.cheeseTrack, '22.04 LTS']]);
+
+    // What is left is Mail alone, out of reach: the refusal says applications are left out.
+    await expectRejects(
+      () => harness.previews.createPreview(ctx, 'update_technology_links', MOVE_LINUX),
+      'No link of TEC-3 - Linux on version "22.04" can move to a catalog version. No link of this technology can move. Applications you cannot read are left out.',
+    );
+  });
+}
+
+async function testVersionMoveGoneOrChangedIsRefused(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const os = await seedTypedOsVersion(runner, seed);
+    const ctx = context(seed, runner, 'move-changed');
+    await expectRejects(
+      () => harness.previews.createPreview(ctx, 'update_technology_links', { technology: 'Linux', move_to_catalog_version: { from: '20.04' } }),
+      /on version "20\.04" can move to a catalog version\. Links that can move: 22\.04 to 22\.04 LTS\./,
+    );
+    await expectRejects(
+      () => executeToolPreview(harness, ctx, 'update_technology_links', { ...MOVE_LINUX, servers: { add: [{ server: 'AST-14' }] } }),
+      /A move to a catalog version is made on its own/,
+    );
+    await expectRejects(
+      () => harness.previews.createPreview(context(seed, runner, 'move-reader', seed.users.reader), 'update_technology_links', MOVE_LINUX),
+      /You need the right to modify IT infrastructure/,
+    );
+
+    const changed = await executeToolPreview(harness, ctx, 'update_technology_links', MOVE_LINUX);
+    await os.install(seed.servers.other, os.typed, null, 'manual');
+    assert.equal(
+      (await approveFailingPreview(harness, ctx, changed)).error_message,
+      'This move no longer applies as shown: the links of TEC-3 - Linux on 22.04 or 22.04 LTS changed after the preview was created.',
+    );
+    assert.equal((await os.rows('asset')).filter((row) => row.label === '22.04').length, 3, 'nothing moved');
+
+    const gone = await executeToolPreview(harness, ctx, 'update_technology_links', MOVE_LINUX);
+    // The screen removes every link of the typed version before the approval.
+    await runner.query(`DELETE FROM asset_technologies WHERE tenant_id = $1 AND technology_version_id = $2`, [seed.tenantId, os.typed]);
+    await runner.query(`DELETE FROM application_technologies WHERE tenant_id = $1 AND technology_version_id = $2`, [seed.tenantId, os.typed]);
+    assert.equal(
+      (await approveFailingPreview(harness, ctx, gone)).error_message,
+      'This move no longer applies: no link of TEC-3 - Linux on 22.04 can move to 22.04 LTS any more.',
+    );
   });
 }
 
@@ -1108,6 +1362,160 @@ async function testTechnologyFreeCreate(harness: Harness) {
     assert.ok(audits.some((row: any) => row.source === 'ai_chat' && row.source_ref === preview.preview_id),
       'the creation is audited with the AI source and the preview reference');
   });
+}
+
+/** A product only CVE.org knows (26.12.5): Kad finds its published name, and creates the technology followed by it. */
+async function testTechnologyFromCveName(harness: Harness) {
+  const { Features } = require('../../config/features');
+  const { AiToolRegistry } = require('../ai-tool.registry');
+  const saved = { feed: Features.VULNERABILITY_FEED_ENABLED, list: Features.CVE_LIST_FEED_ENABLED };
+  Features.VULNERABILITY_FEED_ENABLED = true;
+  Features.CVE_LIST_FEED_ENABLED = true;
+  try {
+    await withSeededTransaction(harness, async (runner, seed) => {
+      await runner.query(
+        `INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary)
+         SELECT id, 'published', now(), now(), 'Spec' FROM unnest($1::text[]) AS id`,
+        [['CVE-2096-86001', 'CVE-2096-86002', 'CVE-2096-86003', 'CVE-2096-86004', 'CVE-2096-86005']],
+      );
+      await runner.query(
+        `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products)
+         VALUES ('CVE-2096-86001', 'cna', 'Kadspec', 'Kadspec Gate', 'kadspec', 'kadspec gate', 'affected', '[]', '{}'),
+                ('CVE-2096-86002', 'cna', 'F5', 'NGINX Open Source', 'f5', 'nginx open source', 'affected', '[]', '{}'),
+                ('CVE-2096-86003', 'cna', 'Agentspec', 'Host', 'agentspec', 'host', 'affected', '[]', '{}'),
+                ('CVE-2096-86004', 'cna', '[UNKNOWN]', 'agentspec-lib', 'unknown', 'agentspec lib', 'affected', '[]', '{}'),
+                ('CVE-2096-86005', 'cna', '[UNKNOWN]', 'Fortinet FortiOS', 'unknown', 'fortinet fortios', 'affected', '[]', '{}')`,
+      );
+      const ctx = context(seed, runner, 'technology-cve-name');
+      const registry = harness.app.get(AiToolRegistry);
+      const search = (query: string) => registry.execute(ctx, 'search_cve_names', { query });
+      const found = await search('kadspec');
+      assert.deepEqual([found.enabled, found.items, found.catalog_entries], [
+        true, [{ name: 'Kadspec Gate', publisher: 'Kadspec', vendor: 'Kadspec', product: 'Kadspec Gate', cve_count: 1, technology: null }], [],
+      ]);
+      const catalogued = await search('nginx open source');
+      assert.deepEqual([catalogued.items, catalogued.catalog_entries.map((item: any) => item.name)], [[], ['NGINX']], 'the catalog entry is named, never "none"');
+
+      const create = (cveName: unknown, fields: Record<string, unknown> = {}) => harness.previews.createPreview(ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: cveName, ...fields },
+      });
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Made up' }), /No CVE\.org record carries/);
+      await expectRejects(() => create({ vendor: 'F5', product: 'NGINX Open Source' }), /belongs to "NGINX"/);
+      await expectRejects(() => create({ vendor: '[UNKNOWN]', product: 'Fortinet FortiOS' }), /belongs to "/);
+      const bare = await executeToolPreview(harness, ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: { vendor: 'Agentspec', product: 'Host' } },
+      });
+      assert.equal(bare.target.title, 'Agentspec Host', 'a bare product name follows its publisher');
+      const unnamed = await executeToolPreview(harness, ctx, 'create_business_record', {
+        entity_type: 'technologies', fields: { cve_name: { vendor: '[UNKNOWN]', product: 'agentspec-lib' } },
+      });
+      assert.equal(unnamed.changes.cve_name.to, 'agentspec-lib', 'the placeholder is not shown');
+      assert.equal(unnamed.changes.editor?.to ?? null, null, 'nor saved');
+      const wanted = { entity_type: 'technologies', fields: { cve_name: { vendor: 'kadspec', product: 'kadspec gate' } } };
+      const preview = await executeToolPreview(harness, ctx, 'create_business_record', wanted);
+      const late = await executeToolPreview(harness, ctx, 'create_business_record', { ...wanted, fields: { ...wanted.fields, name: 'Late gate' } });
+      assert.equal(preview.target.title, 'Kadspec Gate');
+      assert.equal(preview.changes.editor.to, 'Kadspec');
+      assert.equal(preview.changes.cve_name.to, 'Kadspec · Kadspec Gate');
+      const before = await runner.query(`SELECT 1 FROM technologies WHERE tenant_id = $1 AND name = 'Kadspec Gate'`, [seed.tenantId]);
+      assert.equal(before.length, 0, 'nothing is written before the approval');
+      const executed = await approvePreview(harness, ctx, preview);
+      const [row] = await runner.query(
+        `SELECT editor, cve_names, vulnerability_alerts FROM technologies WHERE tenant_id = $1 AND id = $2`,
+        [seed.tenantId, executed.target.entity_id],
+      );
+      assert.deepEqual(row, { editor: 'Kadspec', cve_names: [{ vendor: 'Kadspec', product: 'Kadspec Gate', version: null }], vulnerability_alerts: true });
+
+      const reference = executed.target.ref;
+      assert.equal((await search('kadspec')).items[0].technology.reference, reference);
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Kadspec Gate' }, { name: 'Second' }), new RegExp(`already in this workspace: ${reference}`));
+      const refused = await approveFailingPreview(harness, ctx, late);
+      assert.match(refused.error_message, new RegExp(`appeared after the preview was created: ${reference}`));
+
+      Features.CVE_LIST_FEED_ENABLED = false;
+      const off = await search('kadspec');
+      assert.deepEqual([off.enabled, off.items], [false, []]);
+      assert.match(off.note, /not "none"/);
+      await expectRejects(() => create({ vendor: 'Kadspec', product: 'Kadspec Gate' }), /does not receive the CVE\.org list/);
+    });
+  } finally {
+    Features.VULNERABILITY_FEED_ENABLED = saved.feed;
+    Features.CVE_LIST_FEED_ENABLED = saved.list;
+  }
+}
+
+/** A record typed by hand and its product: said on the card of a creation, linked on one that is there, as on the screens. */
+async function testKnownProducts(harness: Harness) {
+  const { Features } = require('../../config/features');
+  const saved = { feed: Features.VULNERABILITY_FEED_ENABLED, list: Features.CVE_LIST_FEED_ENABLED };
+  Features.VULNERABILITY_FEED_ENABLED = true;
+  Features.CVE_LIST_FEED_ENABLED = true;
+  try {
+    await withSeededTransaction(harness, async (runner, seed) => {
+      await runner.query(
+        `INSERT INTO vulnerability_cve_records (cve_id, state, published_at, updated_at, summary)
+         SELECT id, 'published', now(), now(), 'Spec' FROM unnest($1::text[]) AS id`, [['CVE-2096-87001', 'CVE-2096-87002', 'CVE-2096-87003']],
+      );
+      await runner.query(
+        `INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key, default_status, versions, cpe_products)
+         VALUES ('CVE-2096-87001', 'cna', 'Padspec', 'Padspec++', 'padspec', 'padspec', 'affected', '[]', '{}'),
+                ('CVE-2096-87002', 'cna', 'Zipspec', 'Archivespec', 'zipspec', 'archivespec', 'affected', '[]', '{}'),
+                ('CVE-2096-87003', 'cna', 'Lampspec', 'Lampspec', 'lampspec', 'lampspec', 'affected', '[]', '{}')`,
+      );
+      const ctx = context(seed, runner, 'known-products');
+      const create = (fields: Record<string, unknown>) => executeToolPreview(harness, ctx, 'create_business_record', { entity_type: 'utilities', fields });
+      const refuse = (fields: Record<string, unknown>, reason: RegExp) => expectRejects(() => harness.previews.createPreview(ctx, 'create_business_record', { entity_type: 'utilities', fields }), reason);
+      const recordOf = async (id: string) => (await runner.query(`SELECT name, editor, catalog_key, cve_names FROM technologies WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, id]))[0];
+
+      // The card of a creation says the product, and the approval links it.
+      const card = await create({ name: 'Padspec++' });
+      assert.deepEqual([card.changes.cve_name.to, card.changes.editor.to], ['Padspec · Padspec++', 'Padspec']);
+      const free = await create({ name: 'Archivespec', from_catalog: false });
+      assert.equal('cve_name' in free.changes, false, 'typed as it is, on request');
+      const made = await approvePreview(harness, ctx, card);
+      assert.deepEqual((await recordOf(made.target.entity_id)).cve_names.map(({ product }: any) => product), ['Padspec++']);
+      await refuse({ name: 'Adoptium Temurin' }, /looks like "Eclipse Temurin"/);
+      await refuse({ name: 'vCenter Server' }, /Closest entries: VMware vCenter Server\./);
+
+      // One that was typed: its detail says what it looks like, and the suggestion is linked under its own name.
+      const typed = (await approvePreview(harness, ctx, free)).target;
+      const detail = await harness.app.get(require('../ai-tool.registry').AiToolRegistry).execute(ctx, 'get_entity_detail', { entity_type: 'utilities', entity_id: typed.ref });
+      assert.deepEqual(detail.data.catalog_suggestion, { name: 'Archivespec', publisher: 'Zipspec' });
+      await refuse({ name: 'Archivespec', catalog_entry: 'Nothing' }, /no .* catalog entry is named "Nothing"/);
+      await refuse({ name: 'Archivespec', catalog_entry: 'Archivespec', notes: 'x' }, /changes nothing else/);
+      const link = await create({ name: 'Archivespec', catalog_entry: 'Archivespec' });
+      assert.deepEqual([link.target.entity_id, link.changes.cve_name.to], [typed.entity_id, 'Zipspec · Archivespec']);
+      assert.match(link.summary, /^Update utility/);
+      assert.equal((await recordOf(typed.entity_id)).cve_names.length, 0, 'nothing before the approval');
+      await approvePreview(harness, ctx, link);
+      const linked = await recordOf(typed.entity_id);
+      assert.deepEqual([linked.name, linked.editor, linked.cve_names.length], ['Archivespec', 'Zipspec', 1]);
+
+      // No product answers its name: the person names an entry of the catalog.
+      const other = await approvePreview(harness, ctx, await create({ name: 'Our dashboards' }));
+      // Or a published name; a record linked in between refuses it.
+      const late = await approvePreview(harness, ctx, await create({ name: 'Lampspec', from_catalog: false }));
+      const lamp = await create({ name: 'Lampspec', cve_name: { vendor: 'Lampspec', product: 'Lampspec' } });
+      assert.equal(lamp.target.entity_id, late.target.entity_id);
+      await runner.query(`UPDATE technologies SET cpe_products = '{a:lampspec:lampspec}' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, late.target.entity_id]);
+      assert.match((await approveFailingPreview(harness, ctx, lamp)).error_message, /no longer applies/);
+
+      // An entry a record is already, under another name: the card completes that record, and never makes a second one.
+      const reader = (await approvePreview(harness, ctx, await create({ name: 'Acrobat Reader', from_catalog: false }))).target;
+      await runner.query(`UPDATE technologies SET cve_names = '[{"vendor":"Adobe","product":"Acrobat Reader","version":null}]' WHERE tenant_id = $1 AND id = $2`, [seed.tenantId, reader.entity_id]);
+      await expectRejects(() => harness.previews.createPreview(ctx, 'create_business_record', { entity_type: 'technologies', fields: { name: 'Adobe Acrobat Reader' } }), new RegExp(`already in the workspace: ${reader.ref}`));
+      const completion = await create({ name: 'Adobe Acrobat Reader', notes: 'From Plaid' });
+      assert.deepEqual([completion.target.entity_id, completion.target.ref], [reader.entity_id, reader.ref]);
+      await approvePreview(harness, ctx, completion);
+      const completed = await recordOf(reader.entity_id);
+      assert.deepEqual([completed.name, completed.catalog_key], ['Acrobat Reader', 'adobe-acrobat-reader']);
+      await approvePreview(harness, ctx, await create({ name: 'Our dashboards', catalog_entry: 'Grafana' }));
+      assert.equal((await recordOf(other.target.entity_id)).catalog_key, 'grafana');
+    });
+  } finally {
+    Features.VULNERABILITY_FEED_ENABLED = saved.feed;
+    Features.CVE_LIST_FEED_ENABLED = saved.list;
+  }
 }
 
 async function testTechnologyUnknownFamilyIsRefused(harness: Harness) {
@@ -1513,7 +1921,7 @@ async function testCreateThenLinkPlan(harness: Harness) {
 async function testTechnologyRights(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const readerCtx = context(seed, runner, 'technology-rights-reader', seed.users.reader);
-    const message = 'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.';
+    const message = 'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.';
     for (const [tool, input] of [
       ['create_business_record', { entity_type: 'technologies', fields: { name: 'Redis', family: 'Database', lifecycle: 'Active', from_catalog: false } }],
       ['update_business_record', { entity_type: 'technologies', ref: 'TEC-1', fields: { lifecycle: 'Deprecated' } }],
@@ -1535,7 +1943,7 @@ async function testTechnologyRights(harness: Harness) {
     );
     await expectRejects(
       () => harness.previews.executePreview(ctx, preview.preview_id),
-      'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.',
+      'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.',
     );
     const versions = await runner.query(
       `SELECT 1 FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 AND label = '18'`,
@@ -2115,7 +2523,7 @@ async function testTechnologyDetailRead(harness: Harness) {
 
 /** The three new writes at the screen's level: reader refused, a role lowered in between refused. */
 async function testTechnologyNewToolRights(harness: Harness) {
-  const message = 'You need the right to modify IT infrastructure (assets, connections, technologies), which your role does not give. An administrator can add it to your role.';
+  const message = 'You need the right to modify IT infrastructure (assets, connections, technologies, utilities), which your role does not give. An administrator can add it to your role.';
   await withSeededTransaction(harness, async (runner, seed) => {
     const readerCtx = context(seed, runner, 'technology-new-rights-reader', seed.users.reader);
     for (const [tool, input] of [
@@ -2243,6 +2651,12 @@ async function testTechnologyCatalogLabels(harness: Harness) {
 async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
     const ctx = context(seed, runner, 'technology-adoption-completion');
+    // A version typed before under a label of the catalog: the card says it is completed.
+    await runner.query(
+      `INSERT INTO technology_versions (tenant_id, technology_id, label) VALUES ($1, $2, '17')
+       ON CONFLICT (tenant_id, technology_id, lower(label)) DO NOTHING`,
+      [seed.tenantId, seed.technologies.postgres],
+    );
     const preview = await executeToolPreview(harness, ctx, 'create_business_record', {
       entity_type: 'technologies', fields: { name: 'PostgreSQL', lifecycle: 'Active', notes: 'From Plaid' },
     });
@@ -2254,6 +2668,7 @@ async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
     assert.match(preview.changes.catalog_adoption.to, /Catalog key: postgresql/);
     assert.match(preview.changes.catalog_adoption.to, /\d+ missing versions/);
     assert.match(preview.changes.catalog_adoption.to, /Description added \(the record has none\)/);
+    assert.match(preview.changes.catalog_adoption.to, /completed from the catalog \(dates already entered stay\): .*\b17\b/);
     const { AiMutationOperationRegistry } = require('../mutation/ai-mutation-operation.registry');
     const [storedPreview] = await runner.query(`SELECT * FROM ai_mutation_previews WHERE id = $1`, [preview.preview_id]);
     const fr = harness.app.get(AiMutationOperationRegistry).getOperation('create_business_record').presentPreview(storedPreview, 'fr');
@@ -2274,6 +2689,12 @@ async function testTechnologyAdoptionDriftAndCompletion(harness: Harness) {
       [seed.tenantId, seed.technologies.postgres],
     );
     assert.ok(versions[0].n > 3, 'the missing catalog versions are added');
+    const [completed] = await runner.query(
+      `SELECT catalog_key, standard_support_end IS NOT NULL OR extended_support_end IS NOT NULL AS dated FROM technology_versions
+        WHERE tenant_id = $1 AND technology_id = $2 AND label = '17'`,
+      [seed.tenantId, seed.technologies.postgres],
+    );
+    assert.deepEqual(completed, { catalog_key: 'postgresql:17', dated: true }, 'the typed version became the catalog one');
     const audits = await runner.query(
       `SELECT source, source_ref FROM audit_log
         WHERE tenant_id = $1 AND table_name = 'technologies' AND record_id = $2 AND source = 'ai_chat'`,
@@ -2728,6 +3149,37 @@ async function testTechnologyAlertsNullPropagationCard(harness: Harness) {
   });
 }
 
+/** An operating system nobody decided on: a "no" is a choice, and the undo gives the default back. */
+async function testTechnologyAlertsUndecidedSystem(harness: Harness) {
+  await withSeededTransaction(harness, async (runner, seed) => {
+    const ctx = context(seed, runner, 'technology-alerts-undecided-system');
+    await runner.query(
+      `UPDATE technologies SET family = 'operating_system', vulnerability_alerts = false, vulnerability_alerts_chosen = false WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.technologies.sles]);
+    await runner.query(`UPDATE technology_versions SET vulnerability_alerts = NULL WHERE tenant_id = $1 AND technology_id = $2`, [seed.tenantId, seed.technologies.sles]);
+    const read = async () => (await harness.tools.execute(ctx, 'get_entity_detail', { entity_type: 'technologies', entity_id: seed.technologies.sles }) as any).data;
+    const stored = async () => (await runner.query(
+      `SELECT vulnerability_alerts AS alerts, vulnerability_alerts_chosen AS chosen FROM technologies WHERE tenant_id = $1 AND id = $2`,
+      [seed.tenantId, seed.technologies.sles]))[0];
+    assert.deepEqual([(await read()).vulnerability_alerts, (await read()).operating_system_alerts], [false, 'the servers whose exact version is known']);
+
+    const preview = await executeToolPreview(harness, ctx, 'set_technology_vulnerability_alerts', { technology: 'SUSE Linux Enterprise Server', enabled: false });
+    assert.equal(preview.changes.technology_vulnerability_alerts.to, '- off');
+    await approvePreview(harness, ctx, preview);
+    assert.deepEqual(await stored(), { alerts: false, chosen: true });
+    assert.equal((await read()).operating_system_alerts, null);
+    await expectRejects(
+      () => harness.previews.createPreview(ctx, 'set_technology_vulnerability_alerts', { technology: 'SUSE Linux Enterprise Server', enabled: false }),
+      /^Nothing to change/,
+    );
+
+    const undo = await harness.tools.execute(ctx, 'undo_preview', { preview_id: preview.preview_id }) as any;
+    assert.equal(undo.changes.technology_vulnerability_alerts.to, '- the default for operating systems');
+    await approvePreview(harness, ctx, undo);
+    assert.deepEqual(await stored(), { alerts: false, chosen: false }, 'nobody has decided any more');
+  });
+}
+
 /** A base release and one of its service packs in the same request are refused at the preview. */
 async function testTechnologyAlertsBaseAndPackRefused(harness: Harness) {
   await withSeededTransaction(harness, async (runner, seed) => {
@@ -2749,6 +3201,7 @@ async function run() {
     await testCreatedVersion(harness);
     await testDeploymentServers(harness);
     await testServerOnly(harness);
+    await testExactNumber(harness);
     await testRemoveOneDeclaration(harness);
     await testRemoveAllDeclarations(harness);
     await testAlreadyAndAbsent(harness);
@@ -2758,6 +3211,9 @@ async function run() {
     await testDriftIsRefused(harness);
     await testRights(harness);
     await testOperatingSystemIsRefused(harness);
+    await testVersionMoveKeepsNotesAndProvenance(harness);
+    await testVersionMoveLeavesHiddenApplications(harness);
+    await testVersionMoveGoneOrChangedIsRefused(harness);
     await testUnknownTechnologyNamesTheScreen(harness);
     await testCardInFrenchEscapesLabels(harness);
     await testNewVersionAppearingBetweenPreviewAndApproval(harness);
@@ -2768,6 +3224,8 @@ async function run() {
     await testUndoRequiresTheExactServerLinkItAdded(harness);
     await testApplicationsRightIsReverifiedAtExecutionAndUndo(harness);
     await testTechnologyFreeCreate(harness);
+    await testTechnologyFromCveName(harness);
+    await testKnownProducts(harness);
     await testTechnologyUnknownFamilyIsRefused(harness);
     await testTechnologyAdoption(harness);
     await testTechnologyCatalogAmbiguousAndFreeOnRequest(harness);
@@ -2795,6 +3253,7 @@ async function run() {
     await testTechnologyAlertsUndoServicePacksExactly(harness);
     await testTechnologyAlertsUndoFinalReadDiverges(harness);
     await testTechnologyAlertsNullPropagationCard(harness);
+    await testTechnologyAlertsUndecidedSystem(harness);
     await testTechnologyAlertsBaseAndPackRefused(harness);
     await testTechnologyDetailRead(harness);
     await testTechnologyNewToolRights(harness);

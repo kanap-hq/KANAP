@@ -3,6 +3,7 @@ import type { EntityManager } from 'typeorm';
 import { isPaddedReferenceNumber, parseItemNumber } from '../common/parse-item-number';
 import { budgetLineReference } from '../spend/budget-nature';
 import type { AiContextEntityType, AiQueryEntityType, AiSearchEntityType } from './ai.types';
+import { everyKind, kindAnd, softwareMoved, softwareReference, type SoftwareKind } from '../technologies/software-kind';
 
 /** Any uuid shape (not only v1-v5). */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +47,12 @@ const REFERENCE_LOOKUPS: Record<string, { pattern: RegExp; sql: string; value: (
   },
   technologies: {
     pattern: /^TEC-?(\d+)$/i,
-    sql: 'SELECT id FROM technologies WHERE tenant_id = $1 AND item_number = $2 LIMIT 1',
+    sql: `SELECT id FROM technologies WHERE tenant_id = $1 AND item_number = $2${kindAnd(null, ['technology'])} LIMIT 1`,
+    value: Number,
+  },
+  utilities: {
+    pattern: /^UTI-?(\d+)$/i,
+    sql: `SELECT id FROM technologies WHERE tenant_id = $1 AND item_number = $2${kindAnd(null, ['utility'])} LIMIT 1`,
     value: Number,
   },
   suppliers: {
@@ -84,6 +90,7 @@ const ITEM_NUMBER_PREFIXES: Readonly<Record<string, string>> = {
   documents: 'DOC',
   incidents: 'INC',
   technologies: 'TEC',
+  utilities: 'UTI',
   suppliers: 'SUP',
   companies: 'COMP',
   contacts: 'CTCT',
@@ -100,8 +107,28 @@ export function entityNotFound(entityType: string, value: string): NotFoundExcep
 }
 
 /**
+ * A software keeps its number when it changes type: an old `TEC-29` says where the record is now,
+ * never "not found". The applications a software is are not named: their read is another right.
+ */
+export async function assertSoftwareNotMoved(manager: Pick<EntityManager, 'query'>, tenantId: string, value: string, itemNumber: number): Promise<void> {
+  const [row]: Array<{ kind: SoftwareKind }> = await manager.query(
+    `SELECT kind FROM technologies WHERE tenant_id = $1 AND item_number = $2${everyKind('says which type the software now is')} LIMIT 1`,
+    [tenantId, itemNumber],
+  );
+  if (!row) return;
+  const reference = softwareReference(row.kind, itemNumber);
+  const family = row.kind === 'utility' ? 'utilities' : 'technologies';
+  throw softwareMoved(
+    reference
+      ? `${value} changed type: it is now ${reference}, read on ${family}.`
+      : `${value} changed type: it is now the software of an application, read on that application (get_entity_detail on applications, \`software\`).`,
+    { kind: row.kind, reference },
+  );
+}
+
+/**
  * Resolve an AI tool's `entity_id` to the row's uuid when it is a uuid or the family's business
- * reference (APP-1, AST-3, PRJ-12, REQ-7, T-42, INC-2, TEC-5, SUP-3, COMP-1, CTCT-2, DEPT-4, CTR-2), in the
+ * reference (APP-1, AST-3, PRJ-12, REQ-7, T-42, INC-2, TEC-5, UTI-5, SUP-3, COMP-1, CTCT-2, DEPT-4, CTR-2), in the
  * caller's tenant. Returns null when
  * the value is neither, so the caller decides how to search; a well-formed reference that matches
  * no row throws the same "not found" as an unknown name. Access checks stay with the service that
@@ -121,7 +148,10 @@ export async function resolveAiEntityReference(
   // SUP-013 is no reference (an ERP ID is written so): the caller searches it as text.
   if (isPaddedReferenceNumber(ITEM_NUMBER_PREFIXES[entityType], number)) return null;
   const rows: Array<{ id: string }> = await manager.query(lookup.sql, [tenantId, lookup.value(number)]);
-  if (rows.length === 0) throw entityNotFound(entityType, value);
+  if (rows.length === 0) {
+    if (entityType === 'technologies' || entityType === 'utilities') await assertSoftwareNotMoved(manager, tenantId, value.toUpperCase(), Number(number));
+    throw entityNotFound(entityType, value);
+  }
   return String(rows[0].id);
 }
 

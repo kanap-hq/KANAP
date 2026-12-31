@@ -37,7 +37,7 @@ import { seedPerson, type Level, type Person } from './record-history.fixtures';
 
 type Seeded = { id: string; label: string; key: string; whereKey?: string; whereValue?: string; managed?: string };
 
-const FLAGS = ['SINGLE_TENANT', 'STRIPE_BILLING', 'ENTRA_SSO', 'AI_SETTINGS_ENABLED', 'AI_MCP_ENABLED'] as const;
+const FLAGS = ['SINGLE_TENANT', 'STRIPE_BILLING', 'ENTRA_SSO', 'AI_SETTINGS_ENABLED', 'AI_MCP_ENABLED', 'VULNERABILITY_FEED_ENABLED'] as const;
 const savedFlags = Object.fromEntries(FLAGS.map((flag) => [flag, (Features as any)[flag]]));
 
 function setMode(mode: 'cloud' | 'onprem') {
@@ -46,6 +46,7 @@ function setMode(mode: 'cloud' | 'onprem') {
   (Features as any).ENTRA_SSO = true;
   (Features as any).AI_SETTINGS_ENABLED = true;
   (Features as any).AI_MCP_ENABLED = true;
+  (Features as any).VULNERABILITY_FEED_ENABLED = true;
 }
 
 function restoreFlags() {
@@ -267,10 +268,10 @@ async function testCards(tenantId: string, rows: Seeded[]) {
   const labelOf = (id: string) => rows.find((row) => row.id === id)!;
   const infrastructure = await seedPersonFor(tenantId, 'Infrastructure admin', { administrator: false, permissions: { infrastructure: 'admin' } });
   const viaInfra = await read(tenantId, infrastructure, 'org.integrations', 'organization');
-  assert.deepEqual(viaInfra.items.map((item) => labelOf(item.id).whereValue), ['netbox'], 'the Netbox card only, for an infrastructure administrator');
+  assert.deepEqual(viaInfra.items.map((item) => labelOf(item.id).label === 'ai_settings' ? 'glpi connection' : labelOf(item.id).whereValue).sort(), ['glpi', 'netbox'], 'Netbox and the switch of the GLPI inventory, not the connection of GLPI, for an infrastructure administrator');
   const ai = await seedPersonFor(tenantId, 'AI admin', { administrator: false, permissions: { ai_settings: 'admin' } });
   const viaAi = await read(tenantId, ai, 'org.integrations', 'organization');
-  assert.deepEqual(viaAi.items.map((item) => labelOf(item.id).label === 'ai_settings' ? 'glpi' : labelOf(item.id).whereValue).sort(), ['glpi', 'prtg'], 'GLPI and PRTG, not Netbox, for an AI settings administrator');
+  assert.deepEqual(viaAi.items.map((item) => labelOf(item.id).label === 'ai_settings' ? 'glpi' : labelOf(item.id).whereValue).sort(), ['glpi', 'glpi', 'prtg'], 'GLPI (its connection and its inventory) and PRTG, not Netbox, for an AI settings administrator');
 }
 
 async function testInstallationOnAiPage(tenantId: string, rows: Seeded[], admin: Person) {

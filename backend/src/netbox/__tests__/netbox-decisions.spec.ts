@@ -1,6 +1,6 @@
 import * as assert from 'node:assert/strict';
 import { BadRequestException } from '@nestjs/common';
-import { parseNetboxDecisions } from '../netbox-sync.service';
+import { parseNetboxDecisions, parseNetboxRetired } from '../netbox-sync.service';
 
 // The choices a preview dialog sends with a preview or a run. They decide
 // whether an asset gets created or overwritten, so a body that cannot be read
@@ -53,5 +53,12 @@ refused([{ external_type: 'device', external_id: '1', action: 'link', asset_id: 
 refused(Array.from({ length: 1001 }, (_, index) => ({
   external_type: 'device', external_id: String(index + 1), action: 'ignore',
 })));
+
+// The records whose asset is retired: ids alone, each one once.
+assert.deepEqual(parseNetboxRetired(undefined), []);
+assert.deepEqual(parseNetboxRetired([ASSET, ASSET]), [ASSET]);
+for (const wrong of ['all', [null], ['AST-12'], [{ id: ASSET }], Array.from({ length: 1001 }, () => ASSET)]) {
+  assert.throws(() => parseNetboxRetired(wrong), /could not be read/);
+}
 
 console.log('netbox-decisions.spec.ts OK');

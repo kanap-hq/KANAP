@@ -11,7 +11,6 @@ import { DATA_ACCESS_READ_ONLY_CONTRACT_MESSAGE } from '../contract-write-checks
 import { DATA_ACCESS_CHARGEBACK_COMPANY_MESSAGE } from '../../spend/chargeback-report.service';
 import { DATA_ACCESS_READ_ONLY_TASK_MESSAGE, DATA_ACCESS_TASK_DELETE_MESSAGE } from '../../tasks/task-data-access';
 import { DATA_ACCESS_RESERVED_MESSAGE, DataAccessReservedException } from '../reserved-operations';
-import { CONVERSION_HIDDEN_LINES_MESSAGE } from '../../technologies/application-conversion.service';
 import { DATA_ACCESS_LIMITED_MESSAGE, mapDatabaseError } from '../../common/filters/database-error.mapping';
 import { DataAccessHiddenLinesException } from '../hidden-links';
 
@@ -91,23 +90,10 @@ function testHiddenLinks() {
   console.log('  hidden links: owner, lines and contracts, the refusal keeps its count: OK');
 }
 
-function testConstructedConversion() {
-  // The application conversion counts its hidden lines: it passes its reason and params itself.
-  const body = bodyOf(new DataAccessLimitedException(CONVERSION_HIDDEN_LINES_MESSAGE, {
-    reason: 'hiddenLinks',
-    params: { owner: 'application', lines: 2, contracts: 0 },
-  }));
-  assert.equal(body.reason, 'hiddenLinks');
-  assert.deepEqual(body.params, { owner: 'application', lines: 2, contracts: 0 });
-  assert.equal(body.message, CONVERSION_HIDDEN_LINES_MESSAGE);
-  console.log('  constructed hidden lines: reason and params passed explicitly: OK');
-}
-
 function run() {
   testConstants();
   testPolicyRefusal();
   testHiddenLinks();
-  testConstructedConversion();
   console.log('data-access-reasons.spec: ok');
 }
 

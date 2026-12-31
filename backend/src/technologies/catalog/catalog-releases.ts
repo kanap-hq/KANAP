@@ -9,7 +9,10 @@ import type { CatalogProduct, CatalogVersion } from './technology-catalog.servic
  * `cpeVersionOf` gives back the `cpe_version` of every shipped version.
  */
 
-/** Versions kept per product: the newest released ones, at most this many. */
+/**
+ * Versions kept per product: the newest released ones, this many, and past them every version still
+ * maintained. A long-term release outlives the short ones that followed it (Java 17, 11 and 8, MySQL 8.4).
+ */
 export const MAX_VERSIONS = 8;
 /** Versions whose last support ended more than this many years ago are left out. */
 export const ENDED_YEARS_KEPT = 4;
@@ -34,6 +37,8 @@ export type EndoflifeRelease = {
   eolFrom?: unknown;
   eoesFrom?: unknown;
   isLts?: unknown;
+  isMaintained?: unknown;
+  latest?: unknown;
 };
 
 type CpeVersionRule = {
@@ -98,6 +103,8 @@ const CPE_VERSION_RULES: Record<string, CpeVersionRule> = {
   'ibm-websphere': { stripTrain: true },
   // Cortex XDR community edition: the label `7.9.103-ce` is the NVD version `7.9.103`.
   'cortex-xdr': { patterns: [[/^7\.9\.103-ce$/i, '7.9.103']] },
+  // FileMaker Server 2026 is version 26 in the CVE, 2025 is 22, 2024 is 21, 2023 is 20.
+  filemaker: { patterns: [[/^2023$/, '20'], [/^2024$/, '21'], [/^2025$/, '22'], [/^2026$/, '26']] },
 };
 
 /** Leading segments the matching compares for this catalog entry, or null when it compares in full. */
@@ -131,6 +138,13 @@ export const SUPPORT_RULES: Record<string, 'eol_then_paid' | 'active_then_eol'> 
   'ibm-aix': 'eol_then_paid',
   'ibm-i': 'eol_then_paid',
   'oracle-solaris': 'eol_then_paid',
+  // One published end of support each.
+  freebsd: 'eol_then_paid',
+  openbsd: 'eol_then_paid',
+  'centos-stream': 'eol_then_paid',
+  opensuse: 'eol_then_paid',
+  photon: 'eol_then_paid',
+  'suse-linux-micro': 'eol_then_paid',
 };
 
 /**
@@ -176,14 +190,20 @@ type OsRelease = { name: string; label: string | null; isLts: boolean };
  * → `2018.03`; `2` and `2023` stay). AIX collapses a technology level to the release (`7.3.4` →
  * `7.3`) and stores that label as the version key, so the next level updates the same version.
  * Windows Server also folds several cycles onto one label; those keys already shipped, so they stay
- * the cycle name. Solaris stores the first Solaris 11 release as `11.0`.
+ * the cycle name. Solaris stores the first Solaris 11 release as `11.0`. FreeBSD keeps the numbered
+ * releases (`releng/15.2` → `15.2`) and leaves the `stable/15` branches out.
  */
-const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string }> = {
+const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean; label?: (release: OsRelease) => string; builds?: Record<string, string> }> = {
   'windows-server': {
     keep: (release) => !/-(sac|ac)$/i.test(release.name),
     label: (release) => {
       const cleaned = cleanLabel(release.label, release.name);
       return cleaned.replace(/^Windows Server\s+/i, '').replace(/\s+SP\d+$/i, '') || cleaned;
+    },
+    // Twin of WINDOWS_SERVER_BUILDS: the start of every number of a release.
+    builds: {
+      2025: '10.0.26100', 2022: '10.0.20348', 2019: '10.0.17763', 2016: '10.0.14393', '2012 R2': '6.3', 2012: '6.2',
+      '2008 R2': '6.1', 2008: '6.0', 2003: '5.2', 2000: '5.0',
     },
   },
   ubuntu: {
@@ -217,6 +237,12 @@ const OS_RELEASE_RULES: Record<string, { keep?: (release: OsRelease) => boolean;
       return cleaned === '11' ? '11.0' : cleaned;
     },
   },
+  freebsd: {
+    keep: (release) => /^\d+\.\d+$/.test(release.name),
+    label: (release) => release.name,
+  },
+  // The CVE write 0.66 where the label says 66.
+  metabase: { label: (release) => release.name },
 };
 
 /** The CPE product of the release `label` of an entry with one product per release, or null. */
@@ -299,8 +325,8 @@ const day = realDay;
 
 /**
  * The versions of an entry from its release cycles (`versionsOf` of the script): released by
- * `today`, the newest first, at most `MAX_VERSIONS`, none whose last support ended more than
- * `ENDED_YEARS_KEPT` years ago, one per label and per key. An operating system keeps every version
+ * `today`, the newest first, the first `MAX_VERSIONS` and those still maintained past them, none whose
+ * last support ended more than `ENDED_YEARS_KEPT` years ago, one per label and per key. An operating system keeps every version
  * whose last support ends on `OS_SUPPORT_ENDED_SINCE` or later, with its `OS_RELEASE_RULES`.
  *
  * What a live answer may hold is checked here, before anything reaches the cache: a cycle whose
@@ -317,7 +343,7 @@ export function versionsOfReleases(
 ): CatalogVersion[] {
   // SUPPORT_RULES names every operating system of the catalog (the spec checks it).
   const os = Object.prototype.hasOwnProperty.call(SUPPORT_RULES, catalogKey);
-  const osRules = os ? OS_RELEASE_RULES[catalogKey] : undefined;
+  const osRules = OS_RELEASE_RULES[catalogKey];
   const cutoff = os ? OS_SUPPORT_ENDED_SINCE : `${Number(today.slice(0, 4)) - ENDED_YEARS_KEPT}${today.slice(4)}`;
   const out: CatalogVersion[] = [];
   const seen = new Set<string>();
@@ -352,6 +378,9 @@ export function versionsOfReleases(
     const eoes = day(release.eoesFrom);
     const lastEnd = [eoas, eol, eoes].filter((d): d is string => !!d).sort().at(-1) ?? null;
     if (lastEnd && lastEnd < cutoff) continue;
+    // Without an end date, as endoflife.date says (InfluxDB 2). Not a channel, which has no number (Jenkins Regular).
+    const maintained = lastEnd ? lastEnd >= today : release.isMaintained === true && /\d/.test(String(release.label ?? rawName));
+    if (!os && out.length >= MAX_VERSIONS && !maintained) continue;
     const rawLabel = typeof release.label === 'string' ? release.label.slice(0, RAW_TEXT_MAX) : null;
     const osRelease: OsRelease = { name: rawName, label: rawLabel, isLts: release.isLts === true };
     if (osRules?.keep && !osRules.keep(osRelease)) continue;
@@ -368,18 +397,25 @@ export function versionsOfReleases(
     // AIX: the key is the folded label (`7.3`), and nothing matches on a technology level.
     // Windows Server folds service packs the same way; its keys shipped, so they stay the cycle name.
     const folded = catalogKey === 'ibm-aix';
+    const build = osRules?.builds?.[label];
     out.push({
       key: folded ? label : name,
       label,
       cpe_version: cpeVersionOf(label, catalogKey),
-      build_prefixes: folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
+      build_prefixes: build ? [build] : folded ? [] : (name !== label && /^\d+(\.\d+)*$/.test(name) ? [name] : []),
       release_date: releaseDate,
       standard_support_end: standard,
       extended_support_end: extended === standard ? null : extended,
+      ...latestOf(release),
     });
-    if (!os && out.length >= MAX_VERSIONS) break;
   }
   return out;
+}
+
+/** The last number published in a cycle, when endoflife.date names one that is a number. */
+function latestOf({ latest }: EndoflifeRelease): { latest?: string } {
+  const name = (latest as { name?: unknown } | null | undefined)?.name;
+  return typeof name === 'string' && /^\d[\w.+~-]{0,99}$/.test(name) ? { latest: name } : {};
 }
 
 /**
@@ -398,10 +434,10 @@ export function mergeVersions(shipped: readonly CatalogVersion[], live: readonly
     return fresh ? { ...v, standard_support_end: fresh.standard_support_end, extended_support_end: fresh.extended_support_end } : { ...v };
   });
   const labels = new Set(merged.map((v) => v.label.toLowerCase()));
-  for (const v of live) {
+  for (const { latest: _latest, ...v } of live) {
     if (shippedKeys.has(v.key) || labels.has(v.label.toLowerCase())) continue;
     labels.add(v.label.toLowerCase());
-    merged.push({ ...v });
+    merged.push(v);
   }
   return merged.sort((a, b) => String(b.release_date ?? '').localeCompare(String(a.release_date ?? '')) || a.key.localeCompare(b.key));
 }
@@ -520,6 +556,44 @@ export function valuesOf(version: CatalogVersion): CatalogVersionValues {
     extended_support_end: version.extended_support_end ?? null,
     cpe_version: version.cpe_version ?? null,
   };
+}
+
+const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
+const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
+
+/**
+ * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
+ * two dates would contradict each other (extended before standard); returns the fields put back.
+ */
+export function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
+  if (consistent(target)) return [];
+  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
+  for (const field of moved) {
+    if (consistent({ ...target, [field]: current[field] })) {
+      target[field] = current[field];
+      return [field];
+    }
+  }
+  for (const field of moved) target[field] = current[field];
+  return moved;
+}
+
+/**
+ * A version typed by hand that the catalog holds under the same label: it receives the catalog's
+ * values where it has none, and keeps those a person gave. `memo`: what `catalog_state` records
+ * for it, so that a later sync leaves the person's values; `kept`: the fields a catalog date was
+ * not applied to, because it would contradict the other one.
+ */
+export function completeTypedVersion(current: CatalogVersionValues, next: CatalogVersionValues) {
+  const target: CatalogVersionValues = {
+    standard_support_end: current.standard_support_end ?? next.standard_support_end,
+    extended_support_end: current.extended_support_end ?? next.extended_support_end,
+    cpe_version: current.cpe_version ?? next.cpe_version,
+  };
+  const kept = keepConsistent(target, current);
+  const memo: CatalogVersionValues = { ...next };
+  for (const field of kept) memo[field] = current[field];
+  return { target, memo, kept };
 }
 
 /** The state of a technology that has just received everything `product` offers. */

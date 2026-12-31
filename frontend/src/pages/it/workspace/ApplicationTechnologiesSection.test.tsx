@@ -11,7 +11,7 @@ import deIt from '../../../locales/de/it.json';
 import enIt from '../../../locales/en/it.json';
 import esIt from '../../../locales/es/it.json';
 import frIt from '../../../locales/fr/it.json';
-import ApplicationTechnologiesSection from './ApplicationTechnologiesSection';
+import ApplicationTechnologiesSection, { versionsOnScreen } from './ApplicationTechnologiesSection';
 import type { ApplicationRelationsData } from './ApplicationRelationsTab';
 
 const translation = {
@@ -103,7 +103,7 @@ function renderSection(data: ApplicationRelationsData) {
     if (url === '/technologies/tec-3/versions') return { data: { items: [{ id: 'v-9', label: '9.0' }] } } as never;
     throw new Error(`unexpected GET ${url}`);
   });
-  render(
+  return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter initialEntries={['/it/applications/app-1/operations']}>
@@ -359,6 +359,48 @@ describe('ApplicationTechnologiesSection', () => {
     fireEvent.click(await screen.findByRole('option', { name: '9.0' }));
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tec-3/application-links/lnk-3', { technology_version_id: 'v-9' }));
     expect(screen.getByTestId('location').textContent).toBe('/it/applications/app-1/operations');
+  });
+
+  it('shows the exact numbers, declared or on the servers, and changes the declared one', async () => {
+    mocked.patch.mockResolvedValue({ data: { ok: true } } as never);
+    const data = relations();
+    renderSection({
+      ...data,
+      technologies: data.technologies!.map((row) => (row.id === 'tec-3'
+        ? { ...row, versions: ['9.0'], installed_versions: ['9.0.80', '9.0.91'], declarations: [{ link_id: 'lnk-3', technology_version_id: 'v-9', version_label: '9.0', installed_version: '9.0.80' }] }
+        : row.id === 'tec-1' ? { ...row, installed_versions: ['15.0.4430'] } : row)),
+    });
+    const change = await screen.findByRole('button', { name: 'workspace.application.relations.technologyServers.changeVersion(name=Tomcat)' });
+    // One version to read: the number says the version it is of. A build of Windows does not, and stands beside it.
+    expect(change.textContent).toBe('9.0.80');
+    expect(change.closest('td')?.textContent).toBe('9.0.80, 9.0.91');
+    expect(screen.getByText('15.0.4430').closest('td')?.textContent).toBe('2019 15.0.4430');
+    fireEvent.click(change);
+    const field = await screen.findByLabelText('workspace.technology.versionPicker.exact');
+    fireEvent.change(field, { target: { value: '9.0.91' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tec-3/application-links/lnk-3', { installed_version: '9.0.91' }));
+  });
+
+  it('leaves out what a server says better than the declaration', async () => {
+    const data = relations();
+    const show = (over: Record<string, unknown>) => renderSection({ ...data, technologies: data.technologies!.map((row) => (row.id === 'tec-3' ? { ...row, declared: true, hosted: true, ...over } : row)) });
+    const cell = async () => (await screen.findByRole('cell', { name: /Tomcat/ })).closest('tr')!.querySelectorAll('td');
+    const blank = { link_id: 'lnk-3', technology_version_id: null, version_label: null, installed_version: null };
+    const view = show({ versions: ['13', '16'], installed_versions: ['16.1'], version_unknown: true, declarations: [blank] });
+    expect([...await cell()].map((td) => td.textContent)).toContain('13, 16.1');
+    expect(screen.queryByRole('button', { name: 'workspace.application.relations.technologyServers.changeVersion(name=Tomcat)' })).toBeNull();
+    view.unmount();
+    // Nothing better is known: the declaration stays, to be completed.
+    show({ versions: [], installed_versions: [], version_unknown: true, declarations: [blank] });
+    expect((await screen.findByRole('button', { name: 'workspace.application.relations.technologyServers.changeVersion(name=Tomcat)' })).textContent).toBe('—');
+  });
+
+  it('writes each version once: the number in its place, or beside it', () => {
+    expect(versionsOnScreen(['13', '16'], ['16.1', '16.4'])).toEqual({ said: ['13', '16.1', '16.4'], beside: [] });
+    expect(versionsOnScreen(['1', '1.24'], ['1.24.0'])).toEqual({ said: ['1', '1.24.0'], beside: [] });
+    expect(versionsOnScreen(['2022'], ['10.0.20348.2000'])).toEqual({ said: ['2022'], beside: ['10.0.20348.2000'] });
+    expect(versionsOnScreen(['9.0'], [], new Set(['9.0']))).toEqual({ said: [], beside: [] });
   });
 
   it('records a declaration on a server when no server of the application carries it', async () => {

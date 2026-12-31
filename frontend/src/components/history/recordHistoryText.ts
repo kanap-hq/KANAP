@@ -66,6 +66,10 @@ export type RecordHistoryChange = {
   /** The data access node of a person a change names (`data_access_node`), and its level. */
   node?: RecordHistoryAccessNode;
   access?: string;
+  /** The other end of a technology link whose exact number changed (`installed_version`). */
+  on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
+  /** The inventory that filled that number on a link it did not write. */
+  filled_by?: string;
 };
 export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
@@ -75,7 +79,7 @@ export type RecordHistorySubject = {
     | 'supplier' | 'budget_line'
     | 'sub_item' | 'leg' | 'set' | 'binding' | 'person' | 'compliance_item' | 'instance' | 'assignment' | 'business_process'
     | 'phase' | 'milestone' | 'time_entry' | 'team' | 'dependency' | 'document' | 'cost_rate' | 'cost_share' | 'cost_item'
-    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_action';
+    | 'cost_baseline' | 'interface_instance' | 'interface_job' | 'end_of_support_action' | 'container';
   label?: string | null;
   /** A deployment (or a server of it) whose environment holds several, or which has a name: the rest of its label beside the environment in `label`. */
   deployment?: { name: string | null; companies: Array<{ id: string; name: string }> | null; shared: boolean; application?: string | null };
@@ -136,7 +140,7 @@ const MEASURE_LABEL_KEYS: Readonly<Record<string, string>> = {
 const EVENT_KINDS = new Set([
   'link', 'attachment', 'contact', 'application', 'technology', 'asset', 'contract', 'project', 'request', 'task', 'line', 'value',
   'supplier', 'budget_line', 'relation_contains', 'relation_depends_on', 'member', 'owner_it', 'owner_business', 'operating_system',
-  'sub_item', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
+  'sub_item', 'container', 'person', 'owner', 'company', 'dependency', 'country', 'key_identifier', 'interface_leg',
   'mapping_set', 'mapping_group', 'mapping_rule', 'middleware', 'renewal_task', 'instance', 'assignment', 'department', 'suite', 'business_process',
   'task_owner', 'task_viewer', 'phase', 'milestone', 'time_entry', 'it_team', 'business_team',
   'role', 'permission', 'data_access_node', 'covered_member', 'job_message',
@@ -168,7 +172,7 @@ const UNNAMED_KINDS = [
   'analytics_axis', 'analytics_category', 'contributor', 'line',
   'document', 'document_folder', 'document_library', 'document_type',
   'relation', 'member', 'hardware', 'support', 'technology_version', 'owner', 'vulnerability',
-  'sub_item', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
+  'sub_item', 'container', 'leg', 'set', 'binding', 'person', 'instance', 'assignment',
   'phase', 'milestone', 'time_entry', 'team', 'dependency', 'criterion_value', 'role',
   'deployment',
 ] as const;
@@ -355,6 +359,7 @@ export function historySubjectText(subject: RecordHistorySubject, t: Translate, 
   if (subject.kind === 'sub_item') {
     return subject.label ? t('auditLogs.history.subItem', { name: subject.label }) : null;
   }
+  if (subject.kind === 'container') return subject.label ? t('auditLogs.history.container', { name: subject.label }) : null;
   if (subject.kind === 'leg' || subject.kind === 'set') {
     if (!subject.label) return null;
     return table === 'connections'
@@ -679,6 +684,20 @@ function effortAllocationLine(change: RecordHistoryChange, context: HistoryTextC
   };
 }
 
+/** A link of a technology moved to another version, under the other end's name: "ubuntu-01: 22.04 → 22.04 LTS". */
+function linkVersionLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
+  const name = typeof change.dimension === 'string' && change.dimension.trim()
+    ? change.dimension.trim()
+    : isHiddenReference(change.dimension)
+      ? (change.dimension.deleted ? deletedRecord : unnamedRecord)(change.dimension.kind, context.t)
+      : unnamedRecord('record', context.t);
+  return {
+    label: name,
+    ...(has(change, 'before') ? { before: historyValueText(change.before, 'version', context) } : {}),
+    ...(has(change, 'after') ? { after: historyValueText(change.after, 'version', context) } : {}),
+  };
+}
+
 /** A link whose address alone changed, under its label: "Link Specification changed: old → new". */
 function linkChangedLine(change: RecordHistoryChange, context: HistoryTextContext): HistoryLine {
   const name = typeof change.dimension === 'string' ? change.dimension.trim() : '';
@@ -979,8 +998,20 @@ function fieldLine(change: RecordHistoryChange, context: HistoryTextContext): Hi
     if (people) return people;
   }
   if (change.field === 'dimension') return dimensionLine(change, context);
+  // The exact number of a link, with the server, the application or the technology it belongs to.
+  if (change.field === 'installed_version' && (isReference(change.on) || isHiddenReference(change.on))) {
+    const name = `${auditFieldLabel(change.field, context.t, context.table)}, ${namedValue(change.on, 'record', context.t)}`;
+    return {
+      label: change.filled_by
+        ? context.t('auditLogs.history.numberFilledBy', { name, source: context.t(`it:pages.inventory.sources.${change.filled_by}`, { defaultValue: change.filled_by }) })
+        : name,
+      ...(has(change, 'before') ? { before: historyValueText(change.before, change.field, context) } : {}),
+      after: historyValueText(change.after, change.field, context),
+    };
+  }
   if (change.field === 'criterion') return criterionLine(change, context);
   if (change.field === 'link') return linkChangedLine(change, context);
+  if (change.field === 'link_version') return linkVersionLine(change, context);
   if (change.field === 'effort_allocation_it' || change.field === 'effort_allocation_business') {
     return effortAllocationLine(change, context);
   }

@@ -24,6 +24,7 @@ import { attachCatalogScreen, type CatalogScreen } from './catalog/catalog-scree
 import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { TechnologyLinksCsvService, type LinkFileImportRequest } from './technology-links-csv.service';
 import { TechnologyLinksService, type ApplicationsReach, type LinkInput } from './technology-links.service';
+import { kindAnd, softwareReferenceSql, type RecordKind } from './software-kind';
 import { requireManager } from './technology-rows';
 import { csvExportFormat } from '../common/csv/csv-export.service';
 import { csvCallerAccess } from '../common/csv/csv-field.types';
@@ -34,14 +35,19 @@ import { parseExportFormat, type ExportFileFormat } from '../common/xlsx/format'
 
 export { hasLevel };
 
-/** The picker of technologies (`useLookupPicker`): name first, the editor and reference searched too; retired ones not offered. */
-export const TECHNOLOGY_LOOKUP: LookupSpec = {
+/**
+ * The picker of one kind of record (`useLookupPicker`): name first, the editor and reference searched too; retired
+ * technologies not offered. A chosen row read by its id shows whatever its kind became.
+ */
+const softwareLookup = (kind: RecordKind): LookupSpec => ({
   table: 'technologies',
-  columns: { id: 't.id', name: 't.name', editor: 't.editor', family: 't.family', reference: `'TEC-' || t.item_number`, lifecycle: 't.lifecycle' },
+  columns: { id: 't.id', kind: 't.kind', name: 't.name', editor: 't.editor', family: 't.family', reference: softwareReferenceSql('t'), lifecycle: 't.lifecycle' },
   label: 't.name',
-  search: ['t.editor', `'TEC-' || t.item_number`],
-  offered: `t.lifecycle <> 'retired'`,
-};
+  search: ['t.editor', softwareReferenceSql('t')],
+  offered: `${kind === 'technology' ? `t.lifecycle <> 'retired'` : 'true'}${kindAnd('t', [kind])}`,
+});
+export const TECHNOLOGY_LOOKUP = softwareLookup('technology');
+export const UTILITY_LOOKUP = softwareLookup('utility');
 
 /** `dry_run=true` on the query, or `dry_run: true` in the body. The query wins when it is sent. */
 function dryRunRequested(query: string | undefined, body: unknown): boolean {
@@ -197,12 +203,37 @@ export class TechnologiesController {
     return this.catalog.notAdopted({ q, family, language }, this.opts(ctx));
   }
 
+  /** The names published on CVE.org for `q` that no catalog entry carries, each with its number of CVE and the technology it leads to. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get('cve-names')
+  cveNameOffers(@Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    const { manager, tenantId } = this.opts(ctx);
+    return this.cveNames.offers(manager, tenantId, q, () => this.catalog.cveNames(manager, q));
+  }
+
   /** Adopt a catalog entry: the technology, its versions and its CPE identifiers. Idempotent. */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')
   @Post('adopt')
   adopt(@Body() body: { catalog_key?: string; language?: string }, @Tenant() ctx: TenantRequest) {
     return this.catalog.adopt(String(body?.catalog_key ?? ''), { ...this.opts(ctx), language: body?.language });
+  }
+
+  /** The typed versions the catalog writes otherwise, with what is linked to them (`versionMoves`). */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/version-moves')
+  async versionMoves(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.links.versionMoves(id, this.opts(ctx), await this.applicationsReach(ctx));
+  }
+
+  /** Moves the links of one typed version, `{ from_version_id, to_version_id }`, to the catalog version. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/version-moves')
+  async moveToVersion(@Param('id') id: string, @Body() body: { from_version_id?: string; to_version_id?: string }, @Tenant() ctx: TenantRequest) {
+    return this.links.moveToVersion(id, body, this.opts(ctx), await this.applicationsReach(ctx));
   }
 
   @UseGuards(PermissionGuard)
@@ -380,6 +411,22 @@ export class TechnologiesController {
     return this.svc.createVersion(id, body, this.opts(ctx));
   }
 
+  /** The versions the published vulnerabilities cite and the technology does not have, newest first. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'reader')
+  @Get(':id/version-suggestions')
+  versionSuggestions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.svc.citedVersions(id, this.opts(ctx));
+  }
+
+  /** Several versions at once, `{ labels }`: all of them or none; one already there is no error. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('infrastructure', 'member')
+  @Post(':id/versions/bulk')
+  createVersions(@Param('id') id: string, @Body() body: { labels?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.svc.createVersions(id, body?.labels, this.opts(ctx));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')
   @Patch(':id/versions/:versionId')
@@ -553,13 +600,13 @@ export class TechnologiesController {
     res.send(await csvExportBody(res, file));
   }
 
-  /** Declare the technology on several applications at once, at one version (`{ application_ids, technology_version_id? | version_label? }`). */
+  /** Declare the technology on several applications at once, at one version (`{ application_ids, technology_version_id? | version_label?, installed_version? }`). */
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'member')
   @Post(':id/applications')
   async addApplications(@Param('id') id: string, @Body() body: LinkInput & { application_ids?: string[] }, @Tenant() ctx: TenantRequest) {
-    const { technology_version_id, version_label } = body ?? {};
-    return this.links.addApplications(id, body?.application_ids ?? [], this.opts(ctx), await this.requireApplications(ctx), { technology_version_id, version_label });
+    const { technology_version_id, version_label, installed_version } = body ?? {};
+    return this.links.addApplications(id, body?.application_ids ?? [], this.opts(ctx), await this.requireApplications(ctx), { technology_version_id, version_label, installed_version });
   }
 
   @UseGuards(PermissionGuard)

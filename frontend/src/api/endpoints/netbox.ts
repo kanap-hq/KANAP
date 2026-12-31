@@ -225,6 +225,8 @@ export interface NetboxSyncInput {
    * updates nothing else; the rest comes back in the next preview.
    */
   reviewed?: Array<{ external_type: NetboxObjectType; external_id: string }>;
+  /** Manual run only: the records Netbox no longer lists whose asset is retired. */
+  retire?: string[];
 }
 
 export interface NetboxPlanRow {
@@ -255,6 +257,8 @@ export interface NetboxSyncCounts {
   error: number;
   /** Creations and updates a manual run left for a later batch. */
   deferred?: number;
+  /** Assets a person asked to retire. */
+  retired?: number;
 }
 
 export interface NetboxPreviewResult {
@@ -273,6 +277,8 @@ export interface NetboxPreviewResult {
   /** The first names for each reason. An empty string has no name. Absent on an older payload. */
   skipped_names?: Record<string, string[]>;
   missing: NetboxRecordRow[];
+  /** Records said gone by an earlier run, whose asset is in use again: no question. Absent on an older payload. */
+  back?: string[];
   /**
    * Changes to the shared sub-locations, listed once each rather than once per
    * asset: a first import creates them, and a rename in Netbox renames one row
@@ -361,6 +367,10 @@ export interface NetboxRecordRow {
   /** Raw Netbox status; absent on payloads from an older backend. */
   external_status?: string | null;
   message: NetboxNotice | null;
+  /** Gone from Netbox, still read by GLPI: its asset is not retired from here. */
+  seen_by_glpi?: boolean;
+  /** Gone from Netbox, and a person keeps its asset. */
+  kept?: boolean;
   last_seen_at: string | null;
   last_synced_at: string | null;
 }
@@ -395,15 +405,20 @@ export const netboxApi = {
   getStatus: (): Promise<NetboxStatus> => api.get<NetboxStatus>('/netbox/status'),
 
   /** `q` searches the Netbox name, the asset name and the asset reference. */
-  listRecords: (params: { state?: NetboxRecordState; q?: string; page?: number; limit?: number }): Promise<{ items: NetboxRecordRow[]; total: number }> =>
+  listRecords: (params: { state?: NetboxRecordState; /** Among the missing ones: those a person keeps, or those still to answer. */ kept?: boolean; q?: string; page?: number; limit?: number }): Promise<{ items: NetboxRecordRow[]; total: number }> =>
     api.get<{ items: NetboxRecordRow[]; total: number }>('/netbox/records', { params }),
 
   resolveRecord: (id: string, data: NetboxRecordResolveInput): Promise<NetboxRecordRow> =>
     api.post<NetboxRecordRow, NetboxRecordResolveInput>(`/netbox/records/${id}/resolve`, data),
 
+  /** "Ignore", for an object no run has recorded yet. */
+  ignoreObject: (object: Pick<NetboxDecision, 'external_type' | 'external_id'>): Promise<NetboxRecordRow> => api.post<NetboxRecordRow>('/netbox/objects/ignore', object),
+
   unignoreRecord: (id: string): Promise<NetboxRecordRow> =>
     api.post<NetboxRecordRow>(`/netbox/records/${id}/unignore`),
 
-  retireAsset: (id: string): Promise<NetboxRecordRow> =>
-    api.post<NetboxRecordRow>(`/netbox/records/${id}/retire-asset`),
+  /** The asset of an object gone from Netbox stays as it is; the question no longer comes back. */
+  keepRecord: (id: string): Promise<NetboxRecordRow> => api.post<NetboxRecordRow>(`/netbox/records/${id}/keep`),
+
+  unkeepRecord: (id: string): Promise<NetboxRecordRow> => api.post<NetboxRecordRow>(`/netbox/records/${id}/unkeep`),
 };

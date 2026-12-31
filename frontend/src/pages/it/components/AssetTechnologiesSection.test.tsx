@@ -50,7 +50,7 @@ function Location() {
   return <div data-testid="location">{useLocation().pathname}</div>;
 }
 
-function renderSection(items: AssetTechnologyRow[] = ROWS, canManage = true, isServer = true) {
+function renderSection(items: AssetTechnologyRow[] = ROWS, canManage = true, isServer = true, vulnerabilities?: React.ComponentProps<typeof AssetTechnologiesSection>['vulnerabilities']) {
   mocked.get.mockImplementation(async (url: string) => {
     if (url === '/assets/asset-1/technologies') return { data: { items } } as never;
     if (url === '/technologies/lookup') return { data: { items: [{ id: 'tomcat', name: 'Tomcat', reference: 'TEC-5', editor: 'Apache' }] } } as never;
@@ -62,7 +62,7 @@ function renderSection(items: AssetTechnologyRow[] = ROWS, canManage = true, isS
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter initialEntries={['/it/assets/AST-1/operations']}>
           <Routes>
-            <Route path="*" element={<><AssetTechnologiesSection assetId="asset-1" canManage={canManage} isServer={isServer} /><Location /></>} />
+            <Route path="*" element={<><AssetTechnologiesSection assetId="asset-1" canManage={canManage} isServer={isServer} vulnerabilities={vulnerabilities} /><Location /></>} />
           </Routes>
         </MemoryRouter>
       </ThemeProvider>
@@ -83,6 +83,13 @@ beforeEach(() => {
 });
 
 describe('AssetTechnologiesSection', () => {
+  it('writes once a version that is its own number, and the number beside another', async () => {
+    renderSection([{ ...ROWS[0], version_label: '8.0.36', installed_version: '8.0.36' }, { ...ROWS[1], installed_version: '8.0.3' }]);
+    expect((await screen.findByText('8.0.36')).closest('tr, [role="row"]')?.textContent?.match(/8\.0\.36/g)).toHaveLength(1);
+    // A number that says its version takes its place: "8.0" is not written before it.
+    expect(screen.getByRole('button', { name: `${K}.changeVersion(name=ESXi)` }).textContent).toBe('8.0.3');
+  });
+
   it('lists the installed and carried technologies with family, version and the server they come from', async () => {
     renderSection();
     const table = await screen.findByRole('table', { name: `${K}.title` });
@@ -98,6 +105,39 @@ describe('AssetTechnologiesSection', () => {
 
     fireEvent.click(within(rows[0]).getByText('SQL Server'));
     expect(screen.getByTestId('location').textContent).toBe('/it/technologies/TEC-3');
+  });
+
+  it('keeps the utilities under a folded line, with the vulnerabilities that count or a way to the others', async () => {
+    const utility = (id: string, name: string, reference: string): AssetTechnologyRow => ({
+      ...ROWS[1], link_id: `l-${id}`, technology_id: id, technology_name: name, technology_reference: reference, technology_version_id: 'v1', version_label: '1.0', technology: { kind: 'utility' }, software_of: [],
+    });
+    renderSection([ROWS[0], utility('u1', 'Chrome', 'UTI-1'), utility('u2', '7-Zip', 'UTI-2')], true, true, {
+      assetReference: 'AST-1',
+      rows: [{ technology: { id: 'u1', kind: 'utility', name: 'Chrome', reference: 'UTI-1' }, version_id: 'v1', label: '1.0', open: { critical: 0, high: 2, medium: 1, low: 0, none: 0, unknown: 0 }, total: 3, severe: 2, exploited_severe: 0 }],
+    });
+    const technologies = await screen.findByRole('table', { name: `${K}.title` });
+    expect(technologies.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(screen.queryByText('Chrome')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'utilities.titleCount(count=2)' }));
+    const table = screen.getByRole('table', { name: 'utilities.title' });
+    expect(within(table).queryByText(`${K}.columns.family`)).toBeNull();
+    expect(within(table).getByTestId('vulnerabilities-to-review').getAttribute('href')).toBe('/it/vulnerabilities?asset=AST-1&technology=UTI-1');
+    expect(within(table).getByRole('link', { name: 'pages.vulnerabilities.reach.seeOf(name=7-Zip)' }).getAttribute('href')).toBe('/it/vulnerabilities?asset=AST-1&technology=UTI-2&alerts=all');
+    fireEvent.click(within(table).getByText('7-Zip'));
+    expect(screen.getByTestId('location').textContent).toBe('/it/utilities/UTI-2');
+  });
+
+  it('shows the software of an application under its application, changed there only', async () => {
+    renderSection([{
+      ...ROWS[0], is_operating_system: false, technology_id: 'g', technology_name: 'Grafana Enterprise', technology_reference: null,
+      technology: { kind: 'application' }, software_of: [{ id: 'a-4', reference: 'APP-4', name: 'Grafana' }],
+    }]);
+    const line = (await screen.findByText('Grafana')).closest('tr') as HTMLElement;
+    expect(line.querySelector('td')?.textContent).toBe('APP-4');
+    expect(within(line).getByText('pages.vulnerabilities.kinds.application')).toBeTruthy();
+    expect(within(line).queryByRole('button')).toBeNull();
+    fireEvent.click(within(line).getByText('Grafana'));
+    expect(screen.getByTestId('location').textContent).toBe('/it/applications/APP-4');
   });
 
   it('shows the Via column, explained on hover, only when a technology is carried', async () => {
@@ -239,6 +279,20 @@ describe('AssetTechnologiesSection', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/sql/assets/l-1', { technology_version_id: 't9' }));
   });
 
+  it('shows the exact number beside the version, and saves the one typed', async () => {
+    renderSection([{ ...ROWS[0], installed_version: '15.0.4430' }, ROWS[1]]);
+    const version = await screen.findByRole('button', { name: `${K}.changeVersion(name=SQL Server)` });
+    expect(version.textContent).toBe('2019 15.0.4430');
+    expect(version.getAttribute('aria-description')).toMatch(/^15\.0\.4430 · 2019 · /);
+    // Nothing more when nobody gave a number.
+    expect(screen.getByRole('button', { name: `${K}.changeVersion(name=ESXi)` }).textContent).toBe('8.0');
+    fireEvent.click(version);
+    const field = picker().getByLabelText('workspace.technology.versionPicker.exact');
+    fireEvent.change(field, { target: { value: '15.0.4445' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/sql/assets/l-1', { installed_version: '15.0.4445' }));
+  });
+
   it('keeps a long version label in the cell title and gives the column room for a common one', async () => {
     renderSection([
       {
@@ -256,7 +310,7 @@ describe('AssetTechnologiesSection', () => {
     expect(long.getAttribute('aria-description')).toMatch(/^16\.99-c2check · /);
     expect(long.textContent).toBe('16.99-c2check');
     expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
-    expect(table.querySelectorAll('col')[3].style.width).toBe('128px');
+    expect(table.querySelectorAll('col')[3].style.width).toBe('148px');
   });
 
   describe('popover anchor', () => {

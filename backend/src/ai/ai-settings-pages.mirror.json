@@ -2336,6 +2336,160 @@
       ]
     },
     {
+      "id": "it.settings-vulnerabilities",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "vulnerabilities",
+        "in": "path"
+      },
+      "href": "/it/settings/vulnerabilities",
+      "open": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "reader"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "settings",
+        "level": "admin"
+      },
+      "availability": {
+        "features": [
+          "vulnerabilityFeed"
+        ]
+      },
+      "doc": {
+        "page": "it-ops-settings"
+      },
+      "label": {
+        "en": "Vulnerabilities",
+        "fr": "Vulnérabilités",
+        "de": "Schwachstellen",
+        "es": "Vulnerabilidades"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.netbox.mappings.operatingSystems",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Operating systems",
+            "fr": "Systèmes d'exploitation",
+            "de": "Betriebssysteme",
+            "es": "Sistemas operativos"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.utilitiesInventoried",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Record the utilities read in the inventory",
+            "fr": "Recenser les utilitaires lus dans l'inventaire",
+            "de": "Im Inventar gelesene Dienstprogramme erfassen",
+            "es": "Registrar las utilidades leídas en el inventario"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.utilitiesAlert",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Include the utilities in vulnerability alerts",
+            "fr": "Inclure les utilitaires dans les alertes de vulnérabilité",
+            "de": "Dienstprogramme in die Schwachstellenwarnungen aufnehmen",
+            "es": "Incluir las utilidades en las alertas de vulnerabilidad"
+          }
+        },
+        {
+          "key": "settings:notifications.emailNotifications",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Email notifications",
+            "fr": "Notifications par e-mail",
+            "de": "E-Mail-Benachrichtigungen",
+            "es": "Notificaciones por correo electrónico"
+          }
+        },
+        {
+          "key": "it:pages.vulnerabilities.columns.severity",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Severity",
+            "fr": "Sévérité",
+            "de": "Schweregrad",
+            "es": "Gravedad"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.mailToConfirm",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Vulnerabilities to confirm",
+            "fr": "Vulnérabilités à confirmer",
+            "de": "Zu bestätigende Schwachstellen",
+            "es": "Vulnerabilidades por confirmar"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.mailWithoutOwner",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Notify when nobody is responsible",
+            "fr": "Prévenir quand personne n'est responsable",
+            "de": "Benachrichtigen, wenn niemand verantwortlich ist",
+            "es": "Avisar cuando no hay responsable"
+          }
+        },
+        {
+          "key": "it:pages.settings.vulnerabilities.kadChecksImports",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Kad checks each import",
+            "fr": "Kad vérifie chaque import",
+            "de": "Kad prüft jeden Import",
+            "es": "Kad comprueba cada importación"
+          }
+        }
+      ]
+    },
+    {
       "id": "it.settings-netbox",
       "scope": {
         "cloud": "module",
@@ -2445,6 +2599,96 @@
             "fr": "Synchroniser maintenant",
             "de": "Jetzt synchronisieren",
             "es": "Sincronizar ahora"
+          }
+        }
+      ]
+    },
+    {
+      "id": "it.settings-glpi",
+      "scope": {
+        "cloud": "module",
+        "onprem": "module"
+      },
+      "module": "it",
+      "path": "/it/settings",
+      "tab": {
+        "value": "glpi",
+        "in": "path"
+      },
+      "href": "/it/settings/glpi",
+      "open": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "change": {
+        "kind": "level",
+        "resource": "infrastructure",
+        "level": "admin"
+      },
+      "availability": {},
+      "doc": {
+        "page": "inventory-import"
+      },
+      "label": {
+        "en": "GLPI",
+        "fr": "GLPI",
+        "de": "GLPI",
+        "es": "GLPI"
+      },
+      "menu": {
+        "en": [
+          "IT landscape",
+          "Settings"
+        ],
+        "fr": [
+          "Cartographie",
+          "Paramètres"
+        ],
+        "de": [
+          "IT-Landschaft",
+          "Einstellungen"
+        ],
+        "es": [
+          "Panorama IT",
+          "Configuración"
+        ]
+      },
+      "settings": [
+        {
+          "key": "it:pages.settings.glpi.place",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Place in GLPI",
+            "fr": "Lieu dans GLPI",
+            "de": "Ort in GLPI",
+            "es": "Lugar en GLPI"
+          }
+        },
+        {
+          "key": "it:pages.netbox.mappings.columns.location",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Location",
+            "fr": "Site",
+            "de": "Standort",
+            "es": "Ubicación"
+          }
+        },
+        {
+          "key": "it:pages.settings.glpi.places",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Locations in GLPI",
+            "fr": "Lieux de GLPI",
+            "de": "Orte in GLPI",
+            "es": "Lugares de GLPI"
           }
         }
       ]
@@ -5833,6 +6077,30 @@
             "fr": "Liste publiée des CVE (CVE.org)",
             "de": "Veröffentlichte CVE-Liste (CVE.org)",
             "es": "Lista publicada de CVE (CVE.org)"
+          }
+        },
+        {
+          "key": "admin:feedsSettings.kadratis",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)",
+            "fr": "Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0)",
+            "de": "Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)",
+            "es": "Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)"
+          }
+        },
+        {
+          "key": "admin:feedsSettings.linuxPackages",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Linux packages",
+            "fr": "Paquets Linux",
+            "de": "Linux-Pakete",
+            "es": "Paquetes Linux"
           }
         },
         {

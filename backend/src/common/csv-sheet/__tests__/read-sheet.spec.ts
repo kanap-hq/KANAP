@@ -5,7 +5,7 @@ import { writeXlsx, XlsxCell } from '../../xlsx/write';
 import { XLSX_OLD_FORMAT_MESSAGE } from '../../xlsx/read';
 import { handmadeXlsx, si } from '../../xlsx/__tests__/fixtures/handmade';
 import { CSV_FILE_EMPTY_MESSAGE, readCsv, readSheet, sheetCellText, XLSX_BLANK_ROW_MARGIN } from '../read';
-import { BUDGET_AMOUNT_COLUMNS, CSV_ROW_CAP, CsvLanguage, CsvParsedAmount, CsvReadSchema } from '../types';
+import { BUDGET_AMOUNT_COLUMNS, CSV_ROW_CAP, CsvDataRow, CsvLanguage, CsvParsedAmount, CsvReadSchema } from '../types';
 
 /**
  * readSheet: CSV and .xlsx through the same header matching, settlement and row building. Typed number
@@ -253,7 +253,39 @@ async function refusals() {
   assert.deepEqual(extra.rows[0].errors.map((error) => error.code), ['CSV_ROW_TOO_MANY_CELLS']);
 }
 
+/** Row by row (`onRow`): the same rows in the same order and the same refusals as all at once, and none returned. */
+async function rowByRow() {
+  const plain: CsvReadSchema = { fields: ['server', 'software', 'version'], language: 'fr', typedNumbersInLanguage: true };
+  const both = async (file: Buffer, more: Partial<CsvReadSchema> = {}) => {
+    const { rows: every, ...all } = await readSheet(file, { ...plain, ...more });
+    const taken: CsvDataRow[] = [];
+    const { rows, ...rest } = await readSheet(file, { ...plain, ...more, onRow: (row) => taken.push(row) });
+    assert.deepEqual([rows, rest], [[], all], 'the rows aside, the same result');
+    return { every, taken, ...all };
+  };
+  // Pieces of the text end inside a quoted cell and between the two halves of a character.
+  const wide = ['a', 'aa'].map((start) => `${start}${'x'.repeat(65_400)}${'\u{1F600}'.repeat(200)}`);
+  const text = ['\ufeffserver;software;version;', '', ' ; ; ', ...wide.map((cell) => `srv;"${cell}";1.0`), 'srv;"two lines;\n""quoted""";2;3', ...Array.from({ length: 9_000 }, (_, index) => `srv-${index};Tool;${index}`)].join('\r\n');
+  const large = await both(Buffer.from(text));
+  assert.equal(large.taken.length, 9_003);
+  assert.deepEqual(large.taken, large.every);
+  assert.deepEqual(large.taken.slice(0, 3).map((row) => row.cells.software), [...wide, 'two lines;\n"quoted"']);
+  assert.deepEqual(large.taken[2].errors.map((error) => error.code), ['CSV_ROW_TOO_MANY_CELLS']);
+  const sheet = await both(workbook(['Server', 'Software', 'Version'], [['srv', 'Tool', { kind: 'number', value: 1.5 }], [null, null, null], ['  ', null, null], ['srv', null, 'v2']]));
+  assert.deepEqual([sheet.taken, sheet.taken.map((row) => [row.line, row.cells.version])], [sheet.every, [[2, '1,5'], [5, 'v2']]]);
+
+  const rows = Array.from({ length: 5 }, (_, index) => [`srv-${index}`]);
+  for (const file of [Buffer.from(['server', ...rows].join('\n')), workbook(['server'], rows)]) {
+    assert.deepEqual((await both(file, { maxRows: 5 })).fileErrors, []);
+    assert.deepEqual((await both(file, { maxRows: 4 })).fileErrors, ['This file has more than 4 rows.']);
+  }
+  assert.equal((await both(Buffer.from('server;software\nsrv;"never closed'))).fileErrors.length, 1);
+  assert.equal((await both(Buffer.from('server;server\nsrv;srv'))).headerErrors.length, 1);
+  await assert.rejects(readSheet(Buffer.from('server'), { ...plain, dateFields: ['version'], onRow: () => undefined }), /row by row/);
+}
+
 async function run() {
+  await rowByRow();
   await dispatch();
   await writerFileReadsAsItsCsv();
   await libreOfficeFromCsv();

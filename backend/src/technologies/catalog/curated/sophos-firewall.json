@@ -3,13 +3,30 @@
   "name": "Sophos Firewall (SFOS)",
   "editor": "Sophos",
   "lifecycle_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-  "source_updated": "2026-09-24",
+  "source_updated": "2026-12-04",
   "version_grain": "maintenance release as Sophos dates it (20.0 MR1); releases of one train that share the same EOL are grouped under the first one, the others in aliases",
   "versions": [
     {
-      "label": "22.0 MR1",
+      "label": "23.0 GA",
+      "aliases": [],
+      "release_date": null,
+      "standard_support_end": null,
+      "extended_support_end": null,
+      "no_planned_end": false,
+      "date_precision": "day",
+      "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
+      "source_terms": {
+        "release_date": null,
+        "standard_support_end": null,
+        "extended_support_end": null
+      },
+      "checked_on": "2026-12-26",
+      "note": "Status MAINTAINED, EOL \"N/D\"."
+    },
+    {
+      "label": "22.0 MR2",
       "aliases": [
-        "22.0 MR2"
+        "22.0 MR3"
       ],
       "release_date": null,
       "standard_support_end": null,
@@ -22,8 +39,25 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
-      "note": "Vendor rows \"SFOS 22.0 MR1\" (SUPPORTED) and \"SFOS 22.0 MR2\" (MAINTAINED), EOL \"None declared\". FIPS-certified modules."
+      "checked_on": "2026-12-26",
+      "note": "Vendor rows \"SFOS 22.0 MR2\" (SUPPORTED) and \"SFOS 22.0 MR3\" (MAINTAINED), EOL \"N/D\". FIPS-certified modules."
+    },
+    {
+      "label": "22.0 MR1",
+      "aliases": [],
+      "release_date": null,
+      "standard_support_end": "2027-03-31",
+      "extended_support_end": null,
+      "no_planned_end": false,
+      "date_precision": "day",
+      "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
+      "source_terms": {
+        "release_date": null,
+        "standard_support_end": "EOL",
+        "extended_support_end": null
+      },
+      "checked_on": "2026-12-26",
+      "note": "FIPS-certified modules."
     },
     {
       "label": "22.0 GA",
@@ -39,7 +73,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "FIPS-certified modules."
     },
     {
@@ -48,18 +82,18 @@
         "21.5 MR2"
       ],
       "release_date": null,
-      "standard_support_end": null,
+      "standard_support_end": "2027-05-31",
       "extended_support_end": null,
       "no_planned_end": false,
       "date_precision": "day",
       "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
       "source_terms": {
         "release_date": null,
-        "standard_support_end": null,
+        "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
-      "note": "Vendor rows \"SFOS 21.5 MR1\" (SUPPORTED) and \"SFOS 21.5 MR2\" (MAINTAINED), EOL \"None declared\". FIPS-certified modules."
+      "checked_on": "2026-12-26",
+      "note": "Vendor rows \"SFOS 21.5 MR1\" and \"SFOS 21.5 MR2\" (SUPPORTED), same EOL. FIPS-certified modules."
     },
     {
       "label": "21.5 GA",
@@ -75,7 +109,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "FIPS-certified modules."
     },
     {
@@ -94,7 +128,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor row \"SFOS 21.0 MR1/MR2\". FIPS-certified modules."
     },
     {
@@ -111,7 +145,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "FIPS-certified modules."
     },
     {
@@ -120,18 +154,18 @@
         "20.0 MR3"
       ],
       "release_date": null,
-      "standard_support_end": null,
+      "standard_support_end": "2026-09-30",
       "extended_support_end": null,
       "no_planned_end": false,
       "date_precision": "day",
       "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
       "source_terms": {
         "release_date": null,
-        "standard_support_end": null,
+        "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
-      "note": "Vendor rows \"SFOS 20.0 MR2\" (SUPPORTED) and \"SFOS 20.0 MR3\" (MAINTAINED), EOL \"None declared\". FIPS-certified modules."
+      "checked_on": "2026-12-26",
+      "note": "Vendor rows \"SFOS 20.0 MR2\" and \"SFOS 20.0 MR3\", same EOL. FIPS-certified modules."
     },
     {
       "label": "20.0 MR1",
@@ -147,7 +181,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "FIPS-certified modules."
     },
     {
@@ -164,7 +198,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": null
     },
     {
@@ -183,7 +217,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor rows \"SFOS 19.5 MR3\" and \"SFOS 19.5 MR4\", same EOL."
     },
     {
@@ -203,7 +237,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor row \"SFOS 19.5 GA and MR1/MR2\"."
     },
     {
@@ -220,7 +254,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": null
     },
     {
@@ -237,8 +271,8 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
-      "note": "Vendor row \"SFOS 19.0 MR2 (CC EAL4+ certified release)\", status SUPPORTED, EOL \"None declared\"."
+      "checked_on": "2026-12-26",
+      "note": "Vendor row \"SFOS 19.0 MR2 (CC EAL4+ certified release)\", status SUPPORTED, EOL \"N/D\"."
     },
     {
       "label": "19.0 GA",
@@ -256,7 +290,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor row \"SFOS 19.0 GA and MR1\"."
     },
     {
@@ -273,7 +307,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor label \"SFOS 18.5 MR5*\"; the asterisk has no matching footnote on the page."
     },
     {
@@ -290,7 +324,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": null
     },
     {
@@ -312,7 +346,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor row \"SFOS 18.5 GA and MR1/MR1-1/MR2/MR3\"."
     },
     {
@@ -329,7 +363,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": null
     },
     {
@@ -346,7 +380,7 @@
         "standard_support_end": "EOL",
         "extended_support_end": null
       },
-      "checked_on": "2026-10-20",
+      "checked_on": "2026-12-26",
       "note": "Vendor row \"SFOS 17.0 MR10 (OLD CC EAL4+ certified release)\". The rest of SFOS 17 reached EOL on 2020-08-31."
     }
   ]

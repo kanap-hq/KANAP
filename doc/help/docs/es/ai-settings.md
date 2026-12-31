@@ -70,7 +70,7 @@ La sección **Funcionalidades** activa o desactiva las superficies de IA opciona
 
 - **Habilitar chat**: activa o desactiva el espacio de chat dentro de la app para los usuarios finales. No se puede activar mientras la sección **Modelo** diga **Proveedor incompleto**: el cambio se rechaza, el rechazo aparece bajo el conmutador, y las causas se corrigen antes en la página [Modelos IA](ai-models.md). Una confirmación pendiente del modelo incluido es la excepción: activar el chat abre entonces la ventana de confirmación. Mientras el proveedor esté incompleto, solo se rechazan dos cambios: activar el chat y elegir un modelo que no se puede usar. Todos los demás campos se siguen guardando.
 - **Habilitar MCP**: activa o desactiva la API MCP para los clientes externos. No espera a la confirmación del modelo incluido. Las solicitudes MCP no cuentan en el volumen mensual incluido.
-- **Búsqueda web**: permite al asistente de chat Kad buscar en la web. Requiere una clave de búsqueda web en la instalación. Sin ella, el conmutador aparece en gris y su icono de información indica que la búsqueda web no está disponible en esta instalación. Al activarlo se guarda en el acto, sin probar la clave. Este conmutador se aplica **solo al asistente de chat**: los agentes IA tienen su propia configuración de búsqueda web independiente, en la [pestaña Configuración](agents-workspace.md) de cada agente, que se basa en la misma configuración a nivel de instancia.
+- **Búsqueda web**: permite al asistente de chat Kad buscar en la web. Requiere una clave de búsqueda web en la instalación. Sin ella, el conmutador aparece en gris y su icono de información indica que la búsqueda web no está disponible en esta instalación. Al activarlo se guarda en el acto, sin probar la clave. Este conmutador se aplica al **asistente de chat** y a **Completar con Kad** en una [tecnología](technologies.md). Los agentes IA tienen su propia configuración de búsqueda web independiente, en la [pestaña Configuración](agents-workspace.md) de cada agente, que se basa en la misma configuración a nivel de instancia.
 
 ---
 
@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Herramientas disponibles
 
-El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, sin poder cambiar nada. Una clave o una conexión obtiene las quince herramientas siguientes, y dieciséis cuando la búsqueda web está activada para su organización. Una persona solo ve las herramientas de los datos que su rol le permite leer.
+El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, sin poder cambiar nada. Una clave o una conexión obtiene las diecinueve herramientas siguientes, y veinte cuando la búsqueda web está activada para su organización. Una persona solo ve las herramientas de los datos que su rol le permite leer.
 
 | Herramienta | Qué hace |
 |---|---|
@@ -282,11 +282,15 @@ El servidor MCP es de solo lectura. Un cliente puede buscar y leer sus datos, si
 | `get_entity_context` | Lee los registros vinculados a un registro |
 | `get_entity_comments` | Lee los comentarios de un proyecto o una tarea |
 | `get_record_history` | Lee el historial de un registro, tal como lo muestra su pestaña Historial |
+| `get_roadmap` | Lee la hoja de ruta del portafolio: fines calculados y carga planificada |
 | `search_knowledge` | Busca en la base de conocimiento |
 | `get_document` | Lee un documento de la base de conocimiento, con sus cambios sin publicar para una persona que puede editarlo |
 | `list_help_topics` | Lista las páginas y las secciones del manual de usuario |
 | `read_help_section` | Lee una página o una sección del manual de usuario, con su enlace |
 | `find_setting` | Encuentra las páginas de configuración que más probablemente contienen un ajuste, con su ruta de menú, las palabras de la pregunta que cada una no menciona, si la persona puede abrirla y cambiarla, y el derecho que necesita |
+| `search_cve_names` | Encuentra los productos publicados en CVE.org por nombre o por editor, con las entradas correspondientes del catálogo de tecnologías y las tecnologías que ya los siguen |
+| `get_software_inventory` | Lee el inventario de software: lo que se ha encontrado en los servidores, lo que espera una decisión y lo que se escribiría al aplicarlo. Para las personas que administran la infraestructura |
+| `get_vulnerability_updates` | Enumera las actualizaciones pendientes frente a las vulnerabilidades, empezando por la primera que hacer: la versión a la que pasar, lo que corrige, lo que queda por confirmar o abierto, los servidores y las aplicaciones. Disponible cuando se siguen las vulnerabilidades |
 | `web_search` | Busca en la web, cuando la búsqueda web está activada para su organización |
 
 Cuando un cliente se conecta, el servidor le indica qué espacio de trabajo lee, que solo lee, que lee con los derechos de la persona detrás de la clave o de la conexión, cómo buscar (centros de coste, calendarios, dimensiones y colaboradores incluidos), dónde leer los tipos de cambio y qué datos no lee (el registro de auditoría y los agentes de IA). Solo lee los roles y la configuración de acceso a los datos para una persona que administra los usuarios y tiene acceso a todos los datos. También le indica que busque dónde se define un ajuste con `find_setting`, y que responda a las preguntas sobre el uso de Kadratis a partir del manual de usuario.

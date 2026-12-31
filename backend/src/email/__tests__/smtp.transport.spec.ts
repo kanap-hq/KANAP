@@ -133,6 +133,7 @@ async function testSendsCompleteMessage() {
   try {
     const transport = new SmtpTransport(smtpConfig(server.port));
     await transport.send({
+      id: '0f6c2a52-0000-4000-8000-000000000001',
       to: ['first@example.test', 'second@example.test'],
       subject: 'Sujet été à vérifier',
       html: '<p>Bonjour <img src="cid:kanap-logo"></p>',
@@ -171,6 +172,7 @@ async function testSendsCompleteMessage() {
     assert.equal(headerValue(message, 'To'), 'first@example.test, second@example.test');
     assert.equal(headerValue(message, 'Reply-To'), 'reply@example.test');
     assert.equal(headerValue(message, 'X-Kanap-Test'), 'smtp-spec');
+    assert.equal(headerValue(message, 'Message-ID'), '<0f6c2a52-0000-4000-8000-000000000001@example.test>', 'the same at each try');
     assert.equal(decodeEncodedWords(headerValue(message, 'Subject') ?? ''), 'Sujet été à vérifier');
 
     assert.match(mimePart(message, /Content-Type: text\/plain; charset=utf-8/i), /\r\n\r\nBonjour$/);

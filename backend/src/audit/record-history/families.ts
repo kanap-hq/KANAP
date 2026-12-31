@@ -16,6 +16,7 @@ import {
   taskIncidentVisibilitySql,
   type IncidentViewer,
 } from '../../incidents/incident-visibility';
+import { softwareReferenceSql } from '../../technologies/software-kind';
 
 /**
  * The reference families of the record history: every kind of record a history value may name,
@@ -197,7 +198,7 @@ export const REFERENCE_FAMILIES: Readonly<Record<FamilyKey, ReferenceFamily>> = 
     module: 'infrastructure',
     table: 'technologies',
     label: 'r.name',
-    reference: `'TEC-' || r.item_number`,
+    reference: softwareReferenceSql('r'),
     visibility: {},
   },
   asset: {

@@ -72,6 +72,7 @@ function StartPage() {
 function renderPage(entries: InitialEntry[], changes: { fields: number; children: Record<string, number> } = { fields: 0, children: {} }) {
   mocked.get.mockImplementation(async (url: string) => {
     if (url === '/applications/APP-7' || url === '/applications/app-new') return { data: detail } as never;
+    if (url === '/applications/app-new/software') return { data: { state: 'untracked', software: null, suggestion: null, versions: [], servers: [] } } as never;
     if (url === '/applications/app-new/creation') return { data: { changes } } as never;
     if (url === '/interfaces/by-application/app-new') return { data: { items: [] } } as never;
     return { data: { items: [], total: 0 } } as never;

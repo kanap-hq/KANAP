@@ -5,9 +5,10 @@ import { requestContextMissing, businessContributorNoAccess, businessContributor
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireAnyLevel, RequireLevel } from '../auth/require-level.decorator';
-import { ApplicationsService, ApplicationsRelationsService } from './services';
+import { ApplicationsService, ApplicationsRelationsService, ApplicationSoftwareService } from './services';
+import type { ApplicationSoftwareOpts } from './services/application-software.service';
 import { incidentViewerFromContext } from '../incidents/incident-visibility';
-import { buildRelationsAccess } from '../common/relations/relations-access';
+import { buildRelationsAccess, hasLevel } from '../common/relations/relations-access';
 import { RELATION_READ_RESOURCES, relationKindOrThrow, type RelationsContext } from './services/applications-relations.service';
 import { ApplicationsDeleteService } from './applications-delete.service';
 import { ApplicationsCsvService } from './applications-csv.service';
@@ -74,6 +75,7 @@ export class ApplicationsController {
     private readonly dataSource: DataSource,
     private readonly tasks: TasksUnifiedService,
     private readonly relations: ApplicationsRelationsService,
+    private readonly software: ApplicationSoftwareService,
   ) {}
 
   /**
@@ -981,6 +983,93 @@ export class ApplicationsController {
     return this.svc.bulkReplaceDataResidency(id, body?.countries ?? [], ctx.userId || null, { manager: ctx.manager });
   }
 
+  // The software the application is (`application-software.service.ts`), under the application's rights.
+  private async softwareOpts(ctx: TenantRequest): Promise<ApplicationSoftwareOpts> {
+    return { manager: this.requireManager(ctx), tenantId: ctx.tenantId, userId: ctx.userId ?? null, accessScope: await this.participationScope(ctx, 'applications'),
+      readsInfrastructure: hasLevel(ctx, 'infrastructure', 'reader') };
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'reader')
+  @Get(':id/software')
+  async getSoftware(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.get(id, await this.softwareOpts(ctx));
+  }
+
+  /** What the application may follow instead, for the words typed. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/choices')
+  async softwareChoices(@Param('id') id: string, @Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    return this.software.choices(id, q, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software')
+  async setSoftware(@Param('id') id: string, @Body() body: { target?: unknown; in_house?: unknown; none?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.set(id, body, await this.softwareOpts(ctx));
+  }
+
+  /** What the vulnerabilities of its software are searched on. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software/identifiers')
+  async setSoftwareIdentifiers(@Param('id') id: string, @Body() body: { cpe_products?: unknown; cve_names?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.setIdentifiers(id, body, await this.softwareOpts(ctx));
+  }
+
+  /** The names published on CVE.org, for the words typed: the directory of `GET /vulnerabilities/cve-names`, under the application's rights. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/cve-names')
+  async softwareCveNames(@Param('id') id: string, @Query('q') q: string, @Tenant() ctx: TenantRequest) {
+    return this.software.cveNameDirectory(id, q, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/cve-names/suggestions')
+  async softwareCveNameSuggestions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.cveNameSuggestions(id, await this.softwareOpts(ctx));
+  }
+
+  /** The versions known of its software, to choose from instead of typing. */
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Get(':id/software/known-versions')
+  async softwareKnownVersions(@Param('id') id: string, @Tenant() ctx: TenantRequest) {
+    return this.software.knownVersions(id, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Put(':id/software/alerts')
+  async setSoftwareAlerts(@Param('id') id: string, @Body() body: { enabled?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.setAlerts(id, body?.enabled, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Post(':id/software/versions')
+  async addSoftwareVersion(@Param('id') id: string, @Body() body: { asset_id?: unknown; version?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.addVersion(id, body, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Patch(':id/software/versions/:linkId')
+  async updateSoftwareVersion(@Param('id') id: string, @Param('linkId') linkId: string, @Body() body: { version?: unknown }, @Tenant() ctx: TenantRequest) {
+    return this.software.updateVersion(id, linkId, body, await this.softwareOpts(ctx));
+  }
+
+  @UseGuards(PermissionGuard)
+  @RequireLevel('applications', 'member')
+  @Delete(':id/software/versions/:linkId')
+  async removeSoftwareVersion(@Param('id') id: string, @Param('linkId') linkId: string, @Tenant() ctx: TenantRequest) {
+    return this.software.removeVersion(id, linkId, await this.softwareOpts(ctx));
+  }
+
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'reader')
   @Get(':id/relations-count')
@@ -1017,8 +1106,8 @@ export class ApplicationsController {
    * tasks, technologies); the caller must read its module, and edit it for processes and
    * technologies (contribute to it for incidents: the link is written in the incident's journal,
    * and a closed incident refuses it).
-   * A technology also takes its version (`technology_version_id` or `version_label`, none: unknown)
-   * and the deployment servers to record it on (`asset_ids`).
+   * A technology also takes its version (`technology_version_id` or `version_label`, none: unknown),
+   * its exact number (`installed_version`) and the deployment servers to record it on (`asset_ids`).
    */
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
@@ -1026,12 +1115,12 @@ export class ApplicationsController {
   async linkRelation(
     @Param('id') id: string,
     @Param('kind') kind: string,
-    @Body() body: { id?: string; technology_version_id?: string | null; version_label?: string; asset_ids?: string[] },
+    @Body() body: { id?: string; technology_version_id?: string | null; version_label?: string; installed_version?: string; asset_ids?: string[] },
     @Tenant() ctx: TenantRequest,
   ) {
     const relationKind = relationKindOrThrow(kind);
     const link = relationKind === 'technologies'
-      ? { technology_version_id: body?.technology_version_id, version_label: body?.version_label, asset_ids: body?.asset_ids }
+      ? { technology_version_id: body?.technology_version_id, version_label: body?.version_label, installed_version: body?.installed_version, asset_ids: body?.asset_ids }
       : {};
     return this.relations.setLink(relationKind, id, String(body?.id ?? ''), true, await this.relationsContext(ctx), link);
   }

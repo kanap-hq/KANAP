@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import api from '../../api';
-import ApplicationWorkspacePage, { OperationsTab, OverviewTab } from './ApplicationWorkspacePage';
+import ApplicationWorkspacePage, { OperationsTab, OverviewTab, VulnerabilitiesTab } from './ApplicationWorkspacePage';
 import type { ReachVulnerabilities } from './workspace/ReachVulnerabilitiesSection';
 import { TITLE_FIELD } from '../../test/titleField';
 
@@ -276,8 +276,8 @@ describe('Overview tab support', () => {
   });
 });
 
-describe('Operations tab vulnerabilities', () => {
-  function renderOperations(vulnerabilities: ReachVulnerabilities | null, relations = relationsData()) {
+describe('Vulnerabilities tab', () => {
+  function renderVulnerabilities(vulnerabilities: ReachVulnerabilities | undefined, relations = relationsData(), failed = false) {
     mocked.get.mockImplementation(async (url: string) => {
       if (url === '/applications/app-1/relations') return { data: relations } as never;
       throw new Error(`unexpected GET ${url}`);
@@ -286,42 +286,42 @@ describe('Operations tab vulnerabilities', () => {
     client.setQueryData(VULNERABILITIES_KEY, vulnerabilities);
     render(
       <QueryClientProvider client={client}>
-        <ThemeProvider theme={createAppTheme('light')}>
-          <MemoryRouter>
-            <OperationsTab
-              app={{ id: 'app-1', sequential_id: 'APP-1', access_methods: [], external_facing: false, etl_enabled: false, is_suite: false } as never}
-              canManage
-              onPatch={async () => undefined}
-              vulnerabilities={vulnerabilities}
-            />
-          </MemoryRouter>
-        </ThemeProvider>
+        <KanapDialogProvider>
+          <ThemeProvider theme={createAppTheme('light')}>
+            <MemoryRouter>
+              <VulnerabilitiesTab app={{ id: 'app-1', sequential_id: 'APP-1' }} canManage vulnerabilities={vulnerabilities} failed={failed} onError={vi.fn()} />
+            </MemoryRouter>
+          </ThemeProvider>
+        </KanapDialogProvider>
       </QueryClientProvider>,
     );
     return client;
   }
 
-  it('shows the vulnerabilities last, after the technologies', async () => {
-    renderOperations(reach);
-    const technologies = await screen.findByRole('region', { name: SECTION });
-    const vulnerabilities = screen.getByRole('region', { name: VULNERABILITIES });
-    expect(technologies.compareDocumentPosition(vulnerabilities) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('lists the vulnerabilities, without the technologies themselves', async () => {
+    renderVulnerabilities(reach);
+    const vulnerabilities = await screen.findByRole('region', { name: VULNERABILITIES });
+    expect(screen.queryByRole('region', { name: SECTION })).toBeNull();
     expect(within(vulnerabilities).getByRole('link', { name: 'pages.vulnerabilities.section.see' }).getAttribute('href'))
       .toBe('/it/vulnerabilities?application=APP-1&technology=TEC-4');
   });
 
-  it('shows no vulnerabilities section without data', async () => {
-    renderOperations(null);
-    await screen.findByRole('region', { name: SECTION });
+  it('says why there is no list: out of service, or a read that failed', async () => {
+    renderVulnerabilities({ rows: [], totals: null });
+    expect(await screen.findByText('pages.vulnerabilities.reach.outOfService.application')).toBeInTheDocument();
+    cleanup();
+    renderVulnerabilities(undefined, relationsData(), true);
+    expect(await screen.findByText('pages.vulnerabilities.section.loadFailed')).toBeInTheDocument();
+    cleanup();
+    renderVulnerabilities(undefined);
     expect(screen.queryByRole('region', { name: VULNERABILITIES })).toBeNull();
   });
 
   it('records a declared line on a server and reads the vulnerabilities again', async () => {
     mocked.post.mockResolvedValue({ data: { ok: true } } as never);
-    const client = renderOperations(reach, relationsData({ deployment_servers: servers }));
+    const client = renderVulnerabilities(reach, relationsData({ deployment_servers: servers }));
     const vulnerabilities = await screen.findByRole('region', { name: VULNERABILITIES });
-    await screen.findByRole('table', { name: SECTION });
-    fireEvent.click(within(vulnerabilities).getByRole('button', { name: RECORD }));
+    fireEvent.click(await within(vulnerabilities).findByRole('button', { name: RECORD }));
     expect(await screen.findByText('workspace.application.relations.technologyServers.proposalUnknown(technology=Java)')).toBeTruthy();
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /srv-etl-1/ }));
     fireEvent.click(screen.getByRole('button', { name: 'workspace.application.relations.technologyServers.recordOn(count=1)' }));
@@ -330,9 +330,9 @@ describe('Operations tab vulnerabilities', () => {
   });
 
   it('offers no recording without deployment servers', async () => {
-    renderOperations(reach);
+    renderVulnerabilities(reach);
     const vulnerabilities = await screen.findByRole('region', { name: VULNERABILITIES });
-    await screen.findByRole('table', { name: SECTION });
+    await waitFor(() => expect(mocked.get).toHaveBeenCalledWith('/applications/app-1/relations'));
     expect(within(vulnerabilities).getByText('workspace.application.relations.technologyLink.declared')).toBeInTheDocument();
     expect(within(vulnerabilities).queryByRole('button', { name: RECORD })).toBeNull();
   });
@@ -571,24 +571,25 @@ describe('Application workspace vulnerabilities', () => {
   });
 
   it('links the section count to the Vulnerabilities page filtered on the application', async () => {
-    renderPage('/it/applications/app-1/operations');
+    renderPage('/it/applications/app-1/vulnerabilities');
     const count = await screen.findByTestId('reach-vulnerabilities-count');
     expect(count.textContent).toBe('2');
     expect(count.getAttribute('href')).toBe('/it/vulnerabilities?application=APP-1');
   });
 
-  it('shows no badge and no section for an application out of service', async () => {
-    renderPage('/it/applications/app-1/operations', { rows: [], totals: null });
-    await screen.findByRole('region', { name: SECTION });
-    await waitFor(() => expect(vulnerabilityCalls()).toHaveLength(1));
+  it('shows no badge for an application out of service, and its tab says why', async () => {
+    renderPage('/it/applications/app-1/vulnerabilities', { rows: [], totals: null });
+    expect(await screen.findByText('pages.vulnerabilities.reach.outOfService.application')).toBeInTheDocument();
+    expect(vulnerabilityCalls()).toHaveLength(1);
     expect(screen.queryByTestId('vulnerability-severe-badge')).toBeNull();
-    expect(screen.queryByRole('region', { name: VULNERABILITIES })).toBeNull();
   });
 
   it('reads nothing while the vulnerability feed is off', async () => {
     features.vulnerabilityFeed = false;
-    renderPage('/it/applications/app-1/operations');
-    await screen.findByRole('region', { name: SECTION });
+    renderPage('/it/applications/app-1/vulnerabilities');
+    // Without the feed there is no such tab: the overview opens.
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'workspace.application.tabs.overview' })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.queryByRole('tab', { name: /tabs\.vulnerabilities/ })).toBeNull();
     expect(vulnerabilityCalls()).toHaveLength(0);
     expect(screen.queryByTestId('vulnerability-severe-badge')).toBeNull();
     expect(screen.queryByRole('region', { name: VULNERABILITIES })).toBeNull();

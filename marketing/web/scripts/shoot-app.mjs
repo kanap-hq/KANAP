@@ -1226,7 +1226,7 @@ const PAGES = {
     },
   },
   'release-26-10-6-vulnerabilities': {
-    path: '/it/vulnerabilities', // default view: state "To review", severity first
+    path: '/it/vulnerabilities?view=list', // state "To review", severity first
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
@@ -1400,7 +1400,7 @@ const PAGES = {
   },
   // Vulnerabilities article (2026-10-24): "Why this row" in the side panel of a Tomcat CVE found by both sources. Read-only.
   'vulnerabilities-why-this-row-2026-10-24': {
-    path: '/it/vulnerabilities',
+    path: '/it/vulnerabilities?view=list',
     waitFor: 'main',
     async prepare(page) {
       await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });

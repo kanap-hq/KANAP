@@ -288,6 +288,22 @@ describe('TechnologiesPage', () => {
     expect(screen.getByTestId('vulnerabilities-to-review').getAttribute('href')).toBe('/it/vulnerabilities?technology=u4');
   });
 
+  it('says a technology has no identifier, and filters the list on it', async () => {
+    features.vulnerabilityFeed = true;
+    renderPage();
+    const col = column('vulnerabilities_to_review');
+    expect(await col.filterParams.getValues()).toEqual([
+      { value: 'none', label: 'pages.technologies.identifiers.none' },
+      { value: 'some', label: 'pages.technologies.identifiers.some' },
+    ]);
+    const Cell = col.cellRenderer;
+    const bare = render(<MemoryRouter><Cell data={{ id: 'u5', reference: 'TEC-5', vulnerabilities_to_review: 0, cpe_products: [], cve_names: [] }} /></MemoryRouter>);
+    expect(bare.container.textContent).toBe('pages.technologies.identifiers.none');
+    bare.unmount();
+    const named = render(<MemoryRouter><Cell data={{ id: 'u6', reference: 'TEC-6', vulnerabilities_to_review: 0, cpe_products: ['a:x:y'], cve_names: [] }} /></MemoryRouter>);
+    expect(named.container.textContent).toBe('');
+  });
+
   it('has no vulnerability column while the feed is off, and the editor opens the technology', () => {
     renderPage();
     expect(column('vulnerabilities_to_review')).toBeUndefined();

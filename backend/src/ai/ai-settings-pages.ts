@@ -30,7 +30,7 @@ export const SETTINGS_RULE_KINDS = ['signedIn', 'level', 'anyOf', 'allOf', 'admi
 /** The conditions kept in code the server reads (`readSettingsAccessContext`). */
 export const SETTINGS_CUSTOM_RULES = ['aiSettingsSurface', 'aiAgentsInstance', 'libraryManage', 'billingAdmin', 'localPassword'] as const;
 /** The flags of `GET /config/public` a page may need, read here from `Features` (`settingsFeatureFlags`). */
-export const SETTINGS_FEATURE_FLAGS = ['billing', 'aiSettings', 'aiMcp', 'sampleData'] as const;
+export const SETTINGS_FEATURE_FLAGS = ['billing', 'aiSettings', 'aiMcp', 'sampleData', 'vulnerabilityFeed'] as const;
 
 export type SettingsCustomRuleName = typeof SETTINGS_CUSTOM_RULES[number];
 export type SettingsFeatureFlag = typeof SETTINGS_FEATURE_FLAGS[number];
@@ -175,6 +175,7 @@ export function settingsFeatureFlags(): Record<SettingsFeatureFlag, boolean> {
     aiSettings: Features.AI_SETTINGS_ENABLED,
     aiMcp: Features.AI_MCP_ENABLED,
     sampleData: !Features.SINGLE_TENANT,
+    vulnerabilityFeed: Features.VULNERABILITY_FEED_ENABLED,
   };
 }
 

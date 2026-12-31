@@ -9,6 +9,7 @@ import {
   technologyServerFiguresJoin,
   technologySupportStatusSql,
 } from '../ai-technologies.query';
+import { kindAnd } from '../../../technologies/software-kind';
 
 /**
  * Technologies (lot C2b): read through `listAiTechnologies` (`ai-technologies.query.ts`), which
@@ -187,10 +188,19 @@ export const technologiesRegistry: AiEntityFilterRegistry = {
       ai: 'open_vulnerabilities',
       grid: 'open_vulnerabilities',
       type: 'number',
-      description: 'Number of CVE still to review that alert: a version follows its technology unless that version has its own setting, and a row with no version follows the technology. Operating systems start excluded when created; the workspace can include them. null when the vulnerability feed is off.',
+      description: 'Number of CVE still to review that alert: a version follows its technology unless that version has its own setting, and a row with no version follows the technology. Operating systems start excluded when created; the workspace can include them. null when the vulnerability feed is off. Each item\'s vulnerability_search says what was searched: searched, unused (no server or application uses it), no_version (nothing uses it and no version is recorded: vulnerabilities are looked up by version), no_identifier, collecting (first collection in progress), failed, cve_org_not_read or retired. 0 means none only when it is searched; in the other states an item without a count shows null, though a filter on 0 keeps it.',
       sortable: true,
       groupable: false,
       aggregable: true,
+    },
+    has_identifier: {
+      ai: 'has_identifier',
+      grid: 'has_identifier',
+      type: 'set',
+      description: 'Whether vulnerabilities can be looked up for the technology: false when it has neither a CPE product nor a CVE.org name (the list\'s "No identifier" filter).',
+      values: ['true', 'false'],
+      sortable: false,
+      groupable: false,
     },
   },
   sortFields: {
@@ -218,13 +228,15 @@ export const technologiesRegistry: AiEntityFilterRegistry = {
   aggregate: {
     baseTable: 'technologies',
     alias: 't',
+    // The utilities and the software of the applications are no technology.
+    baseWhere: `t.kind = 'technology'`,
     groupFields: {
       family: { expression: 't.family' },
       // Grouped without case, as the publisher filter compares: one group per publisher, named by
       // its first spelling in binary order (capitals first).
       publisher: {
         expression: `(SELECT min(pt.editor COLLATE "C") FROM technologies pt
-                       WHERE pt.tenant_id = t.tenant_id AND lower(pt.editor) = lower(t.editor))`,
+                       WHERE pt.tenant_id = t.tenant_id AND lower(pt.editor) = lower(t.editor)${kindAnd('pt', ['technology'])})`,
       },
       hosting_type: { expression: 't.hosting_type' },
       lifecycle: { expression: 't.lifecycle' },

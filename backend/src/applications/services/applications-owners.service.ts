@@ -11,6 +11,7 @@ import { ApplicationSupportContact } from '../application-support-contact.entity
 import { ExternalContact } from '../../contacts/external-contact.entity';
 import { AuditService, AuditSourceOptions } from '../../audit/audit.service';
 import { InterfacesService } from '../../interfaces/services/interfaces.service';
+import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import {
   assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
@@ -130,6 +131,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
     private readonly audit: AuditService,
     // The delete of an interface, run by a guided removal (`application-company-removal.ts`).
     @Optional() private readonly interfaces?: InterfacesService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {
     super(appRepo);
   }
@@ -584,6 +586,7 @@ export class ApplicationsOwnersService extends ApplicationsBaseService {
       audit: this.audit,
       userId: guided.userId,
       source: audit,
+      cpeEvents: this.cpeEvents,
       deleteInterfaces: async (ids) => {
         if (!this.interfaces) throw new Error('The delete of interfaces is not available.');
         await this.interfaces.deleteForCompanyRemoval(mg, ids, guided.userId, audit, parents);

@@ -20,7 +20,7 @@ import { Application } from '../../applications/application.entity';
 import { ApplicationsController } from '../../applications/applications.controller';
 import { ApplicationsDeleteService } from '../../applications/applications-delete.service';
 import { ApplicationsCsvService } from '../../applications/applications-csv.service';
-import { ApplicationsRelationsService, ApplicationsService } from '../../applications/services';
+import { ApplicationSoftwareService, ApplicationsRelationsService, ApplicationsService } from '../../applications/services';
 import { ApplicationsListService } from '../../applications/services/applications-list.service';
 import { Asset } from '../../assets/asset.entity';
 import { seedPerson, type Person } from '../../audit/__tests__/record-history.fixtures';
@@ -153,6 +153,7 @@ const none = {} as any;
     { provide: ApplicationsDeleteService, useValue: none },
     { provide: ApplicationsCsvService, useValue: none },
     { provide: ApplicationsRelationsService, useValue: none },
+    { provide: ApplicationSoftwareService, useValue: none },
     { provide: TasksUnifiedService, useValue: none },
     { provide: StorageService, useValue: none },
     { provide: IntegratedDocumentsService, useValue: none },

@@ -3,6 +3,7 @@ import { Logger, type LoggerService } from '@nestjs/common';
 import { hasConfiguredEmailTransport, workspaceEmailSender } from '../email-config';
 import { EmailService } from '../email.service';
 import { createEmailTransport } from '../transports/email-transport.factory';
+import { ResendTransport } from '../transports/resend.transport';
 
 // The choice of the e-mail transport from the configuration file, with nothing stored in the
 // database, in both modes: for each combination of variables an installation may have, the
@@ -333,8 +334,22 @@ async function testDisabledTransportRefuses() {
   });
 }
 
+/** Resend drops the second copy of a message by its key: one key for one id and one content, none without an id. */
+async function testResendKey() {
+  const transport = new ResendTransport('re_spec', 'no-reply@example.test');
+  const keys: Array<string | undefined> = [];
+  (transport as any).client = { emails: { send: async (_message: unknown, options: { idempotencyKey?: string }) => { keys.push(options.idempotencyKey); return { error: null }; } } };
+  const message = { id: 'mail-1', to: 'user@example.test', subject: 'Subject', html: '<p>Hello</p>' };
+  for (const sent of [message, message, { ...message, html: '<p>Prepared again</p>' }, { ...message, id: undefined }]) await transport.send(sent);
+  assert.equal(keys[0], keys[1]);
+  assert.match(keys[0]!, /^[0-9a-f]{64}$/);
+  assert.notEqual(keys[2], keys[0]);
+  assert.equal(keys[3], undefined);
+}
+
 async function run() {
   for (const row of TABLE) await testRow(row);
+  await testResendKey();
   await testDisabledTransportRefuses();
   // eslint-disable-next-line no-console
   console.log(`email-transport.factory.spec: ${TABLE.length} combinations hold`);

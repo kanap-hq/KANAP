@@ -21,6 +21,11 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/ops/budget/BL-12/history', 'de')).toBe('https://doc.kadratis.com/de/record-history/');
   });
 
+  it('opens the utilities manual on the list and on a record', () => {
+    expect(getDocUrl('/it/utilities')).toBe('https://doc.kadratis.com/utilities/');
+    expect(getDocUrl('/it/utilities/UTI-29', 'fr')).toBe('https://doc.kadratis.com/fr/utilities/');
+  });
+
   it('opens the technologies manual, and the report its own page', () => {
     expect(getDocUrl('/it/technologies')).toBe('https://doc.kadratis.com/technologies/');
     expect(getDocUrl('/it/technologies/TEC-4/overview', 'de')).toBe('https://doc.kadratis.com/de/technologies/');
@@ -42,10 +47,17 @@ describe('getDocUrl', () => {
     expect(getDocUrl('/it/settings')).toBe('https://doc.kadratis.com/it-ops-settings/');
     expect(getDocUrl('/it/settings/lists', 'fr')).toBe('https://doc.kadratis.com/fr/it-ops-settings/');
     expect(getDocUrl('/it/settings/netbox', 'de', '?state=linked')).toBe('https://doc.kadratis.com/de/netbox/');
+    expect(getDocUrl('/it/settings/glpi', 'fr')).toBe('https://doc.kadratis.com/fr/inventory-import/');
     expect(getDocUrl('/it/settings', 'fr', '?tab=lists')).toBe('https://doc.kadratis.com/fr/it-ops-settings/');
     expect(getDocUrl('/it/settings', 'de', '?tab=netbox')).toBe('https://doc.kadratis.com/de/netbox/');
     expect(getDocUrl('/it/settings', 'es', '?tab=netbox&state=linked')).toBe('https://doc.kadratis.com/es/netbox/');
     expect(getDocUrl('/it/netbox', undefined, '?state=missing')).toBe('https://doc.kadratis.com/netbox/');
+    expect(getDocUrl('/it/inventory', 'fr', '?source=netbox&list=linked')).toBe('https://doc.kadratis.com/fr/netbox/');
+  });
+
+  it('opens the inventory import manual from the review of servers and software', () => {
+    expect(getDocUrl('/it/inventory')).toBe('https://doc.kadratis.com/inventory-import/');
+    expect(getDocUrl('/it/inventory', 'es', '?list=ready')).toBe('https://doc.kadratis.com/es/inventory-import/');
   });
 
   it('opens the data access manual from the administration page', () => {

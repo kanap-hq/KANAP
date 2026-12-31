@@ -1,5 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import type { FamilyKey } from './record-history/families';
+import { everyKind, softwareReferenceSql } from '../technologies/software-kind';
 
 /**
  * The links of a budget line to applications and technologies store a bare array of ids, written
@@ -33,8 +34,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const QUERIES: Record<LinkKind, string> = {
   applications: `SELECT id::text AS id, sequential_id AS ref, name FROM applications
     WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-  technologies: `SELECT id::text AS id, 'TEC-' || item_number AS ref, name FROM technologies
-    WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+  technologies: `SELECT t.id::text AS id, ${softwareReferenceSql('t')} AS ref, t.name FROM technologies t
+    WHERE t.tenant_id = $1 AND t.id = ANY($2::uuid[])${everyKind('the journal names what was linked, whatever it became')}`,
   spend_items: `SELECT id::text AS id, 'BL-' || item_number AS ref, product_name AS name FROM spend_items
     WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND nature IN ('opex', 'capex')`,
 };
@@ -42,7 +43,7 @@ const QUERIES: Record<LinkKind, string> = {
 /** Each kind's ids alone, for a reader who may not name it. */
 const ID_QUERIES: Record<LinkKind, string> = {
   applications: `SELECT id::text AS id FROM applications WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-  technologies: `SELECT id::text AS id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+  technologies: `SELECT id::text AS id FROM technologies WHERE tenant_id = $1 AND id = ANY($2::uuid[])${everyKind('the ids of the journal')}`,
   spend_items: `SELECT id::text AS id FROM spend_items
     WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND nature IN ('opex', 'capex')`,
 };

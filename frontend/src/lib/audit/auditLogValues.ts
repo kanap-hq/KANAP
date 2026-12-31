@@ -159,7 +159,7 @@ export function auditCatalogList(field: string, table: string | undefined): Audi
   if (field === 'protocol_codes') return 'connectionTypes';
   // A connection's endpoints and a hop's equipment, as the IT settings name the entities.
   if (field === 'source_entity_code' || field === 'destination_entity_code' || field === 'equipment_entity_code') return 'entities';
-  if (field === 'kind' && table === 'assets') return 'serverKinds';
+  if (field === 'kind' && (table === 'assets' || table === 'inventory_servers')) return 'serverKinds';
   // The asset type a Netbox role imports as.
   if (field === 'role_map' && table === 'ai_adapter_configs') return 'serverKinds';
   if (field === 'provider' && (table === 'assets' || table === 'locations')) return 'serverProviders';
@@ -1051,6 +1051,7 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   // An application, as its page labels its fields.
   'applications.criticality': { key: 'it:classification.business_criticality', fallback: 'Business criticality' },
   'applications.classification_justification': { key: 'it:classification.justification', fallback: 'Justification' },
+  'applications.in_house': { key: 'it:applicationSoftware.markInHouse', fallback: 'Developed in house' },
   'applications.is_suite': { key: 'it:workspace.application.overview.canHaveChildApps', fallback: 'Can have child apps' },
   'applications.access_methods': { key: 'it:workspace.application.technical.accessMethods', fallback: 'Access methods' },
   'applications.go_live_date': { key: 'it:workspace.application.overview.goLiveDate', fallback: 'Go live date' },
@@ -1137,9 +1138,10 @@ const TABLE_FIELD_LABEL_KEYS: Readonly<Record<string, { key: string; fallback: s
   'installation_entra_settings.client_id': { key: 'admin:auth.application.clientId', fallback: 'Application (client) ID' },
   'installation_entra_settings.authority': { key: 'admin:auth.application.authority', fallback: 'Authority' },
   'installation_entra_settings.redirect_uri': { key: 'admin:auth.application.redirectUri', fallback: 'Redirect URI' },
-  // The Netbox matches, named as the Netbox page names its sections.
+  // The Netbox matches, named as the Netbox page names its sections, and the places of GLPI as its card does.
   'ai_adapter_configs.role_map': { key: 'it:pages.netbox.mappings.roles', fallback: 'Netbox roles' },
   'ai_adapter_configs.site_map': { key: 'it:pages.netbox.mappings.sites', fallback: 'Netbox sites' },
+  'ai_adapter_configs.glpi_site_map': { key: 'it:pages.settings.glpi.places', fallback: 'Locations in GLPI' },
   'ai_adapter_configs.os_map': { key: 'it:pages.netbox.mappings.operatingSystems', fallback: 'Operating systems' },
   'ai_adapter_configs.cluster_map': { key: 'it:pages.netbox.mappings.clusters', fallback: 'Clusters' },
   'ai_adapter_configs.cluster_names': { key: 'it:pages.netbox.mappings.columns.netboxCluster', fallback: 'Netbox cluster' },
@@ -1157,7 +1159,7 @@ const TABLE_KEYED_FIELDS = new Set(['tenants_admin.purged_tables']);
  * names Netbox gives its roles, sites, platforms and clusters. A line keeps that name for label,
  * and its value reads as the map's field (an asset type for a role).
  */
-const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
+const DATA_KEYED_FIELDS = new Set(['role_map', 'site_map', 'glpi_site_map', 'os_map', 'cluster_map', 'cluster_names'].map((field) => `ai_adapter_configs.${field}`));
 
 /** The map that names the keys of a map keyed by data: the Netbox name of each matched cluster. */
 const DATA_KEY_NAMES: Readonly<Record<string, string>> = { 'ai_adapter_configs.cluster_map': 'cluster_names' };
@@ -1459,6 +1461,9 @@ function enumerationCode(field: string, code: string): string {
  * the key of each code. A code it does not name goes on to the shared enumerations.
  */
 const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<string, string>>>> = {
+  // The vulnerability settings of the IT settings, in the words of their tab.
+  'tenants.operating_systems': { when_known: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.when_known', always: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.always', never: 'it:pages.settings.vulnerabilities.operatingSystemsOptions.never' },
+  'tenants.mail_min_severity': 'it:pages.vulnerabilities.severities',
   // A costed line's unit, price basis and frequency, in the words of the lines editor.
   'spend_round_inputs.quantity_unit': 'ops:budgetTab.lines.unitNames',
   'spend_round_inputs.price_basis': 'ops:budgetTab.lines.basis',
@@ -1517,7 +1522,15 @@ const TABLE_FIELD_ENUM_KEYS: Readonly<Record<string, string | Readonly<Record<st
   'capex_items.priority': 'auditLogs.values.capexPriority',
   'application_links.purpose': 'auditLogs.values.linkPurpose',
   'technology_vulnerabilities.state': 'auditLogs.values.vulnerabilityState',
+  'inventory_software.decision_maker': 'auditLogs.values.inventoryDecider',
+  'inventory_software.state': 'auditLogs.values.inventoryState',
+  'inventory_servers.decision_maker': 'auditLogs.values.inventoryDecider',
+  'inventory_servers.state': 'auditLogs.values.inventoryState',
+  'inventory_differences.difference': 'auditLogs.values.inventoryDifference',
+  'inventory_differences.answer': 'auditLogs.values.inventoryAnswer',
+  'inventory_differences.environment': 'it:enums.environment',
   'technology_vulnerabilities.match_basis': 'auditLogs.values.matchBasis',
+  'technology_vulnerabilities.verdict_source': 'it:pages.vulnerabilities.feeds.badge',
   'users.data_access_mode': { all: 'auditLogs.dataAccess.allData', limited: 'auditLogs.dataAccess.limitedTo' },
   'ai_api_keys.credential_kind': 'admin:aiAdmin.keys.kinds',
   'ai_api_keys.mcp_max_effect': 'auditLogs.values.mcpMaxEffect',
@@ -1750,6 +1763,10 @@ function enumerationLabel(field: string, code: string, context: AuditValueContex
   // A process's ISO 9001 type, as its properties panel names it.
   if (field === 'process_type' && context.table === 'business_processes') {
     return screenLabel(context, `master-data:businessProcesses.types.${code}`);
+  }
+  // What a software is: a change of type is a line of either record.
+  if (field === 'kind' && (context.table === 'technologies' || context.table === 'applications')) {
+    return screenLabel(context, `it:softwareType.types.${code}`);
   }
   if (field === 'kind' && context.table === 'assets') {
     return screenLabel(context, `auditLogs.values.assetKind.${code}`);
@@ -1998,9 +2015,13 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   // The vulnerabilities list's choices and columns, as the page names them.
   alerts: 'it:pages.vulnerabilities.alerts.label',
   exploited: 'it:pages.vulnerabilities.shortcut.exploitedOnly',
+  application_marks: 'it:pages.vulnerabilities.applicationMarks.label',
   estate: 'it:pages.vulnerabilities.estateFilter.label',
+  digest: 'it:pages.vulnerabilities.digestFilter.label',
+  outcome: 'it:pages.vulnerabilities.updates.tab',
   epss: 'it:pages.vulnerabilities.columns.epss',
   technology: 'it:pages.vulnerabilities.columns.technology',
+  kind: 'it:pages.vulnerabilities.columns.kind',
   asset: 'it:pages.vulnerabilities.columns.servers',
   application: 'it:pages.vulnerabilities.columns.applications',
 };
@@ -2152,9 +2173,18 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
     excluded: 'it:pages.vulnerabilities.alerts.excluded',
     all: 'it:pages.vulnerabilities.alerts.all',
   },
+  outcome: {
+    partly_closed: 'it:pages.vulnerabilities.outcomeFilter.partly_closed.label',
+    out_of_alerts: 'it:pages.vulnerabilities.outcomeFilter.out_of_alerts.label',
+    not_closed: 'it:pages.vulnerabilities.outcomeFilter.not_closed.label',
+  },
   exploited: {
     yes: 'auditLogs.values.yes',
     no: 'auditLogs.values.no',
+  },
+  application_marks: {
+    critical: 'it:pages.vulnerabilities.severities.critical',
+    external_facing: 'it:pages.vulnerabilities.internetFacing',
   },
   state: {
     to_review: 'it:pages.vulnerabilities.states.to_review',
@@ -2322,7 +2352,7 @@ function isFreeValue(code: string): boolean {
  * value of a parameter or a column without one is free (`isFreeValue`): read as it is.
  */
 function hasClosedList(key: string, context: AuditValueContext): boolean {
-  if (EXPORT_FLAG_PARAMS.has(key) || own(EXPORT_VALUE_LABEL_KEYS, key) || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
+  if (EXPORT_FLAG_PARAMS.has(key) || key === 'digest' || own(EXPORT_VALUE_LABEL_KEYS, key) || EXPORT_COLUMN_PARAMS.has(key) || EXPORT_YEAR_COLUMN_PARAMS.has(key) || EXPORT_TABLE_PARAMS.has(key)) return true;
   // The file language, the portfolio statuses, the family of a linked record: lists of their own.
   if (['language', 'lang', 'statuses', 'related_object_type'].includes(key)) return true;
   const field = enumFieldName(key);
@@ -2490,8 +2520,9 @@ function flagText(code: string, context: AuditValueContext): string | null {
 function oneParamToken(key: string, part: string, context: AuditValueContext): ExportPiece {
   const code = part.trim();
   if (!code) return plainPiece('');
-  if (EXPORT_FLAG_PARAMS.has(key)) {
-    const flag = flagText(code, context);
+  // The list of one email (`digest`, its id): an id says nothing to the reader, so the line says Yes.
+  if (EXPORT_FLAG_PARAMS.has(key) || key === 'digest') {
+    const flag = flagText(key === 'digest' ? '1' : code, context);
     if (flag) return plainPiece(flag);
   }
   if (key === 'statuses') {

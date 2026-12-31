@@ -32,6 +32,9 @@ export type ExistingAsset = {
   model: string | null;
   rack_location: string | null;
   rack_unit: string | null;
+  /** GLPI wrote its operating system; `held`: and sees the server today, so that Netbox leaves it. */
+  os_from_glpi?: boolean;
+  os_held_by_glpi?: boolean;
 };
 
 export type NetboxMatchedBy = 'link' | 'serial' | 'fqdn' | 'name' | 'manual';
@@ -155,16 +158,28 @@ export function matchNetboxObject(
   if (!mapping.asset) {
     return { assetId: null, matchedBy: null, candidateAssetIds: [] };
   }
+  return matchInventoryObject({
+    name: mapping.object.name,
+    serial: mapping.object.serial,
+    otherName: mapping.asset.hostname,
+    ip: mapping.asset.ip_addresses?.[0]?.ip,
+  }, index);
+}
 
-  const name = normalize(mapping.object.name);
+/** A machine as any inventory names it; `otherName` is a second whole name (its host name, its full name). */
+export type InventoryObject = { name: string | null; serial: string | null; otherName: string | null; ip?: string | null };
+
+/** The cascade itself, for an object no previous run linked: Netbox's, and the other inventories' (`inventory/`). */
+export function matchInventoryObject(object: InventoryObject, index: NetboxMatcherIndex): NetboxMatch {
+  const name = normalize(object.name);
   // A short name is its own first label, so it is looked up in the label
   // maps too: a long asset sharing it is a candidate, not a match.
   const label = name ? firstLabel(name) ?? name : null;
   // The host name the mapper kept, when a declared DNS suffix was cut off it.
-  const shortened = normalize(mapping.asset.hostname);
+  const shortened = normalize(object.otherName);
   const whole = shortened && shortened !== name ? [name, shortened] : [name];
   const levels: Array<{ matchedBy: NetboxMatchedBy; exact: string[]; similar: string[] }> = [
-    { matchedBy: 'serial', exact: lookup(index.bySerial, [normalize(mapping.object.serial)]), similar: [] },
+    { matchedBy: 'serial', exact: lookup(index.bySerial, [normalize(object.serial)]), similar: [] },
     { matchedBy: 'fqdn', exact: lookup(index.byHost, whole), similar: lookup(index.byHostLabel, [label]) },
     { matchedBy: 'name', exact: lookup(index.byName, whole), similar: lookup(index.byNameLabel, [label]) },
   ];
@@ -189,7 +204,7 @@ export function matchNetboxObject(
 
   // Nothing identifies the object. Before it is created, an asset already
   // holding its primary address is worth a person's look, even a single one.
-  const ip = normalize(mapping.asset.ip_addresses?.[0]?.ip);
+  const ip = normalize(object.ip);
   const sameAddress = lookup(index.byIp, [ip]);
   if (ip && sameAddress.length > 0) {
     return { assetId: null, matchedBy: null, candidateAssetIds: sameAddress, suggestedByIp: ip };

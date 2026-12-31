@@ -53,6 +53,8 @@ export interface CsvReadSchema {
    * field itself, which stays accepted.
    */
   fieldLabels?: Readonly<Record<string, readonly string[]>>;
+  /** A file another tool wrote: a title is read without its accents too, and a second column of a field is left out as an unknown one is, instead of refusing the file. */
+  lenientHeaders?: boolean;
   /**
    * When set, headers of the shape `<name>_<year>` and `<name>_<year>_<mm>` are amount
    * columns. A header that looks like one of these and does not parse is a header error.
@@ -89,6 +91,15 @@ export interface CsvReadSchema {
    * Unset, the guard is undone as on any other cell.
    */
   keepsGuardedDash?: boolean;
+  /** The data rows the file may carry, `CSV_ROW_CAP` unless its import takes more (an inventory). */
+  maxRows?: number;
+  /**
+   * A large file read row by row: each row is handed over as it is read, and `rows` comes back empty,
+   * so that the file is never held as cells. The rows come before the file is known to be whole: a
+   * refusal of the file (`fileErrors`, `headerErrors`) undoes what they said. For a file without date,
+   * amount nor recorded language, which take every row to be read. It must not throw.
+   */
+  onRow?: (row: CsvDataRow) => void;
 }
 
 export interface CsvFieldColumn {

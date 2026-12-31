@@ -89,7 +89,7 @@ describe('TechnologyServersTab', () => {
     expect(first.getByText('Windows Server 2019')).toBeTruthy();
     expect(first.getByText('2019')).toBeTruthy();
     // An unknown version is a greyed dash, worded on hover.
-    expect(within(rows[1]).getAllByText('—').some((item) => item.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
+    expect(within(rows[1]).getAllByText('—').some((item) => item.closest('[aria-description]')?.getAttribute('aria-description') === 'workspace.technology.versionPicker.unknown')).toBe(true);
     expect(within(rows[1]).getByText('enums.environment.preProd')).toBeTruthy();
     // The deduced row names the server it is installed on.
     expect(within(rows[3]).getByText('PAR-DB-01')).toBeTruthy();
@@ -210,6 +210,26 @@ describe('TechnologyServersTab', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/assets/l-2', { notes: 'Failover node' }));
   });
 
+  it('shows the exact number of each server and changes it in place', async () => {
+    renderTab(ROWS.map((row) => (row.link_id === 'l-1' ? { ...row, installed_version: '15.0.4430' } : row)));
+    const version = await screen.findByRole('button', { name: `${S}.changeVersion(name=PAR-DB-01)` });
+    expect(version.textContent).toBe('2019 15.0.4430');
+    fireEvent.click(version);
+    fireEvent.change(picker().getByLabelText('workspace.technology.versionPicker.exact'), { target: { value: '' } });
+    fireEvent.click(document.querySelector('.MuiBackdrop-root') as HTMLElement);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/assets/l-1', { installed_version: null }));
+  });
+
+  it('shows a note of two lines readably and writes nothing on a click that types nothing', async () => {
+    renderTab([row({ link_id: 'l-1', asset_id: 'db1', asset_name: 'PAR-DB-01', notes: 'Kept on 22.04 LTS\nTyped on 22.04' })]);
+    await screen.findByRole('table', { name: `${S}.title` });
+    const notes = screen.getByLabelText(`${S}.notesOf(name=PAR-DB-01)`) as HTMLInputElement;
+    expect(notes.value).toBe('Kept on 22.04 LTS · Typed on 22.04');
+    fireEvent.focus(notes);
+    fireEvent.blur(notes);
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
   it('saves a note and then a version of the same link one after the other', async () => {
     let answer: () => void = () => undefined;
     mocked.patch.mockReturnValueOnce(new Promise((resolve) => { answer = () => resolve({ data: { ok: true } }); }) as never);
@@ -300,7 +320,7 @@ describe('TechnologyServersTab', () => {
     const table = await screen.findByRole('table', { name: `${S}.title` });
     expect(within(table).getByText('16.99-c2check').textContent).toBe('16.99-c2check');
     expect(within(table).getByText('2019 (1809)').textContent).toBe('2019 (1809)');
-    expect(table.querySelectorAll('col')[4].style.width).toBe('128px');
+    expect(table.querySelectorAll('col')[4].style.width).toBe('148px');
   });
 
   describe('popover anchor', () => {

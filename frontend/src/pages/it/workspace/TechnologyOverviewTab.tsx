@@ -3,7 +3,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  Chip,
   CircularProgress,
   IconButton,
   Link,
@@ -23,10 +22,7 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trans, useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -40,12 +36,17 @@ import { useLookupPicker } from '../../../hooks/useLookupPicker';
 import { useFeatures } from '../../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../../config/ThemeContext';
 import { useLocale } from '../../../i18n/useLocale';
-import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, tealLinkSx } from '../../../theme/formSx';
+import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import TechnologyCatalogSuggestion from './TechnologyCatalogSuggestion';
+import TechnologyVersionMoves from './TechnologyVersionMoves';
+import TechnologyVersionSuggestionsDialog from './TechnologyVersionSuggestionsDialog';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatSupportDate, supportStateColor, supportStateOf, type SupportState } from '../../../utils/supportState';
 import { EditorField } from '../components/TechnologyCreateDialog';
-import TechnologyCveNames, { type TechnologyCveName } from './TechnologyCveNames';
+import SecurityTrackerNote from './SecurityTrackerNote';
+import SoftwareIdentifiers from './SoftwareIdentifiers';
+import type { TechnologyCveName } from './TechnologyCveNames';
 import InfoHint from '../../../components/workspace/InfoHint';
 
 /** Where KANAP read the dates of a maintained version, while the stored dates still match the catalog. */
@@ -98,11 +99,18 @@ export type TechnologyDetail = {
   catalog_key?: string | null;
   /** Page where the distributor tracks vulnerabilities per package. Null when the product has none. */
   catalog_security_tracker?: string | null;
+  /** The catalog entry gives no version: they are added by hand. */
+  catalog_without_versions?: boolean;
   replaced_by_id: string | null;
   replaced_by: { id: string; name: string; reference: string } | null;
   versions: TechnologyVersion[];
   /** Whether the technology raises vulnerability alerts. Versions without their own setting follow it. */
   vulnerability_alerts?: boolean;
+  /**
+   * An operating system whose alerts nobody set, as the IT settings decide: the servers whose exact
+   * version is known are in the alerts, or all of them. Null for any other technology.
+   */
+  system_alerts?: 'when_known' | 'always' | null;
   owners: TechnologyOwner[];
   cyber_criticality?: string | null;
   recovery_wave?: string | null;
@@ -111,16 +119,17 @@ export type TechnologyDetail = {
   support_notes?: string | null;
 };
 
+/** What the versions and the identifiers read: a technology or a utility, whose routes are the same. */
+export type SoftwareRecord = Pick<TechnologyDetail,
+  'id' | 'editor' | 'versions' | 'cpe_products' | 'cve_names' | 'catalog_key' | 'catalog_security_tracker' | 'catalog_without_versions'
+  | 'vulnerability_alerts' | 'system_alerts'> & { lifecycle?: string };
+
 export type TechnologyPatch = Partial<Pick<TechnologyDetail,
   'name' | 'editor' | 'family' | 'admin_zone' | 'hosting_type' | 'lifecycle' | 'description' | 'notes' | 'cpe_products' | 'cve_names' | 'replaced_by_id'
   | 'cyber_criticality' | 'recovery_wave' | 'rto_minutes' | 'rpo_minutes' | 'support_notes'>>;
 
 /** `part:vendor:product`, the product part of a CPE name (`a:microsoft:sql_server`). */
-// The server's rule (`CPE_PRODUCT_RE` in backend/src/technologies/technology-rows.ts), on the lower-cased value.
-export const CPE_PRODUCT_PATTERN = /^[aoh]:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}:(?:[a-z0-9._\-~%!]|\\[^a-z0-9\s]){1,100}$/;
-export const CPE_DICTIONARY_URL = 'https://nvd.nist.gov/products/cpe/search';
-
-function SectionLabel({ children, action, hint }: { children: React.ReactNode; action?: React.ReactNode; hint?: string }) {
+export function SectionLabel({ children, action, hint }: { children: React.ReactNode; action?: React.ReactNode; hint?: string }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
       <Typography component="h2" sx={(theme) => ({ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: theme.palette.kanap.text.primary })}>
@@ -373,60 +382,6 @@ export function TechnologyProperties({ technology, canManage, onPatch, onOwnersC
   );
 }
 
-function CpeProducts({ values, canManage, onChange }: { values: string[]; canManage: boolean; onChange: (values: string[]) => void }) {
-  const { t } = useTranslation(['it', 'common']);
-  const [draft, setDraft] = React.useState('');
-  const [invalid, setInvalid] = React.useState(false);
-  const add = () => {
-    const value = draft.trim().toLowerCase();
-    if (!value) return;
-    if (!CPE_PRODUCT_PATTERN.test(value)) { setInvalid(true); return; }
-    setInvalid(false);
-    setDraft('');
-    if (!values.includes(value)) onChange([...values, value]);
-  };
-  return (
-    <Stack spacing={1}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        {values.length === 0 && (
-          <Typography sx={(theme) => ({ fontSize: 13, color: theme.palette.kanap.text.tertiary })}>{t('workspace.technology.cpe.empty')}</Typography>
-        )}
-        {values.map((value) => (
-          <Chip
-            key={value}
-            size="small"
-            variant="outlined"
-            label={value}
-            sx={{ fontFamily: MONO_FONT_FAMILY, fontSize: 12 }}
-            onDelete={canManage ? () => onChange(values.filter((item) => item !== value)) : undefined}
-            deleteIcon={canManage ? <DeleteIcon aria-label={t('workspace.technology.cpe.remove', { value })} /> : undefined}
-          />
-        ))}
-      </Box>
-      {canManage && (
-        <Box sx={{ maxWidth: 360 }}>
-          <TextField
-            variant="standard"
-            value={draft}
-            fullWidth
-            placeholder={t('workspace.technology.placeholders.cpe')}
-            error={invalid}
-            helperText={invalid ? t('workspace.technology.cpe.invalid') : undefined}
-            inputProps={{ 'aria-label': t('workspace.technology.cpe.add') }}
-            onChange={(event) => { setDraft(event.target.value); setInvalid(false); }}
-            onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } }}
-            onBlur={() => { if (draft.trim()) add(); }}
-          />
-        </Box>
-      )}
-      <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
-        {t('workspace.technology.cpe.hint')}{' '}
-        <Link href={CPE_DICTIONARY_URL} target="_blank" rel="noreferrer">{t('workspace.technology.cpe.dictionary')}</Link>
-      </Typography>
-    </Stack>
-  );
-}
-
 type VersionDraft = { label: string; standard_support_end: string; extended_support_end: string };
 
 function statusLabel(status: SupportState, t: TFunction) {
@@ -548,29 +503,6 @@ function versionDeleteCopy(version: TechnologyVersion, t: TFunction): { warning:
   };
 }
 
-/** Known distributor trackers, keyed by their page without a trailing slash. */
-const SECURITY_TRACKER_KEYS: Record<string, string> = {
-  'https://ubuntu.com/security/cves': 'workspace.technology.versions.trackers.ubuntu',
-  'https://access.redhat.com/security/security-updates/cve': 'workspace.technology.versions.trackers.redhat',
-  'https://security-tracker.debian.org/tracker': 'workspace.technology.versions.trackers.debian',
-  'https://www.suse.com/security/cve': 'workspace.technology.versions.trackers.suse',
-  'https://errata.rockylinux.org': 'workspace.technology.versions.trackers.rocky',
-  'https://errata.almalinux.org': 'workspace.technology.versions.trackers.alma',
-  'https://linux.oracle.com/security': 'workspace.technology.versions.trackers.oracle',
-  'https://alas.aws.amazon.com': 'workspace.technology.versions.trackers.amazon',
-  'https://security.alpinelinux.org': 'workspace.technology.versions.trackers.alpine',
-};
-
-/** The link text of a distributor's tracker: its name, or "security tracker of <editor>". */
-function securityTrackerName(url: string, editor: string | null, t: TFunction): string {
-  const key = SECURITY_TRACKER_KEYS[url.replace(/\/+$/, '')];
-  if (key) return t(key);
-  const name = editor?.trim();
-  return name
-    ? t('workspace.technology.versions.securityTrackerOf', { editor: name })
-    : t('workspace.technology.versions.securityTracker');
-}
-
 /**
  * Products that file a service pack apart from the base release. The same set as
  * `SERVICE_PACK_PRODUCTS` in `backend/src/vulnerabilities/vulnerability-rules.ts`.
@@ -636,8 +568,9 @@ const catalogSourceLinkSx = {
   '&:hover': { color: 'kanap.teal', textDecoration: 'underline', textUnderlineOffset: '2px' },
 } as const;
 
-function VersionsTable({ technology, canManage, onChanged, onError }: {
-  technology: TechnologyDetail;
+/** The versions, their ends of support and their alerts (a technology or a utility). */
+export function VersionsTable({ technology, canManage, onChanged, onError }: {
+  technology: SoftwareRecord;
   canManage: boolean;
   onChanged: () => Promise<void>;
   onError: (message: string) => void;
@@ -651,15 +584,18 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
   const showAlerts = config.features.vulnerabilityFeed === true;
   const queryClient = useQueryClient();
   const [editing, setEditing] = React.useState<string | null>(null);
+  const [suggesting, setSuggesting] = React.useState(false);
   const [draft, setDraft] = React.useState<VersionDraft>({ label: '', standard_support_end: '', extended_support_end: '' });
   const [saving, setSaving] = React.useState(false);
   const [pending, setPending] = React.useState<TechnologyVersion | null>(null);
   const [removing, setRemoving] = React.useState(false);
   const [alertsBusy, setAlertsBusy] = React.useState(false);
   const alertsBusyRef = React.useRef(false);
-  const technologyAlerts = technology.vulnerability_alerts === true;
+  // An operating system nobody decided on is in the alerts by default, for the servers the settings name.
+  const systemAlerts = technology.system_alerts ?? null;
+  const technologyAlerts = technology.vulnerability_alerts === true || systemAlerts !== null;
   // The answer of the switch lists every version it wrote. Shown until the record is read again.
-  const versionAlertStamp = `${String(technology.vulnerability_alerts)}|${technology.versions.map((version) => `${version.id}:${String(version.vulnerability_alerts)}:${String(version.vulnerability_alerts_effective)}`).join(',')}`;
+  const versionAlertStamp = `${String(technology.vulnerability_alerts)}|${String(systemAlerts)}|${technology.versions.map((version) => `${version.id}:${String(version.vulnerability_alerts)}:${String(version.vulnerability_alerts_effective)}`).join(',')}`;
   const [alertOverrides, setAlertOverrides] = React.useState<Record<string, { vulnerability_alerts: boolean | null; vulnerability_alerts_effective: boolean }>>({});
   React.useEffect(() => { setAlertOverrides({}); }, [versionAlertStamp]);
   const shownVersions = technology.versions.map((version) => {
@@ -821,7 +757,9 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
     </TableRow>
   );
 
-  const includeLabel = t('workspace.technology.versions.includeInAlerts');
+  const includeLabel = t(systemAlerts === 'when_known'
+    ? 'workspace.technology.versions.includeKnownServersInAlerts'
+    : 'workspace.technology.versions.includeInAlerts');
   const technologySwitch = showAlerts ? (
     <Box component="label" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, fontSize: 13, color: 'kanap.text.secondary' }}>
       <AlertSwitch
@@ -835,13 +773,24 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
     </Box>
   ) : null;
 
+  // The catalog gives the versions of the others, and keeps them up to date.
+  const suggestable = canManage && technology.lifecycle !== 'retired' && !technology.versions.some((version) => version.catalog_key);
+  const noCatalogVersion = !!technology.catalog_without_versions && !technology.versions.some((version) => version.catalog_key);
+  // An empty table says it itself.
+  const versionsHint = !technology.catalog_key || (noCatalogVersion && technology.versions.length === 0)
+    ? undefined
+    : t(noCatalogVersion ? 'workspace.technology.versions.noCatalogVersion' : 'workspace.technology.versions.catalogNote');
+
   return (
     <Box id={TECHNOLOGY_VERSIONS_ANCHOR}>
       <SectionLabel
-        hint={technology.catalog_key ? t('workspace.technology.versions.catalogNote') : undefined}
+        hint={versionsHint}
         action={(technologySwitch || (canManage && editing !== 'new')) ? (
           <Stack direction="row" spacing={1} alignItems="center">
             {technologySwitch}
+            {suggestable && (
+              <Button variant="action" size="small" onClick={() => setSuggesting(true)}>{t('workspace.technology.versions.suggest.open')}</Button>
+            )}
             {canManage && editing !== 'new' ? (
               <Button variant="action" size="small" onClick={() => startEdit(null)}>{t('workspace.technology.versions.add')}</Button>
             ) : null}
@@ -875,7 +824,15 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
           {technology.versions.length === 0 && editing !== 'new' && (
             <TableRow>
               <TableCell colSpan={(canManage ? 6 : 5) - (showAlerts ? 0 : 1)} sx={(th) => ({ color: `${th.palette.kanap.text.tertiary} !important` })}>
-                {t('workspace.technology.versions.empty')}
+                {t(noCatalogVersion ? 'workspace.technology.versions.noCatalogVersion' : 'workspace.technology.versions.empty')}
+                {suggestable && (
+                  <>
+                    {' '}
+                    <Link component="button" type="button" underline="hover" onClick={() => setSuggesting(true)} sx={{ fontSize: 13, verticalAlign: 'baseline' }}>
+                      {t('workspace.technology.versions.suggest.open')}
+                    </Link>
+                  </>
+                )}
               </TableCell>
             </TableRow>
           )}
@@ -936,7 +893,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
                 {showAlerts && (
                   <AlertsCell>
                     <AlertSwitch
-                      checked={version.vulnerability_alerts_effective ?? technologyAlerts}
+                      checked={version.vulnerability_alerts ?? (systemAlerts ? true : version.vulnerability_alerts_effective ?? technologyAlerts)}
                       disabled={!canManage || alertsBusy}
                       label={t('workspace.technology.versions.alertsFor', { label: version.label })}
                       tooltip={servicePackTooltip(technology.cpe_products, technology.versions, version.label, t)}
@@ -963,26 +920,8 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
           {editing === 'new' && editRow('new')}
         </TableBody>
       </Table>
-      {technology.catalog_security_tracker && (
-        <Typography sx={(th) => ({ mt: 0.75, fontSize: 12, lineHeight: 1.4, color: th.palette.kanap.text.tertiary })}>
-          <Trans
-            t={t}
-            i18nKey="workspace.technology.versions.securityTrackerNote"
-            values={{ name: securityTrackerName(technology.catalog_security_tracker, technology.editor, t) }}
-            components={{
-              tracker: (
-                <Link
-                  href={technology.catalog_security_tracker}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  underline="none"
-                  sx={tealLinkSx}
-                />
-              ),
-            }}
-          />
-        </Typography>
-      )}
+      {suggesting && <TechnologyVersionSuggestionsDialog technologyId={technology.id} onClose={() => setSuggesting(false)} />}
+      {technology.catalog_security_tracker && <SecurityTrackerNote url={technology.catalog_security_tracker} editor={technology.editor} sx={{ mt: 0.75 }} />}
       <DeleteConfirmDialog
         open={pending != null}
         onClose={() => { if (!removing) setPending(null); }}
@@ -998,92 +937,7 @@ function VersionsTable({ technology, canManage, onChanged, onError }: {
   );
 }
 
-/** The group of the CPE product identifiers and the CVE.org names. */
-export const TECHNOLOGY_IDENTIFIERS_ANCHOR = 'technology-vulnerability-identifiers';
-
-/**
- * The identifiers vulnerabilities are matched on, in one group. Folded by default when the technology
- * has one; its title then says what it holds. Open with a warning when it has none.
- */
-function VulnerabilityIdentifiers({ open, onToggle, cpeCount, cveNameCount, cveNamesShown, warn, children }: {
-  open: boolean;
-  onToggle: () => void;
-  cpeCount: number;
-  cveNameCount: number;
-  cveNamesShown: boolean;
-  /** The vulnerability feed is on: a missing identifier is worth a warning. */
-  warn: boolean;
-  children: React.ReactNode;
-}) {
-  const { t } = useTranslation('it');
-  const contentId = React.useId();
-  const none = cpeCount + cveNameCount === 0;
-  const summary = [
-    t('workspace.technology.identifiers.cpeCount', { count: cpeCount }),
-    ...(cveNamesShown ? [t('workspace.technology.identifiers.cveNameCount', { count: cveNameCount })] : []),
-  ].join(' · ');
-  return (
-    <Box id={TECHNOLOGY_IDENTIFIERS_ANCHOR} sx={{ scrollMarginTop: 16 }}>
-      <Typography component="h2" sx={{ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>
-        <Box
-          component="button"
-          type="button"
-          aria-expanded={open}
-          aria-controls={contentId}
-          onClick={onToggle}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1,
-            width: '100%',
-            p: 0,
-            border: 0,
-            background: 'none',
-            font: 'inherit',
-            textAlign: 'left',
-            color: 'kanap.text.primary',
-            cursor: 'pointer',
-            '&:hover .identifiers-chevron': { color: 'kanap.text.primary' },
-          }}
-        >
-          <Box component="span" sx={{ minWidth: 0 }}>
-            {t('workspace.technology.identifiers.title')}
-            {!none && (
-              <Box component="span" sx={{ fontSize: 13, fontWeight: 400, color: 'kanap.text.tertiary' }}>{` · ${summary}`}</Box>
-            )}
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          {open
-            ? <ExpandLessIcon className="identifiers-chevron" aria-hidden sx={{ fontSize: 16, color: 'kanap.text.tertiary' }} />
-            : <ExpandMoreIcon className="identifiers-chevron" aria-hidden sx={{ fontSize: 16, color: 'kanap.text.tertiary' }} />}
-        </Box>
-      </Typography>
-      {warn && none && (
-        <Typography
-          sx={(theme) => ({
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.75,
-            mt: 0.5,
-            fontSize: 12,
-            lineHeight: 1.4,
-            color: theme.palette.kanap.orangeText,
-          })}
-        >
-          <WarningAmberOutlined aria-hidden sx={{ fontSize: 14, flex: '0 0 auto' }} />
-          {cveNamesShown ? t('workspace.technology.identifiers.missing') : t('workspace.technology.identifiers.missingCpe')}
-        </Typography>
-      )}
-      {open && (
-        <Stack id={contentId} spacing={3} sx={{ mt: 1.5 }}>
-          {children}
-        </Stack>
-      )}
-    </Box>
-  );
-}
-
-/** The Overview tab: description, notes, CPE product identifiers, CVE.org names and versions. */
+/** The Overview tab: description, versions and notes. Without the vulnerability feed, which has its own tab, what identifies the technology too. */
 export default function TechnologyOverviewTab({ technology, canManage, onPatch, onVersionsChanged, onError }: {
   technology: TechnologyDetail;
   canManage: boolean;
@@ -1092,20 +946,10 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
   onError: (message: string) => void;
 }) {
   const { t } = useTranslation(['it', 'common']);
-  const { config } = useFeatures();
-  const cveNamesShown = config.features.cveNames === true;
-  const vulnerabilityFeed = config.features.vulnerabilityFeed === true;
-  const cpeCount = (technology.cpe_products ?? []).length;
-  // Without the CVE.org list, its names match nothing: they do not count as identifiers.
-  const cveNameCount = cveNamesShown ? (technology.cve_names ?? []).length : 0;
-  const hasIdentifiers = cpeCount + cveNameCount > 0;
-  // Folded when the technology has an identifier, open when it has none. The choice is made once per
-  // technology: the group stays open while its first identifier is added.
-  const [openState, setOpenState] = React.useState(() => ({ id: technology.id, open: !hasIdentifiers }));
-  if (openState.id !== technology.id) setOpenState({ id: technology.id, open: !hasIdentifiers });
-  const identifiersOpen = openState.id === technology.id ? openState.open : !hasIdentifiers;
+  const vulnerabilityFeed = useFeatures().config.features.vulnerabilityFeed === true;
   return (
     <Stack spacing={3.5}>
+      <TechnologyCatalogSuggestion quiet technology={technology} canManage={canManage} onAttached={onVersionsChanged} onError={onError} />
       <Box>
         <SectionLabel>{t('workspace.technology.fields.description')}</SectionLabel>
         <AutosaveText
@@ -1124,28 +968,15 @@ export default function TechnologyOverviewTab({ technology, canManage, onPatch, 
         onChanged={onVersionsChanged}
         onError={onError}
       />
-      <VulnerabilityIdentifiers
-        open={identifiersOpen}
-        onToggle={() => setOpenState({ id: technology.id, open: !identifiersOpen })}
-        cpeCount={cpeCount}
-        cveNameCount={cveNameCount}
-        cveNamesShown={cveNamesShown}
-        warn={vulnerabilityFeed}
-      >
-        <Box>
-          <SectionLabel>{t('workspace.technology.cpe.title')}</SectionLabel>
-          <CpeProducts values={technology.cpe_products || []} canManage={canManage} onChange={(cpe_products) => onPatch({ cpe_products })} />
-        </Box>
-        {cveNamesShown && (
-          <TechnologyCveNames
-            technologyId={technology.id}
-            names={technology.cve_names ?? []}
-            cpeProducts={technology.cpe_products ?? []}
-            canManage={canManage}
-            onChange={(cve_names) => onPatch({ cve_names })}
-          />
-        )}
-      </VulnerabilityIdentifiers>
+      {canManage && technology.versions.some((version) => version.catalog_key) && technology.versions.some((version) => !version.catalog_key) && (
+        <TechnologyVersionMoves
+          technologyId={technology.id}
+          versionKey={technology.versions.map((version) => `${version.id}:${version.label}`).join('|')}
+          onMoved={onVersionsChanged}
+          onError={onError}
+        />
+      )}
+      {!vulnerabilityFeed && <SoftwareIdentifiers software={technology} canManage={canManage} onChange={onPatch} />}
       <Box>
         <SectionLabel>{t('workspace.technology.fields.notes')}</SectionLabel>
         <AutosaveText

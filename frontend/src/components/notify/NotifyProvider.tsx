@@ -27,11 +27,12 @@ type Notice = {
   tone: 'success' | 'info';
 };
 
-type NotifyFn = (options: NotifyOptions) => void;
+/** Shows a notice, and gives what takes that one away. */
+type NotifyFn = (options: NotifyOptions) => () => void;
 
-const NotifyContext = React.createContext<NotifyFn | null>(null);
+export const NotifyContext = React.createContext<NotifyFn | null>(null);
 
-const noopNotify: NotifyFn = () => undefined;
+const noopNotify: NotifyFn = () => () => undefined;
 
 /** The notice appears and leaves at once. A fade would keep an empty status on screen. */
 function Hold({ in: open, children }: { in?: boolean; children?: React.ReactElement }) {
@@ -60,14 +61,15 @@ export function NotifyProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback<NotifyFn>((options) => {
     const message = options.message.trim();
-    if (!message) return;
-    idRef.current += 1;
+    if (!message) return () => undefined;
+    const id = (idRef.current += 1);
     setNotice({
-      id: idRef.current,
+      id,
       message,
       undo: options.undo,
       tone: options.tone ?? 'success',
     });
+    return () => setNotice((current) => (current?.id === id ? null : current));
   }, []);
 
   useEffect(() => {

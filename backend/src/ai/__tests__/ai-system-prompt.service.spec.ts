@@ -627,7 +627,7 @@ async function testPromptKeepsTheUserLanguageBetweenToolCalls() {
   assert.match(french, /In French, the screens say "middleware" \(not intergiciel\), "feuille de route" \(not roadmap\) and, for an interface, "instance" and "flux" \(not liaison\)\./);
   assert.doesNotMatch(french, /In (German|Spanish), the screens say/);
   for (const language of ['French', 'German', 'Spanish']) assert.match(prompt, new RegExp(`In ${language}, the screens say "middleware"`, 'i'));
-  assert.match(french, /The person's profile is in French: write in French when their messages give no other language\./);
+  assert.match(french, /The person's profile is in French: write in French when their messages give no other language\. A question asked in another language, even a short one, is answered in that language\./);
   // Issue 1952: the notes and assumptions of an import card follow the language the template names.
   for (const text of [prompt, french]) {
     assert.match(text, /The notes and the assumptions of an import card \(`note`, `assumptions`\) are written in the language `describe_import_template` names in `write_in`\./);

@@ -184,5 +184,6 @@ export const DATA_ACCESS_LINK_WRITES: DataAccessWriteEntry[] = [
   { file: 'portfolio/services/portfolio-projects-crud.service.ts', member: 'copyCapexFromRequest', count: 1, handling: 'visible_links', reason: 'copies the request links the person reads' },
   { file: 'portfolio/services/portfolio-projects-crud.service.ts', member: 'copyOpexFromRequest', count: 1, handling: 'visible_links', reason: 'copies the request links the person reads' },
   { file: 'contacts/contact-link-attach.util.ts', member: 'attachManualContactLink', count: 1, handling: 'pre_check', reason: 'a manual contact link of a line or a contract: the caller checks the line or contract modifiable first (assertLinesEditable, assertContractsEditable)' },
-  { file: 'technologies/application-conversion.service.ts', member: 'convert', count: 9, handling: 'pre_check', reason: 'the application is deleted after its links are copied: refused (403) when it has links to lines the person cannot read (data_access_hidden_count)' },
+  { file: 'technologies/software-type-change.service.ts', member: 'toApplication', count: 10, handling: 'pre_check', reason: 'the links move from the technology to the application: refused (hidden_links) when it has links to lines or contracts the person cannot read' },
+  { file: 'technologies/software-type-change.service.ts', member: 'fromApplication', count: 9, handling: 'pre_check', reason: 'the application is deleted after its links are copied: refused (hidden_links) when it has links to lines or contracts the person cannot read' },
 ];

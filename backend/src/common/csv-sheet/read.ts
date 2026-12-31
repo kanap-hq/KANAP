@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Readable, pipeline } from 'node:stream';
 import { parse } from 'csv-parse';
 import { Features } from '../../config/features';
 import { denormalizeCsvFormulaValue } from '../csv/csv-export.service';
@@ -31,11 +32,6 @@ import {
   CsvSeparator,
 } from './types';
 
-interface RawRow {
-  line: number;
-  cells: string[];
-}
-
 /**
  * One cell of a sheet: a CSV file gives text cells, an .xlsx file typed ones. Text is already cleaned
  * (trimmed, formula guard undone).
@@ -65,7 +61,7 @@ const SEPARATORS: readonly CsvSeparator[] = [',', ';', '\t'];
 export const CSV_FILE_EMPTY_MESSAGE = 'The file is empty.';
 
 /** The refusal of a file past the row cap, in words only: a caller that codes it recognises it by this text. */
-export const rowCapMessage = (): string => `This file has more than ${CSV_ROW_CAP.toLocaleString('en-US')} rows.`;
+export const rowCapMessage = (max: number = CSV_ROW_CAP): string => `This file has more than ${max.toLocaleString('en-US')} rows.`;
 
 /**
  * Rows the .xlsx reader counts and this layer then skips as blank (a row of cells holding only spaces),
@@ -96,12 +92,12 @@ export async function readCsv(input: Buffer | string, schema: CsvReadSchema): Pr
   const separator = chooseSeparator(opened.record);
   if (!separator) return baseResult(decoded.encoding, null, ['The separator could not be read from the header.']);
 
-  const parsed = await parseRecords(text, separator, schema.keepsGuardedDash === true);
+  const rows: GridRow[] = [];
+  const parsed = await parseRecords(text, separator, schema.keepsGuardedDash === true, takeRows(rows, schema), schema.maxRows);
   if (parsed.capped) {
-    return baseResult(decoded.encoding, separator, [rowCapMessage()]);
+    return baseResult(decoded.encoding, separator, [rowCapMessage(schema.maxRows)]);
   }
   if (parsed.error) return baseResult(decoded.encoding, separator, [parsed.error]);
-  const rows = parsed.rows.map((row) => ({ line: row.line, cells: row.cells.map(textCell) }));
   return readGrid(rows, schema, decoded.encoding, separator);
 }
 
@@ -116,30 +112,33 @@ export async function readSheet(input: Buffer, schema: CsvReadSchema): Promise<S
   // With the imports in CSV only (`IMPORT_XLSX` off), a workbook meets the CSV decoder and its sentence.
   if (!isWorkbookBytes(input)) return { ...(await readCsv(input, schema)), format: 'csv' };
   validateSchema(schema);
+  const cap = schema.maxRows ?? CSV_ROW_CAP;
+  const rows: GridRow[] = [];
+  const take = takeRows(rows, schema);
+  const keepsGuardedDash = schema.keepsGuardedDash === true;
+  // The header is the first row that is not blank.
+  let taken = 0;
+  const each = (read: readonly SheetCell[], line: number): void => {
+    if (taken > cap + 1) return;
+    const cells = read.map((cell) => (cell.kind === 'text'
+      ? textCell(cleanCell(keepsGuardedDash ? quotePrefixedText(cell) : cell.value, keepsGuardedDash))
+      : cell));
+    if (cells.every(isBlank)) return;
+    taken += 1;
+    if (taken <= cap + 1) take({ line, cells });
+  };
   let grid: XlsxGrid;
   try {
-    grid = await readXlsxGridAsync(input, { maxValueRows: CSV_ROW_CAP + 1 + XLSX_BLANK_ROW_MARGIN });
+    grid = await readXlsxGridAsync(input, { maxValueRows: cap + 1 + XLSX_BLANK_ROW_MARGIN }, schema.onRow ? each : undefined);
   } catch (error) {
     if (!(error instanceof XlsxReadError)) throw error;
     // Past the row cap: the CSV file's refusal, word for word.
-    if (error.limit === 'maxValueRows') return { ...baseResult('utf-8', null, [rowCapMessage()]), format: 'xlsx' };
+    if (error.limit === 'maxValueRows') return { ...baseResult('utf-8', null, [rowCapMessage(cap)]), format: 'xlsx' };
     return { ...baseResult('utf-8', null, [error.message]), format: 'xlsx', fileErrorCode: error.code };
   }
   const sheet = { format: 'xlsx' as const, sheetName: grid.sheetName, sheetCount: grid.sheetCount };
-  const rows: GridRow[] = [];
-  let dataRows = 0;
-  for (let index = 0; index < grid.rows.length; index += 1) {
-    const keepsGuardedDash = schema.keepsGuardedDash === true;
-    const cells = grid.rows[index].map((cell) => (cell.kind === 'text'
-      ? textCell(cleanCell(keepsGuardedDash ? quotePrefixedText(cell) : cell.value, keepsGuardedDash))
-      : cell));
-    if (cells.every(isBlank)) continue;
-    if (rows.length > 0) {
-      dataRows += 1;
-      if (dataRows > CSV_ROW_CAP) return { ...baseResult('utf-8', null, [rowCapMessage()]), ...sheet };
-    }
-    rows.push({ line: index + 1, cells });
-  }
+  grid.rows.forEach((cells, index) => each(cells, index + 1));
+  if (taken > cap + 1) return { ...baseResult('utf-8', null, [rowCapMessage(cap)]), ...sheet };
   return { ...readGrid(rows, schema, 'utf-8', null), ...sheet };
 }
 
@@ -197,6 +196,25 @@ function importCellText(cell: SheetCell, keepsGuardedDash: boolean): string {
 /** A cell of CSV text: quoted when it holds a separator, a quote, a line break or edge spaces. */
 function csvTextCell(value: string): string {
   return /[",;\t\r\n]|^\s|\s$/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+/**
+ * Where the rows that are not blank go: all of them kept in `rows`, for `readGrid`; or, for a schema
+ * that reads row by row (`onRow`), the header alone, and each other row handed over as it comes.
+ */
+function takeRows(rows: GridRow[], schema: CsvReadSchema): (row: GridRow) => void {
+  const { onRow } = schema;
+  if (!onRow) return (row) => { rows.push(row); };
+  const textDecimal = schema.typedNumbersInLanguage ? csvProfile(schema.language).decimal : '.';
+  let slots: readonly (CsvColumn | null)[] = [];
+  return (row) => {
+    if (rows.length > 0) {
+      onRow(buildRow(row, slots, schema, null, false, null, false, textDecimal));
+      return;
+    }
+    rows.push(row);
+    slots = classifyHeaders(withoutTrailingBlanks(row.cells.map(sheetCellText)), schema).slots;
+  };
 }
 
 /** Header detection, matching, settlement and row building, on rows that are not blank. */
@@ -454,21 +472,33 @@ function chooseSeparator(record: string): CsvSeparator | null {
   return best ?? ',';
 }
 
+/** The text in pieces, for the parser to read them one at a time; a character of two units stays whole. */
+function* piecesOf(text: string, size = 65_536): Generator<string> {
+  for (let start = 0; start < text.length;) {
+    let end = Math.min(text.length, start + size);
+    if (end < text.length && (text.charCodeAt(end - 1) & 0xfc00) === 0xd800) end += 1;
+    yield text.slice(start, end);
+    start = end;
+  }
+}
+
+/** Hands each row that is not blank to `take`, the header first. */
 function parseRecords(
   text: string,
   separator: CsvSeparator,
   keepsGuardedDash: boolean,
-): Promise<{ rows: RawRow[]; error: string | null; capped: boolean }> {
+  take: (row: GridRow) => void,
+  maxRows: number = CSV_ROW_CAP,
+): Promise<{ error: string | null; capped: boolean }> {
   return new Promise((resolve) => {
-    const rows: RawRow[] = [];
     let settled = false;
     let previousLines = 0;
-    let dataRows = 0;
+    let taken = 0;
     let capped = false;
     const finish = (error: string | null) => {
       if (settled) return;
       settled = true;
-      resolve({ rows: capped ? [] : rows, error, capped });
+      resolve({ error, capped });
     };
     const parser = parse({ delimiter: separator, relax_column_count: true, info: true, bom: true });
     parser.on('data', (row: { record: unknown[]; info: { lines: number } }) => {
@@ -477,16 +507,14 @@ function parseRecords(
       previousLines = row.info.lines;
       const cells = row.record.map((value) => cleanCell(String(value ?? ''), keepsGuardedDash));
       if (cells.every((cell) => cell === '')) return;
-      if (rows.length > 0) {
-        dataRows += 1;
-        if (dataRows > CSV_ROW_CAP) {
-          capped = true;
-          parser.destroy();
-          finish(null);
-          return;
-        }
+      taken += 1;
+      if (taken > maxRows + 1) {
+        capped = true;
+        parser.destroy();
+        finish(null);
+        return;
       }
-      rows.push({ line: start, cells });
+      take({ line: start, cells: cells.map(textCell) });
     });
     parser.on('error', (err: { code?: string }) => {
       if (capped) {
@@ -497,8 +525,8 @@ function parseRecords(
       finish(quote ? 'This file could not be read as CSV. A quoted cell is not closed.' : 'This file could not be read as CSV.');
     });
     parser.on('end', () => finish(null));
-    parser.write(text);
-    parser.end();
+    // The parser's own events say how it ends.
+    pipeline(Readable.from(piecesOf(text)), parser, () => undefined);
   });
 }
 

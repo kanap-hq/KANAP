@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { naturesAnd } from '../spend/budget-nature';
 import { activeSql, readUsages, type UsageCaller, type UsageQuery, type Usages } from '../common/record-usages';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql } from '../technologies/software-kind';
 
 /** The contact's free-text roles on an object, trimmed, without blanks, sorted. */
 const textRoles = (alias: string) =>
@@ -82,10 +83,10 @@ export const CONTACT_USAGE_QUERIES: readonly UsageQuery[] = [
     type: 'technologies',
     resource: 'infrastructure',
     // A retired technology is inactive: listed after the others, marked as such.
-    sql: `SELECT t.id, 'TEC-' || t.item_number::text AS reference, t.name, t.lifecycle AS status, t.lifecycle <> 'retired' AS active,
+    sql: `SELECT t.id, t.kind, ${softwareReferenceSql('t')} AS reference, t.name, t.lifecycle AS status, t.lifecycle <> 'retired' AS active,
                  ${textRoles('l')} AS roles, count(*) OVER () AS total
             FROM technology_support_contacts l
-            JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id
+            JOIN technologies t ON t.tenant_id = l.tenant_id AND t.id = l.technology_id${kindAnd('t', RECORD_KINDS)}
            WHERE l.tenant_id = $1 AND l.contact_id = $2
            GROUP BY t.id
            ORDER BY active DESC, lower(t.name), t.id

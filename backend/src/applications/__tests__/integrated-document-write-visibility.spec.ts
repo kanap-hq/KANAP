@@ -46,7 +46,7 @@ async function testApplicationWritesNeedAVisibleApplication() {
   const calls: string[] = [];
   let visible = false;
   const svc = { assertVisible: async () => { if (!visible) throw new NotFoundException('Application not found'); } };
-  const controller = new ApplicationsController(svc as any, null as any, null as any, null as any, null as any, recordingDocuments(calls) as any, null as any, null as any, null as any);
+  const controller = new ApplicationsController(svc as any, null as any, null as any, null as any, null as any, recordingDocuments(calls) as any, null as any, null as any, null as any, null as any);
   (controller as any).readApplicationOpts = async () => ({ manager: ctx.manager, tenantId: 't', accessScope: { userId: 'u' } });
   for (const [label, call] of writes(controller as unknown as Writer, 'overview')) await expectRefused(`application ${label}`, call, NotFoundException);
   assert.deepEqual(calls, [], 'nothing reached the documents');
@@ -98,7 +98,7 @@ async function testRelationsScopesRunOneAfterTheOther() {
     },
   };
   const controller = new ApplicationsController(
-    null as any, null as any, null as any, null as any, null as any, null as any, null as any, null as any, relations as any,
+    null as any, null as any, null as any, null as any, null as any, null as any, null as any, null as any, relations as any, null as any,
   );
   const result = await controller.getRelations('app-1', {
     manager,

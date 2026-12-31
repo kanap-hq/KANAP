@@ -46,31 +46,30 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 **Aplicaciones**
 
 - [Aplicaciones](applications.md): Documentación de su panorama de aplicaciones
+- [Utilidades](utilities.md): Registro de las herramientas comunes de sus servidores y vigilancia de sus vulnerabilidades
 - [Interfaces](interfaces.md): Mapeo de flujos de datos entre aplicaciones
 - [Mapa de interfaces](interface-map.md): Visualización de las relaciones entre interfaces
 
 **Infraestructura**
 
+- [Ubicaciones](locations.md): Seguimiento de centros de datos y regiones en la nube
 - [Activos](assets.md): Gestión del inventario de infraestructura (servidores, VMs, contenedores, instancias en la nube)
+- [Tecnologías](technologies.md): Seguimiento de los productos sobre los que funcionan sus aplicaciones, sus versiones y su fin de soporte
 - [Conexiones](connections.md): Seguimiento de conexiones de red y sistemas
 - [Mapa de conexiones](connection-map.md): Visualización de la topología de conexiones
-- [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
 
-**Ubicaciones y tecnologías**
+**Seguridad y riesgos**
 
-- [Ubicaciones](locations.md): Seguimiento de centros de datos y regiones en la nube
-- [Tecnologías](technologies.md): Seguimiento de los productos sobre los que funcionan sus aplicaciones, sus versiones y su fin de soporte
-
-**Operaciones**
-
-- [Incidentes](incidents.md): Registro de los incidentes y de lo que afectan
+- [Vulnerabilidades](vulnerabilities.md): Revisión de las vulnerabilidades publicadas del software en uso
 - [Fin de soporte](end-of-support.md): Lo que llega a su fin de soporte y lo que afecta
-- [Vulnerabilidades](vulnerabilities.md): Revisión de las vulnerabilidades publicadas de las tecnologías en uso
+- [Zonas de administración](administration-view.md): Quién administra qué: zonas, puntos de control, dominios y controladores de dominio
+- [Incidentes](incidents.md): Registro de los incidentes y de lo que afectan
 
-**Configuración**
+**Importación del inventario y configuración**
 
+- [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, responder a unas preguntas y actualizar Kadratis
 - [Configuración del Panorama IT](it-ops-settings.md): Configuración de valores desplegables y catálogos
-- [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, desde la pestaña **Netbox** de la configuración
+- [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, con la revisión en **Importación del inventario**
 
 ### Conocimiento
 
@@ -140,7 +139,7 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Modelos IA](ai-models.md): Registro de los modelos IA que usa su organización, con sus precios, y definición del predeterminado
 - [Configuración de Kad](ai-settings.md): Elección del modelo que usa Kad, funcionalidades de chat, retención y claves MCP
 - [Uso y costes](ai-usage.md): Uso de la IA y costes reales en chat y agentes, por agente y por modelo
-- [Integraciones](integrations.md): Conexión de GLPI para importar tickets y para los agentes
+- [Integraciones](integrations.md): Conexión de GLPI para importar tickets, para los agentes y para el inventario de software
 - [Tareas programadas](scheduled-tasks.md): Revisión y gestión de trabajos recurrentes en segundo plano
 - [Toda la configuración](all-settings.md): Todas las páginas de configuración que usted puede abrir, en una sola pantalla
 - [Dónde se ajusta cada parámetro](settings-map.md): Cada página de configuración por nivel, con sus parámetros y el derecho necesario para modificarlos

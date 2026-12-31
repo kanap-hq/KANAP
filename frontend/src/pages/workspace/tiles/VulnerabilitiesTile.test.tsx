@@ -1,5 +1,5 @@
 import '../../../i18n';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -74,7 +74,7 @@ describe('VulnerabilitiesTile', () => {
     const cases: Array<[string, string]> = [
       ['3 Critical applications with a critical or high CVE', '/it/applications?vulnerabilities=severe&criticality=business_critical'],
       ['2 critical CVEs published in the last 30 days', '/it/vulnerabilities?published=30d&severity=critical&estate=1'],
-      ['1 CVE known to be exploited', '/it/vulnerabilities?exploited=1&estate=1'],
+      ['1 CVE known to be exploited', '/it/vulnerabilities?view=updates&exploited=1'],
       ['4 assets with a critical or high CVE', '/it/assets?vulnerabilities=severe'],
     ];
     for (const [label, to] of cases) {
@@ -88,7 +88,7 @@ describe('VulnerabilitiesTile', () => {
     (apiClient.get as any).mockResolvedValue({ ...EMPTY, critical_published: { last_7_days: 0, last_30_days: 2 }, assets_with_severe: 4 });
     renderTile(mode);
     expect(await screen.findByText('Vulnerabilities in your estate')).toBeInTheDocument();
-    expect(screen.getByText('CVE to review on technologies in use')).toBeInTheDocument();
+    expect(screen.getByText('CVE to review on software in use')).toBeInTheDocument();
     const critical = await screen.findByRole('button', { name: '2 critical CVEs published in the last 30 days' });
     const assets = screen.getByRole('button', { name: '4 assets with a critical or high CVE' });
     const criticalCount = critical.querySelector('[data-count]')!;
@@ -113,17 +113,32 @@ describe('VulnerabilitiesTile', () => {
     expect(screen.queryByText(/applications/)).not.toBeInTheDocument();
   });
 
-  it('warns at the bottom about a source not read for more than 3 days', async () => {
+  it('warns at the bottom about the sources that fail, whose data is too old, or never read', async () => {
     (apiClient.get as any).mockResolvedValue({
       ...EMPTY,
-      stale_sources: [{ source: 'nvd', last_success_at: '2026-10-15T08:00:00Z', days: 5 }],
+      stale_sources: [
+        { source: 'nvd', state: 'stale', since: '2026-10-15T08:00:00Z', days: 7 }, { source: 'cisa_kev', state: 'stale', since: '2026-10-17T08:00:00Z', days: 5 },
+        { source: 'kadratis', state: 'failing', since: '2026-10-20T08:00:00Z', days: 0 }, { source: 'ubuntu', state: 'never', since: null, days: null },
+      ],
     });
     renderTile();
-    expect(await screen.findByText('The NVD has not been read for 5 days')).toBeInTheDocument();
+    const warnings = await screen.findByTestId('vulnerabilities-tile-warnings');
+    expect(Array.from(warnings.children).map((line) => line.textContent)).toEqual(['Last read failed: Kadratis', 'Not updated for 5 days: NVD, CISA KEV', 'Not read yet: Ubuntu']);
     // Set apart at the bottom, after the lines.
-    expect(screen.getByTestId('vulnerabilities-tile-warnings')).toHaveTextContent('The NVD has not been read for 5 days');
-    expect(screen.getByText('No critical vulnerability to review.').compareDocumentPosition(screen.getByTestId('vulnerabilities-tile-warnings')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText('No critical vulnerability to review.')).toBeInTheDocument();
+    expect(screen.getByText('No critical vulnerability to review.').compareDocumentPosition(warnings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says what was not verified, each number leading to its list, and nothing when there is none', async () => {
+    (apiClient.get as any).mockResolvedValue({ ...EMPTY, not_verified: { software: 14, servers: 12, devices: 5, containers: 0 } });
+    renderTile();
+    expect(await screen.findByTestId('vulnerabilities-tile-not-verified')).toHaveTextContent('Not verified: 14 software products · 12 servers · 5 devices');
+    fireEvent.click(screen.getByRole('button', { name: '12 servers' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/it/vulnerabilities?view=updates&unverified=servers');
+    cleanup();
+    (apiClient.get as any).mockResolvedValue({ ...EMPTY, not_verified: { software: 0, servers: 0, containers: 0 } });
+    renderTile();
+    await screen.findByText('No critical vulnerability to review.');
+    expect(screen.queryByTestId('vulnerabilities-tile-not-verified')).toBeNull();
   });
 
   it('opens the vulnerabilities page from View all', async () => {

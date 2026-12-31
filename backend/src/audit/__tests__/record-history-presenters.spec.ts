@@ -47,6 +47,33 @@ function context(versions: PageContext['versions'] = new Map()): PageContext {
   };
 }
 
+/** A container of an application is named by its image and its tag: two tags of one image are two lines. */
+{
+  const page = { ...context(), entry: recordHistoryEntry('applications')! };
+  const image = { application_id: LINE, name: 'registry.example.test/app/postgres', version: '15' };
+  const shown = (action: AuditRow['action'], before: unknown, after: unknown) => JSON.stringify(presentItem(row({ table_name: 'application_sboms', action, before_json: before, after_json: after } as Partial<AuditRow>), page.entry, page));
+  assert.match(shown('create', null, image), /"registry\.example\.test\/app\/postgres:15"/);
+  assert.match(shown('delete', image, null), /"registry\.example\.test\/app\/postgres:15"/);
+  assert.match(shown('update', image, { ...image, version: '15.10' }), /"registry\.example\.test\/app\/postgres:15\.10"/);
+  assert.match(shown('create', null, { ...image, version: null }), /"registry\.example\.test\/app\/postgres"/);
+}
+
+/** A vulnerability the matching puts back to review says which version did it. */
+function testVulnerabilityBackToReview() {
+  const back = (versions: unknown) => presentItem(row({
+    table_name: 'technology_vulnerabilities',
+    action: 'update',
+    before_json: { cve_id: 'CVE-2026-1234', state: 'handled', note: 'Patched' },
+    after_json: { cve_id: 'CVE-2026-1234', state: 'to_review', note: 'Patched', newly_concerned_versions: versions },
+  }), recordHistoryEntry('technologies')!, context()).changes;
+  const state = { field: 'vulnerability_state', before: 'handled', after: 'to_review' };
+  assert.deepEqual(back(['13.2.3', '13.2.4']), [state, { field: 'newly_concerned_versions', after: ['13.2.3', '13.2.4'] }]);
+  // A link without a number on a row without a version has no name to give.
+  assert.deepEqual(back(['13.2.3', null]), [state, { field: 'newly_concerned_versions', after: ['13.2.3'] }]);
+  assert.deepEqual(back([null]), [state]);
+  assert.deepEqual(back(undefined), [state]);
+}
+
 function testVersionYear() {
   const loaded = new Map([[VERSION, { name: 'Y2027', year: 2027 }]]);
   const created = presentItem(row({
@@ -586,6 +613,7 @@ function testPeopleAndRoles() {
 function run() {
   console.log('record history presenters');
   testPeopleAndRoles();
+  testVulnerabilityBackToReview();
   testVersionYear();
   testDimensionCreation();
   testCalcLineProperties();

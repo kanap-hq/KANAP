@@ -1,0 +1,70 @@
+import * as assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as ts from 'typescript';
+import { backendPath } from '../../common/__tests__/backend-root';
+import { everyKind, kindAnd, softwareNumberOf, softwareReference, softwareReferenceSql } from '../software-kind';
+
+// `technologies` holds three kinds of software (`technologies/software-kind.ts`): every SQL text of the
+// sources that names the table says which kinds it reads (`kindAnd`, or a condition on `kind`), or that
+// it reads them all and why (`everyKind`), once per mention. Otherwise a list of technologies shows the
+// utilities, and the software of the applications, without a word.
+
+const MENTION = /\b(?:FROM|JOIN|INTO|UPDATE|USING)\s+(?:ONLY\s+)?technologies\b/g;
+/** `kindAnd(…)`, `everyKind(…)`, or the column named by an INSERT. A condition written by hand does not count: other tables have a `kind`. */
+const SAID = /\b(?:kindAnd|everyKind)\(|INTO\s+technologies\s*\([^)]*\bkind\b/g;
+
+type Offender = { file: string; line: number; text: string };
+
+function silentStatements(file: string, source: string): Offender[] {
+  if (!source.match(MENTION)) return [];
+  const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const found: Offender[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
+      const text = node.getText(sf);
+      const mentions = text.match(MENTION)?.length ?? 0;
+      if (mentions > (text.match(SAID)?.length ?? 0)) {
+        found.push({ file, line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1, text: text.replace(/\s+/g, ' ').slice(0, 140) });
+      }
+      // What a template inserts was counted with it.
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+function sources(directory: string): string[] {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) return entry.name === '__tests__' || entry.name === 'migrations' ? [] : sources(full);
+    return entry.name.endsWith('.ts') && !entry.name.endsWith('.spec.ts') ? [full] : [];
+  });
+}
+
+const checked = (sql: string) => silentStatements('sample.ts', sql).length;
+assert.equal(checked('q(`SELECT 1 FROM technologies t WHERE t.tenant_id = $1`)'), 1);
+assert.equal(checked('q(`SELECT 1 FROM technologies t WHERE t.tenant_id = $1${kindAnd("t", ["technology"])}`)'), 0);
+assert.equal(checked('q(`SELECT 1 FROM technologies t JOIN technologies r ON r.id = t.replaced_by_id WHERE true${kindAnd("t", ["technology"])}`)'), 1);
+assert.equal(checked('q(`UPDATE technologies SET name = $1 WHERE id = $2${everyKind("one row, already read")}`)'), 0);
+assert.equal(checked('q(`INSERT INTO technologies (tenant_id, name) VALUES ($1, $2)`)'), 1);
+assert.equal(checked('q(`INSERT INTO technologies (tenant_id, kind, name) VALUES ($1, $2, $3)`)'), 0);
+
+assert.equal(kindAnd('t', ['technology']), ` AND t.kind = 'technology'`);
+assert.equal(kindAnd(null, ['technology', 'utility', 'utility']), ` AND kind IN ('technology', 'utility')`);
+assert.equal(kindAnd('t', []), ' AND false');
+assert.throws(() => kindAnd('t', [`x' OR true --` as never]));
+assert.equal(everyKind('the matching'), '');
+assert.throws(() => everyKind(' '));
+assert.deepEqual([softwareReference('technology', 3), softwareReference('utility', 3), softwareReference('application', 3), softwareReference('utility', null)], ['TEC-3', 'UTI-3', null, null]);
+assert.deepEqual(['TEC-29', 'uti-29', 'APP-29', 'TEC-', '29'].map(softwareNumberOf), ['29', '29', null, null, null]);
+assert.match(softwareReferenceSql('t'), /WHEN 'technology' THEN 'TEC-'.*WHEN 'utility' THEN 'UTI-'/);
+
+const root = backendPath('src');
+const offenders = sources(root).flatMap((file) => silentStatements(path.relative(root, file), fs.readFileSync(file, 'utf8')));
+const said = offenders.map(({ file, line, text }) => `${file}:${line}: ${text}`);
+assert.deepEqual(said, [], `say which kinds of software these statements read (technologies/software-kind.ts):\n${said.join('\n')}`);
+
+console.log('software-kind.guard: ok');

@@ -2,7 +2,7 @@
 
 Le rapport Fins de support liste ce qui a atteint, ou atteint bientôt, la fin de son support, et ce que chaque élément touche : les serveurs qui le font tourner et les applications qui en dépendent. Il nomme aussi les projets, les demandes et les tâches qui traitent chaque échéance, et permet d'en rattacher ou d'en créer. Une seconde vue liste les données manquantes qui empêchent le rapport de répondre.
 
-Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Exploitation**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
+Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
 
 ## Échéances
 
@@ -14,10 +14,10 @@ Ce que le rapport surveille :
 |---|---|---|
 | **Technologie** | Une version en service sur un serveur en service, ou déclarée par une application en service | La fin du support standard et étendu de la version, sur la [technologie](technologies.md#apercu) |
 | **OS** | Une version d'un système d'exploitation en service sur un serveur en service | La fin du support standard et étendu de la version, sur la technologie de la famille **Système d'exploitation** |
-| **Application** | Une application en service | Sa date de fin de support |
+| **Application** | Une application en service | Sa date de fin de support. Sans date, la fin de support la plus proche de son [logiciel suivi](applications.md#tracked-software), avec cette version dans la colonne **Version** |
 | **Matériel** | Un actif physique en service | Sa fin de vie ou la fin de son contrat de support, indiquée dans la colonne **Version** |
 
-Les actifs retirés, les applications désactivées et les versions que personne n'utilise sont exclus.
+Les actifs retirés, les applications désactivées et les versions que personne n'utilise sont exclus. Les [utilitaires](utilities.md) le sont aussi : leurs fins de support s'affichent sur leurs fiches.
 
 **Filtres** :
 

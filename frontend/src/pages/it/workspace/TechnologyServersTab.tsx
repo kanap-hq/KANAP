@@ -1,3 +1,4 @@
+import { oneLine } from '../../../lib/oneLineText';
 import TextTooltip from '../../../components/workspace/TextTooltip';
 import React from 'react';
 import { Alert, Box, Stack, TextField } from '@mui/material';
@@ -12,7 +13,7 @@ import RelationAddPicker, { type RelationOption } from '../../../components/work
 import { invalidateTechnologyLinks } from '../components/technologyLinkQueries';
 import ClusterMark from '../../../components/workspace/ClusterMark';
 import ViaAssetNames from '../../../components/workspace/ViaAssetNames';
-import TechnologyVersionPicker, { type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
+import TechnologyVersionPicker, { LinkVersion, linkVersionTitle, type NumberChange, type VersionChoice, type VersionOption } from '../components/TechnologyVersionPicker';
 
 /** One row of `GET /technologies/:id/assets` (doc/api-reference.md, "Servers"). */
 export type TechnologyServerRow = {
@@ -33,6 +34,8 @@ export type TechnologyServerRow = {
   via_assets?: Array<{ id: string; name: string | null; reference: string | null }>;
   technology_version_id: string | null;
   version_label: string | null;
+  /** The exact number installed (13.2.9) beside the version (13.2); null when nobody gave it. */
+  installed_version?: string | null;
   notes: string | null;
   /** Carried through a host that contains it (the VMs of a host it is installed on): folded under "Hosted assets". */
   through_host?: boolean;
@@ -109,7 +112,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   };
   const isGone = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status === 404;
 
-  const changeLink = (row: TechnologyServerRow, body: VersionChoice | { notes: string | null }) => {
+  const changeLink = (row: TechnologyServerRow, body: VersionChoice | NumberChange | { notes: string | null }) => {
     const linkId = row.link_id as string;
     return enqueue(linkId, async () => {
       if (removedLinks.current.has(linkId)) return;
@@ -166,9 +169,13 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
   );
   const stop = (event: React.SyntheticEvent) => event.stopPropagation();
   const versionClip = { display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
-  const versionText = (row: TechnologyServerRow) => (row.version_label
-    ? <TextTooltip asChild title={row.version_label}><Box component="span" sx={versionClip}>{row.version_label}</Box></TextTooltip>
-    : <TextTooltip asChild title={t('workspace.technology.versionPicker.unknown')}><Box component="span" sx={{ ...versionClip, color: 'kanap.text.tertiary' }}>{dash}</Box></TextTooltip>);
+  const versionText = (row: TechnologyServerRow) => (
+    <TextTooltip asChild title={linkVersionTitle(row.version_label, row.installed_version) || t('workspace.technology.versionPicker.unknown')}>
+      <Box component="span" sx={versionClip}>
+        <LinkVersion label={row.version_label} number={row.installed_version} />
+      </Box>
+    </TextTooltip>
+  );
 
   const columns: Array<RelationsColumn<TechnologyServerRow>> = [
     { key: 'ref', header: t('workspace.technology.servers.columns.ref'), width: 72, render: (row) => <RelationRef>{row.asset_reference ?? dash}</RelationRef> },
@@ -191,7 +198,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
       render: (row) => muted(row, <TextTooltip title={row.operating_system_label ?? undefined}>{row.operating_system_label ?? dash}</TextTooltip>),
     },
     {
-      key: 'version', header: t('workspace.technology.servers.columns.version'), width: 128,
+      key: 'version', header: t('workspace.technology.servers.columns.version'), width: 148,
       render: (row) => (editable(row) ? (
         <Box
           component="button"
@@ -220,13 +227,15 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
         <Box onClick={stop} onKeyDown={stop}>
           <TextField
             key={`${row.link_id}:${row.notes ?? ''}`}
-            defaultValue={row.notes ?? ''}
+            defaultValue={oneLine(row.notes ?? '')}
             variant="standard"
             size="small"
             fullWidth
             placeholder={t('workspace.technology.servers.notesPlaceholder')}
             inputProps={{ 'aria-label': t('workspace.technology.servers.notesOf', { name: row.asset_name ?? '' }), maxLength: 2000 }}
             onBlur={(event) => {
+              // Leaving without typing writes nothing: the field shows the note on one line.
+              if (event.target.value === oneLine(row.notes ?? '')) return;
               const next = event.target.value.trim();
               if (next !== (row.notes ?? '')) void changeLink(row, { notes: next || null });
             }}
@@ -234,7 +243,7 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             sx={tableCellTextFieldSx}
           />
         </Box>
-      ) : muted(row, <TextTooltip title={row.notes ?? undefined}>{row.notes ?? ''}</TextTooltip>)),
+      ) : muted(row, <TextTooltip title={row.notes ?? undefined}>{oneLine(row.notes ?? '')}</TextTooltip>)),
     },
   ];
 
@@ -279,6 +288,8 @@ export default function TechnologyServersTab({ technologyId, versions, canManage
             align="right"
             versions={versions}
             current={editingVersion.row.technology_version_id}
+            installed={editingVersion.row.installed_version}
+            onNumber={(change) => { const { row } = editingVersion; setEditingVersion(null); void changeLink(row, change); }}
             onPick={(choice) => { const { row } = editingVersion; setEditingVersion(null); void changeLink(row, choice); }}
             onClose={() => setEditingVersion(null)}
           />

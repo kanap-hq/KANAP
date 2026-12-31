@@ -88,6 +88,8 @@ import { idsInScope } from '../../portfolio/portfolio-linked-reads';
 import { SUPPLIER_CONTACT_ROLE_LABELS, supplierContactRoleOf } from '../import/ai-import-code-labels';
 import { aiNamesLanguage, ENVIRONMENT_LABELS } from '../ai-code-names';
 import { AppInstancesService, lockApplicationDeployments } from '../../app-instances/app-instances.service';
+import { leaveServers, matchDeclaredAgain } from '../../applications/application-software';
+import { TechnologyCpeEvents } from '../../technologies/technology-cpe-events';
 import { resolveAiEntityReference } from '../ai-entity-reference.util';
 
 export const AI_RELATION_ENTITY_TYPES = [
@@ -699,6 +701,7 @@ export class AiRelationMutationSupportService {
     @Optional() private readonly applicationsOwners?: ApplicationsOwnersService,
     @Optional() private readonly interfaces?: InterfacesService,
     @Optional() private readonly appInstances?: AppInstancesService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {}
 
   /**
@@ -3366,6 +3369,9 @@ export class AiRelationMutationSupportService {
         for (const row of added) await log(String(row.id), 'create', null, row);
       }
     }
+    await leaveServers(context.manager, context.tenantId, current.flatMap(({ key, payload }) => (nextKeys.has(key) ? [] : [String(payload.asset_id)])),
+      { audit: this.audit, userId: context.userId, cpeEvents: this.cpeEvents, source: audit });
+    await matchDeclaredAgain(context.manager, context.tenantId, nextItems.flatMap(({ key, payload }) => (currentKeys.has(key) ? [] : [String(payload.asset_id)])), this.cpeEvents);
   }
 
   private async resolveSource(

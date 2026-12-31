@@ -122,7 +122,7 @@ async function testDeclareApplicationsAtVersion() {
       [g.tenantId, appId, g.tech.sql],
     )).map((row: { label: string | null }) => row.label ?? 'unknown');
 
-    assert.deepEqual(await links.addApplications(g.tech.sql, [crm, hr], opts, {}, { technology_version_id: g.versions.sql2019 }), { ok: true, added: 2 });
+    assert.deepEqual(await links.addApplications(g.tech.sql, [crm, hr], opts, {}, { technology_version_id: g.versions.sql2019 }), { ok: true, added: 2, updated: 0 });
     assert.deepEqual(await declared(crm), ['2019']);
     assert.deepEqual(await declared(hr), ['2019']);
     const written = audit.filter((entry) => entry.table === 'application_technologies');
@@ -136,7 +136,7 @@ async function testDeclareApplicationsAtVersion() {
     // No version: "version unknown", as before; the same declaration twice adds nothing.
     await links.addApplications(g.tech.sql, [hr], opts, {});
     assert.deepEqual(await declared(hr), ['unknown', '2019']);
-    assert.deepEqual(await links.addApplications(g.tech.sql, [hr], opts, {}, { technology_version_id: null }), { ok: true, added: 0 });
+    assert.deepEqual(await links.addApplications(g.tech.sql, [hr], opts, {}, { technology_version_id: null }), { ok: true, added: 0, updated: 0 });
 
     // A version of another technology is refused, and so is a label next to an unknown application.
     await assert.rejects(links.addApplications(g.tech.sql, [crm], opts, {}, { technology_version_id: g.versions.v8 }), /Version not found/);

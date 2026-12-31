@@ -267,7 +267,7 @@ function testTheThreeOrigins() {
     assert.ok(variable.default_text && variable.default_text.fr !== variable.default_text.en, `${name}: the phrase in French`);
   }
   // The switches of the external feeds are settings of the installation: the value in use, here the on-premise default.
-  for (const name of ['VULNERABILITY_FEED_ENABLED', 'CVE_LIST_FEED_ENABLED', 'TECHNOLOGY_CATALOG_SYNC_ENABLED']) {
+  for (const name of ['VULNERABILITY_FEED_ENABLED', 'CVE_LIST_FEED_ENABLED', 'KADRATIS_FEED_ENABLED', 'LINUX_PACKAGES_FEED_ENABLED', 'TECHNOLOGY_CATALOG_SYNC_ENABLED']) {
     assert.deepEqual(shown(name), { source: 'default', value: 'false', masked: false, default: null }, name);
     assert.equal(variables.get(name)!.screen, 'ops.feeds', `${name}: its page`);
   }

@@ -45,6 +45,9 @@ async function testCatalogScreen() {
 
     const shown = await controller.get(adopted.technology.id, ctxOf(runner.manager, tenantId));
     assert.equal(shown.catalog_security_tracker, null, 'Check Point publishes no package tracker');
+    assert.equal(shown.catalog_without_versions, false);
+    const bare = await catalog.adopt('cityworks', opts);
+    assert.equal((await controller.get(bare.technology.id, ctxOf(runner.manager, tenantId))).catalog_without_versions, true, 'the entry gives no version');
     const match = shown.versions.find((item) => item.label === 'R81.20');
     assert.ok(match, 'R81.20 was adopted');
     assert.deepEqual(match.catalog_source, {
@@ -110,6 +113,7 @@ async function testDistributionTrackerAndHandTyped() {
     const plain = await controller.get(id, ctxOf(runner.manager, plainId));
     assert.equal(plain.catalog_key, null);
     assert.equal(plain.catalog_security_tracker, null);
+    assert.equal(plain.catalog_without_versions, false, 'only an entry of the catalog can lack versions');
     assert.equal(plain.versions[0]?.catalog_source, null, 'a technology without a catalog key carries no source');
     const stored = await technologies.get(id, { manager: runner.manager, tenantId: plainId });
     assert.equal('catalog_security_tracker' in stored, false);
@@ -135,10 +139,54 @@ async function testNoPlannedEnd() {
   });
 }
 
+/** A browser or an office suite of the catalog is a utility: found by a search, adopted as one, its alerts off. */
+async function testUtilityEntry() {
+  await inRolledBackTransaction(async (runner) => {
+    const { catalog } = services();
+    const tenantId = await seedTenant(runner, 'cat-screen-utility');
+    const opts = { manager: runner.manager, tenantId };
+    const offered = async (q?: string) => (await catalog.notAdopted({ q }, opts)).items;
+    assert.equal((await offered()).some((item) => item.kind === 'utility'), false, 'the list without a search holds the technologies');
+    assert.deepEqual((await offered('7-zip')).map(({ key, kind }) => [key, kind]), [['7-zip', 'utility']]);
+    assert.equal((await offered('postgresql')).find(({ key }) => key === 'postgresql')?.kind, 'technology');
+
+    const adopted = await catalog.adopt('7-zip', opts);
+    assert.deepEqual([adopted.created, adopted.technology.kind], [true, 'utility']);
+    assert.match(String(adopted.technology.reference), /^UTI-/);
+    const alerts = async (id: string) => (await runner.query(`SELECT vulnerability_alerts FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, id]))[0].vulnerability_alerts;
+    assert.equal(await alerts(adopted.technology.id), false, 'the alerts of a utility start off');
+    assert.deepEqual((await catalog.notAdopted({ q: '7-zip' }, opts)).adopted.map(({ kind, reference }) => [kind, reference]), [['utility', adopted.technology.reference]]);
+
+    // A record typed by hand receives the entry and keeps its type and its alerts.
+    const chrome = await technology(runner, tenantId, 90, 'Google Chrome', 'other');
+    assert.deepEqual((await offered('google chrome')).map(({ kind, completes }) => [kind, completes]), [['technology', 'TEC-90']]);
+    const completed = await catalog.adopt('google-chrome', opts);
+    assert.deepEqual([completed.created, completed.technology.id, completed.technology.kind], [false, chrome, 'technology']);
+    // One that bears a published name of the entry is that product, whatever it is called: completed, never doubled.
+    const reader = await technology(runner, tenantId, 91, 'Acrobat Reader', 'other');
+    const names = (list: Array<{ vendor: string; product: string }>, id: string) => runner.query(`UPDATE technologies SET cve_names = $3::jsonb WHERE tenant_id = $1 AND id = $2`, [tenantId, id, JSON.stringify(list.map((name) => ({ ...name, version: null })))]);
+    await names([{ vendor: 'Adobe', product: 'Acrobat Reader' }], reader);
+    const readerEntry = async () => (await offered('acrobat reader')).find(({ key }) => key === 'adobe-acrobat-reader');
+    assert.equal((await readerEntry())?.completes, 'TEC-91');
+    await assert.rejects(catalog.adopt('adobe-acrobat-reader', { ...opts, expect: { mode: 'create' } }), /appeared after the preview/);
+    const taken = await catalog.adopt('adobe-acrobat-reader', { ...opts, expect: { mode: 'complete', technologyId: reader } });
+    assert.deepEqual([taken.created, taken.technology.id, taken.technology.name], [false, reader, 'Acrobat Reader']);
+    // Two of them do not say which: the entry is a record of its own. A name that says one release is not the product.
+    const [firefox, esr, office] = [await technology(runner, tenantId, 92, 'Browser', 'other'), await technology(runner, tenantId, 93, 'Browser ESR', 'other'), await technology(runner, tenantId, 94, 'Office of 2019', 'other')];
+    await names([{ vendor: 'Mozilla', product: 'Firefox' }], firefox);
+    await names([{ vendor: 'Mozilla', product: 'Firefox ESR' }], esr);
+    await names([{ vendor: 'Microsoft', product: 'Microsoft Office 2019' }], office);
+    for (const key of ['mozilla-firefox', 'microsoft-office']) assert.equal((await catalog.adopt(key, opts)).created, true, key);
+    // Who says the type is heard: an application may be made of one.
+    assert.equal((await catalog.adopt('winrar', { ...opts, kind: 'technology' })).technology.kind, 'technology');
+  });
+}
+
 runSpecs('technology-catalog-screen.integration.spec', [
   ['catalog date source', testCatalogScreen],
   ['distribution tracker and a hand-typed technology', testDistributionTrackerAndHandTyped],
   ['no planned end', testNoPlannedEnd],
+  ['an entry that is a utility', testUtilityEntry],
 ]).catch((err) => {
   console.error(err);
   process.exit(1);

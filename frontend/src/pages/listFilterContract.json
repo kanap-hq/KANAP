@@ -596,7 +596,8 @@
       "family": "set",
       "editor": "set",
       "lifecycle": "set",
-      "hosting_type": "set"
+      "hosting_type": "set",
+      "vulnerabilities_to_review": "set"
     },
     "fields": [
       "reference",
@@ -613,6 +614,22 @@
       "vulnerabilities_to_review"
     ]
   },
+  "/utilities": {
+    "params": {},
+    "filters": {
+      "reference": "text",
+      "name": "text",
+      "editor": "set"
+    },
+    "fields": [
+      "reference",
+      "name",
+      "editor",
+      "versions",
+      "servers",
+      "vulnerabilities_to_review"
+    ]
+  },
   "/vulnerabilities": {
     "params": {
       "alerts": "included"
@@ -625,13 +642,15 @@
       "epss": "number",
       "summary": "text",
       "technology": "set",
+      "kind": "set",
       "version": "set",
       "source": "set",
       "editor": "set",
       "asset": "set",
       "application": "set",
       "state": "set",
-      "published_at": "date"
+      "published_at": "date",
+      "match": "set"
     },
     "fields": [
       "cve_id",
@@ -642,11 +661,13 @@
       "summary",
       "technology",
       "version",
+      "verdict_fixed_version",
       "match_sources",
       "editor",
       "state",
       "note",
-      "published_at"
+      "published_at",
+      "match_basis"
     ]
   },
   "/technologies/reports/administration/assets": {

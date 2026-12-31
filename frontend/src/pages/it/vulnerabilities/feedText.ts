@@ -9,7 +9,9 @@ import { formatShortDate } from '../../../lib/dateFormat';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-export type MatchSource = 'nvd' | 'cve_org';
+export type MatchSource = 'nvd' | 'cve_org' | 'kadratis';
+/** A Linux distribution whose advisories say which packages to update. */
+export type Distribution = 'ubuntu' | 'debian' | 'redhat' | 'almalinux' | 'suse' | 'alpine';
 export type AffectedStatus = 'affected' | 'unaffected' | 'unknown';
 
 /** One NVD bound: an exact version, or a range with optional ends. */
@@ -21,7 +23,8 @@ export type NvdBound = {
   end_including?: boolean;
 };
 
-export type NvdMatch = { source: 'nvd'; cpe: string; versions: NvdBound[] };
+/** `platforms`: the Linux distributions the NVD limits the vulnerability to, when it says so. */
+export type NvdMatch = { source: 'nvd'; cpe: string; versions: NvdBound[]; platforms?: string[] };
 
 /** One version entry of a publisher block (CVE.org `affected[].versions[]`). */
 export type CveOrgVersion = {
@@ -49,7 +52,20 @@ export type CveOrgMatch = {
   modules?: string[];
 };
 
-export type FeedMatch = NvdMatch | CveOrgMatch;
+/** The fix the vendor announces, read by the Kadratis feed. */
+export type KadratisMatch = {
+  source: 'kadratis';
+  /** The fix of the version's own branch; null when the vendor names none there. */
+  fixed_version: string | null;
+  /** The first fix above a version whose branch has none: the version is older. */
+  next_fixed_version?: string | null;
+  fixed_versions: string[];
+  source_url: string | null;
+  /** The vendor's passage: plain text, never markup. */
+  quote: string;
+};
+
+export type FeedMatch = NvdMatch | CveOrgMatch | KadratisMatch;
 
 const K = 'pages.vulnerabilities.feeds';
 
@@ -118,7 +134,7 @@ export function groupMatchesByCpe(matches: FeedMatch[]): FeedMatch[] {
       existing.versions = dedupeNvdBounds([...(existing.versions ?? []), ...(match.versions ?? [])]);
       continue;
     }
-    const copy: NvdMatch = { source: 'nvd', cpe: match.cpe, versions: dedupeNvdBounds(match.versions) };
+    const copy: NvdMatch = { ...match, versions: dedupeNvdBounds(match.versions) };
     grouped.set(key, copy);
     out.push(copy);
   }
@@ -128,6 +144,7 @@ export function groupMatchesByCpe(matches: FeedMatch[]): FeedMatch[] {
 /** "CPE identifier a:apache:tomcat: versions before 9.0.99; versions from 10.1.1 to 10.1.35 excluded". */
 export function describeNvdMatch(match: NvdMatch, t: Translate): string {
   const bounds = dedupeNvdBounds(match.versions).map((bound) => nvdBound(bound, t));
+  if (match.platforms?.length) bounds.push(t(`${K}.why.nvd.onlyOn`, { list: match.platforms.join(' · ') }));
   const cpe = t(`${K}.why.cpe`, { cpe: match.cpe });
   if (bounds.length === 0) return cpe;
   return t(`${K}.why.withVersions`, { subject: cpe, versions: bounds.join(t(`${K}.why.separator`)) });
@@ -137,13 +154,44 @@ function statusText(status: AffectedStatus, plural: boolean, t: Translate): stri
   return t(`${K}.why.status.${status}`, { count: plural ? 2 : 1 });
 }
 
+/** `>= 1.14.0, < 1.14.18`: the comparisons some publishers write as the version, read as the matching reads them. */
+function writtenBound(text: string | null): NvdBound | null {
+  const bound: NvdBound = {};
+  for (const part of (text ?? '').split(',')) {
+    const match = /^(>=|<=|>|<|=)\s*(\S+)$/.exec(part.trim());
+    if (!match) return null;
+    const [, operator, value] = match;
+    if (operator === '=') bound.exact = value;
+    else if (operator.startsWith('>')) {
+      bound.start = value;
+      bound.start_including = operator === '>=';
+    } else {
+      bound.end = value;
+      bound.end_including = operator === '<=';
+    }
+  }
+  return bound;
+}
+
+function writtenRange(bound: NvdBound, t: Translate): string {
+  // The publisher's words for a range and for one open end; the NVD's for "after X".
+  if (bound.exact || (bound.start && !bound.start_including)) return nvdBound(bound, t);
+  if (!bound.start) return t(`${K}.why.org.${bound.end_including ? 'upTo' : 'before'}`, { end: bound.end });
+  if (!bound.end) return t(`${K}.why.org.andLater`, { start: bound.start });
+  return t(`${K}.why.org.${bound.end_including ? 'range' : 'rangeExcluded'}`, { start: bound.start, end: bound.end });
+}
+
 /** One publisher version entry: its range, then its status and the changes inside the range. */
 function cveOrgVersion(entry: CveOrgVersion, t: Translate): string {
   const upper = entry.lessThan ?? entry.lessThanOrEqual;
   const included = entry.lessThan == null && entry.lessThanOrEqual != null;
   let range: string;
   let plural = true;
-  if (upper == null) {
+  const written = upper == null ? writtenBound(entry.version) : null;
+  if (written) {
+    range = writtenRange(written, t);
+    plural = !written.exact;
+  } else if (upper == null) {
     if (open(entry.version)) range = t(`${K}.why.every`);
     else {
       range = t(`${K}.why.exact`, { version: entry.version });
@@ -185,7 +233,24 @@ export function describeCveOrgMatch(match: CveOrgMatch, t: Translate): string {
   return t(`${K}.why.withVersions`, { subject: name, versions: body.join(separator) });
 }
 
-export function describeMatch(match: FeedMatch, t: Translate): string {
+/**
+ * "fixed in 13.2.9"; every fix the vendor names when none is in the version's branch. A
+ * version older than one of them says so, by its label.
+ */
+export function describeKadratisMatch(match: KadratisMatch, t: Translate, version?: string): string {
+  const next = match.next_fixed_version;
+  if (next && version) {
+    const before = match.fixed_versions[match.fixed_versions.indexOf(next) - 1];
+    return before
+      ? t(`${K}.why.vendor.between`, { before, next, version })
+      : t(`${K}.why.vendor.older`, { next, version });
+  }
+  return t(`${K}.why.vendor.fixed`, { version: match.fixed_version ?? match.fixed_versions.join(', ') });
+}
+
+/** `version`: the label of the version the match is read for. */
+export function describeMatch(match: FeedMatch, t: Translate, version?: string): string {
+  if (match.source === 'kadratis') return describeKadratisMatch(match, t, version);
   return match.source === 'nvd' ? describeNvdMatch(match, t) : describeCveOrgMatch(match, t);
 }
 
@@ -213,21 +278,29 @@ export function nvdState(status: string | null | undefined): NvdState {
   }
 }
 
-/** NVD, CVE.org, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
-export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd';
-
-const FEED_SOURCES = new Set<string>(['nvd', 'cve_org', 'cisa_kev', 'eu_kev', 'epss', 'euvd']);
+/** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`; `comparison`, `packages_comparison`: them all with the software, or the Linux packages, of the workspace. */
+export type FeedSourceName = 'comparison' | 'packages_comparison' | MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd' | Distribution;
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The locale suffix of a feed's warning (`failingNvd`, `staleCisaKev`). */
 const AGE_SUFFIX: Record<FeedSourceName, string> = {
+  comparison: 'Comparison',
+  packages_comparison: 'PackagesComparison',
   nvd: 'Nvd',
   cve_org: 'CveOrg',
+  kadratis: 'Kadratis',
   cisa_kev: 'CisaKev',
   eu_kev: 'EuKev',
   epss: 'Epss',
   euvd: 'Euvd',
+  ubuntu: 'Ubuntu',
+  debian: 'Debian',
+  redhat: 'RedHat',
+  almalinux: 'AlmaLinux',
+  suse: 'Suse',
+  alpine: 'Alpine',
 };
+const FEED_SOURCES = new Set<string>(Object.keys(AGE_SUFFIX));
 
 /** One feed or catalogue of `GET /vulnerabilities/sources`. */
 export type FeedSourceStatus = {
@@ -238,21 +311,27 @@ export type FeedSourceStatus = {
   enabled: boolean;
   /** EPSS: the day of the scores (YYYY-MM-DD). */
   score_date?: string | null;
+  /** Kadratis: when the file last read was written. */
+  generated_at?: string | null;
+  /** When the source no longer says what it should: the server's rule, the same as the home tile's. */
+  warning?: { state: 'stale' | 'failing' | 'never'; days: number | null } | null;
 };
-
-const DAY = 24 * 60 * 60 * 1000;
-/** A feed not read for longer than this warns. */
-export const STALE_AFTER_DAYS = 3;
 
 export type FeedAge = {
   source: FeedSourceName;
   /** The last success, or null when the feed was never read. */
   readAt: Date | null;
+  /** When what was read was written, for the source that says it. */
+  writtenAt: Date | null;
   /** EPSS: the day the scores were published, when the file named one. */
   scoreDate: string | null;
-  /** The warning of this feed, if any. A failure wins over a stale reading. */
-  warning: null | { kind: 'failing' } | { kind: 'stale'; days: number };
+  warning: NonNullable<FeedSourceStatus['warning']> | null;
 };
+
+function instant(value: string | null | undefined): Date | null {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+}
 
 function scoreDateOf(item: FeedSourceStatus): string | null {
   if (item.source !== 'epss') return null;
@@ -260,29 +339,19 @@ function scoreDateOf(item: FeedSourceStatus): string | null {
 }
 
 /** The feeds and catalogues that are on, with the age of their data and their warning. */
-export function feedAges(items: FeedSourceStatus[] | null | undefined, now: Date = new Date()): FeedAge[] {
+export function feedAges(items: FeedSourceStatus[] | null | undefined): FeedAge[] {
   return (items ?? [])
     .filter((item) => item && item.enabled && FEED_SOURCES.has(item.source))
-    .map((item) => {
-      const parsed = item.last_success_at ? new Date(item.last_success_at) : null;
-      const readAt = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
-      let warning: FeedAge['warning'] = null;
-      if (item.failing) warning = { kind: 'failing' };
-      else if (readAt && now.getTime() - readAt.getTime() > STALE_AFTER_DAYS * DAY) {
-        warning = { kind: 'stale', days: Math.floor((now.getTime() - readAt.getTime()) / DAY) };
-      }
-      return { source: item.source, readAt, scoreDate: scoreDateOf(item), warning };
-    });
+    .map((item) => ({ source: item.source, readAt: instant(item.last_success_at), writtenAt: instant(item.generated_at), scoreDate: scoreDateOf(item), warning: item.warning ?? null }));
 }
 
-/** The age line and its warnings, in the reader's language. Null when every source is off. */
+/** The age of each source, one per line, and the warnings, in the reader's language. Null when every source is off. */
 export function describeFeedAges(
   items: FeedSourceStatus[] | null | undefined,
   t: Translate,
   locale: string,
-  now: Date = new Date(),
 ): { text: string; warnings: string[] } | null {
-  const ages = feedAges(items, now);
+  const ages = feedAges(items);
   if (ages.length === 0) return null;
   const read = ages.map((age) => {
     const source = t(`${K}.age.${age.source}`);
@@ -290,15 +359,17 @@ export function describeFeedAges(
       return t(`${K}.age.scores`, { source, date: formatShortDate(age.scoreDate, locale) });
     }
     if (!age.readAt) return t(`${K}.age.never`, { source });
-    const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(age.readAt);
-    return t(`${K}.age.item`, { source, date: formatShortDate(age.readAt, locale), time });
+    const at = age.writtenAt ?? age.readAt;
+    const time = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(at);
+    return t(`${K}.age.${age.writtenAt ? 'file' : 'item'}`, { source, date: formatShortDate(at, locale), time });
   });
   const warnings = ages.flatMap((age) => {
     if (!age.warning) return [];
     const suffix = AGE_SUFFIX[age.source];
-    return [age.warning.kind === 'failing'
+    if (age.warning.state === 'never') return [t(`${K}.age.never`, { source: t(`${K}.age.${age.source}`) })];
+    return [age.warning.state === 'failing'
       ? t(`${K}.age.failing${suffix}`)
-      : t(`${K}.age.stale${suffix}`, { count: age.warning.days })];
+      : t(`${K}.age.stale${suffix}`, { count: age.warning.days ?? 0 })];
   });
-  return { text: t(`${K}.age.line`, { list: read.join(' · ') }), warnings };
+  return { text: t(`${K}.age.line`, { list: read.join('\n') }), warnings };
 }

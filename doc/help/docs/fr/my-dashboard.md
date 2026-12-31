@@ -101,7 +101,7 @@ Tant que vous n'avez pas personnalisé la page, elle affiche **Mes tâches**, **
 
 ### Tuiles sans contenu
 
-Avec **Masquer les tuiles sans contenu** activé (par défaut), une tuile qui n'a rien à afficher est retirée de la page. C'est le cas d'une liste vide, de compteurs tous à zéro (par exemple **Hygiène des données** avec tous les contrôles à zéro, ou **Vulnérabilités du parc** avec toutes les lignes à zéro), de **Conformité** sans aucune application, et de **Synchronisation Netbox** quand Netbox n'est pas connecté ou qu'il n'y a rien à décider. Une tuile revient dès qu'elle a quelque chose à afficher. Une tuile encore en chargement ou dont le chargement a échoué reste visible. Une section sans plus aucune tuile disparaît.
+Avec **Masquer les tuiles sans contenu** activé (par défaut), une tuile qui n'a rien à afficher est retirée de la page. C'est le cas d'une liste vide, de compteurs tous à zéro (par exemple **Hygiène des données** avec tous les contrôles à zéro, ou **Vulnérabilités du parc** avec toutes les lignes à zéro, aucun élément non vérifié et aucun avertissement), de **Conformité** sans aucune application, et de **Synchronisation Netbox** quand Netbox n'est pas connecté ou qu'il n'y a rien à décider. Une tuile revient dès qu'elle a quelque chose à afficher. Une tuile encore en chargement ou dont le chargement a échoué reste visible. Une section sans plus aucune tuile disparaît.
 
 Quand toutes les sections sont vides, la page d'accueil affiche une seule ligne : « Vos tuiles n'ont encore rien à afficher. » Désactivez l'option pour voir les tuiles vides avec leur message habituel.
 
@@ -223,14 +223,19 @@ Les niveaux sont ceux définis dans les paramètres de la cartographie ; un nive
 
 ### Vulnérabilités du parc { #vulnerabilities }
 
-Affiche les vulnérabilités qui demandent de l'attention dans votre parc, sous le sous-titre « CVE à traiter sur les technologies en service ». Les comptes suivent [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts) : vulnérabilités encore à traiter, dans les alertes. Chaque ligne ouvre la liste correspondante :
+Affiche les vulnérabilités qui demandent de l'attention dans votre parc, sous le sous-titre « CVE à traiter sur les logiciels en service ». Les comptes suivent [Ce que Kadratis compte](vulnerabilities.md#what-kanap-counts) : vulnérabilités encore à traiter, dans les alertes. Chaque ligne ouvre la liste correspondante :
 
 - **Applications de la criticité la plus haute avec une CVE critique ou élevée**, par exemple « 2 applications de criticité Critique avec une CVE critique ou élevée » : les applications au niveau de criticité business le plus haut de votre catalogue qu'une vulnérabilité critique ou élevée atteint. Ouvre la liste des applications filtrée sur ce niveau et sur **Avec des vulnérabilités graves**. Nécessite `applications:reader`, et compte les applications que vous pouvez lire.
-- **CVE critiques publiées ces 7 derniers jours** et **ces 30 derniers jours**, sur les technologies utilisées dans le parc : installées sur un actif en service ou déclarées par une application en service. Ouvre la page [Vulnérabilités](vulnerabilities.md) sur ces vulnérabilités, avec le filtre **Touchant le parc**.
-- **CVE exploitées**, sur les technologies utilisées dans le parc. Ouvre la page Vulnérabilités sur les vulnérabilités exploitées, avec le même filtre.
+- **CVE critiques publiées ces 7 derniers jours** et **ces 30 derniers jours**, sur les logiciels utilisés dans le parc : installés sur un actif en service ou utilisés par une application en service. Ouvre la page [Vulnérabilités](vulnerabilities.md) sur ces vulnérabilités, avec le filtre **Touchant le parc**.
+- **CVE exploitées**, sur les logiciels utilisés dans le parc, paquets Linux compris. Ouvre [À mettre à jour](vulnerabilities.md#to-update) avec **Exploitées seulement** activé.
 - **Actifs avec une CVE critique ou élevée**. Ouvre la liste des actifs filtrée sur **Avec des vulnérabilités graves**.
 
-Une ligne à zéro est masquée. Quand toutes les lignes sont à zéro, la tuile affiche « Aucune vulnérabilité critique à traiter. ». Un avertissement suit quand une source n'a pas été lue depuis plus de 3 jours, par exemple « La NVD n'a pas été lue depuis 4 jours » : les chiffres peuvent alors être en retard. **Tout voir** ouvre la page Vulnérabilités.
+Une ligne à zéro est masquée. Quand toutes les lignes sont à zéro, la tuile affiche « Aucune vulnérabilité critique à traiter. ». **Tout voir** ouvre la page Vulnérabilités.
+
+Deux sortes de lignes peuvent suivre :
+
+- **Non vérifiés** : les logiciels, les serveurs, les équipements et les conteneurs que Kadratis n'a pas pu vérifier, par exemple « Non vérifiés : 14 logiciels · 12 serveurs ». Cliquez sur un nombre pour voir les noms et ce qu'il faut faire. Voir [Non vérifiés](vulnerabilities.md#not-verified).
+- **Un avertissement sur les sources**, en orange : la dernière lecture a échoué, les données de la source sont [trop anciennes](vulnerabilities.md#the-list), ou elle n'a jamais été lue, par exemple « Pas mises à jour depuis 4 jours : NVD ». Les chiffres peuvent alors être incomplets.
 
 La tuile est activée par défaut. Elle n'existe que quand les vulnérabilités sont suivies. Voir [Vulnérabilités](vulnerabilities.md#disponibilite).
 

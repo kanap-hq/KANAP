@@ -42,7 +42,7 @@ const ADMIN_WRITE_TOOLS: ReadonlySet<string> = new Set([
  * opened to their administrator only, a location to a member, a budget line to the budget
  * administrator (its bulk delete and its delete-check are reserved), a connection to an
  * infrastructure member, an interface to an applications administrator (the bulk delete the list
- * offers) and a document to a Knowledge administrator (`DELETE /knowledge/:idOrRef`, with the
+ * offers), a utility to an infrastructure administrator and a document to a Knowledge administrator (`DELETE /knowledge/:idOrRef`, with the
  * document's library write right checked by `KnowledgeService`). An unknown family keeps the
  * strictest level (admin), so a family added without its row is refused rather than opened.
  */
@@ -54,6 +54,7 @@ const DELETE_RECORD_FAMILIES: Readonly<Record<string, { resource: string; level:
   connections: { resource: 'infrastructure', level: 'member' },
   interfaces: { resource: 'applications', level: 'admin' },
   documents: { resource: 'knowledge', level: 'admin' },
+  utilities: { resource: 'infrastructure', level: 'admin' },
 };
 
 /** The module a `delete_record` family belongs to, as the route of its screen. */

@@ -46,31 +46,30 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 **Anwendungen**
 
 - [Anwendungen](applications.md): Ihre Anwendungslandschaft dokumentieren
+- [Dienstprogramme](utilities.md): Die gängigen Werkzeuge auf Ihren Servern erfassen und ihre Schwachstellen überwachen
 - [Schnittstellen](interfaces.md): Datenflüsse zwischen Anwendungen abbilden
 - [Schnittstellenkarte](interface-map.md): Schnittstellenbeziehungen visualisieren
 
 **Infrastruktur**
 
+- [Standorte](locations.md): Rechenzentren und Cloud-Regionen verfolgen
 - [Assets](assets.md): Infrastruktur-Inventar verwalten (Server, VMs, Container, Cloud-Instanzen)
+- [Technologien](technologies.md): Die Produkte verfolgen, auf denen Ihre Anwendungen laufen, mit Versionen und Supportende
 - [Verbindungen](connections.md): Netzwerk- und Systemverbindungen verfolgen
 - [Verbindungskarte](connection-map.md): Verbindungstopologie visualisieren
-- [Administrationszonen](administration-view.md): Sehen, wer was verwaltet: Zonen, Kontrollpunkte, Domänen und Domänencontroller
 
-**Standorte und Technologien**
+**Sicherheit und Risiken**
 
-- [Standorte](locations.md): Rechenzentren und Cloud-Regionen verfolgen
-- [Technologien](technologies.md): Die Produkte verfolgen, auf denen Ihre Anwendungen laufen, mit Versionen und Supportende
-
-**Betrieb**
-
-- [Vorfälle](incidents.md): Vorfälle erfassen und was sie betreffen
+- [Schwachstellen](vulnerabilities.md): Die veröffentlichten Schwachstellen der eingesetzten Software prüfen
 - [Supportende](end-of-support.md): Sehen, was sein Supportende erreicht und was es betrifft
-- [Schwachstellen](vulnerabilities.md): Die veröffentlichten Schwachstellen der Technologien im Einsatz prüfen
+- [Administrationszonen](administration-view.md): Sehen, wer was verwaltet: Zonen, Kontrollpunkte, Domänen und Domänencontroller
+- [Vorfälle](incidents.md): Vorfälle erfassen und was sie betreffen
 
-**Einstellungen**
+**Inventarimport und Einstellungen**
 
+- [Inventarimport](inventory-import.md): Die Software Ihrer Server mit der genauen Version übernehmen, einige Fragen beantworten und dann Kadratis aktualisieren
 - [IT-Landschaft-Einstellungen](it-ops-settings.md): Dropdown-Werte und Kataloge konfigurieren
-- [Netbox-Synchronisierung](netbox.md): Ihre Assets im Einklang mit Ihrem Netbox-Inventar halten, im Tab **Netbox** der Einstellungen
+- [Netbox-Synchronisierung](netbox.md): Ihre Assets im Einklang mit Ihrem Netbox-Inventar halten, geprüft im **Inventarimport**
 
 ### Wissen
 
@@ -140,7 +139,7 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [KI-Modelle](ai-models.md): Die von Ihrer Organisation genutzten KI-Modelle mit ihren Preisen registrieren und den Standard festlegen
 - [Kad-Einstellungen](ai-settings.md): Das von Kad genutzte Modell wählen, dazu Chat-Funktionen, Aufbewahrung und MCP-Schlüssel
 - [Nutzung & Kosten](ai-usage.md): KI-Nutzung und reale Kosten über Chat und Agenten hinweg, pro Agent und pro Modell
-- [Integrationen](integrations.md): GLPI für Ticketimport und für Agenten verbinden
+- [Integrationen](integrations.md): GLPI für Ticketimport, für Agenten und für das Software-Inventar verbinden
 - [Geplante Aufgaben](scheduled-tasks.md): Wiederkehrende Hintergrundjobs prüfen und verwalten
 - [Alle Einstellungen](all-settings.md): Jede Einstellungsseite, die Sie öffnen können, auf einem Bildschirm
 - [Wo welche Einstellung liegt](settings-map.md): Jede Einstellungsseite nach Ebene, mit ihren Einstellungen und dem Recht, das zum Ändern nötig ist

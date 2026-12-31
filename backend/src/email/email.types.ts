@@ -12,6 +12,8 @@ export interface EmailAttachment {
 }
 
 export interface SendEmailOptions {
+  /** The same at each try of one message: a mail system that already has it drops the copy. */
+  id?: string;
   to: Recipient;
   subject: string;
   html: string;

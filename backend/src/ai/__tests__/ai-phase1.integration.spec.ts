@@ -2209,6 +2209,11 @@ function buildToolIsolationCases(
     case 'list_help_topics':
     case 'read_help_section':
     case 'find_setting':
+    case 'search_cve_names':
+    // Read by inventory.integration.spec.ts, with its rights and its isolation.
+    case 'get_software_inventory':
+    // Its own specs: `vulnerability-updates.integration.spec.ts` (two workspaces, rights, order).
+    case 'get_vulnerability_updates':
       return [];
 
     case 'import_glpi_ticket':
@@ -2229,6 +2234,8 @@ function buildToolIsolationCases(
     case 'update_technology_people':
     case 'update_technology_web_links':
     case 'set_technology_vulnerability_alerts':
+    case 'change_software_type':
+    case 'set_application_software':
     case 'update_end_of_support_actions':
     case 'change_vulnerability_state':
     case 'change_interface_instances':

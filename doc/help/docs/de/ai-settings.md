@@ -70,7 +70,7 @@ Der Bereich **Funktionen** schaltet die optionalen KI-Oberflächen um:
 
 - **Chat aktivieren**: schaltet den In-App-Chat-Arbeitsbereich für Endbenutzer ein oder aus. Er lässt sich nicht einschalten, solange der Bereich **Modell** **Anbieter unvollständig** meldet: Die Änderung wird abgelehnt, die Ablehnung erscheint unter dem Schalter, und Sie beheben die Ursachen zuerst auf der Seite [KI-Modelle](ai-models.md). Eine fehlende Bestätigung des inklusiven Modells ist die Ausnahme: Dann öffnet das Einschalten des Chats das Bestätigungsfenster. Solange der Anbieter unvollständig ist, werden nur zwei Änderungen abgelehnt: das Einschalten des Chats und die Wahl eines nicht nutzbaren Modells. Alle anderen Felder werden weiterhin gespeichert.
 - **MCP aktivieren**: schaltet die MCP-API für externe Clients ein oder aus. Sie wartet nicht auf die Bestätigung des inklusiven Modells. MCP-Anfragen zählen nicht zum monatlichen Kontingent.
-- **Websuche**: ermöglicht es dem Kad-Chat-Assistenten, das Web zu durchsuchen. Dafür braucht die Installation einen Schlüssel für die Websuche. Ohne ihn ist der Schalter ausgegraut, und sein Info-Symbol sagt, dass die Websuche auf dieser Installation nicht verfügbar ist. Das Einschalten wird sofort gespeichert, ohne Test des Schlüssels. Dieser Schalter gilt **nur für den Chat-Assistenten**: KI-Agenten haben ihre eigene, unabhängige Websuche-Einstellung auf der [Registerkarte Einstellungen](agents-workspace.md) jedes Agenten, die auf derselben Konfiguration auf Instanzebene beruht.
+- **Websuche**: ermöglicht es dem Kad-Chat-Assistenten, das Web zu durchsuchen. Dafür braucht die Installation einen Schlüssel für die Websuche. Ohne ihn ist der Schalter ausgegraut, und sein Info-Symbol sagt, dass die Websuche auf dieser Installation nicht verfügbar ist. Das Einschalten wird sofort gespeichert, ohne Test des Schlüssels. Dieser Schalter gilt für den **Chat-Assistenten** und für **Mit Kad ergänzen** bei einer [Technologie](technologies.md). KI-Agenten haben ihre eigene, unabhängige Websuche-Einstellung auf der [Registerkarte Einstellungen](agents-workspace.md) jedes Agenten, die auf derselben Konfiguration auf Instanzebene beruht.
 
 ---
 
@@ -268,7 +268,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Verfügbare Werkzeuge
 
-Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die fünfzehn Werkzeuge unten, und sechzehn, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
+Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und lesen, aber nichts ändern. Ein Schlüssel oder eine Verbindung erhält die neunzehn Werkzeuge unten, und zwanzig, wenn die Websuche für Ihre Organisation eingeschaltet ist. Eine Person sieht nur die Werkzeuge für die Daten, die ihre Rolle sie lesen lässt.
 
 | Werkzeug | Funktion |
 |---|---|
@@ -282,11 +282,15 @@ Der MCP-Server ist schreibgeschützt. Ein Client kann Ihre Daten durchsuchen und
 | `get_entity_context` | Liest die mit einem Datensatz verknüpften Datensätze |
 | `get_entity_comments` | Liest die Kommentare eines Projekts oder einer Aufgabe |
 | `get_record_history` | Liest den Verlauf eines Datensatzes, wie ihn sein Tab Verlauf zeigt |
+| `get_roadmap` | Liest die Portfolio-Roadmap: berechnete Endtermine und geplante Auslastung |
 | `search_knowledge` | Durchsucht die Wissensdatenbank |
 | `get_document` | Liest ein Dokument der Wissensdatenbank, mit seinen nicht veröffentlichten Änderungen für eine Person, die es bearbeiten darf |
 | `list_help_topics` | Listet die Seiten und Abschnitte des Benutzerhandbuchs auf |
 | `read_help_section` | Liest eine Seite oder einen Abschnitt des Benutzerhandbuchs, mit seinem Link |
 | `find_setting` | Findet die Einstellungsseiten, die eine Einstellung am wahrscheinlichsten enthalten, mit ihrem Menüpfad, den Wörtern der Frage, die jede nicht erwähnt, ob die Person sie öffnen und ändern kann, und dem Recht, das sie braucht |
+| `search_cve_names` | Findet die auf CVE.org veröffentlichten Produkte nach Name oder Hersteller, mit den passenden Einträgen des Technologiekatalogs und den Technologien, die sie bereits abdecken |
+| `get_software_inventory` | Liest das Softwareinventar: was auf den Servern gefunden wurde, was auf eine Entscheidung wartet und was das Anwenden schreiben würde. Für Personen, die die Infrastruktur verwalten |
+| `get_vulnerability_updates` | Listet die anstehenden Updates gegen die Schwachstellen, das dringendste zuerst: die Version, auf die Sie wechseln, was sie behebt, was zu bestätigen oder offen bleibt, die Server und die Anwendungen. Verfügbar, wenn Schwachstellen verfolgt werden |
 | `web_search` | Sucht im Web, wenn die Websuche für Ihre Organisation eingeschaltet ist |
 
 Wenn sich ein Client verbindet, teilt der Server ihm mit, welchen Arbeitsbereich er liest, dass er nur liest, dass er mit den Rechten der Person hinter dem Schlüssel oder der Verbindung liest, wie er sucht (Kostenstellen, Kalender, Dimensionen und Mitwirkende eingeschlossen), wo er die Wechselkurse liest und welche Daten er nicht liest (das Audit-Protokoll und KI-Agenten). Rollen und Einstellungen des Datenzugriffs liest er nur für eine Person, die Benutzer verwaltet und Zugriff auf alle Daten hat. Außerdem weist er den Client an, mit `find_setting` nachzusehen, wo eine Einstellung festgelegt wird, und Fragen zur Bedienung von Kadratis anhand des Benutzerhandbuchs zu beantworten.

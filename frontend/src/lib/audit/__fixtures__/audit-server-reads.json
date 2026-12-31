@@ -16,6 +16,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_spend_items",
     "application_suites",
     "application_support_contacts",
@@ -328,6 +329,16 @@
       "project_id": "project",
       "tenant_id": null
     },
+    "application_sboms": {
+      "application_id": "application",
+      "generated_at": null,
+      "name": null,
+      "operating_system": null,
+      "original_filename": null,
+      "others": null,
+      "packages": null,
+      "version": null
+    },
     "application_spend_items": {
       "application_id": "application",
       "created_at": null,
@@ -357,6 +368,7 @@
       "application_id": "application",
       "created_at": null,
       "id": null,
+      "installed_version": null,
       "notes": null,
       "observed_at": null,
       "removed": null,
@@ -400,12 +412,15 @@
       "go_live_date": null,
       "hosting_model": null,
       "id": null,
+      "in_house": null,
       "is_suite": null,
+      "kind": null,
       "last_dr_test": null,
       "licensing": null,
       "lifecycle": null,
       "links": null,
       "mfa_supported": null,
+      "moved": null,
       "name": null,
       "notes": null,
       "owners": null,
@@ -530,6 +545,7 @@
       "asset_id": "asset",
       "created_at": null,
       "id": null,
+      "installed_version": null,
       "is_operating_system": null,
       "notes": null,
       "observed_at": null,
@@ -1816,15 +1832,18 @@
       "description_updated": null,
       "editor": null,
       "family": null,
+      "former_reference": null,
       "hosting_type": null,
       "id": null,
       "item_number": null,
+      "kind": null,
       "lifecycle": null,
       "mode": null,
       "moved": null,
       "name": null,
       "notes": null,
       "recovery_wave": null,
+      "reference": null,
       "replaced_by_id": "technology",
       "rpo_minutes": null,
       "rto_minutes": null,
@@ -1834,7 +1853,8 @@
       "versions_added": null,
       "versions_attached": null,
       "versions_updated": null,
-      "vulnerability_alerts": null
+      "vulnerability_alerts": null,
+      "vulnerability_alerts_chosen": null
     },
     "technology_attachments": {
       "id": null,
@@ -1910,20 +1930,29 @@
       "vulnerability_alerts_effective": null
     },
     "technology_vulnerabilities": {
+      "alerting_versions": null,
+      "cleared_versions": null,
+      "concerned_versions": null,
       "cve_id": null,
       "detected_at": null,
       "id": null,
       "match_basis": null,
       "match_sources": null,
       "matching": null,
+      "newly_concerned_at": null,
+      "newly_concerned_versions": null,
       "note": null,
+      "reopened_at": null,
       "state": null,
       "state_changed_at": null,
       "state_changed_by": "user",
       "technology_id": "technology",
       "technology_version_id": null,
       "tenant_id": null,
-      "updated_at": null
+      "updated_at": null,
+      "verdict_at": null,
+      "verdict_fixed_version": null,
+      "verdict_source": null
     },
     "users": {
       "business_phone": null,
@@ -2546,6 +2575,33 @@
         "kind": "id"
       }
     },
+    "application_sboms": {
+      "application_id": {
+        "kind": "reference",
+        "family": "application"
+      },
+      "generated_at": {
+        "kind": "date"
+      },
+      "name": {
+        "kind": "text"
+      },
+      "operating_system": {
+        "kind": "payload"
+      },
+      "original_filename": {
+        "kind": "payload"
+      },
+      "others": {
+        "kind": "json"
+      },
+      "packages": {
+        "kind": "json"
+      },
+      "version": {
+        "kind": "text"
+      }
+    },
     "application_spend_items": {
       "application_id": {
         "kind": "reference",
@@ -2625,6 +2681,9 @@
       },
       "id": {
         "kind": "id"
+      },
+      "installed_version": {
+        "kind": "text"
       },
       "notes": {
         "kind": "text"
@@ -2844,8 +2903,14 @@
       "id": {
         "kind": "id"
       },
+      "in_house": {
+        "kind": "boolean"
+      },
       "is_suite": {
         "kind": "boolean"
+      },
+      "kind": {
+        "kind": "payload"
       },
       "last_dr_test": {
         "kind": "date"
@@ -2874,6 +2939,9 @@
       },
       "mfa_supported": {
         "kind": "boolean"
+      },
+      "moved": {
+        "kind": "payload"
       },
       "name": {
         "kind": "text"
@@ -3247,6 +3315,9 @@
       },
       "id": {
         "kind": "id"
+      },
+      "installed_version": {
+        "kind": "text"
       },
       "is_operating_system": {
         "kind": "boolean"
@@ -8063,6 +8134,9 @@
           "web_server": "Web server"
         }
       },
+      "former_reference": {
+        "kind": "text"
+      },
       "hosting_type": {
         "kind": "code",
         "values": [
@@ -8086,6 +8160,14 @@
       },
       "item_number": {
         "kind": "integer"
+      },
+      "kind": {
+        "kind": "code",
+        "values": [
+          "application",
+          "technology",
+          "utility"
+        ]
       },
       "lifecycle": {
         "kind": "code",
@@ -8131,6 +8213,9 @@
           "vital": "V1 — Vital activities"
         }
       },
+      "reference": {
+        "kind": "payload"
+      },
       "replaced_by_id": {
         "kind": "reference",
         "family": "technology"
@@ -8160,6 +8245,9 @@
         "kind": "payload"
       },
       "vulnerability_alerts": {
+        "kind": "boolean"
+      },
+      "vulnerability_alerts_chosen": {
         "kind": "boolean"
       }
     },
@@ -8368,6 +8456,15 @@
       }
     },
     "technology_vulnerabilities": {
+      "alerting_versions": {
+        "kind": "_text"
+      },
+      "cleared_versions": {
+        "kind": "_text"
+      },
+      "concerned_versions": {
+        "kind": "_text"
+      },
       "cve_id": {
         "kind": "text"
       },
@@ -8380,6 +8477,7 @@
       "match_basis": {
         "kind": "code",
         "values": [
+          "sources_disagree",
           "version_in_range",
           "version_not_comparable",
           "version_unknown"
@@ -8391,8 +8489,17 @@
       "matching": {
         "kind": "boolean"
       },
+      "newly_concerned_at": {
+        "kind": "date"
+      },
+      "newly_concerned_versions": {
+        "kind": "_text"
+      },
       "note": {
         "kind": "text"
+      },
+      "reopened_at": {
+        "kind": "date"
       },
       "state": {
         "kind": "code",
@@ -8421,6 +8528,20 @@
       },
       "updated_at": {
         "kind": "date"
+      },
+      "verdict_at": {
+        "kind": "date"
+      },
+      "verdict_fixed_version": {
+        "kind": "text"
+      },
+      "verdict_source": {
+        "kind": "code",
+        "values": [
+          "cve_org",
+          "kadratis",
+          "nvd"
+        ]
       }
     },
     "users": {
@@ -8583,6 +8704,7 @@
   },
   "serverNamedFields": [
     "ai_adapter_configs.cluster_map",
+    "ai_adapter_configs.glpi_site_map",
     "ai_adapter_configs.site_map",
     "ai_settings.chat_model_config_id",
     "allocation_rules.company_ids",
@@ -8612,6 +8734,15 @@
     "interface_shared_configs.job_runner_instance_id",
     "interface_shared_configs.source_instance_id",
     "interface_shared_configs.target_instance_id",
+    "inventory_differences.app_instance_id",
+    "inventory_differences.application_id",
+    "inventory_differences.asset_id",
+    "inventory_differences.company_ids",
+    "inventory_differences.technology_id",
+    "inventory_servers.asset_id",
+    "inventory_servers.location_id",
+    "inventory_software.application_id",
+    "inventory_software.technology_id",
     "portfolio_activities.author_id",
     "portfolio_activities.project_id",
     "portfolio_activities.request_id",
@@ -8630,6 +8761,7 @@
     "tasks.related_object_id",
     "tasks.task_type_id",
     "technology_vulnerabilities.technology_version_id",
+    "tenants.mail_without_owner",
     "tenants.subnets"
   ],
   "exportQueryParams": [
@@ -8689,6 +8821,10 @@
     "application": null,
     "applicationId": null,
     "application_id": null,
+    "application_marks": [
+      "critical",
+      "external_facing"
+    ],
     "application_role": [
       "source",
       "target",
@@ -8770,6 +8906,7 @@
       "lines",
       "values"
     ],
+    "digest": null,
     "direction": [
       "increase",
       "decrease",
@@ -8899,6 +9036,11 @@
     "orientation": [
       "contributors",
       "skills"
+    ],
+    "outcome": [
+      "partly_closed",
+      "not_closed",
+      "out_of_alerts"
     ],
     "outside_interface_instance_environment": [
       "true",
@@ -9581,6 +9723,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_suites",
     "application_support_contacts",
     "application_technologies",
@@ -9645,6 +9788,9 @@
     "interface_mapping_sets",
     "interface_owners",
     "interfaces",
+    "inventory_differences",
+    "inventory_servers",
+    "inventory_software",
     "location_contacts",
     "location_links",
     "location_sub_items",
@@ -9717,6 +9863,7 @@
     "working_day_profiles"
   ],
   "writtenActions": [
+    "apply",
     "create",
     "delete",
     "disable",
@@ -9724,6 +9871,7 @@
     "onboarding.completed",
     "onboarding.mode_chosen",
     "onboarding.step_done",
+    "read",
     "trial.discovery_call_clicked",
     "trial.discovery_call_removed",
     "trial.discovery_call_updated",
@@ -9817,6 +9965,7 @@
     "application_links",
     "application_owners",
     "application_projects",
+    "application_sboms",
     "application_spend_items",
     "application_suites",
     "application_support_contacts",
@@ -9929,6 +10078,8 @@
     "interface_middleware_applications",
     "interface_owners",
     "interfaces",
+    "inventory_installations",
+    "inventory_software",
     "item_sequences",
     "list_contexts",
     "location_contacts",
@@ -9939,6 +10090,8 @@
     "notification_dedupe",
     "onboarding_dismissals",
     "onboarding_steps",
+    "package_update_counts",
+    "package_updates",
     "password_reset_tokens",
     "portfolio_activities",
     "portfolio_categories",

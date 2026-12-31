@@ -125,6 +125,14 @@ async function testTheReportingCurrencyInFourLanguages() {
     }
     // The four languages are searched at once, whatever the language of the result.
     assert.equal((await find(ADMINISTRATOR, { query: 'Reporting-Währung', language: 'fr' })).items[0].menu_path, 'Budget › Paramètres › Devises');
+    // The two toggles of the utilities, on the page of the vulnerabilities (hidden while their feed is off).
+    if (Features.VULNERABILITY_FEED_ENABLED) for (const [language, query, label] of [
+      ['fr', 'inclure les utilitaires dans les alertes', 'Inclure les utilitaires dans les alertes de vulnérabilité'],
+      ['en', 'record the utilities read in the inventory', 'Record the utilities read in the inventory'],
+    ] as const) {
+      const [first] = (await find(ADMINISTRATOR, { query, language })).items;
+      assert.ok(JSON.stringify(first).includes(label), `${query}: ${JSON.stringify(first)}`);
+    }
     // The words of a question that name no setting are left out.
     assert.deepEqual(findSettingWords('Où se règle la devise de reporting ?'), ['devise', 'reporting']);
     assert.deepEqual(findSettingWords('Where is the reporting currency set?'), ['reporting', 'currency']);
@@ -386,7 +394,9 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['mot de passe', 'fr', 'account.security', 'first'],
   ['password', 'en', 'account.security', 'first'],
   ['config', 'en', null],
-  ['GLPI', 'fr', 'org.integrations', 'first'],
+  // The tab named after it, as Netbox. The connection comes with it.
+  ['GLPI', 'fr', 'it.settings-glpi', 'first'],
+  ['GLPI', 'en', 'org.integrations', 'top3'],
   ['Netbox', 'en', 'it.settings-netbox', 'first'],
   ['devise', 'fr', 'budget.currency', 'first'],
   ['Währung', 'de', 'budget.currency', 'first'],
@@ -469,8 +479,10 @@ const EVERYDAY_QUESTIONS: Array<[string, 'en' | 'fr' | 'de' | 'es', string | nul
   ['Où modifier mon profil ?', 'fr', 'account.profile', 'first'],
   ['Profil', 'de', 'account.profile', 'first'],
   ['perfil', 'es', 'account.profile', 'first'],
-  ['How do I connect GLPI?', 'en', 'org.integrations', 'first'],
-  ['Où brancher GLPI ?', 'fr', 'org.integrations', 'first'],
+  ['How do I connect GLPI?', 'en', 'org.integrations', 'top3'],
+  ['Où brancher GLPI ?', 'fr', 'org.integrations', 'top3'],
+  ['GLPI URL', 'en', 'org.integrations', 'first'],
+  ['lieux de GLPI', 'fr', 'it.settings-glpi', 'first'],
   ['logo', 'en', 'org.branding', 'first'],
   ['logo', 'fr', 'org.branding', 'first'],
   ['Logo', 'de', 'org.branding', 'first'],

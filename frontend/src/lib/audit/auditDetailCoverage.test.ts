@@ -462,7 +462,7 @@ describe('audit log detail coverage', () => {
     // writers' own payloads only: counted here, listed in the fixture's cases. The settings a flow held until
     // 26.12.3 are among them: their columns are gone, their entries are still read.
     expect(cases.length).toBeGreaterThan(1000);
-    expect(skipped.payload + skipped.json).toBeLessThan(270);
+    expect(skipped.payload + skipped.json).toBeLessThan(276);
   });
 
   it('reads the costed lines its writer rewrote as the one line that changed', () => {

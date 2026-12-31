@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Logger, Optional, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { EntityManager } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../admin/scheduled-tasks/scheduled-tasks.service';
 import { NvdKeyTestResult, testNvdKey as runNvdKeyTest } from '../vulnerabilities/nvd-key-test';
 import { VULNERABILITY_SIGNALS_TASK } from '../vulnerabilities/vulnerability-signals.service';
@@ -10,6 +10,7 @@ import type { SecretSettingState, ValueSettingState } from './installation-setti
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BraveSearchService } from '../ai/web-search/brave-search.service';
 import { Tenant, TenantRequest } from '../common/decorators';
+import { waitingMails, type WaitingMails } from '../vulnerabilities/vulnerability-mail-log';
 import { createRequestCommitThenRun } from '../common/import-connection';
 import { PROCESS_STARTED_AT } from '../common/process-start';
 import { Features } from '../config/features';
@@ -53,6 +54,8 @@ export class InstallationSettingsController {
     private readonly email: EmailService,
     /** Starts the first reading of a feed switched on. */
     @Optional() private readonly scheduledTasks?: ScheduledTasksService,
+    /** Counts the vulnerability e-mails that wait, on connections of its own. */
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   @Get('ai')
@@ -164,10 +167,19 @@ export class InstallationSettingsController {
     return this.settings.getState('feeds', requestManager(ctx));
   }
 
-  /** The reading of each feed beside its switch: last success, last failure and its cause, the task's state. */
+  /**
+   * The reading of each feed beside its switch: last success, last failure and its cause, the task's state; and
+   * the vulnerability e-mails that wait to be sent, with the cause of the last failure. They are counted in
+   * every workspace once the request's connection is given back: a number, that names none of them.
+   */
   @Get('feeds/status')
-  async getFeedsStatus(@Tenant() ctx: TenantRequest): Promise<FeedReadStates> {
-    return feedReadStates(requestManager(ctx));
+  async getFeedsStatus(@Tenant() ctx: TenantRequest, @Req() req: any): Promise<FeedReadStates & { emails?: WaitingMails }> {
+    const states = await feedReadStates(requestManager(ctx));
+    let emails: WaitingMails | undefined;
+    await createRequestCommitThenRun(req)(async () => {
+      if (this.dataSource) emails = await waitingMails(this.dataSource);
+    });
+    return { ...states, ...(emails ? { emails } : {}) };
   }
 
   /**
@@ -175,7 +187,9 @@ export class InstallationSettingsController {
    * transaction is committed and its connection given back, then the snapshot is refreshed, so the
    * pages, the routes and `GET /config/public` this process serves follow the switch at once (the
    * other processes at their next refresh, within 30 seconds). A feed switched on starts its first
-   * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog).
+   * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog). The Kadratis
+   * feed and the Linux packages are read or let go at once too, either way, without that task
+   * (`NvdFeedService.followKadratisSwitch`, `followLinuxSwitch`).
    */
   @Patch('feeds')
   async updateFeeds(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
@@ -183,6 +197,7 @@ export class InstallationSettingsController {
     // start one first reading.
     const { before, state } = await this.settings.updateFrom('feeds', body, { manager: requestManager(ctx), userId: ctx.userId || null });
     const switchedOn = (key: string) => valueOf(before.settings[key]) !== true && valueOf(state.settings[key]) === true;
+    const moved = (key: string) => valueOf(before.settings[key]) !== valueOf(state.settings[key]);
     const firstReads = [
       ...(switchedOn('vulnerability_feed_enabled') ? [FEED_TASKS.vulnerabilities, VULNERABILITY_SIGNALS_TASK] : []),
       ...(switchedOn('technology_catalog_sync_enabled') ? [FEED_TASKS.technology_catalog] : []),
@@ -192,6 +207,10 @@ export class InstallationSettingsController {
         await this.settings.refresh();
       } catch (error) {
         this.logger.warn(`Installation settings refresh after a write failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      // Moved with the vulnerabilities, which it follows: their run does it.
+      for (const key of ['kadratis_feed_enabled', 'linux_packages_feed_enabled']) {
+        if (moved(key) && !moved('vulnerability_feed_enabled')) this.settings.switched(key);
       }
       for (const task of firstReads) {
         try {

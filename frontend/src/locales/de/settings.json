@@ -85,7 +85,7 @@
     },
     "technologies": {
       "title": "Technologie-Benachrichtigungen",
-      "vulnerabilities": "Schwachstellen in Technologien, für die ich IT-verantwortlich bin: kritische oder hohe, oder bekanntermaßen ausgenutzt"
+      "vulnerabilities": "Neue Schwachstellen in Technologien, für die ich IT-verantwortlich bin"
     },
     "weeklyReview": {
       "title": "Wöchentliche Übersichts-E-Mail",

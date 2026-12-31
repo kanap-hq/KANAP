@@ -1,14 +1,16 @@
 import React from 'react';
-import { Autocomplete, Box, Button, Chip, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Button, Chip, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import api from '../../../api';
+import InfoHint from '../../../components/workspace/InfoHint';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatShortDate } from '../../../lib/dateFormat';
 import { drawerAutocompleteListboxSx, tealLinkSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { IdentifierTitle } from './IdentifierTitle';
 
 /** A publisher and product as CVE.org writes them. `version` limits the name to technology versions whose label starts with it. */
 export type TechnologyCveName = {
@@ -107,21 +109,12 @@ function nameText(name: TechnologyCveName): string {
   return version ? `${name.vendor} · ${name.product} · ${version}` : `${name.vendor} · ${name.product}`;
 }
 
-function SectionLabel({ children, id }: { children: React.ReactNode; id: string }) {
+function FieldLabel({ children, hint }: { children: React.ReactNode; hint?: string }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-      <Typography id={id} component="h2" sx={(theme) => ({ m: 0, fontSize: 14, fontWeight: 500, lineHeight: 1.4, color: theme.palette.kanap.text.primary })}>
-        {children}
-      </Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
+      <Typography component="span" sx={{ fontSize: 12, lineHeight: 1.4, color: 'kanap.text.tertiary' }}>{children}</Typography>
+      {hint && <InfoHint text={hint} />}
     </Box>
-  );
-}
-
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <Typography component="span" sx={{ display: 'block', mb: 0.5, fontSize: 12, lineHeight: 1.4, color: 'kanap.text.tertiary' }}>
-      {children}
-    </Typography>
   );
 }
 
@@ -135,12 +128,17 @@ function NameLabel({ name }: { name: TechnologyCveName }) {
   );
 }
 
-export default function TechnologyCveNames({ technologyId, names, cpeProducts, canManage, onChange }: {
+/** The two reads behind the names: the published ones for the words typed, and those seen on the CVE of the CPE products. */
+export type CveNamePaths = { directory: string; suggestions: string };
+
+export default function TechnologyCveNames({ technologyId, names, cpeProducts, canManage, onChange, paths }: {
   technologyId: string;
   names: TechnologyCveName[];
   cpeProducts: string[];
   canManage: boolean;
   onChange: (names: TechnologyCveName[]) => void | Promise<void>;
+  /** Those of the technologies by default. */
+  paths?: CveNamePaths;
 }) {
   const { t } = useTranslation(['it', 'common']);
   const locale = useLocale();
@@ -154,6 +152,8 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
   const [error, setError] = React.useState<string | null>(null);
   const savingRef = React.useRef(false);
   const listed = names ?? [];
+  const directory = paths?.directory ?? '/vulnerabilities/cve-names';
+  const suggestionsPath = paths?.suggestions ?? `/technologies/${technologyId}/cve-names/suggestions`;
 
   React.useEffect(() => {
     if (!canManage) return undefined;
@@ -169,7 +169,7 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setLoading(true);
-      api.get<{ items?: unknown }>('/vulnerabilities/cve-names', { params: { q }, signal: controller.signal })
+      api.get<{ items?: unknown }>(directory, { params: { q }, signal: controller.signal })
         .then((res) => {
           if (!cancelled) setOptions(readDirectory(res.data?.items));
         })
@@ -187,13 +187,13 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [canManage, input, selected, t]);
+  }, [canManage, directory, input, selected, t]);
 
   const hasCpe = cpeProducts.some((product) => product.trim().length > 0);
   const suggestionsQuery = useQuery({
     queryKey: ['technology-cve-names-suggestions', technologyId, cpeProducts.join('\n'), listed.map(cveNameIdentity).join('\n')],
     queryFn: async ({ signal }) => {
-      const res = await api.get<{ items?: unknown }>(`/technologies/${technologyId}/cve-names/suggestions`, { signal });
+      const res = await api.get<{ items?: unknown }>(suggestionsPath, { signal });
       return readSuggestions(res.data?.items);
     },
     enabled: canManage && technologyId.length > 0 && hasCpe,
@@ -256,7 +256,7 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
 
   return (
     <Box component="section" aria-labelledby={titleId}>
-      <SectionLabel id={titleId}>{title}</SectionLabel>
+      <IdentifierTitle id={titleId} title={title} hint={t('workspace.technology.cveNames.hint')} href={CVE_ORG_URL} site={t('workspace.technology.cveNames.site')} />
       <Stack spacing={1}>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {listed.length === 0 && (
@@ -337,7 +337,7 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
                 />
               </Box>
               <Box sx={{ flex: '0 1 150px', width: 150 }}>
-                <FieldLabel>{t('workspace.technology.cveNames.version')}</FieldLabel>
+                <FieldLabel hint={t('workspace.technology.cveNames.versionHint')}>{t('workspace.technology.cveNames.version')}</FieldLabel>
                 <TextField
                   variant="standard"
                   value={version}
@@ -396,12 +396,6 @@ export default function TechnologyCveNames({ technologyId, names, cpeProducts, c
             {t('workspace.technology.cveNames.suggestionsFailed')}
           </Typography>
         )}
-        <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary })}>
-          {t('workspace.technology.cveNames.hint')}{' '}
-          <Link href={CVE_ORG_URL} target="_blank" rel="noreferrer">{t('workspace.technology.cveNames.site')}</Link>
-          {'. '}
-          {t('workspace.technology.cveNames.versionHint')}
-        </Typography>
       </Stack>
     </Box>
   );

@@ -66,7 +66,14 @@ const CASES: Record<string, Case> = {
   tasks: { edit: 'description', technical: { creator_id: PERSON('tasks') } },
   technologies: { edit: 'notes', technical: { catalog_state: `'{"synced": true}'::jsonb` } },
   technology_versions: { edit: 'notes' },
-  technology_vulnerabilities: { edit: 'note', technical: { state_changed_by: PERSON('technology_vulnerabilities') } },
+  technology_vulnerabilities: {
+    edit: 'note',
+    technical: {
+      state_changed_by: PERSON('technology_vulnerabilities'), match_basis: `'sources_disagree'`, cleared_versions: `'{13.2.9}'`, alerting_versions: `'{13.2.1}'`,
+      verdict_source: `'nvd'`, verdict_at: `now() - interval '1 day'`, verdict_fixed_version: `'9.0.79'`, newly_concerned_at: 'now()',
+      newly_concerned_versions: `'{13.2.1}'`, concerned_versions: `'{13.2.1}'`, reopened_at: 'now()',
+    },
+  },
   users: {
     edit: 'job_title',
     technical: {

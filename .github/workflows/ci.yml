@@ -382,6 +382,7 @@ jobs:
         run: |
           node --test .github/scripts/__tests__/*.test.mjs
           node --test scripts/docs/__tests__/*.test.mjs
+          node --test scripts/technologies/__tests__/*.test.mjs
           node --test backend/fixtures/fromage-co/__tests__/*.test.mjs
           node --test backend/scripts/lib/__tests__/*.test.mjs
           bash -n infra/backup/kadratis-backup

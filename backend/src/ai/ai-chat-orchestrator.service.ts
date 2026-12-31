@@ -469,6 +469,7 @@ const ENTITY_TYPE_FROM_URL_PREFIX: Array<{ prefix: string; entityType: string }>
   { prefix: '/it/applications/', entityType: 'applications' },
   { prefix: '/it/assets/', entityType: 'assets' },
   { prefix: '/it/technologies/', entityType: 'technologies' },
+  { prefix: '/it/utilities/', entityType: 'utilities' },
   // The vulnerabilities page, filtered on a CVE (`page_url` of the assistant's vulnerabilities).
   { prefix: '/it/vulnerabilities', entityType: 'vulnerabilities' },
   { prefix: '/it/incidents/', entityType: 'incidents' },
@@ -1117,6 +1118,9 @@ function toolActivityPhase(toolName: string): AiChatActivityPhase {
     'aggregate_entities',
     'describe_entity_filters',
     'get_filter_values',
+    'search_cve_names',
+    'get_software_inventory',
+    'get_vulnerability_updates',
   ].includes(toolName)) {
     return 'searching_entities';
   }

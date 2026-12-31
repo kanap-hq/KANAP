@@ -4,21 +4,22 @@ import type { AuditService, AuditSourceOptions } from '../audit/audit.service';
 import { parseItemNumber } from '../common/parse-item-number';
 import { UUID_RE } from '../common/relations/relation-target';
 import { vulnerabilityAlertsSql } from '../vulnerabilities/vulnerability-alerts';
+import { everyKind, RECORD_KINDS, kindAnd, softwareMoved, softwareNumberOf, softwareReference, type SoftwareKind } from './software-kind';
 import { matchVersionLabel } from './version-label-match';
 
 export { UUID_RE };
 
 /**
- * Shared reads and input checks of the technologies module: the row of a technology by id or
- * reference (TEC-n) under the tenant, its row lock, and the resolution of a version label.
+ * Shared reads and input checks of the technologies module: the row of a technology or of a utility by
+ * id or reference (TEC-n, UTI-n) under the tenant, its row lock, and the resolution of a version label.
  */
-
-const TEC_REF_RE = /^TEC-(\d+)$/i;
 
 export type TechnologyRow = {
   id: string;
   tenant_id: string;
   item_number: number;
+  /** A technology, a utility, or the software of an application (`software-kind.ts`). */
+  kind: SoftwareKind;
   name: string;
   editor: string | null;
   family: string;
@@ -41,6 +42,8 @@ export type TechnologyRow = {
   admin_zone: string | null;
   /** Whether this technology raises vulnerability alerts. Versions without their own setting follow it. */
   vulnerability_alerts: boolean;
+  /** A person set `vulnerability_alerts`: an operating system's default gives way to its exact version, a chosen "no" does not. */
+  vulnerability_alerts_chosen: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -61,9 +64,9 @@ export type TechnologyVersionRow = {
   vulnerability_alerts_effective: boolean;
 };
 
-export const TECHNOLOGY_COLUMNS = `t.id, t.tenant_id, t.item_number, t.name, t.editor, t.family, t.hosting_type, t.lifecycle, t.description, t.notes,
+export const TECHNOLOGY_COLUMNS = `t.id, t.tenant_id, t.item_number, t.kind, t.name, t.editor, t.family, t.hosting_type, t.lifecycle, t.description, t.notes,
   t.support_notes, t.catalog_key, t.cpe_products, t.cve_names, t.replaced_by_id, t.cyber_criticality, t.recovery_wave, t.rto_minutes, t.rpo_minutes,
-  t.admin_zone, t.vulnerability_alerts, t.created_at, t.updated_at`;
+  t.admin_zone, t.vulnerability_alerts, t.vulnerability_alerts_chosen, t.created_at, t.updated_at`;
 
 /** Needs the technology joined as `t` (`vulnerability_alerts_effective` follows it). */
 export const VERSION_COLUMNS = `v.id, v.technology_id, v.label, v.cpe_version, v.build_prefixes,
@@ -80,21 +83,53 @@ export function technologyNotFound(): NotFoundException {
 }
 
 /** The technology `idOrRef` (uuid or TEC-n) of the tenant, or a 404. `lock`: FOR NO KEY UPDATE. */
-export async function readTechnology(mg: EntityManager, tenantId: string, idOrRef: string, lock = false): Promise<TechnologyRow> {
+export function readTechnology(mg: EntityManager, tenantId: string, idOrRef: string, lock = false): Promise<TechnologyRow> {
+  return readSoftware(mg, tenantId, idOrRef, ['technology'], lock);
+}
+
+/**
+ * The row `idOrRef` of the tenant, of one of these kinds: a uuid, `TEC-n` or `UTI-n`, whichever its
+ * kind is today, since it keeps its number. A 404 otherwise, which says where the record is when the
+ * row is of another kind (`softwareMoved`). The software of an application answers to a number only
+ * when it had a record once (`former_reference`): nobody was ever shown the others.
+ */
+export async function readSoftware(mg: EntityManager, tenantId: string, idOrRef: string, kinds: readonly SoftwareKind[], lock = false): Promise<TechnologyRow> {
   const raw = String(idOrRef || '').trim();
-  const ref = raw.match(TEC_REF_RE);
-  let rows: TechnologyRow[] = [];
-  if (UUID_RE.test(raw) || ref) {
-    const number = ref ? parseItemNumber(ref[1]) : null;
-    if (ref && number == null) throw technologyNotFound();
-    rows = await mg.query(
-      `SELECT ${TECHNOLOGY_COLUMNS} FROM technologies t
-        WHERE t.tenant_id = $1 AND ${ref ? 't.item_number = $2' : 't.id = $2'}${lock ? ' FOR NO KEY UPDATE' : ''}`,
-      [tenantId, ref ? number : raw.toLowerCase()],
-    );
-  }
-  if (!rows[0]) throw technologyNotFound();
-  return rows[0];
+  const number = softwareNumberOf(raw);
+  const by = UUID_RE.test(raw) ? 't.id = $2' : number && parseItemNumber(number) != null ? `t.item_number = $2 AND ((true${kindAnd('t', RECORD_KINDS)}) OR t.former_reference IS NOT NULL)` : null;
+  const missing = kinds.includes('technology') ? 'Technology not found' : kinds.includes('utility') ? 'Utility not found' : 'Software not found';
+  if (!by) throw new NotFoundException(missing);
+  const rows: TechnologyRow[] = await mg.query(
+    `SELECT ${TECHNOLOGY_COLUMNS} FROM technologies t WHERE t.tenant_id = $1 AND ${by}${everyKind('the kind it has is what the answer says')}${lock ? ' FOR NO KEY UPDATE' : ''}`,
+    [tenantId, number ? parseItemNumber(number) : raw.toLowerCase()],
+  );
+  const row = rows[0];
+  if (!row) throw new NotFoundException(missing);
+  if (kinds.includes(row.kind)) return row;
+  throw softwareMoved(missing, { kind: row.kind, reference: await recordReference(mg, tenantId, row) });
+}
+
+/**
+ * The 404 of an application that is now a technology or a utility (`APP-26`), or the software of
+ * another application, which says where it went; null when no software was ever it.
+ */
+export async function applicationMoved(mg: EntityManager, tenantId: string, reference: string): Promise<NotFoundException | null> {
+  const [row]: Array<Pick<TechnologyRow, 'id' | 'kind' | 'item_number'>> = await mg.query(
+    `SELECT id, kind, item_number FROM technologies WHERE tenant_id = $1${everyKind('the kind it has is what the answer says')} AND former_reference = upper($2) ORDER BY updated_at DESC, id LIMIT 1`,
+    [tenantId, reference],
+  );
+  return row ? softwareMoved('Application not found', { kind: row.kind, reference: await recordReference(mg, tenantId, row) }) : null;
+}
+
+/** The reference of the record that shows a row: its own, or the application's that is this software (the first of several). */
+export async function recordReference(mg: EntityManager, tenantId: string, row: Pick<TechnologyRow, 'id' | 'kind' | 'item_number'>): Promise<string | null> {
+  if (row.kind !== 'application') return softwareReference(row.kind, row.item_number);
+  const [application]: Array<{ reference: string | null }> = await mg.query(
+    `SELECT a.sequential_id AS reference FROM application_technologies l JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
+      WHERE l.tenant_id = $1 AND l.technology_id = $2 ORDER BY l.created_at, l.id LIMIT 1`,
+    [tenantId, row.id],
+  );
+  return application?.reference ?? null;
 }
 
 /** Trimmed text, null when blank; a 400 over `max` characters. */

@@ -17,7 +17,8 @@ import { SECURITY_INSTALLATION_DOMAIN } from '../../installation/security-instal
  * - `where`: a value of the payload the row must hold (a freeze of the budget, a PRTG connection),
  *   when a label serves several pages with the same keys;
  * - `card`: a setting key of the page whose card rule (`cards` of the page registry) also limits who
- *   reads the source (the GLPI and PRTG cards of the integrations page);
+ *   reads the source (the GLPI and PRTG cards of the integrations page); with several, any of them
+ *   opens it (the switch of the GLPI inventory concerns whoever runs the servers too);
  * - `installation`: a setting of the installation held on this organisation page, read on site by
  *   the installation operator only (`installationSettingKeys` of the page registry);
  * - `managed`: the kind of the row's record (a library) whose settings the screen shows only to
@@ -47,7 +48,7 @@ export type SettingsHistorySource = {
   label: string;
   keys: readonly string[];
   where?: { key: string; values: readonly string[] };
-  card?: string;
+  card?: string | readonly string[];
   installation?: true;
   managed?: 'document_library';
   computed?: readonly string[];
@@ -94,6 +95,7 @@ const NETBOX_MAPPINGS = [
   'declined_roles', 'declined_sites', 'declined_operating_systems', 'declined_clusters',
 ] as const;
 const CONNECTION = ['enabled', 'environment', 'base_url', 'server_timezone', 'request_timeout_seconds', 'credential', 'secret_replaced', 'insecure_tls', 'auto_sync', 'default_environment'] as const;
+const GLPI_INVENTORY = ['glpi_inventory_enabled', 'glpi_inventory_auto_sync'] as const;
 const GLPI = ['glpi_enabled', 'glpi_url', 'has_glpi_user_token', 'has_glpi_app_token', 'glpi_user_token_replaced', 'glpi_app_token_replaced'] as const;
 const BILLING = [
   'billing_customer_info', 'billing_invoice_info', 'billing_email', 'billing_company_name', 'billing_phone',
@@ -132,7 +134,9 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('budget.metrics-copy', OPERATION),
   { page: 'contracts.decision-window', sources: [{ label: 'tenants', keys: ['contracts'] }] },
   { page: 'it.settings-lists', sources: [{ label: 'tenants', keys: IT_LANDSCAPE_LISTS }] },
+  { page: 'it.settings-vulnerabilities', sources: [{ label: 'tenants', keys: ['vulnerabilities'] }] },
   { page: 'it.settings-netbox', sources: [{ label: 'ai_adapter_configs', keys: NETBOX_MAPPINGS }] },
+  { page: 'it.settings-glpi', sources: [{ label: 'ai_adapter_configs', keys: ['glpi_site_map'] }] },
   { page: 'portfolio.settings-criteria', sources: [{ label: 'portfolio_criteria', keys: ['name', 'enabled', 'inverted', 'weight', 'display_order', 'values'], names: NAME }] },
   { page: 'portfolio.settings-skills', sources: [{ label: 'portfolio_skills', keys: ['category', 'name', 'enabled', 'display_order'], names: ['category', 'name'] }] },
   { page: 'portfolio.settings-phase-templates', sources: [{ label: 'portfolio_phase_templates', keys: ['name', 'sequence', 'items'], names: NAME }] },
@@ -197,6 +201,7 @@ export const SETTINGS_HISTORY: readonly SettingsHistoryPage[] = [
   reason('org.ai-usage', READ_ONLY),
   { page: 'org.integrations', sources: [
     { label: 'ai_settings', keys: GLPI, card: 'admin:aiAdmin.glpi.title' },
+    { label: 'ai_adapter_configs', keys: GLPI_INVENTORY, where: { key: 'provider_key', values: ['glpi'] }, card: ['admin:aiAdmin.glpi.title', 'admin:integrations.netbox.title'] },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['prtg'] }, card: 'admin:aiAdmin.prtg.title' },
     { label: 'ai_adapter_configs', keys: CONNECTION, where: { key: 'provider_key', values: ['netbox'] }, card: 'admin:integrations.netbox.title' },
   ] },

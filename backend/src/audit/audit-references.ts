@@ -219,6 +219,7 @@ const DERIVED_REFERENCES: Readonly<Record<string, Readonly<Record<string, Derive
   capex_allocations: { version_id: LINE_VERSION },
   app_asset_assignments: { app_instance_id: DEPLOYMENT },
   app_instance_companies: { app_instance_id: DEPLOYMENT },
+  inventory_differences: { app_instance_id: DEPLOYMENT },
   asset_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   application_technologies: { technology_version_id: TECHNOLOGY_VERSION },
   technology_vulnerabilities: { technology_version_id: TECHNOLOGY_VERSION },
@@ -354,13 +355,18 @@ export function auditParentCandidates(entry: AuditEntryPayload): AuditRecordKey[
  */
 const OUTSIDE_HISTORY_FAMILIES: Readonly<Record<string, Readonly<Record<string, FamilyKey>>>> = {
   portfolio_streams: { category_id: 'portfolio_category' },
-  tenants: { subnets: 'location' },
+  // The people told by email when nobody is responsible (vulnerability settings).
+  tenants: { subnets: 'location', mail_without_owner: 'user' },
   // A contract's renewal decision task, and an asset's relations to other assets.
   contracts: { renewal_task: 'task' },
   asset_relations: { relations: 'asset' },
   // The Netbox matches: a site imports into a location, a cluster's machines join an asset.
-  ai_adapter_configs: { site_map: 'location', cluster_map: 'asset' },
+  ai_adapter_configs: { site_map: 'location', glpi_site_map: 'location', cluster_map: 'asset' },
   allocation_rules: { company_ids: 'company' },
+  // What a software and a server of an inventory become.
+  inventory_software: { technology_id: 'technology', application_id: 'application' },
+  inventory_servers: { asset_id: 'asset', location_id: 'location' },
+  inventory_differences: { asset_id: 'asset', technology_id: 'technology', application_id: 'application', company_ids: 'company' },
   portfolio_activities: { author_id: 'user', task_id: 'task', project_id: 'project', request_id: 'request' },
   // The former tasks of a budget line and a contract (old entries): the record is the table's own.
   spend_tasks: { owner_ids: 'user', related_object_id: 'budget_line' },

@@ -177,6 +177,8 @@ function controllerWith(probe: Probe, seen: unknown[][]) {
   }
   controller[probe.service] = service;
   controller.requireApplications = async () => ({ scope: null });
+  // The vulnerabilities read the rows behind `outcome` first: none is asked here.
+  controller.toUpdate = { withRowsLeft: async (filters: unknown) => filters };
   return controller;
 }
 

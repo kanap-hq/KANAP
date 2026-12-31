@@ -48,7 +48,7 @@ function renderTile() {
           <Where />
           <Routes>
             <Route path="/" element={<NetboxSyncTile />} />
-            <Route path="/it/settings/:tab" element={<div>settings</div>} />
+            <Route path="/it/inventory" element={<div>review</div>} />
           </Routes>
         </MemoryRouter>
       </ThemeProvider>
@@ -94,15 +94,13 @@ describe('NetboxSyncTile', () => {
     expect(screen.queryByText(/error/)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '2 objects to decide' }));
-    const decided = new URLSearchParams(screen.getByTestId('where').textContent?.split('?')[1]);
-    expect(screen.getByTestId('where').textContent?.startsWith('/it/settings/netbox?')).toBe(true);
-    expect(decided.get('state')).toBe('ambiguous');
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/it\/inventory\?source=netbox$/);
   });
 
-  it('opens the Netbox tab from View all', async () => {
+  it('opens the review from View all', async () => {
     (apiClient.get as any).mockResolvedValue(BASE_STATUS);
     renderTile();
     fireEvent.click(await screen.findByRole('button', { name: 'View all' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('/it/settings/netbox');
+    expect(screen.getByTestId('where')).toHaveTextContent('/it/inventory?source=netbox');
   });
 });

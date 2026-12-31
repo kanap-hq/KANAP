@@ -286,10 +286,12 @@ export default function ProtectedRoute() {
       interfaces: 'applications',
       'interface-map': 'applications',
       netbox: 'infrastructure',
-      // Technologies, their end of support, vulnerabilities and the administration view are
+      // Technologies, utilities, their end of support, vulnerabilities, the inventory and the administration view are
       // infrastructure screens: their API asks for that right.
       technologies: 'infrastructure',
+      utilities: 'infrastructure',
       vulnerabilities: 'infrastructure',
+      inventory: 'infrastructure',
       'administration-view': 'infrastructure',
       settings: 'settings',
     };
@@ -380,7 +382,8 @@ export default function ProtectedRoute() {
         }
         requirement = null;
       } else {
-        requirement = seg ? { resource: itAliases[seg] || seg, level: 'reader' } : null;
+        // The inventory import (`netbox` is its former address) is its administrator's, as its API.
+        requirement = seg ? { resource: itAliases[seg] || seg, level: seg === 'inventory' || seg === 'netbox' ? 'admin' : 'reader' } : null;
       }
     } else if (path.startsWith('/master-data/')) {
       const seg = path.split('/')[2] || null;

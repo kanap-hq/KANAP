@@ -9,6 +9,7 @@ import { UserRateLimitGuard } from '../../common/rate-limit.guard';
 import { RATE_LIMITS } from '../../common/rate-limit';
 import { FEEDS_INSTALLATION_DOMAIN } from '../feeds-installation-settings.domain';
 import { nvdApiKey } from '../feeds-installation-settings';
+import { Features } from '../../config/features';
 import { FEED_TASKS, feedReadStates } from '../feeds-installation-status';
 import { installationDomain } from '../installation-domains';
 import { domainState, InstallationSettingWriteError, resolveDomain, validateWrite } from '../installation-settings';
@@ -47,12 +48,20 @@ function values(env: NodeJS.ProcessEnv, row: Record<string, unknown> | null = nu
 
 function testDefaults() {
   assert.equal(installationDomain('feeds'), FEEDS_INSTALLATION_DOMAIN);
-  assert.deepEqual(values(SITE), { vulnerability_feed_enabled: false, cve_list_feed_enabled: false, technology_catalog_sync_enabled: false, nvd_api_key: false }, 'off on-premise');
-  assert.deepEqual(values(CLOUD), { vulnerability_feed_enabled: true, cve_list_feed_enabled: true, technology_catalog_sync_enabled: true, nvd_api_key: false }, 'on in the cloud');
+  assert.deepEqual(values(SITE), { vulnerability_feed_enabled: false, cve_list_feed_enabled: false, kadratis_feed_enabled: false, linux_packages_feed_enabled: false, technology_catalog_sync_enabled: false, nvd_api_key: false }, 'off on-premise');
+  assert.deepEqual(values(CLOUD), { vulnerability_feed_enabled: true, cve_list_feed_enabled: true, kadratis_feed_enabled: true, linux_packages_feed_enabled: true, technology_catalog_sync_enabled: true, nvd_api_key: false }, 'on in the cloud');
   // The CVE.org list follows the vulnerabilities, unless set on its own.
   assert.equal(values(SITE, { vulnerability_feed_enabled: true }).cve_list_feed_enabled, true);
   assert.equal(values(CLOUD, { vulnerability_feed_enabled: false }).cve_list_feed_enabled, false);
   assert.equal(values(CLOUD, { cve_list_feed_enabled: false }).cve_list_feed_enabled, false);
+  // So does the Kadratis feed, each on its own.
+  assert.equal(values(SITE, { vulnerability_feed_enabled: true }).kadratis_feed_enabled, true);
+  assert.equal(values(CLOUD, { vulnerability_feed_enabled: false }).kadratis_feed_enabled, false);
+  assert.deepEqual([values(CLOUD, { kadratis_feed_enabled: false }).kadratis_feed_enabled, values(CLOUD, { kadratis_feed_enabled: false }).cve_list_feed_enabled], [false, true]);
+  // And the Linux packages.
+  assert.equal(values(SITE, { vulnerability_feed_enabled: true }).linux_packages_feed_enabled, true);
+  assert.equal(values(CLOUD, { vulnerability_feed_enabled: false }).linux_packages_feed_enabled, false);
+  assert.deepEqual([values(CLOUD, { linux_packages_feed_enabled: false }).linux_packages_feed_enabled, values(CLOUD, { linux_packages_feed_enabled: false }).kadratis_feed_enabled], [false, true]);
   const state = domainState(resolveDomain(FEEDS_INSTALLATION_DOMAIN, null, SITE));
   assert.deepEqual(state.vulnerability_feed_enabled, { value: false, default: false, source: 'default', locked: false, file_unreadable: false });
 }
@@ -69,6 +78,8 @@ function testTheFileIsMaster() {
   // The CVE.org list set in the file wins; unset, it follows the file's vulnerabilities.
   assert.equal(values({ ...CLOUD, CVE_LIST_FEED_ENABLED: 'false' }).cve_list_feed_enabled, false);
   assert.equal(values({ ...SITE, VULNERABILITY_FEED_ENABLED: 'true' }).cve_list_feed_enabled, true);
+  assert.equal(values({ ...CLOUD, KADRATIS_FEED_ENABLED: 'false' }, { kadratis_feed_enabled: true }).kadratis_feed_enabled, false);
+  assert.equal(values({ ...CLOUD, LINUX_PACKAGES_FEED_ENABLED: 'false' }, { linux_packages_feed_enabled: true }).linux_packages_feed_enabled, false);
   // A write of a setting the file gives is refused; the others go.
   const resolved = resolveDomain(FEEDS_INSTALLATION_DOMAIN, null, { ...SITE, TECHNOLOGY_CATALOG_SYNC_ENABLED: 'true' });
   assert.throws(
@@ -88,10 +99,10 @@ function testFeatures() {
     const resolved = resolveDomain(FEEDS_INSTALLATION_DOMAIN, row, env);
     return FEEDS_INSTALLATION_DOMAIN.features!((key) => resolved.get(key)?.value ?? null, { singleTenant: env.DEPLOYMENT_MODE === 'single-tenant' });
   };
-  assert.deepEqual(switches(SITE, null), { VULNERABILITY_FEED_ENABLED: false, CVE_LIST_FEED_ENABLED: false, TECHNOLOGY_CATALOG_SYNC_ENABLED: false });
+  assert.deepEqual(switches(SITE, null), { VULNERABILITY_FEED_ENABLED: false, CVE_LIST_FEED_ENABLED: false, KADRATIS_FEED_ENABLED: false, LINUX_PACKAGES_FEED_ENABLED: false, TECHNOLOGY_CATALOG_SYNC_ENABLED: false });
   assert.deepEqual(
     switches(SITE, { vulnerability_feed_enabled: true, technology_catalog_sync_enabled: true }),
-    { VULNERABILITY_FEED_ENABLED: true, CVE_LIST_FEED_ENABLED: true, TECHNOLOGY_CATALOG_SYNC_ENABLED: true },
+    { VULNERABILITY_FEED_ENABLED: true, CVE_LIST_FEED_ENABLED: true, KADRATIS_FEED_ENABLED: true, LINUX_PACKAGES_FEED_ENABLED: true, TECHNOLOGY_CATALOG_SYNC_ENABLED: true },
   );
 }
 
@@ -152,10 +163,11 @@ function rowsManager(rows: { sources?: unknown[]; catalog?: unknown[]; failure?:
 
 async function testReadStates() {
   assert.deepEqual(FEED_TASKS, { vulnerabilities: NVD_FEED_TASK_NAME, technology_catalog: CATALOG_SYNC_TASK_NAME }, 'the names of the tasks');
-  const at = (hour: number) => new Date(Date.UTC(2026, 10, 30, hour));
+  const today = new Date();
+  const at = (hour: number, daysAgo = 1) => new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - daysAgo, hour));
   const empty = await feedReadStates(rowsManager({}));
   const none = { last_success_at: null, last_failure_at: null, last_error: null, running: false, task_enabled: true };
-  assert.deepEqual(empty, { vulnerabilities: none, cve_list: none, technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
+  assert.deepEqual(empty, { vulnerabilities: { ...none, stale: false }, cve_list: { ...none, stale: false }, kadratis: { ...none, generated_at: null, stale: false }, distributions: [], technology_catalog: none }, 'nothing read yet, the tasks enabled by default');
 
   const states = await feedReadStates(rowsManager({
     sources: [
@@ -168,9 +180,18 @@ async function testReadStates() {
     failure: [{ catalog_key: 'postgresql', last_success_at: null, last_attempt_at: at(5), last_error: 'endoflife.date answered HTTP 500' }],
     tasks: [{ name: 'vulnerability-feed', enabled: false, running: true }, { name: 'technology-catalog', enabled: true, running: false }],
   }));
-  assert.deepEqual(states.vulnerabilities, { last_success_at: at(6), last_failure_at: at(12), last_error: 'cpe:a:x: NVD answered HTTP 503', running: true, task_enabled: false });
-  assert.deepEqual(states.cve_list, { last_success_at: at(12), last_failure_at: null, last_error: null, running: true, task_enabled: false }, 'the list runs in the vulnerability task');
+  assert.deepEqual(states.vulnerabilities, { last_success_at: at(6), last_failure_at: at(12), last_error: 'cpe:a:x: NVD answered HTTP 503', running: true, task_enabled: false, stale: false });
+  assert.deepEqual(states.cve_list, { last_success_at: at(12), last_failure_at: null, last_error: null, running: true, task_enabled: false, stale: false }, 'the list runs in the vulnerability task');
   assert.deepEqual(states.technology_catalog, { last_success_at: at(4), last_failure_at: at(5), last_error: 'postgresql: endoflife.date answered HTTP 500', running: false, task_enabled: true });
+  const old = async () => (await feedReadStates(rowsManager({ sources: [{ source: 'nvd', last_success_at: at(6, 5), last_attempt_at: at(6, 5), last_error: null }] }))).vulnerabilities.stale;
+  const saved = Features.VULNERABILITY_FEED_ENABLED;
+  const answers: unknown[] = [];
+  try {
+    for (const on of [true, false]) { (Features as any).VULNERABILITY_FEED_ENABLED = on; answers.push(await old()); }
+  } finally {
+    (Features as any).VULNERABILITY_FEED_ENABLED = saved;
+  }
+  assert.deepEqual(answers, [true, false], 'the rule of the vulnerabilities page: not read for five days, where the feed is on');
 }
 
 type Call = { url: string; key: string | null };

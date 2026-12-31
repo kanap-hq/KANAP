@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, InternalServerErrorException, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AppInstance } from './app-instance.entity';
@@ -16,6 +16,7 @@ import {
   ParticipationAccessScope,
 } from '../auth/business-contributor-scope';
 import { applicationBadRequest, applicationConflict } from '../applications/application-rules';
+import { matchDeclaredAgain } from '../applications/application-software';
 import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
 import {
@@ -27,6 +28,7 @@ import {
   type CompanyRemoval,
   type InterfaceParents,
 } from '../applications/application-company-removal';
+import { TechnologyCpeEvents } from '../technologies/technology-cpe-events';
 import { interfaceChangeFingerprint } from '../interface-bindings/interface-path-rule';
 import { assertInterfaceWriter, invalid, stable } from '../interface-bindings/interface-instance-commands.service';
 import type { InterfaceUsageReader } from '../interfaces/services/interfaces-base.service';
@@ -105,6 +107,7 @@ export class AppInstancesService {
     @InjectRepository(AppAssetAssignment) private readonly assignments: Repository<AppAssetAssignment>,
     private readonly audit: AuditService,
     private readonly itOpsSettings: ItOpsSettingsService,
+    @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {}
 
   private getRepo(manager?: EntityManager) {
@@ -389,6 +392,7 @@ export class AppInstancesService {
       audit: this.audit,
       userId: guided.userId,
       source: audit,
+      cpeEvents: this.cpeEvents,
       deleteInterfaces: async () => {
         throw new Error('A deployment\'s removal deletes no interface.');
       },
@@ -475,13 +479,9 @@ export class AppInstancesService {
     if (!payload || typeof payload !== 'object') {
       throw applicationBadRequest('body_required', 'Body is required');
     }
-    const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
-    const name = this.normalizeName(payload.name);
-    const companyIds = this.companiesOf(payload) ?? [];
     const lifecycle = await this.normalizeLifecycle(payload.lifecycle, app.tenant_id, mg, 'active');
     await this.lockApplication(mg, tenantId, app.id);
-    await this.assertCompaniesOfApplication(mg, tenantId, app.id, companyIds);
-    await this.assertDeploymentAvailable(mg, tenantId, app.id, { environment, companyIds, name }, null);
+    const { environment, name, companyIds } = await this.assertCreatable(app.id, payload, { manager: mg, tenantId });
 
     const ssoEnabled = this.normalizeBoolean(payload.sso_enabled, app.sso_enabled);
     const mfaSupported = this.normalizeBoolean(payload.mfa_supported, app.mfa_supported);
@@ -515,6 +515,20 @@ export class AppInstancesService {
     await this.checkKeysNow(mg, { environment, name });
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;
+  }
+
+  /** Refuses, as `create` would, a deployment this application cannot get: its name, a company, or one that is the same. */
+  async assertCreatable(
+    applicationId: string,
+    payload: { environment?: unknown; env?: unknown; environment_id?: unknown; name?: unknown; company_ids?: unknown; shared?: unknown },
+    { manager: mg, tenantId }: { manager: EntityManager; tenantId: string },
+  ): Promise<{ environment: AppInstance['environment']; name: string | null; companyIds: string[] }> {
+    const environment = this.normalizeEnvironment(payload.environment ?? payload.env ?? payload.environment_id);
+    const name = this.normalizeName(payload.name);
+    const companyIds = this.companiesOf(payload) ?? [];
+    await this.assertCompaniesOfApplication(mg, tenantId, applicationId, companyIds);
+    await this.assertDeploymentAvailable(mg, tenantId, applicationId, { environment, companyIds, name }, null);
+    return { environment, name, companyIds };
   }
 
   private async findOrFail(instanceId: string, tenantId: string, manager?: EntityManager) {
@@ -655,6 +669,13 @@ export class AppInstancesService {
     );
     await this.writeCompanies(mg, saved, storedCompanies, nextCompanies, userId, audit);
     await this.checkKeysNow(mg, { environment, name });
+    // Stopped or back: its servers stop, or start again, saying the versions of the application.
+    if (saved.status !== before.status || saved.disabled_at?.getTime() !== before.disabled_at?.getTime()) {
+      const servers: Array<{ asset_id: string }> = await mg.query(
+        `SELECT DISTINCT asset_id FROM app_asset_assignments WHERE tenant_id = $1 AND app_instance_id = $2`, [tenantId, saved.id],
+      );
+      await matchDeclaredAgain(mg, tenantId, servers.map(({ asset_id }) => asset_id), this.cpeEvents);
+    }
     const [read] = await this.withCompanies([saved], tenantId, mg);
     return read;
   }

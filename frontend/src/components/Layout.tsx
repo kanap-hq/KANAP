@@ -10,8 +10,10 @@ import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutline';
 import HubIcon from '@mui/icons-material/Hub';
+import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import DnsIcon from '@mui/icons-material/Dns';
 import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import GppMaybeOutlinedIcon from '@mui/icons-material/GppMaybeOutlined';
 import EventBusyIcon from '@mui/icons-material/EventBusy';
 import BusinessIcon from '@mui/icons-material/Business';
@@ -29,6 +31,7 @@ import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
 import SecurityIcon from '@mui/icons-material/Security';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import LanIcon from '@mui/icons-material/Lan';
+import PolylineIcon from '@mui/icons-material/Polyline';
 import InsightsIcon from '@mui/icons-material/Insights';
 import SettingsIcon from '@mui/icons-material/Settings';
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
@@ -230,23 +233,24 @@ export default function Layout() {
   const itMenu: NavEntry[] = [
     { divider: t('nav:sidebar.it.sections.applications') },
     { to: '/it/applications', label: t('nav:sidebar.it.applications'), icon: <WorkOutlineIcon />, resource: 'applications' },
+    { to: '/it/utilities', label: t('nav:sidebar.it.utilities'), icon: <HandymanOutlinedIcon />, resource: 'infrastructure' },
     { to: '/it/interfaces', label: t('nav:sidebar.it.interfaces'), icon: <HubIcon />, resource: 'applications' },
     { to: '/it/interface-map', label: t('nav:sidebar.it.interfaceMap'), icon: <AccountTreeIcon />, resource: 'applications' },
     { divider: t('nav:sidebar.it.sections.infrastructure') },
-    { to: '/it/assets', label: t('nav:sidebar.it.assets'), icon: <DnsIcon />, resource: 'infrastructure' },
-    { to: '/it/connections', label: t('nav:sidebar.it.connections'), icon: <LanIcon />, resource: 'infrastructure' },
-    { to: '/it/connection-map', label: t('nav:sidebar.it.connectionMap'), icon: <LanIcon />, resource: 'infrastructure' },
-    { to: '/it/administration-view', label: t('nav:sidebar.it.administrationView'), icon: <AdminPanelSettingsIcon />, resource: 'infrastructure' },
-    { divider: t('nav:sidebar.it.sections.referenceData') },
     { to: '/it/locations', label: t('nav:sidebar.it.locations'), icon: <LocationCityIcon />, resource: 'locations' },
+    { to: '/it/assets', label: t('nav:sidebar.it.assets'), icon: <DnsIcon />, resource: 'infrastructure' },
     { to: '/it/technologies', label: t('nav:sidebar.it.technologies'), icon: <LayersOutlinedIcon />, resource: 'infrastructure' },
-    { divider: t('nav:sidebar.it.sections.operations') },
-    { to: '/it/incidents', label: t('nav:sidebar.it.incidents'), icon: <ReportProblemOutlinedIcon />, resource: 'incidents' },
-    { to: '/it/technologies/end-of-support', label: t('nav:sidebar.it.endOfSupport'), icon: <EventBusyIcon />, resource: 'infrastructure' },
+    { to: '/it/connections', label: t('nav:sidebar.it.connections'), icon: <LanIcon />, resource: 'infrastructure' },
+    { to: '/it/connection-map', label: t('nav:sidebar.it.connectionMap'), icon: <PolylineIcon />, resource: 'infrastructure' },
+    { divider: t('nav:sidebar.it.sections.securityAndRisks') },
     ...(config.features.vulnerabilityFeed
       ? [{ to: '/it/vulnerabilities', label: t('nav:sidebar.it.vulnerabilities'), icon: <GppMaybeOutlinedIcon />, resource: 'infrastructure' }]
       : []),
+    { to: '/it/technologies/end-of-support', label: t('nav:sidebar.it.endOfSupport'), icon: <EventBusyIcon />, resource: 'infrastructure' },
+    { to: '/it/administration-view', label: t('nav:sidebar.it.administrationView'), icon: <AdminPanelSettingsIcon />, resource: 'infrastructure' },
+    { to: '/it/incidents', label: t('nav:sidebar.it.incidents'), icon: <ReportProblemOutlinedIcon />, resource: 'incidents' },
     { divider: '' },
+    { to: '/it/inventory', label: t('nav:sidebar.it.inventory'), icon: <PlaylistAddCheckIcon />, resource: 'infrastructure', level: 'admin' },
     // Lists need settings; Netbox, now a tab of this page, needs infrastructure admin.
     {
       to: '/it/settings',

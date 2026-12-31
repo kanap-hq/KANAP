@@ -70,6 +70,7 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/ai-conversations.controller.ts', member: 'AiConversationsController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['create', 'getMessages', 'getPreviews', 'list', 'remove', 'rename', 'uploadInlineAttachment', 'viewInlineAttachment'] },
   { file: 'ai/ai-mcp.controller.ts', member: 'AiMcpController', site: 'skip_tenant_transaction', class: 'applies', reason: `${RUN_WITH_CONTEXT}; GET and DELETE answer 405 without the database` , routes: ['handleDelete', 'handleGet', 'handlePost', 'listAudit'] },
   { file: 'ai/ai-search.controller.ts', member: 'AiSearchController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['searchEntities'] },
+  { file: 'ai/technology-versions/ai-technology-versions.controller.ts', member: 'AiTechnologyVersionsController', site: 'skip_tenant_transaction', class: 'applies', reason: RUN_WITH_CONTEXT , routes: ['state', 'suggest'] },
 
   // Capabilities, MCP keys and connections: no table of the budget block.
   { file: 'ai/ai-capabilities.controller.ts', member: 'AiCapabilitiesController', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'reads the AI settings and the person\'s permissions' , routes: ['getCapabilities'] },
@@ -93,6 +94,11 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/oauth/mcp-oauth.service.ts', member: 'exchangeCode', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'MCP OAuth code exchange: codes and grants', count: 2 },
   { file: 'ai/oauth/mcp-oauth.service.ts', member: 'refresh', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'MCP OAuth refresh: grants' },
   { file: 'ai/oauth/mcp-oauth.service.ts', member: 'revoke', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'MCP OAuth revocation: grants' },
+
+  // Kad's passes on a software inventory.
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'claim', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: takes a pass that waits (ai_runs); the questions and the answers go through runWithContext' },
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'sweep', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: the passes that wait (ai_runs); the questions and the answers go through runWithContext' },
+  { file: 'ai/inventory/ai-inventory-review.service.ts', member: 'update', site: 'tenant_executor_run', class: 'no_scoped_table', reason: 'Kad on a software inventory: renews its pass, and writes what it cost (ai_runs); the questions and the answers go through runWithContext' },
 
   // Model configurations: the list serves every chat user, the rest is AI settings.
   { file: 'ai/ai-model-configs.controller.ts', member: 'AiModelConfigsController', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'model configurations only (ai_model_configs); the settings routes are listed as reserved' , routes: ['archive', 'clearDefault', 'create', 'list', 'reasoningEfforts', 'restore', 'setDefault', 'test', 'update'] },
@@ -183,9 +189,9 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'ai/control-plane/agent-control/ai-agent-control.controller.ts', member: 'runTransaction', site: 'tenant_executor_run', class: 'reserved', reason: `${AGENT_SCREENS}; runs with the person's context outside runWithContext` },
   { file: 'ai/control-plane/agent-control/ai-agent-control.service.ts', member: 'getAgentTargetingOptions', site: 'transaction_false', class: 'reserved', reason: `${AGENT_SCREENS}; background refresh through runWithContext, which refuses a limited person without a transaction` },
 
-  // Exchange rates and Netbox: no table of the budget block.
+  // Exchange rates, Netbox and the GLPI inventory: no table of the budget block.
   { file: 'currency/fx-ingestion.service.ts', member: 'withTenantManager', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'exchange rates (currency rate sets), from a login, a currency screen or the schedule' },
-  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
+  { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state', count: 3 },
   { file: 'netbox/netbox-sync.service.ts', member: 'executeRun', site: 'transaction_false', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'applyRow', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: assets, locations and the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'ignoreByDecision', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: the Netbox state' },
@@ -194,10 +200,16 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'netbox/netbox-sync.service.ts', member: 'reconcileSubLocation', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: locations' },
   { file: 'netbox/netbox-sync.service.ts', member: 'touchIgnored', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: the Netbox state' },
   { file: 'netbox/netbox-sync.service.ts', member: 'upsertLink', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'Netbox sync: links between Netbox objects and assets' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'inTenant', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'GLPI inventory reading, by a person or the schedule: software and installations read, links between GLPI computers and assets, state of the reading; a person gets that state only' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'read', site: 'with_tenant_execution', class: 'no_scoped_table', reason: 'GLPI inventory reading: the GLPI connection in the settings' },
+  { file: 'inventory/glpi/glpi-inventory.service.ts', member: 'read', site: 'transaction_false', class: 'no_scoped_table', reason: 'GLPI inventory reading: the GLPI connection in the settings' },
 
   // Scheduled jobs: no person, one run per tenant.
   { file: 'netbox/netbox-scheduled-sync.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled Netbox sync, per tenant' },
   { file: 'netbox/netbox-scheduled-sync.service.ts', member: 'run', site: 'transaction_false', class: 'system', reason: 'scheduled Netbox sync, per tenant' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: whether it is wanted' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'run', site: 'transaction_false', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: whether it is wanted' },
+  { file: 'inventory/glpi/glpi-scheduled-read.service.ts', member: 'applyDecided', site: 'with_tenant_execution', class: 'system', reason: 'scheduled GLPI inventory reading, per tenant: repeats on linked servers what a person already applied (assets, technologies, servers of applications)' },
   { file: 'ai/search-index/ai-search-index.service.ts', member: 'reindexAllTenants', site: 'with_tenant_execution', class: 'system', reason: 'scheduled search index rebuild, per tenant' },
   { file: 'ai/control-plane/agent/ai-agent-activity-retention.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled purge of agent activity, per tenant' },
   { file: 'ai/control-plane/agent/ai-agent-approval-lifecycle-sweeper.service.ts', member: 'run', site: 'with_tenant_execution', class: 'system', reason: 'scheduled sweep of agent approvals, per tenant' },
@@ -297,11 +309,20 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'technologies/catalog/technology-catalog-sync.service.ts', member: 'adoptedKeys', site: 'with_tenant', class: 'system', reason: 'scheduled technology catalog sync, per tenant (technologies)' },
   { file: 'technologies/catalog/technology-catalog-sync.service.ts', member: 'run', site: 'with_tenant', class: 'system', reason: 'scheduled technology catalog sync, per tenant (technologies)' },
   { file: 'vulnerabilities/nvd-feed.service.ts', member: 'followedProducts', site: 'with_tenant', class: 'system', reason: 'vulnerability feed: followed products (technologies)' },
-  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'runOnce', site: 'with_tenant', class: 'system', reason: 'scheduled vulnerability feed: matching and digests to the people who follow the technologies', count: 2 },
-  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'drain', site: 'with_tenant', class: 'system', reason: 'detached rematch queued after a technology change (vulnerability and technology tables)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'runOnce', site: 'with_tenant', class: 'system', reason: 'scheduled vulnerability feed: judgement of the packages, matching, and digests to the people who follow the technologies', count: 3 },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'matchDue', site: 'with_tenant', class: 'system', reason: 'detached rematch queued after a technology change (vulnerability and technology tables)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'followKadratisSwitch', site: 'with_tenant', class: 'system', reason: 'detached rematch of the technologies the Kadratis feed names, once its switch moved (vulnerability and technology tables)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'matchQuietly', site: 'with_tenant', class: 'system', reason: 'detached rematch after a switch of the feeds moved, without an e-mail (vulnerability and technology tables)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'judgeQuietly', site: 'with_tenant', class: 'system', reason: 'detached judgement of the packages once the switch of the Linux packages moved, without an e-mail (inventory and vulnerability tables)' },
   { file: 'vulnerabilities/nvd-feed.service.ts', member: 'flushRematch', site: 'with_tenant', class: 'system', reason: 'detached rematch of the tenants carrying changed products (vulnerability and technology tables)' },
   { file: 'vulnerabilities/nvd-feed.service.ts', member: 'tenantsCarrying', site: 'with_tenant', class: 'system', reason: 'vulnerability feed: which tenants carry a product (technologies)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'judgePackages', site: 'with_tenant', class: 'system', reason: 'detached judgement of the packages of the Linux servers after an inventory was read (inventory and vulnerability tables)' },
+  { file: 'vulnerabilities/nvd-feed.service.ts', member: 'recountPackages', site: 'with_tenant', class: 'system', reason: 'vulnerability feed: what the packages of the Linux servers count (package_updates, package_update_counts)' },
+  { file: 'vulnerabilities/linux-packages/linux-packages.service.ts', member: 'readAll', site: 'with_tenant', class: 'system', reason: 'vulnerability feed: which releases of Linux the servers run (inventory tables)' },
   { file: 'vulnerabilities/nvd-feed.service.ts', member: 'announceExploited', site: 'with_tenant', class: 'system', reason: 'vulnerability feed: digests of newly exploited CVEs to the people who follow the technologies' },
+  { file: 'vulnerabilities/vulnerability-notifications.service.ts', member: 'deliver', site: 'with_tenant', class: 'system', reason: 'vulnerability e-mails: those of earlier runs that wait (audit_log, ids only)' },
+  { file: 'vulnerabilities/vulnerability-notifications.service.ts', member: 'deliverOne', site: 'with_tenant_execution', class: 'system', reason: 'vulnerability e-mails: prepared again for a person whose technologies, rights and preferences are read again, then closed (vulnerability and technology tables, audit_log)' },
+  { file: 'vulnerabilities/vulnerability-mail-log.ts', member: 'waitingMails', site: 'with_tenant', class: 'system', reason: 'External feeds page: how many vulnerability e-mails wait (audit_log), a total that names no workspace' },
   { file: 'knowledge/scripts/backfill-integrated-docs.ts', member: 'seedTenantAssets', site: 'with_tenant', class: 'system', reason: 'command-line script: integrated documents backfill' },
   { file: 'knowledge/scripts/backfill-integrated-docs.ts', member: 'processBatch', site: 'with_tenant', class: 'system', reason: 'command-line script: integrated documents backfill', count: 2 },
   { file: 'knowledge/scripts/verify-integrated-docs.ts', member: 'main', site: 'with_tenant', class: 'system', reason: 'command-line script: integrated documents check' },

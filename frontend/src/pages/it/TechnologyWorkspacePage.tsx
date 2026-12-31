@@ -1,6 +1,6 @@
 import TextTooltip from '../../components/workspace/TextTooltip';
 import React from 'react';
-import { Alert, Box, IconButton, LinearProgress, Typography, useTheme } from '@mui/material';
+import { Alert, Box, IconButton, LinearProgress, Stack, Typography, useTheme } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { useKanapDialogs } from '../../components/design';
+import { useFeatures } from '../../config/FeaturesContext';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { useTechnologyItemNav } from '../../hooks/useModuleItemNav';
@@ -16,6 +17,7 @@ import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessag
 import { catalogOptionLabel, offeredCatalogOptions } from '../../utils/catalogOffered';
 import { deleteFailureReason, refusalCounts } from '../../utils/deleteRefusal';
 import type { DeleteCheck } from '../../components/DeleteSelectedButton';
+import { movedSoftware, softwarePath } from '../../utils/softwareKind';
 import { getDotColor, LIFECYCLE_COLORS } from '../../utils/statusColors';
 import PortfolioDetailWorkspaceShell from '../portfolio/workspace/PortfolioDetailWorkspaceShell';
 import { PortfolioMetadataItem, PortfolioStatusMetadata } from '../portfolio/workspace/PortfolioMetadataBar';
@@ -26,9 +28,14 @@ import TechnologyOverviewTab, {
 } from './workspace/TechnologyOverviewTab';
 import TechnologyServersTab, { countServers, technologyServersKey, type TechnologyServerRow } from './workspace/TechnologyServersTab';
 import TechnologyApplicationsTab, { countApplications, technologyApplicationsKey, type TechnologyApplicationsData } from './workspace/TechnologyApplicationsTab';
+import SoftwareIdentifiers from './workspace/SoftwareIdentifiers';
+import TechnologyCatalogSuggestion from './workspace/TechnologyCatalogSuggestion';
 import TechnologyComplianceTab from './workspace/TechnologyComplianceTab';
 import TechnologyOperationsTab from './workspace/TechnologyOperationsTab';
 import TechnologyRelationsTab, { fetchTechnologyRelations, technologyRelationsCount, technologyRelationsKey } from './workspace/TechnologyRelationsTab';
+import TechnologyVulnerabilitiesSection, { readAgainAfter, useTechnologyVulnerabilities } from './workspace/TechnologyVulnerabilitiesSection';
+import SecurityTrackerNote from './workspace/SecurityTrackerNote';
+import ChangeTypeButton from '../../components/software/ChangeTypeButton';
 import DeleteIconButton from '../../components/workspace/DeleteIconButton';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
@@ -36,12 +43,10 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
-type TabKey = 'overview' | 'servers' | 'applications' | 'operations' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
+type TabKey = 'overview' | 'servers' | 'applications' | 'operations' | 'vulnerabilities' | 'compliance' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
-const TAB_KEYS: TabKey[] = ['overview', 'servers', 'applications', 'operations', 'compliance', 'relations', RECORD_HISTORY_TAB_KEY];
-// The tabs not listed here arrive with the next lots of the technology layer.
-const READY_TABS = new Set<TabKey>(['overview', 'servers', 'applications', 'operations', 'compliance', 'relations', RECORD_HISTORY_TAB_KEY]);
+const TAB_KEYS: TabKey[] = ['overview', 'servers', 'applications', 'operations', 'vulnerabilities', 'compliance', 'relations', RECORD_HISTORY_TAB_KEY];
 
 function TechnologyDeleteButton({ technology, onDeleted, onError }: {
   technology: TechnologyDetail;
@@ -107,7 +112,9 @@ export default function TechnologyWorkspacePage() {
   const routeId = String(params.id || '');
   const { status: saveStatus, track } = useRecordSaveStatus(routeId);
 
-  const routeTab: TabKey = TAB_KEYS.includes(params.tab as TabKey) && READY_TABS.has(params.tab as TabKey) ? params.tab as TabKey : 'overview';
+  const vulnerabilityFeed = useFeatures().config.features.vulnerabilityFeed === true;
+  const tabKeys = TAB_KEYS.filter((key) => key !== 'vulnerabilities' || vulnerabilityFeed);
+  const routeTab: TabKey = tabKeys.includes(params.tab as TabKey) ? params.tab as TabKey : 'overview';
   const canManage = hasLevel('infrastructure', 'member');
   const canDelete = hasLevel('infrastructure', 'admin');
   const queryKey = React.useMemo(() => ['technology-workspace', routeId], [routeId]);
@@ -119,6 +126,12 @@ export default function TechnologyWorkspacePage() {
     placeholderData: (previous) => previous,
   });
   const technology = technologyQuery.data || null;
+  // The software changed kind since this address was kept: its page is elsewhere.
+  const moved = movedSoftware(technologyQuery.error);
+  const movedTo = moved ? softwarePath(moved.kind, moved.reference) : null;
+  React.useEffect(() => {
+    if (movedTo) navigate(movedTo, { replace: true });
+  }, [movedTo, navigate]);
   // The technology the address names, not the previous one kept on screen while the next one loads.
   const technologyMatchesRoute = !!technology && !technologyQuery.isPlaceholderData
     && (technology.id === routeId.toLowerCase() || technology.reference?.toUpperCase() === routeId.toUpperCase());
@@ -153,7 +166,9 @@ export default function TechnologyWorkspacePage() {
     queryFn: () => fetchTechnologyRelations(technologyId),
     enabled: !!technologyId,
   });
+  const vulnerabilities = useTechnologyVulnerabilities(technologyId, vulnerabilityFeed).data;
   const badges: Partial<Record<TabKey, number>> = {
+    vulnerabilities: vulnerabilities?.to_review || undefined,
     servers: serversQuery.data ? countServers(serversQuery.data.items) : undefined,
     applications: applicationsQuery.data?.items ? countApplications(applicationsQuery.data.items) : undefined,
     relations: technologyRelationsCount(relationsQuery.data),
@@ -190,7 +205,7 @@ export default function TechnologyWorkspacePage() {
       try {
         const res = await api.patch<TechnologyDetail>(`/technologies/${id}`, patch);
         setCache((prev) => ({ ...prev, ...res.data }));
-        await queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'technologies' || query.queryKey[0] === 'grid-filter-values' });
+        await queryClient.invalidateQueries({ predicate: ({ queryKey: [head] }) => head === 'technologies' || head === 'grid-filter-values' || readAgainAfter(patch, head) });
       } catch (err) {
         setError(isDuplicateError(err)
           ? t('workspace.technology.messages.duplicateName')
@@ -216,7 +231,7 @@ export default function TechnologyWorkspacePage() {
     return <Box sx={{ p: 2 }}><Alert severity="error">{t('workspace.technology.notFound')}</Alert></Box>;
   }
 
-  if (technologyQuery.isLoading && !technology) {
+  if ((technologyQuery.isLoading && !technology) || movedTo) {
     return (
       <Box sx={{ p: 2 }}>
         <LinearProgress sx={{ mb: 2 }} />
@@ -234,10 +249,9 @@ export default function TechnologyWorkspacePage() {
     );
   }
 
-  const tabs = TAB_KEYS.map((key) => ({
+  const tabs = tabKeys.map((key) => ({
     key,
     label: t(`workspace.technology.tabs.${key}`),
-    disabled: !READY_TABS.has(key),
     badge: badges[key],
   }));
 
@@ -286,6 +300,12 @@ export default function TechnologyWorkspacePage() {
         )}
         actions={(
           <>
+            {technologyMatchesRoute && (
+              <ChangeTypeButton
+                items={[{ kind: 'technology', id: technology.id, reference: technology.reference, name: technology.name }]}
+                onChanged={({ changed: [record] }) => navigate(softwarePath(record.kind, record.reference ?? record.id), { replace: true })}
+              />
+            )}
             {canDelete && <TechnologyDeleteButton technology={technology} onDeleted={closeWorkspace} onError={setError} />}
             <TextTooltip asChild title={t('common:buttons.close')}>
               <IconButton aria-label={t('common:buttons.close')} onClick={closeWorkspace} size="small">
@@ -327,9 +347,15 @@ export default function TechnologyWorkspacePage() {
         {routeTab === 'operations' && (
           <TechnologyOperationsTab technology={technology} canManage={canManage} onPatch={patchTechnology} onError={setError} />
         )}
-        {routeTab === 'compliance' && (
-          <TechnologyComplianceTab technology={technology} canManage={canManage} onPatch={patchTechnology} />
+        {routeTab === 'vulnerabilities' && (
+          <Stack spacing={3.5}>
+            {technology.catalog_security_tracker && <SecurityTrackerNote url={technology.catalog_security_tracker} editor={technology.editor} />}
+            <TechnologyCatalogSuggestion technology={technology} canManage={canManage} onAttached={async () => { await technologyQuery.refetch(); }} onError={setError} />
+            <TechnologyVulnerabilitiesSection technologyId={technology.id} canEdit={canManage} />
+            <SoftwareIdentifiers software={technology} canManage={canManage} onChange={patchTechnology} />
+          </Stack>
         )}
+        {routeTab === 'compliance' && <TechnologyComplianceTab technology={technology} canManage={canManage} onPatch={patchTechnology} />}
         {routeTab === 'relations' && <TechnologyRelationsTab id={technology.id} />}
         {routeTab === RECORD_HISTORY_TAB_KEY && (
           <WorkspaceTabBoundary resetKey={routeTab} onRetry={historyTab.retry}>

@@ -1,6 +1,6 @@
 # Integrations
 
-Use the Integrations page to connect Kadratis to third-party tools that complement the data you already manage in the platform. The main connection is your **GLPI** service desk. That single connection serves two purposes at once: it lets **Kad** (the interactive chat) find and import tickets into Kadratis as tasks, and it feeds the **AI Agents** that watch your service desk and propose or carry out ticket work. The page also hosts the **Netbox inventory** connection, which has nothing to do with AI. New integrations will be added here over time.
+Use the Integrations page to connect Kadratis to third-party tools that complement the data you already manage in the platform. The main connection is your **GLPI** service desk. That single connection serves three purposes: it lets **Kad** (the interactive chat) find and import tickets into Kadratis as tasks, it feeds the **AI Agents** that watch your service desk and propose or carry out ticket work, and it brings the **software inventory** of your servers into your records. The page also hosts the **Netbox inventory** connection, which has nothing to do with AI. New integrations will be added here over time.
 
 ## Where to find it
 
@@ -10,7 +10,7 @@ Use the Integrations page to connect Kadratis to third-party tools that compleme
 - Permission: `ai_settings:admin` or `infrastructure:admin`. Each card has its own requirement: the GLPI and monitoring connections need `ai_settings:admin`, the Netbox connection needs `infrastructure:admin`. You only see the cards you are allowed to configure.
 - Feature flag: the GLPI and monitoring cards share the same `ai_settings` surface as the Kad settings page. When that surface is off, they are hidden. The Netbox card has no feature flag and is available in both the cloud and the on-premise edition.
 
-The credentials you enter here are what both Kad and any AI Agent use to reach GLPI: you configure the connection once, in one place.
+The credentials you enter here are what Kad, the AI Agents and the inventory use to reach GLPI: you configure the connection once, in one place.
 
 ---
 
@@ -20,11 +20,13 @@ The credentials you enter here are what both Kad and any AI Agent use to reach G
 
 ### How it works
 
-The connection feeds two workflows that you enable and govern separately.
+The connection feeds three uses that you turn on separately.
 
 **1. Kad chat import (preview and approve).** An end user asks Kad something like "import the open GLPI tickets assigned to my team". Kad queries GLPI through the credentials you configure here, returns the candidate tickets as a preview in the chat, and creates one task per ticket only after the user reviews the preview and clicks **Approve**. Nothing is written into Kadratis without that explicit approval, so administrators can hand this to end users without worrying about silent data churn.
 
 **2. AI Agents that watch the service desk.** Once GLPI is connected here, an administrator can point a **Helpdesk** agent at it and let the agent watch for new and updated tickets, then propose the work: requester replies, internal notes, and updates to classification, status, assignment, observers, and close/solve. Adding an observer leaves the requester unchanged.  Every agent change is still proposed for your approval before it is sent to GLPI, and hard safety limits, budgets, and freshness checks always apply. This page does not configure any agent behaviour; it only supplies the connection the agents use.
+
+**3. Software inventory.** Kadratis reads the servers of GLPI and their software, and you decide what becomes a record. Nothing is written in GLPI. This works without Kad and without the AI Agents. See [Inventory import](inventory-import.md#glpi).
 
 ### Used by AI Agents
 
@@ -38,15 +40,20 @@ After you save a working connection here, an administrator sets agents up in the
 - A **User Token** for a GLPI user account that has read access to the tickets you want to expose.
 - An optional **App Token** if your GLPI instance requires application-level authentication.
 - **Profile rights for the agent features**: the GLPI profile of that account needs read access to ITIL categories and entities, which agents use for their targeting filters and for classification, plus read access to groups and users so an agent can route a ticket to a technician group or to a named technician. Routing also requires the right to assign tickets. Finally, grant update rights on tickets for the actions you let the agent perform: followups, classification, status, and assignment.
+- **Profile rights for the inventory**: read access to computers and software, on every entity.
 
 The integration is configured tenant-by-tenant; the credentials below are scoped to your tenant and never leave it.
 
 ### Fields
 
-- **Enable GLPI ticket import**: master switch for the connection. When off, Kadratis will not attempt to query GLPI even if credentials are set: neither Kad imports nor agent checks will reach your service desk.
+- **Enable GLPI ticket import**: the switch for tickets. When off, neither Kad imports nor agent checks reach your service desk. The inventory has its own switch, below, and is read even when this one is off.
+- **Read the software inventory**: lists the servers of GLPI and their software in [Inventory import](inventory-import.md#glpi). Fill in the GLPI URL first.
+- **Update automatically**: reads GLPI every 6 hours and updates what you have already decided. It starts after the first reading you start yourself.
 - **GLPI URL**: the address you open GLPI with, for example `https://glpi.example.com`. The GLPI API must be on: in GLPI, **Setup > General > API**, **Enable Rest API**.
 - **User token**: the personal API token of the GLPI account Kadratis will use. In GLPI, open your preferences (your name at the top right), then **Remote access keys**, and copy the **API token**. If it is empty, tick **Regenerate** and save.
 - **App token**: optional. In GLPI, **Setup > General > API**, open the API client Kadratis connects through and copy its application token. Leave it empty if the client has none.
+
+The card needs `ai_settings:admin`. The two inventory switches also need `infrastructure:admin`: without it, they are not shown.
 
 The information icon beside each field says where to find its value. A saved token is never shown again: the field shows dots, with **Replace** beside it to enter a new one. A new URL empties the saved tokens: the user token field asks for it again, and the app token field says that the saved token is not sent to the new address. Enter the app token again to keep it.
 
@@ -87,7 +94,7 @@ If your Kadratis instance does not have a configured secret store, a line under 
 
 This connection is independent of the AI features. It needs `infrastructure:admin`, it works in the cloud and in the on-premise edition, and it stays available when AI is turned off.
 
-Configure the connection here, then open the **Netbox** tab of **IT Landscape > Settings** to choose what is imported and run the synchronisation. The full procedure, the matching rules and the troubleshooting table are on [Netbox synchronisation](netbox.md).
+Configure the connection here, then open the **Netbox** tab of **IT Landscape > Settings** to choose what is imported. You review the synchronisation and update Kadratis on [Inventory import](inventory-import.md#netbox). The full procedure, the matching rules and the troubleshooting table are on [Netbox synchronisation](netbox.md).
 
 ---
 
@@ -95,7 +102,7 @@ Configure the connection here, then open the **Netbox** tab of **IT Landscape > 
 
 The three cards remove a connection the same way: empty its address, save, and confirm. Kadratis deletes the address and the saved secrets, turns the connection off and writes an entry to the audit log. The confirmation says what changes for each system:
 
-- **GLPI**: tickets can no longer be imported. Tickets already imported stay.
+- **GLPI**: tickets can no longer be imported, and the inventory is no longer read. Tickets already imported and records already written stay.
 - **PRTG**: monitoring agents can no longer read PRTG and report it as unavailable at their next run.
 - **Netbox**: the automatic synchronisation stops. What was already synchronised stays.
 
@@ -105,7 +112,7 @@ The audit log says whether a secret is set, and marks a replaced one: the entry 
 
 ## Tips
 
-- **Use a dedicated GLPI account**: create a service account in GLPI with just enough permissions to read the ticket categories you want exposed. That keeps the audit trail clean and lets you revoke access without affecting a real user. If agents will send replies and status changes, give the same account the write access those actions need.
+- **Use a dedicated GLPI account**: create a service account in GLPI with just enough permissions to read the ticket categories you want exposed, and the computers and software if you read the inventory. That keeps the audit trail clean and lets you revoke access without affecting a real user. If agents will send replies and status changes, give the same account the write access those actions need.
 - **Test before announcing**: run **Test** after every change to URL or tokens. The error message is far more actionable than a failure that surfaces inside someone's chat conversation or a stalled agent check.
 - **Pair with the right permissions**: only users with `ai_chat:reader` can ask Kad to import tickets. Pointing an agent at this connection needs the AI Agents role (`ai_agents:reader` to watch an agent, `ai_agents:admin` to configure one), with AI Agents enabled on the instance. Combine those with role-based access to tasks if you want to limit who actually creates task records from imports.
 - **Plan for token rotation**: GLPI personal tokens can be regenerated. When you do, save the new value here and run the connection test before users (or agents) hit the integration again.

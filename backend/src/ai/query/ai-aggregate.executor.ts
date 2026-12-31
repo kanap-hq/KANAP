@@ -4,7 +4,7 @@ import { AiPolicyService } from '../ai-policy.service';
 import { FxRateService } from '../../currency/fx-rate.service';
 import { convertTurnovers, turnoverMissingItems, TurnoverFxMissingItem, yearRateSetId } from '../../spend/allocation-distribution';
 import { listAiTechnologies, listAiTechnologyVersions, resolveAiActionReach, resolveAiApplicationsReach } from './ai-technologies.query';
-import { listAiVulnerabilities, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
+import { listAiVulnerabilities, readAiLinuxPackagesNote, readAiTechnologySearches, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
 import { aggregateSupportRows, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, actionsVisibility } from './ai-support.query';
 import { EndOfSupportService } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService, type PermissionLevel, type Resource } from '../../permissions/permissions.service';
@@ -193,6 +193,7 @@ type SupportedAggregateEntityType =
   | 'tasks'
   | 'technologies'
   | 'technology_versions'
+  | 'utilities'
   | 'users'
   | 'vulnerabilities'
   | 'documents';
@@ -1057,7 +1058,7 @@ export class AiAggregateExecutor {
       };
     }
 
-    if (entityType === 'technologies') {
+    if (entityType === 'technologies' || entityType === 'utilities') {
       // "me" and "my_team" do not apply to technologies: refused as for assets.
       await applyScopeToAiQuery(context, entityType, {}, scope);
       const applications = await resolveAiApplicationsReach(context, this.policy);
@@ -1066,7 +1067,7 @@ export class AiAggregateExecutor {
         context.tenantId,
         { q, limit: AGGREGATE_ID_COLLECTION_LIMIT, filters: adaptedFilters },
         applications,
-        { idsOnly: true },
+        { idsOnly: true, kind: entityType === 'utilities' ? 'utility' : 'technology' },
       );
       return { ids: result.ids, total: result.total, scope: null };
     }
@@ -1986,9 +1987,22 @@ export class AiAggregateExecutor {
     return { distinct_total: scoped.distinct_total, distinct_label: distinct.name };
   }
 
-  /** Vulnerabilities: how fresh the feeds are, as the page's feed line. Nothing for the other families. */
-  private async familyFeeds(context: AiExecutionContextWithManager, entityType: AiQueryEntityType): Promise<Pick<AiAggregateResult, 'feeds'>> {
-    return entityType === 'vulnerabilities' ? { feeds: await readAiVulnerabilityFeeds(context.manager) } : {};
+  /**
+   * Vulnerabilities: how fresh the feeds are, as the page's feed line, and what was searched on the
+   * technologies filtered on. Nothing for the other families.
+   */
+  private async familyFeeds(
+    context: AiExecutionContextWithManager,
+    entityType: AiQueryEntityType,
+    filters: unknown,
+  ): Promise<Pick<AiAggregateResult, 'feeds' | 'technology_search' | 'linux_packages'>> {
+    if (entityType !== 'vulnerabilities') return {};
+    const searches = await readAiTechnologySearches(context.manager, context.tenantId, filters);
+    return {
+      feeds: await readAiVulnerabilityFeeds(context.manager, context.tenantId),
+      ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
+      ...(searches.length ? { technology_search: searches } : {}),
+    };
   }
 
   private async executeAggregate(
@@ -2699,7 +2713,7 @@ export class AiAggregateExecutor {
         groups: [],
         total: scoped.total,
         ...this.distinctRecordTotal(registry, scoped),
-        ...(await this.familyFeeds(context, input.entity_type)),
+        ...(await this.familyFeeds(context, input.entity_type, adapted.filters)),
         returned: 0,
         truncated,
         complete: !truncated && isCompleteAggregateResult(scoped.scope),
@@ -2743,7 +2757,7 @@ export class AiAggregateExecutor {
       groups,
       total: scoped.total,
       ...this.distinctRecordTotal(registry, scoped),
-      ...(await this.familyFeeds(context, input.entity_type)),
+      ...(await this.familyFeeds(context, input.entity_type, adapted.filters)),
       returned: groups.length,
       truncated,
       complete: !truncated && isCompleteAggregateResult(scoped.scope),

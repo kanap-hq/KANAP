@@ -50,6 +50,7 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/it\/locations/, 'locations'],
   [/^\/it\/assets\/[^/]+/, 'assets'],
   [/^\/it\/assets/, 'assets'],
+  [/^\/it\/inventory(?:\/|$)/, 'inventory-import'],
   [/^\/it\/technologies\/end-of-support/, 'end-of-support'],
   [/^\/it\/vulnerabilities/, 'vulnerabilities'],
   [/^\/it\/administration-view/, 'administration-view'],
@@ -57,8 +58,10 @@ const routeToDocSlug: [RegExp, string][] = [
   [/^\/it\/incidents/, 'incidents'],
   [/^\/it\/technologies\/[^/]+/, 'technologies'],
   [/^\/it\/technologies/, 'technologies'],
+  [/^\/it\/utilities/, 'utilities'],
   // IT settings: the Netbox tab opens the Netbox manual, the lists tab this one.
   [/^\/it\/settings\/netbox(?:\/|$)/, 'netbox'],
+  [/^\/it\/settings\/glpi(?:\/|$)/, 'inventory-import'],
   [/^\/it\/settings/, 'it-ops-settings'],
   [/^\/it\/netbox/, 'netbox'],
 
@@ -175,7 +178,8 @@ function getLocalePrefix(locale?: string): string {
 /**
  * Slug for a route. A screen opened by a trial step opens that step's guide. IT settings: the
  * Netbox tab (`/it/settings/netbox`, or the former `?tab=netbox` before the page replaces it) opens
- * the Netbox manual, the lists tab the IT settings manual.
+ * the Netbox manual, the GLPI tab the one of the inventory import, the lists tab the IT settings manual. The inventory review of the Netbox objects
+ * (`?source=netbox`) opens the Netbox manual too.
  */
 export function getDocSlug(pathname: string, search?: string): string | null {
   const guide = stepGuideSlug(pathname, search);
@@ -183,6 +187,7 @@ export function getDocSlug(pathname: string, search?: string): string | null {
   if (/^\/it\/settings(?:\/|$)/.test(pathname) && new URLSearchParams(search ?? '').get('tab') === 'netbox') {
     return 'netbox';
   }
+  if (pathname === '/it/inventory' && new URLSearchParams(search ?? '').get('source') === 'netbox') return 'netbox';
   for (const [pattern, slug] of routeToDocSlug) {
     if (pattern.test(pathname)) return slug;
   }

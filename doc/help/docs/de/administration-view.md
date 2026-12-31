@@ -2,7 +2,7 @@
 
 Die Seite Administrationszonen zeigt, wer was verwaltet. Sie folgt dem Tier-Modell der Administration, einer anerkannten Praxis für die Verwaltung von Verzeichnisdiensten wie Active Directory: Ihre Administrationszonen, die Assets jeder Zone, die zu korrigierenden Punkte, dann Ihre Verzeichnisdienste und Domänen. Sie hilft, die Fragen einer NIS2-Prüfung zum privilegierten Zugriff zu beantworten.
 
-Öffnen Sie sie über **IT-Landschaft > Administrationszonen**, in der Gruppe **Infrastruktur**. Zum Lesen benötigen Sie `infrastructure:reader`, zum Zuordnen von Zonen `infrastructure:member`.
+Öffnen Sie sie über **IT-Landschaft > Administrationszonen**, in der Gruppe **Sicherheit und Risiken**. Zum Lesen benötigen Sie `infrastructure:reader`, zum Zuordnen von Zonen `infrastructure:member`.
 
 ## Bevor Sie beginnen
 

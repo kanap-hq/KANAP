@@ -171,8 +171,11 @@ export const en = {
       subjectOne: '1 new vulnerability on your technologies',
       subject: '{{count}} new vulnerabilities on your technologies',
       heading: 'New vulnerabilities on your technologies',
-      introOne: '1 new vulnerability concerns technologies you own for IT: critical, high or known to be exploited. Review it and set its state.',
-      intro: '{{count}} new vulnerabilities concern technologies you own for IT: critical, high or known to be exploited. Review them and set their state.',
+      introOne: '1 new vulnerability concerns technologies you own for IT. Review it and set its state.',
+      intro: '{{count}} new vulnerabilities concern technologies you own for IT. Review them and set their state.',
+      introWithoutOwnerOne: '1 new vulnerability concerns the technologies of your workspace. Review it and set its state.',
+      introWithoutOwner: '{{count}} new vulnerabilities concern the technologies of your workspace. Review them and set their state.',
+      withoutOwner: 'No IT owner',
       severities: {
         critical: 'Critical',
         high: 'High',
@@ -187,6 +190,8 @@ export const en = {
       unknownVersion: 'version not recorded (potentially concerned)',
       view: 'Open the vulnerabilities',
       more: 'And {{count}} more: open the page to see them all.',
+      ruledOut: 'Announced earlier and ruled out since: {{list}}.',
+      ruledOutMore: ' and {{count}} more',
     },
     weeklyReview: {
       subject: 'Your week {{range}} on {{organisation}}',

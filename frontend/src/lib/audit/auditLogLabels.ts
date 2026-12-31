@@ -85,6 +85,7 @@ export const EXPORT_RESOURCE_KEYS: Readonly<Record<string, string>> = {
   incidents: 'incidents',
   'incidents/report': 'incidentReport',
   'interface-files': 'interfaceFiles',
+  'inventory/file': 'softwareInventory',
   knowledge: 'knowledgeDocument',
   'master-data-operations/copy': 'masterDataCopyPreview',
   'portfolio/projects': 'projects',
@@ -113,7 +114,9 @@ export const EXPORT_RESOURCE_KEYS: Readonly<Record<string, string>> = {
   'technologies/reports/administration': 'administrationView',
   'technologies/reports/end-of-support': 'endOfSupportReport',
   users: 'users',
+  utilities: 'utilities',
   vulnerabilities: 'vulnerabilities',
+  'vulnerabilities/updates': 'vulnerabilityUpdates',
   'working-day-profiles': 'workingDayCalendars',
 };
 
@@ -147,6 +150,7 @@ export const IMPORT_LIST_KEYS: Readonly<Record<string, string>> = {
   data_access: 'dataAccess',
   incident_journal: 'incidentJournal',
   interface_files: 'interfaceFiles',
+  software_inventory: 'softwareInventory',
 };
 
 /** The label key of an import row's list, or null for a list without one. */

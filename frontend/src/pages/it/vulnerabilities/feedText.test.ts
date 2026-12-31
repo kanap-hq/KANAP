@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import i18n from '../../../i18n';
 import { formatShortDate } from '../../../lib/dateFormat';
 import { describeCveOrgMatch, describeFeedAges, describeMatch, describeNvdMatch, feedAges, groupMatchesByCpe, nvdState, type CveOrgMatch, type CveOrgVersion, type FeedSourceStatus } from './feedText';
+import { verdictText } from './vulnerabilityTypes';
 
 const en = i18n.getFixedT('en', 'it');
 const fr = i18n.getFixedT('fr', 'it');
@@ -15,6 +16,11 @@ const block = (entry: Partial<CveOrgMatch>): CveOrgMatch => ({
 });
 
 describe('describeNvdMatch', () => {
+  it('names the distributions the NVD limits a vulnerability to', () => {
+    const match = { source: 'nvd' as const, cpe: 'a:redis:redis', versions: [{}], platforms: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'] };
+    expect(describeNvdMatch(match, en)).toBe('CPE identifier a:redis:redis: all versions; only on Debian 9, 10, 11 · Ubuntu 20.04, 21.10');
+    expect(groupMatchesByCpe([match])).toEqual([match]);
+  });
   it('names the CPE and each bound, included or excluded', () => {
     const match = {
       source: 'nvd' as const,
@@ -88,7 +94,7 @@ describe('describeNvdMatch', () => {
       ] },
       { source: 'nvd', cpe: 'a:apache:tomcat', versions: [{ exact: '9.0.0' }, { exact: '9.0.0' }] },
     ]);
-    expect(grouped.map((match) => match.source === 'nvd' ? match.cpe : match.product)).toEqual(['PHP', 'a:php:php', 'a:apache:tomcat']);
+    expect(grouped.map((match) => match.source === 'nvd' ? match.cpe : match.source === 'cve_org' ? match.product : match.source)).toEqual(['PHP', 'a:php:php', 'a:apache:tomcat']);
     const php = grouped[1];
     const tomcat = grouped[2];
     if (php.source !== 'nvd' || tomcat.source !== 'nvd') throw new Error('expected the NVD rows');
@@ -126,6 +132,19 @@ describe('describeCveOrgMatch', () => {
     expect(one({ version: '*', status: 'unaffected', lessThan: '*' }, fr)).toBe('toutes les versions non concernées');
     // A version with no status says its range only.
     expect(one({ version: '2.4.1' })).toBe('version 2.4.1');
+  });
+
+  it('reads a comparison a publisher wrote as the version, as the matching does', () => {
+    const one = (text: string) => describeCveOrgMatch(block({ vendor: null, product: 'P', versions: [version({ version: text, status: 'affected' })], versions_total: 1 }), en).replace(/^P: /, '');
+    expect(one('< 2.0')).toBe('versions before 2.0 affected');
+    expect(one('<= 2.0')).toBe('versions up to 2.0 affected');
+    expect(one('>= 1.14.0, < 1.14.18')).toBe('versions 1.14.0 to 1.14.18 (excluded) affected');
+    expect(one('>= 1.0, <= 1.4')).toBe('versions 1.0 to 1.4 affected');
+    expect(one('>= 3')).toBe('versions 3 and later affected');
+    expect(one('> 3, < 4')).toBe('versions after 3 and before 4 affected');
+    expect(one('= 2.0')).toBe('version 2.0 affected');
+    // Any other sentence stays as written.
+    expect(one('< 2.0 and 3.x')).toBe('version < 2.0 and 3.x affected');
   });
 
   it('follows the changes inside a range', () => {
@@ -177,45 +196,42 @@ describe('nvdState', () => {
 });
 
 describe('feedAges', () => {
-  const now = new Date('2026-10-21T08:00:00.000Z');
   const item = (entry: Record<string, unknown>) => ({ source: 'nvd' as const, last_success_at: null, last_attempt_at: null, failing: false, enabled: true, ...entry });
 
   it('keeps the feeds that are on, with their last success', () => {
     const ages = feedAges([
       item({ last_success_at: '2026-10-21T02:20:00.000Z' }),
       item({ source: 'cve_org', enabled: false, last_success_at: '2026-10-21T02:21:00.000Z' }),
-    ], now);
-    expect(ages).toEqual([{ source: 'nvd', readAt: new Date('2026-10-21T02:20:00.000Z'), scoreDate: null, warning: null }]);
+    ]);
+    expect(ages).toEqual([{ source: 'nvd', readAt: new Date('2026-10-21T02:20:00.000Z'), writtenAt: null, scoreDate: null, warning: null }]);
   });
 
-  it('warns past three days and on a failed last read', () => {
-    expect(feedAges([item({ last_success_at: '2026-10-18T09:00:00.000Z' })], now)[0].warning).toBeNull();
-    expect(feedAges([item({ last_success_at: '2026-10-16T07:00:00.000Z' })], now)[0].warning).toEqual({ kind: 'stale', days: 5 });
-    expect(feedAges([item({ last_success_at: '2026-10-21T02:00:00.000Z', failing: true })], now)[0].warning).toEqual({ kind: 'failing' });
-    // Never read: no date, and no warning unless the read failed.
-    expect(feedAges([item({})], now)[0]).toEqual({ source: 'nvd', readAt: null, scoreDate: null, warning: null });
-    expect(feedAges(undefined, now)).toEqual([]);
+  it('takes the warning of the server, and the date of a file that gives it', () => {
+    const [stale, never] = feedAges([
+      item({ source: 'kadratis', last_success_at: '2026-10-21T07:00:00.000Z', generated_at: '2026-10-19T07:00:00.000Z', warning: { state: 'stale', days: 2 } }),
+      item({ warning: { state: 'never', days: null } }),
+    ]);
+    expect(stale).toEqual({ source: 'kadratis', readAt: new Date('2026-10-21T07:00:00.000Z'), writtenAt: new Date('2026-10-19T07:00:00.000Z'), scoreDate: null, warning: { state: 'stale', days: 2 } });
+    expect(never).toEqual({ source: 'nvd', readAt: null, writtenAt: null, scoreDate: null, warning: { state: 'never', days: null } });
+    expect(feedAges(undefined)).toEqual([]);
   });
 
   it('keeps the exploitation catalogues, and the day of the EPSS scores', () => {
     const ages = feedAges([
-      item({ source: 'cisa_kev', last_success_at: '2026-10-16T07:00:00.000Z', failing: true }),
+      item({ source: 'cisa_kev', last_success_at: '2026-10-16T07:00:00.000Z', failing: true, warning: { state: 'failing', days: 0 } }),
       item({ source: 'eu_kev', enabled: false, last_success_at: '2026-10-16T07:00:00.000Z' }),
       item({ source: 'epss', last_success_at: '2026-10-21T03:00:00.000Z', score_date: '2026-10-19' }),
       item({ source: 'euvd' }),
       item({ source: 'other' }),
-    ], now);
+    ]);
     expect(ages.map((age) => age.source)).toEqual(['cisa_kev', 'epss', 'euvd']);
-    expect(ages[0].warning).toEqual({ kind: 'failing' });
+    expect(ages[0].warning).toEqual({ state: 'failing', days: 0 });
     expect(ages[1]).toMatchObject({ scoreDate: '2026-10-19', warning: null });
-    expect(ages[2]).toEqual({ source: 'euvd', readAt: null, scoreDate: null, warning: null });
-    // A failure wins over a reading older than three days.
-    expect(feedAges([item({ source: 'eu_kev', last_success_at: '2026-10-16T07:00:00.000Z' })], now)[0].warning).toEqual({ kind: 'stale', days: 5 });
+    expect(ages[2]).toEqual({ source: 'euvd', readAt: null, writtenAt: null, scoreDate: null, warning: null });
   });
 });
 
 describe('describeFeedAges', () => {
-  const now = new Date('2026-10-21T08:00:00.000Z');
   const NVD = '2026-10-21T02:20:00.000Z';
   const CISA = '2026-10-21T02:22:00.000Z';
   const EU = '2026-10-16T07:00:00.000Z';
@@ -225,10 +241,11 @@ describe('describeFeedAges', () => {
   const items: FeedSourceStatus[] = [
     row({ source: 'nvd', last_success_at: NVD }),
     row({ source: 'cve_org' }),
-    row({ source: 'cisa_kev', last_success_at: CISA, failing: true }),
-    row({ source: 'eu_kev', last_success_at: EU }),
+    row({ source: 'cisa_kev', last_success_at: CISA, failing: true, warning: { state: 'failing', days: 0 } }),
+    row({ source: 'eu_kev', last_success_at: EU, warning: { state: 'stale', days: 5 } }),
     row({ source: 'epss', last_success_at: '2026-10-21T03:00:00.000Z', score_date: '2026-10-19' }),
-    row({ source: 'euvd' }),
+    row({ source: 'euvd', warning: { state: 'never', days: null } }),
+    row({ source: 'kadratis', last_success_at: NVD, generated_at: EU, warning: { state: 'stale', days: 5 } }),
     row({ source: 'eu_kev', enabled: false, last_success_at: EU }),
   ];
 
@@ -242,13 +259,13 @@ describe('describeFeedAges', () => {
 
   it('names each catalogue, and warns in English, French, German and Spanish', () => {
     const languages = [
-      ['en', en, 'EPSS scores of', 'CISA KEV on', 'EUVD not read yet', 'The last read of CISA KEV failed', 'EU KEV has not been read for 5 days'],
-      ['fr', fr, 'scores EPSS du', 'CISA KEV le', 'EUVD pas encore lue', 'La dernière lecture de CISA KEV a échoué', 'EU KEV n\'a pas été lu depuis 5 jours'],
-      ['de', de, 'EPSS-Scores vom', 'CISA KEV am', 'EUVD noch nicht gelesen', 'Das letzte Lesen von CISA KEV ist fehlgeschlagen', 'EU KEV wurde seit 5 Tagen nicht gelesen'],
-      ['es', es, 'puntuaciones EPSS del', 'CISA KEV el', 'EUVD aún no leída', 'La última lectura de CISA KEV falló', 'EU KEV no se ha leído desde hace 5 días'],
+      ['en', en, 'EPSS scores of', 'CISA KEV on', 'EUVD not read yet', 'The last read of CISA KEV failed', 'EU KEV has not been read for 5 days', 'The Kadratis advisories have not been updated for 5 days'],
+      ['fr', fr, 'scores EPSS du', 'CISA KEV le', 'EUVD pas encore lue', 'La dernière lecture de CISA KEV a échoué', 'EU KEV n\'a pas été lu depuis 5 jours', 'Les avis Kadratis n\'ont pas été mis à jour depuis 5 jours'],
+      ['de', de, 'EPSS-Scores vom', 'CISA KEV am', 'EUVD noch nicht gelesen', 'Das letzte Lesen von CISA KEV ist fehlgeschlagen', 'EU KEV wurde seit 5 Tagen nicht gelesen', 'Die Kadratis-Hinweise wurden seit 5 Tagen nicht aktualisiert'],
+      ['es', es, 'puntuaciones EPSS del', 'CISA KEV el', 'EUVD aún no leída', 'La última lectura de CISA KEV falló', 'EU KEV no se ha leído desde hace 5 días', 'Los avisos de Kadratis no se han actualizado desde hace 5 días'],
     ] as const;
-    for (const [locale, t, scores, cisa, never, failing, stale] of languages) {
-      const described = describeFeedAges(items, t, locale, now);
+    for (const [locale, t, scores, cisa, never, failing, stale, old] of languages) {
+      const described = describeFeedAges(items, t, locale);
       const nvd = clock(locale, NVD);
       const cisaAt = clock(locale, CISA);
       const eu = clock(locale, EU);
@@ -260,13 +277,33 @@ describe('describeFeedAges', () => {
         t('pages.vulnerabilities.feeds.age.item', { source: t('pages.vulnerabilities.feeds.age.eu_kev'), date: eu.date, time: eu.time }),
         t('pages.vulnerabilities.feeds.age.scores', { source: t('pages.vulnerabilities.feeds.age.epss'), date: scoreDay }),
         t('pages.vulnerabilities.feeds.age.never', { source: t('pages.vulnerabilities.feeds.age.euvd') }),
-      ].join(' · ');
+        t('pages.vulnerabilities.feeds.age.file', { source: 'Kadratis', date: eu.date, time: eu.time }),
+      ].join('\n');
       expect(described!.text).toBe(t('pages.vulnerabilities.feeds.age.line', { list }));
       expect(described!.text).toContain(scores);
       expect(described!.text).toContain(cisa);
       expect(described!.text).toContain(never);
-      expect(described!.warnings).toEqual([failing, stale]);
+      expect(described!.warnings).toEqual([failing, stale, never, old]);
     }
-    expect(describeFeedAges([row({ source: 'nvd', enabled: false })], en, 'en', now)).toBeNull();
+    expect(describeFeedAges([row({ source: 'nvd', enabled: false })], en, 'en')).toBeNull();
+  });
+
+  it('says that the software of the workspace was not compared, and the age of the EPSS scores', () => {
+    const said = (entry: Partial<FeedSourceStatus> & { source: FeedSourceStatus['source'] }) => describeFeedAges([row(entry)], en, 'en')!;
+    const failing = said({ source: 'comparison', last_success_at: NVD, failing: true, warning: { state: 'failing', days: 0 } });
+    expect(failing.warnings).toEqual(['The last comparison with your software failed']);
+    expect(failing.text).toContain('Comparison with your software on 21 Oct 26');
+    expect(said({ source: 'comparison', last_success_at: EU, failing: true, warning: { state: 'stale', days: 5 } }).warnings).toEqual(['Your software has not been compared for 5 days']);
+    expect(said({ source: 'packages_comparison', last_success_at: NVD, failing: true, warning: { state: 'failing', days: 0 } }).warnings).toEqual(['The last comparison with your Linux packages failed']);
+    expect(said({ source: 'packages_comparison', last_success_at: EU, failing: true, warning: { state: 'stale', days: 5 } }).warnings).toEqual(['Your Linux packages have not been compared for 5 days']);
+    expect(said({ source: 'epss', last_success_at: NVD, score_date: '2026-10-16', warning: { state: 'stale', days: 5 } }).warnings).toEqual(['The EPSS scores have not been updated for 5 days']);
+  });
+});
+
+describe('verdictText', () => {
+  it('names each distribution the NVD limits a vulnerability to once, whatever source keeps the row', () => {
+    const on = (cpe: string) => ({ source: 'nvd' as const, cpe, versions: [{}], platforms: ['Debian 9, 10, 11', 'Ubuntu 20.04, 21.10'] });
+    const row = { matching: true, match_basis: 'version_not_comparable', match_sources: ['nvd', 'cve_org'], verdict_source: 'cve_org', verdict_at: '2026-12-30T10:00:00Z', verdict_fixed_version: null, matches: [on('a:redis:redis'), on('a:redislabs:redis')] };
+    expect(verdictText(row as unknown as Parameters<typeof verdictText>[0], en, 'en')).toMatch(/^To confirm since 30 Dec 26: the NVD limits it to Debian 9, 10, 11 · Ubuntu 20\.04, 21\.10$/);
   });
 });

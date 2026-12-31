@@ -9,20 +9,22 @@ Para la legibilidad del mapa, las **Entidades** y **Roles de servidor** también
 - Módulo: **Panorama IT**
 - Ruta: **Panorama IT > Configuración**, la última entrada del menú
 - Permisos:
-  - Necesita al menos `settings:reader` para ver la pestaña **Listas**.
+  - Necesita al menos `settings:reader` para ver las pestañas **Listas** y **Vulnerabilidades**.
   - Necesita `settings:admin` para cambiar valores.
-  - Necesita `infrastructure:admin` para ver la pestaña **Netbox**.
+  - Necesita `infrastructure:admin` para ver las pestañas **Netbox** y **GLPI**.
 
 Solo ve las pestañas que sus permisos permiten. Si no ve la entrada **Configuración** en el menú del Panorama IT, solicite a su administrador que le otorgue los permisos apropiados. Otras pantallas llaman a esta página la configuración de IT.
 
 ## Cómo está organizada la página
 
-La página tiene dos pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
+La página tiene cuatro pestañas. Cada una tiene su propia dirección, así que un enlace o un marcador abre la correcta:
 
 - **Listas** (`/it/settings/lists`) contiene los valores desplegables descritos en esta página.
-- **Netbox** (`/it/settings/netbox`) contiene la sincronización con su inventario de Netbox. Consulte [Sincronización con Netbox](netbox.md).
+- **Vulnerabilidades** (`/it/settings/vulnerabilities`) dice qué sistemas operativos cuentan y qué correos se envían. Aparece cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](#vulnerabilities).
+- **Netbox** (`/it/settings/netbox`) muestra la última sincronización e indica qué roles, sitios, sistemas operativos y clústeres de Netbox corresponden a los suyos. En [Importación del inventario](inventory-import.md#netbox), usted revisa los objetos y actualiza Kadratis. Consulte [Sincronización con Netbox](netbox.md).
+- **GLPI** (`/it/settings/glpi`) muestra la última lectura de GLPI e indica cuál de sus ubicaciones es cada lugar de GLPI. Consulte [Ubicaciones](inventory-import.md#ubicaciones).
 
-`/it/settings` abre la primera pestaña que usted puede ver. Las direcciones anteriores `/it/settings?tab=netbox` y `/it/netbox` abren la pestaña **Netbox**.
+`/it/settings` abre la primera pestaña que usted puede ver. La dirección anterior `/it/settings?tab=netbox` abre la pestaña **Netbox**. `/it/netbox` abre la revisión, en **Importación del inventario**.
 
 Los cambios se guardan solos. Un único indicador en el encabezado de la página dice si se están guardando, si están guardados o si no se han guardado. Cuando se rechaza una lista, el motivo aparece bajo esa lista y la lista vuelve a sus valores guardados.
 
@@ -438,6 +440,28 @@ Categorías utilizadas para clasificar las entradas del registro de incidentes.
 
 **Dónde se usa**:
 - Incidentes → selector de **Categoría**
+
+---
+
+## Vulnerabilidades { #vulnerabilities }
+
+La pestaña **Vulnerabilidades** contiene siete opciones para todo el espacio de trabajo. Cada elección se guarda en cuanto la hace.
+
+| Opción | Qué hace | Por defecto |
+|---|---|---|
+| **Sistemas operativos** | Cuándo se cuentan y se envían por correo las vulnerabilidades del sistema operativo de un servidor. **Cuando se conoce la versión exacta**: para los servidores cuya versión exacta está registrada y es comparable, como Windows Server. **Siempre**: para todos los servidores, incluidos los de Linux. **Nunca**: para ningún servidor | **Cuando se conoce la versión exacta** |
+| **Gravedad** | La gravedad más baja que se envía por correo: **Crítica**, **Alta**, **Media** o **Baja** | **Alta** |
+| **Vulnerabilidades por confirmar** | Si los correos incluyen las vulnerabilidades que la versión conocida o las fuentes no permiten resolver. Su columna **Coincidencia** empieza por «Por confirmar» | Activado |
+| **Avisar cuando no hay responsable** | Las personas que reciben los correos sobre las tecnologías y el software de aplicaciones sin un responsable de TI con la cuenta activa. Cada persona debe poder leer la infraestructura y tener activadas las notificaciones por correo. No se envía ningún correo por las utilidades ni por los paquetes Linux | Nadie |
+| **Kad comprueba cada importación** | Si Kad responde a lo que puede de las preguntas después de cada [importación de inventario](inventory-import.md#kad). Desactivada, comprueba cuando usted lo pide. La opción aparece cuando su espacio de trabajo tiene el asistente | Activado |
+| **Registrar las utilidades leídas en el inventario** | Si la [importación del inventario](inventory-import.md#utilities) registra las herramientas comunes, como Chrome, 7-Zip o los agentes. Desactivada, deja de lado las nuevas, y sus fichas actuales se conservan | Activado |
+| **Incluir las utilidades en las alertas de vulnerabilidad** | Si las vulnerabilidades de sus [utilidades](utilities.md#alerts) cuentan en las listas, en las fichas y en el panel de control. Desactivada, siguen visibles en la ficha de cada utilidad y en la página Vulnerabilidades | Desactivado |
+
+**Sistemas operativos** se aplica a los sistemas operativos cuyas alertas nadie ha ajustado. Cuando alguien ha incluido o excluido un sistema operativo o una de sus versiones, esa elección se mantiene. Consulte [Servidores cuya versión exacta se conoce](vulnerabilities.md#known-servers).
+
+**Incluir las utilidades en las alertas de vulnerabilidad** se aplica a las utilidades cuyas alertas nadie ha ajustado. Cuando alguien ha usado el interruptor de una utilidad o de una de sus versiones, esa elección se mantiene. Activar la opción no anuncia nada de lo publicado antes.
+
+**Gravedad**, **Vulnerabilidades por confirmar** y **Avisar cuando no hay responsable**, bajo **Notificaciones por correo electrónico**, solo cambian los correos. La página Vulnerabilidades y los recuentos siguen igual. Una vulnerabilidad con explotación conocida se envía siempre. Consulte [Notificaciones por correo electrónico](vulnerabilities.md#notificaciones-por-correo-electronico).
 
 ---
 

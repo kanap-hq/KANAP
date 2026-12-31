@@ -30,6 +30,10 @@ import { SuppliersModule } from '../suppliers/suppliers.module';
 import { Tenant } from '../tenants/tenant.entity';
 import { TenantsModule } from '../tenants/tenants.module';
 import { TasksModule } from '../tasks/tasks.module';
+import { AiTechnologyVersionsController } from './technology-versions/ai-technology-versions.controller';
+import { AiTechnologyVersionsService } from './technology-versions/ai-technology-versions.service';
+import { AiInventoryReviewService } from './inventory/ai-inventory-review.service';
+import { InventoryModule } from '../inventory/inventory.module';
 import { TechnologiesModule } from '../technologies/technologies.module';
 import { VulnerabilitiesModule } from '../vulnerabilities/vulnerabilities.module';
 import { CostCentersModule } from '../cost-centers/cost-centers.module';
@@ -188,6 +192,8 @@ import { UpdateTechnologyVersionsAiMutationOperation } from './mutation/operatio
 import { UpdateTechnologyPeopleAiMutationOperation } from './mutation/operations/update-technology-people.ai-mutation-operation';
 import { UpdateTechnologyWebLinksAiMutationOperation } from './mutation/operations/update-technology-web-links.ai-mutation-operation';
 import { SetTechnologyVulnerabilityAlertsAiMutationOperation } from './mutation/operations/set-technology-vulnerability-alerts.ai-mutation-operation';
+import { ChangeSoftwareTypeAiMutationOperation } from './mutation/operations/change-software-type.ai-mutation-operation';
+import { SetApplicationSoftwareAiMutationOperation } from './mutation/operations/set-application-software.ai-mutation-operation';
 import { UpdateEndOfSupportActionsAiMutationOperation } from './mutation/operations/update-end-of-support-actions.ai-mutation-operation';
 import { ChangeVulnerabilityStateAiMutationOperation } from './mutation/operations/change-vulnerability-state.ai-mutation-operation';
 import { ChangeInterfaceInstancesAiMutationOperation } from './mutation/operations/change-interface-instances.ai-mutation-operation';
@@ -278,6 +284,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     LocationsModule,
     AiProviderSupportModule,
     PlatformAiModule,
+    InventoryModule,
     PermissionsModule,
     PortfolioModule,
     // The History tab's service, read by get_record_history (Plaid L7, lot C).
@@ -313,6 +320,7 @@ import { AiHelpManualService } from './ai-help-manual.service';
     McpOAuthMetadataController,
     McpOAuthController,
     AiSearchController,
+    AiTechnologyVersionsController,
     AiAgentControlController,
   ],
   providers: [
@@ -369,6 +377,8 @@ import { AiHelpManualService } from './ai-help-manual.service';
     UpdateTechnologyPeopleAiMutationOperation,
     UpdateTechnologyWebLinksAiMutationOperation,
     SetTechnologyVulnerabilityAlertsAiMutationOperation,
+    ChangeSoftwareTypeAiMutationOperation,
+    SetApplicationSoftwareAiMutationOperation,
     UpdateEndOfSupportActionsAiMutationOperation,
     ChangeVulnerabilityStateAiMutationOperation,
     ChangeInterfaceInstancesAiMutationOperation,
@@ -435,6 +445,8 @@ import { AiHelpManualService } from './ai-help-manual.service';
     AiProviderRegistryService,
     AiReadonlyDiagnosticWorkflowService,
     AiAgentLlmClient,
+    AiInventoryReviewService,
+    AiTechnologyVersionsService,
     AiAgentActionPlannerService,
     AiAgentPromptCompilerService,
     AiSharedContextProfileService,

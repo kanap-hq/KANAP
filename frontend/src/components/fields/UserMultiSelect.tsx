@@ -14,6 +14,7 @@ type UserMultiSelectProps = {
   value: string[];
   onChange: (v: string[]) => void;
   disabled?: boolean;
+  readOnly?: boolean;
   error?: boolean;
   helperText?: React.ReactNode;
   placeholder?: string;
@@ -21,6 +22,8 @@ type UserMultiSelectProps = {
   size?: 'small' | 'medium';
   hideLabel?: boolean;
   textFieldSx?: SxProps<Theme>;
+  /** Ids of the lines that describe the field (its error line, for one). */
+  describedBy?: string;
   /** Labels of chosen people the caller already holds: no request to show them. */
   selectedOptions?: UserOption[];
 };
@@ -30,6 +33,7 @@ export default function UserMultiSelect({
   value,
   onChange,
   disabled,
+  readOnly,
   error,
   helperText,
   placeholder,
@@ -37,6 +41,7 @@ export default function UserMultiSelect({
   size,
   hideLabel = false,
   textFieldSx,
+  describedBy,
   selectedOptions,
 }: UserMultiSelectProps) {
   const { t } = useTranslation('common');
@@ -77,6 +82,8 @@ export default function UserMultiSelect({
       sx={textFieldSx}
       ariaLabel={label || undefined}
       placeholder={placeholder ?? (naked ? t('selects.notSet') : undefined)}
+      describedBy={describedBy}
+      readOnly={readOnly}
       error={error}
       helperText={helperText}
       // A chosen person whose name is still loading cannot be dropped by an edit meanwhile.

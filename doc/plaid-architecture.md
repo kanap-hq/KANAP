@@ -189,6 +189,14 @@ The core read tools are:
   may use the assistant)
 - `find_setting` (where a setting is set, from the settings page registry, for every
   person who may use the assistant)
+- `get_vulnerability_updates` (what to update against the open vulnerabilities, the first to make first:
+  the lines of the "To update" view, or one of them with its servers, applications and CVE)
+- `search_cve_names` (the products published on CVE.org, the catalog entries that match and
+  the technology each one leads to, with the technologies' read right; `enabled: false` when
+  the installation does not receive the list)
+- `get_software_inventory` (what the software inventories found on the servers, what waits for a
+  person and what Apply would write, with the right to administer the infrastructure; an
+  application the person cannot read is counted, never named)
 - `web_search`, when the feature and tenant setting are enabled
 
 Structured query and aggregate tools are authoritative for counts, filters, and
@@ -339,7 +347,11 @@ on the technology and read through `EXISTS`, never a column of `technologies`:
   without an owner of that type is in no group.
 
 `get_entity_detail` adds the versions (end dates, support state and its date,
-whether in use, servers in service per version), the owners by name, the attachments
+whether in use, servers in service per version, and its CVE to review: `open_vulnerabilities`
+in the alerts, `excluded_vulnerabilities` out of them, the figures of the technology page, null
+while the vulnerability feed is off, and instead of a zero when nothing was looked up, as for a
+version nothing uses; `may_be_fixed_vulnerabilities`, and the exact numbers in place, `installed_versions`:
+number, null where nobody recorded one, servers and applications, three names each, 20 numbers at most), the owners by name, the attachments
 (file name, type, size and upload date, never a storage path) and the number of contracts (null for
 a user who cannot read contracts, as on the technology page). `get_entity_context` lists the servers the technology
 is installed on (version, operating system or not), and, for a user who reads
@@ -539,6 +551,25 @@ creation refuses (409, nothing written) when a technology of the same name
 appeared between the preview and the approval, in words rather than the
 service's duplicate-name error.
 
+A free creation follows the recognition of the screens
+(`KnownProductsService.proposal`). When the name clearly says a product
+published on CVE.org, the card shows it in `cve_name`, with the publisher when
+the person gave none, and the approval writes the record with every spelling of
+that name. When it clearly says a catalog entry under another name, the
+preparation is refused with that name. `from_catalog: false` creates the record
+as typed, linked to nothing.
+
+`catalog_entry` links a technology or a utility typed by hand to its product:
+`name` is its current name, which stays. It takes the name of the product
+proposed on its page (`catalog_suggestion` in `get_entity_detail`), from the
+catalog or from CVE.org. A record that nothing identifies (no catalog key, no
+CPE product, no CVE.org name) also takes any catalog entry by its exact name,
+or a published name in `cve_name`. For a catalog entry the preview is
+a completion of that record, and the execution calls `adopt` with `into`. For
+a published name it is an update, and the execution calls
+`KnownProductsService.link`, which checks again: 409 when the record was
+identified in the meantime or when another one is this product.
+
 An update changes the same fields, checks the name and the replacement at the
 preparation, compares every changed field with the live record before writing
 (409, nothing written), and is undoable through the generic reverse path: the
@@ -578,6 +609,13 @@ names a technology the tenant does not have, the model prepares one
 `target_ref` from the created `TEC-n`, so the second step resolves it; a version
 the catalog holds is adopted with its dates and found by the link, otherwise
 the link creates it as in lot 3.
+
+`move_to_catalog_version` (`from`, optional `to`), on its own, is the technology
+page's **Move to**: `TechnologyLinksService.versionMoves` and `moveToVersion`,
+with the same rights and reach on applications, for every family, operating
+systems included. The card names both versions, counts what moves and says when
+applications stay because the person cannot read them. Approval refuses a move
+that no longer exists or whose links changed. It has no undo.
 
 ### Technology people, web links and vulnerability alerts (write)
 
@@ -639,6 +677,44 @@ technology's alert setting, and each version's own exception and effective
 setting, beside the owners, the versions and the attachments (file name, type,
 size and upload date, never a storage path). The files are read with the
 technology, under the same right. Plaid does not add or remove them.
+
+### The three types of software
+
+A row of `technologies` is a technology (`TEC-n`), a utility (`UTI-n`) or the software of an application, which has
+no record of its own (`technologies.kind`, `software-kind.ts`). The assistant and MCP read each where it lives:
+
+- `utilities` is a family (search, filters, aggregates, detail, context, history) under `infrastructure`, with the
+  fields its page shows. Its list carries `settings`: whether an inventory import records the utilities, and whether
+  they are in the vulnerability alerts by default. A contract gives its `linked_utilities`.
+- An application gives its `software` (versions per server with their `installed_version`, ends of support, vulnerabilities, or a `suggestion`) and
+  its `software_state` (`tracked`, `in_house`, `none`); its list filters on `tracked_software` and `software_state`.
+  `software.same_product` names the technology or the utility that is the same product, which `change_software_type`
+  can merge into it; without the infrastructure read it is withheld, and said so.
+- A vulnerability has a `software_type`, and `software_of` names the applications the software is, among those the
+  person reads (null when they read none).
+
+The writes, in the chat only, under approval:
+
+- `create_business_record`, `update_business_record` (`name`, `editor`, `notes`) and `delete_record`
+  (`infrastructure:admin`) take `utilities`. The catalog and CVE.org names work as for a technology.
+- `update_technology_links`, `update_technology_versions`, `set_technology_vulnerability_alerts` and
+  `change_vulnerability_state` take a utility too. The last one takes `APP-n` for the software of that application.
+  People, web links and the replacement stay the technologies'.
+- `change_software_type` changes one or several records (`SoftwareTypeChangeService`, the rights of
+  `/software-types`). Its card is the window's, from the same preview and the same words
+  (`ai-software-type-texts.ts`). The approval reads the preview again and is refused when it differs, the number of
+  vulnerabilities aside. A name that an application and a technology share is asked, never guessed. A change that
+  deletes an application, or needs that right, has no undo, and the card says so. The original files of a change stay
+  until the storage cleanup, since the approval commits after the operation. A record that becomes an application
+  which tracks the same product already is merged into its software (`software-merge.ts`): the card says what is added
+  and what is lost. `application` names that application when the two have different names.
+- `set_application_software` (`applications:member`, within the participation of a Business Contributor) chooses the
+  software of an application among what the screen offers, says it is developed in house, and sets its versions per
+  server and its alerts. A name nothing publishes needs `as_typed`. Leaving a software removes its versions, so that
+  change has no undo.
+
+A write by name takes the record of the type the tool writes. When only another type has the name, the refusal says
+which one and what to use.
 
 ### Non-writes of the technology family
 
@@ -1007,7 +1083,7 @@ every row. The item's `ref` and label are the CVE id. Fields: `cve_id`, `summary
 `cvss_score` and `score_source` (the page's effective values, NVD first, then
 CVE.org), `exploited` (CISA KEV or EU KEV), `epss`, `state`, `note`,
 `technology` (`TEC-n`, also filtered by name) and `technology_name`, `version`
-(`null`: no version recorded), `sources` (`nvd`, `cve_org`), `alerts`,
+(`null`: no version recorded), `sources` (`nvd`, `cve_org`, `kadratis`), `alerts`,
 `estate`, `matching`, `published_at`, `detected_at`, and the reach by direct links only
 (`backend/src/vulnerabilities/vulnerability-reach-counts.ts`), as the page's
 columns:
@@ -1055,6 +1131,12 @@ neither field.
 - `matching`: false when the matching no longer finds the row and keeps it for
   its review state (never `to_review`, so it needs a `state` filter). It filters
   and is in the item, the detail and each of the detail's `rows`.
+- `may_be_fixed`: an open row that a missing exact number may settle
+  (`backend/src/vulnerabilities/exact-number.ts`): the fix (`fixed_version`) is inside the version the row
+  gives, and at least one link has no exact number. It filters, groups, and is in the item, the detail and each of
+  the detail's `rows`, which also give `installed_versions` (each exact number in place or null, its servers and
+  applications, and `concerned`). The system prompt asks for a comparison CVE by CVE on these fields when two
+  records of the same version have different counts.
 - `version` groups by technology and version (`PostgreSQL 14`), and
   `PostgreSQL (no version recorded)` for a row without a version (the page's
   `version=none`).

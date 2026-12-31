@@ -264,7 +264,7 @@ async function testEveryOfferedFilterReachesTheDatabase() {
       // An unknown column is either refused (400) or ignored.
       const controlIgnored = control.status === 400 || (control.status === 200 && control.statements === baseline.statements);
       if (again.statements !== baseline.statements || !controlIgnored) {
-        fail(endpoint, `${endpoint}: the same request runs different statements, the comparison cannot tell (unknown column: ${control.status} ${control.body.slice(0, 200)})${firstDifference(baseline.statements, again.statements)}`);
+        fail(endpoint, `${endpoint}: the same request runs different statements, the comparison cannot tell (unknown column: ${control.status} ${control.body.slice(0, 200)})${firstDifference(baseline.statements, again.statements !== baseline.statements ? again.statements : control.statements)}`);
         continue;
       }
       for (const [field, kind] of Object.entries(fields)) {

@@ -3,11 +3,12 @@ import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { clustersWithMembers, osClusterWithMembersRefusal } from '../assets/asset-rules';
 import { allocateItemNumbers } from '../common/item-number.service';
-import { linkProvenance, provenanceParams, type LinkSource } from '../common/link-provenance';
+import { linkProvenance, numberFromInventory, provenanceParams, type LinkSource } from '../common/link-provenance';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { resolveHostingType } from './hosting-type';
 import { TechnologyCatalogService, type CatalogProduct, type CatalogVersion } from './catalog/technology-catalog.service';
 import { TechnologyCpeEvents } from './technology-cpe-events';
+import { installedVersionFollows, installedVersionKept, installedVersionNeedsSystem, installedVersionOf, versionChangeLabels, type VersionPrefixes } from './installed-version';
 import {
   operatingSystemLabel,
   shippedOperatingSystemCode,
@@ -17,6 +18,7 @@ import {
 import { defaultVulnerabilityAlerts } from '../vulnerabilities/vulnerability-alerts';
 import { readTechnology, resolveVersionLabel, UUID_RE } from './technology-rows';
 import { matchVersionLabel } from './version-label-match';
+import { everyKind, kindAnd, RECORD_KINDS } from './software-kind';
 
 /**
  * The operating system of a server is one technology link marked `is_operating_system`
@@ -36,6 +38,8 @@ import { matchVersionLabel } from './version-label-match';
 export type ResolvedOperatingSystem = {
   technology_id: string;
   technology_version_id: string | null;
+  /** The exact number (`installed-version.ts`): null clears it, left out it follows the version. */
+  installed_version?: string | null;
 };
 
 export type ResolveOptions = {
@@ -105,7 +109,7 @@ export class OperatingSystemService {
     const rows: Array<{ asset_id: string; name: string; version: string | null }> = await mg.query(
       `SELECT at.asset_id, t.name, v.label AS version
          FROM asset_technologies at
-         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
+         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id${everyKind('the system the server is marked with')}
          LEFT JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.id = at.technology_version_id
         WHERE at.tenant_id = $1 AND at.is_operating_system AND at.asset_id = ANY($2::uuid[])`,
       [tenantId, ids],
@@ -134,7 +138,7 @@ export class OperatingSystemService {
       `SELECT t.name, v.label AS version
          FROM technologies t
          LEFT JOIN technology_versions v ON v.tenant_id = t.tenant_id AND v.technology_id = t.id
-        WHERE t.tenant_id = $1 AND t.family = 'operating_system'
+        WHERE t.tenant_id = $1 AND t.family = 'operating_system'${kindAnd('t', ['technology'])}
         ORDER BY lower(t.name), lower(v.label) NULLS FIRST`,
       [tenantId],
     );
@@ -148,7 +152,7 @@ export class OperatingSystemService {
     }
 
     const adopted: Array<{ catalog_key: string }> = await mg.query(
-      `SELECT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL`,
+      `SELECT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL${kindAnd(null, RECORD_KINDS)}`,
       [tenantId],
     );
     const adoptedKeys = new Set(adopted.map((row) => row.catalog_key));
@@ -186,7 +190,7 @@ export class OperatingSystemService {
     if (shipped) return this.resolveShipped(mg, tenantId, shipped, opts);
 
     const exact: Array<{ id: string }> = await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) LIMIT 1`,
+      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)} LIMIT 1`,
       [tenantId, text],
     );
     if (exact[0]) return { technology_id: exact[0].id, technology_version_id: null };
@@ -229,6 +233,28 @@ export class OperatingSystemService {
     label: string | null | undefined,
     opts: { exactVersion?: boolean } = {},
   ): Promise<OperatingSystemPreview | null> {
+    return (await this.find(mg, tenantId, label, opts))?.preview ?? null;
+  }
+
+  /**
+   * Whether two labels name one system: the same text, or the same branch of the shipped catalog, whatever
+   * versions the technology has (`Ubuntu 22.04` typed by hand beside the catalog's `Ubuntu 22.04 LTS`).
+   */
+  sameBranch(one: string, other: string): boolean {
+    const [a, b] = [one, other].map((label) => label.trim().replace(/\s+/g, ' '));
+    if (a.toLowerCase() === b.toLowerCase()) return true;
+    const [first, second] = [this.prefixProduct(a), this.prefixProduct(b)];
+    if (!first?.remainder || !second?.remainder || first.product.key !== second.product.key) return false;
+    const [found, also] = [first, second].map(({ remainder }) => matchVersionLabel(first.product.versions, remainder!));
+    return found.kind !== 'none' && also.kind !== 'none' && found.row === also.row;
+  }
+
+  /** The version the label finds, as an exact number is compared with it (`ofAnotherVersion`); null when it names none. */
+  async versionFound(mg: EntityManager, tenantId: string, label: string, opts: { exactVersion?: boolean } = {}): Promise<VersionPrefixes | null> {
+    return (await this.find(mg, tenantId, label, opts))?.version ?? null;
+  }
+
+  private async find(mg: EntityManager, tenantId: string, label: string | null | undefined, opts: { exactVersion?: boolean }): Promise<Found | null> {
     const text = String(label ?? '').trim().replace(/\s+/g, ' ');
     if (!text) return null;
     const prefix = !opts.exactVersion;
@@ -243,10 +269,10 @@ export class OperatingSystemService {
     }
 
     const exact: Array<{ name: string }> = await mg.query(
-      `SELECT name FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2) LIMIT 1`,
+      `SELECT name FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)} LIMIT 1`,
       [tenantId, text],
     );
-    if (exact[0]) return { label: exact[0].name, technology: 'tenant', written: null, version: null };
+    if (exact[0]) return previewVersion({ name: exact[0].name, technology: 'tenant', versions: [] }, null, prefix);
 
     const prefixed = await this.prefixTechnology(mg, tenantId, text);
     const fromCatalog = this.prefixProduct(text);
@@ -255,7 +281,6 @@ export class OperatingSystemService {
     }
     if (fromCatalog) {
       const adopted = await this.adoptedProduct(mg, tenantId, fromCatalog.product);
-      if (!fromCatalog.remainder) return { label: adopted.name, technology: adopted.technology, written: null, version: null };
       return previewVersion(adopted, fromCatalog.remainder, prefix);
     }
 
@@ -272,17 +297,17 @@ export class OperatingSystemService {
   private async adoptedProduct(mg: EntityManager, tenantId: string, product: CatalogProduct): Promise<PreviewTechnology> {
     const existing: Array<{ id: string; name: string }> = await mg.query(
       `SELECT id, name FROM technologies
-        WHERE tenant_id = $1 AND (catalog_key = $2 OR lower(name) = lower($3))
+        WHERE tenant_id = $1 AND (catalog_key = $2 OR lower(name) = lower($3))${kindAnd(null, RECORD_KINDS)}
         ORDER BY (catalog_key = $2) DESC NULLS LAST LIMIT 1`,
       [tenantId, product.key, product.name],
     );
-    if (!existing[0]) return { name: product.name, technology: 'catalog', versions: product.versions.map((item) => ({ label: item.label })) };
+    if (!existing[0]) return { name: product.name, technology: 'catalog', versions: product.versions };
     return { name: existing[0].name, technology: 'tenant', versions: await this.versionLabels(mg, tenantId, existing[0].id) };
   }
 
-  private async versionLabels(mg: EntityManager, tenantId: string, technologyId: string): Promise<Array<{ label: string }>> {
+  private async versionLabels(mg: EntityManager, tenantId: string, technologyId: string): Promise<VersionPrefixes[]> {
     return mg.query(
-      `SELECT label FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 ORDER BY lower(label), id`,
+      `SELECT label, cpe_version, build_prefixes FROM technology_versions WHERE tenant_id = $1 AND technology_id = $2 ORDER BY lower(label), id`,
       [tenantId, technologyId],
     );
   }
@@ -294,13 +319,16 @@ export class OperatingSystemService {
    *
    * The target link: a link of the same technology whose version is the one asked (null
    * included). Otherwise, when a version is asked, a link of that technology with no version,
-   * which takes the version. Otherwise a new link. A link that already names another version is
-   * left as it is.
+   * which takes the version. Otherwise the marked link when it is of that technology: it takes the
+   * version too (Windows Server 2016 then 2019 leaves 2019 only), and the history says both.
+   * Otherwise a new link. Another link that already names another version is left as it is.
    *
-   * The previous mark: the link that loses it is deleted, whatever its technology (Windows
-   * Server 2016 then 2019 leaves 2019 only), unless it is the target link itself. Netbox, the
-   * CSV, the assistant and the screen all write through here, so an upgrade never piles up
-   * old versions on the server.
+   * The previous mark: the link that loses it is deleted, whatever its technology, unless it is
+   * the target link itself. Netbox, the CSV, the assistant and the screen all write through here,
+   * so an upgrade never piles up old versions on the server.
+   *
+   * The exact number: the one given (null clears it), else the one the server had, while it is a
+   * number of the version written.
    *
    * `audit`: the source of the link's history rows (Kad's card); without it, the person's.
    */
@@ -312,24 +340,27 @@ export class OperatingSystemService {
     source: LinkSource,
     userId?: string | null,
     audit?: AuditSourceOptions,
+    sourceRef?: string | null,
   ): Promise<{ ok: true; link_id: string | null; changed: boolean }> {
     const { id, is_cluster } = await this.lockAsset(mg, tenantId, assetId);
     // A cluster with no declared member keeps its operating system; one with members has none.
     if (resolved && is_cluster && (await clustersWithMembers(mg, tenantId, [id])).size > 0) {
       throw osClusterWithMembersRefusal();
     }
-    const provenance = linkProvenance(source);
+    const provenance = linkProvenance(source, sourceRef);
     const [marked]: Array<LinkRow> = await mg.query(
-      `SELECT id, asset_id, technology_id, technology_version_id, source, source_ref, notes
+      `SELECT id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system, source, source_ref, notes
          FROM asset_technologies
         WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`,
       [tenantId, id],
     );
     const versionId = resolved?.technology_version_id ?? null;
+    const given = resolved?.installed_version;
 
     if (!resolved) {
       if (!marked) return { ok: true, link_id: null, changed: false };
       await this.deleteLink(mg, tenantId, marked, userId, audit);
+      await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
       return { ok: true, link_id: null, changed: true };
     }
 
@@ -338,13 +369,15 @@ export class OperatingSystemService {
       && marked.technology_id === resolved.technology_id
       && marked.technology_version_id === versionId
       && marked.source === provenance.source
-      && marked.source_ref === provenance.source_ref
+      // An exact number an inventory filled stays its own as long as nobody writes another one.
+      && (marked.source_ref === provenance.source_ref || (!provenance.source_ref && numberFromInventory(marked)))
+      && (given === undefined || given === marked.installed_version)
     ) {
       return { ok: true, link_id: marked.id, changed: false };
     }
 
     const [same]: Array<LinkRow> = await mg.query(
-      `SELECT id, asset_id, technology_id, technology_version_id, source, source_ref, notes
+      `SELECT id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system, source, source_ref, notes
          FROM asset_technologies
         WHERE tenant_id = $1 AND asset_id = $2 AND technology_id = $3
           AND technology_version_id IS NOT DISTINCT FROM $4`,
@@ -353,7 +386,7 @@ export class OperatingSystemService {
     let blank: LinkRow | undefined;
     if (!same && versionId) {
       [blank] = await mg.query(
-        `SELECT id, asset_id, technology_id, technology_version_id, source, source_ref, notes
+        `SELECT id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system, source, source_ref, notes
            FROM asset_technologies
           WHERE tenant_id = $1 AND asset_id = $2 AND technology_id = $3 AND technology_version_id IS NULL
           ORDER BY is_operating_system DESC, created_at, id
@@ -361,12 +394,20 @@ export class OperatingSystemService {
         [tenantId, id, resolved.technology_id],
       );
     }
-    const target = same ?? blank;
+    const target = same ?? blank ?? (marked?.technology_id === resolved.technology_id ? marked : undefined);
+    const previous = blank?.installed_version ?? (marked?.technology_id === resolved.technology_id ? marked.installed_version : null);
+    const installedVersion = given !== undefined
+      ? given
+      : same?.installed_version ?? await installedVersionKept(mg, tenantId, previous, versionId, !!blank?.installed_version || marked?.technology_version_id === null);
     if (marked && marked.id !== target?.id) await this.deleteLink(mg, tenantId, marked, userId, audit);
+    // Some flaws of its other software hold on one system alone (`distribution-platforms.ts`): they are judged again under the new one.
+    // A first system only takes some away, which the next run of the feed does.
+    const another = !!marked && (marked.technology_id !== resolved.technology_id || marked.technology_version_id !== versionId);
 
     if (target) {
-      await this.markLink(mg, tenantId, target, versionId, provenance, userId, audit);
-      if (target.technology_version_id !== versionId) {
+      await this.markLink(mg, tenantId, target, versionId, installedVersion, provenance, userId, audit);
+      if (another) await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
+      else if (target.technology_version_id !== versionId || target.installed_version !== installedVersion) {
         await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
       }
       return { ok: true, link_id: target.id, changed: true };
@@ -374,21 +415,25 @@ export class OperatingSystemService {
 
     const [inserted]: Array<{ id: string }> = await mg.query(
       `INSERT INTO asset_technologies (
-         tenant_id, asset_id, technology_id, technology_version_id, is_operating_system, source, source_ref, observed_at
-       ) VALUES ($1, $2, $3, $4, true, $5, $6, $7)
+         tenant_id, asset_id, technology_id, technology_version_id, is_operating_system, source, source_ref, observed_at, installed_version
+       ) VALUES ($1, $2, $3, $4, true, $5, $6, $7, $8)
        ON CONFLICT ON CONSTRAINT asset_technologies_key DO UPDATE
          SET is_operating_system = true, source = EXCLUDED.source, source_ref = EXCLUDED.source_ref,
-             observed_at = EXCLUDED.observed_at, updated_at = now()
+             observed_at = EXCLUDED.observed_at, installed_version = EXCLUDED.installed_version, updated_at = now()
        RETURNING id`,
-      [tenantId, id, resolved.technology_id, versionId, ...provenanceParams(provenance)],
+      [tenantId, id, resolved.technology_id, versionId, ...provenanceParams(provenance), installedVersion],
     );
     await this.audit.log({
       table: 'asset_technologies', recordId: resolved.technology_id, action: 'create', before: null,
-      after: { id: inserted.id, asset_id: id, technology_version_id: versionId, is_operating_system: true, source: provenance.source },
+      after: {
+        id: inserted.id, asset_id: id, technology_version_id: versionId, installed_version: installedVersion,
+        is_operating_system: true, source: provenance.source,
+      },
       userId: userId ?? null,
       ...auditSource(audit),
     }, { manager: mg });
-    await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
+    if (another) await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [id]);
+    else await this.cpeEvents?.emit({ manager: mg, tenantId, technologyId: resolved.technology_id, products: [] });
     return { ok: true, link_id: inserted.id, changed: true };
   }
 
@@ -439,11 +484,12 @@ export class OperatingSystemService {
     }
     const result = await remove();
     if (!result.changed || !wasMarked || is_cluster) return result;
+    await this.cpeEvents?.emitForSubjects(mg, tenantId, 'asset', [lockedId]);
     const [next]: Array<LinkRow> = await mg.query(
-      `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.source, at.source_ref, at.notes
+      `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, at.is_operating_system, at.source, at.source_ref, at.notes
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
-        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND t.family = 'operating_system'
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND t.family = 'operating_system'${kindAnd('t', ['technology'])}
         ORDER BY at.created_at, at.id
         LIMIT 1`,
       [tenantId, lockedId],
@@ -478,12 +524,59 @@ export class OperatingSystemService {
     );
   }
 
-  /** `technology_id` plus a version id or a label, the body of PUT `/assets/:id/operating-system`. */
+  /**
+   * The exact number of the server's operating system alone (a file's column, Kad): null clears it.
+   * Refused on a server without an operating system, which has nothing to number.
+   */
+  async setInstalledVersion(
+    mg: EntityManager,
+    tenantId: string,
+    assetId: string,
+    installedVersion: string | null,
+    source: LinkSource,
+    userId?: string | null,
+    audit?: AuditSourceOptions,
+  ): Promise<{ ok: true; link_id: string | null; changed: boolean }> {
+    const { id } = await this.lockAsset(mg, tenantId, assetId);
+    const [marked]: Array<ResolvedOperatingSystem & { id: string; installed_version: string | null }> = await mg.query(
+      `SELECT id, technology_id, technology_version_id, installed_version FROM asset_technologies
+        WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`,
+      [tenantId, id],
+    );
+    if (!marked && installedVersion) throw installedVersionNeedsSystem();
+    if (!marked || marked.installed_version === installedVersion) return { ok: true, link_id: marked?.id ?? null, changed: false };
+    return this.setOperatingSystem(
+      mg, tenantId, id,
+      { technology_id: marked.technology_id, technology_version_id: marked.technology_version_id, installed_version: installedVersion },
+      source, userId, audit,
+    );
+  }
+
+  /** Whether the server keeps its exact number once its operating system is `label`, writing nothing (Kad's card). */
+  async keepsInstalledVersion(mg: EntityManager, tenantId: string, assetId: string, label: string): Promise<boolean> {
+    const next = await this.preview(mg, tenantId, label);
+    if (!next) return false;
+    const versions: Array<VersionPrefixes & { name: string; installed_version: string; from_unknown: boolean }> = await mg.query(
+      `SELECT t.name, at.technology_version_id IS NULL AS from_unknown, v.label, v.cpe_version, v.build_prefixes, at.installed_version
+         FROM asset_technologies at
+         JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
+         JOIN technology_versions v ON v.tenant_id = at.tenant_id AND v.technology_id = at.technology_id
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.is_operating_system AND at.installed_version IS NOT NULL${everyKind('the system the server is marked with')}`,
+      [tenantId, assetId],
+    );
+    return versions.some((version) => operatingSystemLabel(version.name, version.label) === next.label
+      && installedVersionFollows(version.installed_version, version.from_unknown, version));
+  }
+
+  /**
+   * `technology_id` plus a version id or a label, and an exact number (`installed_version`, left out:
+   * the stored one follows the version), the body of PUT `/assets/:id/operating-system`.
+   */
   async setFromBody(
     mg: EntityManager,
     tenantId: string,
     assetId: string,
-    body: { technology_id?: unknown; technology_version_id?: unknown; version_label?: unknown } | null,
+    body: { technology_id?: unknown; technology_version_id?: unknown; version_label?: unknown; installed_version?: unknown } | null,
     source: LinkSource,
     userId?: string | null,
   ): Promise<{ ok: true; link_id: string | null; changed: boolean }> {
@@ -493,7 +586,11 @@ export class OperatingSystemService {
     const versionId = await this.versionFromBody(mg, tenantId, tech.id, body ?? {}, userId);
     return this.setOperatingSystem(
       mg, tenantId, assetId,
-      { technology_id: tech.id, technology_version_id: versionId },
+      {
+        technology_id: tech.id,
+        technology_version_id: versionId,
+        ...(body && 'installed_version' in body ? { installed_version: installedVersionOf(body.installed_version) } : {}),
+      },
       source, userId,
     );
   }
@@ -539,7 +636,7 @@ export class OperatingSystemService {
   ): Promise<{ id: string; name: string; remainder: string; length: number } | null> {
     const rows: Array<{ id: string; name: string }> = await mg.query(
       `SELECT id, name FROM technologies
-        WHERE tenant_id = $1
+        WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}
           AND char_length($2) > char_length(name)
           AND lower(left($2, char_length(name))) = lower(name)
           AND substr($2, char_length(name) + 1, 1) = ' '
@@ -574,14 +671,14 @@ export class OperatingSystemService {
     const hostingType = resolveHostingType(settings.hostingTypes, 'on_prem');
     const itemNumber = await allocateItemNumbers('technology', tenantId, 1, mg);
     const inserted: Array<{ id: string }> = await mg.query(
-      `INSERT INTO technologies (tenant_id, item_number, name, family, hosting_type, vulnerability_alerts)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (tenant_id, lower(name)) DO NOTHING
+      `INSERT INTO technologies (tenant_id, item_number, kind, name, family, hosting_type, vulnerability_alerts)
+       VALUES ($1, $2, 'technology', $3, $4, $5, $6)
+       ON CONFLICT (tenant_id, lower(name)) WHERE kind <> 'application' DO NOTHING
        RETURNING id`,
       [tenantId, itemNumber, name, family, hostingType, defaultVulnerabilityAlerts({ family })],
     );
     const id = inserted[0]?.id ?? (await mg.query(
-      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)`,
+      `SELECT id FROM technologies WHERE tenant_id = $1 AND lower(name) = lower($2)${kindAnd(null, RECORD_KINDS)}`,
       [tenantId, name],
     ))[0]?.id;
     if (!id) throw new BadRequestException('The operating system could not be created.');
@@ -744,10 +841,10 @@ export class OperatingSystemService {
     );
     if (marked) return { ok: true, link_id: marked.id, changed: false };
     const [row]: Array<LinkRow & { family: string }> = await mg.query(
-      `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.source, at.source_ref, at.notes, t.family
+      `SELECT at.id, at.asset_id, at.technology_id, at.technology_version_id, at.installed_version, at.is_operating_system, at.source, at.source_ref, at.notes, t.family
          FROM asset_technologies at
          JOIN technologies t ON t.tenant_id = at.tenant_id AND t.id = at.technology_id
-        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.id = $3`,
+        WHERE at.tenant_id = $1 AND at.asset_id = $2 AND at.id = $3${kindAnd('t', ['technology'])}`,
       [tenantId, lockedId, id],
     );
     if (!row || row.family !== 'operating_system') return { ok: true, link_id: id, changed: false };
@@ -781,21 +878,29 @@ export class OperatingSystemService {
     tenantId: string,
     row: LinkRow,
     versionId: string | null,
+    installedVersion: string | null,
     provenance: ReturnType<typeof linkProvenance>,
     userId?: string | null,
     audit?: AuditSourceOptions,
   ) {
     await mg.query(
       `UPDATE asset_technologies
-          SET technology_version_id = $3, is_operating_system = true,
+          SET technology_version_id = $3, installed_version = $7, is_operating_system = true,
               source = $4, source_ref = $5, observed_at = $6, updated_at = now()
         WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, row.id, versionId, ...provenanceParams(provenance)],
+      [tenantId, row.id, versionId, ...provenanceParams(provenance), installedVersion],
     );
+    const [labelBefore, labelAfter] = await versionChangeLabels(mg, tenantId, row.technology_version_id, versionId);
     await this.audit.log({
       table: 'asset_technologies', recordId: row.technology_id, action: 'update',
-      before: { id: row.id, asset_id: row.asset_id, technology_version_id: row.technology_version_id, source: row.source, is_operating_system: false },
-      after: { id: row.id, asset_id: row.asset_id, technology_version_id: versionId, source: provenance.source, is_operating_system: true },
+      before: {
+        id: row.id, asset_id: row.asset_id, technology_version_id: row.technology_version_id, ...labelBefore, installed_version: row.installed_version,
+        source: row.source, is_operating_system: row.is_operating_system,
+      },
+      after: {
+        id: row.id, asset_id: row.asset_id, technology_version_id: versionId, ...labelAfter, installed_version: installedVersion,
+        source: provenance.source, is_operating_system: true,
+      },
       userId: userId ?? null,
       ...auditSource(audit),
     }, { manager: mg });
@@ -831,19 +936,25 @@ type LinkRow = {
   asset_id: string;
   technology_id: string;
   technology_version_id: string | null;
+  installed_version: string | null;
+  is_operating_system: boolean;
   source: string;
   source_ref: string | null;
   notes: string | null;
 };
 
 /** A technology as `preview` sees it: its name, where it comes from, the version labels it has (or would have). */
-type PreviewTechnology = { name: string; technology: OperatingSystemPreview['technology']; versions: Array<{ label: string }> };
+type PreviewTechnology = { name: string; technology: OperatingSystemPreview['technology']; versions: VersionPrefixes[] };
+type Found = { preview: OperatingSystemPreview; version: VersionPrefixes | null };
 
 /** The preview of a technology and the version `written` against the labels it has (or would have). */
-function previewVersion(tech: PreviewTechnology, written: string | null, prefix: boolean): OperatingSystemPreview {
+function previewVersion(tech: PreviewTechnology, written: string | null, prefix: boolean): Found {
   const text = written?.trim() ?? '';
-  if (!text) return { label: tech.name, technology: tech.technology, written: null, version: null };
+  if (!text) return { preview: { label: tech.name, technology: tech.technology, written: null, version: null }, version: null };
   const found = matchVersionLabel(tech.versions, text, { prefix });
   const version = found.kind === 'none' ? { how: 'created' as const, label: text } : { how: found.kind, label: found.row.label };
-  return { label: operatingSystemLabel(tech.name, version.label), technology: tech.technology, written: text, version };
+  return {
+    preview: { label: operatingSystemLabel(tech.name, version.label), technology: tech.technology, written: text, version },
+    version: found.kind === 'none' ? { label: text, cpe_version: null, build_prefixes: null } : found.row,
+  };
 }

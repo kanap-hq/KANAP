@@ -140,6 +140,7 @@ TENANT_TABLES=(
   application_links
   application_owners
   application_projects
+  application_sboms
   application_spend_items
   application_suites
   application_support_contacts
@@ -239,6 +240,8 @@ TENANT_TABLES=(
   interface_middleware_applications
   interface_owners
   interfaces
+  inventory_installations
+  inventory_software
   item_sequences
   location_contacts
   location_links
@@ -247,6 +250,8 @@ TENANT_TABLES=(
   locations
   onboarding_dismissals
   onboarding_steps
+  package_update_counts
+  package_updates
   portfolio_activities
   portfolio_categories
   portfolio_cost_items

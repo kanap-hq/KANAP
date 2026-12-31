@@ -46,6 +46,9 @@ const MCP_CORE_READ_CAPABILITIES = [
   'list_help_topics',
   'read_help_section',
   'find_setting',
+  'search_cve_names',
+  'get_software_inventory',
+  'get_vulnerability_updates',
   'web_search',
 ] as const;
 

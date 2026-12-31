@@ -1,3 +1,4 @@
+import type { AiTechnologySearch } from './ai-vulnerabilities.query';
 import type { EntityManager } from 'typeorm';
 import type { BudgetNature } from '../../spend/budget-nature';
 import type { ActionType } from '../../technologies/reports/deadline-actions';
@@ -37,6 +38,7 @@ export type AiQueryEntityType =
   | 'tasks'
   | 'technologies'
   | 'technology_versions'
+  | 'utilities'
   | 'users'
   | 'vulnerabilities'
   | 'cost_centers'
@@ -287,6 +289,12 @@ export type AiQueryResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  /** Vulnerabilities: what these rows leave out, the packages of the Linux servers. */
+  linux_packages?: string;
+  /** Utilities: the two settings of the workspace on them, as the vulnerabilities settings page shows them. */
+  settings?: { recorded_from_inventory: boolean; in_vulnerability_alerts: boolean };
+  /** Vulnerabilities filtered on technologies: what was searched on each (`vulnerability_search`). */
+  technology_search?: AiTechnologySearch[];
   page: number;
   limit: number;
   returned: number;
@@ -340,13 +348,18 @@ export type AiQueryResult = {
 /**
  * One vulnerability feed as the vulnerabilities page shows it (`GET /vulnerabilities/sources`): the
  * feeds that are on, their last success and whether the last attempt failed. Never the error text.
+ * The exploitation catalogues and the Linux distributions are there only when they warn.
  */
 export type AiVulnerabilityFeed = {
-  source: 'nvd' | 'cve_org';
+  source: string;
   name: string;
   /** ISO 8601; null: never read. */
   last_success_at: string | null;
   failing: boolean;
+  /** `kadratis` only: when the file last read was written (ISO 8601). */
+  file_generated_at?: string | null;
+  /** What the page and the home tile warn about, else null: `stale` (its data is `days` old, too old), `failing` or `never` (not read yet). */
+  warning: { state: 'stale' | 'failing' | 'never'; days: number | null } | null;
 };
 
 export type AiAggregateResult = {
@@ -479,6 +492,9 @@ export type AiAggregateResult = {
   distinct_label?: string;
   /** Vulnerabilities: how fresh each feed is, as the page's feed line. */
   feeds?: AiVulnerabilityFeed[];
+  /** Vulnerabilities: what these rows leave out, the packages of the Linux servers. */
+  linux_packages?: string;
+  technology_search?: AiTechnologySearch[];
   returned: number;
   truncated: boolean;
   complete: boolean;

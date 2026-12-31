@@ -18,6 +18,7 @@ export const CREATE_ROUTE_REQUIREMENTS: Record<string, { resource: string; level
   '/it/incidents': { resource: 'incidents', level: 'contributor' },
   '/it/interfaces': { resource: 'applications', level: 'member' },
   '/it/locations': { resource: 'locations', level: 'member' },
+  '/it/utilities': { resource: 'infrastructure', level: 'member' },
   '/portfolio/projects': { resource: 'portfolio_projects', level: 'member' },
   '/portfolio/requests': { resource: 'portfolio_requests', level: 'member' },
   '/portfolio/tasks': { resource: 'tasks', level: 'member' },

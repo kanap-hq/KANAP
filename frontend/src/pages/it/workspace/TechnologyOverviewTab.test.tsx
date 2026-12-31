@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../../../api';
 import { KanapDialogProvider } from '../../../components/design';
@@ -33,7 +34,7 @@ function renderTab(technology: TechnologyDetail = TECHNOLOGY, canManage = true, 
   const view = render(
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme(mode)}>
-        <KanapDialogProvider>
+        <MemoryRouter><KanapDialogProvider>
           <TechnologyOverviewTab
             technology={technology}
             canManage={canManage}
@@ -41,7 +42,7 @@ function renderTab(technology: TechnologyDetail = TECHNOLOGY, canManage = true, 
             onVersionsChanged={onVersionsChanged}
             onError={onError}
           />
-        </KanapDialogProvider>
+        </KanapDialogProvider></MemoryRouter>
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -57,6 +58,24 @@ const ALERT_VERSIONS = {
 } as TechnologyDetail;
 
 describe('TechnologyOverviewTab', () => {
+  it('suggests versions on a technology without a catalog version, beside Add and in the empty table', async () => {
+    const bare = { ...TECHNOLOGY, catalog_key: null, versions: [] } as TechnologyDetail;
+    const buttons = () => screen.queryAllByRole('button', { name: 'Suggest versions' });
+    let view = renderTab(bare);
+    expect(buttons()).toHaveLength(2);
+    fireEvent.click(buttons()[1]);
+    expect(await screen.findByRole('dialog', { name: 'Suggest versions' })).toBeInTheDocument();
+    view.unmount();
+    // A version typed by hand: the button alone. A catalog version, a retired technology, a reader: nothing.
+    for (const [technology, canManage, count] of [
+      [{ ...bare, versions: [TECHNOLOGY.versions[1]] }, true, 1], [TECHNOLOGY, true, 0], [{ ...bare, lifecycle: 'retired' }, true, 0], [bare, false, 0],
+    ] as Array<[TechnologyDetail, boolean, number]>) {
+      view = renderTab(technology, canManage);
+      expect(buttons()).toHaveLength(count);
+      view.unmount();
+    }
+  });
+
   it('says the versions follow the catalog and marks the versions that come from it', () => {
     renderTab();
     expect(screen.getByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).toBeInTheDocument();
@@ -72,6 +91,16 @@ describe('TechnologyOverviewTab', () => {
     renderTab({ ...TECHNOLOGY, catalog_key: null, versions: [{ ...TECHNOLOGY.versions[1] }] });
     expect(screen.queryByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).not.toBeInTheDocument();
     expect(screen.queryByText('Catalog')).not.toBeInTheDocument();
+  });
+
+  it('says that the catalog gives no version for a product, and claims no follow-up of its dates', () => {
+    const said = 'The catalog gives no version for this product. Versions are added by hand.';
+    const { unmount } = renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [] });
+    expect(screen.getByRole('cell', { name: `${said} Suggest versions` })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Versions and dates kept up to date from the catalog' })).not.toBeInTheDocument();
+    unmount();
+    renderTab({ ...TECHNOLOGY, catalog_without_versions: true, versions: [{ ...TECHNOLOGY.versions[1] }] });
+    expect(screen.getByRole('img', { name: said })).toBeInTheDocument();
   });
 
   it('names the source of a catalog version while its dates still match', () => {
@@ -252,7 +281,7 @@ describe('TechnologyOverviewTab', () => {
     const table = screen.getByRole('table', { name: 'Versions' });
     const column = within(table).getByRole('columnheader', { name: /Alerts/ });
     expect(within(column).queryByRole('switch')).toBeNull();
-    const hint = 'Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the technology setting unless a dot marks its own setting.';
+    const hint = 'Includes this version in vulnerability alerts: the Vulnerabilities page, the counts and the summary email. Each version follows the setting of the record unless a dot marks its own setting.';
     const info = within(column).getByRole('img', { name: hint });
     fireEvent.keyDown(document.body, { key: 'Tab' });
     act(() => info.focus());
@@ -276,7 +305,7 @@ describe('TechnologyOverviewTab', () => {
     const header = within(title).getByRole('switch', { name: 'Include in vulnerability alerts' });
     fireEvent.mouseOver(header);
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Technology setting: it applies to versions without their own setting, to versions added later, and to links with no version.',
+      'Setting of the record: it applies to versions without their own setting, to versions added later, and to links with no version.',
     );
     const column = within(screen.getByRole('table', { name: 'Versions' })).getByRole('columnheader', { name: /Alerts/ });
     const info = within(column).getByRole('img');
@@ -338,6 +367,29 @@ describe('TechnologyOverviewTab', () => {
       { vulnerability_alerts: null },
     ));
     expect(onVersionsChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows an operating system nobody decided on as included for its known servers, so that a person can say no', async () => {
+    vi.mocked(api.put).mockReset();
+    vi.mocked(api.put).mockResolvedValue({ data: { versions_reset: 0 } });
+    vi.mocked(api.patch).mockReset();
+    vi.mocked(api.patch).mockResolvedValue({ data: {} });
+    renderTab({
+      ...TECHNOLOGY,
+      family: 'operating_system',
+      vulnerability_alerts: false,
+      system_alerts: 'when_known',
+      versions: [{ ...VERSION, id: 'v-follow', label: '2019', standard_support_end: null, catalog_key: null, vulnerability_alerts: null, vulnerability_alerts_effective: false }],
+    } as TechnologyDetail);
+    const known = 'Include the servers whose exact version is known in vulnerability alerts';
+    expect(screen.getByRole('switch', { name: known })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Vulnerability alerts for 2019' })).toBeChecked();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Vulnerability alerts for 2019' }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/technologies/tech-1/versions/v-follow', { vulnerability_alerts: false }));
+    await waitFor(() => expect(screen.getByRole('switch', { name: known })).toBeEnabled());
+    fireEvent.click(screen.getByRole('switch', { name: known }));
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/technologies/tech-1/vulnerability-alerts', { enabled: false }));
   });
 
   it('keeps the alert switches disabled for a reader and still marks an own setting', () => {
@@ -594,94 +646,16 @@ describe('TechnologyOverviewTab', () => {
     }
   });
 
-  describe('vulnerability identifiers', () => {
-    const NAMES = [
-      { vendor: 'Microsoft', product: 'SQL Server 2019', version: null },
-      { vendor: 'Microsoft', product: 'SQL Server 2022', version: null },
-      { vendor: 'Microsoft', product: 'SQL Server 2017', version: '14' },
-    ];
-    const BARE = { ...TECHNOLOGY, cpe_products: [], cve_names: [] } as TechnologyDetail;
-    const WARNING = 'Without a CPE identifier or a CVE.org name, no vulnerability is looked up for this technology.';
-    const UNMATCHED = 'These versions will not be matched to any vulnerability until the technology has an identifier.';
-
-    function withCveNames(run: () => Promise<void> | void) {
-      return async () => {
-        features.cveNames = true;
-        try { await run(); } finally { features.cveNames = false; }
-      };
+  it('holds the identifiers only without the vulnerability feed, which has its own tab', () => {
+    renderTab(TECHNOLOGY);
+    expect(screen.queryByRole('button', { name: /Vulnerability identifiers/ })).toBeNull();
+    features.vulnerabilityFeed = false;
+    try {
+      renderTab(TECHNOLOGY);
+      expect(screen.getByRole('button', { name: /Vulnerability identifiers/ })).toBeInTheDocument();
+    } finally {
+      features.vulnerabilityFeed = true;
     }
-
-    it('folds the group of a technology with identifiers and says what it holds', withCveNames(async () => {
-      renderTab({ ...TECHNOLOGY, cpe_products: ['a:microsoft:sql_server', 'a:microsoft:sql_server_2019'], cve_names: NAMES });
-      const toggle = screen.getByRole('button', { name: /Vulnerability identifiers/ });
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      expect(toggle).toHaveTextContent('Vulnerability identifiers · 2 CPE identifiers · 3 CVE.org names');
-      expect(screen.queryByRole('heading', { name: 'CPE product identifiers' })).not.toBeInTheDocument();
-      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
-      expect(screen.queryByText(UNMATCHED)).not.toBeInTheDocument();
-      fireEvent.click(toggle);
-      expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(screen.getByRole('heading', { name: 'CPE product identifiers' })).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'CVE.org names' })).toBeInTheDocument();
-      await waitFor(() => expect(api.get).toHaveBeenCalled());
-    }));
-
-    it('opens the group with a warning when the technology has no identifier', withCveNames(() => {
-      for (const mode of ['light', 'dark'] as const) {
-        const view = renderTab(BARE, true, mode);
-        const toggle = screen.getByRole('button', { name: /Vulnerability identifiers/ });
-        expect(toggle).toHaveAttribute('aria-expanded', 'true');
-        expect(toggle).toHaveTextContent(/^Vulnerability identifiers$/);
-        const warning = screen.getByText(WARNING);
-        const theme = createAppTheme(mode);
-        const expected = theme.palette.kanap.orangeText;
-        const probe = document.createElement('span');
-        probe.style.color = expected;
-        expect(getComputedStyle(warning).color).toBe(probe.style.color);
-        expect(screen.getByRole('heading', { name: 'CPE product identifiers' })).toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: 'CVE.org names' })).toBeInTheDocument();
-        // The same fact is said once, in this group. Versions carries no second sentence and no link.
-        expect(screen.queryByText(UNMATCHED)).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Add an identifier' })).not.toBeInTheDocument();
-        view.unmount();
-      }
-    }));
-
-    it('names only the CPE identifiers without the CVE.org list', () => {
-      renderTab(BARE);
-      expect(screen.getByText('Without a CPE identifier, no vulnerability is looked up for this technology.')).toBeInTheDocument();
-      expect(screen.queryByText(UNMATCHED)).not.toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: 'CVE.org names' })).not.toBeInTheDocument();
-    });
-
-    it('keeps the group open while its first identifier is added', withCveNames(() => {
-      const client = new QueryClient();
-      const tree = (technology: TechnologyDetail) => (
-        <QueryClientProvider client={client}>
-          <ThemeProvider theme={createAppTheme('light')}>
-            <KanapDialogProvider>
-              <TechnologyOverviewTab technology={technology} canManage onPatch={vi.fn()} onVersionsChanged={vi.fn(async () => undefined)} onError={vi.fn()} />
-            </KanapDialogProvider>
-          </ThemeProvider>
-        </QueryClientProvider>
-      );
-      const view = render(tree(BARE));
-      view.rerender(tree({ ...BARE, cpe_products: ['a:postgresql:postgresql'] }));
-      expect(screen.getByRole('button', { name: /Vulnerability identifiers/ })).toHaveAttribute('aria-expanded', 'true');
-      view.rerender(tree({ ...BARE, id: 'tech-2', cpe_products: ['a:postgresql:postgresql'] }));
-      expect(screen.getByRole('button', { name: /Vulnerability identifiers/ })).toHaveAttribute('aria-expanded', 'false');
-    }));
-
-    it('says nothing about matching without the vulnerability feed', () => {
-      features.vulnerabilityFeed = false;
-      try {
-        renderTab(BARE);
-        expect(screen.queryByText(UNMATCHED)).not.toBeInTheDocument();
-        expect(screen.queryByText(/no vulnerability is looked up/)).not.toBeInTheDocument();
-      } finally {
-        features.vulnerabilityFeed = true;
-      }
-    });
   });
 
   describe('text waiting to be saved', () => {

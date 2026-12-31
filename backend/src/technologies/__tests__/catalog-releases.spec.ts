@@ -34,7 +34,7 @@ function testVersionsOfReleases() {
   const releases = [
     { name: '20', label: '20', releaseDate: '2027-09-01', eolFrom: '2032-11-01' }, // not released yet
     { name: '19', label: '19 (LTS)', releaseDate: '2026-09-25', eoasFrom: '2028-01-01', eolFrom: '2031-11-13' },
-    { name: '18', label: "18 'Code'", releaseDate: '2025-09-25', eolFrom: '2030-11-14', eoesFrom: '2032-11-14' },
+    { name: '18', label: "18 'Code'", releaseDate: '2025-09-25', eolFrom: '2030-11-14', eoesFrom: '2032-11-14', latest: { name: '18.4', date: '2026-08-13', link: 'https://example.org' } },
     { name: '17.4', label: '17', releaseDate: '2024-09-26', eolFrom: '2029-11-08' },
     { name: '17-bis', label: '17', releaseDate: '2024-09-20', eolFrom: '2029-11-08' }, // same label
     { name: '9', label: '9', releaseDate: '2010-09-20', eolFrom: '2015-11-08' }, // ended too long ago
@@ -43,11 +43,25 @@ function testVersionsOfReleases() {
   const versions = versionsOfReleases(releases, '2026-10-17', 'postgresql');
   assert.deepEqual(versions, [
     { key: '19', label: '19', cpe_version: null, build_prefixes: [], release_date: '2026-09-25', standard_support_end: '2028-01-01', extended_support_end: '2031-11-13' },
-    { key: '18', label: '18', cpe_version: null, build_prefixes: [], release_date: '2025-09-25', standard_support_end: '2030-11-14', extended_support_end: '2032-11-14' },
+    { key: '18', label: '18', cpe_version: null, build_prefixes: [], release_date: '2025-09-25', standard_support_end: '2030-11-14', extended_support_end: '2032-11-14', latest: '18.4' },
     { key: '17.4', label: '17', cpe_version: null, build_prefixes: ['17.4'], release_date: '2024-09-26', standard_support_end: '2029-11-08', extended_support_end: null },
   ]);
-  const many = Array.from({ length: 12 }, (_, i) => ({ name: `${i + 1}`, label: `${i + 1}`, releaseDate: `20${10 + i}-01-01`, eolFrom: '2030-01-01' }));
-  assert.equal(versionsOfReleases(many, '2026-10-17', 'x').length, 8, 'at most eight versions');
+  // The last number published: kept when it is one, in the cache alone.
+  for (const latest of [null, '18.4', { name: 18.4 }, { name: 'rolling' }, { name: `1${'0'.repeat(200)}` }, { name: '1<b>' }]) {
+    assert.ok(!('latest' in versionsOfReleases([{ name: '18', releaseDate: '2025-09-25', latest }], '2026-10-17', 'postgresql')[0]), JSON.stringify(latest));
+  }
+  assert.ok(versions.every(validCatalogVersion));
+  assert.ok(mergeVersions([], versions).every((version) => !('latest' in version)), 'the entry offered does not carry it');
+  // The eight newest, and the older ones still maintained: Java 17, 11 and 8 under the short releases that followed.
+  const many = Array.from({ length: 12 }, (_, i) => ({ name: `${i + 1}`, label: `${i + 1}`, releaseDate: `20${10 + i}-01-01`, eolFrom: '2026-10-16' }));
+  const kept = (patch: Record<string, unknown>) => versionsOfReleases([{ ...many[0], ...patch }, ...many.slice(1)], '2026-10-17', 'x').map((v) => v.label);
+  assert.deepEqual(kept({}), ['12', '11', '10', '9', '8', '7', '6', '5'], 'the eight newest');
+  for (const patch of [{ eolFrom: '2026-10-17' }, { eoesFrom: '2030-01-01' }, { eolFrom: null, isMaintained: true }]) {
+    assert.deepEqual(kept(patch).slice(8), ['1'], `still maintained: ${JSON.stringify(patch)}`);
+  }
+  for (const patch of [{ eolFrom: null }, { eolFrom: null, isMaintained: false }, { eolFrom: null, isMaintained: true, label: 'Regular' }]) {
+    assert.equal(kept(patch).length, 8, `not known as maintained: ${JSON.stringify(patch)}`);
+  }
 }
 
 /** What endoflife.date may send that the cache must never hold (C4 review, finding 1 and 5). */
@@ -136,7 +150,7 @@ function testProductPerRelease() {
 
 function testSlug() {
   const byKey = new Map(shipped.map((p) => [p.key, p]));
-  assert.equal(endoflifeSlug(byKey.get('vsphere')!), 'vcenter');
+  assert.equal(endoflifeSlug(byKey.get('vcenter')!), 'vcenter');
   assert.equal(endoflifeSlug(byKey.get('active-directory')!), null, 'an entry written by hand is not read');
 }
 
@@ -344,6 +358,15 @@ function testOperatingSystemCpe() {
   assert.equal(releaseProduct('windows-server', '2000'), null);
   assert.equal(releaseProduct('windows-server', '2012 R2'), 'o:microsoft:windows_server_2012');
   assert.equal(releaseProduct('windows-server', '2028'), 'o:microsoft:windows_server_2028');
+  // The build of each release, by which an exact number is known as one of it; a release to come has none.
+  const builds = (versions: Array<{ label: string; build_prefixes: string[] }>) => Object.fromEntries(versions.map((v) => [v.label, v.build_prefixes]));
+  assert.deepEqual(builds(windows.versions), {
+    2025: ['10.0.26100'], 2022: ['10.0.20348'], 2019: ['10.0.17763'], 2016: ['10.0.14393'], '2012 R2': ['6.3'], 2012: ['6.2'],
+    '2008 R2': ['6.1'], 2008: ['6.0'], 2003: ['5.2'], 2000: ['5.0'],
+  });
+  assert.deepEqual(builds(versionsOfReleases([
+    { name: '2028', label: 'Windows Server 2028', releaseDate: '2026-10-01' }, { name: '2025', label: 'Windows Server 2025', releaseDate: '2024-11-01' },
+  ], '2026-12-01', 'windows-server')), { 2028: [], 2025: ['10.0.26100'] }, 'the same from endoflife.date');
 
   const live = versionsOfReleases(
     [{ name: '2028', label: 'Windows Server 2028 (LTSC)', releaseDate: '2027-11-01', eoasFrom: '2032-11-01', eolFrom: '2037-11-01' }],

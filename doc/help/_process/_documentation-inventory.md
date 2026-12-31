@@ -10,7 +10,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 |----------|-------------|------------|-----|
 | Home | 1 | 1 | 0 |
 | Budget Management | 7 | 7 | 0 |
-| IT Landscape | 14 | 14 | 0 |
+| IT Landscape | 16 | 16 | 0 |
 | Knowledge | 1 | 1 | 0 |
 | Master Data | 8 | 8 | 0 |
 | Admin & Settings | 22 | 22 | 0 |
@@ -18,7 +18,7 @@ This document tracks documentation coverage for the Kadratis user manual.
 | AI Agents | 5 | 5 | 0 |
 | Reports | 9 | 9 | 0 |
 | Portfolio | 10 | 10 | 0 |
-| **TOTAL** | **74** | **74** | **0** |
+| **TOTAL** | **76** | **76** | **0** |
 
 _Note: Supplemental Fast Track guides are excluded from these route-based counts. All tenant-facing routes have a manual. The classic product (through the 2026-05-10 sweep) is available in en/fr/de/es; the AI Agents section (added 2026-07-05) is also available in en/fr/de/es. The two AI model registry pages (added 2026-08-10) are available in en/fr/de/es._
 
@@ -28,6 +28,10 @@ _Note: Supplemental Fast Track guides are excluded from these route-based counts
 
 | Date | Doc File | Changes |
 |------|----------|---------|
+| 2026-12-30 | `index.md`, `fast-track/getting-started.md`, `inventory-import.md`, `administration-view.md`, `end-of-support.md`, `vulnerabilities.md`, `mkdocs.yml` (en, fr, de, es) | IT landscape menu by layer: **Applications**, **Infrastructure** (Locations first, Technologies joins it), **Security and risks** (Vulnerabilities, End of support, Administration zones, Incidents), then Inventory import and Settings at the bottom. The groups **Locations and technologies** and **Operations** are gone. |
+| 2026-12-28 | `utilities.md` (new), `applications.md`, `technologies.md`, `vulnerabilities.md`, `inventory-import.md`, `it-ops-settings.md`, `assets.md`, `end-of-support.md` and the pages that name them (en, fr, de, es) | New page **Utilities**: the three types and how to choose, the list, the record, alerts, changing the type, no longer recording them. Tracked software of an application, **Software** and **Type** columns of the vulnerabilities, type proposed by the import, two new settings. |
+| 2026-12-28 | `inventory-import.md`, `netbox.md` (en/fr/de/es) | Inventory import on one screen, the same for a file, GLPI and Netbox: a file is read as soon as it is given, **Your input** holds the questions (differences included), **What will change** the rest, and **Update Kadratis** writes. Anchor `#decide` renamed `#your-input`, `#new-application` removed. |
+| 2026-12-26 | `inventory-import.md` (new), `netbox.md`, `it-ops-settings.md`, `ai-settings.md` (en, fr, de, es) | Explain the inventory import: load a file, decide, apply, next imports. The Netbox review moves to that page, the settings keep the matches. |
 | 2026-12-25 | `on-premise/sso-openid-connect.md` (new), `authentication.md`, `users.md`, `audit-log.md`, `on-premise/configuration.md` and the pages that name single sign-on (en, fr, de, es) | New guide **OpenID Connect single sign-on**: Keycloak client, settings, test, activation, accounts, messages. The Authentication page exists in every workspace and holds one provider at a time. |
 | 2026-12-13 | `portfolio-planning.md`, `portfolio-requests.md` (en, fr, de, es) | Explain how to simulate a request, adjust its effort and check the delivery week before conversion. |
 | 2026-12-13 | `portfolio-planning.md` (en, fr, de, es) | Explain how to explore a plan, compare settings, restore removed projects and validate a roadmap, including who can update dates and which dates change. |
@@ -195,13 +199,16 @@ _Note: `/ops/opex`, `/ops/capex` and their line addresses (`/ops/opex/:id`, `/op
 | `/it/connections` | ConnectionsPage + ConnectionWorkspacePage | **DOCUMENTED** | `connections.md` |
 | `/it/connection-map` | ConnectionMapPage | **DOCUMENTED** | `connection-map.md` |
 | `/it/administration-view` | AdministrationViewPage | **DOCUMENTED** | `administration-view.md` |
-| `/it/netbox` | NetboxSyncPage | **DOCUMENTED** | `netbox.md` |
+| `/it/inventory` | InventoryPage | **DOCUMENTED** | `inventory-import.md` |
+| `/it/settings/netbox` | NetboxSyncPage | **DOCUMENTED** | `netbox.md` |
+| `/it/settings/glpi` | GlpiMatchesPanel | **DOCUMENTED** | `inventory-import.md` |
 
 **Applications**
 
 | Route | Component | Status | Doc File |
 |-------|-----------|--------|----------|
 | `/it/applications` | ApplicationsPage + ApplicationWorkspacePage | **DOCUMENTED** | `applications.md` |
+| `/it/utilities` | UtilitiesPage + UtilityWorkspacePage | **DOCUMENTED** | `utilities.md` |
 | `/it/interfaces` | InterfacesPage + InterfaceWorkspacePage | **DOCUMENTED** | `interfaces.md` |
 | `/it/interface-map` | InterfaceMapPage | **DOCUMENTED** | `interface-map.md` |
 

@@ -10,10 +10,13 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { AiAdapterConfig } from '../ai/control-plane/providers/adapter-config.entity';
 import { AssetsService } from '../assets/services';
+import { writeAuditLogs } from '../audit/audit.service';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
 import { assertPublicHttpUrl } from '../common/ssrf-guard';
+import { INVENTORY_RUN, takeTenantRunLock, type TenantRunLock } from '../common/tenant-run-lock';
 import { withTenantExecution } from '../common/tenant-runner';
 import { toIsoOrNull } from '../common/to-iso-or-null';
+import { seenByGlpiSql, systemFromGlpiSql } from '../inventory/glpi/glpi-hold';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
 import { AssetExternalLinkState } from './asset-external-link.entity';
 import { NetboxClient } from './netbox.client';
@@ -31,6 +34,7 @@ import {
   NetboxCatalogs,
   NetboxMapping,
   NetboxSubLocationTarget,
+  fromAnotherNetbox,
   managedFieldsOf,
   mapNetboxObject,
   matchCatalogOption,
@@ -77,7 +81,6 @@ import { OperatingSystemService } from '../technologies/operating-system.service
 // references and audit entries behave exactly as they do for a person, with
 // the audit source set to the Netbox sync instead of a user.
 
-const RUNNING_LOCK_PREFIX = 'netbox-sync';
 /**
  * One review batch. A manual run writes only what its preview listed, so this
  * is how much a person is asked to read in one go, not a cap on what Netbox may
@@ -101,6 +104,8 @@ const DECISION_LIMIT = 1000;
  * Previews only: a run always reads Netbox again.
  */
 const PREVIEW_INVENTORY_TTL_MS = 2 * 60 * 1000;
+/** What one reading of a Netbox may take, all its pages together. */
+const READING_MAX_MS = 20 * 60 * 1000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -161,6 +166,15 @@ export function parseNetboxReviewed(raw: unknown): Set<string> {
   return keys;
 }
 
+/** Reads the records whose asset this run retires: what a person answered to "no longer in Netbox". */
+export function parseNetboxRetired(raw: unknown): string[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length > DECISION_LIMIT || !raw.every((id) => typeof id === 'string' && UUID_PATTERN.test(id))) {
+    throw new BadRequestException('The list of assets to retire could not be read. Open the preview again.');
+  }
+  return [...new Set(raw as string[])];
+}
+
 export type NetboxRecordRow = {
   id: string;
   external_type: NetboxObjectType;
@@ -181,6 +195,10 @@ export type NetboxRecordRow = {
   /** The raw status the inventory reports; KANAP's lifecycle does not follow it. */
   external_status: string | null;
   message: NetboxNotice | null;
+  /** Netbox has it no more and GLPI still sees it: it cannot be retired from here. */
+  seen_by_glpi: boolean;
+  /** Netbox has it no more, and a person said to keep its asset. */
+  kept: boolean;
   last_seen_at: string | null;
   last_synced_at: string | null;
 };
@@ -203,6 +221,8 @@ export type NetboxPreviewResult = {
   /** The first names for each skip reason. Absent names are empty strings. */
   skipped_names: Record<string, string[]>;
   missing: NetboxRecordRow[];
+  /** Records an earlier run said gone, whose asset is in use again: there is nothing to answer. */
+  back: string[];
   /**
    * How many role and site matches are SAVED. The Mappings tab pre-fills its
    * rows with suggestions, which look like a filled form but decide nothing
@@ -241,6 +261,8 @@ export type NetboxSyncInput = {
   reuse_inventory?: unknown;
   /** Manual run only: the objects the preview listed, `{external_type, external_id}`. */
   reviewed?: unknown;
+  /** Manual run only: the ids of the records Netbox no longer lists whose asset is retired. */
+  retire?: unknown;
 };
 
 export type NetboxResolveInput = {
@@ -254,6 +276,8 @@ type LocalContext = {
   assets: ExistingAsset[];
   links: ExistingLink[];
   subLocations: ExistingSubLocation[];
+  /** Sub-locations tied to a Location of an earlier address: read here as if a person had made them. */
+  strayedSubLocations: string[];
   defaultEnvironment: string;
   roleMap: Record<string, string>;
   siteMap: Record<string, string>;
@@ -262,6 +286,8 @@ type LocalContext = {
   osDeclined: readonly string[];
   clusters: NetboxClusterContext;
 };
+
+type IgnoredObject = Pick<NetboxPlanRow, 'external_type' | 'external_id' | 'external_name' | 'external_status'> & { external_url: string };
 
 type ApplyOutcome =
   | { action: 'create' | 'update' | 'unchanged'; assetId: string }
@@ -292,7 +318,10 @@ const RECORD_COLUMNS = `l.id, l.external_type, l.external_id, l.external_name, l
               l.external_status, l.candidate_asset_ids, l.message_code, l.message_params,
               l.last_seen_at, l.last_synced_at,
               a.id AS asset_id, a.name AS asset_name, a.asset_reference, a.status AS asset_status,
-              a.kind AS asset_kind`;
+              a.kind AS asset_kind, l.state = 'missing' AND ${seenByGlpiSql('l.tenant_id', 'a.id')} AS seen_by_glpi,
+              l.proposal ? 'kept' AS kept`;
+/** A record Netbox no longer lists that nobody has answered for yet. A retired asset is an answer. */
+const MISSING_OPEN = `NOT COALESCE(l.proposal ? 'kept', false) AND a.status IS DISTINCT FROM 'retired'`;
 
 /**
  * The needle of a record search, ready to bind. `%`, `_` and `\` typed by the
@@ -407,10 +436,11 @@ export class NetboxSyncService {
     const config = await this.config.getConfig(manager, tenantId);
     const view = this.config.toView(config);
     const rows: Array<{ state: AssetExternalLinkState; total: string }> = await manager.query(
-      `SELECT state, count(*)::text AS total
-       FROM asset_external_links
-       WHERE tenant_id = $1 AND source = $2
-       GROUP BY state`,
+      `SELECT l.state, count(*)::text AS total
+       FROM asset_external_links l
+       LEFT JOIN assets a ON a.id = l.asset_id AND a.tenant_id = $1
+       WHERE l.tenant_id = $1 AND l.source = $2 AND (l.state <> 'missing' OR ${MISSING_OPEN})
+       GROUP BY l.state`,
       [tenantId, NETBOX_LINK_SOURCE],
     );
     const records = emptyRecordCounts();
@@ -430,7 +460,7 @@ export class NetboxSyncService {
   async listRecords(
     manager: EntityManager,
     tenantId: string,
-    query: { state?: string; q?: string; page?: string | number; limit?: string | number },
+    query: { state?: string; kept?: string; q?: string; page?: string | number; limit?: string | number },
   ): Promise<{ items: NetboxRecordRow[]; total: number }> {
     // Whole numbers only, and bound as parameters: neither value reaches the
     // SQL text, so a crafted query string cannot shape the statement.
@@ -441,10 +471,14 @@ export class NetboxSyncService {
 
     const params: unknown[] = [tenantId, NETBOX_LINK_SOURCE];
     let where = 'WHERE l.tenant_id = $1 AND l.source = $2';
-    if (state) {
+    // One kept before any run said it is gone is still linked: it is among the kept ones all the same.
+    if (state && String(query.kept) !== 'true') {
       params.push(state);
       where += ` AND l.state = $${params.length}`;
     }
+    // Among those Netbox no longer lists: the kept ones, or those still to answer.
+    if (String(query.kept) === 'true') where += ` AND l.proposal ? 'kept'`;
+    if (String(query.kept) === 'false') where += ` AND ${MISSING_OPEN}`;
     if (needle) {
       params.push(needle);
       // The needle is bound, never inlined; the asset side of the search is
@@ -453,8 +487,8 @@ export class NetboxSyncService {
         + ` OR a.name ILIKE $${params.length}`
         + ` OR a.asset_reference ILIKE $${params.length})`;
     }
-    // The count only needs the assets table when the search reads from it.
-    const countJoin = needle ? 'LEFT JOIN assets a ON a.id = l.asset_id AND a.tenant_id = $1' : '';
+    // The count only needs the assets table when a filter reads from it.
+    const countJoin = needle || String(query.kept) === 'false' ? 'LEFT JOIN assets a ON a.id = l.asset_id AND a.tenant_id = $1' : '';
 
     const totalRows: Array<{ total: string }> = await manager.query(
       `SELECT count(*)::text AS total FROM asset_external_links l ${countJoin} ${where}`,
@@ -522,7 +556,9 @@ export class NetboxSyncService {
       candidates: (Array.isArray(row.candidate_asset_ids) ? row.candidate_asset_ids : [])
         .map((id: string) => candidateById.get(id))
         .filter((asset: unknown): asset is { id: string; name: string; asset_reference: string | null } => !!asset),
-      message: netboxNoticeFromStore(row.message_code, row.message_params),
+      message: row.seen_by_glpi ? netboxNotice('missing_seen_by_glpi') : netboxNoticeFromStore(row.message_code, row.message_params),
+      seen_by_glpi: row.seen_by_glpi === true,
+      kept: row.kept === true,
       last_seen_at: toIsoOrNull(row.last_seen_at),
       last_synced_at: toIsoOrNull(row.last_synced_at),
     }));
@@ -802,7 +838,8 @@ export class NetboxSyncService {
     const assets: ExistingAsset[] = await manager.query(
       `SELECT a.id, a.name, a.asset_reference, a.status, a.kind, a.location_id, a.sub_location_id,
               a.hostname, a.domain, a.fqdn, ${operatingSystemLabelSql('a')} AS operating_system, a.ip_addresses,
-              h.serial_number, h.manufacturer, h.model, h.rack_location, h.rack_unit
+              h.serial_number, h.manufacturer, h.model, h.rack_location, h.rack_unit,
+              ${systemFromGlpiSql('$1', 'a.id')} AS os_from_glpi, ${systemFromGlpiSql('$1', 'a.id')} AND ${seenByGlpiSql('$1', 'a.id')} AS os_held_by_glpi
        FROM assets a
        LEFT JOIN asset_hardware_info h ON h.asset_id = a.id AND h.tenant_id = $1
        WHERE a.tenant_id = $1`,
@@ -811,18 +848,22 @@ export class NetboxSyncService {
     // One query for every sub-location of the tenant: the resolver needs the
     // ones of the locations this run writes to, and grouping per location would
     // cost a round trip per row.
-    const subLocations: ExistingSubLocation[] = await manager.query(
+    const storedSubLocations: ExistingSubLocation[] = await manager.query(
       `SELECT id, location_id, name, description, external_source, external_id, external_url
        FROM location_sub_items
        WHERE tenant_id = $1`,
       [tenantId],
     );
-    const links: ExistingLink[] = await manager.query(
-      `SELECT id, external_type, external_id, asset_id, state
+    const storedLinks: Array<ExistingLink & { external_url: string | null }> = await manager.query(
+      `SELECT id, external_type, external_id, asset_id, state, external_name, external_url, managed_fields
        FROM asset_external_links
        WHERE tenant_id = $1 AND source = $2`,
       [tenantId, NETBOX_LINK_SOURCE],
     );
+    // Another Netbox gives its ids to other objects: what an earlier address left keeps nothing of them.
+    const links = storedLinks.map((link): ExistingLink => ({ ...link, elsewhere: fromAnotherNetbox(link.external_url, config.base_url) }));
+    const strayed = new Set(storedSubLocations.filter((item) => item.external_source === NETBOX_LINK_SOURCE && fromAnotherNetbox(item.external_url, config.base_url)).map(({ id }) => id));
+    const subLocations = storedSubLocations.map((item) => (strayed.has(item.id) ? { ...item, external_source: null, external_id: null, external_url: null } : item));
     const mapping = this.config.getMapping(config);
     const clusters = await this.loadClusterContext(manager, tenantId, mapping.cluster_map);
 
@@ -832,6 +873,7 @@ export class NetboxSyncService {
         assetKinds: settings.serverKinds,
         assetProviders: settings.serverProviders,
         operatingSystems: await this.operatingSystemChoices(manager, tenantId),
+        sameOperatingSystem: (one, other) => this.operatingSystems?.sameBranch(one, other) ?? false,
         lifecycleStates: settings.lifecycleStates,
         ipAddressTypes: settings.ipAddressTypes,
         domains: settings.domains,
@@ -841,6 +883,7 @@ export class NetboxSyncService {
       assets,
       links,
       subLocations,
+      strayedSubLocations: [...strayed],
       defaultEnvironment: view.default_environment,
       roleMap: mapping.role_map,
       siteMap: mapping.site_map,
@@ -924,13 +967,15 @@ export class NetboxSyncService {
    * says why. A partial assignment would be worse than none.
    */
   private async fetchObjects(local: LocalContext): Promise<FetchedInventory> {
-    const connection = this.config.buildConnection(local.config);
+    // The scheduled run reads one workspace after the other: a slow Netbox does not hold the next ones back for longer.
+    const connection = { ...this.config.buildConnection(local.config), until: Date.now() + READING_MAX_MS };
     const [devices, virtualMachines, locations] = await Promise.all([
       this.client.listDevices(connection),
       this.client.listVirtualMachines(connection),
       this.client.listLocations(connection)
         .then((page) => (page.complete ? indexNetboxLocations(page.locations) : null))
         .catch((error) => {
+          if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') throw error;
           this.logger.warn(
             `Netbox locations could not be read for tenant ${local.config.tenant_id}: ${plainErrorMessage(error)}`,
           );
@@ -989,7 +1034,8 @@ export class NetboxSyncService {
     seen: Set<string> | null,
   ): void {
     const assetIds = new Set(local.assets.map((asset) => asset.id));
-    const owners = claimedAssets(local.links, seen);
+    // A link of an earlier address is the planner's to judge, on what Netbox now says.
+    const owners = claimedAssets(local.links.filter((link) => !link.elsewhere), seen);
     for (const decision of decisions) {
       if (decision.action !== 'link' || !decision.asset_id) continue;
       if (!assetIds.has(decision.asset_id)) {
@@ -1045,6 +1091,7 @@ export class NetboxSyncService {
         skipped_by_reason: {},
         skipped_names: {},
         missing: [],
+        back: [],
         saved_matches: savedMatches,
         // Nothing was read, so nothing is known about the sub-locations either.
         sub_locations: { available: true, changes: [] },
@@ -1064,7 +1111,13 @@ export class NetboxSyncService {
     // has to stay visible after the object itself has stopped changing) or a
     // decision, which the person must be able to see and take back.
     const batch = buildReviewBatch(plan.rows, PREVIEW_ROW_LIMIT);
-    const missingIds = plan.missing.map((link) => link.id);
+    const missingIds = plan.missing.flatMap(({ id }) => (plan.inUse.has(id) ? [] : [id]));
+    // Said gone by an earlier run, and no question any more: the next run clears them.
+    const back: Array<{ id: string }> = plan.inUse.size === 0 ? [] : await manager.query(
+      `SELECT l.id FROM asset_external_links l LEFT JOIN assets a ON a.id = l.asset_id AND a.tenant_id = $1
+        WHERE l.tenant_id = $1 AND l.source = $2 AND l.state = 'missing' AND ${MISSING_OPEN} AND l.id = ANY($3::uuid[]) ORDER BY l.id`,
+      [tenantId, NETBOX_LINK_SOURCE, Array.from(plan.inUse)],
+    );
     const missingRows = missingIds.length > 0
       ? await this.decorateRecords(
         manager,
@@ -1092,6 +1145,7 @@ export class NetboxSyncService {
       skipped_by_reason: batch.skipped_by_reason,
       skipped_names: batch.skipped_names,
       missing: missingRows,
+      back: back.map(({ id }) => id),
       saved_matches: savedMatches,
       sub_locations: {
         available: plan.subLocationsAvailable,
@@ -1106,9 +1160,10 @@ export class NetboxSyncService {
   // ==========================================================================
 
   /** Starts a manual run in the background; the page polls GET /netbox/status. */
-  async startManualRun(manager: EntityManager, tenantId: string, input: NetboxSyncInput = {}): Promise<NetboxStatus> {
+  async startManualRun(manager: EntityManager, tenantId: string, input: NetboxSyncInput = {}, userId: string | null = null): Promise<NetboxStatus> {
     const decisions = parseNetboxDecisions(input.decisions);
     const reviewed = parseNetboxReviewed(input.reviewed);
+    const retired = { ids: parseNetboxRetired(input.retire), userId };
     const status = await this.getStatus(manager, tenantId);
     if (!status.configured) {
       throw new BadRequestException('Set up the Netbox connection first, then run a synchronisation.');
@@ -1135,8 +1190,8 @@ export class NetboxSyncService {
     // run leaves a stale 'running' behind but frees its lock, and must not
     // block the button. Taken here, synchronously, and handed to the
     // background run that keeps holding it.
-    const runner = await this.acquireRunLock(tenantId);
-    if (!runner) {
+    const lock = await takeTenantRunLock(this.dataSource, INVENTORY_RUN, tenantId);
+    if (!lock) {
       throw new ConflictException({
         statusCode: 409,
         code: 'NETBOX_SYNC_RUNNING',
@@ -1144,11 +1199,19 @@ export class NetboxSyncService {
       });
     }
     const startedAt = new Date();
-    const runFor = await this.persistState(tenantId, this.runningState('manual', startedAt));
-    void this.runLocked(tenantId, 'manual', runner, startedAt, runFor, decisions, reviewed).catch((error) => {
+    const runFor = await this.persistStart(tenantId, 'manual', lock, startedAt);
+    void this.runLocked(tenantId, 'manual', lock, startedAt, runFor, decisions, reviewed, retired).catch((error) => {
       this.logger.error(`Netbox synchronisation could not start for tenant ${tenantId}: ${plainErrorMessage(error)}`);
     });
     return { ...status, sync: this.runningState('manual', startedAt) };
+  }
+
+  /** Says the run started; the lock is given back when that cannot be written. */
+  private persistStart(tenantId: string, trigger: 'manual' | 'scheduled', lock: TenantRunLock, startedAt: Date): Promise<string | null> {
+    return this.persistState(tenantId, this.runningState(trigger, startedAt)).catch(async (error) => {
+      await lock.release();
+      throw error;
+    });
   }
 
   private runningState(trigger: 'manual' | 'scheduled', startedAt: Date): NetboxSyncStateView {
@@ -1166,61 +1229,6 @@ export class NetboxSyncService {
   }
 
   /**
-   * Takes the per-tenant run lock. Session-scoped, on a connection of its own,
-   * because a run uses one transaction per object rather than one for the whole
-   * run. Returns null when another run already holds it.
-   */
-  private async acquireRunLock(tenantId: string) {
-    const runner = this.dataSource.createQueryRunner();
-    await runner.connect();
-    try {
-      const lock = await runner.query(
-        'SELECT pg_try_advisory_lock(hashtext($1)) AS locked',
-        [`${RUNNING_LOCK_PREFIX}:${tenantId}`],
-      );
-      if (lock[0]?.locked === true) {
-        return runner;
-      }
-    } catch (error) {
-      await this.releaseRunLock(runner, tenantId);
-      throw error;
-    }
-    await runner.release().catch(() => undefined);
-    return null;
-  }
-
-  /**
-   * Gives the lock back. If the unlock fails, the session may still hold it,
-   * and returning that session to the pool would block every later run on this
-   * tenant: the connection is destroyed instead, which ends the session and
-   * the lock with it.
-   */
-  private async releaseRunLock(
-    runner: ReturnType<DataSource['createQueryRunner']>,
-    tenantId: string,
-  ): Promise<void> {
-    try {
-      await runner.query('SELECT pg_advisory_unlock(hashtext($1))', [`${RUNNING_LOCK_PREFIX}:${tenantId}`]);
-      await runner.release();
-      return;
-    } catch (error) {
-      this.logger.error(
-        `Netbox run lock for tenant ${tenantId} could not be released; dropping the connection. ${plainErrorMessage(error)}`,
-      );
-    }
-    try {
-      const raw = (runner as unknown as { databaseConnection?: { release?: (err?: unknown) => void; end?: () => void } })
-        .databaseConnection;
-      // node-postgres removes a pooled client from the pool when it is handed
-      // back with an error instead of being returned clean.
-      if (typeof raw?.release === 'function') raw.release(new Error('netbox: advisory lock not released'));
-      else if (typeof raw?.end === 'function') raw.end();
-    } catch {
-      // Nothing left to try; the pool will reap the connection on its own.
-    }
-  }
-
-  /**
    * One run, start to finish, outside any request, holding the lock the caller
    * already took.
    */
@@ -1228,28 +1236,29 @@ export class NetboxSyncService {
     tenantId: string,
     trigger: 'manual' | 'scheduled',
   ): Promise<{ status: 'skipped' | 'success' | 'failure'; counts?: NetboxSyncCounts; error?: string }> {
-    const runner = await this.acquireRunLock(tenantId);
-    if (!runner) {
+    const lock = await takeTenantRunLock(this.dataSource, INVENTORY_RUN, tenantId);
+    if (!lock) {
       return { status: 'skipped' };
     }
     const startedAt = new Date();
-    const runFor = await this.persistState(tenantId, this.runningState(trigger, startedAt));
-    return this.runLocked(tenantId, trigger, runner, startedAt, runFor);
+    const runFor = await this.persistStart(tenantId, trigger, lock, startedAt);
+    return this.runLocked(tenantId, trigger, lock, startedAt, runFor);
   }
 
   private async runLocked(
     tenantId: string,
     trigger: 'manual' | 'scheduled',
-    runner: ReturnType<DataSource['createQueryRunner']>,
+    lock: TenantRunLock,
     startedAt: Date,
     /** The address the run started on: its outcome is written only if the connection is still there. */
     runFor: string | null,
     decisions: NetboxDecision[] = [],
     /** Objects a person was shown; null for the scheduled run, which has no reviewer. */
     reviewed: Set<string> | null = null,
+    retired: { ids: string[]; userId: string | null } = { ids: [], userId: null },
   ): Promise<{ status: 'skipped' | 'success' | 'failure'; counts?: NetboxSyncCounts; error?: string }> {
     try {
-      const result = await this.executeRun(tenantId, decisions, reviewed);
+      const result = await this.executeRun(tenantId, decisions, reviewed, retired);
       const finishedAt = new Date();
       await this.persistState(tenantId, {
         status: 'success',
@@ -1283,7 +1292,7 @@ export class NetboxSyncService {
       );
       return { status: 'failure', error: failure.message };
     } finally {
-      await this.releaseRunLock(runner, tenantId);
+      await lock.release();
     }
   }
 
@@ -1304,6 +1313,7 @@ export class NetboxSyncService {
     tenantId: string,
     decisions: NetboxDecision[] = [],
     reviewed: Set<string> | null = null,
+    retired: { ids: string[]; userId: string | null } = { ids: [], userId: null },
   ): Promise<{ counts: NetboxSyncCounts; warnings: NetboxNotice[] }> {
     // Read phase outside any transaction, then the HTTP calls with no database
     // connection held, then one short transaction per object.
@@ -1317,7 +1327,7 @@ export class NetboxSyncService {
     // The inventory a preview kept is older than what this run is about to write.
     this.previewInventory.delete(tenantId);
     const { plan } = this.buildPlan(local, fetched, decisions);
-    const counts: NetboxSyncCounts = { ...plan.counts, create: 0, update: 0, unchanged: 0, error: 0, deferred: 0 };
+    const counts: NetboxSyncCounts = { ...plan.counts, create: 0, update: 0, unchanged: 0, error: 0, deferred: 0, retired: 0 };
     const warnings: NetboxNotice[] = fetched.complete ? [] : [netboxNotice('fetch_incomplete')];
     if (!fetched.complete) {
       this.logger.warn(`Netbox returned more pages than one run reads for tenant ${tenantId}; the inventory is partial.`);
@@ -1333,8 +1343,40 @@ export class NetboxSyncService {
     // Records whose object Netbox no longer lists are flagged first, so that a
     // device deleted and recreated under a new id finds its asset free and the
     // stale record is cleared away when the new one takes over, below.
-    for (const link of plan.missing) {
+    for (const link of [...plan.missing, ...plan.released]) {
       await this.markMissing(tenantId, link).catch((error) => this.logRecordFailure(link, error));
+    }
+    // One that Netbox lists again since the answer, or whose asset another object has, is refused, and counted with what could not be written.
+    for (const id of retired.ids) {
+      if (plan.inUse.has(id)) {
+        counts.error += 1;
+        this.logger.warn(`Netbox: an asset in use again was not retired for tenant ${tenantId}.`);
+        continue;
+      }
+      await withTenantExecution(this.dataSource, tenantId, (manager) => this.retireAsset(manager, tenantId, id, retired.userId))
+        .then(() => { counts.retired = (counts.retired ?? 0) + 1; })
+        .catch((error) => { counts.error += 1; this.logger.warn(`Netbox: an asset could not be retired for tenant ${tenantId}: ${plainErrorMessage(error)}`); });
+    }
+
+    // Before any Location of this address takes its id.
+    if (local.strayedSubLocations.length > 0 && fetched.locations) {
+      await withTenantExecution(this.dataSource, tenantId, async (manager) => {
+        const freed: Array<{ id: string; before: Record<string, unknown> }> = await manager.query(
+          `WITH old AS (
+             SELECT id, external_source, external_id, external_url FROM location_sub_items
+              WHERE tenant_id = $1 AND external_source = $2 AND id = ANY($3::uuid[]) FOR UPDATE
+           ), freed AS (
+             UPDATE location_sub_items s SET external_source = NULL, external_id = NULL, external_url = NULL, updated_at = now()
+               FROM old WHERE s.tenant_id = $1 AND s.id = old.id RETURNING s.id
+           )
+           SELECT id, to_jsonb(old) - 'id' AS before FROM old WHERE id IN (SELECT id FROM freed)`,
+          [tenantId, NETBOX_LINK_SOURCE, local.strayedSubLocations],
+        );
+        await writeAuditLogs(manager, freed.map(({ id, before }) => ({
+          table: 'location_sub_items', recordId: id, action: 'update' as const, before,
+          after: { external_source: null, external_id: null, external_url: null }, userId: null, source: 'system', sourceRef: NETBOX_LINK_SOURCE,
+        })));
+      });
     }
 
     // Upkeep of the sub-locations already linked, before any equipment row is
@@ -1845,6 +1887,7 @@ export class NetboxSyncService {
            message_code = EXCLUDED.message_code,
            message_params = EXCLUDED.message_params,
            managed_fields = EXCLUDED.managed_fields,
+           proposal = NULLIF(asset_external_links.proposal - 'kept', '{}'::jsonb),
            last_seen_at = now(),
            last_synced_at = ${values.synced ? 'now()' : 'asset_external_links.last_synced_at'},
            updated_at = now()`,
@@ -1877,8 +1920,12 @@ export class NetboxSyncService {
    * this one inserts; an existing record keeps its asset and its candidates,
    * exactly as the same choice made from the records list does.
    */
-  private async ignoreByDecision(tenantId: string, row: NetboxPlanRow): Promise<void> {
-    await withTenantExecution(this.dataSource, tenantId, (manager) => manager.query(
+  private async ignoreByDecision(tenantId: string, row: IgnoredObject): Promise<void> {
+    await withTenantExecution(this.dataSource, tenantId, (manager) => this.saveIgnored(manager, tenantId, row));
+  }
+
+  private async saveIgnored(manager: EntityManager, tenantId: string, row: IgnoredObject): Promise<void> {
+    await manager.query(
       `INSERT INTO asset_external_links
          (tenant_id, source, external_type, external_id, external_name, external_url,
           state, external_status, last_seen_at)
@@ -1896,7 +1943,29 @@ export class NetboxSyncService {
         tenantId, NETBOX_LINK_SOURCE, row.external_type, row.external_id,
         row.external_name, row.external_url, row.external_status,
       ],
-    ));
+    );
+  }
+
+  /** "Ignore", kept at once for an object no run has recorded yet. That object is read again: its name and its address come from Netbox. */
+  async ignoreObject(manager: EntityManager, tenantId: string, input: { external_type?: unknown; external_id?: unknown }): Promise<NetboxRecordRow> {
+    const [{ external_type, external_id }] = parseNetboxDecisions([{ ...input, action: 'ignore' }]);
+    const connection = this.config.buildConnection((await this.loadLocalContext(manager, tenantId)).config);
+    let object: NetboxObject;
+    try {
+      object = external_type === 'device'
+        ? await this.client.getDevice(connection, external_id)
+        : await this.client.getVirtualMachine(connection, external_id);
+    } catch (error) {
+      const failure = netboxFailureOf(error);
+      if (failure.detail) this.logger.warn(`Netbox object ${external_id} could not be read: ${failure.detail}`);
+      throw netboxBadRequest(failure.code);
+    }
+    await this.saveIgnored(manager, tenantId, { external_type, external_id, external_name: object.name, external_url: object.url, external_status: object.status });
+    const [saved] = await manager.query(
+      `SELECT id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND external_type = $3 AND external_id = $4`,
+      [tenantId, NETBOX_LINK_SOURCE, external_type, external_id],
+    );
+    return this.findRecord(manager, tenantId, saved.id);
   }
 
   private async touchIgnored(tenantId: string, row: NetboxPlanRow): Promise<void> {
@@ -1998,6 +2067,7 @@ export class NetboxSyncService {
     // Applying the Netbox values right away means reading the object again —
     // that one object, not the whole inventory.
     const local = await this.loadLocalContext(manager, tenantId);
+    if (fromAnotherNetbox(record.external_url, local.config.base_url)) throw netboxBadRequest('netbox_record_from_another_address');
     const connection = this.config.buildConnection(local.config);
     let object: NetboxObject;
     let locationIndex: NetboxLocationIndex | null = null;
@@ -2137,12 +2207,26 @@ export class NetboxSyncService {
     return this.findRecord(manager, tenantId, id);
   }
 
+  /** "Keep the record" of an object Netbox no longer lists, or the question again. The next time Netbox lists it, the answer is forgotten. */
+  async keepRecord(manager: EntityManager, tenantId: string, id: string, kept: boolean): Promise<NetboxRecordRow> {
+    const record = await this.findRecord(manager, tenantId, id);
+    if (!record.asset || (record.state !== 'missing' && record.state !== 'linked')) {
+      throw new BadRequestException('Only an asset whose Netbox object has disappeared can be kept from here.');
+    }
+    await manager.query(
+      `UPDATE asset_external_links SET proposal = NULLIF(CASE WHEN $4::boolean THEN COALESCE(proposal, '{}'::jsonb) || '{"kept":true}' ELSE proposal - 'kept' END, '{}'::jsonb), updated_at = now() WHERE tenant_id = $1 AND source = $2 AND id = $3`,
+      [tenantId, NETBOX_LINK_SOURCE, id, kept],
+    );
+    return this.findRecord(manager, tenantId, id);
+  }
+
   /** Retires the asset behind an object Netbox no longer lists. */
   async retireAsset(manager: EntityManager, tenantId: string, id: string, userId: string | null): Promise<NetboxRecordRow> {
     const record = await this.findRecord(manager, tenantId, id);
     if (record.state !== 'missing' || !record.asset) {
       throw new BadRequestException('Only an asset whose Netbox object has disappeared can be retired from here.');
     }
+    if (record.seen_by_glpi) throw netboxBadRequest('netbox_asset_seen_by_glpi');
     // A person asked for this, so the audit entry keeps their name; the source
     // reference still says the decision came from the Netbox page.
     await this.assets.update(record.asset.id, { status: 'retired' }, tenantId, userId, {

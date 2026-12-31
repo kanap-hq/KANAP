@@ -9,20 +9,22 @@ For map readability, **Entities** and **Server roles** also include a **Graph ti
 - Module: **IT Landscape**
 - Path: **IT Landscape → Settings**, the last entry of the menu
 - Permissions:
-  - You need at least `settings:reader` to view the **Lists** tab.
+  - You need at least `settings:reader` to view the **Lists** and **Vulnerabilities** tabs.
   - You need `settings:admin` to change values.
-  - You need `infrastructure:admin` to see the **Netbox** tab.
+  - You need `infrastructure:admin` to see the **Netbox** and **GLPI** tabs.
 
 You only see the tabs your permissions allow. If you don't see the **Settings** entry in the IT Landscape drawer, ask your administrator to grant you the appropriate permissions. Other screens call this page the IT settings.
 
 ## How the page is organized
 
-The page has two tabs, each with its own address, so a link or a bookmark opens the right one:
+The page has four tabs, each with its own address, so a link or a bookmark opens the right one:
 
 - **Lists** (`/it/settings/lists`) holds the dropdown values described on this page.
-- **Netbox** (`/it/settings/netbox`) holds the synchronisation with your Netbox inventory. See [Netbox synchronisation](netbox.md).
+- **Vulnerabilities** (`/it/settings/vulnerabilities`) says which operating systems count and which emails go out. It shows when vulnerabilities are followed. See [Vulnerabilities](#vulnerabilities).
+- **Netbox** (`/it/settings/netbox`) shows the last synchronisation and says which Netbox roles, sites, operating systems and clusters match yours. You review the objects and update Kadratis on [Inventory import](inventory-import.md#netbox). See [Netbox synchronisation](netbox.md).
+- **GLPI** (`/it/settings/glpi`) shows the last reading of GLPI and says which of your locations each place of GLPI is. See [Locations](inventory-import.md#locations).
 
-`/it/settings` opens the first tab you may see. The former addresses `/it/settings?tab=netbox` and `/it/netbox` open the **Netbox** tab.
+`/it/settings` opens the first tab you may see. The former address `/it/settings?tab=netbox` opens the **Netbox** tab. `/it/netbox` opens the review, on **Inventory import**.
 
 Changes save on their own. One indicator in the page header says whether they are saving, saved or not saved. When a list is refused, the reason shows under that list and the list goes back to its saved values.
 
@@ -438,6 +440,28 @@ Categories used to classify entries in the incident register.
 
 **Where used**:
 - Incidents → **Category** selector
+
+---
+
+## Vulnerabilities { #vulnerabilities }
+
+The **Vulnerabilities** tab holds seven settings for the whole workspace. Each choice is saved as soon as you make it.
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Operating systems** | When the vulnerabilities of a server's operating system are counted and sent by email. **When the exact version is known**: for the servers whose exact version is recorded and comparable, such as Windows Server. **Always**: for every server, Linux included. **Never**: for no server | **When the exact version is known** |
+| **Severity** | The lowest severity sent by email: **Critical**, **High**, **Medium** or **Low** | **High** |
+| **Vulnerabilities to confirm** | Whether the emails include the vulnerabilities the known version or the sources cannot settle. Their **Match** column starts with "To confirm" | On |
+| **Notify when nobody is responsible** | The people who receive the emails about technologies and application software without an IT owner whose account is enabled. Each person must be able to read the infrastructure and have email notifications on. No email goes out for utilities or Linux packages | Nobody |
+| **Kad checks each import** | Whether Kad answers what it can of the questions after each [inventory import](inventory-import.md#kad). Off, it checks when you ask. It shows when your workspace has the assistant | On |
+| **Record the utilities read in the inventory** | Whether the [inventory import](inventory-import.md#utilities) records common tools such as Chrome, 7-Zip or agents. Off, it leaves the new ones aside, and your current records stay | On |
+| **Include the utilities in vulnerability alerts** | Whether the vulnerabilities of your [utilities](utilities.md#alerts) count in the lists, on the records and on the dashboard. Off, they stay visible on the record of each utility and on the Vulnerabilities page | Off |
+
+**Operating systems** applies to the operating systems whose alerts nobody has set. When someone has included or excluded an operating system or one of its versions, that choice stays. See [Servers whose exact version is known](vulnerabilities.md#known-servers).
+
+**Include the utilities in vulnerability alerts** applies to the utilities whose alerts nobody has set. When someone has used the switch of a utility or of one of its versions, that choice stays. Turning the setting on announces nothing published before.
+
+**Severity**, **Vulnerabilities to confirm** and **Notify when nobody is responsible**, under **Email notifications**, change the emails only. The Vulnerabilities page and the counts stay the same. A vulnerability known to be exploited is always sent. See [Email notifications](vulnerabilities.md#email-notifications).
 
 ---
 

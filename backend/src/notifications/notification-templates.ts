@@ -1031,22 +1031,29 @@ export type VulnerabilityDigestItem = {
   score: number | null;
   summary: string | null;
   technologyName: string;
+  /** Empty for the software of an application, which has none. */
   technologyReference: string;
   /** The concerned versions; null is a link that names no version (potentially concerned). */
   versions: Array<string | null>;
+  /** Nobody is responsible for it: the workspace chose this person to be told in that case. */
+  ownerless?: boolean;
 };
 
 /** The lines of a vulnerability email; the others are counted and left to the page. */
 export const VULNERABILITY_DIGEST_MAX_ITEMS = 25;
+/** The CVE ruled out since an earlier email, on one line; the others are counted. */
+const RULED_OUT_MAX_ITEMS = 10;
 
 /**
- * The vulnerabilities newly found on the technologies a user owns for IT (critical or high, or
- * known to be exploited): one email per recipient and per run of the feed, every CVE listed once
+ * The vulnerabilities newly found on the technologies a user owns for IT (from the severity the
+ * workspace set, or known to be exploited): one email per recipient and per run of the feed, every CVE listed once
  * per technology, at most `VULNERABILITY_DIGEST_MAX_ITEMS` lines then "and N more" (the button
- * comes before the list).
+ * comes before the list). `pageUrl` is the page of this e-mail's vulnerabilities; each CVE named leads to its
+ * detail there (`cve`). `ruledOut`: announced to this person before and ruled out since, on one line.
  */
 export function buildVulnerabilityDigestEmail(params: {
   items: VulnerabilityDigestItem[];
+  ruledOut?: Array<{ cveId: string; technologyName: string }>;
   pageUrl: string;
   branding?: EmailBranding;
   locale?: string;
@@ -1057,7 +1064,9 @@ export function buildVulnerabilityDigestEmail(params: {
   const count = params.items.length;
   const preferencesUrl = getBaseUrl(params.pageUrl) + '/settings/notifications';
   const score = new Intl.NumberFormat(dateLanguage(params.locale), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const intro = count === 1 ? s.introOne : interpolate(s.intro, { count });
+  // Told in the place of an owner for one of them: the text no longer says "you own".
+  const introOf = params.items.some((item) => item.ownerless) ? { one: s.introWithoutOwnerOne, many: s.introWithoutOwner } : { one: s.introOne, many: s.intro };
+  const intro = count === 1 ? introOf.one : interpolate(introOf.many, { count });
   const buttons = [{ label: s.view, url: params.pageUrl }];
   const versionsOf = (item: VulnerabilityDigestItem) =>
     interpolate(s.versions, { versions: item.versions.map((v) => v ?? s.unknownVersion).join(', ') });
@@ -1072,12 +1081,28 @@ export function buildVulnerabilityDigestEmail(params: {
     return text.length > 220 ? `${text.slice(0, 219)}…` : text;
   };
 
+  // The page of the e-mail, opened on one CVE.
+  const cveUrl = (cveId: string) => {
+    const url = new URL(params.pageUrl);
+    url.searchParams.set('cve', cveId);
+    return url.toString();
+  };
+  const cveLink = (cveId: string) => `<a href="${escapeHtml(cveUrl(cveId))}" style="color:${pc};text-decoration:none;">${escapeHtml(cveId)}</a>`;
+
   const shown = params.items.slice(0, VULNERABILITY_DIGEST_MAX_ITEMS);
   const more = count - shown.length;
   const moreText = more > 0 ? interpolate(s.more, { count: more }) : null;
+  const ruledOut = params.ruledOut ?? [];
+  const ruledOutMore = ruledOut.length - RULED_OUT_MAX_ITEMS;
+  const ruledOutLine = (named: (item: { cveId: string; technologyName: string }) => string) => (ruledOut.length === 0 ? null : interpolate(s.ruledOut, {
+    list: ruledOut.slice(0, RULED_OUT_MAX_ITEMS).map(named).join(', ')
+      + (ruledOutMore > 0 ? interpolate(s.ruledOutMore, { count: ruledOutMore }) : ''),
+  }));
+  const ruledOutText = ruledOutLine((item) => `${item.cveId} (${item.technologyName})`);
+  const ruledOutHtml = ruledOutLine((item) => `${cveLink(item.cveId)} (${escapeHtml(item.technologyName)})`);
   const rows = shown.map((item) => buildItemRow(
-    `<span style="font-family:${EMAIL_MONO_FONT};">${escapeHtml(item.cveId)}</span> · ${escapeHtml(item.technologyReference)} ${escapeHtml(item.technologyName)}`,
-    [escapeHtml(severityOf(item)), escapeHtml(versionsOf(item)), shortSummary(item.summary) ? escapeHtml(shortSummary(item.summary)) : null]
+    `<span style="font-family:${EMAIL_MONO_FONT};">${cveLink(item.cveId)}</span> · ${escapeHtml([item.technologyReference, item.technologyName].filter(Boolean).join(' '))}`,
+    [escapeHtml(severityOf(item)), escapeHtml(versionsOf(item)), item.ownerless ? escapeHtml(s.withoutOwner) : null, shortSummary(item.summary) ? escapeHtml(shortSummary(item.summary)) : null]
       .filter(Boolean)
       .join('<br>'),
   )).join('');
@@ -1085,23 +1110,25 @@ export function buildVulnerabilityDigestEmail(params: {
   const body = `
     ${buildEmailIntro({
       title: s.heading,
-      badgeHtml: buildToneBadge(String(count), 'warning'),
       summaryHtml: `<p style="margin:0;">${escapeHtml(intro)}</p>`,
     })}
     ${buildActionButtons(buttons, pc)}
     ${rows}
     ${moreText ? `<p style="margin:8px 0 0 0;font-size:13px;line-height:20px;color:${EMAIL_TOKENS.textSecondary};">${escapeHtml(moreText)}</p>` : ''}
+    ${ruledOutHtml ? `<p style="margin:8px 0 0 0;font-size:13px;line-height:20px;color:${EMAIL_TOKENS.textSecondary};">${ruledOutHtml}</p>` : ''}
   `;
   const wrapper = emailWrapper(body, { preferencesUrl, branding: params.branding, locale: params.locale });
 
   const text = joinTextBlocks([
     intro,
     ...shown.map((item) => [
-      `${item.cveId} · ${item.technologyReference} ${item.technologyName}`,
+      `${item.cveId} · ${[item.technologyReference, item.technologyName].filter(Boolean).join(' ')}`,
       severityOf(item),
       versionsOf(item),
+      ...(item.ownerless ? [s.withoutOwner] : []),
     ].join(' · ')),
     moreText,
+    ruledOutText,
     buttonsText(strings, buttons),
     buildManagePreferencesText(params.locale, preferencesUrl),
   ]);

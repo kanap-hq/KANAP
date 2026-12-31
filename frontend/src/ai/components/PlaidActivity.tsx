@@ -31,6 +31,7 @@ const ENTITY_TYPE_FROM_URL_PREFIX: Array<{ prefix: string; entityType: string }>
   { prefix: '/it/applications/', entityType: 'applications' },
   { prefix: '/it/assets/', entityType: 'assets' },
   { prefix: '/it/technologies/', entityType: 'technologies' },
+  { prefix: '/it/utilities/', entityType: 'utilities' },
   { prefix: '/it/connections/', entityType: 'connections' },
   { prefix: '/it/interfaces/', entityType: 'interfaces' },
   { prefix: '/it/locations/', entityType: 'locations' },
@@ -196,6 +197,9 @@ export function toolActivityPhase(toolName: string): ChatActivityPhase {
     'aggregate_entities',
     'describe_entity_filters',
     'get_filter_values',
+    'search_cve_names',
+    'get_software_inventory',
+    'get_vulnerability_updates',
   ].includes(toolName)) {
     return 'searching_entities';
   }

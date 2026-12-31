@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException, OnM
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { AiSecretCipherService } from '../ai/ai-secret-cipher.service';
+import { runOutsideRequest } from '../common/tenancy/request-tenant-context';
 import { Features } from '../config/features';
 import { INSTALLATION_DOMAINS, installationDomain } from './installation-domains';
 import {
@@ -106,6 +107,19 @@ export class InstallationSettingsService implements OnModuleDestroy {
       }
     }
     return lines;
+  }
+
+  /** What a switch moved on the screen sets going, by its key (a feed read or let go at once). */
+  private readonly followers = new Map<string, () => Promise<void>>();
+
+  /** `follow` runs in the background, in this process, each time the screen moves this switch, once its write is committed. It never rejects. */
+  onSwitched(key: string, follow: () => Promise<void>): void {
+    this.followers.set(key, follow);
+  }
+
+  switched(key: string): void {
+    const follow = this.followers.get(key);
+    if (follow) void runOutsideRequest(follow);
   }
 
   /**

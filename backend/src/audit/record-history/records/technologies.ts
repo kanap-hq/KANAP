@@ -4,7 +4,8 @@ import type { HistoryFields } from '../field-rules';
 import { hidden, shown } from '../field-rules';
 
 /**
- * The technology (lot 2, family D): its page, the audit labels of its own row and of its children,
+ * The technology, and with it the utility and the software of an application, which are rows of the
+ * same table under the same audit labels (`technologies/software-kind.ts`): its page, the audit labels of its own row and of its children,
  * their allow-lists and the parent rules of the children a rule can find.
  *
  * The record entry is read by `record-history.inventory.ts`, the fields by `../fields.ts` and the
@@ -66,6 +67,10 @@ export const technologiesRecord = {
 /** A technology, as its own audit rows record it. */
 const TECHNOLOGY_FIELDS: HistoryFields = {
   item_number: hidden('business reference, never a change'),
+  // A change of type writes both, before and after (`software-type-change.service.ts`).
+  kind: shown(),
+  reference: shown(),
+  former_reference: hidden('the address the record had, the change of type says it'),
   name: shown(),
   editor: shown(),
   family: shown(),
@@ -82,6 +87,7 @@ const TECHNOLOGY_FIELDS: HistoryFields = {
   rpo_minutes: shown(),
   admin_zone: shown(),
   vulnerability_alerts: shown(),
+  vulnerability_alerts_chosen: hidden('who decided the alerts: the setting itself says a choice, null before it on an operating system'),
   // A catalogue synchronization writes its counts here; the presenter reads them as changes.
   catalog_sync: hidden('structured synchronization summary, read as its counts'),
   versions_added: shown(),
@@ -148,6 +154,7 @@ const TECHNOLOGY_SUPPORT_CONTACT_FIELDS: HistoryFields = {
 /** A link between an application and a technology. */
 const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
   application_id: shown('application'),
+  installed_version: shown(),
   notes: shown(),
   added: hidden('link set additions, presented by the application events'),
   removed: hidden('link set removals, presented by the application events'),
@@ -166,6 +173,7 @@ const APPLICATION_TECHNOLOGY_FIELDS: HistoryFields = {
 const ASSET_TECHNOLOGY_FIELDS: HistoryFields = {
   asset_id: shown('asset'),
   is_operating_system: shown(),
+  installed_version: shown(),
   notes: shown(),
   id: hidden('identity'),
   tenant_id: hidden('tenancy'),
@@ -243,6 +251,16 @@ const TECHNOLOGY_VULNERABILITY_FIELDS: HistoryFields = {
   matching: hidden('matching detail'),
   detected_at: hidden('matching detail'),
   match_sources: hidden('matching detail'),
+  cleared_versions: hidden('matching detail'),
+  alerting_versions: hidden('matching detail'),
+  verdict_source: hidden('matching detail'),
+  verdict_at: hidden('matching detail'),
+  verdict_fixed_version: hidden('matching detail'),
+  // Written on the entry of a row put back to review: the numbers that did it.
+  newly_concerned_versions: shown(),
+  newly_concerned_at: hidden('matching detail'),
+  concerned_versions: hidden('matching detail'),
+  reopened_at: hidden('the entry date is the change date'),
   updated_at: hidden('timestamp'),
 };
 

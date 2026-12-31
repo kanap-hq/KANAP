@@ -2,7 +2,7 @@
 
 El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos, las solicitudes y las tareas que se ocupan de cada vencimiento, y permite asignarlos o crearlos. Una segunda vista lista los datos que faltan y que impiden al informe responder.
 
-Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Operaciones**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
+Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
 
 ## Vencimientos
 
@@ -14,10 +14,10 @@ Lo que vigila el informe:
 |---|---|---|
 | **Tecnología** | Una versión en uso en un servidor en servicio, o declarada por una aplicación en servicio | El fin del soporte estándar y extendido de la versión, en la [tecnología](technologies.md#resumen) |
 | **Sistema operativo** | Una versión de un sistema operativo en uso en un servidor en servicio | El fin del soporte estándar y extendido de la versión, en la tecnología de la familia **Sistema operativo** |
-| **Aplicación** | Una aplicación en servicio | Su fecha de fin de soporte |
+| **Aplicación** | Una aplicación en servicio | Su fecha de fin de soporte. Sin fecha, el fin de soporte más próximo de su [software seguido](applications.md#tracked-software), con esa versión en la columna **Versión** |
 | **Hardware** | Un activo físico en servicio | Su fin de vida o el fin de su contrato de soporte, indicado en la columna **Versión** |
 
-Quedan fuera los activos retirados, las aplicaciones desactivadas y las versiones que nadie usa.
+Quedan fuera los activos retirados, las aplicaciones desactivadas y las versiones que nadie usa. También las [utilidades](utilities.md): sus fines de soporte aparecen en sus propias fichas.
 
 **Filtros**:
 

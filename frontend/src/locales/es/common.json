@@ -486,6 +486,7 @@
         "asset": "Activo",
         "interface": "Interfaz",
         "technology": "Tecnología",
+        "utility": "Utilidad",
         "connection": "Conexión",
         "contract": "Contrato",
         "task": "Tarea",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} error",
       "netboxErrors_other": "{{count}} errores",
       "vulnerabilities": "Vulnerabilidades del parque",
-      "vulnerabilitiesSubtitle": "CVE por revisar en las tecnologías en servicio",
+      "vulnerabilitiesSubtitle": "CVE por revisar en el software en servicio",
       "vulnerabilitiesLines": {
         "applications_one": "aplicación de criticidad {{level}} con una CVE crítica o alta",
         "applications_other": "aplicaciones de criticidad {{level}} con una CVE crítica o alta",
@@ -531,10 +532,12 @@
         "assets_other": "activos con una CVE crítica o alta"
       },
       "vulnerabilitiesNone": "Ninguna vulnerabilidad crítica por revisar.",
-      "vulnerabilitiesStaleNvd_one": "La NVD no se ha leído desde hace {{count}} día",
-      "vulnerabilitiesStaleNvd_other": "La NVD no se ha leído desde hace {{count}} días",
-      "vulnerabilitiesStaleCveOrg_one": "CVE.org no se ha leído desde hace {{count}} día",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org no se ha leído desde hace {{count}} días"
+      "vulnerabilitiesSources": {
+        "stale_one": "Sin actualizar desde hace {{count}} día: {{sources}}",
+        "stale_other": "Sin actualizar desde hace {{count}} días: {{sources}}",
+        "failing": "Última lectura fallida: {{sources}}",
+        "never": "Aún sin leer: {{sources}}"
+      }
     },
     "welcome": "Bienvenido",
     "budgetSettings": {
@@ -841,6 +844,7 @@
         "admin_zone": "Zona de administración",
         "aliases": "Alias",
         "operating_system": "Sistema operativo",
+        "operating_system_installed_version": "Versión exacta del sistema operativo",
         "cluster": "Pertenencia al clúster",
         "ip_1_type": "Tipo de IP 1",
         "ip_1_address": "Dirección IP 1",
@@ -1091,6 +1095,7 @@
         "technology_reference": "Referencia de la tecnología",
         "technology_name": "Tecnología",
         "version": "Versión",
+        "installed_version": "Versión exacta",
         "operating_system": "Sistema operativo",
         "notes": "Notas"
       },
@@ -1100,7 +1105,23 @@
         "technology_reference": "Referencia de la tecnología",
         "technology_name": "Tecnología",
         "version": "Versión",
+        "installed_version": "Versión exacta",
         "notes": "Notas"
+      },
+      "inventory_file": {
+        "server": "Servidor",
+        "server_id": "ID del servidor",
+        "fqdn": "Nombre completo (FQDN)",
+        "serial": "Número de serie",
+        "server_type": "Tipo de máquina",
+        "operating_system": "Sistema operativo",
+        "os_version": "Versión del sistema",
+        "os_build": "Compilación del sistema",
+        "publisher": "Editor",
+        "software": "Software (nombre)",
+        "version": "Versión",
+        "package_format": "Formato del paquete",
+        "component": "Componente"
       }
     }
   },

@@ -19,7 +19,7 @@ import { TechnologyReachService } from '../../technologies/technology-reach.serv
 import { NETBOX_VIRTUAL_MACHINES_SLUG, normalizeNetboxVirtualMachine } from '../netbox-mapper';
 import { NetboxConfigService } from '../netbox-config.service';
 import { NetboxSyncService } from '../netbox-sync.service';
-import { NetboxObject } from '../netbox.types';
+import { NetboxApiError, NetboxObject } from '../netbox.types';
 
 // Virtual machines attached to their KANAP cluster by the Netbox import, against
 // a real database. The inventory comes from a simulated client; everything else
@@ -99,6 +99,12 @@ function buildService(): { sync: NetboxSyncService; config: NetboxConfigService 
       complete: true,
     }),
     listLocations: async () => ({ locations: [], complete: true }),
+    getDevice: async () => { throw new NetboxApiError('not_found', 'No such device.'); },
+    getVirtualMachine: async (connection: { tenantId: string }, id: string) => {
+      const found = (inventories.get(connection.tenantId) ?? []).find((object) => object.id === id);
+      if (!found) throw new NetboxApiError('not_found', 'No such machine.');
+      return found;
+    },
   };
   const config = new NetboxConfigService({ canEncrypt: () => true } as any);
   // The token is never decrypted: the simulated client reads the tenant instead.
@@ -231,7 +237,8 @@ async function main() {
       assert.equal(byName('pma-app-01'), undefined);
       assert.deepEqual(shown.notices.map((notice) => [notice.code, notice.params.value]), [['cluster_not_mapped', 'Parma vSphere']]);
       assert.equal(byName('new-app-01')?.action, 'create');
-      assert.deepEqual(byName('new-app-01')?.diffs, [{ field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
+      // What it starts with: its type, its site and the cluster it joins.
+      assert.deepEqual(byName('new-app-01')?.diffs, [{ field: 'kind', before: null, after: 'Virtual machine' }, { field: 'location', before: null, after: 'Paris DC' }, { field: 'cluster', before: null, after: 'PAR-VSPHERE-CL01' }]);
       // A preview writes nothing.
       assert.deepEqual(await relations(a.tenantId), ['PAR-VSPHERE-CL01 > gou-app-01', 'PAR-VSPHERE-CL01 > par-app-02']);
     }
@@ -379,6 +386,30 @@ async function main() {
       const scheduled = await sync.runInBackground(c.tenantId, 'scheduled');
       assert.equal(scheduled.status, 'success');
       assert.ok((await relations(c.tenantId)).includes('par-esx-01 > par-app-03'), 'the retired cluster removes nothing');
+    }
+
+    // --- "Ignore", kept at once for an object no run has recorded -----------
+    {
+      const d = await seedTenant('ignore', (seed) => ({ [PARIS.id]: seed.clusters.paris }));
+      made.push(d.tenantId);
+      inventories.set(d.tenantId, [vm(60, 'new-app-01', PARIS), vm(61, 'new-app-02', PARIS)]);
+      const within = <T>(work: (manager: EntityManager) => Promise<T>) => withTenantExecution(dataSource, d.tenantId, work);
+      const ignored = await within((manager) => sync.ignoreObject(manager, d.tenantId, { external_type: 'vm', external_id: '60' }));
+      assert.deepEqual([ignored.state, ignored.external_name, ignored.asset], ['ignored', 'new-app-01', null]);
+      assert.ok(ignored.external_url?.startsWith(BASE_URL));
+      const listed = async () => (await preview(sync, d.tenantId)).rows.filter(({ action }) => action === 'create').map(({ external_name }) => external_name);
+      assert.deepEqual(await listed(), ['new-app-02']);
+      assert.equal((await manualRun(sync, d.tenantId)).counts.create, 1);
+      // Said twice, it is one record.
+      const again = await within((manager) => sync.ignoreObject(manager, d.tenantId, { external_type: 'vm', external_id: '60' }));
+      assert.equal(again.id, ignored.id);
+      await within((manager) => sync.unignoreRecord(manager, d.tenantId, ignored.id));
+      assert.deepEqual(await listed(), ['new-app-01']);
+      // What Netbox does not have is not recorded.
+      for (const wrong of [{ external_type: 'device', external_id: '1' }, { external_type: 'vm', external_id: '999' }, { external_type: 'rack', external_id: '60' }, {}]) {
+        await assert.rejects(() => within((manager) => sync.ignoreObject(manager, d.tenantId, wrong)), BadRequestException);
+      }
+      assert.equal((await within((manager) => sync.listRecords(manager, d.tenantId, { state: 'ignored' }))).total, 0);
     }
 
     // --- isolation: one tenant's match never reads another tenant's assets --

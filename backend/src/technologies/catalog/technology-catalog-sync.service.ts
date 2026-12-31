@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ScheduledTasksService } from '../../admin/scheduled-tasks/scheduled-tasks.service';
 import { AuditService } from '../../audit/audit.service';
 import { withTenant } from '../../common/tenant-runner';
+import { workspaceLanguage } from '../../common/workspace-language';
 import { feedSwitchNow } from '../../installation/feeds-installation-settings';
 import { InstallationSettingsService } from '../../installation/installation-settings.service';
 import {
@@ -12,12 +13,14 @@ import {
   versionsOfReleases,
   type CatalogState,
   type CatalogVersionValues,
+  completeTypedVersion,
+  keepConsistent,
 } from './catalog-releases';
-import { TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage } from '../../analytics/recommended-dimensions.seed';
 import { TechnologyCpeEvents } from '../technology-cpe-events';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
 import { TechnologyCatalogService, type CatalogLanguage, type CatalogProduct } from './technology-catalog.service';
 import { TRAILING_SLASHES } from '../../common/text-scan';
+import { everyKind } from '../software-kind';
 
 export const CATALOG_SYNC_TASK_NAME = 'technology-catalog';
 export const ENDOFLIFE_DEFAULT_BASE_URL = 'https://endoflife.date/api/v1';
@@ -113,29 +116,8 @@ function addResult(total: TenantSyncResult, one: TenantSyncResult) {
   total.malformed_states.push(...one.malformed_states);
 }
 
-const DATE_FIELDS = ['standard_support_end', 'extended_support_end'] as const;
-
 function rowValues(row: VersionRow): CatalogVersionValues {
   return { standard_support_end: row.standard_support_end ?? null, extended_support_end: row.extended_support_end ?? null, cpe_version: row.cpe_version ?? null };
-}
-
-const consistent = (v: CatalogVersionValues) => !(v.standard_support_end && v.extended_support_end && v.extended_support_end < v.standard_support_end);
-
-/**
- * Puts back the date (or, failing one, both dates) that `target` changes from `current` when the
- * two dates would contradict each other (extended before standard); returns the fields put back.
- */
-function keepConsistent(target: CatalogVersionValues, current: CatalogVersionValues): Array<keyof CatalogVersionValues> {
-  if (consistent(target)) return [];
-  const moved = DATE_FIELDS.filter((field) => target[field] !== current[field]);
-  for (const field of moved) {
-    if (consistent({ ...target, [field]: current[field] })) {
-      target[field] = current[field];
-      return [field];
-    }
-  }
-  for (const field of moved) target[field] = current[field];
-  return moved;
 }
 
 /** An entry marked `noCpe` publishes an empty identifier list on purpose. */
@@ -469,7 +451,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
     const keys = new Set<string>();
     for (const tenantId of await this.tenantIds()) {
       const rows: Array<{ catalog_key: string }> = await withTenant(this.dataSource, tenantId, (mg) => mg.query(
-        `SELECT DISTINCT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL`,
+        `SELECT DISTINCT catalog_key FROM technologies WHERE tenant_id = $1 AND catalog_key IS NOT NULL${everyKind('the versions and dates of every software come from its entry')}`,
         [tenantId],
       ));
       for (const row of rows) keys.add(row.catalog_key);
@@ -487,7 +469,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
       dates_kept: [], malformed_states: 0,
     };
     if (refreshEnabled) await this.refresh(runtime, summary);
-    const products = await this.catalog.effectiveProducts(this.dataSource.manager, undefined, { now: runtime.now() });
+    const products = await this.catalog.effectiveProducts(this.dataSource.manager, this.catalog.keys(), { now: runtime.now() });
     for (const tenantId of await this.tenantIds()) {
       try {
         const result = await withTenant(this.dataSource, tenantId, (mg) => this.syncTenant(mg, tenantId, products));
@@ -658,7 +640,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
    *   file. A state without `cve_names_written` withdraws nothing. An empty name list does
    *   withdraw. The column is rewritten only when a name is added or removed;
    * - an empty description the catalog never filled receives the catalog's short description, in
-   *   the tenant's language (`tenantLanguage`), and `description_language` records that language.
+   *   the tenant's language (`workspaceLanguage`), and `description_language` records that language.
    *   One the catalog wrote (`catalog_state.description`) and the tenant left unchanged (the same
    *   characters: `description IS NOT DISTINCT FROM` the remembered text) follows the catalog's
    *   description in `description_language` when that text changes. The state and the audit record
@@ -688,7 +670,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`technology-catalog-sync:${tenantId}`]);
     const technologies: TechnologyRow[] = await mg.query(
       `SELECT id, catalog_key, cpe_products, cve_names, description, catalog_state FROM technologies
-        WHERE tenant_id = $1 AND catalog_key = ANY($2::text[]) ORDER BY id FOR UPDATE`,
+        WHERE tenant_id = $1 AND catalog_key = ANY($2::text[])${everyKind('the versions and dates of every software come from its entry')} ORDER BY id FOR UPDATE`,
       [tenantId, keys],
     );
     if (technologies.length === 0) return result;
@@ -699,7 +681,7 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
          FROM technology_versions WHERE tenant_id = $1 AND technology_id = ANY($2::uuid[])`,
       [tenantId, technologies.map((t) => t.id)],
     );
-    const language = await this.tenantLanguage(mg, tenantId);
+    const language = await workspaceLanguage(mg, tenantId);
     // All technologies at once; when that fails, one at a time, each under its own savepoint: a
     // product whose values the database refuses holds back its own technologies only.
     await mg.query(`SAVEPOINT technology_catalog_sync`);
@@ -722,27 +704,6 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
       }
     }
     return result;
-  }
-
-  /**
-   * The language of the descriptions the sync fills: the tenant's (`tenants.metadata.language`,
-   * set at its creation) when it has one; otherwise the language most of its enabled users chose
-   * (`users.locale`, the one the adoption reads), the first in en, fr, de, es order on a tie;
-   * otherwise English.
-   */
-  private async tenantLanguage(mg: EntityManager, tenantId: string): Promise<CatalogLanguage> {
-    const [tenant]: Array<{ metadata: unknown }> = await mg.query(`SELECT metadata FROM tenants WHERE id = $1`, [tenantId]);
-    const metadata = tenant?.metadata && typeof tenant.metadata === 'object' ? (tenant.metadata as Record<string, unknown>) : {};
-    if (metadata[TENANT_LANGUAGE_METADATA_KEY]) return tenantSeedLanguage(metadata);
-    const rows: Array<{ locale: string; n: number }> = await mg.query(
-      `SELECT lower(split_part(locale, '-', 1)) AS locale, count(*)::int AS n FROM users
-        WHERE tenant_id = $1 AND status = 'enabled' AND lower(split_part(locale, '-', 1)) IN ('en', 'fr', 'de', 'es')
-        GROUP BY 1`,
-      [tenantId],
-    );
-    const order: CatalogLanguage[] = ['en', 'fr', 'de', 'es'];
-    const best = rows.sort((a, b) => b.n - a.n || order.indexOf(a.locale as CatalogLanguage) - order.indexOf(b.locale as CatalogLanguage))[0];
-    return (best?.locale as CatalogLanguage) ?? 'en';
   }
 
   /** The sync of `technologies` (see `syncTenant`), in one pass. */
@@ -843,12 +804,8 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
             // the catalog, its empty values filled; a value the tenant gave stays the tenant's.
             loose.delete(version.label.toLowerCase());
             const current = rowValues(typed);
-            const target: CatalogVersionValues = { ...current };
-            for (const field of FIELDS) if (current[field] === null) target[field] = next[field];
-            const kept = keepConsistent(target, current);
+            const { target, memo: newMemo, kept } = completeTypedVersion(current, next);
             if (kept.length) result.dates_kept.push(`${product.key} ${typed.label}`);
-            const newMemo: CatalogVersionValues = { ...next };
-            for (const field of kept) newMemo[field] = current[field];
             updates.push({
               id: typed.id, catalog_key: fullKey, ...target, attach: true,
               build_prefixes: typed.build_prefixes.length ? undefined : version.build_prefixes ?? [],
@@ -889,8 +846,10 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
         if (kept.length) result.dates_kept.push(`${product.key} ${row.label}`);
         for (const field of kept) newMemo[field] = current[field];
         state.versions[version.key] = newMemo;
-        if (!FIELDS.some((field) => target[field] !== current[field])) continue;
-        updates.push({ id: row.id, catalog_key: row.catalog_key, ...target, attach: false, seen: { ...current, catalog_key: row.catalog_key } });
+        // Prefixes the catalog names now, on a version that has none; the tenant's own stay.
+        const prefixes = row.build_prefixes.length === 0 && version.build_prefixes?.length ? version.build_prefixes : undefined;
+        if (!prefixes && !FIELDS.some((field) => target[field] !== current[field])) continue;
+        updates.push({ id: row.id, catalog_key: row.catalog_key, ...target, attach: false, build_prefixes: prefixes, seen: { ...current, catalog_key: row.catalog_key } });
       }
       // An empty description the catalog never filled receives the catalog's, in the tenant's
       // language. One the catalog wrote follows a new text in the language it was written in
@@ -1011,9 +970,9 @@ export class TechnologyCatalogSyncService implements OnModuleInit {
                     )) AS description_applied
                FROM jsonb_to_recordset($2::jsonb) AS u(id uuid, cpe_added jsonb, cpe_removed jsonb, cve_names jsonb, description text,
                                                        description_mode text, description_seen text, description_language text, state jsonb)
-               JOIN technologies t2 ON t2.tenant_id = $1 AND t2.id = u.id
+               JOIN technologies t2 ON t2.tenant_id = $1 AND t2.id = u.id${everyKind('the rows read above')}
            ) AS u
-          WHERE t.tenant_id = $1 AND t.id = u.id
+          WHERE t.tenant_id = $1 AND t.id = u.id${everyKind('the rows read above')}
          RETURNING t.id AS technology_id, u.description_applied, u.description_mode
          )
          SELECT technology_id, description_applied, description_mode FROM changed`,

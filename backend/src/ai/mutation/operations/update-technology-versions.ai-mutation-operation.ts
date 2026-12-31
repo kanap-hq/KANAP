@@ -14,7 +14,8 @@ import {
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { assertKnownKeys } from '../ai-known-keys';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
-import { AiTechnologyMutationSupportService, AiTechnologyTarget } from '../ai-technology-mutation-support.service';
+import { RECORD_KINDS } from '../../../technologies/software-kind';
+import { AiTechnologyMutationSupportService, AiTechnologyTarget, softwareEntityType, softwareEntityTypeOf } from '../ai-technology-mutation-support.service';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
 import { AGENT_NAME } from '../../../config/product';
 
@@ -44,7 +45,7 @@ const VERSION_UPDATE = z.object({
 
 export const UpdateTechnologyVersionsInputSchema = z.object({
   technology: z.string().trim().min(1)
-    .describe('Technology whose versions change: a TEC-n reference, its UUID or its exact name.'),
+    .describe('Technology or utility whose versions change: a TEC-n or UTI-n reference, its UUID or its exact name.'),
   add: z.array(VERSION_ADD).max(100).optional()
     .describe('Versions to create, each with its label and optional support dates and notes.'),
   update: z.array(VERSION_UPDATE).max(100).optional()
@@ -150,10 +151,10 @@ function sameRow(a: VersionRow, b: VersionRow): boolean {
 @Injectable()
 export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOperation<UpdateTechnologyVersionsInput> {
   readonly toolName = 'update_technology_versions' as const;
-  readonly description = 'Create a preview to add versions of a technology and to change their label, standard or extended support dates and notes. Requires explicit user approval before execution. Deleting a version stays in the technology screen.';
+  readonly description = 'Create a preview to add versions of a technology or a utility and to change their label, standard or extended support dates and notes. Requires explicit user approval before execution. Deleting a version stays on its page. The versions of an application\'s own software are written with `set_application_software`.';
   readonly inputSchema = UpdateTechnologyVersionsInputSchema;
   readonly inputSummary = {
-    technology: 'Technology whose versions change: TEC-n, the UUID, or its exact name.',
+    technology: 'Technology or utility whose versions change: TEC-n, UTI-n, the UUID, or its exact name.',
     add: 'Versions to create, each with `label` and optional `standard_support_end`, `extended_support_end` (YYYY-MM-DD) and `notes`.',
     update: 'Versions to change, each named by its current `version` label, with `label`, dates or `notes`; a date or notes at null clears it.',
   };
@@ -162,7 +163,7 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
     entity_type: 'technologies',
     fields: ['technology_versions'],
     reversible: true,
-    prompt_hint: 'For the versions of a technology, use `update_technology_versions` with the technology (TEC-n, UUID or exact name), the versions to `add` with their dates, and the versions to `update` by their current label. A date is YYYY-MM-DD and null clears it; the extended support cannot end before the standard support. It never writes `cpe_version`, `build_prefixes` or a version\'s vulnerability alert setting. Deleting a version is done in the technology screen (Overview tab), not here. Undo restores the changed versions; a version added on the way stays.',
+    prompt_hint: 'For the versions of a technology or a utility, use `update_technology_versions` with it (TEC-n, UTI-n, UUID or exact name), the versions to `add` with their dates, and the versions to `update` by their current label. A date is YYYY-MM-DD and null clears it; the extended support cannot end before the standard support. It never writes `cpe_version`, `build_prefixes` or a version\'s vulnerability alert setting. Deleting a version is done in the technology screen (Overview tab), not here. Undo restores the changed versions; a version added on the way stays.',
   };
 
   constructor(
@@ -179,11 +180,11 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
     input: UpdateTechnologyVersionsInput,
   ): Promise<AiPreparedMutationPreview> {
     const request = this.normalizeRequest(input);
-    const technology = await this.support.resolveTechnology(context, request.technology);
+    const technology = await this.support.resolveTechnology(context, request.technology, RECORD_KINDS);
     const live = await this.readVersions(context, technology.id);
     const versions = this.normalizeChanges(request, live);
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: softwareEntityType(technology.kind),
       targetEntityId: technology.id,
       mutationInput: {
         technology_ref: technology.ref,
@@ -258,7 +259,7 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
     }
     return {
       target: {
-        entity_type: 'technologies',
+        entity_type: softwareEntityTypeOf(preview),
         entity_id: preview.target_entity_id ?? null,
         ref: typeof current.target_ref === 'string' ? current.target_ref : null,
         title: label,
@@ -270,7 +271,7 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
 
   async executePreview(context: AiExecutionContextWithManager, preview: AiMutationPreview): Promise<void> {
     if (!preview.target_entity_id) throw new BadRequestException('Preview is missing the technology.');
-    const technology = await this.support.lockTechnology(context, preview.target_entity_id);
+    const technology = await this.support.lockTechnology(context, preview.target_entity_id, RECORD_KINDS);
     const versions = this.coerceVersions(preview.mutation_input?.versions);
     const live = await this.readVersions(context, technology.id);
     this.assertNoDrift(technology, versions, live);
@@ -315,7 +316,7 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
       throw new BadRequestException('Nothing to undo: the preview added versions, and an added version stays.');
     }
     if (!preview.target_entity_id) throw new BadRequestException('Original preview is missing the technology.');
-    const technology = await this.support.lockTechnology(context, preview.target_entity_id);
+    const technology = await this.support.lockTechnology(context, preview.target_entity_id, RECORD_KINDS);
     const live = await this.readVersions(context, technology.id);
     const update: Array<{ id: string; before: VersionRow; next: Record<string, unknown> }> = [];
     for (const entry of applied.updated) {
@@ -336,7 +337,7 @@ export class UpdateTechnologyVersionsAiMutationOperation implements AiMutationOp
       });
     }
     return {
-      targetEntityType: 'technologies',
+      targetEntityType: softwareEntityType(technology.kind),
       targetEntityId: technology.id,
       mutationInput: {
         technology_ref: technology.ref,

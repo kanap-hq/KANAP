@@ -10,6 +10,10 @@ import ItOperationsSettingsPage from './ItOperationsSettingsPage';
 
 const rights = vi.hoisted(() => ({ settings: true, infrastructureAdmin: false }));
 
+const features = vi.hoisted(() => ({ vulnerabilityFeed: false }));
+vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
+vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { features } }) }));
+
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (
@@ -39,6 +43,7 @@ vi.mock('../../hooks/useLocationOptions', () => ({
   useLocationOptions: () => ({ data: [] }),
 }));
 
+vi.mock('./GlpiMatchesPanel', () => ({ GlpiMatchesPanel: () => <div>glpi panel</div> }));
 vi.mock('./NetboxSyncPage', () => ({
   NetboxSyncPanel: () => <div>netbox panel</div>,
 }));
@@ -79,6 +84,7 @@ describe('IT settings tabs', () => {
   afterEach(() => {
     rights.settings = true;
     rights.infrastructureAdmin = false;
+    features.vulnerabilityFeed = false;
   });
 
   it('opens Lists, in the address, for someone who can read the lists', async () => {
@@ -104,6 +110,17 @@ describe('IT settings tabs', () => {
     await waitFor(() => expect(path()).toBe('/it/settings/netbox'));
     expect(params().get('state')).toBe('missing');
     expect(params().has('tab')).toBe(false);
+  });
+
+  it.each([true, false])('has GLPI beside Netbox for an infrastructure administrator (with the lists: %s)', async (lists) => {
+    rights.settings = lists;
+    rights.infrastructureAdmin = true;
+    renderPage('/it/settings/netbox');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent).slice(-2)).toEqual(['Netbox', 'GLPI']);
+    fireEvent.click(screen.getByRole('tab', { name: 'GLPI' }));
+    expect(screen.getByText('glpi panel')).toBeInTheDocument();
+    expect(screen.queryByText('netbox panel')).not.toBeInTheDocument();
+    await waitFor(() => expect(path()).toBe('/it/settings/glpi'));
   });
 
   it('replaces the former ?tab=netbox, shows both tabs and keeps the Netbox record filter when switching', async () => {
@@ -137,6 +154,19 @@ describe('IT settings tabs', () => {
     expect(screen.queryByText('netbox panel')).not.toBeInTheDocument();
     await waitFor(() => expect(path()).toBe('/it/settings/lists'));
     expect(params().get('state')).toBe('error');
+  });
+
+  it('shows the Vulnerabilities tab only while the feed is on', async () => {
+    const first = renderPage('/it/settings/vulnerabilities');
+    expect(screen.queryByRole('tab', { name: 'Vulnerabilities' })).not.toBeInTheDocument();
+    await waitFor(() => expect(path()).toBe('/it/settings/lists'));
+    first.unmount();
+
+    features.vulnerabilityFeed = true;
+    renderPage('/it/settings/vulnerabilities');
+    expect(screen.getByRole('tab', { name: 'Vulnerabilities', selected: true })).toBeInTheDocument();
+    expect(screen.queryByText('Servers & connections')).not.toBeVisible();
+    expect(path()).toBe('/it/settings/vulnerabilities');
   });
 
   it('replaces an unknown tab with the first one the person may open', async () => {

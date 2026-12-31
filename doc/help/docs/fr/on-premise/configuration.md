@@ -468,7 +468,7 @@ Chaque utilisateur l'ouvre, confirme, puis se connecte à Kadratis comme décrit
 
 ## Facultatif : vulnérabilités { #optional-vulnerabilities }
 
-La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail, les compteurs de vulnérabilités des technologies, des actifs et des applications, la tuile **Vulnérabilités du parc** du tableau de bord et les réponses de Kad sur les vulnérabilités sont désactivés par défaut sur site. Une fois activé, Kadratis lit deux sources toutes les 6 heures : les vulnérabilités publiées par la NVD (la base nationale des vulnérabilités des États-Unis), pour les produits CPE que nomment vos technologies, et la liste CVE.org, où les éditeurs rédigent les fiches de leurs propres produits. Le même interrupteur lit les signaux d'exploitation : le catalogue CISA des vulnérabilités exploitées connues, la base européenne des vulnérabilités de l'ENISA (catalogue européen et identifiants EUVD) et les scores EPSS du jour.
+La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail, les compteurs de vulnérabilités des technologies, des actifs et des applications, la tuile **Vulnérabilités du parc** du tableau de bord et les réponses de Kad sur les vulnérabilités sont désactivés par défaut sur site. Une fois activé, Kadratis lit trois sources toutes les 6 heures : les vulnérabilités publiées par la NVD (la base nationale des vulnérabilités des États-Unis), pour les produits CPE que nomment vos technologies, la liste CVE.org, où les éditeurs rédigent les fiches de leurs propres produits, et les correctifs annoncés par les éditeurs, un fichier public signé par Kadratis qui couvre certains produits seulement. Le même interrupteur lit les signaux d'exploitation : le catalogue CISA des vulnérabilités exploitées connues, la base européenne des vulnérabilités de l'ENISA (catalogue européen et identifiants EUVD) et les scores EPSS du jour.
 
 | Variable | Description | Défaut |
 |----------|-------------|---------|
@@ -478,6 +478,10 @@ La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail,
 | `KEV_FEED_URL` | Adresse d'un miroir du catalogue CISA des vulnérabilités exploitées connues. Par défaut, c'est le miroir GitHub de la CISA, car `www.cisa.gov` refuse les adresses de centres de données. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Adresse d'un miroir des scores EPSS du jour. L'EPSS est décrit sur [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse d'un miroir de la base européenne des vulnérabilités de l'ENISA (catalogue européen et correspondance EUVD). | `https://euvdservices.enisa.europa.eu` |
+| `LINUX_PACKAGES_FEED_ENABLED` | Désactive les seuls correctifs des paquets des distributions Linux (`false`), pendant que les autres sources continuent. | La valeur de `VULNERABILITY_FEED_ENABLED` |
+| `LINUX_PACKAGES_FEED_URL` | Un miroir des avis et des listes de paquets des distributions Linux : une adresse http(s) ou le chemin absolu d'un dossier monté dans le conteneur `api`. Voir [Paquets Linux depuis un miroir](#linux-packages-mirror). | *non défini* |
+| `KADRATIS_FEED_ENABLED` | Désactive les seuls correctifs annoncés par les éditeurs (`false`), pendant que les autres sources continuent. | La valeur de `VULNERABILITY_FEED_ENABLED` |
+| `KADRATIS_FEED_URL` | Adresse d'un miroir des avis Kadratis : le dossier qui sert `feed.json.gz` et `feed.json.gz.sig` tels quels, sans en-tête `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
 | `CVE_LIST_FEED_ENABLED` | Désactive la seule liste CVE.org (`false`), pendant que les autres sources continuent. | La valeur de `VULNERABILITY_FEED_ENABLED` |
 | `CVE_LIST_EXPORT_URL` | Un miroir de la liste CVE.org : une adresse http(s) ou le chemin absolu d'un fichier monté dans le conteneur `api`. Il désigne le zip de l'export complet de cvelistV5 : le fichier `*_all_CVEs_at_midnight.zip.zip` des releases GitHub, ou le zip qu'il contient. Kadratis relit tout le fichier à chaque changement, sans les changements quotidiens entre deux. | *non défini* |
 | `CVE_LIST_RELEASES_URL` | Adresse de l'API des releases GitHub de la liste CVE.org. À changer seulement derrière un proxy qui la réécrit. | `https://api.github.com/repos/CVEProject/cvelistV5/releases` |
@@ -486,13 +490,44 @@ La page [Vulnérabilités](../vulnerabilities.md), ses notifications par e-mail,
 Remarques :
 
 - L'API a besoin d'un accès HTTPS sortant, port 443, vers `services.nvd.nist.gov`, `raw.githubusercontent.com`, `epss.empiricalsecurity.com` et `euvdservices.enisa.europa.eu`, ou vers vos miroirs (voir [Règles de pare-feu](#regles-de-pare-feu)).
+- Pour les serveurs Linux dont l'inventaire liste les paquets, et pour les conteneurs des applications, l'API lit aussi les avis de leurs distributions : accès HTTPS sortant, port 443, vers `security-metadata.canonical.com` et `archive.ubuntu.com` (Ubuntu), `osv-vulnerabilities.storage.googleapis.com` (Debian, Red Hat, AlmaLinux, SUSE, Alpine), `deb.debian.org` (Debian) et `dl-cdn.alpinelinux.org` (Alpine). Sans eux ni [miroir](#linux-packages-mirror), les paquets ne sont pas examinés et la fiche de chaque serveur ou application le dit.
+- Lire les avis d'Ubuntu prend de la mémoire pendant moins d'une minute par jour : environ 150 Mo de plus dans l'API, et 65 Mo pour le programme `unxz` qu'elle lance dans le même conteneur.
+- Une adresse qui redirige les avis ou les listes de paquets vers un autre hôte est refusée : `LINUX_PACKAGES_FEED_URL` donne l'adresse finale d'un miroir. Une adresse avec un nom d'utilisateur et un mot de passe (`https://user:password@…`) est refusée aussi, et l'API le dit à son démarrage.
 - Sans miroir, la liste CVE.org vient des releases GitHub : l'export complet à la première lecture (environ 640 Mo, lus en une minute environ), puis les changements du jour, de 0,5 à 13 Mo par jour. L'API a besoin d'un accès HTTPS sortant, port 443, vers `api.github.com`, `github.com` et `release-assets.githubusercontent.com`.
 - La liste CVE.org occupe environ 700 Mo de plus dans la base. Pendant la première lecture, le conteneur `api` a besoin d'environ 1,4 Go d'espace disque temporaire.
-- Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé.
+- Un serveur sans accès réseau lit la liste depuis un fichier : indiquez son chemin dans `CVE_LIST_EXPORT_URL`, et déposez-y un nouvel export à la fréquence de votre choix. Les données sont aussi fraîches que le dernier fichier déposé, et Kadratis affiche la date de ce fichier comme date de la lecture.
 - Une adresse de miroir vide garde l'adresse par défaut. Une source que le serveur ne joint pas laisse ses colonnes en l'état et est nommée dans le résumé de la tâche. Les autres sources continuent.
 - Les notifications par e-mail demandent aussi que l'envoi d'e-mails soit configuré (Resend ou SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED` et `NVD_API_KEY` peuvent aussi se définir sur la page [Flux externes](../external-feeds.md), qui les applique aussitôt. Une valeur définie dans ce fichier l'emporte et y apparaît verrouillée.
 - Redémarrez l'API après avoir changé ces valeurs dans le fichier.
+
+### Paquets Linux depuis un miroir { #linux-packages-mirror }
+
+`LINUX_PACKAGES_FEED_URL` désigne un serveur web ou un dossier qui contient les fichiers ci-dessous, chacun sous son hôte et son chemin. Ne copiez que les fichiers des distributions et des versions que vos serveurs et conteneurs utilisent.
+
+| Distribution | Fichiers |
+|--------------|-------|
+| Ubuntu | `security-metadata.canonical.com/osv/osv-all.tar.xz`, une fois pour toutes les versions |
+| Chaque version d'Ubuntu | `archive.ubuntu.com/ubuntu/dists/<name>/<part>/binary-amd64/Packages.xz`, huit fichiers : `<name>` est la version (`noble` pour 24.04), puis la même avec `-updates` (`noble-updates`), et `<part>` vaut `main`, `universe`, `restricted` et `multiverse` |
+| Debian | `osv-vulnerabilities.storage.googleapis.com/Debian/all.zip`, une fois pour toutes les versions |
+| Chaque version de Debian | `deb.debian.org/debian/dists/<name>/main/binary-amd64/Packages.xz` et `deb.debian.org/debian-security/dists/<name>-security/main/binary-amd64/Packages.xz` (`bookworm` pour 12) |
+| Red Hat | `osv-vulnerabilities.storage.googleapis.com/Red Hat/all.zip` |
+| AlmaLinux | `osv-vulnerabilities.storage.googleapis.com/AlmaLinux/all.zip` |
+| SUSE | `osv-vulnerabilities.storage.googleapis.com/SUSE/all.zip`, une fois pour toutes les versions |
+| Alpine | `osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip`, une fois pour toutes les versions |
+| Chaque version d'Alpine | `dl-cdn.alpinelinux.org/alpine/v<version>/main/x86_64/APKINDEX.tar.gz` et le même avec `community` (`v3.22` pour 3.22) |
+
+Sur un ordinateur qui a accès à internet, `wget -x -N` range les fichiers de cette façon et ne télécharge de nouveau que ceux qui ont changé :
+
+```bash
+wget -x -N https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip \
+  https://deb.debian.org/debian/dists/bookworm/main/binary-amd64/Packages.xz \
+  https://deb.debian.org/debian-security/dists/bookworm-security/main/binary-amd64/Packages.xz
+```
+
+Une adresse web est interrogée une fois par jour. Les fichiers d'un dossier sont lus à l'exécution de la tâche `vulnerability-feed` qui suit leur changement, et les données sont aussi fraîches que les derniers fichiers copiés. Un fichier manquant est nommé sur la page [Flux externes](../external-feeds.md).
+
+Kadratis affiche la date des avis copiés (`Last-Modified` sur un serveur web, la date de modification dans un dossier) comme date de la lecture, et avertit quand elle a plus de 14 jours. `wget -N` garde la date de l'éditeur, et certaines distributions, comme AlmaLinux et Alpine, peuvent ne rien publier pendant plusieurs jours. Pour une copie de la liste CVE.org, publiée chaque jour, l'avertissement vient après trois jours.
 
 ## Facultatif : catalogue des technologies { #optional-technology-catalog }
 
@@ -695,6 +730,10 @@ S3_FORCE_PATH_STYLE=false
 # KEV_FEED_URL=
 # EPSS_FEED_URL=
 # EUVD_BASE_URL=
+# KADRATIS_FEED_ENABLED=
+# KADRATIS_FEED_URL=
+# LINUX_PACKAGES_FEED_ENABLED=
+# LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=
 # CVE_LIST_EXPORT_URL=
 # CVE_LIST_RELEASES_URL=
@@ -856,10 +895,11 @@ Nécessaire uniquement si la fonction correspondante est activée.
 | `claude.ai` | 443 | Lit la description de Claude, Claude Desktop ou Claude Code quand un utilisateur le connecte via MCP sans clé | Si `AI_MCP_ENABLED=true` et que des utilisateurs se connectent via OAuth (inutile pour les clés API) |
 | `chatgpt.com`, `grok.com` | 443 | Lit la description de ChatGPT ou de Grok quand un utilisateur le connecte via MCP sans clé | Comme pour `claude.ai` |
 | `services.nvd.nist.gov`, ou votre miroir | 443 | Vulnérabilités publiées (NVD) | Si `VULNERABILITY_FEED_ENABLED=true` |
-| `raw.githubusercontent.com`, ou votre miroir | 443 | Catalogue CISA des vulnérabilités exploitées connues (miroir GitHub de la CISA) | Si `VULNERABILITY_FEED_ENABLED=true` |
+| `raw.githubusercontent.com`, ou votre miroir | 443 | Catalogue CISA des vulnérabilités exploitées connues (miroir GitHub de la CISA) et avis Kadratis | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com`, ou votre miroir | 443 | Scores EPSS du jour | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, ou votre miroir | 443 | Base européenne des vulnérabilités (ENISA) : catalogue européen et identifiants EUVD | Si `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | La liste CVE.org (fiches rédigées par les éditeurs) | Si `VULNERABILITY_FEED_ENABLED=true`, sauf si `CVE_LIST_FEED_ENABLED=false` ou si `CVE_LIST_EXPORT_URL` désigne un miroir |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Avis de sécurité d'Ubuntu, Debian, Red Hat, AlmaLinux, SUSE et Alpine, et listes de paquets d'Ubuntu, Debian et Alpine | Si `VULNERABILITY_FEED_ENABLED=true` et qu'un inventaire liste les paquets de serveurs Linux, ou qu'une application a des conteneurs, sauf si `LINUX_PACKAGES_FEED_ENABLED=false` ou si `LINUX_PACKAGES_FEED_URL` désigne un miroir |
 | `endoflife.date`, ou votre miroir | 443 | Versions et dates de fin de support du catalogue des technologies | Si `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Taux de change annuels | Facultatif |
 | `open.er-api.com` | 443 | Taux de change au comptant | Facultatif |
@@ -899,6 +939,8 @@ L'API exécute les tâches planifiées ci-dessous. Les heures ci-dessous sont le
 | `ai-mutation-preview-expiration` | Toutes les 5 minutes | Fait expirer les aperçus de modifications par l'IA que personne n'a approuvés à temps. |
 | `ai-helpdesk-glpi-new-ticket-ingestion` | Toutes les 5 minutes | Lit les nouveaux tickets GLPI pour l'agent de helpdesk. |
 | `ai-sre-monitoring-alert-ingestion` | Toutes les 5 minutes | Lit les nouvelles alertes de l'outil de supervision connecté pour l'agent SRE. |
+| `glpi-inventory-read` | Toutes les 6 heures | Lit l'inventaire des logiciels du GLPI connecté et met à jour les serveurs déjà décidés. |
+| `kad-inventory-review` | Toutes les 5 minutes, et au démarrage | Reprend les vérifications d'inventaire de Kad qu'un arrêt ou une limite a interrompues. |
 | `netbox-inventory-sync` | Toutes les heures | Garde les actifs alignés sur l'inventaire Netbox connecté. |
 
 Les tâches des fonctions Entra, Netbox, GLPI, supervision et IA n'ont rien à faire tant que la fonction correspondante n'est pas configurée.

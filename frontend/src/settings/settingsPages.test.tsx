@@ -395,6 +395,13 @@ describe('settings page registry', () => {
     expect(entry.settingKeys).toEqual(expect.arrayContaining(['admin:branding.fields.useWorkspaceName', 'admin:branding.fields.useLightLogoInDark']));
   });
 
+  it('names the settings of the vulnerabilities tab among its setting keys', () => {
+    const entry = SETTINGS_PAGES.find((item) => item.id === 'it.settings-vulnerabilities')!;
+    expect(entry.settingKeys).toEqual(expect.arrayContaining([
+      'it:pages.netbox.mappings.operatingSystems', 'it:pages.vulnerabilities.columns.severity', 'it:pages.settings.vulnerabilities.mailToConfirm',
+    ]));
+  });
+
   it('names every list of the IT landscape lists page, and its classification group, among its setting keys', () => {
     const entry = SETTINGS_PAGES.find((item) => item.id === LISTS_PAGE_ID)!;
     const titles = ['it:pages.settings.groups.classification.title', ...allListIds.map((id) => `it:pages.settings.lists.${id}.title`)];

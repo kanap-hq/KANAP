@@ -390,6 +390,9 @@ export class NetboxClient {
     params: Record<string, string>,
     timeoutMs: number,
   ): Promise<unknown> {
+    if (connection.until != null && Date.now() >= connection.until) {
+      throw new NetboxApiError('reading_too_long', 'Netbox took too long to give its inventory.');
+    }
     const url = new URL(`${normalizeNetboxBaseUrl(connection.baseUrl)}${path}`);
     for (const [key, value] of Object.entries(params)) {
       url.searchParams.set(key, value);

@@ -167,7 +167,7 @@ Click any row to open the workspace. The workspace has a **header** with quick m
 
 An address that names no asset opens an **Asset not found** page, with a link back to the list.
 
-The tabs are **Overview**, **Operations**, **Network**, **Hardware** (physical asset types only), **Dependencies**, **Relations** and **History** (the changes made to the asset, see [Record history](record-history.md)). A new asset shows only its title, its type and its location. All tabs open once the asset is created.
+The tabs are **Overview**, **Operations**, **Vulnerabilities** (when vulnerabilities are followed), **Network**, **Hardware** (physical asset types only), **Dependencies**, **Relations** and **History** (the changes made to the asset, see [Record history](record-history.md)). A new asset shows only its title, its type and its location. All tabs open once the asset is created.
 
 **Values no longer offered**: The type, the lifecycle, the domain, the administration zone, the type and the subnet of an IP address, and the role of a server in a deployment list the values still offered in [IT Landscape Settings](it-ops-settings.md). A value with **Stop offering** ticked stays on the assets that already have it, which keep it when they are saved. The other assets cannot take it, on this page, in a CSV import or through Kad.
 
@@ -229,7 +229,7 @@ The Overview tab is the asset's home page.
 
 ### Operations { #operations }
 
-The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, the technologies it carries and their vulnerabilities. It opens once the asset is created.
+The Operations tab shows the cluster of the asset and what runs on it: the applications it hosts, and the technologies and utilities it carries. It opens once the asset is created.
 
 **Cluster**, at the top of the tab:
 
@@ -256,17 +256,21 @@ On a member, an application assigned to its cluster shows "via" the cluster's na
 
 On a cluster, when an application is assigned directly to each of its members in service, a line under the table names them, with **Assign to the cluster**. After a confirmation, the cluster takes the assignment and the members' own assignments are removed. The application then stays available as long as one member stands.
 
-**Technologies**: what the server carries, for example Windows Server, SQL Server, vSphere or Active Directory. Columns: **Ref**, **Name**, **Family**, **Version** and, when the server carries a technology through another one, **Via**.
+**Technologies**: what the server carries, for example Windows Server, SQL Server, ESXi or Active Directory. Columns: **Ref**, **Name**, **Family**, **Version** and, when the server carries a technology through another one, **Via**.
 
 - **Operating system**: the server's operating system is one of its technologies, of the **Operating system** family. It comes first in the list, with "Operating system" after its name. See [Operating system](#operating-system) below.
-- **Version**: shown in orange when support ends within 12 months or only extended support remains, and in red once every end date has passed. Hover it to see the end of standard and extended support.
+- **Version**: the [exact version](technologies.md#exact-version) when it is recorded, otherwise the version. Shown in orange when support ends within 12 months or only extended support remains, and in red once every end date has passed. Hover it to see the end of standard and extended support.
 - A technology installed on this server can be removed with the cross at the end of its row.
 - On a cluster, a technology installed on its members shows once per version, with the members that carry it under **Via**. Such a row follows the installation and is removed there.
 - A technology that only comes from the host this server runs in, such as the ESXi of its host, is the underlying platform. It sits under a closed line at the end of the table, **Underlying platform (n)**, with the host under **Via**. Click the line to show it. These rows are not counted in the section.
 - **Add** (`infrastructure:member`) opens a search for a technology, then the version picker: choose a version, **Version unknown**, or type a new label and pick **Add version "…"** to create it. A typed label can also find a version you already have, such as `22.04` for `22.04 LTS`: see [Version labels](technologies.md#version-labels). Each change saves at once.
-- **Change a version** (`infrastructure:member`): click the version of an installed technology, or the pencil at the end of its row. The same version picker opens.
+- **Change a version** (`infrastructure:member`): click the version of an installed technology, or the pencil at the end of its row. The same version picker opens. Its **Exact version** field takes the number installed, such as `10.0.17763.5329`: see [Exact version](technologies.md#exact-version).
 
 The notes of an installation are changed from the technology's **Servers** tab. See [Technologies](technologies.md#servers).
+
+The [tracked software](applications.md#tracked-software) of an application shows in this table too, under the name and the reference of the application, with **Application** as its family. Change its version on the application.
+
+**Utilities (n)**, a closed line under the table, holds the [utilities](utilities.md) installed on this asset. Click it to see their reference, name and version. When vulnerabilities are followed, the last column gives the vulnerabilities to review that are in the alerts. For a utility out of the alerts, **See** opens the [Vulnerabilities](vulnerabilities.md) page with all of them. They add nothing to the counts of the asset while they are out of the alerts.
 
 #### Operating system
 
@@ -274,7 +278,7 @@ A server has one operating system: a technology of the **Operating system** fami
 
 - **Add** it like any technology. When the server has no operating system yet, the first technology of that family you add becomes it.
 - **Remove** it with its cross. If another technology of the family stays on the server, that one becomes the operating system.
-- **Change the version** by clicking it, as for any technology.
+- **Change the version** or the exact version by clicking it, as for any technology.
 - A **cluster** that has members has no operating system: each member has its own. A cluster without members can carry one, set by an import or the assistant. On the screen, a technology of that family added to a cluster stays a plain technology.
 - Adding the first members to a cluster that has an operating system asks **Remove the operating system?**. **Remove and save** removes it and saves the members. Cancel and nothing is saved.
 
@@ -282,17 +286,21 @@ To make VMware ESXi or FortiOS the operating system of a host, put that technolo
 
 The operating system shows in the **OS** column of the list, in the cluster members table and on the [Connection Map](connection-map.md). Its versions and end of support dates come from the technology: see [Technologies](technologies.md).
 
-#### Vulnerabilities
+### Vulnerabilities { #asset-vulnerabilities }
 
-When vulnerabilities are followed, the last section of the tab lists the vulnerabilities still to review on the technologies recorded on this asset, in the alerts. The count next to the title is the number of distinct vulnerabilities to review: click it to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per technology and version:
+This tab shows when vulnerabilities are followed. It lists the vulnerabilities still to review on the software recorded on this asset, in the alerts. Its badge and the count next to the title give the number of distinct vulnerabilities to review: click the count to open the [Vulnerabilities](vulnerabilities.md) page filtered on the asset. One line per software and version:
 
 | Column | What it shows |
 |---|---|
-| **Technology**, **Version** | The technology and its version. **Version not recorded (potentially concerned)** when the asset names no version |
+| **Software**, **Version** | The software and its exact version, or its version where no number is recorded. With several numbers, the cell shows the first one and how many more: hover to read them. **Version not recorded (potentially concerned)** when the asset names no version |
 | **Crit.**, **High**, **Med.**, **Low**, **N/R** | One column per severity (Critical, High, Medium, Low, Not rated, the full name in a tooltip on the header): the vulnerabilities still to review. A vulnerability rated **None** counts with **Low** |
 | **Total** | The distinct vulnerabilities still to review on this line |
 
-**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the asset and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system at first, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this asset, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. A retired asset has no section.
+**See** opens the [Vulnerabilities](vulnerabilities.md) page filtered on the asset and the technology. When nothing is left to review, the section says so in one line. Vulnerabilities out of the alerts, such as those of an operating system whose exact version is not recorded, are not counted: a line under the table gives their number, for example "12 vulnerabilities excluded from alerts", and opens the Vulnerabilities page on them. While the first read of a product from the NVD, or the match of a technology just recorded on this asset, is still running, the section says "Searching for vulnerabilities…" and fills in on its own. When the search cannot be completed, the section says so. For an asset out of service, the tab says that its vulnerabilities are not counted.
+
+A question mark beside a version means that the exact number is missing and that some vulnerabilities may already be fixed. Click the version to go where you enter it. See [Exact number unknown](vulnerabilities.md#exact-number-unknown).
+
+On a Linux server whose inventory lists its packages, **Linux packages to update** follows: one line per package, with the installed version, the version to install, and the vulnerabilities that update closes. The exploited ones come first. Click a package to open it in [What to update first](vulnerabilities.md#to-update). Under the table, a line says how many packages were examined, how many were not recognised, and how many known vulnerabilities have no published fix or are not assessed yet by the distribution. For Red Hat, AlmaLinux, SUSE, Alpine and Debian 11, which publish only the vulnerabilities they fixed, the line says so in place of that number. When the packages are not examined, the line gives the reason, for example a distribution Kadratis does not read. See [Linux packages](vulnerabilities.md#linux-packages).
 
 On a **cluster**, **On its members** lists apart the technologies of its members, one line per technology and version, with the members that carry it in the **Asset** column. A cluster counts the vulnerabilities of its members in service with its own: the count of the section, the header badge (its tooltip says "members included") and the column of the list. The **See** of a line opens the page on the member that carries it.
 
@@ -488,6 +496,7 @@ For an existing asset, the host name and the IP addresses are checked again only
 | `admin_zone` | Administration zone | No | Accepts code or label from Settings |
 | `aliases` | DNS aliases | No | Comma-separated list |
 | `operating_system` | Operating system | No | The technology name, with its version (`Windows Server 2019`). See below |
+| `operating_system_installed_version` | Operating system exact version | No | The exact version installed (`10.0.17763.5329`), 100 characters at most. See below |
 | `cluster` | Cluster Membership | No | The names of the clusters the asset is a member of, separated by commas. See below |
 | `notes` | The description on the record | No | |
 
@@ -518,6 +527,8 @@ The system automatically normalizes values during import, so `Virtual Machine`, 
 
 **Operating system**: the `operating_system` column holds the technology name followed by its version, as the export writes it (`Windows Server 2019`, `Ubuntu 24.04 LTS`). On import, Kadratis looks for the technology among yours, then in the catalog, and records the version. The version label follows the rule of [Version labels](technologies.md#version-labels): `Ubuntu 22.04` finds the version `22.04 LTS`, and `Windows Server 2022 Datacenter` finds `2022`. **Preflight** lists such a match with the other matches, and names each version the load will create. A technology or a version it does not find is created, so check the spelling first. `Ubuntu 22.04.3 LTS` creates its own version. The value becomes the server's operating system.
 
+**Operating system exact version**: the `operating_system_installed_version` column holds the [exact version](technologies.md#exact-version) of that operating system. The server needs an operating system, in the file or already recorded: otherwise the import refuses the row. When the file changes the operating system and leaves this cell empty, the stored exact version stays if it belongs to the new version, and is cleared otherwise. The report warns you when a number looks like one of another version.
+
 **Cluster Membership**: the `cluster` column names the clusters of the asset, separated by commas (`ESX-PROD, SQL-CLUSTER`). Case does not matter, and neither do accents when you can read the servers. See [Names of records](csv-files.md#names-of-records). The export writes the clusters the asset is a member of. On import:
 
 - A filled cell is the whole list: the asset joins the clusters it names and leaves the clusters it does not name.
@@ -532,6 +543,7 @@ Assets are matched by **name** (case-insensitive). When a match is found, an emp
 
 - `location_reference`, `kind` and `environment` are required for a new asset only. On a stored asset, an empty cell keeps them.
 - `-` in `operating_system` removes the operating system of the server.
+- `-` in `operating_system_installed_version` clears the exact version only.
 - For the IP address columns, only the sub-columns in the file are applied. `-` in a type or a subnet clears that value. `-` in an address takes the whole entry out, with its type and its subnet.
 - The name, the `id`, the status, the type, `is_cluster` and the other required fields cannot be cleared: `-` there refuses the row, and the message names the column.
 

@@ -26,6 +26,7 @@ import {
   AiPreparedMutationPreview,
 } from '../ai-mutation-operation.types';
 import { previewTarget } from '../ai-preview-target';
+import { RECORD_KINDS, kindAnd, softwareReferenceSql } from '../../../technologies/software-kind';
 
 type LinkKind = 'assets' | 'applications' | 'technologies';
 const LINK_KINDS: LinkKind[] = ['assets', 'applications', 'technologies'];
@@ -450,23 +451,25 @@ export class UpdateIncidentLinksAiMutationOperation implements AiMutationOperati
       ]
       : kind === 'applications'
         ? ['COALESCE(target.sequential_id, \'\')', 'COALESCE(target.name, \'\')']
-        : ['(\'TEC-\' || target.item_number)', 'COALESCE(target.name, \'\')'];
+        : [softwareReferenceSql('target'), 'COALESCE(target.name, \'\')'];
     const matches = aliases.map((alias) => `LOWER(BTRIM(${alias})) = LOWER(${nameRef}::text)`).join('\n          OR ');
     const reference = kind === 'assets'
       ? 'target.asset_reference'
       : kind === 'applications'
         ? 'target.sequential_id'
-        : `'TEC-' || target.item_number`;
+        : softwareReferenceSql('target');
     const scope = kind === 'applications' && options.applicationScope
       ? ` AND ${applicationParticipantCondition('target', binder(params)(options.applicationScope.userId))}`
       : '';
     const table = kind === 'assets' ? 'assets' : kind === 'applications' ? 'applications' : 'technologies';
+    // The incident may hold a utility, linked when it was a technology: it can be named, to be unlinked.
+    const kinds = kind === 'technologies' ? kindAnd('target', RECORD_KINDS) : '';
     const rows: Array<{ id: string; reference: string | null; name: string }> = await context.manager.query(
       `SELECT target.id, ${reference} AS reference, target.name
          FROM ${table} target
         WHERE target.tenant_id = $1
           AND (${uuidSql}${matches})
-          ${scope}
+          ${scope}${kinds}
         ORDER BY LOWER(COALESCE(target.name, '')), target.id
         LIMIT 6`,
       params,
@@ -505,7 +508,7 @@ export class UpdateIncidentLinksAiMutationOperation implements AiMutationOperati
       ? 'target.asset_reference'
       : kind === 'applications'
         ? 'target.sequential_id'
-        : `'TEC-' || target.item_number`;
+        : softwareReferenceSql('target');
     const table = kind === 'assets' ? 'assets' : kind === 'applications' ? 'applications' : 'technologies';
     const linkTable = kind === 'assets' ? 'incident_assets' : kind === 'applications' ? 'incident_applications' : 'incident_technologies';
     const linkColumn = kind === 'assets' ? 'asset_id' : kind === 'applications' ? 'application_id' : 'technology_id';

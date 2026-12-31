@@ -21,6 +21,10 @@ export type NetboxNoticeCode =
   | 'os_not_in_catalog'
   | 'os_ambiguous'
   | 'os_cluster_with_members'
+  // --- the other inventory ---
+  | 'os_held_by_glpi'
+  | 'os_taken_from_glpi'
+  | 'missing_seen_by_glpi'
   // No longer emitted: a name whose end is not a known DNS suffix is kept
   // whole as the host name. Records written by earlier builds still carry the
   // code, so it stays readable.
@@ -79,6 +83,12 @@ const TEXTS: Record<NetboxNoticeCode, (params: Record<string, string>) => string
     `The operating system "${p.value}" matches more than one entry in the IT settings, so it was left unchanged.`,
   os_cluster_with_members: (p) =>
     `This asset is a cluster with members, so the operating system "${p.value}" was left out.`,
+  os_held_by_glpi: (p) =>
+    `GLPI says ${p.glpi_os} and Netbox says ${p.netbox_os}. The operating system read by GLPI is kept.`,
+  os_taken_from_glpi: (p) =>
+    `GLPI no longer reads this server: the operating system now comes from Netbox (${p.netbox_os} instead of ${p.glpi_os}).`,
+  missing_seen_by_glpi: () =>
+    'This object is no longer in Netbox, but GLPI still sees the server.',
   domain_not_in_catalog: (p) =>
     `The domain "${p.value}" is not in the IT settings, so it was left unchanged.`,
   hostname_invalid: (p) =>
@@ -140,6 +150,9 @@ const NOTICE_PRIORITY: Record<NetboxNoticeCode, 1 | 2 | 3> = {
   os_not_in_catalog: 1,
   os_ambiguous: 1,
   os_cluster_with_members: 1,
+  os_held_by_glpi: 1,
+  os_taken_from_glpi: 1,
+  missing_seen_by_glpi: 3,
   domain_not_in_catalog: 1,
   hostname_invalid: 1,
   status_not_mapped: 1,
@@ -167,6 +180,8 @@ const PREVIEW_ONLY_NOTICES: ReadonlySet<NetboxNoticeCode> = new Set<NetboxNotice
 export function primaryNotice(notices: NetboxNotice[]): NetboxNotice | null {
   let best: NetboxNotice | null = null;
   let bestRank = 0;
+  // Its two values stay on the record whatever wins: the inventory lists read them there.
+  const held = notices.find(({ code }) => code === 'os_held_by_glpi');
   for (const notice of notices) {
     if (PREVIEW_ONLY_NOTICES.has(notice.code)) continue;
     const rank = NOTICE_PRIORITY[notice.code] ?? 1;
@@ -175,7 +190,7 @@ export function primaryNotice(notices: NetboxNotice[]): NetboxNotice | null {
       bestRank = rank;
     }
   }
-  return best;
+  return best && held && best !== held ? { ...best, params: { ...best.params, ...held.params } } : best;
 }
 
 /** Builds a notice, English wording included. */

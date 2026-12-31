@@ -140,7 +140,7 @@ async function testTechnologies() {
     const contractsOnly = req({ contracts: 'admin' });
 
     await controller.bulkReplaceTechnologies(a.contractId, { technology_ids: [a.techId] }, reader);
-    assert.deepEqual(await controller.listTechnologies(a.contractId, reader), { items: [{ id: a.techId, name: 'Relations tech ctrel-tech', reference: 'TEC-3' }] });
+    assert.deepEqual(await controller.listTechnologies(a.contractId, reader), { items: [{ id: a.techId, name: 'Relations tech ctrel-tech', reference: 'TEC-3', kind: 'technology' }] });
     assert.deepEqual(audit.entries.map((entry) => entry.table), ['technology_contracts']);
     await svc.replaceRelations(a.contractId, 'applications', [a.appId], 'user', { manager: runner.manager });
 

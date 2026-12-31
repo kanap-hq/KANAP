@@ -47,10 +47,11 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
   const yearly = new Set<string>();
   const monthly = new Set<string>();
 
-  headers.forEach((raw) => {
+  headers.forEach((raw, index) => {
     const header = raw.trim().replace(/^\uFEFF/, '');
     if (header === '') {
       slots.push(null);
+      if (schema.lenientHeaders) { ignoredColumns.push(`#${index + 1}`); return; }
       refuse('A column header is empty.', { code: 'CSV_HEADER_EMPTY' });
       return;
     }
@@ -108,11 +109,13 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
       return;
     }
 
-    const key = looseKey(header);
-    const field = schema.fields.find((name) => looseKey(name) === key || (schema.fieldLabels?.[name] ?? []).some((label) => looseKey(label) === key));
+    const keyOf = schema.lenientHeaders ? (title: string) => looseKey(title.normalize('NFD').replace(/\p{M}/gu, '')) : looseKey;
+    const key = keyOf(header);
+    const field = schema.fields.find((name) => keyOf(name) === key || (schema.fieldLabels?.[name] ?? []).some((label) => keyOf(label) === key));
     if (field) {
       if (seenFields.has(field)) {
         slots.push(null);
+        if (schema.lenientHeaders) { ignoredColumns.push(header); return; }
         refuse(`Column '${header}' appears twice.`, { code: 'CSV_HEADER_DUPLICATE_COLUMN', params: { columns: field } });
         return;
       }
@@ -140,6 +143,9 @@ export function classifyHeaders(headers: readonly string[], schema: CsvReadSchem
 
 /** Programmer errors in the schema, thrown before the file is read. */
 export function validateSchema(schema: CsvReadSchema): void {
+  if (schema.onRow && (schema.amounts || schema.dateFields?.length || schema.conventionHint)) {
+    throw new Error('A file read row by row has no date, amount or language column.');
+  }
   const fields = new Map<string, string>();
   for (const field of schema.fields) {
     const key = looseKey(field);

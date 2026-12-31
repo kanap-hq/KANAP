@@ -135,7 +135,7 @@ describe('record history locales', () => {
       'converted_from_application', 'moved', 'catalog_key', 'catalog_state', 'cve_names', 'cpe_version',
       'build_prefixes', 'standard_support_end', 'extended_support_end', 'vulnerability_alerts_effective',
       'owner_type', 'application_id', 'technology_version_id', 'is_operating_system', 'cve_id', 'state', 'note',
-      'vulnerability_state',
+      'vulnerability_state', 'newly_concerned_versions',
       // The supplier and contact fields of lot 2 family B.
       'erp_supplier_id', 'is_primary', 'job_title', 'supplier_role', 'active', 'phone', 'mobile', 'country',
     ];

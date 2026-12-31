@@ -61,7 +61,7 @@ describe('settings page history', () => {
     expect(settingsHistoryUrl('platform.coa-templates')).toBe('/admin/installation/pages/platform.coa-templates/history');
     // Every id the buttons name is a page of the registry.
     for (const id of ['budget.currency', 'budget.columns', 'budget.allocation-default', 'budget.freeze', 'budget.master-data-freeze',
-      'contracts.decision-window', 'it.settings-lists', 'it.settings-netbox', 'knowledge.types', 'org.billing', 'org.auth', 'org.branding',
+      'contracts.decision-window', 'it.settings-lists', 'it.settings-netbox', 'it.settings-glpi', 'knowledge.types', 'org.billing', 'org.auth', 'org.branding',
       'org.ai-models', 'org.ai', 'org.integrations', 'ops.email', 'ops.security', 'ops.feeds', 'ops.scheduled-tasks', 'platform.coa-templates', 'platform.standard-accounts',
       'platform.platform-ai', 'portfolio.settings-criteria', 'portfolio.settings-teams', 'agents.shared-context', 'knowledge.library']) {
       expect(SETTINGS_PAGES.some((page) => page.id === id), id).toBe(true);

@@ -1,3 +1,4 @@
+import { readVulnerabilitySettings } from '../../vulnerabilities/vulnerability-settings.service';
 import { AI_DEPLOYMENT_COMPANIES_WITHHELD, aiDeploymentLabel } from '../ai-deployment-read';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { withApplicationDescriptions } from '../../applications/application-description';
@@ -90,7 +91,7 @@ import { describeEntryCheckForAi } from './ai-entry-check-detail';
 import { compareNullableText } from '../../common/list-engine/sql-fragments';
 import { toIsoOrNull } from '../../common/to-iso-or-null';
 import type { BudgetListAccess } from '../../spend/budget-list/budget-list.runtime';
-import { coveredRecordsText, loadContractCoverage } from './ai-contract-coverage';
+import { coveredRecordsText, loadContractCoverage, type ContractCoveredFamily } from './ai-contract-coverage';
 import { hiddenContractLineCount } from '../../contracts/contract-relations';
 import { contractMismatchesAgainstLine, lineMismatchesAgainstContract } from '../../contracts/contract-line-match';
 import { readAnalyticsChoices } from '../ai-analytics-dimensions-context';
@@ -112,7 +113,20 @@ import {
   technologyContractCount,
   technologyVersionFigures,
 } from './ai-technologies.query';
-import { AiVulnerabilityDetailRow, AiVulnerabilityRow, listAiVulnerabilities, readAiVulnerabilityFeeds } from './ai-vulnerabilities.query';
+import {
+  AiVulnerabilityDetailRow,
+  AiVulnerabilityRow,
+  listAiVulnerabilities,
+  readAiTechnologySearches,
+  readAiLinuxPackagesNote,
+  readAiVulnerabilityFeeds,
+  aiInstalledNumber,
+  INSTALLED_NUMBERS,
+} from './ai-vulnerabilities.query';
+import { KnownProductsService } from '../../technologies/known-products.service';
+import { TechnologyLinksService } from '../../technologies/technology-links.service';
+import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
+import { publishedNamingCount, VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
 import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, type AiSupportGapRow } from './ai-support.query';
 import {
   findAiRole,
@@ -192,7 +206,9 @@ import { RUN_BUILD_LABELS } from '../import/ai-import-code-labels';
 import { CurrencySettingsService } from '../../currency/currency-settings.service';
 import { ManualRatesService } from '../../currency/manual-rates.service';
 import { readAiExchangeRates, type AiExchangeRateRow } from './ai-exchange-rates.query';
-import { applicationVulnerabilityCounts, assetVulnerabilityCounts, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
+import { numbersInUse } from '../../vulnerabilities/exact-number';
+import { vendorFixesByRow } from '../../vulnerabilities/vendor-fixes';
+import { applicationVulnerabilityCounts, assetVulnerabilityCounts, vulnerabilityCountsEnabled, VulnerabilityReachCounts } from '../../vulnerabilities/vulnerability-reach-counts';
 import { FIXED_SLOTS, FixedSlot, fteFieldKey, resolveFteField, SlotMetric, SUMMARY_COLUMNS } from '../../spend/spend-summary.builder';
 import { classificationLabels } from '../../applications/services/application-classification';
 import { readClassificationCatalog } from '../ai-classification-catalog.util';
@@ -207,6 +223,10 @@ import {
   referenceSearchWords,
   type AiScreenLanguage,
 } from '../ai-unread-families';
+import { kindAnd, type RecordKind } from '../../technologies/software-kind';
+import { applicationSoftwareNames } from '../../applications/application-software';
+import { ApplicationSoftwareService } from '../../applications/services/application-software.service';
+import type { ParticipationAccessScope } from '../../auth/business-contributor-scope';
 
 function scalar(value: unknown): string | number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -225,6 +245,11 @@ function vulnerabilityCountsMetadata(row: any): { open_vulnerabilities: number |
     open_vulnerabilities: numericScalar(row.vulnerabilities_to_review ?? row.open_vulnerabilities),
     severe_vulnerabilities: numericScalar(row.vulnerabilities_severe ?? row.severe_vulnerabilities),
   };
+}
+
+/** A count of the vulnerabilities of a technology: null, not 0, when it has none because nothing was searched (`search`). */
+function searchedCount(search: string | null | undefined, count: unknown): number | null {
+  return search && search !== 'searched' && !count ? null : numericScalar(count);
 }
 
 /** The detail's counts, under the assistant's field names (shared module, one id). */
@@ -598,6 +623,8 @@ function toEntitySummary(
 
 /** How many servers, applications or actions a deadline names. */
 const SUPPORT_NAMES_MAX = 10;
+/** The most versions named on a technology's detail among those the published flaws cite. */
+const CITED_VERSIONS = 10;
 
 /** A list row's summary stays short: the full text is in get_entity_detail. */
 export const AI_QUERY_SUMMARY_MAX_CHARS = 300;
@@ -623,6 +650,7 @@ export const AI_QUERY_FAMILY_MAX_LIMIT: Partial<Record<AiQueryEntityType, number
   applications: 30,
   // A technology lists up to 10 versions in use (`versions_in_use`): about 1,500 characters a row.
   technologies: 30,
+  utilities: 30,
   // A CVE row carries its summary (clipped), note and page link: about 1,200 characters.
   vulnerabilities: 30,
   // A deadline carries its servers and applications by name (at most ten then a count).
@@ -767,6 +795,12 @@ export class AiQueryExecutor {
     @Optional() private readonly recordCosts?: AiRecordCostsService,
     /** The catalogs the tools name codes with, so that a detail measures its answer as they render it. */
     @Optional() private readonly itOpsSettings?: ItOpsSettingsService,
+    /** What the technology record offers: its links, the known product it looks like, the published flaws. */
+    @Optional() private readonly technologyLinks?: TechnologyLinksService,
+    @Optional() private readonly knownProducts?: KnownProductsService,
+    @Optional() private readonly vulnerabilities?: VulnerabilitiesService,
+    /** The software an application is, in its detail. */
+    @Optional() private readonly applicationSoftware?: ApplicationSoftwareService,
   ) {
     // Absent, the technology figures close (no application count, no detail): say so once, at start.
     const logger = new Logger(AiQueryExecutor.name);
@@ -989,6 +1023,9 @@ export class AiQueryExecutor {
         data_class_label: scalar(row.data_class_label),
         data_class_rank: numericScalar(row.data_class_rank),
         version: scalar(row.version),
+        // The published software it is: `software_state` says why there is none.
+        tracked_software: scalar(row.tracked_software),
+        software_state: scalar(row.software_state),
         go_live_date: scalar(row.go_live_date),
         end_of_support_date: scalar(row.end_of_support_date),
         retired_date: scalar(row.retired_date),
@@ -1334,6 +1371,7 @@ export class AiQueryExecutor {
         region: scalar(row.region),
         zone: scalar(row.zone),
         os: scalar(row.operating_system),
+        os_exact_version: scalar(row.operating_system_installed_version),
         hostname: scalar(row.hostname),
         domain: scalar(row.domain),
         admin_zone: scalar(row.admin_zone),
@@ -1378,11 +1416,20 @@ export class AiQueryExecutor {
         note: scalar(clipSummary(row.note)),
         technology: row.technology,
         technology_name: row.technology_name,
+        software_type: row.software_type,
+        // The applications this software is: its name on the screens. Absent for the two other types.
+        ...(row.software_type === 'application' ? { software_of: row.software_of == null ? null : coveredRecordsText(row.software_of) } : {}),
         version: scalar(row.version),
         sources: row.sources.join(', '),
         alerts: row.alerts,
         estate: row.estate,
         matching: row.matching,
+        match_basis: row.match_basis,
+        verdict_source: scalar(row.verdict_source),
+        verdict_at: scalar(row.verdict_at),
+        fixed_version: scalar(row.fixed_version),
+        may_be_fixed: row.may_be_fixed,
+        fixed_by_update_of: scalar(row.fixed_by_update_of),
         published_at: scalar(row.published_at),
         detected_at: scalar(row.detected_at),
         servers_reached: row.servers_reached,
@@ -1392,8 +1439,16 @@ export class AiQueryExecutor {
     });
   }
 
-  /** A technology as listed: business references and names only. */
-  private mapTechnology(row: AiTechnologyRow): AiEntitySummaryDto {
+  /** What was searched on each technology; empty while the vulnerability feed is off. */
+  private async vulnerabilitySearches(context: AiExecutionContextWithManager, ids: string[]): Promise<Map<string, VulnerabilitySearchState>> {
+    return vulnerabilityCountsEnabled() ? vulnerabilitySearchStates(context.manager, context.tenantId, ids) : new Map();
+  }
+
+  /**
+   * A technology as listed: business references and names only. Its count of vulnerabilities is
+   * null when it has none because nothing was searched, `vulnerability_search` saying why.
+   */
+  private mapTechnology(row: AiTechnologyRow, search: VulnerabilitySearchState | null = null): AiEntitySummaryDto {
     return toEntitySummary('technologies', {
       id: row.id,
       reference: row.reference,
@@ -1416,7 +1471,34 @@ export class AiQueryExecutor {
         end_of_standard_support: scalar(row.end_of_standard_support),
         end_of_support: scalar(row.end_of_support),
         versions_in_use: scalar(row.versions_in_use),
-        open_vulnerabilities: numericScalar(row.open_vulnerabilities),
+        open_vulnerabilities: searchedCount(search, row.open_vulnerabilities),
+        vulnerability_search: search,
+      },
+    });
+  }
+
+  /**
+   * A utility as listed: what its record shows, and nothing a technology alone has (family, owners,
+   * lifecycle...). Out of the alerts it counts no open vulnerability: `excluded_vulnerabilities` says them.
+   */
+  private mapUtility(row: AiTechnologyRow, search: VulnerabilitySearchState | null = null): AiEntitySummaryDto {
+    return toEntitySummary('utilities', {
+      id: row.id,
+      reference: row.reference,
+      label: row.name,
+      status: null,
+      created_at: row.created_at ?? null,
+      updated_at: row.updated_at ?? null,
+      metadata: {
+        ...(row.catalog_entry ? { catalog_entry: row.catalog_entry } : {}),
+        publisher: scalar(row.editor),
+        server_count: numericScalar(row.server_count),
+        support_status: scalar(row.support_status),
+        versions_in_use: scalar(row.versions_in_use),
+        vulnerability_alerts: row.vulnerability_alerts === 'true',
+        open_vulnerabilities: searchedCount(search, row.open_vulnerabilities),
+        excluded_vulnerabilities: searchedCount(search, row.excluded_vulnerabilities),
+        vulnerability_search: search,
       },
     });
   }
@@ -2598,6 +2680,11 @@ export class AiQueryExecutor {
       });
       // Each summary is the description its page shows: its document's text.
       await withApplicationDescriptions(context.manager, context.tenantId, (result.items || []) as any[]);
+      const software = await applicationSoftwareNames(context.manager, context.tenantId, (result.items || []).map((row: any) => String(row.id)));
+      for (const row of (result.items || []) as any[]) {
+        const own = software.get(row.id);
+        Object.assign(row, { tracked_software: own?.name ?? null, software_state: own?.state ?? null });
+      }
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
       const returned = Array.isArray(result.items) ? result.items.length : 0;
@@ -2939,14 +3026,17 @@ export class AiQueryExecutor {
       };
     }
 
-    if (input.entity_type === 'technologies') {
+    if (input.entity_type === 'technologies' || input.entity_type === 'utilities') {
+      const utilities = input.entity_type === 'utilities';
       const applications = await resolveAiApplicationsReach(context, this.policy);
-      const result = await listAiTechnologies(context.manager, context.tenantId, scoped.query, applications);
+      const result = await listAiTechnologies(context.manager, context.tenantId, scoped.query, applications, { kind: utilities ? 'utility' : 'technology' });
       const returned = result.items.length;
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
+      const searches = await this.vulnerabilitySearches(context, result.items.map((row) => row.id));
       return {
-        items: result.items.map((row) => this.mapTechnology(row)),
+        items: result.items.map((row) => (utilities ? this.mapUtility(row, searches.get(row.id)) : this.mapTechnology(row, searches.get(row.id)))),
         total: result.total,
+        ...(utilities ? { settings: await this.utilitySettings(context) } : {}),
         page: result.page,
         limit: result.limit,
         returned,
@@ -3196,13 +3286,16 @@ export class AiQueryExecutor {
       const result = await listAiVulnerabilities(context.manager, context.tenantId, scoped.query, applications);
       const returned = result.items.length;
       const truncated = result.total > ((result.page - 1) * result.limit + returned);
+      const searches = await readAiTechnologySearches(context.manager, context.tenantId, scoped.query.filters);
       return {
         items: result.items.map((row) => this.mapVulnerability(row)),
         total: result.total,
+        ...(searches.length ? { technology_search: searches } : {}),
         // The rows and the distinct CVE among them, as the page's total.
         distinct_total: result.distinct_total,
         distinct_label: 'cve',
-        feeds: await readAiVulnerabilityFeeds(context.manager),
+        feeds: await readAiVulnerabilityFeeds(context.manager, context.tenantId),
+        ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
         page: result.page,
         limit: result.limit,
         returned,
@@ -3903,7 +3996,7 @@ export class AiQueryExecutor {
       : null;
     // What the contract covers, each family on its module's read right:
     // null when the caller does not read it, so the answer never reads it as "none".
-    const covered = async (family: 'applications' | 'assets' | 'technologies', readable: boolean) => {
+    const covered = async (family: ContractCoveredFamily, readable: boolean) => {
       if (!readable) return null;
       const scope = family === 'applications' ? await resolveAiParticipationAccessScope(context, 'applications') : undefined;
       const byContract = await loadContractCoverage(context.manager, context.tenantId, family, [contractId], scope);
@@ -3912,6 +4005,7 @@ export class AiQueryExecutor {
     const linkedApplications = await covered('applications', reads.applications);
     const linkedAssets = await covered('assets', readsAssets);
     const linkedTechnologies = await covered('technologies', readsTechnologies);
+    const linkedUtilities = await covered('utilities', readsTechnologies);
     // The linked lines outside a limited person's data access: counted, never named, as on the
     // contract's Budget tab ("and 3 lines outside your access"). Only with the budget right.
     const linesOutsideAccess = reads.budget
@@ -3933,6 +4027,7 @@ export class AiQueryExecutor {
       linked_applications: linkedApplications,
       linked_assets: linkedAssets,
       linked_technologies: linkedTechnologies,
+      linked_utilities: linkedUtilities,
       tasks,
     };
   }
@@ -4070,7 +4165,7 @@ export class AiQueryExecutor {
     }
     if (entityType === 'support_gaps' || entityType === 'support_deadlines') {
       // A report row has no page of its own: it names its subject by `subject`.
-      throw new BadRequestException('An End of support report row has no detail of its own: its `subject` names the record, read with get_entity_detail on its family (applications, assets or technologies) by that reference or name.');
+      throw new BadRequestException('An End of support report row has no detail of its own: its `subject` names the record, read with get_entity_detail on its family (applications, assets, technologies or utilities) by that reference or name.');
     }
     if (entityType === 'role_permissions') {
       throw new BadRequestException('A right of a role has no detail of its own: read the role with get_entity_detail on roles (by name), which lists all its rights.');
@@ -4206,6 +4301,13 @@ export class AiQueryExecutor {
         accessScope,
       }).catch(() => ({ items: [] }));
       Object.assign(row, vulnerabilityCountsOf((await applicationVulnerabilityCounts(context.manager, context.tenantId, [row.id])).get(row.id)));
+      // The version and the end of support its page shows: those of its tracked software, else those typed.
+      const { shown_version, shown_end_of_support_date } = row;
+      delete row.shown_version;
+      delete row.shown_end_of_support_date;
+      Object.assign(row, { version: shown_version ?? null, end_of_support_date: shown_end_of_support_date ?? null });
+      const software = await this.applicationSoftwareBlock(context, row.id, accessScope);
+      Object.assign(row, { software_state: software?.state ?? null, tracked_software: software?.block.name ?? null, software: software?.block ?? null });
       // The labels and ranks of the classification, as the list gives them.
       Object.assign(row, classificationLabels(row, await readClassificationCatalog(context)));
       // The deprecated column defaults to prod on every application. The deployments keep their own environment.
@@ -4220,7 +4322,7 @@ export class AiQueryExecutor {
         language: (await readAiScreenLanguage(context.manager, context.tenantId, context.userId)) ?? 'en',
       }, ((rendered) => (data) => rendered({ ...this.toDetailResult(this.mapApplication(row), { ...row, ...data }), ...audience }))(
         await this.detailMeasure(context, 'applications')));
-      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld);
+      const withheld = mergeFieldNotes(audience.fields_withheld, interfaces.withheld, software?.withheld);
       return { ...this.toDetailResult(this.mapApplication(row), { ...row, ...interfaces.data }), ...(withheld ? { fields_withheld: withheld } : {}) };
     }
 
@@ -4378,6 +4480,10 @@ export class AiQueryExecutor {
       return this.technologyDetail(context, entityId);
     }
 
+    if (entityType === 'utilities') {
+      return this.technologyDetail(context, entityId, 'utility');
+    }
+
     if (entityType === 'vulnerabilities') {
       return this.vulnerabilityDetail(context, entityId);
     }
@@ -4510,55 +4616,121 @@ export class AiQueryExecutor {
   }
 
   /**
+   * The software an application is, as its Vulnerabilities tab reads it: its state, then names and
+   * references, no id. `suggestion` is the software its name and publisher point to, not confirmed yet.
+   */
+  private async applicationSoftwareBlock(context: AiExecutionContextWithManager, applicationId: string, accessScope?: ParticipationAccessScope) {
+    if (!this.applicationSoftware) return null;
+    const readsInfrastructure = await this.readProbe(context)('technologies');
+    const { state, software, suggestion, versions, same_product } = await this.applicationSoftware.get(applicationId, {
+      manager: context.manager, tenantId: context.tenantId, userId: context.userId, accessScope, readsInfrastructure,
+    });
+    const block = {
+      name: software?.name ?? null,
+      ...(software ? {
+        publisher: software.editor,
+        cpe_products: software.cpe_products,
+        cve_names: software.cve_names,
+        vulnerability_alerts: software.vulnerability_alerts,
+        shared_with: software.shared_with.map(({ reference, name }) => ({ reference, name })),
+        // The same product recorded twice: `change_software_type` makes them one.
+        same_product: same_product && { type: same_product.kind, reference: same_product.reference, name: same_product.name, servers: same_product.servers },
+        // A version of the application itself has no server.
+        versions: versions.map((version) => ({
+          server: version.asset ? { reference: version.asset.reference, name: version.asset.name } : null,
+          version: version.label,
+          installed_version: version.installed_version,
+          standard_support_end: version.standard_support_end,
+          extended_support_end: version.extended_support_end,
+          open_vulnerabilities: version.vulnerabilities?.open ?? null,
+          severe_vulnerabilities: version.vulnerabilities?.severe ?? null,
+          may_be_fixed_vulnerabilities: version.vulnerabilities?.may_be_fixed ?? null,
+        })),
+      } : {}),
+      ...(suggestion ? { suggestion: { name: suggestion.name, publisher: suggestion.editor } } : {}),
+    };
+    const withheld: AiWithheldField[] = software && !readsInfrastructure
+      ? [{ field: 'software.same_product', reason: 'Whether a technology or a utility is the same product is read with the right on the infrastructure, which this person does not have. Never say there is none.' }]
+      : [];
+    return { state: state === 'tracked' || state === 'in_house' ? state : 'none', block, withheld };
+  }
+
+  /** What the workspace does with its utilities: recorded when an inventory is read, and in the vulnerability alerts. */
+  private async utilitySettings({ manager, tenantId }: AiExecutionContextWithManager) {
+    const { utilities_inventoried, utilities_alert } = await readVulnerabilitySettings(manager, tenantId);
+    return { recorded_from_inventory: utilities_inventoried, in_vulnerability_alerts: utilities_alert };
+  }
+
+  /**
    * A technology with its figures (`listAiTechnologies`), versions (support state and date, use,
    * servers in service per version), owners (names only), attachments (name, type, size, upload
    * date; never a storage path) and number of contracts (null without the contracts read right).
    * References and names only: no id of another record. Attachments are read with the technology.
+   * A utility (`kind`) gives its tracking only: the rest a technology has is not on its record.
    */
-  private async technologyDetail(context: AiExecutionContextWithManager, entityId: string): Promise<AiEntityDetailDto> {
+  private async technologyDetail(context: AiExecutionContextWithManager, entityId: string, kind: RecordKind = 'technology'): Promise<AiEntityDetailDto> {
     if (!this.technologies) throw new BadRequestException('Unsupported entity type.');
     const opts = { manager: context.manager, tenantId: context.tenantId };
-    const record = await this.technologies.get(entityId, opts);
+    const record = await this.technologies.get(entityId, { ...opts, kind });
     const applications = await resolveAiApplicationsReach(context, this.policy);
-    const { items: [row] } = await listAiTechnologies(context.manager, context.tenantId, {}, applications, { ids: [record.id] });
-    if (!row) throw new NotFoundException('Technology not found.');
+    const { items: [row] } = await listAiTechnologies(context.manager, context.tenantId, {}, applications, { ids: [record.id], kind });
+    if (!row) throw new NotFoundException(kind === 'utility' ? 'Utility not found.' : 'Technology not found.');
     const figures = await technologyVersionFigures(context.manager, context.tenantId, record.id);
-    const owners = (type: 'business' | 'it') => record.owners
-      .filter((owner) => owner.owner_type === type)
-      .map((owner) => owner.full_name)
-      .filter((name): name is string => !!name);
-    // What the Operations and Relations tabs read: support contacts and web links, and the files.
-    // Names only for a contact, never its email. A file is its name, type, size and upload date.
-    const supportContacts: any[] = await this.technologies.listSupportContacts(record.id, opts);
-    const webLinks: any[] = await this.technologies.listLinks(record.id, opts);
-    const attachments: any[] = await this.technologies.listAttachments(record.id, opts).catch(() => []);
-    return this.toDetailResult(this.mapTechnology(row), {
+    const search = (await this.vulnerabilitySearches(context, [record.id])).get(record.id) ?? null;
+    const summary = kind === 'utility' ? this.mapUtility(row, search) : this.mapTechnology(row, search);
+    // Nothing is searched for a version nothing uses: its flaws are in `unused_versions_published_vulnerabilities`.
+    const versionCount = (id: string, count: 'open_vulnerabilities' | 'excluded_vulnerabilities' | 'may_be_fixed_vulnerabilities') => (
+      searchedCount(figures.get(id)?.in_use ? search : 'unused', figures.get(id)?.[count])
+    );
+    const numbers = await numbersInUse(context.manager, context.tenantId, [record.id], applications);
+    const numbersOf = (id: string) => numbers.filter((one) => one.technology_version_id === id);
+    // What the record offers beside its fields, as its Overview tab does.
+    const suggestion = this.knownProducts ? (await this.knownProducts.suggestion(record.id, opts)).suggestion : null;
+    const moves = this.technologyLinks ? (await this.technologyLinks.versionMoves(record.id, opts, applications)).moves : [];
+    const published = search && this.vulnerabilities ? (await this.vulnerabilities.publishedForUnused(record.id, opts)).versions : null;
+    const citedVersions = search && record.lifecycle !== 'retired' && !record.versions.some((version: any) => version.catalog_key)
+      ? (await this.technologies.citedVersions(record.id, opts)).versions.map((version) => version.label)
+      : null;
+    const identity = {
       reference: row.reference,
       name: record.name,
       ...(row.catalog_entry ? { catalog_entry: row.catalog_entry } : {}),
-      family: record.family,
       publisher: record.editor,
-      hosting_type: record.hosting_type,
-      lifecycle: record.lifecycle,
-      admin_zone: record.admin_zone,
-      description: record.description,
       notes: record.notes,
-      support_notes: record.support_notes,
       cpe_products: record.cpe_products,
-      cyber_criticality: record.cyber_criticality,
-      recovery_wave: record.recovery_wave,
-      rto_minutes: record.rto_minutes,
-      rpo_minutes: record.rpo_minutes,
-      replaced_by: record.replaced_by ? { reference: record.replaced_by.reference, name: record.replaced_by.name } : null,
+    };
+    // The follow-up of a software, the same for a technology and a utility.
+    const tracking = {
       server_count: row.server_count,
       application_count: row.application_count,
       support_status: row.support_status,
       end_of_standard_support: row.end_of_standard_support,
       end_of_support: row.end_of_support,
       versions_in_use: row.versions_in_use,
-      open_vulnerabilities: row.open_vulnerabilities,
+      // To review and in the alerts, then to review and excluded from them, as the Vulnerabilities section of its page.
+      open_vulnerabilities: summary.metadata?.open_vulnerabilities ?? null,
+      excluded_vulnerabilities: searchedCount(search, row.excluded_vulnerabilities),
+      // What was searched (`vulnerability_search`); null while the vulnerability feed is off.
+      vulnerability_search: search,
+      // With no version recorded, how many published flaws name the technology: which ones apply is not known.
+      ...(search === 'no_version' ? { published_vulnerabilities_any_version: await publishedNamingCount(context.manager, record) } : {}),
+      // What the "Suggest versions" window offers, the most recent ones: `update_technology_versions` records those in use.
+      ...(citedVersions ? { cited_versions: citedVersions.slice(0, CITED_VERSIONS), cited_versions_total: citedVersions.length } : {}),
+      // Published flaws of the versions nothing uses: read for information, nothing to review.
+      unused_versions_published_vulnerabilities: published?.map(({ version_id: _version, ...version }) => version) ?? null,
+      catalog_suggestion: suggestion ? { name: suggestion.name, publisher: suggestion.editor } : null,
+      // Links on a typed version the catalog also has: `update_technology_links` moves them (`move_to_catalog_version`).
+      // Applications the person cannot read are never counted as none.
+      version_moves: moves.map((move) => ({
+        from: move.from.label, to: move.to.label, servers: move.servers,
+        applications: applications ? move.applications : null,
+        ...(move.applications_hidden ? { applications_hidden: true } : {}),
+      })),
       // The technology's alert setting, and each version's own exception: null follows the technology.
       vulnerability_alerts: record.vulnerability_alerts === true,
+      // An operating system whose alerts nobody set: which of its servers are in the alerts all the same.
+      operating_system_alerts: record.system_alerts === 'when_known' ? 'the servers whose exact version is known'
+        : record.system_alerts === 'always' ? 'every server' : null,
       // Each version with its state on the End of support report rule: out_of_support since
       // support_date, extended_support until support_date, supported until support_date (its
       // standard end), unknown without a date. in_use: on a server or an application in service.
@@ -4572,7 +4744,43 @@ export class AiQueryExecutor {
         server_count: figures.get(version.id)?.servers ?? 0,
         vulnerability_alerts: version.vulnerability_alerts == null ? null : version.vulnerability_alerts === true,
         vulnerability_alerts_effective: version.vulnerability_alerts_effective === true,
+        open_vulnerabilities: versionCount(version.id, 'open_vulnerabilities'),
+        excluded_vulnerabilities: versionCount(version.id, 'excluded_vulnerabilities'),
+        // Of the open ones, those the missing exact number may settle (`may_be_fixed` on a vulnerability).
+        may_be_fixed_vulnerabilities: versionCount(version.id, 'may_be_fixed_vulnerabilities'),
+        // The exact numbers in place, null where nobody recorded one: what tells two records of one version apart.
+        installed_versions: numbersOf(version.id).slice(0, INSTALLED_NUMBERS).map((one) => aiInstalledNumber(one, applications)),
+        installed_versions_total: numbersOf(version.id).length,
       })),
+    };
+    if (kind === 'utility') {
+      return this.toDetailResult(summary, {
+        ...identity, cve_names: record.cve_names, ...tracking, created_at: record.created_at, updated_at: record.updated_at,
+      });
+    }
+    const owners = (type: 'business' | 'it') => record.owners
+      .filter((owner) => owner.owner_type === type)
+      .map((owner) => owner.full_name)
+      .filter((name): name is string => !!name);
+    // What the Operations and Relations tabs read: support contacts and web links, and the files.
+    // Names only for a contact, never its email. A file is its name, type, size and upload date.
+    const supportContacts: any[] = await this.technologies.listSupportContacts(record.id, opts);
+    const webLinks: any[] = await this.technologies.listLinks(record.id, opts);
+    const attachments: any[] = await this.technologies.listAttachments(record.id, opts).catch(() => []);
+    return this.toDetailResult(summary, {
+      ...identity,
+      family: record.family,
+      hosting_type: record.hosting_type,
+      lifecycle: record.lifecycle,
+      admin_zone: record.admin_zone,
+      description: record.description,
+      support_notes: record.support_notes,
+      cyber_criticality: record.cyber_criticality,
+      recovery_wave: record.recovery_wave,
+      rto_minutes: record.rto_minutes,
+      rpo_minutes: record.rpo_minutes,
+      replaced_by: record.replaced_by ? { reference: record.replaced_by.reference, name: record.replaced_by.name } : null,
+      ...tracking,
       business_owners: owners('business'),
       it_owners: owners('it'),
       support_contacts: supportContacts.map((contact: any) => ({
@@ -4602,7 +4810,8 @@ export class AiQueryExecutor {
 
   /**
    * A vulnerability row, by its id or by a CVE id (then the CVE's first row in the list order:
-   * exploited, then most severe), with every field of the row, the CVE's signals and `rows`: each
+   * exploited, then most severe), with every field of the row, the fix its vendor announced
+   * (`vendor_fix`: the Kadratis feed, as the page's panel), the CVE's signals and `rows`: each
    * row of that CVE in the workspace (technology, version, state, alert, direct reach). References
    * and names only: no id of another record.
    */
@@ -4622,20 +4831,33 @@ export class AiQueryExecutor {
     }
     const applications = await resolveAiApplicationsReach(context, this.policy);
     const { items } = await listAiVulnerabilities(context.manager, context.tenantId, { limit: 500 }, applications, { cveIds: [cveId], detail: true });
-    const row: AiVulnerabilityDetailRow | undefined = isId ? items.find((item) => item.id === value) : items[0];
+    const row: AiVulnerabilityDetailRow | undefined = isId ? items.find((item) => item.id === value) : items.find((item) => item.matching) ?? items[0];
     if (!row) throw entityNotFound('vulnerabilities', value);
     const { id: _id, created_at: _created, updated_at: _updated, ...fields } = row;
+    const vendorFixes = await vendorFixesByRow(context.manager, context.tenantId, cveId);
     return this.toDetailResult(this.mapVulnerability(row), {
       ...fields,
+      vendor_fix: vendorFixes.get(row.id) ?? null,
       rows: items.map((item) => ({
         technology: item.technology,
         technology_name: item.technology_name,
+        software_type: item.software_type,
+        ...(item.software_type === 'application' ? { software_of: item.software_of } : {}),
         version: item.version,
         state: item.state,
         alerts: item.alerts,
         matching: item.matching,
+        match_basis: item.match_basis,
+        verdict_source: item.verdict_source,
+        verdict_at: item.verdict_at,
+        fixed_version: item.fixed_version,
+        may_be_fixed: item.may_be_fixed,
+        vendor_fixed_version: vendorFixes.get(item.id)?.fixed_version ?? null,
+        fixed_by_update_of: item.fixed_by_update_of,
         servers_reached: item.servers_reached,
         applications_reached: item.applications_reached,
+        installed_versions: item.installed_versions,
+        installed_versions_total: item.installed_versions_total,
       })),
     });
   }
@@ -4780,10 +5002,11 @@ export class AiQueryExecutor {
    * The version labels of the tenant, the values of the `version` filter of the technologies and
    * of the `label` filter of `technology_versions`: one query, never a label typed in.
    */
-  private async technologyVersionLabels(context: AiExecutionContextWithManager): Promise<string[]> {
+  private async technologyVersionLabels(context: AiExecutionContextWithManager, kind: RecordKind = 'technology'): Promise<string[]> {
     const rows: Array<{ value: string }> = await context.manager.query(
       `SELECT DISTINCT v.label AS value
          FROM technology_versions v
+         JOIN technologies t ON t.tenant_id = v.tenant_id AND t.id = v.technology_id${kindAnd('t', [kind])}
         WHERE v.tenant_id = $1 AND btrim(v.label) <> ''
         ORDER BY value ASC NULLS LAST
         LIMIT 5000`,
@@ -4814,6 +5037,7 @@ export class AiQueryExecutor {
       const rows: Array<{ value: string | null }> = await context.manager.query(
         `SELECT DISTINCT NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS value
            FROM technology_owners o
+           JOIN technologies t ON t.tenant_id = o.tenant_id AND t.id = o.technology_id${kindAnd('t', ['technology'])}
            JOIN users u ON u.id = o.user_id AND u.tenant_id = o.tenant_id
           WHERE o.tenant_id = $1${type ? ` AND o.owner_type = '${type}'` : ''}
           ORDER BY value ASC NULLS LAST
@@ -5096,6 +5320,8 @@ export class AiQueryExecutor {
       // The version labels and the owner names have no column on `technologies`: they are read
       // from their own tables. The other dynamic fields fall back to the registry below.
       raw = await this.technologyFilterValues(context, new Set(dynamicFieldMap.keys()));
+    } else if (input.entity_type === 'utilities') {
+      if (dynamicFieldMap.has('version')) raw.version = await this.technologyVersionLabels(context, 'utility');
     } else if (input.entity_type === 'technology_versions') {
       // The labels have no value list on the version row: they are read from the labels of the
       // tenant's technology versions, one query (the `version` values of the technologies).

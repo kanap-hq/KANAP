@@ -70,7 +70,7 @@ The **Features** section toggles the optional AI surfaces:
 
 - **Enable chat**: turns the in-app chat workspace on or off for end users. It cannot be switched on while the **Model** section says **Provider incomplete**: the change is refused, the refusal shows under the switch, and you fix the causes on the [AI models](ai-models.md) page first. A missing confirmation of the included model is the exception: switching chat on opens the confirmation window instead. While the provider is incomplete, only two changes are refused: switching chat on, and choosing a model that is not usable. Every other field still saves.
 - **Enable MCP**: turns the MCP API on or off for external clients. It does not wait for the confirmation of the included model. MCP requests do not count against the included monthly allowance.
-- **Web search**: lets the Kad chat assistant search the web. It needs a web search key on the installation; without one, the switch is greyed out and its info icon says that web search is not available on this installation. Switching it on saves at once, with no test of the key. This toggle applies to the **chat assistant only**. AI agents have their own, independent web-search setting on each agent's [Settings tab](agents-workspace.md), which relies on the same instance-level configuration.
+- **Web search**: lets the Kad chat assistant search the web. It needs a web search key on the installation; without one, the switch is greyed out and its info icon says that web search is not available on this installation. Switching it on saves at once, with no test of the key. This toggle applies to the **chat assistant** and to **Complete with Kad** on a [technology](technologies.md). AI agents have their own, independent web-search setting on each agent's [Settings tab](agents-workspace.md), which relies on the same instance-level configuration.
 
 ---
 
@@ -270,7 +270,7 @@ claude mcp add --transport http kadratis https://acme.kadratis.com/api/ai/mcp --
 
 ### Available tools
 
-The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the fifteen tools below, and sixteen when web search is switched on for your organization. A person sees only the tools their role lets them read with.
+The MCP server is read only. A client can search and read your data but cannot change anything. A key or a connection gets the nineteen tools below, and twenty when web search is switched on for your organization. A person sees only the tools their role lets them read with.
 
 | Tool | What it does |
 |---|---|
@@ -284,11 +284,15 @@ The MCP server is read only. A client can search and read your data but cannot c
 | `get_entity_context` | Reads the records linked to one record |
 | `get_entity_comments` | Reads the comments of one project or task |
 | `get_record_history` | Reads the history of one record, as its History tab shows it |
+| `get_roadmap` | Reads the portfolio roadmap: forecast finishes and planned workload |
 | `search_knowledge` | Searches the knowledge base |
 | `get_document` | Reads one knowledge document, with its unpublished changes for a person who can edit it |
 | `list_help_topics` | Lists the pages and sections of the user manual |
 | `read_help_section` | Reads one page or section of the user manual, with its link |
 | `find_setting` | Finds the settings pages most likely to hold a setting, with their menu path, the words of the question each one does not mention, whether the person can open and change it, and the right they need |
+| `search_cve_names` | Finds the products published on CVE.org by name or publisher, with the matching entries of the technology catalog and the technologies that already follow them |
+| `get_software_inventory` | Reads the software inventory: what was found on the servers, what waits for a decision and what applying it would write. For people who administer the infrastructure |
+| `get_vulnerability_updates` | Lists the updates to make against the vulnerabilities, the first to make first: the version to move to, what it closes, what stays to confirm or open, the servers and the applications. Available when vulnerabilities are followed |
 | `web_search` | Searches the web, when web search is switched on for your organization |
 
 When a client connects, the server tells it which workspace it reads, that it only reads, that it reads with the rights of the person behind the key or the connection, how to search (cost centers, calendars, dimensions and contributors included), where to read the exchange rates, and which data it does not read (the audit log and AI agents). It reads roles and data access settings only for a person who administers users with access to all data. It also tells the client to look up where a setting is set with `find_setting`, and to answer questions on how to use Kadratis from the user manual.

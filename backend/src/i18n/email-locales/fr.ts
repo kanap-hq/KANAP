@@ -167,8 +167,11 @@ export const fr: EmailStrings = {
       subjectOne: '1 nouvelle vulnérabilité sur vos technologies',
       subject: '{{count}} nouvelles vulnérabilités sur vos technologies',
       heading: 'Nouvelles vulnérabilités sur vos technologies',
-      introOne: '1 nouvelle vulnérabilité concerne des technologies dont vous êtes responsable IT : critique, élevée ou connue comme exploitée. Examinez-la et indiquez son état.',
-      intro: '{{count}} nouvelles vulnérabilités concernent des technologies dont vous êtes responsable IT : critiques, élevées ou connues comme exploitées. Examinez-les et indiquez leur état.',
+      introOne: '1 nouvelle vulnérabilité concerne des technologies dont vous êtes responsable IT. Examinez-la et indiquez son état.',
+      intro: '{{count}} nouvelles vulnérabilités concernent des technologies dont vous êtes responsable IT. Examinez-les et indiquez leur état.',
+      introWithoutOwnerOne: '1 nouvelle vulnérabilité concerne les technologies de votre espace. Examinez-la et indiquez son état.',
+      introWithoutOwner: '{{count}} nouvelles vulnérabilités concernent les technologies de votre espace. Examinez-les et indiquez leur état.',
+      withoutOwner: 'Sans responsable IT',
       severities: {
         critical: 'Critique',
         high: 'Élevée',
@@ -183,6 +186,8 @@ export const fr: EmailStrings = {
       unknownVersion: 'version non renseignée (potentiellement concernée)',
       view: 'Ouvrir les vulnérabilités',
       more: 'Et {{count}} autres : ouvrez la page pour toutes les voir.',
+      ruledOut: 'Annoncées auparavant et écartées depuis : {{list}}.',
+      ruledOutMore: ' et {{count}} de plus',
     },
     weeklyReview: {
       subject: 'Votre semaine {{range}} sur {{organisation}}',

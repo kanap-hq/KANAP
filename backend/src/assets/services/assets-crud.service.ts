@@ -14,7 +14,10 @@ import {
 } from '../asset-rules';
 import { LinkSource } from '../../common/link-provenance';
 import { operatingSystemLabelSql } from '../../technologies/operating-system-codes';
+import { installedVersionNeedsSystem, installedVersionOf, operatingSystemNumbersOf } from '../../technologies/installed-version';
+import { inventoryDisagreements } from '../../inventory/server-disagreements';
 import { OperatingSystemService } from '../../technologies/operating-system.service';
+import { leaveServers, matchDeclaredAgain } from '../../applications/application-software';
 import { assertAssetFqdnFree, assertAssetNameFree, assetBadRequest, assetNameKey, lockAssetNames } from '../asset-rules';
 import { AssetsBaseService, ServiceOpts } from './assets-base.service';
 import { AssetsValidationService } from './assets-validation.service';
@@ -52,29 +55,41 @@ export class AssetsCrudService extends AssetsBaseService {
   }
 
   /**
-   * Turn a label, an old shipped code, or an empty value into the marked link.
+   * Turn a label, an old shipped code, or an empty value into the marked link, with its exact number
+   * (`operating_system_installed_version`): each is written when the body names it.
    * `create` is on: a name the tenant does not have yet becomes a technology.
    */
   private async applyOperatingSystem(
     tenantId: string,
     assetId: string,
-    value: unknown,
+    body: object,
     userId: string | null,
     opts?: ServiceOpts,
   ): Promise<void> {
     const mg = this.getManager(opts);
-    const resolved = await this.operatingSystems.resolve(mg, tenantId, value == null ? null : String(value), { create: true, userId, audit: opts?.audit });
-    await this.operatingSystems.setOperatingSystem(mg, tenantId, assetId, resolved, this.osSource(opts), userId, opts?.audit);
+    const { operating_system: value, operating_system_installed_version: number } = body as Record<string, unknown>;
+    const installedVersion = Object.prototype.hasOwnProperty.call(body, 'operating_system_installed_version') ? installedVersionOf(number) : undefined;
+    if (Object.prototype.hasOwnProperty.call(body, 'operating_system')) {
+      const resolved = await this.operatingSystems.resolve(mg, tenantId, value == null ? null : String(value), { create: true, userId, audit: opts?.audit });
+      if (!resolved && installedVersion) throw installedVersionNeedsSystem();
+      await this.operatingSystems.setOperatingSystem(
+        mg, tenantId, assetId, resolved && { ...resolved, installed_version: installedVersion }, this.osSource(opts), userId, opts?.audit,
+      );
+    } else if (installedVersion !== undefined) {
+      await this.operatingSystems.setInstalledVersion(mg, tenantId, assetId, installedVersion, this.osSource(opts), userId, opts?.audit);
+    }
   }
 
-  /** The readable label, after the asset audit has already snapshotted the columns. */
+  /** The readable label and the exact number, after the asset audit has already snapshotted the columns. */
   private async attachOperatingSystem<T extends { id: string }>(
     asset: T,
     tenantId: string,
     opts?: ServiceOpts,
-  ): Promise<T & { operating_system: string | null }> {
-    const label = await this.operatingSystems.labelOf(this.getManager(opts), tenantId, asset.id);
-    return { ...asset, operating_system: label };
+  ): Promise<T & { operating_system: string | null; operating_system_installed_version: string | null }> {
+    const mg = this.getManager(opts);
+    const label = await this.operatingSystems.labelOf(mg, tenantId, asset.id);
+    const numbers = await operatingSystemNumbersOf(mg, tenantId, [asset.id]);
+    return { ...asset, operating_system: label, operating_system_installed_version: numbers.get(asset.id) ?? null };
   }
 
   private getClusterMemberRepo(manager?: EntityManager) {
@@ -102,12 +117,12 @@ export class AssetsCrudService extends AssetsBaseService {
 
   private async withOperatingSystem<T extends { id: string; tenant_id?: string | null }>(asset: T, opts?: ServiceOpts) {
     const tenantId = this.normalizeNullable(opts?.tenantId ?? asset.tenant_id);
-    if (!tenantId) return { ...asset, operating_system: null as string | null };
+    if (!tenantId) return { ...asset, operating_system: null as string | null, operating_system_installed_version: null as string | null };
     return this.attachOperatingSystem(asset, tenantId, opts);
   }
 
   /**
-   * Adds the external inventory objects this asset is linked to (Netbox today)
+   * Adds the external inventory objects this asset is linked to (Netbox, GLPI, a file)
    * so the workspace can show where the values come from. One tenant-filtered
    * query; rows an administrator ignored or that failed are not shown here.
    */
@@ -131,6 +146,7 @@ export class AssetsCrudService extends AssetsBaseService {
        ORDER BY source ASC, external_type ASC`,
       [tenantId, asset.id],
     );
+    const differs = await inventoryDisagreements(this.getManager(opts), tenantId, asset.id, this.operatingSystems);
     return {
       ...asset,
       external_links: rows.map((row) => ({
@@ -144,6 +160,8 @@ export class AssetsCrudService extends AssetsBaseService {
         // record predates the list, and the workspace then locks all of them.
         managed_fields: row.managed_fields ?? null,
         last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+        // What this inventory says otherwise than the record, both values.
+        differs: differs.get(row.source) ?? [],
       })),
     };
   }
@@ -222,7 +240,6 @@ export class AssetsCrudService extends AssetsBaseService {
       : await this.validation.providerForSite(location_id, tenant, this.getManager(opts));
     if (!provider) throw new BadRequestException('provider is required');
     const sub_location_id = await this.resolveSubLocationId((body as any).sub_location_id, location_id, tenant, opts?.manager);
-    const setsOperatingSystem = Object.prototype.hasOwnProperty.call(body, 'operating_system');
     const is_cluster = body.is_cluster === undefined ? false : this.normalizeBooleanFlag((body as any).is_cluster, 'is_cluster');
     const ip_addresses = await this.validation.validateIpAddresses((body as any).ip_addresses, tenant, this.getManager(opts));
     // The notes are rich text.
@@ -281,9 +298,7 @@ export class AssetsCrudService extends AssetsBaseService {
       { table: 'assets', recordId: saved.id, action: 'create', before: null, after: saved, userId, ...this.auditSource(opts) },
       { manager: opts?.manager },
     );
-    if (setsOperatingSystem) {
-      await this.applyOperatingSystem(tenant, saved.id, (body as any).operating_system, userId, opts);
-    }
+    await this.applyOperatingSystem(tenant, saved.id, body, userId, opts);
     return this.attachOperatingSystem(saved, tenant, opts);
   }
 
@@ -440,9 +455,11 @@ export class AssetsCrudService extends AssetsBaseService {
     );
     // Retired or back in service: its technologies are matched again with the vulnerabilities.
     if (before.status !== saved.status) await this.cpeEvents?.emitForSubjects(opts?.manager ?? repo.manager, tenant, 'asset', [saved.id]);
+    // A cluster passes its deployments on while it is in service; a server back in service may have lost its own meanwhile.
+    if (before.status !== saved.status) await leaveServers(this.getManager(opts), tenant, [saved.id], { audit: this.audit, userId, cpeEvents: this.cpeEvents, source: this.auditSource(opts) });
     // The operating system is a link of its own: its change writes the asset's history entry
     // (asset_technologies), which dates it (audit/record-dating.ts).
-    if (has('operating_system')) await this.applyOperatingSystem(tenant, saved.id, (body as any).operating_system, userId, opts);
+    await this.applyOperatingSystem(tenant, saved.id, body, userId, opts);
     return this.attachOperatingSystem(saved, tenant, opts);
   }
 
@@ -613,6 +630,8 @@ export class AssetsCrudService extends AssetsBaseService {
         },
         { manager: trx },
       );
+      await leaveServers(trx, tenant, existingMembers.filter((id) => !normalizedIds.includes(id)), { audit: this.audit, userId, cpeEvents: this.cpeEvents, source: this.auditSource(opts) });
+      await matchDeclaredAgain(trx, tenant, normalizedIds.filter((id) => !existingMembers.includes(id)), this.cpeEvents);
     });
 
     return this.listClusterMembers(clusterId, { manager: mg, tenantId: tenant });

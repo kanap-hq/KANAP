@@ -80,6 +80,11 @@ export const tableCellTextFieldSx = {
   '& .MuiInputBase-input': { ...tableCellFieldSx['& .MuiInputBase-input'], textAlign: 'left' },
 } as const;
 
+/** A `Select` or a picker on the line of a list: the size of the text beside it (13px, where a form's is 14). */
+export const rowFieldSx = {
+  '&.MuiInputBase-root .MuiInputBase-input, & .MuiInputBase-root .MuiInputBase-input': { fontSize: '13px !important' },
+} as const;
+
 export const selectPlaceholderSx = {
   color: 'kanap.text.tertiary',
 } as const;

@@ -508,6 +508,13 @@ describe('formatAuditValue', () => {
     ].join('\n'));
   });
 
+  it('says that an exported list was that of one email, without its id', () => {
+    const digest = '3f0c9a52-7a1e-4c55-9d0e-0a1b2c3d4e5f';
+    const parameters = formatAuditValue({ digest, format: 'csv' }, 'query', context({ table: 'export' }));
+    expect(parameters.text).toContain('Announced by one email: Yes');
+    expect(`${parameters.text}${parameters.title ?? ''}`).not.toContain(digest);
+  });
+
   it('names a report export and lists its parameters, with an identifier in the title', () => {
     const exported = context({ table: 'export' });
     expect(formatAuditValue('reports/budget/top-lines', 'resource', exported).text).toBe('Top lines report');

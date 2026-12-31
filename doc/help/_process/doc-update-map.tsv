@@ -43,7 +43,11 @@ analytics.md	frontend/src/components/ChipToggleBar.tsx
 applications.md	frontend/src/pages/it/ApplicationsPage.tsx
 applications.md	frontend/src/pages/it/ApplicationWorkspacePage.tsx
 applications.md	frontend/src/pages/it/workspace/ApplicationRelationsTab.tsx
-applications.md	frontend/src/pages/it/components/ApplicationConvertButton.tsx
+applications.md	frontend/src/pages/it/workspace/ApplicationSoftwareSection.tsx
+utilities.md	frontend/src/pages/it/UtilitiesPage.tsx
+utilities.md	frontend/src/pages/it/UtilityWorkspacePage.tsx
+utilities.md	frontend/src/components/software/ChangeTypeButton.tsx
+utilities.md	frontend/src/components/software/ChangeTypeDialog.tsx
 interfaces.md	frontend/src/pages/it/InterfacesPage.tsx
 interfaces.md	frontend/src/pages/it/InterfaceWorkspacePage.tsx
 interface-map.md	frontend/src/pages/it/InterfaceMapPage.tsx
@@ -200,6 +204,10 @@ external-feeds.md	backend/src/installation/feeds-installation-status.ts
 external-feeds.md	backend/src/vulnerabilities/nvd-key-test.ts
 scheduled-tasks.md	frontend/src/pages/admin/ScheduledTasksPage.tsx
 netbox.md	frontend/src/pages/it/NetboxSyncPage.tsx
+netbox.md	frontend/src/pages/it/netbox/**/*.tsx
+inventory-import.md	frontend/src/pages/it/InventoryPage.tsx
+inventory-import.md	frontend/src/pages/it/inventory/**/*.tsx
+inventory-import.md	backend/src/inventory/**/*.ts
 netbox.md	frontend/src/components/admin/NetboxIntegrationCard.tsx
 netbox.md	frontend/src/pages/workspace/tiles/NetboxSyncTile.tsx
 netbox.md	backend/src/netbox/**/*.ts

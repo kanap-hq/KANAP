@@ -257,6 +257,44 @@ async function testOperatingSystem(harness: Harness) {
   });
 }
 
+/** The exact number of the operating system: written alone, cleared with its version on the card, put back by the undo. */
+async function testOperatingSystemNumber(harness: Harness) {
+  await inSeed(harness, async (runner, s) => {
+    const ctx = context(s, runner);
+    const server = await approve(harness, ctx, await card(harness, ctx, 'create_business_record', {
+      entity_type: 'assets', fields: {
+        name: 'srv-os-number', kind: 'virtual_machine', provider: 'other', environment: 'prod', location_id: s.locationId,
+        operating_system: 'Debian 12', operating_system_installed_version: '12.8',
+      },
+    }));
+    const snapshot = () => harness.support.getRecordSnapshot(ctx, 'assets', server);
+    assert.equal((await snapshot()).operating_system_installed_version, '12.8');
+
+    const alone = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system_installed_version: '12.9' } });
+    assert.deepEqual(Object.keys(alone.changes), ['operating_system_installed_version']);
+    await approve(harness, ctx, alone);
+    assert.equal((await snapshot()).operating_system_installed_version, '12.9');
+
+    // A number of another version is said on the card, and written when the person approves.
+    const other = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system_installed_version: '11.4' } });
+    assert.match(String(other.changes.exact_version_warning?.to), /11\.4 .*12 \(Bookworm\)/);
+    const together = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system: 'Debian 11', operating_system_installed_version: '11.4' } });
+    assert.ok(!together.changes.exact_version_warning);
+
+    // The same system again keeps the number; another version clears it, and the card says so.
+    const same = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system: 'debian 12', name: 'srv-os-renamed' } });
+    assert.deepEqual(Object.keys(same.changes), ['name']);
+    const moved = await card(harness, ctx, 'update_business_record', { entity_type: 'assets', ref: server, fields: { operating_system: 'Debian 11' } });
+    assert.deepEqual(Object.keys(moved.changes).sort(), ['operating_system', 'operating_system_installed_version']);
+    await approve(harness, ctx, moved);
+    assert.equal((await snapshot()).operating_system_installed_version ?? null, null);
+
+    await approve(harness, ctx, await harness.tools.execute(ctx, 'undo_preview', { preview_id: moved.preview_id }));
+    assert.match(String((await snapshot()).operating_system), /Debian 12/);
+    assert.equal((await snapshot()).operating_system_installed_version, '12.9', 'the undo puts the number back with the version');
+  });
+}
+
 /** A connection's protocols, and its servers: compared as the screen reads them. */
 async function testConnectionProtocol(harness: Harness) {
   await inSeed(harness, async (runner, s) => {
@@ -380,6 +418,7 @@ async function testEveryWritableFieldIsRead(harness: Harness) {
       budget_lines: { nature: 'opex', product_name: 'Keys line', paying_company_id: s.companyId, account_id: s.accountId, currency: 'EUR', effective_start: '2026-01-01' },
       incidents: { title: 'Keys incident', severity: 'minor' },
       technologies: { name: 'Keys technology', family: 'database', from_catalog: false },
+      utilities: { name: 'Keys utility', from_catalog: false },
     };
     const missing: string[] = [];
     for (const entityType of AI_BUSINESS_RECORD_ENTITY_TYPES as string[]) {
@@ -399,7 +438,7 @@ async function run() {
   const harness = await createHarness();
   try {
     const failures: string[] = [];
-    for (const test of [testAccessMethods, testRetiredValues, testOperatingSystem, testConnectionProtocol, testInterfaceMiddleware, testCatalogFieldsByName, testEveryWritableFieldIsRead]) {
+    for (const test of [testAccessMethods, testRetiredValues, testOperatingSystem, testOperatingSystemNumber, testConnectionProtocol, testInterfaceMiddleware, testCatalogFieldsByName, testEveryWritableFieldIsRead]) {
       try {
         await test(harness);
       } catch (error) {

@@ -46,31 +46,30 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 **Applications**
 
 - [Applications](applications.md): Document your application landscape
+- [Utilities](utilities.md): List the common tools installed on your servers and watch their vulnerabilities
 - [Interfaces](interfaces.md): Map data flows between applications
 - [Interface Map](interface-map.md): Visualize interface relationships
 
 **Infrastructure**
 
+- [Locations](locations.md): Track datacenters and cloud regions
 - [Assets](assets.md): Manage infrastructure inventory (servers, VMs, containers, cloud instances)
+- [Technologies](technologies.md): Track the products your applications run on, their versions and their end of support
 - [Connections](connections.md): Track network and system connections
 - [Connection Map](connection-map.md): Visualize connection topology
-- [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers
 
-**Locations and technologies**
+**Security and risks**
 
-- [Locations](locations.md): Track datacenters and cloud regions
-- [Technologies](technologies.md): Track the products your applications run on, their versions and their end of support
-
-**Operations**
-
-- [Incidents](incidents.md): Record incidents and what they affect
+- [Vulnerabilities](vulnerabilities.md): Review the published vulnerabilities of the software in use
 - [End of support](end-of-support.md): See what reaches its end of support and what it touches
-- [Vulnerabilities](vulnerabilities.md): Review the published vulnerabilities of the technologies in use
+- [Administration zones](administration-view.md): See who administers what: zones, control points, domains and domain controllers
+- [Incidents](incidents.md): Record incidents and what they affect
 
-**Settings**
+**Inventory import and settings**
 
+- [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, answer a few questions, then update Kadratis
 - [IT Landscape Settings](it-ops-settings.md): Configure dropdown values and catalogs
-- [Netbox synchronisation](netbox.md): Keep your assets in step with your Netbox inventory, from the **Netbox** tab of the settings
+- [Netbox synchronisation](netbox.md): Keep your assets in step with your Netbox inventory, reviewed on **Inventory import**
 
 ### Knowledge
 
@@ -140,7 +139,7 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [AI models](ai-models.md): Register the AI models your organization uses, with their prices, and set the default
 - [Kad Settings](ai-settings.md): Choose the model Kad uses, plus chat features, retention, and MCP keys
 - [Usage & costs](ai-usage.md): AI usage and real costs across chat and agents, by agent and by model
-- [Integrations](integrations.md): Connect GLPI for ticket import and for agents
+- [Integrations](integrations.md): Connect GLPI for ticket import, for agents and for the software inventory
 - [Scheduled Tasks](scheduled-tasks.md): Review and manage recurring background jobs
 - [All settings](all-settings.md): Every settings page you can open, on one screen
 - [Where each setting lives](settings-map.md): Every settings page by level, with its settings and the right needed to change them

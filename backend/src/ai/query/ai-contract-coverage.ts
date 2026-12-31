@@ -1,9 +1,10 @@
 import type { EntityManager } from 'typeorm';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../../auth/business-contributor-scope';
+import { kindAnd, softwareReferenceSql } from '../../technologies/software-kind';
 
 /**
  * What contracts cover, read for the assistant from the contracts' side: their applications
- * (`application_contracts`), assets (`asset_contracts`) and technologies (`technology_contracts`),
+ * (`application_contracts`), assets (`asset_contracts`), technologies and utilities (`technology_contracts`),
  * by batch of contract ids, each statement on the tenant. The caller decides which families the
  * person reads (`AiQueryExecutor.readableLinks`); a Business Contributor's applications are those
  * of their participation (`applicationScope`), as their applications list.
@@ -12,7 +13,7 @@ import { applicationParticipantCondition, type ParticipationAccessScope } from '
 /** A record a contract covers: its business reference and its name. */
 export type ContractCoveredRecord = { id: string; reference: string | null; name: string };
 
-export type ContractCoveredFamily = 'applications' | 'assets' | 'technologies';
+export type ContractCoveredFamily = 'applications' | 'assets' | 'technologies' | 'utilities';
 
 const COVERED_SQL: Record<ContractCoveredFamily, { select: string; from: string }> = {
   applications: {
@@ -24,8 +25,13 @@ const COVERED_SQL: Record<ContractCoveredFamily, { select: string; from: string 
     from: `asset_contracts l JOIN assets r ON r.tenant_id = l.tenant_id AND r.id = l.asset_id`,
   },
   technologies: {
-    select: `CASE WHEN r.item_number IS NULL THEN NULL ELSE 'TEC-' || r.item_number END AS reference, r.name`,
-    from: `technology_contracts l JOIN technologies r ON r.tenant_id = l.tenant_id AND r.id = l.technology_id`,
+    select: `${softwareReferenceSql('r')} AS reference, r.name`,
+    from: `technology_contracts l JOIN technologies r ON r.tenant_id = l.tenant_id AND r.id = l.technology_id${kindAnd('r', ['technology'])}`,
+  },
+  // A technology that became a utility keeps the contracts that name it.
+  utilities: {
+    select: `${softwareReferenceSql('r')} AS reference, r.name`,
+    from: `technology_contracts l JOIN technologies r ON r.tenant_id = l.tenant_id AND r.id = l.technology_id${kindAnd('r', ['utility'])}`,
   },
 };
 

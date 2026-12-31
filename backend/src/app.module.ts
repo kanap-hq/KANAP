@@ -76,6 +76,7 @@ import { InstallationModule } from './installation/installation.module';
 import { DataAccessModule } from './data-access/data-access.module';
 import { CleanupModule } from './cleanup/cleanup.module';
 import { NetboxModule } from './netbox/netbox.module';
+import { InventoryModule } from './inventory/inventory.module';
 import { ListContextsModule } from './common/list-context/list-contexts.module';
 import { apiProcessCount, clusterWorkerId } from './common/cluster/process-role';
 import { DatabaseThrottlerStorage } from './common/rate-limit-store';
@@ -216,6 +217,7 @@ import { readPoolMax } from './common/db-pool-budget';
     InstallationModule,
     CleanupModule,
     NetboxModule,
+    InventoryModule,
     ListContextsModule,
     DataAccessModule,
   ],

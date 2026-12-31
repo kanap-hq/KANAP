@@ -28,6 +28,8 @@ export type AiMutationWriteToolName =
   | 'update_technology_people'
   | 'update_technology_web_links'
   | 'set_technology_vulnerability_alerts'
+  | 'change_software_type'
+  | 'set_application_software'
   | 'update_end_of_support_actions'
   | 'change_vulnerability_state'
   | 'bulk_update_budget_lines'

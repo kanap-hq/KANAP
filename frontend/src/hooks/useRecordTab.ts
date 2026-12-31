@@ -8,11 +8,12 @@ import { RECORD_PAGES, type RecordPageType } from '../lib/recordTabs';
 const TAB_KEY = /^[a-z][a-z-]*$/;
 
 /**
- * The last tab the person used on a type of record, in this browser, per workspace and user.
+ * The last tab the person used on a type of record, or the last source of the inventory import, in this
+ * browser, per workspace and user.
  * `remember` is for a click in the tab bar and nothing else: neither an address nor a move the page
  * makes by itself changes it.
  */
-export function useRecordTabMemory(type: RecordPageType | 'agent' | 'user') {
+export function useRecordTabMemory(type: RecordPageType | 'agent' | 'user' | 'inventory-import') {
   const { profile } = useAuth();
   const { tenantSlug } = useTenant();
   const storageKey = `kanap-record-tab:${tenantSlug ?? 'unknown'}:${profile?.id ?? 'anon'}:${type}`;

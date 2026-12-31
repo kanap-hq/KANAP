@@ -208,6 +208,7 @@ async function testPayload() {
       name: 'Already linked',
       family: 'database',
       vendor: 'VMware',
+      kind: 'technology',
     }]);
     assert.deepEqual(body.suggestions.map((row: { name: string }) => row.name), ['On application', 'On asset', 'Shared stack']);
     const via = Object.fromEntries(body.suggestions.map((row: any) => [row.name, row.via]));

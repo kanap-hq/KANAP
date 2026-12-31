@@ -27,7 +27,7 @@ const EXEMPT: Record<string, string> = {
   'portfolio/team-member-config.controller.ts': 'hands the body to TeamMemberConfigService, which applies the rule',
   'spend/allocation-save.ts': "a budget line's allocations: checked there (the department gives its company, a mismatch is refused)",
   'spend/budget-allocation-operations.ts': "copies a version's allocations, already saved under allocation-save.ts",
-  'technologies/application-conversion.service.ts': "reads an application's departments to count its audience, writes none",
+  'technologies/software-type-change.service.ts': "reads an application's departments to count its audience, writes none",
 };
 
 function sources(dir: string): string[] {

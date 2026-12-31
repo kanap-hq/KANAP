@@ -41,7 +41,9 @@ import {
   ApplicationsStructureService,
   ApplicationsLifecycleService,
   ApplicationsRelationsService,
+  ApplicationSoftwareService,
 } from './services';
+import { InventoryNamesService } from '../inventory/inventory-names.service';
 import { IncidentsModule } from '../incidents/incidents.module';
 
 @Module({
@@ -87,6 +89,9 @@ import { IncidentsModule } from '../incidents/incidents.module';
     ApplicationsLifecycleService,
     // Relations tab (lot R1)
     ApplicationsRelationsService,
+    // The software an application is, recognised by the rules of the software inventory.
+    ApplicationSoftwareService,
+    InventoryNamesService,
     // Main facade service
     ApplicationsService,
     // Delete service (unchanged)
@@ -95,6 +100,6 @@ import { IncidentsModule } from '../incidents/incidents.module';
     ApplicationsCsvService,
   ],
   controllers: [ApplicationsController],
-  exports: [ApplicationsService, ApplicationsCsvService, ApplicationsDeleteService, ApplicationsOwnersService, TypeOrmModule],
+  exports: [ApplicationsService, ApplicationsCsvService, ApplicationsDeleteService, ApplicationsOwnersService, ApplicationSoftwareService, TypeOrmModule],
 })
 export class ApplicationsModule {}

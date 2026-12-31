@@ -15,6 +15,7 @@ import type { FxRateService } from '../../currency/fx-rate.service';
 import { incidentRelatedTitleSql, incidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
 import { hiddenLineCount, type HiddenLineOwner } from '../../data-access/hidden-links';
 import { textSortKey } from '../list-sort';
+import { kindAnd, RECORD_KINDS, softwareReferenceSql, type RecordKind } from '../../technologies/software-kind';
 
 /**
  * The linked objects a Relations tab lists (lot R1, `applications-relations.service.ts`), shared by
@@ -95,6 +96,8 @@ export type RelatedAsset = {
 /** A technology linked to the owner. `reference` is already `TEC-n`. */
 export type RelatedTechnology = {
   id: string;
+  /** A utility stays linked where it was as a technology: `UTI-n`, on its own page. */
+  kind: RecordKind;
   reference: string;
   name: string;
   family: string;
@@ -323,7 +326,7 @@ export async function listRelatedAssets(
   );
 }
 
-/** The technologies linked through `t.target`. `vendor` is the technology's editor. */
+/** The technologies and the utilities linked through `t.target`. `vendor` is the technology's editor. */
 export async function listRelatedTechnologies(
   mg: EntityManager,
   t: RelationLinkTable & { target: string },
@@ -331,9 +334,9 @@ export async function listRelatedTechnologies(
   ownerId: string,
 ): Promise<RelatedTechnology[]> {
   const rows: RelatedTechnology[] = await mg.query(
-    `SELECT t.id, 'TEC-' || t.item_number AS reference, t.name, t.family, t.editor AS vendor
+    `SELECT t.id, t.kind, ${softwareReferenceSql('t')} AS reference, t.name, t.family, t.editor AS vendor
        FROM ${t.links} l
-       JOIN technologies t ON t.id = l.${t.target} AND t.tenant_id = l.tenant_id
+       JOIN technologies t ON t.id = l.${t.target} AND t.tenant_id = l.tenant_id${kindAnd('t', RECORD_KINDS)}
       WHERE l.tenant_id = $1 AND l.${t.owner} = $2
       ORDER BY lower(t.name), t.id`,
     [tenantId, ownerId],

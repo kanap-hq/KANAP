@@ -188,6 +188,25 @@ describe('TechnologyApplicationsTab', () => {
     await waitFor(() => expect(mocked.post).toHaveBeenLastCalledWith('/technologies/tech-1/applications', { application_ids: ['hr'], version_label: '2025' }));
   });
 
+  it('shows the exact number of a declaration, changes it, and declares with one', async () => {
+    renderTab([ROWS[0], { ...ROWS[2], technology_version_id: 'v22', version_label: '2022', installed_version: '16.0.4135' }]);
+    const version = await screen.findByRole('button', { name: `${A}.changeVersion(name=CRM)` });
+    expect(version.textContent).toBe('2022 16.0.4135');
+    fireEvent.click(version);
+    const field = picker().getByLabelText('workspace.technology.versionPicker.exact');
+    fireEvent.change(field, { target: { value: '16.0.4145' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/technologies/tech-1/application-links/d-1', { installed_version: '16.0.4145' }));
+    await waitFor(() => expect(document.querySelector('.MuiPopover-paper')).toBeNull());
+
+    fireEvent.click(screen.getByText(`${A}.add`));
+    fireEvent.click(await waitFor(() => picker().getByText('HR')));
+    fireEvent.click(picker().getByRole('button', { name: `${A}.addCount(count=1)` }));
+    fireEvent.change(await waitFor(() => picker().getByLabelText('workspace.technology.versionPicker.exact')), { target: { value: '16.0.1' } });
+    fireEvent.click(picker().getByText('2022'));
+    await waitFor(() => expect(mocked.post).toHaveBeenLastCalledWith('/technologies/tech-1/applications', { application_ids: ['hr'], technology_version_id: 'v22', installed_version: '16.0.1' }));
+  });
+
   it('says why the server refused an add', async () => {
     mocked.post.mockRejectedValueOnce({ response: { status: 400, data: { message: 'One or more applications not found.' } } });
     renderTab();

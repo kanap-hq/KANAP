@@ -486,6 +486,7 @@
         "asset": "Actif",
         "interface": "Interface",
         "technology": "Technologie",
+        "utility": "Utilitaire",
         "connection": "Connexion",
         "contract": "Contrat",
         "task": "Tâche",
@@ -517,7 +518,7 @@
       "netboxErrors_one": "{{count}} erreur",
       "netboxErrors_other": "{{count}} erreurs",
       "vulnerabilities": "Vulnérabilités du parc",
-      "vulnerabilitiesSubtitle": "CVE à traiter sur les technologies en service",
+      "vulnerabilitiesSubtitle": "CVE à traiter sur les logiciels en service",
       "vulnerabilitiesLines": {
         "applications_one": "application de criticité {{level}} avec une CVE critique ou élevée",
         "applications_other": "applications de criticité {{level}} avec une CVE critique ou élevée",
@@ -531,10 +532,12 @@
         "assets_other": "actifs avec une CVE critique ou élevée"
       },
       "vulnerabilitiesNone": "Aucune vulnérabilité critique à traiter.",
-      "vulnerabilitiesStaleNvd_one": "La NVD n'a pas été lue depuis {{count}} jour",
-      "vulnerabilitiesStaleNvd_other": "La NVD n'a pas été lue depuis {{count}} jours",
-      "vulnerabilitiesStaleCveOrg_one": "CVE.org n'a pas été lue depuis {{count}} jour",
-      "vulnerabilitiesStaleCveOrg_other": "CVE.org n'a pas été lue depuis {{count}} jours"
+      "vulnerabilitiesSources": {
+        "stale_one": "Pas mises à jour depuis {{count}} jour : {{sources}}",
+        "stale_other": "Pas mises à jour depuis {{count}} jours : {{sources}}",
+        "failing": "Dernière lecture en échec : {{sources}}",
+        "never": "Pas encore lues : {{sources}}"
+      }
     },
     "welcome": "Bienvenue",
     "budgetSettings": {
@@ -841,6 +844,7 @@
         "admin_zone": "Zone d’administration",
         "aliases": "Alias",
         "operating_system": "Système d’exploitation",
+        "operating_system_installed_version": "Version exacte du système d’exploitation",
         "cluster": "Appartenance au cluster",
         "ip_1_type": "Type d’adresse IP 1",
         "ip_1_address": "Adresse IP 1",
@@ -1091,6 +1095,7 @@
         "technology_reference": "Référence de la technologie",
         "technology_name": "Technologie",
         "version": "Version",
+        "installed_version": "Version exacte",
         "operating_system": "Système d'exploitation",
         "notes": "Notes"
       },
@@ -1100,7 +1105,23 @@
         "technology_reference": "Référence de la technologie",
         "technology_name": "Technologie",
         "version": "Version",
+        "installed_version": "Version exacte",
         "notes": "Notes"
+      },
+      "inventory_file": {
+        "server": "Serveur",
+        "server_id": "Identifiant du serveur",
+        "fqdn": "Nom complet (FQDN)",
+        "serial": "Numéro de série",
+        "server_type": "Type de machine",
+        "operating_system": "Système d'exploitation",
+        "os_version": "Version du système",
+        "os_build": "Build du système",
+        "publisher": "Éditeur",
+        "software": "Logiciel",
+        "version": "Version",
+        "package_format": "Format du paquet",
+        "component": "Composant"
       }
     }
   },
