@@ -393,6 +393,37 @@ async function testStripeFailuresAreNotCounted() {
   assert.ok(callsOf(calls, 'invoices.sendInvoice').length >= 1);
 }
 
+/** What a refusal of the payment provider answers, and the lines the server logs for it. */
+async function providerRefusal(at: 'customers.create' | 'subscriptions.create' | 'invoices.finalizeInvoice', failure: Record<string, unknown>) {
+  const { controller } = buildController();
+  const [family, method] = at.split('.');
+  const stripe = (controller as any).stripeClient.getClient();
+  stripe[family][method] = async () => {
+    throw Object.assign(new Error(String(failure.message)), { type: 'StripeInvalidRequestError', statusCode: 400, requestId: 'req_1', ...failure });
+  };
+  const logged: string[] = [];
+  for (const level of ['warn', 'error'] as const) (controller as any).logger[level] = (line: unknown) => { logged.push(String(line)); };
+  let answer: any;
+  await submit(controller, VALID_BODY).catch((error) => { answer = error instanceof BadRequestException ? error.getResponse() : { raw: error }; });
+  assert.ok(answer, `${at}: refused`);
+  return { answer, log: logged.join('\n') };
+}
+
+async function testProviderTextStaysOnTheServer() {
+  const raw = "No such price: 'price_1Secret'; buyer billing@example.invalid; activate it in your dashboard";
+  for (const at of ['customers.create', 'subscriptions.create', 'invoices.finalizeInvoice'] as const) {
+    const { answer, log } = await providerRefusal(at, { message: raw, code: 'resource_missing', param: 'items[0][price]' });
+    assert.equal(answer.message, 'Unable to create invoice request.', at);
+    assert.doesNotMatch(JSON.stringify(answer), /price_1Secret|dashboard/, at);
+    assert.match(log, /StripeInvalidRequestError.*resource_missing.*items\[0\]\[price\].*req_1/, `${at}: the log says what failed`);
+    assert.doesNotMatch(log, /billing@example\.invalid|price_1Secret/, `${at}: without the text`);
+  }
+  // The refusals the buyer can correct keep their own message.
+  assert.equal((await providerRefusal('customers.create', { message: 'Invalid value for eu_vat.', code: 'tax_id_invalid' })).answer.code, 'VAT_NUMBER_INVALID');
+  assert.equal((await providerRefusal('customers.create', { message: 'The VAT number is refused' })).answer.code, 'VAT_NUMBER_INVALID');
+  assert.equal((await providerRefusal('customers.create', { message: 'Invalid email address: x', code: 'email_invalid' })).answer.message, 'Invalid billing email address.');
+}
+
 async function testClosedOnPremise() {
   const { controller, calls } = buildController();
   (Features as any).SINGLE_TENANT = true;
@@ -446,6 +477,7 @@ async function main() {
     await testBillingKeyIsNormalised();
     await testPlatformRefusalSparesTheBuyer();
     await testStripeFailuresAreNotCounted();
+  await testProviderTextStaysOnTheServer();
     testMarketingSendsTheCurrentVersion();
   } finally {
     if (savedPrice === undefined) delete process.env.STRIPE_PRICE_ENTERPRISE_SUPPORT_ANNUAL;

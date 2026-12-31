@@ -63,6 +63,7 @@ import {
 } from '../lib/richClipboardMarkdown';
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
 import { mayChangeText, PERSON_EVENTS, sameButOwnLinks } from './markdownEditorChanges';
+import { enterInsertedBlockPlugin } from './markdownEditorEnterBlock';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import { listTabPlugin } from './markdownEditorListTab';
@@ -740,11 +741,14 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       listsPlugin(),
       listTabPlugin({ listsOnly: page }),
       selectedBlockPlugin(),
+      enterInsertedBlockPlugin(),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),
       linkDialogPlugin({ LinkDialog: MarkdownLinkDialog }),
       imagePlugin({
+        // Undo and redo then give the picture its size back; the image dialog gets its two size fields.
+        allowSetImageDimensions: true,
         imageUploadHandler: async (file: File) => {
           const handler = imageUploadHandlerRef.current;
           if (!handler) {
