@@ -69,7 +69,7 @@ Si sale de la aplicación de otra forma, esta se conserva. Elimínela como cualq
 
 ### Nombres únicos { #unique-names }
 
-Dos aplicaciones no pueden tener el mismo nombre. La comparación no distingue mayúsculas de minúsculas e ignora los espacios al principio y al final del nombre: `CRM` y ` crm ` son el mismo nombre. Si el nombre ya está en uso, el mensaje nombra la aplicación que lo tiene, con su referencia (`APP-12`). La regla se aplica cuando crea, renombra, copia o importa una aplicación, y cuando crea una nueva versión.
+Dos aplicaciones no pueden tener el mismo nombre. La comparación no distingue mayúsculas de minúsculas e ignora los espacios de más, en los extremos o entre dos palabras: `CRM Ventas` y ` crm  ventas ` son el mismo nombre. Si el nombre ya está en uso, el mensaje nombra la aplicación que lo tiene, con su referencia (`APP-12`). La regla se aplica cuando crea, renombra, copia o importa una aplicación, y cuando crea una nueva versión.
 
 Las aplicaciones que ya compartían nombre antes de esta regla siguen siendo editables. Su nombre solo se comprueba cuando cambia.
 
@@ -863,7 +863,7 @@ Una categoría, un ciclo de vida o un método de acceso con **Dejar de proponer*
 
 ### Coincidencia y actualizaciones
 
-Las aplicaciones se emparejan por **nombre**, sin distinguir mayúsculas de minúsculas e ignorando los espacios al principio y al final. Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores. El nombre, el `id`, el ciclo de vida, la categoría, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` y los demás campos obligatorios no se pueden borrar: `-` en ellos rechaza la fila, y el mensaje nombra la columna. Una aplicación nueva recibe los valores predeterminados.
+Las aplicaciones se emparejan por **nombre**, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más. Consulte [Nombres de registros](csv-files.md#names-of-records). Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores. El nombre, el `id`, el ciclo de vida, la categoría, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` y los demás campos obligatorios no se pueden borrar: `-` en ellos rechaza la fila, y el mensaje nombra la columna. Una aplicación nueva recibe los valores predeterminados.
 
 Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego el nombre como respaldo. Cuando dos aplicaciones existentes tienen el nombre de una fila, la fila se rechaza: añada la columna `id` para elegir una.
 

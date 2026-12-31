@@ -25,7 +25,7 @@ Quand votre espace de travail n'a qu'un site, **Site** est déjà rempli. Un act
 
 Tant que l'actif n'a pas son nom, son type et son site, rien n'est enregistré. Cliquer sur **Annuler** ou quitter la page ne crée alors rien et ne pose aucune question. Un nom refusé s'affiche sous le titre, un site refusé sur le champ **Site**.
 
-**Noms uniques** : deux actifs ne peuvent pas avoir le même nom ni le même FQDN. La casse et les espaces en début ou en fin ne comptent pas. Kadratis refuse le doublon et nomme l'actif qui porte déjà la valeur (`AST-12`). Les doublons enregistrés auparavant restent modifiables tant que vous ne changez pas cette valeur.
+**Noms uniques** : deux actifs ne peuvent pas avoir le même nom ni le même FQDN. La casse et les espaces en trop ne comptent pas. Kadratis refuse le doublon et nomme l'actif qui porte déjà la valeur (`AST-12`). Les doublons enregistrés auparavant restent modifiables tant que vous ne changez pas cette valeur.
 
 **Conseil** : Utilisez des conventions de nommage cohérentes incluant l'environnement et les informations de rôle (ex. : `prod-web-01`, `dev-db-master`). Lors de la création d'un nouvel actif, le nom d'hôte est automatiquement dérivé du nom que vous saisissez.
 

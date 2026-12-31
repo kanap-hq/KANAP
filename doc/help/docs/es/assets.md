@@ -25,7 +25,7 @@ Cuando su espacio de trabajo tiene una sola ubicación, **Ubicación** ya está 
 
 Mientras el activo no tenga su nombre, su tipo y su ubicación, no se guarda nada. Hacer clic en **Cancelar** o salir de la página no crea nada entonces y no pregunta nada. Un nombre rechazado se muestra bajo el título, una ubicación rechazada en el campo **Ubicación**.
 
-**Nombres únicos**: dos activos no pueden tener el mismo nombre ni el mismo FQDN. Las mayúsculas y los espacios al principio o al final no cuentan. Kadratis rechaza el duplicado e indica el activo que ya tiene el valor (`AST-12`). Los duplicados registrados antes siguen siendo editables mientras no cambie ese valor.
+**Nombres únicos**: dos activos no pueden tener el mismo nombre ni el mismo FQDN. Las mayúsculas y los espacios de más no cuentan. Kadratis rechaza el duplicado e indica el activo que ya tiene el valor (`AST-12`). Los duplicados registrados antes siguen siendo editables mientras no cambie ese valor.
 
 **Consejo**: Use convenciones de nomenclatura coherentes que incluyan información de entorno y rol (p. ej., `prod-web-01`, `dev-db-master`). Al crear un nuevo activo, el nombre de host se deriva automáticamente del nombre que escriba.
 

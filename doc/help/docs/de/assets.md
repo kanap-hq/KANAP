@@ -25,7 +25,7 @@ Wenn Ihr Arbeitsbereich nur einen Standort hat, ist **Standort** bereits ausgef�
 
 Solange das Asset nicht Namen, Typ und Standort hat, wird nichts gespeichert. Ein Klick auf **Abbrechen** oder das Verlassen der Seite erstellt dann nichts und fragt nichts. Ein abgelehnter Name erscheint unter dem Titel, ein abgelehnter Standort am Feld **Standort**.
 
-**Eindeutige Namen**: Zwei Assets können weder denselben Namen noch denselben FQDN haben. Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende zählen nicht. Kadratis lehnt das Duplikat ab und nennt das Asset, das den Wert bereits hat (`AST-12`). Früher erfasste Duplikate bleiben bearbeitbar, solange Sie diesen Wert nicht ändern.
+**Eindeutige Namen**: Zwei Assets können weder denselben Namen noch denselben FQDN haben. Groß- und Kleinschreibung sowie überzählige Leerzeichen zählen nicht. Kadratis lehnt das Duplikat ab und nennt das Asset, das den Wert bereits hat (`AST-12`). Früher erfasste Duplikate bleiben bearbeitbar, solange Sie diesen Wert nicht ändern.
 
 **Tipp**: Verwenden Sie konsistente Namenskonventionen, die Umgebungs- und Rolleninformationen enthalten (z. B. `prod-web-01`, `dev-db-master`). Beim Erstellen eines neuen Assets wird der Hostname automatisch aus dem eingegebenen Namen abgeleitet.
 

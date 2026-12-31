@@ -25,7 +25,7 @@ When your workspace has a single location, **Location** is already filled in. An
 
 Until the asset has its name, its type and its location, nothing is saved. Clicking **Cancel** or leaving the page then creates nothing and asks nothing. A refused name shows under the title, a refused location on the **Location** field.
 
-**Unique names**: two assets cannot share a name or an FQDN. Letter case and spaces at either end do not count. Kadratis refuses the duplicate and names the asset that already has it (`AST-12`). Duplicates recorded earlier stay editable as long as you leave that value unchanged.
+**Unique names**: two assets cannot share a name or an FQDN. Letter case and extra spaces do not count. Kadratis refuses the duplicate and names the asset that already has it (`AST-12`). Duplicates recorded earlier stay editable as long as you leave that value unchanged.
 
 **Tip**: Use consistent naming conventions that include environment and role information (e.g., `prod-web-01`, `dev-db-master`). When creating a new asset, the hostname is automatically derived from the name you type.
 
