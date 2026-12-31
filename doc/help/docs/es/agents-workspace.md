@@ -58,12 +58,14 @@ La sección **Estado** es de solo lectura: es donde ahora reside cada dato sobre
 - **Última comprobación**: el resultado de la comprobación más reciente.
 - **Próxima comprobación**: **Cada N minutos**, según el ajuste **Comprobar cada (minutos)**, mientras el agente vigila. En caso contrario, **Sin definir**, porque no hay nada programado.
 - **Cola**: *N en espera · N en curso*: propuestas que esperan su decisión y tickets en los que el agente está trabajando ahora mismo.
-- **N fallidos**, en rojo, cuando algo se atascó y no se reintentará por sí solo. Son los elementos que encontrará en **Requiere atención** en [Aprobaciones](agents-approvals.md).
+- **N fallidos**, en rojo, cuando algo se atascó. Son los elementos que encontrará en **Requiere atención** en [Aprobaciones](agents-approvals.md). Un ticket cuyas comprobaciones fallan repetidamente se vuelve a intentar un día después, o en cuanto cambia.
 - **Ejecuciones hoy**, **Tokens hoy** y **Coste hoy**, cada uno como *usado / tope*. Son los límites de seguridad diarios definidos en **Configuración**, y aquí es donde notará que un agente está a punto de quedarse en silencio por hoy. (Solo agentes de servicio: los agentes de supervisión no se miden así, por lo que las cifras se ocultan en lugar de mostrarse como ceros engañosos.)
 
 ### Probar en un ticket
 
 **Probar en un ticket** ejecuta el agente una vez sobre un único ticket que usted indica: la forma más rápida de ver cómo se comporta antes de dejarlo vigilar por su cuenta, o de comprobar su razonamiento en un caso concreto. Escriba un número de ticket (por ejemplo, `64`) y pulse **Ejecutar prueba**. El agente hace una pasada completa solo sobre ese ticket; todo lo que proponga aparece en la pestaña **Aprobaciones** para su revisión, como cualquier otro trabajo. No se envía nada al solicitante sin aprobación.
+
+El ticket tiene que ser uno de los que vigila el agente: fuera de su segmentación, la prueba se rechaza con una breve explicación. Un ticket que el agente ya ha tomado por su cuenta se puede volver a probar, aunque ya no corresponda a la segmentación. Un administrador de agentes puede probar el agente en cualquier ticket. **Repetir el análisis**, en [Aprobaciones](agents-approvals.md), sigue las mismas reglas. En un agente de supervisión, la alerta tiene que corresponder a la segmentación en el momento de la prueba, salvo que la ejecute un administrador de agentes.
 
 Un agente de supervisión tiene en su lugar **Probar con una alerta**: indíquele un ID de alerta y su diagnóstico aparece debajo, con la misma disposición de expediente que uno guardado.
 

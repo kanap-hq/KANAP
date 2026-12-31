@@ -90,7 +90,7 @@ Los administradores disponen de un botón **Nuevo agente** en la parte superior 
 
 - **Tipo de agente**: **Helpdesk** o **Supervisión de infraestructura (SRE)**. El nombre y la descripción vienen rellenados con valores razonables, que se sustituyen si cambia de tipo y no los ha editado usted mismo.
 - **Nombre** y **Descripción**.
-- **Conexión**: el sistema de tickets (**GLPI**) para un agente helpdesk, o la **Herramienta de supervisión** para uno SRE. **Gestionar integraciones** lleva a **Administración → Integraciones** si la conexión aún no está configurada. Si no hay ninguna herramienta de supervisión conectada, el agente se crea igualmente: simplemente permanece inactivo hasta que la haya.
+- **Conexión**: el sistema de tickets (**GLPI**) para un agente helpdesk, o la **Herramienta de supervisión** para uno SRE. Solo se muestran las conexiones configuradas en su espacio de trabajo. **Gestionar integraciones** lleva a **Administración → Integraciones** si la conexión aún no está configurada. Un agente helpdesk necesita una herramienta de tickets conectada: conecte una primero y cree después el agente. Si no hay ninguna herramienta de supervisión conectada, un agente de supervisión se crea igualmente: simplemente permanece inactivo hasta que la haya.
 
 La vigilancia, el filtrado y los límites no se recogen aquí. **Crear** abre la pestaña **Configuración** del nuevo agente en su [espacio](agents-workspace.md), donde termina esa configuración. El agente siempre se crea como **No iniciado**, así que no se ejecuta nada hasta que fije su modo de ejecución. El camino recomendado es terminar Configuración, poner el agente en **Solo manual** y probarlo con tickets reales (o alertas), y pasarlo a **Vigilancia** una vez que confíe en su salida.
 

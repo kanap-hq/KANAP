@@ -29,7 +29,7 @@ Un profil regroupe trois éléments :
 - Une **Description** facultative, pour votre propre référence, par exemple « Contexte IT à l'échelle de l'entreprise pour les agents du support ».
 - Un ensemble de **Lignes de contexte** : une courte ligne de guidance de fond par ligne. Chaque ligne est une seule instruction ou un seul fait au sujet de votre environnement. Les lignes typiques ressemblent à « La plupart des utilisateurs ont des postes gérés. » ou « Ne jamais demander les mots de passe aux utilisateurs. »
 
-Considérez ces lignes comme une guidance permanente plutôt qu'une base de connaissances. De bonnes lignes sont le genre de choses que vous diriez à un nouveau technicien dès le premier jour : comment l'environnement est configuré, quel ton adopter, et les règles strictes du type « à ne jamais faire ». Elles influencent les étapes où l'agent décide quoi faire et où il rédige la réponse, sans que vous ayez à les répéter pour chaque agent.
+Considérez ces lignes comme des consignes permanentes plutôt que comme une documentation. De bonnes lignes sont le genre de choses que vous diriez à un nouveau technicien dès le premier jour : comment l'environnement est configuré, quel ton adopter, et les règles strictes du type « à ne jamais faire ». Elles influencent les étapes où l'agent décide quoi faire et où il rédige la réponse, sans que vous ayez à les répéter pour chaque agent.
 
 ---
 

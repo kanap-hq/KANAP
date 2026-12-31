@@ -58,14 +58,14 @@ The **Status** section is read-only: it is where every fact about the agent's cu
 - **Last check**: the outcome of the most recent check.
 - **Next check**: **Every N minutes**, following the **Check every (minutes)** setting, while the agent is watching. Otherwise **Not set**, because nothing is scheduled.
 - **Queue** (*N waiting · N in progress*): proposals waiting for your decision, and tickets the agent is working right now.
-- **N failed**, in red, when something stalled. A ticket whose checks keep failing is tried again a day later, or as soon as it changes. These are the items you'll find under **Needs attention** in [Approvals](agents-approvals.md).
+- **N failed**, in red, when something stalled. These are the items you'll find under **Needs attention** in [Approvals](agents-approvals.md). A ticket whose checks keep failing is tried again a day later, or as soon as it changes.
 - **Runs today**, **Tokens today**, and **Cost today**, each as *used / cap*. These are the daily safety limits set on **Settings**, and this is where you notice an agent that is about to go quiet for the day. (Desk agents only. Monitoring agents don't meter this way, so the figures are hidden rather than shown as misleading zeros.)
 
 ### Test on a ticket
 
 **Test on a ticket** runs the agent once against a single ticket you name. It is the fastest way to see how it behaves before you let it watch on its own, or to check its reasoning on a specific case. Type a ticket number (for example `64`) and press **Run test**. The agent does a full pass on just that ticket; whatever it proposes lands in the **Approvals** tab for your review like any other work. Nothing is sent to the requester without approval.
 
-The ticket has to be one the agent watches: outside its targeting, the test is refused with a short explanation. A ticket the agent has already picked up by itself stays open to a new test, even when it no longer matches the targeting. An agent administrator can test the agent on any ticket. The same rule applies to **Re-run analysis** in [Approvals](agents-approvals.md), and to alerts.
+The ticket has to be one the agent watches: outside its targeting, the test is refused with a short explanation. A ticket the agent has already picked up by itself stays open to a new test, even when it no longer matches the targeting. An agent administrator can test the agent on any ticket. **Re-run analysis** in [Approvals](agents-approvals.md) follows the same rules. For a monitoring agent, the alert has to match the targeting at the time of the test, unless an agent administrator runs it.
 
 A monitoring agent gets **Test on an alert** instead: give it an alert ID and its diagnosis appears underneath, in the same dossier layout as a stored one.
 
