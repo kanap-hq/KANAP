@@ -281,11 +281,11 @@ const VMWARE_HOSTS = ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05'];
 const VMWARE_VMS = [
   'PAR-ERP-01', 'PAR-ERP-02', 'PAR-AD-01', 'PAR-SQL-01', 'PAR-VCENTER-01',
   'PAR-DB-01', 'PAR-APP-01', 'PAR-WEB-01', 'PAR-AD-02', 'PAR-SQL-02',
-  'PAR-MON-01', 'PAR-BKP-01',
+  'PAR-MON-01', 'PAR-BKP-01', 'PAR-HR-01',
 ];
 const VMWARE_APPLICATIONS = [
   'SAP S/4HANA', 'SAP BW/4HANA', 'Fromage B2B Portal', 'QualityLab LIMS', 'CheeseTrack',
-  'Sage X3', 'PRTG Network Monitor', 'Veeam Backup & Replication', 'VMware vSphere',
+  'Sage X3', 'PRTG Network Monitor', 'Veeam Backup & Replication', 'VMware vSphere', 'Legacy HR System',
 ];
 /** The name of the connection whose fixture ref is CONN-FROMAGE-005. */
 const VMWARE_CONNECTION = 'Veeam backup of the vSphere cluster';
@@ -325,7 +325,7 @@ export async function checkVmwareLandscape(port: number, tenantId: string, host:
   assert.deepEqual(
     contains.filter((row) => row.source === VMWARE_CLUSTER).map((row) => row.target),
     [...VMWARE_VMS].sort(),
-    'the 12 VMs of the vSphere cluster are contained by the cluster',
+    'the 13 VMs of the vSphere cluster are contained by the cluster',
   );
   for (const member of VMWARE_HOSTS) {
     assert.deepEqual(contains.filter((row) => row.source === member), [], `${member} contains no VM`);
@@ -395,7 +395,7 @@ export async function checkVmwareLandscape(port: number, tenantId: string, host:
   };
 
   const san = await impact('PAR-SAN-01');
-  assert.equal(san.totals.assets, 15, 'the three hosts and the 12 VMs fall with the array');
+  assert.equal(san.totals.assets, 16, 'the three hosts and the 13 VMs fall with the array');
   assert.equal(san.totals.clusters, 2);
   assert.equal(san.totals.applications, VMWARE_APPLICATIONS.length);
   assert.deepEqual(
@@ -408,7 +408,7 @@ export async function checkVmwareLandscape(port: number, tenantId: string, host:
   assert.deepEqual(
     san.applications.map((row: any) => row.name).sort(),
     [...VMWARE_APPLICATIONS].sort(),
-    'the applications of the 12 VMs and of the two clusters',
+    'the applications of the 13 VMs and of the two clusters',
   );
   // The hosts carry ESXi: the array's fall takes vCenter Server with its appliance, which the
   // cluster contains, and not with the three hosts.
@@ -888,6 +888,55 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
  * dependencies, two deadlines and a "not before", people named on two requests, and one
  * contributor card left at the default availability, without a team.
  */
+/**
+ * The board, the version in force and a simulation nobody changed give every project the same dates,
+ * whatever the day of the load. Two promised ends are earlier than the version holds: E-invoicing
+ * 2026 (three weeks) and Endpoint Compliance Automation (five).
+ */
+async function checkRoadmapInForce(port: number, host: string, token: string) {
+  const call = async (method: string, path: string, body?: unknown) => {
+    const result = await request(port, { method, path: `/portfolio/planning/roadmap${path}`, host, token, body });
+    assert.ok(result.status === 200 || result.status === 201, `${path || 'the board'} (${result.status} ${JSON.stringify(result.body)})`);
+    return result.body;
+  };
+  type Dated = { id: string; ref: string; start: string; end: string };
+  const board: Array<Dated & { plannedStart: string; plannedEnd: string; againstCurrent: { code: string; weeks: number } }> = (await call('GET', '')).projects;
+  const { versions, snapshot }: { versions: Array<{ number: number }>; snapshot: { projects: Dated[] } } = await call('GET', '/versions?version=2');
+  const simulated: Dated[] = (await call('POST', '/propose', {})).projects;
+  assert.deepEqual(versions.map((version) => version.number), [2, 1, 0], 'two saved versions, and the state before');
+  assert.equal(board.length, 19, 'the open projects');
+  const ends = (rows: Dated[]) => Object.fromEntries(rows.map((row) => [row.id, row.end]));
+  const inForce = new Map(snapshot.projects.map((project) => [project.id, project]));
+  assert.deepEqual(ends(simulated), ends(snapshot.projects), 'a simulation nobody changed ends as the version in force');
+  assert.deepEqual(ends(board), ends(snapshot.projects), 'the board calculates the ends of the version in force');
+  for (const project of board) assert.equal(project.plannedStart, inForce.get(project.id)?.start, `${project.ref} starts as in the version in force`);
+  assert.deepEqual(
+    board.filter((project) => project.plannedEnd !== inForce.get(project.id)?.end).map((project) => [project.ref, project.againstCurrent.code, project.againstCurrent.weeks]).sort(),
+    [['PRJ-14', 'late', 5], ['PRJ-15', 'late', 3]],
+    'the two promised ends, and no other, differ from the version in force',
+  );
+}
+
+/** The two projects that ended before the budget years have a past: phases, milestones, time and costs. */
+async function checkPastProjects(tenantId: string) {
+  const rows = await inTenant(tenantId, (m) => m.query(
+    `SELECT p.item_number AS number, p.actual_effort_it::float AS it, p.actual_effort_business::float AS business,
+            (SELECT count(*)::int FROM portfolio_project_phases x WHERE x.tenant_id = p.tenant_id AND x.project_id = p.id AND x.status = 'completed') AS phases,
+            (SELECT count(*)::int FROM portfolio_project_milestones x WHERE x.tenant_id = p.tenant_id AND x.project_id = p.id AND x.status = 'achieved') AS milestones,
+            (SELECT count(*)::int FROM portfolio_cost_items x WHERE x.tenant_id = p.tenant_id AND x.project_id = p.id) AS costs,
+            (SELECT count(*)::int FROM portfolio_project_time_entries e WHERE e.tenant_id = p.tenant_id AND e.project_id = p.id
+                AND (e.logged_at::date < p.actual_start OR e.logged_at::date > p.actual_end)) AS outside
+       FROM portfolio_projects p WHERE p.tenant_id = $1 AND p.item_number <= 2 ORDER BY 1`,
+    [tenantId],
+  ));
+  assert.deepEqual(rows, [
+    { number: 1, it: 100, business: 30, phases: 3, milestones: 2, costs: 1, outside: 0 },
+    { number: 2, it: 45, business: 20, phases: 2, milestones: 1, costs: 1, outside: 0 },
+  ]);
+  const linked = await tenantCount(tenantId, `SELECT count(DISTINCT project_id) AS n FROM application_projects WHERE tenant_id = $1`);
+  assert.equal(linked, 20, 'every project but two is linked to the applications it changes');
+}
+
 export async function checkPortfolioStory(port: number, host: string, token: string, tenantId: string): Promise<Record<string, number | string>> {
   const requests: Array<{ name: string; status: string; priority_score: string | null; criteria: number }> = await inTenant(tenantId, (m) => m.query(
     `SELECT name, status, priority_score::text AS priority_score,
@@ -975,6 +1024,8 @@ export async function checkPortfolioStory(port: number, host: string, token: str
   assert.deepEqual(withoutProfile.map((row: { contributorName?: string }) => row.contributorName), [], 'every capacity line has a contributor profile');
 
   await checkPortfolioCosts(port, host, token, 'en');
+  await checkRoadmapInForce(port, host, token);
+  await checkPastProjects(tenantId);
   return portfolioFingerprint(tenantId);
 }
 
@@ -1144,7 +1195,8 @@ export async function checkShopPrices(tenantId: string, language: string) {
  * The landscape added by the runner: an interface of each type, one with two sources and one with two
  * destinations; the addresses of the main assets; a project on five ends of support,
  * PostgreSQL 13 included; the software of three servers written on their records, three utilities
- * among it, with a few programs left to decide.
+ * among it, with a few programs left to decide; a server for each deployment of the online shop and
+ * of the old payroll.
  */
 export async function checkLandscapeStory(tenantId: string) {
   const count = (sql: string) => tenantCount(tenantId, sql);
@@ -1161,7 +1213,10 @@ export async function checkLandscapeStory(tenantId: string) {
     installations: await count(`SELECT count(*) AS n FROM inventory_installations WHERE tenant_id = $1`),
     linkedInstallations: await count(`SELECT count(*) AS n FROM inventory_installations WHERE tenant_id = $1 AND link_id IS NOT NULL`),
     toDecide: await count(`SELECT count(*) AS n FROM inventory_software WHERE tenant_id = $1 AND state = 'to_decide'`),
-  }, { interfaceTypes: 8, twoSources: 1, twoDestinations: 1, addressed: 45, deadlineProjects: 5, utilities: 3, installations: 20, linkedInstallations: 12, toDecide: 4 });
+    withoutServer: await count(`SELECT count(*) AS n FROM app_instances d JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
+      WHERE d.tenant_id = $1 AND a.name IN ('La Boutique du Fromage', 'Legacy HR System')
+        AND NOT EXISTS (SELECT 1 FROM app_asset_assignments x WHERE x.tenant_id = d.tenant_id AND x.app_instance_id = d.id)`),
+  }, { interfaceTypes: 8, twoSources: 1, twoDestinations: 1, addressed: 46, deadlineProjects: 5, utilities: 3, installations: 20, linkedInstallations: 12, toDecide: 4, withoutServer: 0 });
 }
 
 /** The contracts that cover an application are linked to it, by the contract's translated name. */
