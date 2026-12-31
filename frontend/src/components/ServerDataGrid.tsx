@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Box,
@@ -14,6 +14,7 @@ import {
   IconButton,
   RadioGroup,
   Radio,
+  CircularProgress,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { AgGridReact } from 'ag-grid-react';
@@ -61,6 +62,7 @@ import { getApiErrorMessage } from '../utils/apiErrorMessage';
 import { foldText } from '../utils/foldText';
 import { fieldResetSx } from '../theme/formSx';
 import { GRID_DATE_COMPONENTS } from './GridDateField';
+import { SampleDataWorkContext } from './onboarding/sampleDataWork';
 import { subscribeStepLineHeight } from './onboarding/stepLineHeight';
 
 // AG Grid merges a column's filterParams into defaultColDef's, so each set names its own default
@@ -87,6 +89,23 @@ const NUMBER_FILTER_PARAMS = {
 type ServerResponse<T> = { items: T[]; total: number; page: number; limit: number };
 /** A list request without its paging, and the row count it answered. */
 export type ListRequest = { params: Record<string, unknown>; total: number };
+
+/** What the grid says over its body: an empty list, or a workspace being erased or loaded. */
+const bodyNoteSx = {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  top: '50%',
+  transform: 'translateY(-50%)',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 0.5,
+  px: 2,
+  textAlign: 'center',
+  pointerEvents: 'none',
+  zIndex: 1,
+} as const;
 
 export type StatusScope = 'enabled' | 'disabled' | 'invited' | 'all';
 const DEFAULT_STATUS_SCOPES: StatusScope[] = ['all', 'enabled', 'disabled'];
@@ -627,6 +646,9 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   const { profile } = useAuth();
   const { tenantSlug } = useTenant();
   const { resolvedMode } = useThemeMode();
+  // The workspace is being erased or loaded: the rows on screen, or their absence, mean nothing.
+  const sampleDataWork = useContext(SampleDataWorkContext);
+  const waiting = sampleDataWork !== false;
 
   // Column state management
   const columnStateManager = useColumnState(columnPreferencesKey, columns, requiredColumns, defaultHiddenColumns, tenantSlug ?? undefined, profile?.id, columnLayoutVersion, columnLayoutStamp);
@@ -1520,19 +1542,25 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
 
   // Reload when the search, extra params, refreshKey, endpoint or status scope change: AG Grid does
   // not see those. It reloads on a sort or filter change by itself.
+  // The end of the erasure or of the load of the workspace reloads too, from the first page; until
+  // then nothing is asked again.
   const reloadQueryRef = useRef<string | undefined>(undefined);
+  const waitedRef = useRef(waiting);
   useEffect(() => {
     const query = JSON.stringify([debouncedSearch, extraParamsKey, endpoint, statusScope, enablePagination]);
     const sameQuery = reloadQueryRef.current === query;
     reloadQueryRef.current = query;
+    const waited = waitedRef.current;
+    waitedRef.current = waiting;
     // Skip first run to avoid double-fetch on mount
     if (!initializedRef.current) {
       initializedRef.current = true;
       return;
     }
+    if (waiting) return;
     const api = gridApiRef.current;
     supersedeRequests();
-    if (sameQuery) {
+    if (sameQuery && !waited) {
       // A refresh alone (after a delete, an import, an edit): the same rows asked again, the ones on
       // screen kept until the new ones arrive, at the same place. No empty grid meanwhile.
       try {
@@ -1550,7 +1578,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
       if (api?.ensureIndexVisible) api.ensureIndexVisible(0, 'top');
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, extraParamsKey, refreshKey, endpoint, statusScope, enablePagination]);
+  }, [debouncedSearch, extraParamsKey, refreshKey, endpoint, statusScope, enablePagination, waiting]);
 
   const agGetRowId = useCallback((params: GetRowIdParams<T>) => {
     if (getRowId) return String(getRowId(params.data));
@@ -1740,7 +1768,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
 
   const showAuxHorizontalScrollbar = showTopScroll && !enablePagination;
   // Pages with their own count (a totals row, a footer fed by onTotalChange) do not get a second one.
-  const showResultCount = !showRowCount && !onTotalChange && totalRowCount !== null && !loadError;
+  const showResultCount = !showRowCount && !onTotalChange && totalRowCount !== null && !loadError && !waiting;
 
   return (
     // No percentage height: list pages render the grid as a direct child of the bounded page
@@ -1796,7 +1824,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
             {t('common:filters.linkFiltersLost')}
           </Alert>
         )}
-        {!!loadError && (renderLoadError?.(loadError)
+        {!!loadError && !waiting && (renderLoadError?.(loadError)
           ?? <Alert severity="error">{getApiErrorMessage(loadError, t, t('common:messages.loadFailed'))}</Alert>)}
         {(enableColumnChooser || showResultCount || offDefault) && (
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
@@ -1823,7 +1851,9 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
           </Stack>
         )}
       </Stack>
-      <div
+      <Box
+        // The rows leave the screen, the keyboard and the screen readers while the workspace changes.
+        sx={waiting ? { '& .ag-row': { visibility: 'hidden' } } : undefined}
         style={{
           height: footer ? Math.max(200, containerHeight - footerHeight - GRID_FOOTER_GAP) : containerHeight,
           width: '100%',
@@ -1888,24 +1918,10 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
         </StatusScopeContext.Provider>
 
         {/* AG Grid shows no "no rows" overlay with the infinite row model: the empty list says so here. */}
-        {emptyResult && !loadError && (
+        {emptyResult && !loadError && !waiting && (
           <Box
             role="status"
-            sx={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 0.5,
-              px: 2,
-              textAlign: 'center',
-              pointerEvents: 'none',
-              zIndex: 1,
-            }}
+            sx={bodyNoteSx}
           >
             {(emptyResult === 'empty' ? emptyState : filteredEmptyState) ? (
               <Box sx={{ pointerEvents: 'auto' }}>{emptyResult === 'empty' ? emptyState : filteredEmptyState}</Box>
@@ -1919,6 +1935,15 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
                 {t('common:filters.clearAll')}
               </Button>
             )}
+          </Box>
+        )}
+
+        {sampleDataWork && (
+          <Box sx={[bodyNoteSx, { gap: 1.5 }]}>
+            <CircularProgress size={24} aria-hidden />
+            <Typography role="status" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+              {t(sampleDataWork === 'resetting' ? 'admin:sampleData.resetting' : 'admin:sampleData.banner.loadingNoStep')}
+            </Typography>
           </Box>
         )}
 
@@ -1940,7 +1965,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
             <div style={{ width: Math.max(topScrollContentWidth, 0), height: 1 }} />
           </div>
         )}
-      </div>
+      </Box>
       {footer && <GridFooter onHeight={onFooterHeight}>{footer}</GridFooter>}
 
       {/* Custom Column Chooser Popover (Community Edition Compatible) */}

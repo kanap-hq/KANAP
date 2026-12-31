@@ -20,6 +20,7 @@ vi.mock('../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 import api from '../api';
 import ServerDataGrid from './ServerDataGrid';
 import { statusColumnProps } from './grid/statusColumn';
+import { SampleDataWorkContext, type SampleDataWork } from './onboarding/sampleDataWork';
 import { flushAgGridTimers } from '../test/agGridTimers';
 import { stubOffsetParent } from '../test/jsdomOffsetParent';
 
@@ -78,6 +79,51 @@ describe('ServerDataGrid', () => {
     await flushAgGridTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  describe('workspace being erased or loaded', () => {
+    const inWork = (work: SampleDataWork, emptyState?: React.ReactNode) => (
+      <SampleDataWorkContext.Provider value={work}><Grid emptyState={emptyState} /></SampleDataWorkContext.Provider>
+    );
+
+    it('hides the empty line and its button while the example loads, then asks the rows again once', async () => {
+      get.mockImplementation(async () => page([]));
+      const create = <button type="button">Create the first thing</button>;
+      const view = render(inWork('loading', create));
+      await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+      await act(async () => { await flushAgGridTimers(); });
+      expect(screen.getByRole('status')).toHaveTextContent('admin:sampleData.banner.loadingNoStep');
+      expect(screen.queryByRole('button', { name: 'Create the first thing' })).not.toBeInTheDocument();
+      expect(screen.queryByText('common:filters.resultCount:0')).not.toBeInTheDocument();
+
+      get.mockImplementation(async () => page(['Alpha']));
+      view.rerender(inWork(false, create));
+      expect(await screen.findByText('Alpha')).toBeVisible();
+      expect(screen.queryByText('admin:sampleData.banner.loadingNoStep')).not.toBeInTheDocument();
+      // Past the grid's block debounce (150 ms): no second request.
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 400); }); });
+      expect(get).toHaveBeenCalledTimes(2);
+      expect((get.mock.calls[1][1] as Config).params.page).toBe(1);
+      view.unmount();
+    }, 20_000);
+
+    it('hides the old rows during the erasure, then shows the empty line', async () => {
+      get.mockImplementation(async () => page(['Alpha']));
+      const view = render(inWork(false, 'Nothing yet'));
+      expect(await screen.findByText('Alpha')).toBeVisible();
+
+      view.rerender(inWork('resetting', 'Nothing yet'));
+      expect(screen.getByRole('status')).toHaveTextContent('admin:sampleData.resetting');
+      expect(screen.getByText('Alpha')).not.toBeVisible();
+      expect(get).toHaveBeenCalledTimes(1);
+
+      get.mockImplementation(async () => page([]));
+      view.rerender(inWork(false, 'Nothing yet'));
+      expect(await screen.findByText('Nothing yet')).toBeInTheDocument();
+      expect(screen.queryByText('Alpha')).not.toBeInTheDocument();
+      expect(get).toHaveBeenCalledTimes(2);
+      view.unmount();
+    }, 20_000);
   });
 
   describe('empty list', () => {
