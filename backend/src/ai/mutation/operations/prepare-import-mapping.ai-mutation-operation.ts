@@ -23,8 +23,9 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 const ColumnMappingSchema = z.object({
   column: z.string().trim().min(1).max(80)
     .describe('A column of the import template, as describe_import_template names it (`go_live_date`).'),
-  source: z.number().int().min(1).nullable().optional()
-    .describe('The file column it reads: its position, as the summary numbers the columns.'),
+  source: z.union([z.number().int().min(1), z.array(z.number().int().min(1)).min(1).max(60)]).nullable().optional()
+    .describe('The file column it reads: its position, as the summary numbers the columns. A list of positions for a `multi` column '
+      + 'the file spreads over several columns (`Labels`, `Labels`).'),
   value: z.string().trim().max(200).nullable().optional()
     .describe('Instead of a source: one value for every row, when the file holds none (the nature of every budget line).'),
   confidence: z.enum(['high', 'medium', 'low'])
@@ -101,7 +102,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
   readonly inputSummary = {
     attachment_id: 'The id of the attached spreadsheet, from its `<attached_table id="...">` summary.',
     entity_type: `The import the file fills: ${AI_IMPORT_KEYS.join(', ')}.`,
-    columns: 'One entry per template column the file fills: column, source (file column position) or value (for every row), confidence, and optionally date_order, decimal_mark, values (file value to the value it stands for) and note.',
+    columns: 'One entry per template column the file fills: column, source (file column position, or a list of them for a `multi` column) or value (for every row), confidence, and optionally date_order, decimal_mark, values (file value to the value it stands for) and note.',
     assumptions: 'What the mapping supposes about the whole file, never about one row, in the person\'s language, the one `describe_import_template` names in `write_in`.',
     left_aside: 'Optional: the file columns, by header, that the person\'s message asks to leave out.',
   };

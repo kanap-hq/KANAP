@@ -5,6 +5,7 @@ import { Decimal } from '../../common/decimal';
 import { CsvDecodeError, decodeCsv } from '../../common/csv-sheet/decode';
 import { CSV_ROW_CAP } from '../../common/csv-sheet/types';
 import { GUARDED_DASH, quotePrefixedText } from '../../common/csv-sheet/clear';
+import { looseKey } from '../../common/csv-sheet/text';
 import { denormalizeCsvFormulaValue } from '../../common/csv/csv-export.service';
 import { hasOldExcelSignature, hasZipSignature, readXlsxGridAsync, XlsxReadError } from '../../common/xlsx/read';
 
@@ -357,6 +358,8 @@ interface SummaryShape {
 }
 
 /** Widths of the headers, widest first, until the column list takes half of the summary at most. */
+/** What the summary says of the columns of the same name holds in about this many characters. */
+const SAME_NAME_ROOM = 380;
 const HEADER_WIDTHS = [TABLE_SUMMARY_MAX_CELL_LENGTH, 40, 20, 12];
 /** First rows and the width of their cells, from the most to the least, until they fit. */
 const ROW_SHAPES: ReadonlyArray<Pick<SummaryShape, 'rows' | 'cellWidth'>> = [
@@ -444,12 +447,35 @@ function openingLines(input: { attachmentId: string; filename: string; summary: 
   ];
 }
 
+/** The described columns that share their header, case aside, by position: a list spread over several columns. */
+function sameNameLine(summary: TableSummary): string | null {
+  const groups = new Map<string, { header: string; positions: number[] }>();
+  for (const column of summary.columns.slice(0, TABLE_SUMMARY_MAX_COLUMNS)) {
+    if (column.header === null) continue;
+    const key = looseKey(column.header);
+    const group = groups.get(key) ?? { header: column.header, positions: [] };
+    group.positions.push(column.position);
+    groups.set(key, group);
+  }
+  const named = [...groups.values()].filter((group) => group.positions.length > 1)
+    .map((group) => `"${clip(group.header, 40)}" (${group.positions.join(', ')})`);
+  if (named.length === 0) return null;
+  let line = `Columns of the same name: ${named[0]}`;
+  for (const group of named.slice(1)) {
+    if (line.length + group.length > SAME_NAME_ROOM) return `${line}; and others.`;
+    line += `; ${group}`;
+  }
+  return `${line}.`;
+}
+
 function columnLines(summary: TableSummary, headerWidth: number): string[] {
   const lines = ['Columns (position. header: type, filled cells):'];
   for (const column of summary.columns.slice(0, TABLE_SUMMARY_MAX_COLUMNS)) {
     const header = column.header === null ? '(no header)' : `"${clip(column.header, headerWidth)}"`;
     lines.push(`${column.position}. ${header}: ${column.type}, ${column.filled} of ${summary.rowCount}`);
   }
+  const same = sameNameLine(summary);
+  if (same) lines.push(same);
   if (summary.columns.length > TABLE_SUMMARY_MAX_COLUMNS) {
     lines.push(`… and ${summary.columns.length - TABLE_SUMMARY_MAX_COLUMNS} more columns, not described.`);
   }

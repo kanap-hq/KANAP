@@ -91,6 +91,15 @@ describe('ImportMappingPreview, a budget file in French', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('names the file columns a list is read from, those of one name once with their number', () => {
+    const labels = {
+      ...column('labels', 'text'),
+      source: { position: 2, header: 'Labels', more: [{ position: 3, header: 'Labels' }, { position: 5, header: 'Mots clés' }, { position: 6, header: null }] },
+    };
+    renderPreview(mapping([], [], { columns: [labels] }));
+    expect(screen.getByText('Labels × 2, Mots clés, Colonne 6')).toBeInTheDocument();
+  });
+
   it('writes the amounts of the first rows as the screen writes them', () => {
     renderPreview(mapping([]));
     const firstRows = screen.getByText('Premières lignes').parentElement!;

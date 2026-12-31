@@ -552,8 +552,11 @@ export type AiImportMappingPreviewDto = {
     title: string;
     required: boolean;
     kind: string;
-    /** The column of the file it is read from (1-based), or null for a value given for every row. */
-    source: { position: number; header: string | null } | null;
+    /**
+     * The column of the file it is read from (1-based), or null for a value given for every row. `more`:
+     * the other columns of a list the file spreads over several.
+     */
+    source: { position: number; header: string | null; more?: Array<{ position: number; header: string | null }> } | null;
     /** The value written in every row, when the column comes from no column of the file. */
     value: string | null;
     confidence: 'high' | 'medium' | 'low';

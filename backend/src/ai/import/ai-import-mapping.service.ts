@@ -74,6 +74,7 @@ function templateColumn(spec: AiImportColumnSpec, settings: ItOpsSettings | null
     required: spec.required === true,
     kind: spec.kind,
     multi: spec.multi === true,
+    ...(spec.separator ? { separator: spec.separator } : {}),
     percent: spec.percent === true,
     ...(spec.prefix ? { prefix: spec.prefix } : {}),
   };

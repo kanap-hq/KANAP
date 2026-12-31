@@ -98,7 +98,8 @@ export type AiImportMapping = {
     title: string;
     required: boolean;
     kind: string;
-    source: { position: number; header: string | null } | null;
+    /** `more`: the other columns of a list the file spreads over several. */
+    source: { position: number; header: string | null; more?: Array<{ position: number; header: string | null }> } | null;
     value: string | null;
     confidence: 'high' | 'medium' | 'low';
     filled: number;

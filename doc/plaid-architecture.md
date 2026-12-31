@@ -1452,7 +1452,10 @@ summary and one entry per template column (file column or one value for every
 row, confidence, date order, decimal mark, file values mapped to the values
 they stand for, note); the server reads the whole file again by its attachment
 id, converts every row with the CSV readers of the imports and returns, per
-column, the values read and not read. It reads dates (also with the month's
+column, the values read and not read. The entry of a `multi` column may name
+several file columns (`source` as a list of positions): the row's values are joined
+in the file's order, each once (`joinCells`); the `<attached_table>` summary names the
+columns that share a header. It reads dates (also with the month's
 name, `28/Oct/26`, `3 janvier 2027`), dates and times (`YYYY-MM-DD HH:MM`, for
 the incident import's date-time columns), numbers, percentages (a workbook
 cell shown as 45% holds 0.45 and reads as 45), yes/no, codes and catalog

@@ -663,6 +663,68 @@ async function testNamesInAnEmailColumn() {
   console.log('  names in an e-mail column: said once: OK');
 }
 
+/**
+ * A list a file spreads over several columns (an issue tracker's `Labels`, once per value): one entry
+ * names them all, the values are joined once each in the file's order, a single source keeps working.
+ */
+async function testAListOverSeveralColumns() {
+  const csv = 'Titre,Labels,Labels,Statut,Labels\nPoser la baie,réseau,urgent,En cours,"Réseau, site"\nCâbler,,,En cours,câblage\nTester,,,En cours,\n';
+  const { previews, mapping: service, context } = createImport({ [FILE]: { csv, filename: 'taches.csv' } }, { tasks: 'admin', infrastructure: 'admin', applications: 'admin' });
+  const base = { attachment_id: FILE, entity_type: 'tasks' };
+  const title = { column: 'title', source: 1, confidence: 'high' };
+  const dto = await previews.createPreview(context, 'prepare_import_mapping', {
+    ...base, columns: [title, { column: 'labels', source: [5, 2, 3], confidence: 'high' }],
+  });
+  const mapping = dto.import_mapping!;
+  const labels = mapping.columns.find((column) => column.column === 'labels')!;
+  assert.deepEqual(labels.source, { position: 2, header: 'Labels', more: [{ position: 3, header: 'Labels' }, { position: 5, header: 'Labels' }] });
+  assert.equal(labels.filled, 2);
+  const cells = mapping.sample.rows.map((row) => row[mapping.sample.columns.indexOf('labels')]);
+  assert.deepEqual(cells, ['réseau, urgent, site', 'câblage', '']);
+  assert.deepEqual(mapping.unplaced.map((column) => column.position), [4], 'every column of the list is used');
+
+  // The former shape, one source, reads the cell as written.
+  const single = await previews.createPreview(context, 'prepare_import_mapping', {
+    ...base, columns: [title, { column: 'labels', source: 5, confidence: 'high' }],
+  });
+  const one = single.import_mapping!;
+  assert.deepEqual(one.columns.find((column) => column.column === 'labels')!.source, { position: 5, header: 'Labels' });
+  assert.equal(one.sample.rows[0][one.sample.columns.indexOf('labels')], 'Réseau, site');
+  // A header read without the mapping naming it: all the columns that carry it.
+  const unnamed = await previews.createPreview(context, 'prepare_import_mapping', { ...base, columns: [title] });
+  assert.equal(unnamed.import_mapping!.columns.find((column) => column.column === 'labels')!.source!.more!.length, 2);
+
+  await rejects(previews.createPreview(context, 'prepare_import_mapping', {
+    ...base, columns: [{ column: 'title', source: [1, 4], confidence: 'high' }],
+  }), /The column title takes one value per row: give it a single source column\. Only .*labels.* can read several/, 'a single-value column');
+  await rejects(previews.createPreview(context, 'prepare_import_mapping', {
+    ...base, columns: [title, { column: 'labels', source: [2, 9], confidence: 'high' }],
+  }), /column 9; the summary describes columns 1 to 5/, 'a source outside the file');
+
+  // Fixed lists, and the lists an import separates with ";": same rule, one value not read counts its row once.
+  const lists = 'name,Accès,Accès,Pays,Pays,Société,Société\nCRM,Web,web,France,Atlantis,Acme;Beta,acme\n';
+  const apps = createImport({ [FILE]: { csv: lists, filename: 'apps.csv' } });
+  const app = (await apps.previews.createPreview(apps.context, 'prepare_import_mapping', {
+    attachment_id: FILE, entity_type: 'applications', columns: [
+      { column: 'name', source: 1, confidence: 'high' },
+      { column: 'access_methods', source: [2, 3], confidence: 'high' },
+      { column: 'data_residency', source: [4, 5], confidence: 'high' },
+      { column: 'companies', source: [6, 7], confidence: 'high' },
+    ],
+  })).import_mapping!;
+  const cell = (column: string) => app.sample.rows[0][app.sample.columns.indexOf(column)];
+  assert.equal(cell('access_methods'), 'Web');
+  assert.equal(cell('companies'), 'Acme; Beta');
+  assert.equal(cell('data_residency'), 'FR, Atlantis');
+  assert.equal(app.columns.find((column) => column.column === 'data_residency')!.unread, 1);
+  assert.deepEqual(app.unread_values.data_residency, ['Atlantis']);
+  for (const [key, names] of [['tasks', ['labels']], ['assets', ['aliases', 'cluster']]] as const) {
+    const template = await service.describeTemplate(context, key, 'en');
+    assert.deepEqual(template.columns.filter((column) => column.multi).map((column) => column.column).sort(), names, key);
+  }
+  console.log('  a list over several columns: joined, one source as before: OK');
+}
+
 async function rejects(promise: Promise<unknown>, pattern: RegExp, what: string) {
   await assert.rejects(promise, (error: any) => {
     const message = String(error?.response?.message ?? error?.message ?? error);
@@ -1223,6 +1285,7 @@ async function run() {
     await testMessyFile();
     await testAFrenchTaskFileShowsLabels();
     await testNamesInAnEmailColumn();
+    await testAListOverSeveralColumns();
     await testUnknownColumns();
     await testRights();
     await testTemplateNamesTheLanguageToWriteIn();

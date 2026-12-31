@@ -13,7 +13,7 @@ import { AI_IMPORT_PER_ROW_COLUMNS, isImportMatchedColumn } from './ai-import-ta
 import { accentFreeKey, proposalFor } from '../../common/name-matching';
 import type { CsvEntityConfig } from '../../common/csv/csv-field.types';
 import { numberedListColumnOf, numberedListHeader } from '../../common/csv/csv-numbered-lists';
-import { AiImportCellResult, AiImportColumnKind, AiImportColumnReadError, AiImportColumnRule, columnReader, holdNames } from './ai-import-convert';
+import { AiImportCellResult, AiImportColumnKind, AiImportColumnReadError, AiImportColumnRule, columnReader, holdNames, joinCells } from './ai-import-convert';
 
 /** The first rows the card shows: rows the model already read in the file's summary. */
 export const IMPORT_MAPPING_SAMPLE_ROWS = 5;
@@ -39,8 +39,8 @@ export type AiImportConfidence = 'high' | 'medium' | 'low';
 /** One template column of the mapping the model proposes. */
 export interface AiImportColumnMappingInput {
   column: string;
-  /** The column of the file (1-based position, as the summary numbers it). */
-  source?: number | null;
+  /** The column of the file (1-based position, as the summary numbers it); several for a `multi` column. */
+  source?: number | number[] | null;
   /** A value for every row, when no column of the file holds it. */
   value?: string | null;
   confidence: AiImportConfidence;
@@ -100,9 +100,16 @@ function describedWidth(grid: TableGrid): number {
   return Math.min(grid.width, TABLE_SUMMARY_MAX_COLUMNS);
 }
 
+/** The file columns an entry reads, in the file's order: none for a value given for every row. */
+function sourcesOf(entry: AiImportColumnMappingInput): number[] {
+  if (entry.source === undefined || entry.source === null) return [];
+  return [...new Set([entry.source].flat())].sort((a, b) => a - b);
+}
+
 /** Checks the mapping against the template and the file before any cell is read. */
 function assertMappingShape(request: AiImportMappingRequest, template: AiImportTemplateColumn[], grid: TableGrid): void {
   const known = new Set(template.map((column) => column.column));
+  const lists = new Set(template.filter((column) => column.multi).map((column) => column.column));
   const seen = new Set<string>();
   const unknown = request.columns.map((entry) => entry.column).filter((name) => !known.has(name));
   if (unknown.length > 0) {
@@ -114,13 +121,21 @@ function assertMappingShape(request: AiImportMappingRequest, template: AiImportT
   for (const entry of request.columns) {
     if (seen.has(entry.column)) throw refusal(`The column ${entry.column} is mapped twice: map each template column once.`);
     seen.add(entry.column);
-    const hasSource = entry.source !== undefined && entry.source !== null;
+    const sources = sourcesOf(entry);
+    const hasSource = sources.length > 0;
     const hasValue = entry.value !== undefined && entry.value !== null && String(entry.value).trim() !== '';
     if (hasSource === hasValue) {
       throw refusal(`The column ${entry.column} needs either a source column of the file or a value for every row, not both.`);
     }
-    if (hasSource && (!Number.isInteger(entry.source) || entry.source! < 1 || entry.source! > describedWidth(grid))) {
-      throw refusal(`The source of ${entry.column} is column ${entry.source}; the summary describes columns 1 to ${describedWidth(grid)}.`);
+    const outside = sources.find((source) => !Number.isInteger(source) || source < 1 || source > describedWidth(grid));
+    if (outside !== undefined) {
+      throw refusal(`The source of ${entry.column} is column ${outside}; the summary describes columns 1 to ${describedWidth(grid)}.`);
+    }
+    if (sources.length > 1 && !lists.has(entry.column)) {
+      throw refusal(
+        `The column ${entry.column} takes one value per row: give it a single source column. `
+        + (lists.size > 0 ? `Only ${[...lists].join(', ')} can read several.` : 'No column of this import can read several.'),
+      );
     }
   }
 }
@@ -138,10 +153,10 @@ function headerText(grid: TableGrid, position: number): string {
  */
 function assertNoValueOverFileColumn(request: AiImportMappingRequest, template: AiImportTemplateColumn[], grid: TableGrid): void {
   const perRow = AI_IMPORT_PER_ROW_COLUMNS[request.importKey as AiImportKey] ?? {};
-  const used = new Set(request.columns.map((entry) => entry.source));
+  const used = new Set(request.columns.flatMap(sourcesOf));
   const aside = new Set((request.leftAside ?? []).map((name) => looseKey(String(name))));
   for (const entry of request.columns) {
-    if (entry.source != null || !Object.hasOwn(perRow, entry.column)) continue;
+    if (sourcesOf(entry).length > 0 || !Object.hasOwn(perRow, entry.column)) continue;
     const titles = Object.values(template.find((column) => column.column === entry.column)?.titles ?? {});
     // A spreadsheet writes "Type d'actif" with either apostrophe.
     const nameKey = (name: string) => looseKey(name.replace(/’/g, "'"));
@@ -205,20 +220,25 @@ function screenNamedColumns(
     aside.add(key);
   }
   const filled = new Set(request.columns.map((entry) => entry.column));
-  const used = new Set(request.columns.map((entry) => entry.source).filter((source): source is number => typeof source === 'number'));
+  const used = new Set(request.columns.flatMap(sourcesOf));
   const titles = Object.fromEntries(template.filter((column) => column.titles).map((column) => [column.column, column.titles!]));
   const { slots } = classifyHeaders(headers, { fields: template.map((column) => column.column), fieldLabels: labelLists(titles), language });
   const added: AiImportColumnMappingInput[] = [];
   const columns: AiImportTemplateColumn[] = [];
   const known = new Set(template.map((column) => column.column));
   const lists = numberedListsOf(template);
+  const several = new Set(template.filter((column) => column.multi).map((column) => column.column));
   slots.forEach((slot, index) => {
     const position = index + 1;
     if (used.has(position) || aside.has(looseKey(headers[index]))) return;
     if (slot?.kind === 'field') {
       if (filled.has(slot.id)) return;
       filled.add(slot.id);
-      added.push({ column: slot.id, source: position, confidence: 'high' });
+      // A list the file spreads over columns of the same name: all of them.
+      const same = several.has(slot.id)
+        ? headers.flatMap((header, at) => (looseKey(header) === looseKey(headers[index]) && !used.has(at + 1) ? [at + 1] : []))
+        : [position];
+      added.push({ column: slot.id, source: same.length > 1 ? same : position, confidence: 'high' });
       return;
     }
     const numbered = headers[index] ? numberedListColumnOf(lists, headers[index]) : undefined;
@@ -339,6 +359,7 @@ export function buildImportMapping(
   const clearMark = AI_IMPORT_CLEARING_RULE.has(request.importKey as AiImportKey) || request.importKey === 'budget_lines';
   for (const column of mapped) {
     const entry = entries.get(column.column)!;
+    const sources = sourcesOf(entry);
     // A name of a record the model proposes (a budget file's supplier or dimension value, an
     // application's supplier...): the import matches it to an existing record, or refuses the
     // proposal; the cell keeps the person's text. "" still leaves the cell blank, and, under the
@@ -351,7 +372,7 @@ export function buildImportMapping(
     const hosting = column.asWritten ? new Set(column.asWritten.map(accentFreeKey)) : null;
     const proposes = ([from, to]: [string, string]) => !staysInCell(to) && (!hosting || hosting.has(accentFreeKey(from)));
     let values = entry.values;
-    if (entry.source != null && values && isImportMatchedColumn(request.importKey, column.column)) {
+    if (sources.length > 0 && values && isImportMatchedColumn(request.importKey, column.column)) {
       const proposed = Object.entries(values).filter(proposes);
       if (proposed.length > 0) proposals[column.column] = Object.fromEntries(proposed);
       values = Object.fromEntries(Object.entries(values).filter((pair) => !proposes(pair)));
@@ -360,12 +381,12 @@ export function buildImportMapping(
     const note = entry.note ? oneLine(entry.note) || null : null;
     let inPersonZone = false;
     if (column.kind === 'datetime' && request.timeZone) {
-      const own = entry.source != null ? headerZone(headerText(grid, entry.source)) : null;
+      const own = sources.length > 0 ? headerZone(headerText(grid, sources[0])) : null;
       zones.set(column.column, own ?? request.timeZone);
       inPersonZone = !own;
     }
 
-    if (entry.source === undefined || entry.source === null) {
+    if (sources.length === 0) {
       // A value for every row: it must be one the column takes.
       const raw = String(entry.value).trim();
       const result = columnReader(column, [{ kind: 'text', value: raw }], hints, language).read({ kind: 'text', value: raw });
@@ -387,22 +408,24 @@ export function buildImportMapping(
       continue;
     }
 
-    const position = entry.source;
-    const cells = grid.rows.map((row) => row[position - 1]);
-    const reader = columnReader(column, cells, hints, language);
+    const reader = columnReader(column, grid.rows.flatMap((row) => sources.map((source) => row[source - 1])), hints, language);
     let filled = 0;
     let unread = 0;
     const examples: string[] = [];
-    const results: AiImportCellResult[] = cells.map((cell, index) => {
-      const read = reader.read(cell);
-      // A value the column does not read and Kad proposes a target for: the person's text, for the check.
-      const result: AiImportCellResult = read.status === 'unread' && proposalFor(proposals, column.column, read.raw) !== undefined
-        ? { status: 'converted', value: read.raw }
-        : read;
+    const results: AiImportCellResult[] = grid.rows.map((row, index) => {
+      const reads = sources.map((source): AiImportCellResult => {
+        const read = reader.read(row[source - 1]);
+        // A value the column does not read and Kad proposes a target for: the person's text, for the check.
+        return read.status === 'unread' && proposalFor(proposals, column.column, read.raw) !== undefined
+          ? { status: 'converted', value: read.raw }
+          : read;
+      });
+      const result = reads.length === 1 ? reads[0] : joinCells(column, reads);
       if (result.status !== 'blank') filled += 1;
-      if (result.status === 'unread') {
-        unread += 1;
-        const example = result.raw.length > UNREAD_EXAMPLE_LENGTH ? `${result.raw.slice(0, UNREAD_EXAMPLE_LENGTH - 1)}…` : result.raw;
+      if (result.status === 'unread') unread += 1;
+      for (const read of reads) {
+        if (read.status !== 'unread') continue;
+        const example = read.raw.length > UNREAD_EXAMPLE_LENGTH ? `${read.raw.slice(0, UNREAD_EXAMPLE_LENGTH - 1)}…` : read.raw;
         if (examples.length < IMPORT_MAPPING_UNREAD_EXAMPLES && !examples.includes(example)) examples.push(example);
       }
       if (column.required && result.status !== 'converted') rowLacksRequired[index] = true;
@@ -417,7 +440,11 @@ export function buildImportMapping(
     }
     columns.push({
       column: column.column, title: column.title, required: column.required, kind: column.kind,
-      source: { position, header: headerOf(grid, position) }, value: null, confidence: entry.confidence,
+      source: {
+        position: sources[0], header: headerOf(grid, sources[0]),
+        ...(sources.length > 1 ? { more: sources.slice(1).map((position) => ({ position, header: headerOf(grid, position) })) } : {}),
+      },
+      value: null, confidence: entry.confidence,
       filled, unread, read_as: reader.error ? null : readAsOf(reader.settled), note,
     });
     for (let index = 0; index < sampleCount; index += 1) {
@@ -431,7 +458,7 @@ export function buildImportMapping(
     }
   }
 
-  const usedPositions = new Set(mappedColumns.map((entry) => entry.source).filter((source): source is number => typeof source === 'number'));
+  const usedPositions = new Set(mappedColumns.flatMap(sourcesOf));
   const unplaced: AiImportMappingPreviewDto['unplaced'] = [];
   for (let position = 1; position <= describedWidth(grid); position += 1) {
     if (usedPositions.has(position)) continue;
