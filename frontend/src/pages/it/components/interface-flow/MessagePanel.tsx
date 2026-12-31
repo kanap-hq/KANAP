@@ -28,6 +28,7 @@ type DialogProps = Edit & {
 type Loss = {
   fingerprint: string; rule_count: number; effects: MappingEffect[];
   outputs: Array<{ leg_id: string; rule_count: number; instance_ids: string[] }>;
+  groups: Array<{ id: string; title: string }>; jobs: Array<{ id: string; name: string }>;
 };
 /** Runs a write once the one on its way in the same window has ended. */
 export type After = <T>(task: () => Promise<T>) => Promise<T>;
@@ -67,7 +68,7 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const destination = route ?? (action === 'create' && target ? { output_leg_id: target, interface_instance_id: null } : undefined);
   const label = action === 'create' && destination ? t(editor + 'createLink')
     : action === 'unlink' || action === 'link' ? t(editor + action)
-    : action === 'delete' ? t(routes || loss?.rule_count ? editor + 'deleteAnyway' : 'common:buttons.delete') : t('common:buttons.save');
+    : action === 'delete' ? t(routes || loss?.rule_count || loss?.groups.length || loss?.jobs.length ? editor + 'deleteAnyway' : 'common:buttons.delete') : t('common:buttons.save');
   const submit = async () => {
     if (busy || (removal && !loss)) return;
     const change = { action, ...(editing && { name: name.trim() }), ...(destination && { route: destination }),
@@ -132,6 +133,8 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
         })}
         {graph && <MappingEffects effects={loss.effects} graph={graph} bindings={bindings} />}
       </>}
+      {!!loss?.groups.length && <Box>{t(editor + 'deleteGroups', { names: loss.groups.map(g => g.title).join(', ') })}</Box>}
+      {!!loss?.jobs.length && <Box>{t(editor + 'deleteJobs', { names: loss.jobs.map(j => j.name).join(', ') })}</Box>}
     </Stack>
   </KanapDialog>;
 }

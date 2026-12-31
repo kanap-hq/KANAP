@@ -1,4 +1,4 @@
-import { insertMessageLinks, instanceMessages, readMessageLinks } from '../interface-messages';
+import { groupsGone, insertMessageLinks, instanceMessages, ownGroups, readMessageLinks } from '../interface-messages';
 import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields, missesSource,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
@@ -556,7 +556,9 @@ export class InterfaceMappingsService {
     if ((await mg.query('SELECT 1 FROM interface_message_links WHERE tenant_id=$1 AND mapping_set_id=$2 LIMIT 1',
       [existing.tenant_id, existing.id])).length) throw new ConflictException({ code: 'edit_conflict' });
     await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, undefined, existing.id);
-    await writeAuditLogs(mg, await dropMessageJobs(mg, existing.tenant_id, { userId, sourceRef: randomUUID() }, existing));
+    const base = { userId, sourceRef: randomUUID() };
+    await writeAuditLogs(mg, [...await dropMessageJobs(mg, existing.tenant_id, base, existing),
+      ...groupsGone(base, existing.interface_id, await ownGroups(mg, existing.tenant_id, existing.id))]);
     await repo.delete({ id: mappingSetId, tenant_id: existing.tenant_id });
     await this.audit.log(
       {

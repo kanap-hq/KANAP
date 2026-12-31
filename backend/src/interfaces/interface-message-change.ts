@@ -11,7 +11,7 @@ import { lockInterfaceWriteScope } from './interface-companies';
 import type { MessageEdit } from './interface-editor-command';
 import { applyMappingChange, previewMappingChange } from './interface-mapping-change';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { insertMessageLinks, messageCatalog, messagesFor, type MessageLink } from './interface-messages';
+import { groupsGone, insertMessageLinks, messageCatalog, messagesFor, ownGroups, type MessageLink } from './interface-messages';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
 import type { InterfaceMappingsService } from './services/interface-mappings.service';
 
@@ -19,7 +19,8 @@ const invalid = () => new BadRequestException({ code: 'INTERFACE_MAPPING_INVALID
 const stale = () => new ConflictException({ code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' });
 
 /** What a deletion takes away: the rules of the message, and for each output that carries it the rules that fill it
- * and the instances that send it there. `effects` are the inputs an output stops receiving, as the mapping preview gives them. */
+ * and the instances that send it there. `effects` are the inputs an output stops receiving, as the mapping preview gives them;
+ * `groups` those people added, `jobs` those linked to the message. */
 async function deletionLoss(mg: EntityManager, actor: InterfaceImpactAccess, id: string, message: string, links: MessageLink[],
   ends: Array<{ id: string; leg_type: string }>, bindings: Array<{ interface_instance_id: string; interface_leg_id: string }>) {
   const rules = await mg.query<Array<{ id: string; output_leg_id: string | null }>>(`SELECT r.id,
@@ -35,7 +36,12 @@ async function deletionLoss(mg: EntityManager, actor: InterfaceImpactAccess, id:
       && messagesFor(links, leg_id, b.interface_instance_id).includes(message) ? [b.interface_instance_id] : []))];
     return [{ leg_id, rule_count, instance_ids }];
   });
-  return { mapping, fingerprint: preview?.fingerprint ?? null, shown: { rule_count: rules.length, outputs, effects: preview?.effects ?? [] } };
+  const own = await ownGroups(mg, actor.tenantId, message);
+  const jobs = await mg.query<Array<{ id: string; name: string }>>(`SELECT j.id, j.name FROM interface_job_messages m
+      JOIN interface_jobs j ON j.tenant_id=m.tenant_id AND j.id=m.job_id
+    WHERE m.tenant_id=$1 AND m.interface_id=$2 AND m.mapping_set_id=$3 ORDER BY lower(j.name), j.id`, [actor.tenantId, id, message]);
+  return { mapping, fingerprint: preview?.fingerprint ?? null, own, shown: { rule_count: rules.length, outputs, effects: preview?.effects ?? [],
+    groups: own.map(({ id, title }) => ({ id, title })), jobs } };
 }
 
 /** The set, its standard groups and the selection are written in one transaction.
@@ -95,7 +101,7 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
     const unlinked = await dropMessageJobs(mg, tenant, base, before);
     await mg.query('DELETE FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2 AND id=$3', [tenant, id, key]);
     await insertMessageLinks(mg, tenant, alone.map(l => ({ ...l, mapping_set_id: null })));
-    await writeAuditLogs(mg, [...unlinked, { ...base, table: 'interface_mapping_sets', action: 'delete', recordId: key!,
+    await writeAuditLogs(mg, [...unlinked, ...groupsGone(base, id, loss!.own), { ...base, table: 'interface_mapping_sets', action: 'delete', recordId: key!,
       parent: { table: 'interfaces', id }, before, after: null }]);
   }
   if (output) {

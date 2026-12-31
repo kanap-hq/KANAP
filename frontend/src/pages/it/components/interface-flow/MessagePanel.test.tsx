@@ -124,17 +124,20 @@ describe('Delivery messages', () => {
       return { onApplied, dialog: within(await screen.findByRole('dialog', { name: `Delete ${message.name}?` })) };
     };
     const command = (message_id: string) => ({ operation: 'edit_message', interface_id: 'int', change: { action: 'delete', message_id } });
-    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review', rule_count: 0, outputs: [], effects: [] } })
+    vi.mocked(api.post).mockResolvedValueOnce({ data: { fingerprint: 'review', rule_count: 0, outputs: [], effects: [], groups: [{ id: 'g', title: 'Delivery address' }, { id: 'h', title: 'Totals' }],
+      jobs: [{ id: 'j', name: 'Nightly orders' }] } })
       .mockResolvedValueOnce({ data: { message_id: null } });
     const bare = await show(items[0]);
     expect(await bare.dialog.findByText('This message is linked to 1 flow. It leaves it.')).toBeVisible();
+    expect(bare.dialog.getByText('Groups deleted with it: Delivery address, Totals')).toBeVisible();
+    expect(bare.dialog.getByText('Jobs no longer linked to this message: Nightly orders')).toBeVisible();
     fireEvent.click(bare.dialog.getByRole('button', { name: 'Delete anyway' }));
     await waitFor(() => expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command: command('Order'), fingerprint: 'review' }));
     await waitFor(() => expect(bare.onApplied).toHaveBeenCalledWith(''));
     cleanup();
     vi.mocked(api.post).mockReset();
 
-    const loss = (fingerprint: string, rule_count: number) => ({ data: { fingerprint, rule_count, outputs: [{ leg_id: output, rule_count, instance_ids: ['prod'] }],
+    const loss = (fingerprint: string, rule_count: number) => ({ data: { fingerprint, rule_count, outputs: [{ leg_id: output, rule_count, instance_ids: ['prod'] }], groups: [], jobs: [],
       effects: [{ instance_id: null, added: [], review: [{ input_leg_id: 'in', output_leg_id: output }] }] } });
     vi.mocked(api.post).mockResolvedValueOnce(loss('first', 2))
       .mockRejectedValueOnce({ response: { status: 409, data: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } } })

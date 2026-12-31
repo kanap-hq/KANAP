@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { AuditEntry } from '../audit/audit.service';
 
 export type MessageLink = {
   interface_id: string;
@@ -43,6 +44,16 @@ export async function messageCatalog(mg: EntityManager, tenant: string, id: stri
    ORDER BY s.is_default DESC, lower(s.name), s.id`, [tenant,id]);
   return { items, links: links ?? await readMessageLinks(mg, tenant, [id]) };
 }
+
+/** The groups people added to a message, besides the two every message has. */
+export function ownGroups(mg: EntityManager, tenant: string, message: string) {
+  return mg.query<Array<{ id: string; title: string }>>(`SELECT * FROM interface_mapping_groups WHERE tenant_id=$1 AND mapping_set_id=$2
+    AND lower(btrim(title)) NOT IN ('head','item') ORDER BY order_index, id`, [tenant, message]);
+}
+
+/** The database deletes the groups of a message with it: this is their history. */
+export const groupsGone = (base: Pick<AuditEntry, 'userId' | 'sourceRef'>, interfaceId: string, groups: Array<{ id: string }>): AuditEntry[] => groups.map(before => ({
+  ...base, table: 'interface_mapping_groups', action: 'delete', recordId: before.id, parent: { table: 'interfaces', id: interfaceId }, before, after: null }));
 
 /** A list of its own belongs to an instance that runs the output: it goes with the last binding there. */
 export function dropUnboundMessageLists(mg: EntityManager, tenant: string, ids: string[]) {

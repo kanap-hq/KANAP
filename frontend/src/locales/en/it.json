@@ -4544,6 +4544,8 @@
         "deleteRules_other": "Its {{count}} mapping rules are deleted with it.",
         "deleteInstances_one": "{{count}} instance affected ({{environments}})",
         "deleteInstances_other": "{{count}} instances affected ({{environments}})",
+        "deleteGroups": "Groups deleted with it: {{names}}",
+        "deleteJobs": "Jobs no longer linked to this message: {{names}}",
         "inherit": "Use flow messages",
         "inheritNote": "The messages selected in Flow replace the list for this instance.",
         "same": "Same as Flow",

@@ -4544,6 +4544,8 @@
         "deleteRules_other": "Ses {{count}} règles de mappage sont supprimées avec lui.",
         "deleteInstances_one": "{{count}} instance touchée ({{environments}})",
         "deleteInstances_other": "{{count}} instances touchées ({{environments}})",
+        "deleteGroups": "Groupes supprimés avec lui : {{names}}",
+        "deleteJobs": "Jobs qui ne seront plus liés à ce message : {{names}}",
         "inherit": "Reprendre les messages du flux",
         "inheritNote": "Les messages sélectionnés dans Flux remplacent la liste de cette instance.",
         "same": "Identiques au flux",

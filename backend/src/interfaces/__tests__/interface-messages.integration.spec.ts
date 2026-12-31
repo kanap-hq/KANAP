@@ -151,6 +151,39 @@ async function deletionWithRules(runner: QueryRunner) {
   assert.ok(logged.every(r => r.parent_id === interface_id));
 }
 
+/** What goes with a message besides its rules: its own groups and its links to jobs. The preview names them, the journal keeps them. */
+async function deletionOfGroupsAndJobs(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id } = await editorFixture(runner);
+  const { tenantId } = actor;
+  const { mappings } = services(manager);
+  const run = (change: MessageEdit['change'], hash?: string) =>
+    editMessage(manager, actor, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }), hash);
+  const message = async (name: string) => (await mappings.createSet(interface_id, { name }, actor.userId, { manager }))!.id as string;
+  const gone = async (message_id: string): Promise<Array<{ table_name: string; name: string; source_ref: string }>> => manager.query(`SELECT table_name, source_ref,
+      COALESCE(before_json->>'title', before_json->>'job_name', before_json->>'name') AS name FROM audit_log
+    WHERE tenant_id=$1 AND action='delete' AND parent_table='interfaces' AND parent_id=$2
+      AND (record_id=$3 OR before_json->>'mapping_set_id'=$3::text) ORDER BY table_name, name`, [tenantId, interface_id, message_id]);
+  const orders = await message('Orders');
+  const change = { action: 'delete' as const, message_id: orders };
+  const bare = await run(change);
+  assert.ok('groups' in bare);
+  assert.deepEqual([bare.groups, bare.jobs, bare.rule_count], [[], [], 0], 'the two standard groups are not a loss');
+  const [{ id: job }] = await manager.query("INSERT INTO interface_jobs(tenant_id, name) VALUES ($1,'Nightly orders') RETURNING id", [tenantId]);
+  await manager.query('INSERT INTO interface_job_messages(tenant_id, interface_id, job_id, mapping_set_id) VALUES ($1,$2,$3,$4)', [tenantId, interface_id, job, orders]);
+  const group = await mappings.createGroup(orders, { title: 'Delivery address' }, actor.userId, { manager });
+  const preview = await run(change);
+  assert.ok('groups' in preview);
+  assert.deepEqual(preview.groups, [{ id: group!.id, title: 'Delivery address' }]);
+  assert.deepEqual(preview.jobs, [{ id: job, name: 'Nightly orders' }]);
+  assert.deepEqual(await gone(orders), [], 'the preview removes nothing');
+  await run(change, preview.fingerprint);
+  const logged = await gone(orders);
+  assert.deepEqual(logged.map(r => [r.table_name, r.name]), [['interface_job_messages', 'Nightly orders'],
+    ['interface_mapping_groups', 'Delivery address'], ['interface_mapping_sets', 'Orders']]);
+  assert.equal(new Set(logged.map(r => r.source_ref)).size, 1, 'one gesture');
+}
+
 /** A name another message has is refused as such, whatever its case, on creation and on renaming. */
 async function takenName(runner: QueryRunner) {
   const { manager } = runner;
@@ -202,6 +235,7 @@ async function excludedOutput(runner: QueryRunner) {
 void runSpecs('Interface messages', [
   ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],
   ['a message goes with its rules after one preview', () => inRolledBackTransaction(deletionWithRules)],
+  ['a message names the groups and the job links that go with it', () => inRolledBackTransaction(deletionOfGroupsAndJobs)],
   ['a message name already taken is refused as such', () => inRolledBackTransaction(takenName)],
   ['an excluded output brings no message to the instance', () => inRolledBackTransaction(excludedOutput)],
 ]);

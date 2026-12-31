@@ -4544,6 +4544,8 @@
         "deleteRules_other": "Ihre {{count}} Zuordnungsregeln werden mit ihr gelöscht.",
         "deleteInstances_one": "{{count}} Instanz betroffen ({{environments}})",
         "deleteInstances_other": "{{count}} Instanzen betroffen ({{environments}})",
+        "deleteGroups": "Mit ihr gelöschte Gruppen: {{names}}",
+        "deleteJobs": "Jobs, die nicht mehr mit dieser Nachricht verknüpft sind: {{names}}",
         "inherit": "Nachrichten aus dem Fluss übernehmen",
         "inheritNote": "Die Nachrichten aus dem Fluss ersetzen die Liste dieser Instanz.",
         "same": "Wie im Fluss",
