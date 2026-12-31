@@ -1,4 +1,6 @@
 import type { EntityManager } from 'typeorm';
+import { csvLanguage } from './csv-sheet/language';
+import { languageOf } from './csv-sheet/request-options';
 import { SEED_LANGUAGES, TENANT_LANGUAGE_METADATA_KEY, tenantSeedLanguage, type SeedLanguage } from '../analytics/recommended-dimensions.seed';
 
 /**
@@ -17,4 +19,14 @@ export async function workspaceLanguage(mg: EntityManager, tenantId: string): Pr
     [tenantId],
   );
   return rows.sort((a, b) => b.n - a.n || SEED_LANGUAGES.indexOf(a.locale) - SEED_LANGUAGES.indexOf(b.locale))[0]?.locale ?? 'en';
+}
+
+/**
+ * The language of a text a person has written into the workspace: the one their screen sends, else the one they
+ * chose (`users.locale`), else the workspace's, which is also that of a task nobody runs.
+ */
+export async function writingLanguage(mg: EntityManager, tenantId: string, userId: string | null | undefined, requested?: unknown): Promise<SeedLanguage> {
+  if (requested != null && requested !== '') return languageOf(mg, tenantId, null, requested);
+  const [person]: Array<{ locale: string | null }> = userId ? await mg.query(`SELECT locale FROM users WHERE tenant_id = $1 AND id = $2`, [tenantId, userId]) : [];
+  return person?.locale ? csvLanguage(person.locale) : workspaceLanguage(mg, tenantId);
 }

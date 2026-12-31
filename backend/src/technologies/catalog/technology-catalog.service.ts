@@ -3,7 +3,7 @@ import { addedCpeProducts, TechnologyCpeEvents } from '../technology-cpe-events'
 import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../../audit/audit.service';
 import { Features } from '../../config/features';
-import { languageOf } from '../../common/csv-sheet/request-options';
+import { writingLanguage } from '../../common/workspace-language';
 import { allocateItemNumbers } from '../../common/item-number.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { catalogCveNames, cveNameIdentity, sortCveNames, type CveName } from '../../vulnerabilities/cve-affected-rules';
@@ -287,7 +287,7 @@ export class TechnologyCatalogService {
    * technology the tenant already has. `items` stays the entries still on offer.
    */
   async notAdopted(filters: { q?: string; family?: string; language?: unknown; attach?: { key: string; technologyId: string } }, opts: Opts) {
-    const language = await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, filters.language);
+    const language = await writingLanguage(opts.manager, opts.tenantId, opts.userId, filters.language);
     const rows: Array<{ id: string; kind: RecordKind; catalog_key: string | null; cve_names: unknown; name: string; item_number: number | null; description: string | null }> = await opts.manager.query(
       `SELECT id, kind, catalog_key, cve_names, name, item_number, description FROM technologies WHERE tenant_id = $1${kindAnd(null, RECORD_KINDS)}`,
       [opts.tenantId],
@@ -414,7 +414,7 @@ export class TechnologyCatalogService {
    * the identifiers this adoption actually added (`cpe_written`), `shipped_cve_names`, the names this
    * adoption actually added (`cve_names_written`), and `description_language` (the
    * language of the description this adoption writes). The description is in `opts.language`, failing that the user's
-   * stored language, failing that English. Idempotent: an entry already adopted returns its
+   * stored language, failing that the workspace's (`writingLanguage`). Idempotent: an entry already adopted returns its
    * technology and adds nothing (a version the tenant deleted stays deleted); a technology of the
    * same name (typed before), else the one that bears a published name of the entry (`entryBearers`), receives the key, the identifiers it lacks, the CVE.org names it lacks
    * (a name already held, by normalized vendor, product and version, stays, including its text),
@@ -438,7 +438,7 @@ export class TechnologyCatalogService {
     const kinds = namespaceOf(kind);
     const read = (id: string, lock = false) => readSoftware(mg, tenantId, id, kinds, lock);
     const product = (await this.effectiveProducts(mg, [shippedEntry.key])).get(shippedEntry.key)!;
-    const descriptionLanguage = await languageOf(mg, tenantId, opts.userId ?? null, opts.language);
+    const descriptionLanguage = await writingLanguage(mg, tenantId, opts.userId, opts.language);
     const description = this.description(product.key, descriptionLanguage);
     // `shipped_cpe` is the file, not the cache. `cpe_written` is only what this adoption adds:
     // an identifier the technology already holds stays the tenant's and is never withdrawn.
