@@ -1352,24 +1352,24 @@ const PAGES = {
     path: '/it/technologies/end-of-support?horizon=24',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForSelector('main table tbody tr', { timeout: 60000 });
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
       await sleep(1500);
       await hideDevBadge(page);
     },
   },
-  // End-of-support article (2026-11-09): the same view with one row unfolded (its servers and applications). Read-only.
+  // End-of-support article (2026-11-09): the same view with the panel of one row open (its servers and applications). Read-only.
   'end-of-support-impact-2026-11-07': {
     frame: 1280,
     path: '/it/technologies/end-of-support?horizon=24',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForSelector('main table tbody tr', { timeout: 60000 });
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
       await sleep(1500);
       const want = process.env.EOS_ROW || 'SUSE Linux Enterprise Server';
       const ok = await page.evaluate((want) => {
-        const row = [...document.querySelectorAll('main table tbody tr.row')].find((r) => r.innerText.replace(/\s+/g, ' ').includes(want));
-        if (!row) return false;
-        row.click();
+        const cell = [...document.querySelectorAll('.ag-center-cols-container .ag-cell[col-id="subject_name"]')].find((c) => c.innerText.replace(/\s+/g, ' ').includes(want));
+        if (!cell) return false;
+        cell.click();
         return true;
       }, want);
       if (!ok) console.warn(`row "${want}" not found`);
@@ -1383,13 +1383,19 @@ const PAGES = {
     path: '/it/technologies/end-of-support?view=gaps',
     waitFor: 'main',
     async prepare(page) {
-      await page.waitForSelector('main table tbody tr', { timeout: 60000 });
+      await page.waitForSelector('.ag-center-cols-container .ag-row', { timeout: 60000 });
       await sleep(1500);
       // Leftover QA machines on the dev tenant (test, v3-*) are not part of the Fromage fixture.
       await page.evaluate(() => {
-        for (const tr of document.querySelectorAll('main table tbody tr')) {
-          if (/^(test|v3-)/.test(tr.cells[1]?.innerText.trim() || '')) tr.remove();
-        }
+        // The rows of the grid are placed one by one: those left close the gap.
+        const rows = [...document.querySelectorAll('.ag-center-cols-container .ag-row')].sort((a, b) => a.getAttribute('row-index') - b.getAttribute('row-index'));
+        const places = rows.map((row) => row.style.transform);
+        const kept = rows.filter((row) => {
+          const leftover = /(^|\s)(test|v3-)/.test(row.querySelector('[col-id="subject_name"]')?.innerText.trim() || '');
+          if (leftover) row.remove();
+          return !leftover;
+        });
+        kept.forEach((row, index) => { row.style.transform = places[index]; });
         // The dev workspace name was changed by a test on 2026-11-07; keep the header as on the other shots.
         const walker = document.createTreeWalker(document.querySelector('header') || document.body, NodeFilter.SHOW_TEXT);
         for (let n; (n = walker.nextNode());) if (n.nodeValue.trim() === 'Fromaaage') n.nodeValue = 'KANAP';
