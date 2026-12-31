@@ -36,7 +36,7 @@ export class AdminCoaTemplatesController {
     return this.svc.delete(id, req.user?.sub ?? null, { manager: req?.queryRunner?.manager });
   }
 
-  /** The stored template file, as uploaded: a CSV file only (xlsx answers 400). */
+  /** The template's accounts as a CSV file, the only format (xlsx answers 400). */
   @Get(':id/export')
   async export(@Param('id') id: string, @Res() res: Response, @Query('format') formatRaw?: unknown) {
     if (parseExportFormat(formatRaw) !== 'csv') throw new BadRequestException('A chart of accounts template is a CSV file.');

@@ -8,7 +8,8 @@ import { CoaTemplate } from './coa-template.entity';
 import { parseString } from '@fast-csv/parse';
 import { format } from '@fast-csv/format';
 import { AuditService } from '../../audit/audit.service';
-import { denormalizeCsvRow } from '../../common/csv/csv-export.service';
+import { denormalizeCsvFormulaValue, denormalizeCsvRow } from '../../common/csv/csv-export.service';
+import { writeCsvLine } from '../../common/csv-sheet/write';
 import { headerMismatchError } from '../../common/csv-sheet';
 import { CsvDecodeError } from '../../common/csv-sheet/decode';
 import { ACCOUNT_NUMBER_MAX_DIGITS, ACCOUNT_NUMBER_RULE, parseAccountNumber, readAccountNumber } from '../../accounts/account-number';
@@ -313,11 +314,28 @@ export class AdminCoaTemplatesService {
     );
   }
 
+  /**
+   * The template's file, its columns and rows as stored, written by the shared writer (separator `;`,
+   * the one its import reads). The import and the accounts screen read back the same accounts.
+   */
   async exportCsv(id: string) {
     const found = await this.get(id);
     const filename = `${found.template_code}_${found.version}.csv`;
-    const content = found.csv_payload || ('\ufeff' + this.csvHeaders().join(';') + '\n');
+    const [headers = this.csvHeaders(), ...rows] = await this.storedCells(found.csv_payload ?? '');
+    const content = `\ufeff${[headers, ...rows].map((cells) => `${writeCsvLine('fr', cells)}\n`).join('')}`;
     return { filename, content };
+  }
+
+  /** The cells of a stored payload, line by line, header first; a cell uploaded with the writer's guard is read without it. */
+  private async storedCells(csv: string): Promise<string[][]> {
+    const lines: string[][] = [];
+    await new Promise<void>((resolve, reject) => {
+      parseString(csv.replace(/^\ufeff/, ''), { headers: false, delimiter: csvSeparatorOf(csv) ?? ';', ignoreEmpty: true })
+        .on('data', (cells: string[]) => lines.push(cells.map(denormalizeCsvFormulaValue)))
+        .on('end', () => resolve())
+        .on('error', reject);
+    });
+    return lines;
   }
 
   async importCsv(id: string, file: Express.Multer.File, dryRun = true, userId?: string | null, opts?: { manager?: EntityManager }) {
