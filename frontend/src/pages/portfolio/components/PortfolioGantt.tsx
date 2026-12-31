@@ -18,6 +18,7 @@ import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
 import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
 import { alpha } from '@mui/material/styles';
+import { GANTT_LIBRARY_SX } from './gantt-library-sx';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 import { useKanapDialogs } from '../../../components/design';
 
@@ -818,7 +819,16 @@ export function PortfolioGantt({
         overflow: 'hidden',
         '--timeline-ink': theme.palette.text.primary,
         '--timeline-halo': theme.palette.background.paper,
-        '& .wx-willow-dark-theme': { height: '100%', fontFamily: 'inherit' },
+        ...GANTT_LIBRARY_SX,
+        // The chart's stylesheet leaves out the layout of its table: without these rules the names
+        // do not follow the scroll of the bars, and the bars show through the header.
+        '--wx-background': theme.palette.background.paper,
+        '& .wx-table .wx-grid .wx-body': { position: 'relative' },
+        '& .wx-table .wx-grid .wx-header': {
+          position: 'relative',
+          zIndex: 1,
+          backgroundColor: 'background.paper',
+        },
         // The task template paints status and progress. Willow's blue layer obscures both.
         '& .wx-gantt .wx-bar.wx-task, & .wx-gantt .wx-bar.wx-task .wx-progress-percent': {
           background: 'transparent',
