@@ -62,8 +62,10 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
   const instance = route?.interface_instance_id ?? null;
   let key = 'message_id' in change ? change.message_id : null;
   if (key && !items.some(m => m.id === key)) throw invalid();
-  if ('name' in change && (change.name === 'Default' || items.some(m =>
-    m.id !== key && m.name.toLowerCase() === change.name.toLowerCase()))) {
+  // "Default" names the empty message every interface starts with, which no screen shows: reserved, except for a message that has it.
+  const wanted = 'name' in change ? change.name.toLowerCase() : null;
+  if ('name' in change && (items.some(m => m.id !== key && m.name.toLowerCase() === wanted)
+    || (wanted === 'default' && items.find(m => m.id === key)?.name.toLowerCase() !== wanted))) {
     throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping set with this name already exists', {
       code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', params: { name: change.name } });
   }

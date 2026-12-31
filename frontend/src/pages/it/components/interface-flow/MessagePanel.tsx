@@ -34,7 +34,7 @@ type Loss = {
 export type After = <T>(task: () => Promise<T>) => Promise<T>;
 
 export function MessageDialog({ interfaceId, catalog, action, message, route, graph, bindings = [], onClose, onApplied, after = task => task() }: DialogProps) {
-  const { t } = useTranslation(['it','common']);
+  const { t } = useTranslation(['it','common','errors']);
   const client = useQueryClient();
   const [name, setName] = React.useState(message?.name ?? '');
   const [busy, setBusy] = React.useState(false);
@@ -49,8 +49,10 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
   const dirty = editing && name !== (message?.name ?? '');
   const nameField = React.useRef<HTMLInputElement>(null);
   useEditorChanges(dirty, busy);
-  const duplicate = editing && (name.trim() === 'Default' || catalog.items.some(m =>
-    m.id !== message?.id && m.name.toLowerCase() === name.trim().toLowerCase()));
+  // As the server: "Default" is reserved, except for a message that has it.
+  const wanted = name.trim().toLowerCase();
+  const duplicate = editing && (catalog.items.some(m => m.id !== message?.id && m.name.toLowerCase() === wanted)
+    || (wanted === 'default' && message?.name.toLowerCase() !== wanted));
   const title = { create: 'newMessage', rename: 'renameMessage', link: 'linkMessage', unlink: 'unlinkTitle', inherit: 'inherit', delete: 'deleteTitle' }[action];
   // A deletion confirms what the server says it takes away, rules included.
   const [loss, setLoss] = React.useState<Loss>();
@@ -96,7 +98,7 @@ export function MessageDialog({ interfaceId, catalog, action, message, route, gr
     <Stack spacing={1.5}>
       {editing && <PropertyRow label={t(editor + 'messageName')} required>
         <TextField inputRef={nameField} fullWidth variant="standard" value={name} disabled={busy} error={duplicate}
-          helperText={duplicate ? t(editor + 'nameTaken') : undefined}
+          helperText={duplicate ? t('errors:INTERFACE_MAPPING_SET_NAME_TAKEN', { name: name.trim() }) : undefined}
           inputProps={{ 'aria-label': t(editor + 'messageName'), maxLength: 160 }} onChange={e => setName(e.target.value)} />
       </PropertyRow>}
       {action === 'create' && !!outputs.length && <PropertyRow label={t(editor + 'routeOutput')}>

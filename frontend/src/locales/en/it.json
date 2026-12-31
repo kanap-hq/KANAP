@@ -4556,7 +4556,6 @@
         "noMessages": "No messages yet",
         "viewMapping": "View mapping",
         "unlinked": "No linked flow",
-        "nameTaken": "Choose another name for this message.",
         "selectMessage": "Choose a message",
         "messageGone": "This message is no longer available.",
         "routeOutput": "Destination in the flow",

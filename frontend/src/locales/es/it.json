@@ -4556,7 +4556,6 @@
         "noMessages": "Todavía no hay mensajes",
         "viewMapping": "Ver mapeo",
         "unlinked": "Sin flujo vinculado",
-        "nameTaken": "Elija otro nombre para este mensaje.",
         "selectMessage": "Elegir un mensaje",
         "messageGone": "Este mensaje ya no está disponible.",
         "routeOutput": "Destino en el flujo",

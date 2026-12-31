@@ -4556,7 +4556,6 @@
         "noMessages": "Aucun message pour le moment",
         "viewMapping": "Voir le mappage",
         "unlinked": "Aucun flux associé",
-        "nameTaken": "Choisissez un autre nom pour ce message.",
         "selectMessage": "Choisir un message",
         "messageGone": "Ce message n’est plus disponible.",
         "routeOutput": "Destination dans le flux",

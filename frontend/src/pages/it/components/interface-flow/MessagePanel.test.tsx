@@ -77,6 +77,10 @@ describe('Delivery messages', () => {
     const save = dialog.getByRole('button', { name: 'Create and link' });
     fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'order' } });
     expect(save).toBeDisabled();
+    expect(dialog.getByText('A message is already named order on this interface.')).toBeVisible();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'DEFAULT' } });
+    expect(save).toBeDisabled();
+    expect(dialog.getByText('A message is already named DEFAULT on this interface.')).toBeVisible();
     fireEvent.change(dialog.getByRole('textbox'), { target: { value: ' Update ' } });
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -85,6 +89,19 @@ describe('Delivery messages', () => {
     expect(api.post).toHaveBeenNthCalledWith(1, '/interfaces/changes/preview', { command });
     expect(api.post).toHaveBeenNthCalledWith(2, '/interfaces/changes/apply', { command, fingerprint: 'review' });
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('lets a message that has the reserved name be renamed', () => {
+    const kept = { ...items[0], id: 'kept', name: 'default' };
+    render(<QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>
+      <KanapDialogProvider>
+        <MessageDialog interfaceId="int" catalog={{ items: [kept], links: [] }} action="rename" message={kept} onClose={vi.fn()} onApplied={vi.fn()} />
+      </KanapDialogProvider>
+    </ThemeProvider></QueryClientProvider>);
+    const name = screen.getByRole('textbox');
+    expect(name).not.toBeInvalid();
+    fireEvent.change(name, { target: { value: 'Returns' } });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('returns to the list of the flow from the words that say the instance has its own', async () => {

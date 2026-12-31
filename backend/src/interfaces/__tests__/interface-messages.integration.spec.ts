@@ -196,6 +196,15 @@ async function takenName(runner: QueryRunner) {
   await expectCodedRefusal(refused, () => run({ action: 'create', name: 'employees' }));
   await expectCodedRefusal(refused, () => run({ action: 'rename', name: 'employees', message_id: other }));
   assert.ok((await run({ action: 'rename', name: 'ORDERS', message_id: other })).fingerprint, 'its own name in another case is free');
+  // The name of the empty message every interface starts with is reserved, whatever its case, except for a message that has it.
+  for (const name of ['Default', 'default', 'DEFAULT']) {
+    const reserved = { ...refused, params: { name } };
+    await expectCodedRefusal(reserved, () => run({ action: 'create', name }));
+    await expectCodedRefusal(reserved, () => run({ action: 'rename', name, message_id: other }));
+  }
+  const kept = (await mappings.createSet(interface_id, { name: 'default' }, actor.userId, { manager }))!.id as string;
+  assert.ok((await run({ action: 'rename', name: 'DEFAULT', message_id: kept })).fingerprint);
+  assert.ok((await run({ action: 'rename', name: 'Returns', message_id: kept })).fingerprint);
 }
 
 /** An instance uses no message of an output it excludes: a move of the instance leaves that message's rules out. */
