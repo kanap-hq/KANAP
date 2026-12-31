@@ -10,11 +10,13 @@ import {
   $isTextNode,
   CONTROLLED_TEXT_INSERTION_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
+  UNDO_COMMAND,
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
 import { $createHeadingNode } from '@lexical/rich-text';
-import { mountEditor } from './markdownEditorTestSupport';
+import { giveNestedText } from './markdownEditorNestedText';
+import { caretOf, mountEditor } from './markdownEditorTestSupport';
 
 const { t } = vi.hoisted(() => ({
   t: (key: string, values?: { level?: number }) => {
@@ -36,7 +38,10 @@ if (!('getBoundingClientRect' in Range.prototype)) {
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 Element.prototype.scrollIntoView ??= () => undefined;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 const lexicalOf = (element: Element) => (element as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
 const pause = (ms = 60) => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)); });
@@ -435,4 +440,96 @@ describe('a block selected with Shift and an arrow', () => {
       expect((await typeOver(block, page, 2, 1)).filter(Boolean)).toEqual(['Avant', 'xySuite', 'Fin']);
     },
   );
+});
+
+describe('a block just inserted', () => {
+  const CODE = '.cm-content';
+  const NOTE = '[class*="_admonitionNote_"] [contenteditable]';
+  const focusIn = (container: HTMLElement, block: string) => !!container.querySelector(block)?.contains(document.activeElement);
+
+  it.each([['a page', true], ['a field', false]])('takes the caret: a code block started with backticks, in %s', async (_where, page) => {
+    const editor = await mountEditor('', { page });
+    const editable = await caretAfter(editor.content());
+    await type(editable, '``` ');
+    await waitFor(() => expect(focusIn(editor.container, CODE)).toBe(true));
+  });
+
+  it('takes the caret: a note of the bar', async () => {
+    // A browser gives the focus to the text a selection is put in; jsdom does not.
+    const place = Selection.prototype.setBaseAndExtent;
+    vi.spyOn(Selection.prototype, 'setBaseAndExtent').mockImplementation(function put(this: Selection, ...range) {
+      place.apply(this, range);
+      (range[0] instanceof Element ? range[0] : range[0].parentElement)?.closest<HTMLElement>('[contenteditable="true"]')?.focus();
+    });
+    const editor = await mountEditor('', { page: true });
+    await caretAfter(editor.content());
+    await act(async () => { fireEvent.keyDown(editor.container.querySelector('[role="combobox"][aria-label="Insérer un encadré"]')!, { key: 'Enter' }); });
+    const note = Array.from(document.querySelectorAll('[role="option"]')).find((option) => /note/i.test(option.textContent ?? ''))!;
+    await act(async () => { fireEvent.keyDown(note, { key: 'Enter' }); });
+    await waitFor(() => expect(focusIn(editor.container, NOTE)).toBe(true));
+  });
+
+  it('leaves the caret where it is when it comes with its text, by a paste', async () => {
+    const editor = await mountEditor('Avant', { page: true });
+    const editable = await caretAfter(editor.content(), 'Avant');
+    await editor.pasteEditorNodes([{ type: 'codeblock', code: 'ls -l', language: 'bash', meta: '', version: 1 }]);
+    await pause(250);
+    expect(editor.container.querySelector(CODE)?.textContent).toBe('ls -l');
+    expect(document.activeElement).toBe(editable);
+  });
+
+  it('leaves the caret where it is when the document opens with it, or is read again', async () => {
+    const text = 'Avant\n\n```txt\n\n```';
+    const editor = await mountEditor(text, { page: true });
+    await pause(250);
+    expect(editor.container.querySelector(CODE)).not.toBeNull();
+    expect(document.activeElement).toBe(document.body);
+    const editable = await caretAfter(editor.content(), 'Avant');
+    await editor.setValue(text, { refresh: true });
+    await pause(250);
+    expect(document.activeElement).toBe(editable);
+  });
+
+  it('leaves the caret where it is when an undo brings it back', async () => {
+    const editor = await mountEditor('Avant\n\n```txt\n\n```', { page: true });
+    const editable = await caretAfter(editor.content(), 'Avant');
+    await act(async () => {
+      lexicalOf(editable).update(() => { $getRoot().getChildAtIndex(1)?.remove(); }, { tag: 'history-push' });
+    });
+    await pause();
+    expect(editor.container.querySelector(CODE)).toBeNull();
+    await act(async () => { lexicalOf(editable).dispatchCommand(UNDO_COMMAND, undefined); });
+    await pause(250);
+    expect(editor.container.querySelector(CODE)).not.toBeNull();
+    expect(document.activeElement).toBe(editable);
+  });
+});
+
+describe('the text of a cell asked for by a save (`giveNestedText`)', () => {
+  /** Types in a cell of a table under a paragraph. */
+  async function typeInCell() {
+    const editor = await mountEditor('Avant\n\n| a |\n| - |\n| b |', { page: true });
+    const cell = await caretAfter(editor.content(), 'b');
+    await type(cell, 'xy');
+    return { editor, cell };
+  }
+
+  it('leaves the caret in the paragraph it went to', async () => {
+    const { editor } = await typeInCell();
+    const text = await caretAfter(editor.content(), 'Avant');
+    await act(async () => { giveNestedText(); });
+    await pause();
+    expect(caretOf(text)).toEqual({ text: 'Avant', offset: 5 });
+    expect(editor.lastChange()).toContain('bxy');
+  });
+
+  it('hands the text over with the caret still in the cell', async () => {
+    const { editor, cell } = await typeInCell();
+    await act(async () => { giveNestedText(); });
+    await pause();
+    expect(editor.lastChange()).toContain('bxy');
+    expect(document.activeElement).toBe(cell);
+    expect(caretOf(cell)).toEqual({ text: 'bxy', offset: 3 });
+    expect(lexicalOf(editor.content()).getEditorState().read($getSelection)).toBeNull();
+  });
 });

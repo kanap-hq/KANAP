@@ -18,6 +18,7 @@ import { giveBackRateLimit, RateLimitBudget, RateLimitGuard, takeRateLimit } fro
 import { billingEmailRateLimitKey } from './billing-email-key';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { clientAddress } from '../common/client-address';
+import { paymentProviderErrorDetail } from '../common/filters/payment-provider-error.mapping';
 import { enrollTrialMails } from '../email/trial-mails/trial-mails.service';
 import { trialMailFounder } from '../email/trial-mails/trial-mail-founder';
 import { withTenant } from '../common/tenant-runner';
@@ -613,7 +614,12 @@ export class PublicController {
       this.throwSupportInvoiceStripeError(error);
     }
 
-    const latestInvoice = await this.finalizeAndSendSupportInvoice(stripe, subscription?.latest_invoice);
+    let latestInvoice: any;
+    try {
+      latestInvoice = await this.finalizeAndSendSupportInvoice(stripe, subscription?.latest_invoice);
+    } catch (error: any) {
+      this.throwSupportInvoiceStripeError(error);
+    }
     if (latestInvoice?.id) {
       this.logger.log(
         `Enterprise support invoice ${latestInvoice.id} created with card + bank transfer (country=${euBankTransferCountry})`,
@@ -962,16 +968,14 @@ export class PublicController {
       try {
         invoice = await stripe.invoices.sendInvoice(invoiceId);
       } catch (error: any) {
-        const msg = typeof error?.message === 'string' ? error.message : 'unknown';
-        this.logger.warn(`Unable to send enterprise support invoice ${invoiceId}: ${msg}`);
+        this.logger.warn(`Unable to send enterprise support invoice ${invoiceId}: ${paymentProviderErrorDetail(error)}`);
       }
     }
     if (!invoice?.hosted_invoice_url) {
       try {
         invoice = await stripe.invoices.retrieve(invoiceId);
       } catch (error: any) {
-        const msg = typeof error?.message === 'string' ? error.message : 'unknown';
-        this.logger.warn(`Unable to refresh enterprise support invoice ${invoiceId}: ${msg}`);
+        this.logger.warn(`Unable to refresh enterprise support invoice ${invoiceId}: ${paymentProviderErrorDetail(error)}`);
       }
     }
 
@@ -1038,12 +1042,15 @@ export class PublicController {
     );
   }
 
+  /**
+   * The refusals the buyer can correct, each with its message; any other one gets the general
+   * message, and the server's log says what failed. The provider's own text is never answered.
+   */
   private throwSupportInvoiceStripeError(error: any): never {
-    const rawMessage = typeof error?.message === 'string' ? error.message.trim() : '';
-    const messageLower = rawMessage.toLowerCase();
+    const message = typeof error?.message === 'string' ? error.message : '';
     const code = typeof error?.code === 'string' ? error.code : '';
 
-    if (messageLower.includes('eu_vat') || messageLower.includes('vat') || code === 'tax_id_invalid' || code === 'invalid_tax_id') {
+    if (/\b(eu_)?vat\b/i.test(message) || code === 'tax_id_invalid' || code === 'invalid_tax_id') {
       throw new BadRequestException({
         code: 'VAT_NUMBER_INVALID',
         message: 'Enter a valid VAT number for the selected country. It is required in the European Union.',
@@ -1052,9 +1059,7 @@ export class PublicController {
     if (code === 'email_invalid') {
       throw new BadRequestException('Invalid billing email address.');
     }
-    if (rawMessage) {
-      throw new BadRequestException(rawMessage);
-    }
+    this.logger.error(`Enterprise support invoice refused by the payment provider: ${paymentProviderErrorDetail(error)}`);
     throw new BadRequestException('Unable to create invoice request.');
   }
 }

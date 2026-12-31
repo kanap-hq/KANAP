@@ -64,7 +64,7 @@ function SourceLine({ status }: { status: NetboxStatus }) {
   const notice = useNoticeText();
   const { sync } = status;
   const at = sync.finished_at || sync.started_at;
-  const more = [syncFailureText(sync, t), ...(sync.warnings ?? []).map((warning) => notice(warning))].filter(Boolean);
+  const more = Array.from(new Set([syncFailureText(sync, t), ...(sync.warnings ?? []).map((warning) => notice(warning))].filter(Boolean)));
   const said = [
     sync.duration_ms != null && t(`${N}strip.seconds`, { count: Math.max(1, Math.round(sync.duration_ms / 1000)) }),
     sync.counts && t(`${N}strip.createdCount`, { count: sync.counts.create }),
@@ -79,7 +79,8 @@ function SourceLine({ status }: { status: NetboxStatus }) {
           {[t(`${N}syncStatus.${sync.status}`), ...said].join(' · ')}
         </>
       )}
-      {more.map((text) => <div key={text}>{text}</div>)}
+      {more.slice(0, WARNINGS_SHOWN).map((text) => <div key={text}>{text}</div>)}
+      {more.length > WARNINGS_SHOWN && <div>{t(`${K}apply.andMore`, { count: more.length - WARNINGS_SHOWN })}</div>}
     </SourceText>
   );
 }

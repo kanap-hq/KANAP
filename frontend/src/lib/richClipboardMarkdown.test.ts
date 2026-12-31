@@ -141,6 +141,53 @@ describe('richClipboardMarkdown', () => {
     })).toBe(false);
   });
 
+  it('handles a paste that holds one image file alone', async () => {
+    const screenshot = new File(['binary'], 'screenshot.png', { type: 'image/png' });
+
+    expect(shouldHandleRichClipboardImport({ html: '', plainText: '', imageFiles: [screenshot] })).toBe(true);
+    expect(await convertRichClipboardToMarkdown({
+      imageFiles: [screenshot],
+      uploadImage: async (file) => `/uploads/${file.name}`,
+    })).toBe('![](/uploads/screenshot.png)');
+  });
+
+  describe('refused images', () => {
+    const html = `
+      <p>Some <strong>bold</strong> text</p>
+      <p><img src="https://example.com/gone.png" alt="gone" /></p>
+      <p><img src="https://example.com/kept.png" alt="kept" /></p>
+      <p><img src="data:image/png;base64,AA==" alt="refused upload" /></p>
+    `;
+    const gone = new Error('gone');
+    const tooLarge = new Error('too large');
+    const importRemoteImage = async (sourceUrl: string) => {
+      if (sourceUrl.endsWith('/gone.png')) throw gone;
+      return '/uploads/kept.png';
+    };
+    const uploadImage = async () => { throw tooLarge; };
+
+    it('leaves them out, keeps the rest and hands each refusal over', async () => {
+      const onImageRefused = vi.fn();
+
+      const markdown = await convertRichClipboardToMarkdown({ html, importRemoteImage, uploadImage, onImageRefused });
+
+      expect(markdown).toBe('Some **bold** text\n\n![kept](/uploads/kept.png)');
+      expect(onImageRefused.mock.calls).toEqual([[gone], [tooLarge]]);
+    });
+
+    it('fails the conversion without a callback', async () => {
+      await expect(convertRichClipboardToMarkdown({ html, importRemoteImage, uploadImage })).rejects.toBe(gone);
+    });
+
+    it('hands over a refused image file pasted with text', async () => {
+      const onImageRefused = vi.fn();
+      const image = new File(['binary'], 'clipboard.png', { type: 'image/png' });
+
+      expect(await convertRichClipboardToMarkdown({ plainText: 'Text', imageFiles: [image], uploadImage, onImageRefused })).toBe('Text');
+      expect(onImageRefused).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('normalizes Word list paragraphs into markdown lists', async () => {
     const markdown = await convertRichClipboardToMarkdown({
       html: `

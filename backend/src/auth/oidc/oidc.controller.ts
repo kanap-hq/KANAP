@@ -9,6 +9,7 @@ import { createRequestCommitThenRun } from '../../common/import-connection';
 import { NeverRejects } from '../../common/never-rejects';
 import { RATE_LIMITS } from '../../common/rate-limit';
 import { RateLimitGuard } from '../../common/rate-limit.guard';
+import { SkipTenantTransaction } from '../../common/skip-tenant-transaction.decorator';
 import { withTenant } from '../../common/tenant-runner';
 import { resolveTenantAppBaseUrl } from '../../common/url';
 import { Features } from '../../config/features';
@@ -355,7 +356,9 @@ export class OidcController {
     res.redirect(`${base}/admin/auth#${new URLSearchParams({ oidcTest: JSON.stringify(result) }).toString()}`);
   }
 
+  // This route and the next open their own transaction: without the request's, each holds one connection.
   @Post('session')
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async completeLoginSession(@Body() body: any, @Req() req: any, @Res({ passthrough: true }) res: Response) {
@@ -389,6 +392,7 @@ export class OidcController {
   /** The owner of an account confirms its link to the identity that signed in (`confirmExternalLink`). */
   @Post('link')
   @HttpCode(200)
+  @SkipTenantTransaction()
   @UseGuards(RateLimitGuard)
   @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async confirmLink(@Body() body: any, @Req() req: any) {

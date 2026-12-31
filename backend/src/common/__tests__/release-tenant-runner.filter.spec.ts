@@ -1,6 +1,7 @@
 import * as assert from 'node:assert/strict';
 import { BadRequestException, HttpException } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
+import Stripe from 'stripe';
 import { QueryFailedError, QueryRunnerAlreadyReleasedError } from 'typeorm';
 import { INVALID_ID_CODE, INVALID_ID_MESSAGE } from '../filters/invalid-id-error.mapping';
 import { ReleaseTenantRunnerFilter } from '../filters/release-tenant-runner.filter';
@@ -85,6 +86,23 @@ async function testOtherErrorsUnchanged() {
     await new ReleaseTenantRunnerFilter().catch(http, host(req, response()));
     assert.equal(sent[0].exception, plain, 'an unknown error goes on as it is (a 500)');
     assert.equal(sent[1].exception, http, 'an HTTP exception keeps its own answer');
+  });
+}
+
+/** The payment provider's error carries a status Nest would answer with its text: a 503 without it, logged by its codes. A webhook gets it too: the provider sends the event again. */
+async function testPaymentProviderTextStaysOnTheServer() {
+  await withSentCapture(async (sent) => {
+    const error = new Stripe.errors.StripeInvalidRequestError({
+      type: 'invalid_request_error', message: "No such customer: 'cus_1' (ada@example.invalid)", code: 'resource_missing', param: 'customer', statusCode: 400, requestId: 'req_1',
+    } as any);
+    await new ReleaseTenantRunnerFilter().catch(error, host({ method: 'POST', originalUrl: '/billing/portal?x=ada' }, response()));
+    const answered = sent[0].exception as HttpException;
+    assert.equal(answered.getStatus(), 503);
+    assert.equal((answered.getResponse() as any).code, 'PAYMENT_PROVIDER_ERROR');
+    assert.doesNotMatch(JSON.stringify(answered.getResponse()), /cus_1|ada/);
+    assert.deepEqual(logged.error, [
+      '[billing] POST /billing/portal: StripeInvalidRequestError code=resource_missing param=customer status=400 request=req_1 answered 503 PAYMENT_PROVIDER_ERROR',
+    ]);
   });
 }
 
@@ -186,6 +204,7 @@ async function testConnectionLostIsBusy() {
 async function main() {
   await testRollsBackThenMaps();
   await testOtherErrorsUnchanged();
+  await testPaymentProviderTextStaysOnTheServer();
   await testClientAbortIsQuiet();
   await testGenuineErrorAfterAbortIsLogged();
   await testInvalidUuidIsBadRequest();

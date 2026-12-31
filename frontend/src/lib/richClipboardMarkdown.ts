@@ -4,6 +4,8 @@ type ClipboardMarkdownImportOptions = {
   imageFiles?: File[];
   uploadImage?: ((file: File) => Promise<string>) | null;
   importRemoteImage?: ((sourceUrl: string) => Promise<string>) | null;
+  /** Called for each image refused, which is left out of the text. Without it, the conversion fails. */
+  onImageRefused?: (error: unknown) => void;
 };
 
 const BLOCK_TAGS = new Set([
@@ -47,6 +49,7 @@ type ConversionContext = {
   clipboardImages: File[];
   uploadImage?: ((file: File) => Promise<string>) | null;
   importRemoteImage?: ((sourceUrl: string) => Promise<string>) | null;
+  onImageRefused?: (error: unknown) => void;
 };
 
 const WORD_LIST_MARKER_REGEX = /^\s*(?:[\u2022\u00b7\u25cf\u25e6\u25aa\u25a0o]|(?:\d+|[A-Za-z])[.)])\s+/;
@@ -154,7 +157,7 @@ export function shouldHandleRichClipboardImport(opts: ClipboardMarkdownImportOpt
     return true;
   }
 
-  return imageFiles.length > 0 && Boolean(plainText.trim() || html);
+  return imageFiles.length > 0;
 }
 
 function wrapWith(markdown: string, wrapper: string): string {
@@ -358,9 +361,21 @@ function sanitizeClipboardDom(body: HTMLElement): void {
   normalizeWordLists(body);
 }
 
+/** The address of a saved image, or null when it is refused and `onImageRefused` takes the refusal. */
+async function savedImageOrNull(save: () => Promise<string>, ctx: ConversionContext): Promise<string | null> {
+  try {
+    return await save();
+  } catch (error) {
+    if (!ctx.onImageRefused) throw error;
+    ctx.onImageRefused(error);
+    return null;
+  }
+}
+
 async function uploadClipboardImage(file: File, ctx: ConversionContext): Promise<string | null> {
-  if (!ctx.uploadImage) return null;
-  return ctx.uploadImage(file);
+  const { uploadImage } = ctx;
+  if (!uploadImage) return null;
+  return savedImageOrNull(() => uploadImage(file), ctx);
 }
 
 async function resolveImageSource(element: HTMLImageElement, ctx: ConversionContext): Promise<string | null> {
@@ -374,8 +389,9 @@ async function resolveImageSource(element: HTMLImageElement, ctx: ConversionCont
 
   if (isExternalUrl(src)) {
     const normalizedImportUrl = normalizeExternalImageUrlForImport(src);
-    if (normalizedImportUrl && ctx.importRemoteImage) {
-      return ctx.importRemoteImage(normalizedImportUrl);
+    const { importRemoteImage } = ctx;
+    if (normalizedImportUrl && importRemoteImage) {
+      return savedImageOrNull(() => importRemoteImage(normalizedImportUrl), ctx);
     }
     return src.startsWith('//') ? `https:${src}` : src;
   }
@@ -697,6 +713,7 @@ export async function convertRichClipboardToMarkdown(
     clipboardImages: imageFiles,
     uploadImage: opts.uploadImage,
     importRemoteImage: opts.importRemoteImage,
+    onImageRefused: opts.onImageRefused,
   };
 
   if (!html) {

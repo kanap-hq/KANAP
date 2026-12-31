@@ -9,6 +9,7 @@ import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations
 import { EntraAuthService } from './entra-auth.service';
 import { TenantsService } from '../tenants/tenants.service';
 import { AuthService } from './auth.service';
+import { createRequestCommitThenRun } from '../common/import-connection';
 import { withTenant } from '../common/tenant-runner';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { User } from '../users/user.entity';
@@ -113,14 +114,14 @@ export class EntraController {
       throw new BadRequestException('TENANT_REQUIRED');
     }
 
-    assertNoOtherProvider((await this.tenants.findById(tenantMeta.id))?.sso_provider);
+    const tenant = await this.tenants.findById(tenantMeta.id, { manager: req?.queryRunner?.manager });
+    assertNoOtherProvider(tenant?.sso_provider);
 
-    const { url } = await this.entra.buildAuthorizationUrl({
-      mode: 'setup',
-      tenantId: tenantMeta.id,
-      redirectTo: '/admin/auth',
+    // Nothing more is read: Microsoft is asked with no connection held.
+    let url = '';
+    await createRequestCommitThenRun(req)(async () => {
+      ({ url } = await this.entra.buildAuthorizationUrl({ mode: 'setup', tenantId: tenantMeta.id, redirectTo: '/admin/auth' }));
     });
-
     return { url };
   }
 
@@ -146,6 +147,8 @@ export class EntraController {
   // connection at a time, and none during the calls to Microsoft.
   @Get('login')
   @SkipTenantTransaction()
+  @UseGuards(RateLimitGuard)
+  @Throttle({ default: RATE_LIMITS.ssoSignIn })
   async startLogin(@Req() req: any, @Res() res: Response) {
     if (req?.isPlatformHost) {
       throw new BadRequestException('Entra login is not available on the platform admin host');

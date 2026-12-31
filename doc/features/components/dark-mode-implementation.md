@@ -102,19 +102,15 @@ File: `frontend/src/components/ServerDataGrid.tsx`
 
 - Root grid container class now switches by `resolvedMode`.
 
-## Forced-Light Islands
-
-File: `frontend/src/components/LightModeIsland.tsx`
-
-- Uses nested `ThemeProvider` with `lightIslandTheme`.
-- Keeps shared component overrides (same base options as app theme).
-- Provides a visual boundary (`Paper` with outlined styling).
-
-Applied to targeted visualization surfaces where light rendering is preferred.
+## Charts and maps
 
 ### Portfolio roadmap
 
 The roadmap board and its controls follow the selected theme. The separate timeline uses the Gantt component.
+
+### Gantt charts
+
+The portfolio timeline and the phases of a project follow the selected theme. Both charts are wrapped in the `WillowDark` theme of the library in dark mode, and take the status colors of the current mode. Their PNG export keeps its light drawing.
 
 ### Connection map and interface map
 
@@ -174,7 +170,7 @@ Examples:
 - Settings `Appearance` tab reflects and updates same mode state.
 - Standard MUI pages render correctly in both modes.
 - AG Grid switches class correctly in both shared and one-off implementations.
-- The Gantt forced-light island renders legibly in dark mode.
+- Check the Gantt charts (portfolio timeline, phases of a project, full screen) in both themes, and that their PNG export stays light.
 - Check the connection map, the interface map and their SVG and PNG exports in both themes.
 - Check the roadmap and its controls in both themes.
 - Print output uses light AG Grid styling.
@@ -184,6 +180,6 @@ Examples:
 ## Notes for Future Changes
 
 - If adding new AG Grid screens, prefer `AgGridBox` for consistency.
-- If adding new forced-light areas, wrap only the minimum necessary subtree in `LightModeIsland`.
+- If adding new forced-light areas, wrap only the minimum necessary subtree in a `ThemeProvider` with `lightIslandTheme`.
 - Keep theme state access centralized through `useThemeMode()`.
 - If new mode-dependent palette tokens are added, update `theme.d.ts` accordingly.

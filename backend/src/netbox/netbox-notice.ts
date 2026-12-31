@@ -43,6 +43,8 @@ export type NetboxNoticeCode =
   | 'cluster_not_mapped'
   | 'cluster_match_invalid'
   | 'cluster_other_present'
+  // --- a choice another person made first ---
+  | 'object_settled_meanwhile'
   // --- run-level trouble ---
   | 'fetch_incomplete'
   | 'save_failed'
@@ -115,6 +117,8 @@ const TEXTS: Record<NetboxNoticeCode, (params: Record<string, string>) => string
     `The Netbox cluster "${p.value}" is matched with an asset that is deleted, retired or no longer a cluster, so its virtual machines were not attached to it.`,
   cluster_other_present: (p) =>
     `The virtual machine "${p.name}" is also placed in ${p.value}. That relation was kept: remove it by hand if it is out of date.`,
+  object_settled_meanwhile: (p) =>
+    `${p.value} was settled meanwhile, so it was left as it is.`,
   fetch_incomplete: () =>
     'Netbox returned more pages than one run reads, so the objects beyond them were not looked at.',
   save_failed: () =>
@@ -166,15 +170,16 @@ const NOTICE_PRIORITY: Record<NetboxNoticeCode, 1 | 2 | 3> = {
   cluster_not_mapped: 1,
   cluster_match_invalid: 1,
   cluster_other_present: 1,
+  object_settled_meanwhile: 1,
   fetch_incomplete: 1,
 };
 
 /**
- * Shown on the preview row only, never kept on the record: another cluster
- * holding the machine is often deliberate, and would otherwise stay on the
- * records list at every run.
+ * Never kept on the record. Another cluster holding the machine is often
+ * deliberate, and would otherwise stay on the records list at every run. An
+ * object settled meanwhile concerns one run only, which says it itself.
  */
-const PREVIEW_ONLY_NOTICES: ReadonlySet<NetboxNoticeCode> = new Set<NetboxNoticeCode>(['cluster_other_present']);
+const PREVIEW_ONLY_NOTICES: ReadonlySet<NetboxNoticeCode> = new Set<NetboxNoticeCode>(['cluster_other_present', 'object_settled_meanwhile']);
 
 /** The one notice a record keeps out of everything an object produced. */
 export function primaryNotice(notices: NetboxNotice[]): NetboxNotice | null {
