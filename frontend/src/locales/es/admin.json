@@ -1495,7 +1495,7 @@
         },
         "task": {
           "added": "Tarea añadida: {{label}}",
-          "removed": "Tarea eliminada: {{label}}"
+          "removed": "Tarea retirada: {{label}}"
         },
         "line": {
           "added": "Línea valorada añadida: {{label}}",
