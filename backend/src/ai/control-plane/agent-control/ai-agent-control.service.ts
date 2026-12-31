@@ -5,7 +5,7 @@ import { PRODUCT_NAME } from '../../../config/product';
 import { FindOptionsWhere, In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { Features } from '../../../config/features';
 import { escapeLikePattern } from '../../../common/ag-grid-filtering';
-import { withTimeout } from '../../../admin/ops/with-timeout';
+import { TimeLimitError, withinTotalTime } from '../../../admin/ops/with-timeout';
 import type { TenantRun } from '../../../common/tenant-runner';
 import { AiExecutionContextWithManager, AiExecutionContextWithRun } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
@@ -751,14 +751,14 @@ const TARGETING_PREVIEW_MAX_MS = 2 * 60_000;
 /** The same, for one list of choices. */
 const TARGETING_OPTIONS_MAX_MS = 60_000;
 
-/** Waits for calls made one after the other within one total time, counted from here. */
-function withinTotalTime(totalMs: number): <T>(call: Promise<T>) => Promise<T> {
-  const until = Date.now() + totalMs;
+/** One total time for the calls to the connected tool, said in plain words when it has passed. */
+export function withinTargetingTime(totalMs: number): <T>(call: () => Promise<T>) => Promise<T> {
+  const bounded = withinTotalTime(totalMs, 'Targeting');
   return async (call) => {
     try {
-      return await withTimeout(call, Math.max(1, until - Date.now()), 'Targeting');
+      return await bounded(call);
     } catch (error) {
-      if (Date.now() >= until) throw new BadRequestException('The connected tool did not answer in time.');
+      if (error instanceof TimeLimitError) throw new BadRequestException('The connected tool did not answer in time.');
       throw error;
     }
   };
@@ -1997,9 +1997,9 @@ export class AiAgentControlService {
     const ticketingBinding = requireTicketingBinding(definition);
     const provider = await inTenant(context, (managed) => this.providers.ticketing(managed, ticketingBinding.providerKey));
     // Every call of the preview shares one total time: the first that passes it ends the preview.
-    const bounded = withinTotalTime(TARGETING_PREVIEW_MAX_MS);
+    const bounded = withinTargetingTime(TARGETING_PREVIEW_MAX_MS);
     const providerSubtrees = createProviderSubtreeResolver(provider, context);
-    const subtreeResolver: typeof providerSubtrees = (kind, ids) => bounded(providerSubtrees(kind, ids));
+    const subtreeResolver: typeof providerSubtrees = (kind, ids) => bounded(() => providerSubtrees(kind, ids));
     // One entity or category, or several: the fetch is bounded on the subtrees of all of them.
     const entityRoots = scopeRootIds(config.entityIds, config.entityId);
     const categoryRoots = scopeRootIds(config.categoryIds, config.categoryId);
@@ -2010,7 +2010,7 @@ export class AiAgentControlService {
     if (config.mode === 'agent_involved') {
       const refs = await inTenant(context, (managed) => this.agentQueue!.listAgentTouchedTicketRefs(managed, previewDefinition, maxResults));
       for (const ref of refs.slice(0, maxResults)) {
-        const fetched = await bounded(provider.getTicket(context, { ticketId: ref }));
+        const fetched = await bounded(() => provider.getTicket(context, { ticketId: ref }));
         if (fetched.ok !== false) {
           tickets.push(fetched.data);
         }
@@ -2041,7 +2041,7 @@ export class AiAgentControlService {
           entityRootIds: entityRoots,
           categoryRootIds: categoryRoots,
         };
-      const listed = await bounded(provider.listTicketsForScope(context, { scope }));
+      const listed = await bounded(() => provider.listTicketsForScope(context, { scope }));
       if (listed.ok === false) {
         throw new BadRequestException(listed.message);
       }
@@ -2159,11 +2159,11 @@ export class AiAgentControlService {
       // Catalogue size when the provider knows it cheaply; enum fields are fully
       // listed, so their page length is already the total.
       let total: number | undefined;
-      const bounded = withinTotalTime(TARGETING_OPTIONS_MAX_MS);
+      const bounded = withinTargetingTime(TARGETING_OPTIONS_MAX_MS);
       if (monitoringOptions) {
         const provider = await inTenant(fetchContext, (managed) => this.providers.monitoring(managed, providerKey));
         if (isEnumField) {
-          const result = await bounded(provider.describeReferenceEnums(fetchContext));
+          const result = await bounded(() => provider.describeReferenceEnums(fetchContext));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
@@ -2175,7 +2175,7 @@ export class AiAgentControlService {
           options = filterEnumOptions(source);
           total = options.length;
         } else {
-          const result = await bounded(provider.searchReferenceCatalog(fetchContext, {
+          const result = await bounded(() => provider.searchReferenceCatalog(fetchContext, {
             kind: field as MonitoringReferenceCatalogKind,
             query,
             limit,
@@ -2188,7 +2188,7 @@ export class AiAgentControlService {
       } else {
         const provider = await inTenant(fetchContext, (managed) => this.providers.ticketing(managed, providerKey));
         if (isEnumField) {
-          const result = await bounded(provider.describeReferenceEnums(fetchContext));
+          const result = await bounded(() => provider.describeReferenceEnums(fetchContext));
           if (result.ok === false) {
             throw new BadRequestException(result.message);
           }
@@ -2200,7 +2200,7 @@ export class AiAgentControlService {
           options = filterEnumOptions(source);
           total = options.length;
         } else {
-          const result = await bounded(provider.searchReferenceCatalog(fetchContext, {
+          const result = await bounded(() => provider.searchReferenceCatalog(fetchContext, {
             kind: field as TicketReferenceCatalogKind,
             query,
             limit,
