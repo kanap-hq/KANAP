@@ -1102,6 +1102,158 @@ describe('Budget line born complete', () => {
     });
   });
 
+  describe('linked fields the draft holds with another value', () => {
+    const ORDER_AXIS = { ...TAG_AXIS, id: 'axis-order', code: 'order', name: 'Order', sort_order: 3 };
+    const PROJECT_AXIS = { ...TAG_AXIS, id: 'axis-project', code: 'project', name: 'Project', sort_order: 4 };
+    const TOWER_AXIS = { ...TAG_AXIS, id: 'axis-tower', code: 'tower', name: 'Tower', sort_order: 5 };
+    const ASKED = 'budget.linkedValues.message(count=1)';
+    const UPDATE = { name: 'budget.linkedValues.update' };
+    const KEEP = { name: 'budget.linkedValues.keep' };
+    /** The order proposes the tag `tag-order`, the project the tower `tower-project`. */
+    const PROPOSED = [
+      { source: 'axis-order', target: 'axis-tag', expected: 'tag-order' },
+      { source: 'axis-project', target: 'axis-tower', expected: 'tower-project' },
+    ];
+    let answers: Array<() => void> = [];
+    let held = false;
+
+    /** The evaluation as the server gives it, from the values it is sent; `held` keeps its answers waiting. */
+    function answerLinkedValues() {
+      const usual = mocked.post.getMockImplementation()!;
+      mocked.post.mockImplementation(async (url: string, body?: unknown) => {
+        if (url !== '/budget-lines/linked-values') return usual(url, body);
+        const values = (body as { analytics_values: Record<string, string> }).analytics_values;
+        const items = PROPOSED.filter((rule) => values[rule.source]).map((rule) => ({
+          field: 'dimension', source_axis_id: rule.source, target_axis_id: rule.target, expected: rule.expected,
+          state: !values[rule.target] ? 'empty' : values[rule.target] === rule.expected ? 'match' : 'different',
+        }));
+        if (held) await new Promise<void>((resolve) => { answers.push(resolve); });
+        return { data: { items } } as never;
+      });
+    }
+
+    /** A titled draft with its company, and a tag and a tower the order and the project do not propose. */
+    async function startDraft() {
+      await startNewLine({ axes: [TAG_AXIS, ORDER_AXIS, PROJECT_AXIS, TOWER_AXIS] });
+      answerLinkedValues();
+      await giveTitle();
+      pick('opex.fields.payingCompany', 'company-1');
+      await waitFor(() => expect(field('opex.fields.account')).toBeEnabled());
+      pick('Tag', 'tag-mine');
+      pick('Tower', 'tower-mine');
+      await settle();
+    }
+    const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    const answerAll = () => act(async () => { answers.splice(0).forEach((resolve) => resolve()); await Promise.resolve(); });
+
+    beforeEach(() => {
+      answers = [];
+      held = false;
+    });
+
+    it.each([
+      { answer: 'Update', tag: 'tag-order' },
+      { answer: 'Leave as is', tag: 'tag-mine' },
+      { answer: 'Escape', tag: 'tag-mine' },
+    ])('writes the line after the answer, with it ($answer), the cursor then in the description', async ({ answer, tag }) => {
+      const user = userEvent.setup();
+      await startDraft();
+      held = true;
+      field('Order').focus();
+      pick('Order', 'order-1');
+      // The last starred field: the draft is complete, and still waits for the answer.
+      pick('opex.fields.account', 'account-1');
+      await answerAll();
+      expect(await screen.findByText(ASKED)).toBeInTheDocument();
+      await settle();
+      expect(lineWrites()).toHaveLength(0);
+      if (answer === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(screen.getByRole('button', answer === 'Update' ? UPDATE : KEEP));
+      await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
+      expect(lineWrites()).toHaveLength(1);
+      expect(lineWrites()[0][1]).toMatchObject({ analytics_values: { 'axis-order': 'order-1', 'axis-tag': tag, 'axis-tower': 'tower-mine' } });
+      await settle();
+      expect(descriptionField()).toHaveFocus();
+    });
+
+    it('keeps the draft on Escape in the question: the page stays, the cursor back in its field, the title typed', async () => {
+      const user = userEvent.setup();
+      await startDraft();
+      field('Order').focus();
+      pick('Order', 'order-1');
+      expect(await screen.findByText(ASKED)).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByText(ASKED)).toBeNull());
+      expect(location()).toBe('/ops/budget/new/overview?nature=opex');
+      expect(field('Order')).toHaveFocus();
+      expect(screen.getByRole('textbox', { name: TITLE_FIELD })).toHaveValue('Monitoring');
+      expect(field('Tag')).toHaveValue('tag-mine');
+      expect(lineWrites()).toHaveLength(0);
+    });
+
+    it('writes the line once after the answer when Create is clicked while the linked fields are read', async () => {
+      const user = userEvent.setup();
+      await startDraft();
+      held = true;
+      pick('Order', 'order-1');
+      pick('opex.fields.account', 'account-1');
+      await user.click(screen.getByRole('button', { name: 'common:buttons.create' }));
+      await settle();
+      expect(lineWrites()).toHaveLength(0);
+      await answerAll();
+      await user.click(await screen.findByRole('button', UPDATE));
+      await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
+      expect(lineWrites()).toHaveLength(1);
+      expect(lineWrites()[0][1]).toMatchObject({ analytics_values: { 'axis-tag': 'tag-order' } });
+    });
+
+    it('asks nothing and writes nothing once the new page is left by Cancel', async () => {
+      const user = userEvent.setup();
+      await startDraft();
+      held = true;
+      pick('Order', 'order-1');
+      pick('opex.fields.account', 'account-1');
+      await user.click(screen.getByRole('button', { name: 'common:buttons.cancel' }));
+      await waitFor(() => expect(location()).toBe('/start'));
+      await answerAll();
+      await settle();
+      expect(screen.queryByText(ASKED)).toBeNull();
+      expect(lineWrites()).toHaveLength(0);
+    });
+
+    it('asks one question after the other for two values picked in a row, each with its own answer', async () => {
+      const user = userEvent.setup();
+      await startDraft();
+      held = true;
+      pick('Order', 'order-1');
+      pick('Project', 'project-1');
+      pick('opex.fields.account', 'account-1');
+      await answerAll();
+      await user.click(await screen.findByRole('button', KEEP));
+      // The first question has closed; the second one is a new window.
+      await waitFor(() => expect(screen.getByText(ASKED)).toBeInTheDocument());
+      await settle();
+      expect(lineWrites()).toHaveLength(0);
+      await user.click(screen.getByRole('button', UPDATE));
+      await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
+      expect(lineWrites()).toHaveLength(1);
+      expect(lineWrites()[0][1]).toMatchObject({
+        analytics_values: { 'axis-order': 'order-1', 'axis-tag': 'tag-mine', 'axis-project': 'project-1', 'axis-tower': 'tower-project' },
+      });
+    });
+
+    it('asks nothing about a linked field changed since the value was picked', async () => {
+      await startDraft();
+      held = true;
+      pick('Order', 'order-1');
+      pick('Tag', 'tag-later');
+      await answerAll();
+      await settle();
+      expect(screen.queryByText(ASKED)).toBeNull();
+      expect(field('Tag')).toHaveValue('tag-later');
+    });
+  });
+
   describe('a choice made with the mouse in a list (lot A2, E2)', () => {
     const TWO_COMPANIES = [{ id: 'company-1', name: 'Fromage SA' }, { id: 'company-2', name: 'Kaas BV' }];
     const TWO_ACCOUNTS = [

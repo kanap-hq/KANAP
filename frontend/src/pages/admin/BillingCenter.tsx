@@ -610,7 +610,10 @@ export default function BillingCenter() {
   const planChangeBlocked = paymentPending
     ? t('planSelection.errors.subscriptionPaymentPending')
     : cancelled ? subscriptionEndingMessage(subscriptionSummary?.canceled_at_effective, t, locale) : null;
-  const planActionLabel = hasSubscription ? t('billing.actions.changePlan') : t('billing.actions.choosePlan');
+  // A canceled subscription keeps its id (the portal still lists its invoices) but has no plan left to change.
+  const planActionLabel = hasSubscription && subscriptionSummary?.status !== 'canceled'
+    ? t('billing.actions.changePlan')
+    : t('billing.actions.choosePlan');
   const invoices = profileQuery.data?.invoices ?? [];
   const invoiceMissingFields = profileQuery.data?.invoice_missing_fields ?? [];
   // The country chosen and not answered yet, shown in place of the stored one (null: emptied).

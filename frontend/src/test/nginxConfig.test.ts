@@ -210,6 +210,12 @@ describe('web container nginx configuration', () => {
     expect(dockerfile).toContain("! grep -q '__KANAP_API_ORIGIN__' \"$conf\"");
   });
 
+  it('shows pictures of the site, embedded ones, and those the app read itself, from nowhere else', () => {
+    // blob: a picture read with the person's session, then shown (the assistant's attachments).
+    const imgSrc = cspValue.split(';').map((part) => part.trim()).find((part) => part.startsWith('img-src'));
+    expect(imgSrc).toBe("img-src 'self' data: blob:");
+  });
+
   it('builds the image whatever VITE_API_URL holds, with the former connect-src as fallback', () => {
     // An absolute URL whose host cannot be read, or a placeholder left in place, gives
     // connect-src 'self' https: with a notice in the build output.

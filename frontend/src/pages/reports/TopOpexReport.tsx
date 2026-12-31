@@ -317,19 +317,21 @@ export default function TopOpexReport() {
               domLayout="autoHeight"
             />
             <ReportFteNotice scope={scope} request={request} result={report.data} columnLabel={(column) => `${budgetColumns.label(column.metric)} ${column.year}`} />
-            <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                <Typography variant="body2" color="text.secondary">{t('reports.topOpex.topTotal', { count: processed.length })}</Typography>
-                <Typography variant="subtitle2">{formatNumber(topSelectionTotal)}</Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {selectionSharePct == null ? '—' : t('reports.topOpex.ofFilteredMetric', { pct: selectionSharePct })}
-                </Typography>
+            {processed.length > 0 && (
+              <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                  <Typography variant="body2" color="text.secondary">{t('reports.topOpex.topTotal', { count: processed.length })}</Typography>
+                  <Typography variant="subtitle2">{formatNumber(topSelectionTotal)}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {selectionSharePct == null ? '—' : t('reports.topOpex.ofFilteredMetric', { pct: selectionSharePct })}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                  <Typography variant="body2" color="text.secondary">{t('reports.topOpex.totalMetric', { metric: metricLabel })}</Typography>
+                  <Typography variant="subtitle2">{formatNumber(knownTotal)}</Typography>
+                </Box>
               </Box>
-              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                <Typography variant="body2" color="text.secondary">{t('reports.topOpex.totalMetric', { metric: metricLabel })}</Typography>
-                <Typography variant="subtitle2">{formatNumber(knownTotal)}</Typography>
-              </Box>
-            </Box>
+            )}
           </Paper>
         </Stack>
       )}
