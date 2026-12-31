@@ -1474,7 +1474,8 @@ async function testKnownProducts(harness: Harness) {
       assert.equal('cve_name' in free.changes, false, 'typed as it is, on request');
       const made = await approvePreview(harness, ctx, card);
       assert.deepEqual((await recordOf(made.target.entity_id)).cve_names.map(({ product }: any) => product), ['Padspec++']);
-      await refuse({ name: 'vCenter Server' }, /looks like "VMware vSphere"/);
+      await refuse({ name: 'Adoptium Temurin' }, /looks like "Eclipse Temurin"/);
+      await refuse({ name: 'vCenter Server' }, /Closest entries: VMware vCenter Server\./);
 
       // One that was typed: its detail says what it looks like, and the suggestion is linked under its own name.
       const typed = (await approvePreview(harness, ctx, free)).target;

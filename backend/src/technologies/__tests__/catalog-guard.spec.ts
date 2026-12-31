@@ -11,7 +11,8 @@ import { cpeProduct } from '../../vulnerabilities/vulnerability-rules';
 // separate a KANAP-maintained product from an endoflife.date entry. The slash test is the matcher:
 // an NVD criterion written `purity\/\/fa` is the same identifier a technology stores.
 
-const shipped = new TechnologyCatalogService({} as any, {} as any).all();
+const catalog = new TechnologyCatalogService({} as any, {} as any);
+const shipped = catalog.all();
 const FAMILY_CODES = new Set(DEFAULT_TECHNOLOGY_FAMILIES.map((item) => item.code));
 
 function testUniqueKeys() {
@@ -149,7 +150,7 @@ function testHandTypedProducts() {
 function testNamesWithoutPublisher() {
   const block = (vendor: string, product: string) => ({ vendor_key: cveNameKey(vendor), product_key: cveNameKey(product) }) as ParsedAffected;
   const namesOf = (key: string) => (shipped.find((item) => item.key === key)!.cve_names ?? []).map((name) => ({ ...name }));
-  for (const [key, product] of [['vsphere', 'VMware vCenter Server'], ['vsphere', 'VMware ESXi'], ['fortios', 'Fortinet FortiOS']]) {
+  for (const [key, product] of [['vcenter', 'VMware vCenter Server'], ['esxi', 'VMware ESXi'], ['fortios', 'Fortinet FortiOS']]) {
     assert.equal(matchingNames(namesOf(key), block('n/a', product)).length, 1, `${key} reads n/a ${product}`);
     assert.equal(matchingNames(namesOf(key), block('Another vendor', product)).length, 0, `${key} leaves another vendor's ${product}`);
     assert.equal(matchingNames(namesOf(key), block('n/a', `${product} Tools`)).length, 0, `${key} leaves another product`);
@@ -188,6 +189,21 @@ function testNamesOfTheProductItself() {
   }
 }
 
+/** vSphere was one entry for two products. A workspace that follows it keeps it whole; nobody else is offered it. */
+function testSplitEntry() {
+  const vsphere = catalog.shippedProduct('vsphere')!;
+  assert.deepEqual(vsphere.cpe_products, ['a:vmware:vcenter_server', 'o:vmware:esxi']);
+  assert.deepEqual(vsphere.split_into, ['esxi', 'vcenter']);
+  assert.ok(catalog.keys().includes('vsphere'), 'the daily update still brings its dates');
+  assert.ok(!shipped.some((product) => product.key === 'vsphere'), 'not offered');
+  const [esxi, vcenter] = vsphere.split_into!.map((key) => shipped.find((product) => product.key === key)!);
+  assert.deepEqual([esxi.cpe_products, vcenter.cpe_products], [['o:vmware:esxi'], ['a:vmware:vcenter_server']]);
+  const names = (product: typeof esxi) => (product.cve_names ?? []).map((name) => `${name.vendor}|${name.product}`);
+  assert.deepEqual(names(vsphere).sort(), [...names(esxi), ...names(vcenter)].sort(), 'it reads what both read');
+  assert.equal(names(esxi).filter((name) => names(vcenter).includes(name)).length, 0);
+  for (const product of [vsphere, esxi, vcenter]) assert.equal(product.family, 'hypervisor');
+}
+
 function main() {
   testUniqueKeys();
   testFamilies();
@@ -198,6 +214,7 @@ function main() {
   testHandTypedProducts();
   testNamesWithoutPublisher();
   testNamesOfTheProductItself();
+  testSplitEntry();
   console.log('catalog-guard.spec: ok');
 }
 

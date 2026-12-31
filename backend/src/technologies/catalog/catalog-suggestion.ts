@@ -9,9 +9,9 @@ import type { CatalogProduct } from './technology-catalog.service';
  * name they chose.
  *
  * Clear means: the same name, case and accents aside; else the same name once the publisher's
- * leading words are set aside on both sides and the spacing ignored ("vSphere" for "VMware
- * vSphere", "Microsoft SQL Server" for "SQL Server", "NodeJS" for "Node.js"). The entry's products
- * as the NVD and CVE.org name them count like its name ("VMware ESXi" for "VMware vSphere"), those
+ * leading words are set aside on both sides and the spacing ignored ("ESXi" for "VMware
+ * ESXi", "Microsoft SQL Server" for "SQL Server", "NodeJS" for "Node.js"). The entry's products
+ * as the NVD and CVE.org name them count like its name ("vCenter" for "VMware vCenter Server"), those
  * of one release aside. A remainder made of
  * common words only ("Linux", "Server") says nothing. A publisher typed on the technology that
  * shares no word with the entry's rules it out. No likeness score, and no proposal as soon as two

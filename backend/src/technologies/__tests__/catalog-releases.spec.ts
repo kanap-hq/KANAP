@@ -150,7 +150,7 @@ function testProductPerRelease() {
 
 function testSlug() {
   const byKey = new Map(shipped.map((p) => [p.key, p]));
-  assert.equal(endoflifeSlug(byKey.get('vsphere')!), 'vcenter');
+  assert.equal(endoflifeSlug(byKey.get('vcenter')!), 'vcenter');
   assert.equal(endoflifeSlug(byKey.get('active-directory')!), null, 'an entry written by hand is not read');
 }
 

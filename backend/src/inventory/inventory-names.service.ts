@@ -48,6 +48,8 @@ export class InventoryNamesService {
     const known = new Map(applications.map((row) => [row.id, row]));
     const tracked = (await this.tracked(mg, tenantId)).filter(({ application_id }) => known.has(application_id));
     const tracking = new Set(tracked.map(({ application_id }) => application_id));
+    // A technology of an entry that was split no longer speaks for its products once the workspace follows one of those that took its place.
+    const replaced = (row: TechnologyRow) => !!row.catalog_key && !!this.catalog.shippedProduct(row.catalog_key)?.split_into?.some((key) => adopted.has(key));
     const adopted = new Map(technologies.filter((row) => row.catalog_key).map((row) => [row.catalog_key as string, row]));
     const byName = new Map(technologies.map((row) => [row.name.trim().toLowerCase(), row]));
     const products = Array.from((await this.catalog.effectiveProducts(mg)).values()).filter((product) => product.mode !== 'subscribed');
@@ -78,7 +80,7 @@ export class InventoryNamesService {
     const published = await this.published(mg, [...keys, ...RULED_CVE_PRODUCTS]);
     const cve: Named[] = published.map((name) => ({ target: cveTarget(name), read: readProductName(name), weight: name.cves }));
     return {
-      technologies: new NameIndex(technologies.flatMap((row) => [{ vendor: row.editor, product: row.name }, ...pairs(row.cve_names)]
+      technologies: new NameIndex(technologies.flatMap((row) => [{ vendor: row.editor, product: row.name }, ...(replaced(row) ? [] : pairs(row.cve_names))]
         .map((name) => ({ target: ofTechnology(row), read: readProductName(name), weight: 0 })))),
       catalog: new NameIndex(products.filter((product) => !adopted.has(product.key)).flatMap((product) => {
         const bearer = bearerOf(product);

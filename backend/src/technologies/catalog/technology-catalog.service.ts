@@ -60,6 +60,11 @@ export type CatalogProduct = {
    * without it is not a withdrawal: the sync keeps the identifiers and logs the pass.
    */
   noCpe?: string | true;
+  /**
+   * The entries that took the place of this one, which joined several products. It serves the technologies
+   * that follow it (their versions, their identifiers) and is offered to nobody else (`OFFERED_PRODUCTS`).
+   */
+  split_into?: string[];
   source_url: string | null;
   /**
    * Day the vendor last updated the lifecycle page. Present on a product maintained by KANAP,
@@ -114,6 +119,10 @@ type Descriptions = Record<string, Partial<Record<CatalogLanguage, string>>>;
  * (`technologies.catalog_key`, `technologies.catalog_state`, `technology_versions.catalog_key`).
  */
 const SHIPPED_PRODUCTS = (shipped as unknown as { products: CatalogProduct[] }).products;
+/** The entries a search, a list or a likeness may propose: the one place that reads `split_into`. */
+const OFFERED_PRODUCTS = SHIPPED_PRODUCTS.filter((product) => !product.split_into);
+/** The names of the entries each one took the place of: a search for `vSphere` finds ESXi and vCenter Server. */
+const FORMER_NAMES = new Map(SHIPPED_PRODUCTS.flatMap((product) => (product.split_into ?? []).map((key): [string, string] => [key, product.name.toLowerCase()])));
 const SHIPPED_BY_KEY = new Map(SHIPPED_PRODUCTS.map((product) => [product.key, product]));
 /** The end of the day the shipped file was read from endoflife.date (`source.retrieved_on`). */
 const SHIPPED_AT = Date.parse(`${(shipped as unknown as { source?: { retrieved_on?: string } }).source?.retrieved_on ?? '1970-01-01'}T23:59:59.999Z`);
@@ -156,8 +165,8 @@ export function shippedKeysWithNothingPublished(): readonly string[] {
 
 /**
  * The entries of the living catalog by key: the shipped ones, with the versions and dates of the
- * platform cache (`mergeProduct`) when it holds them. `keys` limits the read to those entries; a key
- * the shipped file does not hold gives none. The cache names no tenant: any manager reads it.
+ * platform cache (`mergeProduct`) when it holds them. `keys` limits the read to those entries, a key
+ * the shipped file does not hold gives none; without them, those on offer. The cache names no tenant: any manager reads it.
  *
  * The shipped file stays the base: a cached product counts only while the gate
  * `TECHNOLOGY_CATALOG_SYNC_ENABLED` is on, when it was read after the day the shipped file was
@@ -169,7 +178,7 @@ export async function effectiveCatalogProducts(
   keys?: readonly string[],
   opts: { now?: number } = {},
 ): Promise<Map<string, CatalogProduct>> {
-  const wanted = keys ? keys.filter((key) => SHIPPED_BY_KEY.has(key)) : SHIPPED_PRODUCTS.map((p) => p.key);
+  const wanted = keys ? keys.filter((key) => SHIPPED_BY_KEY.has(key)) : OFFERED_PRODUCTS.map((p) => p.key);
   const since = Math.max(SHIPPED_AT, (opts.now ?? Date.now()) - CACHE_MAX_AGE_MS);
   const rows: Array<{ catalog_key: string; versions: CatalogVersion[] }> = wanted.length && Features.TECHNOLOGY_CATALOG_SYNC_ENABLED
     ? await manager.query(
@@ -183,16 +192,17 @@ export async function effectiveCatalogProducts(
   return new Map(wanted.map((key) => [key, mergeProduct(SHIPPED_BY_KEY.get(key)!, live.get(key) ?? null)]));
 }
 
-/** The catalog search: the name, the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
+/** The catalog search: the name (or that of the entry it was part of), the editor, or a name the product's CVE records use, which leads to its entry and to no second technology. */
 export function matchesSearch(product: CatalogProduct, needle: string): boolean {
   return product.name.toLowerCase().includes(needle)
+    || !!FORMER_NAMES.get(product.key)?.includes(needle)
     || product.editor.toLowerCase().includes(needle)
     || (product.cve_names ?? []).some((name) => cveNameMatches(name, needle));
 }
 
 @Injectable()
 export class TechnologyCatalogService {
-  private readonly products: CatalogProduct[] = SHIPPED_PRODUCTS;
+  private readonly products: CatalogProduct[] = OFFERED_PRODUCTS;
   private readonly byKey = SHIPPED_BY_KEY;
   private readonly descriptions = (shippedDescriptions as unknown as { descriptions: Descriptions }).descriptions;
 
@@ -207,9 +217,14 @@ export class TechnologyCatalogService {
     return product.hosting_type?.trim().toLowerCase() || hostingTypeOfMode(product.mode);
   }
 
-  /** Every product of the shipped catalog. */
+  /** Every entry on offer. */
   all(): readonly CatalogProduct[] {
     return this.products;
+  }
+
+  /** The keys of every entry, those that are no longer offered among them: what a technology may follow. */
+  keys(): string[] {
+    return Array.from(this.byKey.keys());
   }
 
   /** The shipped entry `key`. */
@@ -317,7 +332,7 @@ export class TechnologyCatalogService {
     const needle = String(filters.q ?? '').trim().toLowerCase();
     const family = String(filters.family ?? '').trim();
     const { hostingTypes, technologyFamilies } = await this.itOps.getSettings(opts.tenantId, { manager: opts.manager });
-    const living = await this.effectiveProducts(opts.manager);
+    const living = await this.effectiveProducts(opts.manager, Array.from(new Set([...this.products.map((product) => product.key), ...rows.flatMap((row) => row.catalog_key ?? [])])));
     const items = Array.from(living.values())
       .filter((product) => !keys.has(product.key) && !names.has(product.name.toLowerCase()) && (!!needle || product.kind !== 'utility' || product.key === filters.attach?.key))
       .map((product) => ({ product, family: catalogFamilyForTenant(product.family, technologyFamilies) }))

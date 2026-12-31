@@ -110,6 +110,8 @@ const OPENJDK_CPE = ['a:oracle:jdk', 'a:oracle:openjdk'];
  * `note`, `source_terms`, `aliases` and `date_precision` stay in the source file. `build_prefixes`
  * receives a numeric alias only (`7.3` on the label `7.3 LTS`): the same role as a release name
  * that differs from its label, a build an observed version can start with.
+ * `splitInto`: the entries that took the place of one that joined several products. It is offered to
+ * nobody any more and still serves the technologies that follow it (`split_into` in the file).
  * `mode`: `subscribed` for a service.
  * `kind`: `utility` for an everyday tool: adopted as a utility unless another type is asked for.
  * `hosting_type`: a code of the default hosting types (`on_prem`, `colocation`, `public_cloud`,
@@ -304,8 +306,12 @@ const PRODUCTS = [
   { key: 'envoy', slug: 'envoy', name: 'Envoy', editor: 'CNCF', family: 'web_server', cpe: ['a:envoyproxy:envoy'] },
   // Hypervisors and virtualisation management
   // ESXi is an operating system for the NVD (`o:vmware:esxi`; `a:vmware:esxi` holds CVE of 2011 at
-  // the latest). The versions come from vCenter: both carry the vSphere major (7.0, 8.0, 9.0).
-  { key: 'vsphere', slug: 'vcenter', name: 'VMware vSphere', editor: 'Broadcom', family: 'hypervisor', cpe: ['o:vmware:esxi'] },
+  // the latest, and `o:vmware:esx` the former ESX, 4.1 and before). ESXi and vCenter Server share the
+  // numbers of their releases and never those of their updates: one entry each. `vsphere` joined them:
+  // it keeps both identifiers for the workspaces that follow it.
+  { key: 'esxi', slug: 'esxi', name: 'VMware ESXi', editor: 'Broadcom', family: 'hypervisor' },
+  { key: 'vcenter', slug: 'vcenter', name: 'VMware vCenter Server', editor: 'Broadcom', family: 'hypervisor' },
+  { key: 'vsphere', slug: 'vcenter', name: 'VMware vSphere', editor: 'Broadcom', family: 'hypervisor', cpe: ['o:vmware:esxi'], splitInto: ['esxi', 'vcenter'] },
   { key: 'nutanix-prism', slug: 'nutanix-prism', name: 'Nutanix Prism', editor: 'Nutanix', family: 'hypervisor', noCpe: 'Verified on 2026-10-20: a:nutanix:prism is in the CPE dictionary and names no CVE. CVE-2026-84731 (Prism Element) has no CPE criterion.' },
   { key: 'ovirt', slug: 'ovirt', name: 'oVirt', editor: 'oVirt', family: 'hypervisor', cpe: ['a:ovirt:ovirt', 'a:ovirt:ovirt-engine', 'a:redhat:ovirt-engine'] },
   { key: 'citrix-vad', slug: 'citrix-vad', name: 'Citrix Virtual Apps and Desktops', editor: 'Citrix', family: 'hypervisor', cpe: ['a:citrix:virtual_apps_and_desktops'] },
@@ -783,6 +789,23 @@ const PRODUCTS = [
   { key: 'winrar', slug: null, name: 'WinRAR', editor: 'RARLAB', family: 'other', kind: 'utility', cpe: ['a:rarlab:winrar'] },
   { key: '7-zip', slug: null, name: '7-Zip', editor: 'Igor Pavlov', family: 'other', kind: 'utility', cpe: ['a:7-zip:7-zip'] },
   { key: 'notepad-plus-plus', slug: null, name: 'Notepad++', editor: 'Don Ho', family: 'other', kind: 'utility', cpe: ['a:notepad-plus-plus:notepad\\+\\+'] },
+];
+
+// CVE.org writes "ESX" for ESXi in 2026, and names the former ESX in no record.
+const ESXI_NAMES = [
+  { vendor: "n/a", product: "VMware ESXi" },
+  { vendor: "VMware", product: "ESX" },
+  { vendor: "VMware", product: "ESXi" },
+  { vendor: "VMware", product: "VMware ESX" },
+  { vendor: "VMware", product: "VMware ESXi" },
+];
+const VCENTER_NAMES = [
+  { vendor: "n/a", product: "VMware vCenter Server" },
+  { vendor: "VMware", product: "VMware vCenter Server" },
+  { vendor: "vmware", product: "vcenter_server" },
+  { vendor: "VMware", product: "vCenter" },
+  { vendor: "VMware", product: "VMware vCenter" },
+  { vendor: "VMware", product: "VMware vCenter Server (vCenter Server)" },
 ];
 
 /**
@@ -1458,16 +1481,9 @@ const CVE_NAMES = {
     { vendor: "VMware", product: "VMware Cloud Foundation" },
     { vendor: "broadcom", product: "vmware_cloud_foundation" },
   ],
-  vsphere: [
-    { vendor: "n/a", product: "VMware ESXi" },
-    { vendor: "n/a", product: "VMware vCenter Server" },
-    { vendor: "VMware", product: "ESXi" },
-    { vendor: "VMware", product: "VMware ESXi" },
-    { vendor: "VMware", product: "VMware vCenter Server" },
-    { vendor: "vmware", product: "vcenter_server" },
-    { vendor: "VMware", product: "vCenter" },
-    { vendor: "VMware", product: "VMware vCenter" },
-  ],
+  esxi: ESXI_NAMES,
+  vcenter: VCENTER_NAMES,
+  vsphere: [...ESXI_NAMES, ...VCENTER_NAMES],
   "kong-gateway": [
     { vendor: "Kong Inc.", product: "Kong Gateway Enterprise" },
     { vendor: "Kong", product: "Kong Enterprise Gateway" },
@@ -3109,6 +3125,8 @@ async function checkCpe(out) {
     if (expected.join() !== product.cpe_products.join()) {
       findings.push(`${product.key}: file differs from PRODUCTS (${product.cpe_products.join(' ')} → ${expected.join(' ')}), run --refresh-cpe-versions`);
     }
+    if ((product.split_into ?? []).join() !== (entry?.splitInto ?? []).join()) findings.push(`${product.key}: split_into differs from PRODUCTS`);
+    for (const key of product.split_into ?? []) if (!catalog.products.some((other) => other.key === key)) findings.push(`${product.key}: split into ${key}, an entry the catalog does not have`);
     if (!product.cpe_products.length && !entry?.noCpe) findings.push(`${product.key}: no CPE identifier and no noCpe reason`);
     if (product.cpe_products.length && entry?.noCpe) findings.push(`${product.key}: noCpe set but identifiers present`);
     let expectedNames = null;
@@ -3217,6 +3235,7 @@ async function main() {
       mode: entry.mode ?? 'installed',
       ...(entry.hosting_type ? { hosting_type: entry.hosting_type } : {}),
       ...(entry.kind ? { kind: entry.kind } : {}),
+      ...(entry.splitInto ? { split_into: entry.splitInto } : {}),
       cpe_products: cpe,
       ...(entry.noCpe ? { noCpe: entry.noCpe } : {}),
       ...(names ? { cve_names: names } : {}),
