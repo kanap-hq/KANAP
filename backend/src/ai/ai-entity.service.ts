@@ -975,7 +975,7 @@ export class AiEntityService {
       `SELECT c.id,
               NULL::int AS item_number,
               c.name AS label,
-              NULLIF(CONCAT_WS(', ', c.city, c.country_iso), '') AS summary,
+              NULLIF(CONCAT_WS(', ', NULLIF(c.city, ''), c.country_iso), '') AS summary,
               c.status,
               c.updated_at,
               c.base_currency,

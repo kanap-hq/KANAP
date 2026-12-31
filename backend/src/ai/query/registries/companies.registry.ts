@@ -148,7 +148,8 @@ export const companiesRegistry: AiEntityFilterRegistry = {
       status: { expression: 'c.status' },
       country: { expression: 'c.country_iso' },
       country_iso: { expression: 'c.country_iso' },
-      city: { expression: 'c.city' },
+      // Empty for a company that has no city yet.
+      city: { expression: `NULLIF(c.city, '')` },
       state: { expression: 'c.state' },
       base_currency: { expression: 'c.base_currency' },
       metrics_frozen: {

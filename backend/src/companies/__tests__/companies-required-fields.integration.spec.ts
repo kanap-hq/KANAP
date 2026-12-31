@@ -4,6 +4,7 @@ import { BadRequestException } from '@nestjs/common';
 import { QueryRunner } from 'typeorm';
 import { CompaniesService } from '../companies.service';
 import { Company } from '../company.entity';
+import { AiEntityService } from '../../ai/ai-entity.service';
 import {
   assert,
   captureAudit,
@@ -61,13 +62,24 @@ void runSpecs('companies required fields', [
   ['the starting company of a workspace keeps an empty city, and still needs a name and a country', async () => {
     await inRolledBackTransaction(async (runner) => {
       const svc = service(runner);
-      await seedTenant(runner, 'company-required-starting');
+      const tenantId = await seedTenant(runner, 'company-required-starting');
       const opts = { manager: runner.manager, startingCompany: true };
       const { city: _none, ...without } = base;
       await underSavepoint(runner, () => expectRequired('name', () => svc.create({ ...without, name: '' }, undefined, opts)));
       const created = await svc.create(without, undefined, opts);
       const rows: Array<{ city: string }> = await runner.query(`SELECT city FROM companies WHERE id = $1`, [created.id]);
       assert.deepStrictEqual(rows, [{ city: '' }]);
+      // Without a city it reads as no value: in the list's filter, its boxes and its order, and in Kad's search.
+      const paris = await svc.create({ ...base, name: 'Zed', city: 'Paris' }, undefined, { manager: runner.manager });
+      const list = { manager: runner.manager };
+      assert.deepStrictEqual(await svc.listFilterValues({ fields: 'city' }, list), { city: ['Paris', null] });
+      const filters = JSON.stringify({ city: { filterType: 'set', values: [null] } });
+      assert.deepStrictEqual((await svc.list({ filters }, list)).items.map((item: { id: string }) => item.id), [created.id]);
+      assert.deepStrictEqual((await svc.listIds({ filters }, list)).ids, [created.id]);
+      assert.deepStrictEqual((await svc.listIds({ sort: 'city:ASC' }, list)).ids, [paris.id, created.id], 'the blank last');
+      const search = new AiEntityService({} as any, {} as any) as any;
+      const found = await search.searchCompanies({ manager: runner.manager, tenantId }, 'Acme', 5);
+      assert.deepStrictEqual(found.items.map((item: { summary: string | null }) => item.summary), ['FR']);
       // An update that sends the empty city back leaves it so, and writes the rest.
       const update = (body: Record<string, unknown>) => svc.update(created.id, body, undefined, { manager: runner.manager });
       for (const city of [null, '', ' ']) await update({ city, notes: `Sent ${JSON.stringify(city)}` });

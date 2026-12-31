@@ -14,6 +14,8 @@ import { parseReferenceNumber, parseReferenceSearch } from '../common/parse-item
 import { parseFilters } from '../common/parse-filters';
 
 const COMPANY_SORT_COLUMNS = new Set(['id', 'item_number', 'name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency', 'status', 'created_at', 'updated_at']);
+/** A company's city; the empty text of one that has none yet (the starting company) reads as no value. */
+const COMPANY_CITY_SQL = `NULLIF(c.city, '')`;
 const COMPANY_TEXT_SORTS = new Set(['name', 'country_iso', 'city', 'postal_code', 'address1', 'address2', 'state', 'notes', 'reg_number', 'vat_number', 'base_currency']);
 const COMPANY_METRIC_SORTS: Record<string, string> = {
   headcount_year: 'COALESCE(m.headcount, 0)',
@@ -162,7 +164,7 @@ export class CompaniesService {
       id: { expression: 'c.id', dataType: 'string' },
       name: { expression: 'c.name', dataType: 'string' },
       country_iso: { expression: 'c.country_iso', dataType: 'string' },
-      city: { expression: 'c.city', dataType: 'string' },
+      city: { expression: COMPANY_CITY_SQL, dataType: 'string' },
       postal_code: { expression: 'c.postal_code', dataType: 'string' },
       address1: { expression: 'c.address1', dataType: 'string' },
       address2: { expression: 'c.address2', dataType: 'string' },
@@ -353,7 +355,7 @@ export class CompaniesService {
     const direction = String(sort.direction).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
     const metric = withYear ? COMPANY_METRIC_SORTS[field] : undefined;
     if (COMPANY_SORT_COLUMNS.has(field)) {
-      await orderListQuery(qb, `c.${field}`, direction, { text: COMPANY_TEXT_SORTS.has(field), idExpr: 'c.id' });
+      await orderListQuery(qb, field === 'city' ? COMPANY_CITY_SQL : `c.${field}`, direction, { text: COMPANY_TEXT_SORTS.has(field), idExpr: 'c.id' });
     } else if (metric) {
       await orderListQuery(qb, metric, direction, { text: false, idExpr: 'c.id' });
     } else {
@@ -378,7 +380,7 @@ export class CompaniesService {
       id: { expression: 'c.id', dataType: 'string' },
       name: { expression: 'c.name', dataType: 'string' },
       country_iso: { expression: 'c.country_iso', dataType: 'string' },
-      city: { expression: 'c.city', dataType: 'string' },
+      city: { expression: COMPANY_CITY_SQL, dataType: 'string' },
       postal_code: { expression: 'c.postal_code', dataType: 'string' },
       address1: { expression: 'c.address1', dataType: 'string' },
       address2: { expression: 'c.address2', dataType: 'string' },
@@ -591,7 +593,7 @@ export class CompaniesService {
       id: { expression: 'c.id', dataType: 'string' },
       name: { expression: 'c.name', dataType: 'string' },
       country_iso: { expression: 'c.country_iso', dataType: 'string' },
-      city: { expression: 'c.city', dataType: 'string' },
+      city: { expression: COMPANY_CITY_SQL, dataType: 'string' },
       postal_code: { expression: 'c.postal_code', dataType: 'string' },
       address1: { expression: 'c.address1', dataType: 'string' },
       address2: { expression: 'c.address2', dataType: 'string' },
