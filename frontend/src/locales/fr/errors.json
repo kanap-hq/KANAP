@@ -548,6 +548,8 @@
   "AGENT_RUNS_UNAVAILABLE": "Les exécutions d'agents ne sont pas disponibles sur cette installation.",
   "AGENT_SETTINGS_INVALID": "Les paramètres de cet agent n'autorisent pas cette exécution. Vérifiez son ciblage et son fonctionnement.",
   "AGENT_SHARED_CONTEXT_UNAVAILABLE": "Les profils de contexte partagé ne sont pas disponibles sur cette installation.",
+  "AGENT_ALERT_NOT_WATCHED": "Cet agent ne surveille pas cette alerte. Choisissez une alerte qu'il surveille, ou demandez à un administrateur des agents de lancer l'essai.",
+  "AGENT_TICKET_NOT_WATCHED": "Cet agent ne surveille pas ce ticket. Choisissez un ticket qu'il surveille, ou demandez à un administrateur des agents de lancer l'essai.",
   "AGENT_TURNED_OFF": "Cet agent est désactivé. Passez d'abord son mode de fonctionnement à Manuel uniquement ou Surveillance.",
   "AGENT_WATCHING_OFF": "La surveillance automatique est désactivée pour cet agent. Activez-la dans ses paramètres.",
   "AGENT_WORK_ITEM_BUSY": "L'agent traite déjà cet élément, ou le reprendra sous peu. Réessayez dans un instant.",

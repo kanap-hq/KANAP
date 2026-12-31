@@ -631,7 +631,7 @@ export class AiAgentControlController {
     @Body() body: AgentControlTicketingTriageInput = {},
   ) {
     const context = this.buildContext(req);
-    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runTicketingTriage(tenantContext, body ?? {}));
+    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runTicketingTriageByHand(tenantContext, body ?? {}));
   }
 
   @Post('helpdesk/glpi-ingestion/poll')
@@ -664,7 +664,7 @@ export class AiAgentControlController {
     @Body() body: Pick<AgentControlMonitoringDiagnosisInput, 'alert_id'> = {},
   ) {
     const context = this.buildContext(req);
-    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runMonitoringDiagnosis(tenantContext, {
+    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runMonitoringDiagnosisByHand(tenantContext, {
       agent_definition_id: id,
       alert_id: body?.alert_id ?? null,
     }));

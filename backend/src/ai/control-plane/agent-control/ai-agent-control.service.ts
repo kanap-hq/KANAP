@@ -42,9 +42,11 @@ import {
   FailedWorkItemRun,
   markWorkItemAttemptFailure,
   monitoringAlertDedupKey,
+  monitoringAlertTouchedForOccurrence,
   resolveAuditEventLinks,
   withOrphanedAuditLinks,
 } from '../agent/ai-agent-work-queue.service';
+import { alertMatchesMonitoringTargeting, normalizeMonitoringTargeting } from '../agent/monitoring-targeting';
 import { AttentionScope, countAttention, stampAttentionAcknowledged } from './ai-agent-attention.util';
 import { helpdeskAgentDefaults, sreAgentDefaults } from '../agent/agent-definition-defaults';
 import { LEGACY_GLPI_TICKETING_PROVIDER_KEY } from '../providers/provider-constants';
@@ -116,6 +118,7 @@ import { AiProviderRegistryService } from '../providers/provider-registry.servic
 import {
   MonitoringReferenceCatalogKind,
   ProviderActionExecutionReadiness,
+  MonitoringAlert,
   ProviderActionPlannerProfile,
   RefItem,
   TicketAttachmentReadResult,
@@ -411,6 +414,8 @@ type HelpdeskTicketingTriageRunOptions = {
   recommendationType?: string;
   evaluationType?: string;
   proposalEvaluationType?: string;
+  /** A run by hand below the Admin level: only on a ticket the agent's targeting matches. */
+  watchedOnly?: boolean;
 };
 
 const TICKETING_TRIAGE_RUN_OPTIONS: Required<HelpdeskTicketingTriageRunOptions> = {
@@ -4098,10 +4103,83 @@ export class AiAgentControlService {
     };
   }
 
-  async runTicketingTriage(context: AiExecutionContextWithManager, input: AgentControlTicketingTriageInput = {}) {
+  /**
+   * A run a person asks for. Below the Admin level on agents, the agent runs only on what it
+   * watches; the pollers call the runs below directly, on what their listing already matched.
+   */
+  async runTicketingTriageByHand(context: AiExecutionContextWithManager, input: AgentControlTicketingTriageInput = {}) {
+    return this.runTicketingTriage(context, input, { watchedOnly: !(await this.administersAgents(context)) });
+  }
+
+  /** The same rule for a run on an alert. */
+  async runMonitoringDiagnosisByHand(context: AiExecutionContextWithManager, input: AgentControlMonitoringDiagnosisInput = {}) {
+    return this.runMonitoringDiagnosis(context, input, { watchedOnly: !(await this.administersAgents(context)) });
+  }
+
+  private async administersAgents(context: AiExecutionContextWithManager): Promise<boolean> {
+    return this.policy ? this.policy.administersAgents(context, context.manager) : false;
+  }
+
+  /**
+   * Refuses a ticket the agent does not watch, before any run, work item or model call. The ticket
+   * is read outside the dispatcher, so nothing of it is kept. A ticket that cannot be read gets the
+   * same answer as one out of the targeting.
+   */
+  private async assertTicketWatched(
+    context: AiExecutionContextWithManager,
+    definition: AiAgentDefinition,
+    providerKey: string,
+    ticketRef: string,
+  ): Promise<void> {
+    const applicability = await this.providers.getApplicability(context, 'ticketing', providerKey);
+    if (!applicability.available) {
+      throw codedForbidden('AGENT_PROVIDER_UNAVAILABLE', `Ticketing provider is unavailable: ${applicability.message ?? applicability.reasonCode ?? 'not ready'}.`, { detail: applicability.message ?? applicability.reasonCode ?? 'not ready' });
+    }
+    const provider = await this.providers.ticketing(context, providerKey);
+    const read = await provider.getTicket(context, { ticketId: ticketRef });
+    const watched = read.ok !== false
+      && (await this.ticketTargetingEligibility(context, definition, read.data, providerKey)).matched;
+    if (!watched) {
+      throw codedForbidden('AGENT_TICKET_NOT_WATCHED', 'This agent does not watch this ticket. Choose a ticket it watches, or ask an agent administrator to run it.');
+    }
+  }
+
+  /** The same refusal for an alert, read by the caller. */
+  private async assertAlertWatched(
+    context: AiExecutionContextWithManager,
+    definition: AiAgentDefinition,
+    providerKey: string,
+    alert: MonitoringAlert | null,
+  ): Promise<void> {
+    const state = alert
+      ? await context.manager.getRepository(AiAgentTargetState).findOne({
+        where: {
+          tenant_id: context.tenantId,
+          agent_definition_id: definition.id,
+          provider_kind: 'monitoring',
+          provider_key: providerKey,
+          target_type: 'sensor',
+          target_ref: alert.id,
+        },
+      })
+      : null;
+    const watched = !!alert && alertMatchesMonitoringTargeting(alert, normalizeMonitoringTargeting(definition.scope_policy_json), {
+      touchedBySelf: monitoringAlertTouchedForOccurrence(state, alert),
+    });
+    if (!watched) {
+      throw codedForbidden('AGENT_ALERT_NOT_WATCHED', 'This agent does not watch this alert. Choose an alert it watches, or ask an agent administrator to run it.');
+    }
+  }
+
+  async runTicketingTriage(
+    context: AiExecutionContextWithManager,
+    input: AgentControlTicketingTriageInput = {},
+    options: { watchedOnly?: boolean } = {},
+  ) {
+    const runOptions = { ...TICKETING_TRIAGE_RUN_OPTIONS, watchedOnly: options.watchedOnly === true };
     const workItemId = trimmedString(input.work_item_id);
     if (workItemId) {
-      return this.runHelpdeskTicketingTriage(context, { work_item_id: workItemId }, TICKETING_TRIAGE_RUN_OPTIONS);
+      return this.runHelpdeskTicketingTriage(context, { work_item_id: workItemId }, runOptions);
     }
     const providerKey = trimmedString(input.provider_key);
     if (!providerKey) {
@@ -4111,7 +4189,7 @@ export class AiAgentControlService {
       provider_key: providerKey,
       target_key: input.target_key,
       agent_definition_id: input.agent_definition_id,
-    }, TICKETING_TRIAGE_RUN_OPTIONS);
+    }, runOptions);
   }
 
   // Deterministic monitoring-diagnosis skeleton (WS-A6). No LLM calls, no
@@ -4152,6 +4230,7 @@ export class AiAgentControlService {
   async runMonitoringDiagnosis(
     context: AiExecutionContextWithManager,
     input: AgentControlMonitoringDiagnosisInput = {},
+    options: { watchedOnly?: boolean } = {},
   ) {
     if (!this.agentQueue) {
       throw codedForbidden('AGENT_RUNS_UNAVAILABLE', 'Agent work queue is required to run monitoring diagnosis.');
@@ -4182,6 +4261,9 @@ export class AiAgentControlService {
     // through the audited dispatcher capability below.
     const provider = await this.providers.monitoring(context, binding.providerKey);
     const fetched = await provider.getAlert(context, { alertId });
+    if (options.watchedOnly) {
+      await this.assertAlertWatched(context, definition, binding.providerKey, fetched.ok === false ? null : fetched.data);
+    }
     const alert = adapterData<MonitoringAlertLike>(fetched);
     if (!alert) {
       throw new BadRequestException(adapterFailureMessage(fetched) ?? 'Monitoring alert read did not return alert data.');
@@ -5121,6 +5203,9 @@ export class AiAgentControlService {
       ) {
         throw new BadRequestException('Queued ticket triage work item provider does not match the agent ticketing binding.');
       }
+      if (options.watchedOnly) {
+        await this.assertTicketWatched(context, agentDefinition, binding.providerKey, queuedWorkItem.source_object_ref);
+      }
       leasedWorkItem = await this.agentQueue.acquireWorkItem(context, queuedWorkItem.id, {
         leaseOwner: `helpdesk-new-ticket-poller:${context.userId || 'system'}`,
       });
@@ -5152,11 +5237,9 @@ export class AiAgentControlService {
       if (!requestedDefinition) {
         throw new NotFoundException('Agent definition not found.');
       }
-      // Agent-scoped manual run: the operator names the agent and a ticket number, and the
-      // target is built from the agent's own provider binding. The UAT live-test-target
-      // registry (a hand-curated allowlist of a few tickets) is deliberately bypassed — the
-      // scheduled poll already reaches any ticket the targeting matches, so a manual
-      // read-and-propose run on an operator-chosen ticket is no broader.
+      // The person names the agent and a ticket number, and the target is built from the agent's
+      // own provider binding, without the live-test-target registry. An agent administrator may
+      // name any ticket; below that level, only a ticket the agent's targeting matches.
       const binding = requireTicketingBinding(requestedDefinition, 'Manual ticket triage requires a ticketing provider binding.');
       if (binding.providerKind !== 'ticketing' || binding.providerKey !== providerKey) {
         throw new BadRequestException('Manual ticket triage provider does not match the agent ticketing binding.');
@@ -5164,6 +5247,10 @@ export class AiAgentControlService {
       const ticketRef = manualTicketRef(input.target_key);
       if (!ticketRef) {
         throw new BadRequestException('A ticket number is required to run an agent on a ticket.');
+      }
+      if (options.watchedOnly) {
+        this.agentQueue?.assertHelpdeskTicketingDefinitionRunnable(requestedDefinition, null);
+        await this.assertTicketWatched(context, requestedDefinition, binding.providerKey, ticketRef);
       }
       target = {
         id: `manual-agent-test:${requestedDefinition.id}:${ticketRef}`,
