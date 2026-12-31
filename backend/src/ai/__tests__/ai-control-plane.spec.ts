@@ -63,7 +63,7 @@ import { AiReplySynthesisService } from '../control-plane/agent-control/ai-reply
 import { AiTicketEvidenceExtractionService } from '../control-plane/agent-control/ai-ticket-evidence-extraction.service';
 import { AiTicketNeedRepresentationService } from '../control-plane/agent-control/ai-ticket-need-representation.service';
 import { Tenant } from '../../tenants/tenant.entity';
-import { withdrawnReplySentence } from '../control-plane/agent-control/agent-control-timeline-synthesis.util';
+import { unreadImagesSentence, withdrawnReplySentence } from '../control-plane/agent-control/agent-control-timeline-synthesis.util';
 import { AiReadonlyDiagnosticWorkflowService } from '../control-plane/diagnostics/ai-readonly-diagnostic-workflow.service';
 import { AiAgentHelpdeskTicketingIngestionService } from '../control-plane/agent/ai-agent-helpdesk-ticketing-ingestion.service';
 import { AiAgentApprovalLifecycleSweeperService } from '../control-plane/agent/ai-agent-approval-lifecycle-sweeper.service';
@@ -14906,6 +14906,8 @@ async function runTriageWithSimulatedModel(input: {
   withoutNeed?: boolean;
   // The ticket description; the default one when undefined.
   description?: string;
+  // The account of the connection may not read documents.
+  documentsRefused?: boolean;
   // The lifecycle context of the ticket; no transition when undefined.
   lifecycle?: Record<string, unknown>;
   // An inactivity threshold in the targeting and the age of the ticket: the ticket may be closed
@@ -15021,6 +15023,9 @@ async function runTriageWithSimulatedModel(input: {
             output: { items: [], total: null, returned: 0, truncated: false, complete: true },
           };
         case TICKETING_TICKET_ATTACHMENT_READ_CAPABILITY: {
+          if (input.documentsRefused) {
+            return { ...ok(null), output: { ok: false, errorCode: 'forbidden', message: 'GLPI request failed (ERROR_RIGHT_MISSING).', retryable: false } };
+          }
           const note = input.notes.find((candidate) => candidate.id === request.input.source_note_id);
           const attachment = ((note?.attachments ?? []) as Array<Record<string, unknown>>)
             .find((candidate) => candidate.target === request.input.target);
@@ -15649,6 +15654,7 @@ async function runR3Triage(
   withInternalNotes = true,
   overrides: Record<string, R3Answer> = {},
   extra: {
+    documentsRefused?: boolean;
     lifecycle?: Record<string, unknown>;
     closeTargeting?: { inactivitySeconds: number; ticketAgeHours: number };
     tenantLanguage?: string;
@@ -15802,6 +15808,20 @@ async function testAWithdrawnReplyIsToldInTheNoteLanguage() {
     }
   }
   assert.equal(sentences.size, 4, 'one sentence per language');
+}
+
+// An account that may not read documents reads no image: the note says it, in its own language.
+async function testTheNoteSaysThatTheImagesWereNotRead() {
+  const plan: R3Answer = () => ({ actions: [{ action_type: 'internal_note', reason: 'Documenter.' }], rationale: 'Documenter.', confidence: 0.8 });
+  for (const language of ['en', 'fr', 'de', 'es'] as const) {
+    const sentence = unreadImagesSentence(language);
+    const refused = await runR3Triage(plan, 'used', true, {}, { tenantLanguage: language, documentsRefused: true });
+    assert.equal(refused.internalNote?.split(sentence).length, 2, `${language}: ${refused.internalNote}`);
+    const kept = JSON.stringify([...refused.stores.values()].map((rows) => rows));
+    assert.ok(kept.includes('ERROR_RIGHT_MISSING'), 'the reason of the refusal is kept');
+    const read = await runR3Triage(plan, 'used', true, {}, { tenantLanguage: language });
+    assert.ok(read.internalNote && !read.internalNote.includes(sentence), `${language}: the images were read`);
+  }
 }
 
 async function withEnv<T>(name: string, value: string, run: () => Promise<T>): Promise<T> {
@@ -18954,6 +18974,7 @@ async function run() {
   await testTheTitleCodesReadTheWorkspaceApplicationsOnce();
   await testTheWebSearchReadsThePublicThreadOnly();
   await testAWithdrawnReplyIsToldInTheNoteLanguage();
+  await testTheNoteSaysThatTheImagesWereNotRead();
   await testTheBriefAndTheRewriteFailClosed();
   await testTheRewrittenReplyKeepsTheSafeguards();
   await testALongBriefIsCutAtASentence();

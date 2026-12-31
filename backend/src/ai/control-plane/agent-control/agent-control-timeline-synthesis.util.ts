@@ -214,6 +214,7 @@ type TriageNoteTexts = {
   validationNote: (reason: string) => string;
   omitted: (count: number, kind: 'used' | 'rejected') => string;
   replyWithdrawn: (kind: WithdrawnReplyKind, nothingSent: boolean) => string;
+  imagesNotRead: string;
 };
 
 /** A reply the triage withdrew: a sourced answer, another reply, or a closing reply. */
@@ -256,6 +257,7 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
     uncertainty: 'Uncertainty: technician confirmation is recommended before approval.',
     validationNote: (reason) => `Synthesis validation note: ${reason}.`,
     omitted: (count, kind) => `- ${count} more ${kind === 'used' ? 'used' : 'rejected'} source(s) omitted from this compact note.`,
+    imagesNotRead: 'The GLPI account cannot read documents: the images of the ticket were not read.',
     replyWithdrawn: (kind, nothingSent) => {
       const what = kind === 'close' ? 'The planned closing reply' : 'The planned reply to the requester';
       const why = kind === 'sourced' ? 'no usable answer could be written from the sources' : 'it could not be written from the public messages';
@@ -301,6 +303,7 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
     uncertainty: 'Incertitude : une confirmation par un technicien est recommandée avant approbation.',
     validationNote: (reason) => `Note de validation de la rédaction : ${reason}.`,
     omitted: (count, kind) => `- ${count} autre(s) source(s) ${kind === 'used' ? 'utilisée(s)' : 'écartée(s)'} non reprise(s) dans cette note courte.`,
+    imagesNotRead: 'Le compte GLPI ne peut pas lire les documents : les images du ticket n\'ont pas été lues.',
     replyWithdrawn: (kind, nothingSent) => {
       const what = kind === 'close' ? 'La réponse de clôture prévue' : 'La réponse prévue au demandeur';
       const why = kind === 'sourced' ? 'aucune réponse exploitable n\'a pu être tirée des sources' : 'elle n\'a pas pu être rédigée à partir des messages publics';
@@ -346,6 +349,7 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
     uncertainty: 'Unsicherheit: Eine Bestätigung durch einen Techniker wird vor der Freigabe empfohlen.',
     validationNote: (reason) => `Prüfhinweis zur Antworterstellung: ${reason}.`,
     omitted: (count, kind) => `- ${count} weitere ${kind === 'used' ? 'verwendete' : 'verworfene'} Quelle(n) in dieser kurzen Notiz ausgelassen.`,
+    imagesNotRead: 'Das GLPI-Konto kann keine Dokumente lesen: Die Bilder des Tickets wurden nicht gelesen.',
     replyWithdrawn: (kind, nothingSent) => {
       const what = kind === 'close' ? 'Die geplante Abschlussantwort' : 'Die geplante Antwort an die anfragende Person';
       const why = kind === 'sourced' ? 'aus den Quellen keine verwendbare Antwort erstellt werden konnte' : 'sie nicht aus den öffentlichen Nachrichten erstellt werden konnte';
@@ -391,6 +395,7 @@ const TRIAGE_NOTE_TEXTS: Record<TriageNoteLanguage, TriageNoteTexts> = {
     uncertainty: 'Incertidumbre: se recomienda la confirmación de un técnico antes de aprobar.',
     validationNote: (reason) => `Nota de validación de la redacción: ${reason}.`,
     omitted: (count, kind) => `- ${count} fuente(s) ${kind === 'used' ? 'utilizada(s)' : 'descartada(s)'} más omitida(s) en esta nota breve.`,
+    imagesNotRead: 'La cuenta de GLPI no puede leer los documentos: las imágenes del ticket no se han leído.',
     replyWithdrawn: (kind, nothingSent) => {
       const what = kind === 'close' ? 'La respuesta de cierre prevista' : 'La respuesta prevista al solicitante';
       const why = kind === 'sourced' ? 'no se pudo redactar una respuesta utilizable a partir de las fuentes' : 'no se pudo redactar a partir de los mensajes públicos';
@@ -439,6 +444,11 @@ export function triageNoteBody(input: {
 /** The sentence of the note saying that the triage withdrew a planned reply. */
 export function withdrawnReplySentence(kind: WithdrawnReplyKind, nothingSent: boolean, language: TriageNoteLanguage): string {
   return noteTexts(language).replyWithdrawn(kind, nothingSent);
+}
+
+/** The sentence of the note saying that the account of the connection may not read the images. */
+export function unreadImagesSentence(language: TriageNoteLanguage): string {
+  return noteTexts(language).imagesNotRead;
 }
 
 /** The note with a sentence of its own after the ticket lines (it survives a shortened note). */

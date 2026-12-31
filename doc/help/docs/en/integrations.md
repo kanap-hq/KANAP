@@ -37,9 +37,9 @@ After you save a working connection here, an administrator sets agents up in the
 - **Kad chat must be enabled** on your tenant for the chat-import workflow. The page shows an info tooltip next to the section title to remind you of this dependency.
 - **AI Agents must be enabled** on the instance for the agent workflow, and the agent must be configured by someone with the AI Agents Admin level (`ai_agents:admin`).
 - A GLPI instance reachable from Kadratis over HTTPS.
-- A **User Token** for a GLPI user account that has read access to the tickets you want to expose.
+- A **User Token** for a GLPI user account that has read access to the tickets you want to expose, and to documents (**Documents: read** in its GLPI profile) so that the images of these tickets can be read or imported.
 - An optional **App Token** if your GLPI instance requires application-level authentication.
-- **Profile rights for the agent features**: the GLPI profile of that account needs read access to ITIL categories and entities, which agents use for their targeting filters and for classification, plus read access to groups and users so an agent can route a ticket to a technician group or to a named technician. Routing also requires the right to assign tickets. Finally, grant update rights on tickets for the actions you let the agent perform: followups, classification, status, and assignment.
+- **Profile rights for the agent features**: the GLPI profile of that account needs read access to ITIL categories and entities, which agents use for their targeting filters and for classification, read access to documents, which agents need to look at the images of a ticket, plus read access to groups and users so an agent can route a ticket to a technician group or to a named technician. Routing also requires the right to assign tickets. Finally, grant update rights on tickets for the actions you let the agent perform: followups, classification, status, and assignment.
 - **Profile rights for the inventory**: read access to computers and software, on every entity.
 
 The integration is configured tenant-by-tenant; the credentials below are scoped to your tenant and never leave it.
@@ -112,7 +112,7 @@ The audit log says whether a secret is set, and marks a replaced one: the entry 
 
 ## Tips
 
-- **Use a dedicated GLPI account**: create a service account in GLPI with just enough permissions to read the ticket categories you want exposed, and the computers and software if you read the inventory. That keeps the audit trail clean and lets you revoke access without affecting a real user. If agents will send replies and status changes, give the same account the write access those actions need.
+- **Use a dedicated GLPI account**: create a service account in GLPI with just enough permissions to read the ticket categories you want exposed and their documents, and the computers and software if you read the inventory. That keeps the audit trail clean and lets you revoke access without affecting a real user. If agents will send replies and status changes, give the same account the write access those actions need.
 - **Test before announcing**: run **Test** after every change to URL or tokens. The error message is far more actionable than a failure that surfaces inside someone's chat conversation or a stalled agent check.
 - **Pair with the right permissions**: only users with `ai_chat:reader` can ask Kad to import tickets. Pointing an agent at this connection needs the AI Agents role (`ai_agents:reader` to watch an agent, `ai_agents:admin` to configure one), with AI Agents enabled on the instance. Combine those with role-based access to tasks if you want to limit who actually creates task records from imports.
 - **Plan for token rotation**: GLPI personal tokens can be regenerated. When you do, save the new value here and run the connection test before users (or agents) hit the integration again.

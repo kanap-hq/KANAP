@@ -205,6 +205,7 @@ GLPI is the first adapter (`providers/glpi-ticketing.provider.ts`, HTTP client i
 The service account behind the tenant's connection needs, on its API profile:
 
 - Read on **ITIL categories** and **entities**. Dropdown rights are separate from ticket rights, so a profile that reads tickets can still fail here. Targeting pickers and classification depend on both.
+- Read on **documents**. The images a ticket cites are read only when the document belongs to that ticket, and GLPI answers `ERROR_RIGHT_MISSING` to a profile without this right. The triage then goes on without the images, and its note and its run say so.
 - Read on **groups** and **users**, including the group-membership list. Routing to a group and to a named technician needs them.
 - The right to **assign** tickets, for assignment actions.
 - **Update** rights on tickets for every write the agent may be given: followups, classification, status and assignment.
@@ -215,6 +216,7 @@ A profile without read access to users or group membership still gets group rout
 
 ### Gotchas
 
+- **Shared documents.** GLPI keeps one document per identical file, so a signature logo is linked to every message that carries it. The links of a document are read newest first, one page of 50.
 - **Group membership reads.** The bare `Group_User` listing is the cheap path and a restricted profile often refuses it. The client falls back to one `Group/<id>/Group_User` read per group, and every list read is paginated. Keep the pagination: a group with more than one page of members silently loses technicians otherwise.
 - **Dropdown expansion.** With `expand_dropdowns=true`, GLPI replaces `users_id` with the user's login string, so the numeric id is not in the response. Read raw ids first (`expand_dropdowns=false`). Use the expanded read only as a second, best-effort pass to attach a human label.
 - **Time zones.** `date_mod` is a naive local-time string in the GLPI server's time zone, while the API runs in UTC. Never compare it with a KANAP timestamp. Only a value that carries an explicit zone offset may be compared. The freshness guard identifies a ticket we just wrote by value: after each write, the action stores `post_write_ticket_baseline` (ticket hash and update time), and a sibling action in the same batch compares against it.

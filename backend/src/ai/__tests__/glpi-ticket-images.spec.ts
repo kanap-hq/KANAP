@@ -19,6 +19,11 @@ const LINKS: Record<string, unknown> = {
   6: [{ itemtype: 'ITILSolution', items_id: 401 }],
   7: [{ itemtype: 'ITILFollowup', items_id: 203 }],
   8: [{ itemtype: 'ITILFollowup', items_id: 999 }, { itemtype: 'Computer', items_id: 59 }],
+  // A signature logo: one document, linked to a message of 60 other tickets, then to this one.
+  10: [
+    ...Array.from({ length: 60 }, (_, index) => ({ itemtype: 'ITILFollowup', items_id: 1000 + index })),
+    { itemtype: 'ITILFollowup', items_id: 201 },
+  ],
 };
 const ITEMS: Record<string, unknown> = {
   'ITILFollowup/201': { id: 201, itemtype: 'Ticket', items_id: 59, is_private: 0 },
@@ -32,6 +37,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 async function run() {
   const downloads: string[] = [];
+  const calls: string[] = [];
   const originalFetch = global.fetch;
   global.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
@@ -39,7 +45,13 @@ async function run() {
     if (path === 'initSession') return json({ session_token: 'session' });
     if (path === 'getFullSession' || path === 'killSession') return json({});
     const links = path.match(/^Document\/(\d+)\/Document_Item$/);
-    if (links) return LINKS[links[1]] ? json(LINKS[links[1]]) : json(['ERROR_RIGHT_MISSING', 'You do not have permission.'], 403);
+    if (links) {
+      const rows = LINKS[links[1]] as unknown[] | undefined;
+      if (!rows) return json(['ERROR_RIGHT_MISSING', 'Vous n\'avez pas les droits requis pour réaliser cette action.'], 403);
+      const [from, to] = url.searchParams.get('range')!.split('-').map(Number);
+      return json((url.searchParams.get('order') === 'DESC' ? [...rows].reverse() : rows).slice(from, to + 1));
+    }
+    calls.push(path);
     if (ITEMS[path]) return json(ITEMS[path]);
     if (/^Document\/\d+$/.test(path) || !path.includes('/')) {
       downloads.push(path);
@@ -56,10 +68,11 @@ async function run() {
     const provider = new GlpiTicketingProvider({} as any, glpi);
     const read = async (target: string, sourceNoteId: string | null = null) => {
       downloads.length = 0;
+      calls.length = 0;
       const result = await provider.readTicketAttachment({ tenantId: 'tenant-1', manager: {} } as any, {
         ticketId: '59', target, sourceNoteId, source: sourceNoteId ? 'ticket_note' : 'ticket_description',
       });
-      return { ok: result.ok !== false, downloads: [...downloads], message: result.ok === false ? result.message : null };
+      return { ok: result.ok !== false, downloads: [...downloads], message: result.ok === false ? result.message : null, errorCode: result.ok === false ? result.errorCode : null };
     };
     const image = (id: number) => `/front/document.send.php?docid=${id}&itemtype=Ticket&items_id=59`;
 
@@ -79,6 +92,15 @@ async function run() {
     // A private follow-up shows its own image; the rest of the ticket does not reach it.
     assert.equal((await read(image(7))).ok, false);
     assert.ok((await read(image(7), '203')).ok);
+
+    // An image many messages share: the newest links are read, and the link to the message that
+    // shows it is enough.
+    assert.ok((await read(image(10))).ok, 'the newest link is the one of the ticket');
+    assert.ok((await read(image(10), '201')).ok, 'an image shared by many messages');
+    assert.deepEqual(calls.filter((path) => path.startsWith('ITILFollowup/')), [], 'no message is read again');
+
+    // GLPI answers in the language of the account; a missing right is told apart from a failure.
+    assert.equal((await read(image(9))).errorCode, 'forbidden', 'the account may not read documents');
     console.log('glpi-ticket-images.spec: ok');
   } finally {
     global.fetch = originalFetch;

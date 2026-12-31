@@ -1528,8 +1528,11 @@ export class GlpiService {
    * Whether the document an image address names belongs to a ticket: linked to the ticket itself,
    * or to one of its follow-ups, tasks or solutions that the account of the connection can read.
    * The links are read from the document (`Document_Item`), so the cost follows the images cited,
-   * whatever the number of follow-ups. An item marked private counts only for the image it shows
-   * itself (`citedByFollowup`). An address without a document number belongs to no ticket.
+   * whatever the number of follow-ups. GLPI keeps one document per identical file, so a signature
+   * logo has a link per message: the newest links are read. `citedByFollowup` is the follow-up of
+   * this ticket that shows the image, already read by the caller: its link is enough, private or
+   * not. Any other private item gives no access. An address without a document number belongs to
+   * no ticket.
    */
   async documentBelongsToTicket(
     session: GlpiSession,
@@ -1541,6 +1544,7 @@ export class GlpiService {
     if (!documentId) return false;
     const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/Document/${documentId}/Document_Item`));
     url.searchParams.set('range', `0-${GLPI_PAGE_SIZE - 1}`);
+    url.searchParams.set('order', 'DESC');
     url.searchParams.set('expand_dropdowns', 'false');
     url.searchParams.set('get_hateoas', 'false');
     const links = await this.requestJson(url.toString(), { headers: this.buildSessionHeaders(session) });
@@ -1552,6 +1556,7 @@ export class GlpiService {
       return { type: String(record.itemtype ?? ''), id: parsePositiveInteger(record.items_id) };
     });
     if (items.some((item) => item.type === 'Ticket' && item.id === ticketId)) return true;
+    if (citedByFollowup && items.some((item) => item.type === 'ITILFollowup' && item.id === citedByFollowup)) return true;
     for (const { type, id } of items) {
       if (!id || !GLPI_TICKET_CHILD_TYPES.has(type)) continue;
       let child: Record<string, unknown>;
@@ -1567,10 +1572,8 @@ export class GlpiService {
       const parentId = type === 'TicketTask'
         ? parsePositiveInteger(child.tickets_id)
         : child.itemtype === 'Ticket' ? parsePositiveInteger(child.items_id) : null;
-      if (parentId !== ticketId) continue;
       // A solution has no private mark.
-      const isPrivate = type !== 'ITILSolution' && parseGlpiPrivateFlag(child.is_private);
-      if (!isPrivate || (type === 'ITILFollowup' && id === citedByFollowup)) return true;
+      if (parentId === ticketId && (type === 'ITILSolution' || !parseGlpiPrivateFlag(child.is_private))) return true;
     }
     return false;
   }

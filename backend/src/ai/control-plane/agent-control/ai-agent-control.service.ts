@@ -333,6 +333,7 @@ import {
   buildTriageNote,
   resolveReplyLanguage,
   withdrawnReplySentence,
+  unreadImagesSentence,
   type WithdrawnReplyKind,
   withNoteNotice,
   sanitizeForProvider,
@@ -4046,9 +4047,20 @@ export class AiAgentControlService {
   }
 
   /**
+   * What the person sees when the connected tool does not answer. A ticket or an alert that is
+   * missing, or that the account may not read, is left to the caller: it gets the same answer as
+   * one the agent does not watch.
+   */
+  private assertProviderAnswered(read: AdapterResult<unknown>, provider: string): void {
+    if (read.ok === false && read.errorCode !== 'not_found' && read.errorCode !== 'forbidden') {
+      throw codedForbidden('AGENT_PROVIDER_UNAVAILABLE', `${provider} is unavailable: ${read.message}`, { detail: read.message });
+    }
+  }
+
+  /**
    * Refuses a ticket the agent does not watch, before any run, work item or model call. The ticket
-   * is read outside the dispatcher, so nothing of it is kept. A ticket that cannot be read gets the
-   * same answer as one out of the targeting.
+   * is read outside the dispatcher, so nothing of it is kept. A ticket the poll has queued for this
+   * agent was watched when it was new: it stays open to a new analysis.
    */
   private async assertTicketWatched(
     context: AiExecutionContextWithManager,
@@ -4062,6 +4074,7 @@ export class AiAgentControlService {
     }
     const provider = await this.providers.ticketing(context, providerKey);
     const read = await provider.getTicket(context, { ticketId: ticketRef });
+    this.assertProviderAnswered(read, 'Ticketing provider');
     const watched = read.ok !== false
       && ((await this.ticketTargetingEligibility(context, definition, read.data, providerKey)).matched
         || await this.ticketQueuedByPoll(context, definition, providerKey, ticketRef));
@@ -6798,7 +6811,7 @@ export class AiAgentControlService {
         : (isPlannerAdministrativeReply
           ? buildTriageNote(ticket, knowledgeItems, agentTimeline, webSearchResults, { kind: 'administrative_reply', reason: administrativeReason }, noteLanguage)
           : buildTriageNote(ticket, knowledgeItems, agentTimeline, webSearchResults, null, noteLanguage)));
-    const noteBody = withNoteNotice(plannedNoteBody, withdrawnReplyNotice);
+    const noteBody = withNoteNotice(withNoteNotice(plannedNoteBody, unreadImagesNotice), withdrawnReplyNotice);
 
     const plannerClassificationUpdate = effectivePlannerActions.find((entry) => entry.action.action_type === PLANNER_CLASSIFICATION_ACTION_TYPE) ?? null;
     const classificationUpdateInput = plannerClassificationUpdate?.action.proposed

@@ -427,7 +427,8 @@ function mapError<T>(error: unknown): AdapterResult<T> {
   if (normalized.includes('token') || normalized.includes('unauthorized') || normalized.includes('login')) {
     return providerError<T>('unauthorized', message, false);
   }
-  if (normalized.includes('forbidden')) {
+  // GLPI names the right the account's profile lacks with this code, whatever its language.
+  if (normalized.includes('forbidden') || normalized.includes('error_right_missing')) {
     return providerError<T>('forbidden', message, false);
   }
   if (normalized.includes('timeout') || normalized.includes('timed out')) {
