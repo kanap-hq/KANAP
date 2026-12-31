@@ -18,7 +18,7 @@ type Manager = AiExecutionContextWithManager['manager'];
 
 export type AttentionScope = { agentDefinitionId?: string | null };
 
-export type AttentionSummary = { actions: number; work_items: number; total: number };
+export type AttentionSummary = { actions: number; work_items: number; total: number; by_agent: Record<string, number> };
 
 export type AttentionStampInput = AttentionScope & {
   userId: string | null;
@@ -91,7 +91,14 @@ export async function countAttention(manager: Manager, tenantId: string, scope: 
   // One after the other: the request's single connection runs its queries in turn anyway.
   const actions = await attentionActions(manager, tenantId, scope);
   const workItems = await attentionWorkItems(manager, tenantId, scope);
-  return { actions: actions.length, work_items: workItems.length, total: actions.length + workItems.length };
+  const byAgent: Record<string, number> = {};
+  for (const agentId of [
+    ...actions.map((action) => record(action.metadata_json).agent_definition_id),
+    ...workItems.map((workItem) => workItem.agent_definition_id),
+  ]) {
+    if (typeof agentId === 'string' && agentId) byAgent[agentId] = (byAgent[agentId] ?? 0) + 1;
+  }
+  return { actions: actions.length, work_items: workItems.length, total: actions.length + workItems.length, by_agent: byAgent };
 }
 
 /**

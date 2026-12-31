@@ -24,6 +24,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../auth/AuthContext';
+import { useFeatures } from '../../config/FeaturesContext';
 import PageHeader from '../../components/PageHeader';
 import KanapDialog from '../../components/design/KanapDialog';
 import { PropertyRow } from '../../components/design';
@@ -40,7 +41,6 @@ import {
   ticketingProviderKeyForDefinition,
   Section,
   statusLabel,
-  workItemNeedsAttention,
 } from '../../components/agents/agentControlPrimitives';
 import {
   categoryFromFilters,
@@ -319,6 +319,7 @@ export default function AgentsOverviewPage() {
   const locale = useLocale();
   const navigate = useNavigate();
   const { hasLevel } = useAuth();
+  const { config } = useFeatures();
   const data = useAgentControlData();
   const overview = data.queueQuery.data ?? null;
   const definitions = overview?.definitions ?? [];
@@ -337,7 +338,11 @@ export default function AgentsOverviewPage() {
     return map;
   }, [overview?.helpdesk?.summaries, overview?.helpdesk?.summary]);
   const activePause = data.queueQuery.data?.emergency_pause ?? null;
-  const includedModelWaiting = useAiCapabilities().data?.builtin_confirmation_needed === true;
+  const capabilities = useAiCapabilities().data;
+  const includedModelWaiting = capabilities?.builtin_confirmation_needed === true;
+  // The people the integrations page opens to, as in the menu.
+  const canOpenIntegrations = (config.features.aiSettings && capabilities?.surfaces?.settings.available === true)
+    || hasLevel('infrastructure', 'admin');
   const [wizardOpen, setWizardOpen] = React.useState(false);
   const [wizardForm, setWizardForm] = React.useState<NewAgentWizardForm>(() => defaultWizardForm(t));
   const canAdmin = hasLevel('ai_agents', 'admin') || hasLevel('ai_settings', 'admin');
@@ -373,9 +378,11 @@ export default function AgentsOverviewPage() {
     }));
   }, [monitoringProviderKeys, t, ticketingProviderKeys]);
   const wizardConnections = wizardForm.agentType === 'sre' ? monitoringProviderKeys : ticketingProviderKeys;
+  // The first connection until the person picks one, also when the list comes after the dialog opened.
+  const wizardProviderKey = wizardConnections.includes(wizardForm.providerKey) ? wizardForm.providerKey : wizardConnections[0] ?? '';
   const wizardConnectionLabel = t(wizardForm.agentType === 'sre' ? 'overview.wizard.monitoringConnection' : 'overview.wizard.connection');
   // A helpdesk agent works on its connection only: without one there is nothing to create.
-  const wizardReady = !!wizardForm.name.trim() && (wizardForm.agentType === 'sre' || !!wizardForm.providerKey);
+  const wizardReady = !!wizardForm.name.trim() && (wizardForm.agentType === 'sre' || !!wizardProviderKey);
   const helpdeskTemplateDefinition = React.useMemo(
     () => definitions.find((definition) => definition.agent_type === 'helpdesk') ?? null,
     [definitions],
@@ -430,10 +437,13 @@ export default function AgentsOverviewPage() {
     );
   }, [data.createPauseMutation]);
 
+  const refetchOverview = data.queueQuery.refetch;
   const openWizard = React.useCallback(() => {
     setWizardForm(defaultWizardForm(t, presetStatusValues, ticketingProviderKeys[0]));
     setWizardOpen(true);
-  }, [presetStatusValues, t, ticketingProviderKeys]);
+    // A tool may have been connected since this page last read them.
+    void refetchOverview();
+  }, [presetStatusValues, refetchOverview, t, ticketingProviderKeys]);
 
   const createAgent = React.useCallback(async () => {
     if (!wizardReady) return;
@@ -442,14 +452,14 @@ export default function AgentsOverviewPage() {
         name: wizardForm.name.trim(),
         agent_type: wizardForm.agentType,
         description: wizardForm.description.trim() || null,
-        ...newAgentPolicies(wizardForm),
+        ...newAgentPolicies({ ...wizardForm, providerKey: wizardProviderKey }),
       });
       setWizardOpen(false);
       navigate(`/agents/${result.agent_definition.agent_key}?tab=settings`);
     } catch {
       // Mutation handler surfaces the API error.
     }
-  }, [data.createAgentMutation, navigate, wizardForm, wizardReady]);
+  }, [data.createAgentMutation, navigate, wizardForm, wizardProviderKey, wizardReady]);
 
   return (
     <Box>
@@ -545,9 +555,7 @@ export default function AgentsOverviewPage() {
                   : !!agentHelpdeskSummary?.ingestion.enabled;
                 // Counted by the server with the badge: the lists of this page hold their first rows.
                 const pending = data.badgesQuery.data?.pendingByAgent[definition.id] ?? 0;
-                const failed = (overview?.work_items ?? []).filter((item) =>
-                  item.agent_definition_id === definition.id && workItemNeedsAttention(item)
-                ).length;
+                const failed = data.attentionQuery.data?.by_agent[definition.id] ?? 0;
                 const automaticCount = definition.automatic_action_classes?.length ?? 0;
                 const label = lifecycleStatusKey(definition.status, watching, automaticCount, !!activePause || !!agentHelpdeskSummary?.ingestion.paused);
                 return (
@@ -657,7 +665,7 @@ export default function AgentsOverviewPage() {
             <PropertyRow label={wizardConnectionLabel}>
               <Select
                 variant="standard"
-                value={wizardForm.providerKey}
+                value={wizardProviderKey}
                 onChange={(event) => updateWizard('providerKey', event.target.value)}
                 sx={pageSelectSx}
                 MenuProps={compactSelectMenuProps}
@@ -670,14 +678,18 @@ export default function AgentsOverviewPage() {
           ) : (
             <PropertyRow
               label={wizardConnectionLabel}
-              helperText={t(wizardForm.agentType === 'sre' ? 'overview.wizard.monitoringConnectionHint' : 'overview.wizard.connectionHint')}
+              helperText={t(wizardForm.agentType === 'sre'
+                ? (canOpenIntegrations ? 'overview.wizard.monitoringConnectionHint' : 'overview.wizard.monitoringConnectionAsk')
+                : (canOpenIntegrations ? 'overview.wizard.connectionHint' : 'overview.wizard.connectionAsk'))}
             >
               <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('common.notSet')}</Box>
             </PropertyRow>
           )}
-          <Button type="button" size="small" variant="action" onClick={() => navigate('/admin/integrations')} sx={{ alignSelf: 'flex-start' }}>
-            {t('overview.wizard.manageConnections')}
-          </Button>
+          {canOpenIntegrations && (
+            <Button type="button" size="small" variant="action" onClick={() => navigate('/admin/integrations')} sx={{ alignSelf: 'flex-start' }}>
+              {t('overview.wizard.manageConnections')}
+            </Button>
+          )}
           <Typography sx={(theme) => ({ fontSize: 12, color: theme.palette.kanap.text.tertiary, lineHeight: 1.4 })}>
             {t(wizardForm.agentType === 'sre' ? 'overview.wizard.reviewBodySre' : 'overview.wizard.reviewBody')}
           </Typography>

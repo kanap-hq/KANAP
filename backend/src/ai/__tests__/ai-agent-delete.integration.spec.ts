@@ -353,7 +353,8 @@ async function testAcknowledgeAllStampsOnlyTerminalUnacknowledgedRows() {
 
     const service = controlService();
     const context = controlContext(runner, tenantId);
-    assert.deepEqual(await service.getAttentionSummary(context), { actions: 5, work_items: 1, total: 6 });
+    // By agent too, failed proposals included: the count of the agent's card.
+    assert.deepEqual(await service.getAttentionSummary(context), { actions: 5, work_items: 1, total: 6, by_agent: { [definitionId]: 6 } });
     // The list gives every action, page after page.
     const listed: string[] = [];
     let offset: number | null = 0;
@@ -366,7 +367,7 @@ async function testAcknowledgeAllStampsOnlyTerminalUnacknowledgedRows() {
     assert.deepEqual(new Set(listed), new Set([...expiredIds, pendingId, alreadyAckedId, approvedRetryingId, failedSilentlyId, approvedStoppedId]));
     assert.deepEqual(
       await service.getAttentionSummary(context, { agentDefinitionId: randomUUID() }),
-      { actions: 0, work_items: 0, total: 0 },
+      { actions: 0, work_items: 0, total: 0, by_agent: {} },
     );
 
     const result = await service.acknowledgeAllAttention(context);
@@ -383,7 +384,7 @@ async function testAcknowledgeAllStampsOnlyTerminalUnacknowledgedRows() {
     // The earlier stamp is kept, not overwritten.
     assert.equal((await acknowledgedStamp(runner, 'ai_action_requests', alreadyAckedId)).user_id, 'user-0');
 
-    assert.deepEqual(await service.getAttentionSummary(context), { actions: 0, work_items: 0, total: 0 });
+    assert.deepEqual(await service.getAttentionSummary(context), { actions: 0, work_items: 0, total: 0, by_agent: {} });
     assert.deepEqual(await service.acknowledgeAllAttention(context), { acknowledged_actions: 0, acknowledged_work_items: 0, total: 0 });
 
     const audit = await runner.query(

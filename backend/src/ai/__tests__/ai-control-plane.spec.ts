@@ -10736,7 +10736,9 @@ async function testConversationPreviewsStayOffTheAgentScreens() {
   const all = await service.listActionRequests(context, { status: 'all', limit: 50 });
   assert.deepEqual(new Set(all.items.map((item: any) => item.id)), new Set([seeded.witness.id, seeded.expiredAgent.id]));
   assert.deepEqual(await service.getBadges(context), { pendingApprovals: 1, pendingByAgent: { [String(seeded.witness.metadata_json?.agent_definition_id)]: 1 } });
-  assert.deepEqual(await service.getAttentionSummary(context), { actions: 1, work_items: 0, total: 1 });
+  assert.deepEqual(await service.getAttentionSummary(context), {
+    actions: 1, work_items: 0, total: 1, by_agent: { [String(seeded.expiredAgent.metadata_json?.agent_definition_id)]: 1 },
+  });
 
   const activity = await service.listActivity(context, { limit: 100 });
   const onConversation = activity.items.filter((entry) => entry.actionRequestId && conversationIds.has(entry.actionRequestId));

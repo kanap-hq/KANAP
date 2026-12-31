@@ -175,6 +175,13 @@ export function useAgentControlData(input: { targetAgentKey?: string | null } = 
     queryFn: () => aiAgentControlApi.getBadges(),
     refetchInterval: 60_000,
   });
+  // What needs attention, counted by the server for the whole workspace and by agent.
+  const attentionQuery = useQuery({
+    queryKey: ['ai-agent-control-attention-summary'],
+    queryFn: () => aiAgentControlApi.getAttentionSummary(),
+    refetchInterval: 60_000,
+    staleTime: 15_000,
+  });
   const invalidate = React.useCallback(async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: QUEUE_QUERY_KEY }),
@@ -564,6 +571,7 @@ export function useAgentControlData(input: { targetAgentKey?: string | null } = 
     actionsQuery,
     approveAllMutation,
     approveMutation,
+    attentionQuery,
     badgesQuery,
     busyActionId,
     busyTicketKey,

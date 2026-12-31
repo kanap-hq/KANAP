@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import KanapDialog from '../design/KanapDialog';
 import { aiAgentControlApi, type AiAgentControlRunDetail } from '../../ai/aiApi';
-import { capabilityLabelFromName, formatDateTime, humanize, StatusText } from './agentControlPrimitives';
+import { capabilityLabelFromName, formatDateTime, humanize, StatusText, statusLabel, stringValue } from './agentControlPrimitives';
 import { useLocale } from '../../i18n/useLocale';
 
 function JsonPreview({ value, emptyLabel }: { value: unknown; emptyLabel: string }) {
@@ -47,11 +47,13 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
   const steps = detail.run_steps ?? [];
   const tools = detail.tool_executions ?? [];
   const evidence = detail.evidence ?? [];
+  // Kept from a reader the run's results are not given to, like the rest of its output.
+  const runError = stringValue(detail.run.output_summary?.error);
   const runDuration = formatDuration(durationMs(detail.run.started_at, detail.run.completed_at));
   return (
     <Stack spacing={1.5}>
       <Stack spacing={0.25}>
-        <Typography variant="body2">{t('activity.runStatus', { status: detail.run.status })}</Typography>
+        <Typography variant="body2">{t('activity.runStatus', { status: statusLabel(detail.run.status) })}</Typography>
         <Typography variant="caption" color="text.secondary">
           {t('activity.runStarted', { value: formatDateTime(detail.run.started_at ?? detail.run.created_at, locale) })}
           {detail.run.completed_at
@@ -59,6 +61,9 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
             : ''}
           {runDuration ? ` · ${t('activity.runDuration', { value: runDuration })}` : ''}
         </Typography>
+        {runError && (
+          <Typography sx={(theme) => ({ color: theme.palette.kanap.danger, fontSize: 13, fontWeight: 400, wordBreak: 'break-word' })}>{runError}</Typography>
+        )}
       </Stack>
       {steps.length > 0 && (
         <Box>

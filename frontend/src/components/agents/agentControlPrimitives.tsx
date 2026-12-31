@@ -528,7 +528,7 @@ export function workItemInProgress(workItem: AiAgentControlWorkItem): boolean {
   return ['queued', 'leased', 'running'].includes(workItem.status);
 }
 
-function actionPendingNonExpired(action: AiAgentControlActionRequest, nowMs: number): boolean {
+export function actionPendingNonExpired(action: AiAgentControlActionRequest, nowMs: number): boolean {
   if (action.status !== 'pending') return false;
   if (!action.expires_at) return true;
   const expiresAt = Date.parse(action.expires_at);

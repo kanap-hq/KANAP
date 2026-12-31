@@ -13,6 +13,7 @@ import EditableTitle from '../../components/workspace/EditableTitle';
 import ChartCard from '../../components/reports/ChartCard';
 import AgentControlBar from '../../components/agents/AgentControlBar';
 import AgentStatusStrip from '../../components/agents/AgentStatusStrip';
+import { useCanOperateAgents } from '../../components/agents/useCanOperateAgents';
 import KanapDialog from '../../components/design/KanapDialog';
 import { PropertyRow } from '../../components/design';
 import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, drawerFieldValueSx, inlineControlSx, longFormSurfaceFieldSx, pageSelectSx } from '../../theme/formSx';
@@ -1032,6 +1033,7 @@ function sreSettingsFormFromDefinition(definition: AiAgentControlAgentDefinition
 
 function MonitorTab({ agentKey }: { agentKey: string }) {
   const { t } = useTranslation(['agents']);
+  const canOperate = useCanOperateAgents();
   const data = useAgentControlData({ targetAgentKey: agentKey });
   const [targetKey, setTargetKey] = React.useState('');
   const definition = data.queueQuery.data?.definitions.find((item) => item.agent_key === agentKey) ?? null;
@@ -1106,53 +1108,55 @@ function MonitorTab({ agentKey }: { agentKey: string }) {
         </Section>
       )}
 
-      <Section id={AGENT_TEST_SECTION_ID} title={isSre ? t('monitor.testAlert') : t('monitor.testTicket')}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ p: 1.5 }} alignItems={{ xs: 'stretch', sm: 'center' }}>
-          {isSre ? (
-            <>
-              <TextField
-                variant="standard"
-                size="small"
-                value={targetKey}
-                onChange={(event) => setTargetKey(event.target.value)}
-                placeholder={t('monitor.alertIdPlaceholder')}
-                sx={{ minWidth: 220 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && targetKey.trim() && !monitoringDiagnosisMutation.isPending) monitoringDiagnosisMutation.mutate();
-                }}
-              />
-              <Button size="small" variant="contained" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} startIcon={monitoringDiagnosisMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <ScienceOutlinedIcon />} disabled={!monitoringBinding || !targetKey.trim() || monitoringDiagnosisMutation.isPending || !definition} onClick={() => monitoringDiagnosisMutation.mutate()}>
-                {t('monitor.runTest')}
-              </Button>
-              {!monitoringBinding && (
-                <Typography variant="caption" color="text.secondary">{t('monitor.monitoringProviderMissing')}</Typography>
-              )}
-            </>
-          ) : (
-            <>
-              <TextField
-                variant="standard"
-                size="small"
-                value={targetKey}
-                onChange={(event) => setTargetKey(event.target.value)}
-                placeholder={t('monitor.ticketNumberPlaceholder')}
-                sx={{ minWidth: 220 }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && targetKey.trim() && !triageMutation.isPending) triageMutation.mutate();
-                }}
-              />
-              <Button size="small" variant="contained" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} startIcon={triageMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <ScienceOutlinedIcon />} disabled={!data.ticketingProviderKey || !targetKey.trim() || triageMutation.isPending || !definition} onClick={() => triageMutation.mutate()}>
-                {t('monitor.runTest')}
-              </Button>
-            </>
+      {canOperate && (
+        <Section id={AGENT_TEST_SECTION_ID} title={isSre ? t('monitor.testAlert') : t('monitor.testTicket')}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ p: 1.5 }} alignItems={{ xs: 'stretch', sm: 'center' }}>
+            {isSre ? (
+              <>
+                <TextField
+                  variant="standard"
+                  size="small"
+                  value={targetKey}
+                  onChange={(event) => setTargetKey(event.target.value)}
+                  placeholder={t('monitor.alertIdPlaceholder')}
+                  sx={{ minWidth: 220 }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && targetKey.trim() && !monitoringDiagnosisMutation.isPending) monitoringDiagnosisMutation.mutate();
+                  }}
+                />
+                <Button size="small" variant="contained" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} startIcon={monitoringDiagnosisMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <ScienceOutlinedIcon />} disabled={!monitoringBinding || !targetKey.trim() || monitoringDiagnosisMutation.isPending || !definition} onClick={() => monitoringDiagnosisMutation.mutate()}>
+                  {t('monitor.runTest')}
+                </Button>
+                {!monitoringBinding && (
+                  <Typography variant="caption" color="text.secondary">{t('monitor.monitoringProviderMissing')}</Typography>
+                )}
+              </>
+            ) : (
+              <>
+                <TextField
+                  variant="standard"
+                  size="small"
+                  value={targetKey}
+                  onChange={(event) => setTargetKey(event.target.value)}
+                  placeholder={t('monitor.ticketNumberPlaceholder')}
+                  sx={{ minWidth: 220 }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && targetKey.trim() && !triageMutation.isPending) triageMutation.mutate();
+                  }}
+                />
+                <Button size="small" variant="contained" sx={{ whiteSpace: 'nowrap', flexShrink: 0 }} startIcon={triageMutation.isPending ? <CircularProgress size={16} color="inherit" /> : <ScienceOutlinedIcon />} disabled={!data.ticketingProviderKey || !targetKey.trim() || triageMutation.isPending || !definition} onClick={() => triageMutation.mutate()}>
+                  {t('monitor.runTest')}
+                </Button>
+              </>
+            )}
+          </Stack>
+          {isSre && testDossier && (
+            <Box sx={(theme) => ({ px: 1.5, pb: 1.5, pt: 1.25, borderTop: `1px solid ${theme.palette.kanap.border.soft}` })}>
+              <AlertDossierBody diagnosis={testDossier} />
+            </Box>
           )}
-        </Stack>
-        {isSre && testDossier && (
-          <Box sx={(theme) => ({ px: 1.5, pb: 1.5, pt: 1.25, borderTop: `1px solid ${theme.palette.kanap.border.soft}` })}>
-            <AlertDossierBody diagnosis={testDossier} />
-          </Box>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Box>
         <Typography variant="subtitle2" fontWeight={500} sx={{ mb: 1 }}>{t('monitor.recentActivity')}</Typography>

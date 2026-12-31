@@ -405,6 +405,7 @@ export type AiAgentControlAttentionSummary = {
   actions: number;
   work_items: number;
   total: number;
+  by_agent: Record<string, number>;
 };
 
 export type AiAgentControlAgentDefinition = {
