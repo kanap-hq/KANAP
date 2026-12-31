@@ -287,10 +287,13 @@ export function auditOriginLabel(row: AuditRowLike | null | undefined, t: Transl
   return Object.prototype.hasOwnProperty.call(ORIGIN_KEYS, origin) ? t(`auditLogs.origins.${ORIGIN_KEYS[origin]}`) : '';
 }
 
-/** The reason of a sign-in or session event in plain language; other rows keep their reference. */
+/**
+ * What the source reference of a row says to a person: the reason of a sign-in or session event, or
+ * where the change came from (`auditOriginLabel`). The reference itself stays in the export.
+ */
 export function auditReasonLabel(row: AuditRowLike | null | undefined, t: Translate): string {
   const ref = row?.source_ref ?? '';
   if (!ref) return '';
-  if (row?.table_name !== AUTH_EVENT_TABLE) return ref;
+  if (row?.table_name !== AUTH_EVENT_TABLE) return auditOriginLabel(row, t);
   return namesInheritedMember(ref) ? ref : t(`auditLogs.reasons.${ref}`, { defaultValue: ref });
 }

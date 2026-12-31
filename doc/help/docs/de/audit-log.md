@@ -76,7 +76,7 @@ Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelös
 - **Datensatz-ID**: Kennung des betroffenen Datensatzes
 - **Benutzer-ID**: UUID des handelnden Benutzers
 - **Benutzername**: Anzeigename des handelnden Benutzers
-- **Quellreferenz**: Externe Referenz für Webhook-initiierte Änderungen oder Grund einer abgelehnten Anmeldung
+- **Quellreferenz**: Woher die Änderung stammt, wenn eine Synchronisierung oder ein Inventar sie vorgenommen hat (zum Beispiel das Microsoft-Entra-Verzeichnis), oder Grund einer abgelehnten Anmeldung. Die technische Referenz steht im Export
 - **Mandanten-ID**: Der Mandant, zu dem dieser Eintrag gehört
 
 ## Paginierung
@@ -112,7 +112,7 @@ Die Werte **Vorher** und **Nachher** enthalten den vollständigen Datensatz, wie
 ## Quelle und Akteur verstehen
 
 - **Quelle = user**: Änderung wurde durch eine authentifizierte Benutzeraktion ausgelöst. Auch Anmelde-, Sitzungs- und Export-Ereignisse verwenden diese Quelle.
-- **Quelle = webhook**: Änderung wurde durch einen externen Webhook ausgelöst (z. B. Abrechnungs-Sync-Ereignisse). Verwenden Sie die **Quellreferenz**, um vorgelagerte Ereignis-IDs zuzuordnen.
+- **Quelle = webhook**: Änderung wurde durch einen externen Webhook ausgelöst (z. B. Abrechnungs-Sync-Ereignisse). Die Spalte `source_ref` des Exports enthält die Referenz des vorgelagerten Ereignisses.
 - **Quelle = system**: Interner Plattformprozess ohne direkten Benutzerakteur.
 
 Wenn ein Benutzerkonto im aktuellen Kontext nicht mehr aufgelöst werden kann, zeigt die Benutzer-Spalte möglicherweise einen UUID-Fallback (`Unbekannt (xxxx...)`) anstelle eines Namens an.

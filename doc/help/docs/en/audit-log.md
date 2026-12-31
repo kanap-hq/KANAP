@@ -76,7 +76,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
 - **Record ID**: Identifier of the affected record
 - **User ID**: UUID of the acting user
 - **User Name**: Display name of the acting user
-- **Source Ref**: External reference for webhook-originated changes, or the reason for a refused sign-in
+- **Source Ref**: Where the change came from, when a synchronization or an inventory made it (for example the Microsoft Entra directory), or the reason for a refused sign-in. The technical reference itself is in the export
 - **Tenant ID**: The tenant this entry belongs to
 
 ## Pagination
@@ -112,7 +112,7 @@ The **Before** and **After** values hold the complete record as it was saved, in
 ## Understanding Source and Actor
 
 - **Source = user**: change initiated by an authenticated user action. Sign-in, session and export events also use this source.
-- **Source = webhook**: change initiated by an external webhook (for example billing sync events). Use **Source Ref** to correlate upstream event IDs.
+- **Source = webhook**: change initiated by an external webhook (for example billing sync events). The `source_ref` column of the export holds the reference of the upstream event.
 - **Source = system**: internal platform process without a direct user actor.
 
 If a user account is no longer resolvable in the current context, the User column may show a UUID fallback (`Unknown (xxxx...)`) instead of a name.

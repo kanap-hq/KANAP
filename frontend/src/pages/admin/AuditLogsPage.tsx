@@ -335,11 +335,8 @@ export default function AuditLogsPage() {
         headerName: t('auditLogs.columns.sourceRef'),
         width: 220,
         defaultHidden: true,
-        // A sign-in or session reason reads as text; other references stay technical.
         valueFormatter: (p: any) => auditReasonLabel(p.data, t),
-        cellStyle: (p: any): Record<string, string> => (p.data?.table_name === AUTH_EVENT_TABLE
-          ? { color: 'var(--kanap-text-secondary)' }
-          : { fontFamily: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace", fontSize: '12px', color: 'var(--kanap-text-secondary)', fontVariantNumeric: 'tabular-nums' }),
+        cellStyle: SECONDARY_CELL_STYLE,
       },
       {
         field: 'tenant_id',

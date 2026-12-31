@@ -205,7 +205,13 @@ describe('AuditLogsPage', () => {
     expect(column('action').filterParams.labelFormatter('login_failed')).toBe('Failed sign-in');
     expect(column('source_ref').valueFormatter({ data: { table_name: 'auth', source_ref: 'bad_password' } })).toBe('Wrong password');
     expect(auditReasonLabel({ table_name: 'auth', source_ref: 'unknown_user' }, t)).toBe('No account with this address');
-    expect(auditReasonLabel({ table_name: 'suppliers', source_ref: 'import-7' }, t)).toBe('import-7');
+    // Another row: where its change came from, in the words of its detail; a technical reference is not shown.
+    for (const [source_ref, text] of [
+      ['netbox', 'Netbox'], ['entra-sync:deleted', 'Microsoft Entra directory'],
+      ['99999999-9999-4999-8999-999999999999', ''], ['import-7', ''], [null, ''],
+    ]) {
+      expect(column('source_ref').valueFormatter({ data: { table_name: 'suppliers', source_ref } }), String(source_ref)).toBe(text);
+    }
     expect(auditTableLabel({ table_name: 'export', after_json: { resource: 'something-new' } }, t)).toBe('Export');
     // An import Plaid ran: the list it filled, as its export names it.
     expect(column('table_name').valueFormatter({ data: { table_name: 'import', after_json: { list: 'technology_asset_links' } } })).toBe('Servers and technologies');

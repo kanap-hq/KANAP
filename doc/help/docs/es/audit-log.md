@@ -76,7 +76,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
 - **ID de registro**: Identificador del registro afectado
 - **ID de usuario**: UUID del usuario que actuó
 - **Nombre de usuario**: Nombre visible del usuario que actuó
-- **Ref. de origen**: Referencia externa para cambios originados por webhook, o motivo de un acceso rechazado
+- **Ref. de origen**: De dónde viene el cambio, cuando lo hizo una sincronización o un inventario (por ejemplo, el directorio de Microsoft Entra), o motivo de un acceso rechazado. La referencia técnica figura en la exportación
 - **ID de espacio de trabajo**: El espacio de trabajo al que pertenece esta entrada
 
 ## Paginación
@@ -112,7 +112,7 @@ Los valores **Antes** y **Después** contienen el registro completo tal como se 
 ## Comprender el origen y el actor
 
 - **Origen = user**: cambio iniciado por una acción de usuario autenticado. Los eventos de acceso, de sesión y de exportación también usan este origen.
-- **Origen = webhook**: cambio iniciado por un webhook externo (por ejemplo, eventos de sincronización de facturación). Utilice **Ref. de origen** para correlacionar los IDs del evento de origen.
+- **Origen = webhook**: cambio iniciado por un webhook externo (por ejemplo, eventos de sincronización de facturación). La columna `source_ref` de la exportación contiene la referencia del evento de origen.
 - **Origen = system**: proceso interno de la plataforma sin un actor de usuario directo.
 
 Si una cuenta de usuario ya no es resoluble en el contexto actual, la columna de Usuario puede mostrar un UUID alternativo (`Desconocido (xxxx...)`) en lugar de un nombre.
