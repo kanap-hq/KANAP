@@ -35,6 +35,9 @@ export async function seedSpace(runner: QueryRunner, seedAssets: (manager: any, 
 }
 
 export async function boot(): Promise<Harness> {
+  // The storage is replaced below, but its service wants an address to start. The CI gives none.
+  process.env.S3_ENDPOINT ||= 'http://127.0.0.1:9';
+  process.env.S3_BUCKET ||= 'none';
   const { NestFactory } = require('@nestjs/core');
   const { AppModule } = require('../../app.module');
   const { StorageService } = require('../../common/storage/storage.service');
