@@ -162,7 +162,7 @@ Zeigen Sie Kostenzuordnungen über alle Unternehmen hinweg mit Zusammenfassungs-
 | IT-Kosten pro Benutzer | Betrag geteilt durch Mitarbeiterzahl |
 | IT-Kosten pro IT-Benutzer | Betrag geteilt durch IT-Benutzer |
 
-Eine Summenzeile ist unten angeheftet.
+Eine Summenzeile ist unten angeheftet. Jede Verhältniszahl der Summenzeile bezieht die Kosten der Unternehmen, für die der Wert vorliegt (Umsatz, Mitarbeiterzahl oder IT-Benutzer), auf diesen Wert.
 
 ### Export
 
