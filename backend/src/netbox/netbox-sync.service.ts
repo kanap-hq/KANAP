@@ -107,10 +107,15 @@ const DECISION_LIMIT = 1000;
 const PREVIEW_INVENTORY_TTL_MS = 2 * 60 * 1000;
 /** What one reading of a Netbox may take, all its pages together. */
 const READING_MAX_MS = 20 * 60 * 1000;
-/** The same, for a preview: the proxies in front of the application give up after five minutes. */
-const PREVIEW_READING_MAX_MS = 5 * 60 * 1000;
+/** The same, for a preview: under the five minutes after which the proxies in front of the application give up. */
+const PREVIEW_READING_MAX_MS = 4 * 60 * 1000;
 /** The same, for the short lists a screen needs (the matches, the locations of one object). */
 const LISTS_READING_MAX_MS = 60 * 1000;
+/** The whole reading ran out of time: that says nothing of what the token may read. */
+const isReadingTooLong = (error: unknown): boolean => error instanceof NetboxApiError && error.errorCode === 'reading_too_long';
+/** The record a person settles by hand, as it was when they decided. */
+type RecordAsRead = { id: string; state: string; assetId: string | null };
+class RecordChangedMeanwhile extends Error {}
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -649,12 +654,15 @@ export class NetboxSyncService {
     return releaseConnection ? releaseConnection(settled) : { result: await settled(), manager };
   }
 
-  /** The connection of a reading a screen waits for, and its failure when the time is over. */
+  /**
+   * The connection of a reading a screen waits for, and its failure when the time is over. One request
+   * always has the time set for this Netbox, when that is longer.
+   */
   private async screenReading<T>(connection: NetboxConnection, maxMs: number, read: (connection: NetboxConnection) => Promise<T>): Promise<T> {
     try {
-      return await read({ ...connection, until: Date.now() + maxMs });
+      return await read({ ...connection, until: Date.now() + Math.max(maxMs, connection.requestTimeoutMs ?? 0) });
     } catch (error) {
-      if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') {
+      if (isReadingTooLong(error)) {
         throw new NetboxApiError('timeout', 'The Netbox server did not answer in time.', true);
       }
       throw error;
@@ -836,6 +844,7 @@ export class NetboxSyncService {
       // must cost the operating systems alone — failing the whole tab would
       // take the role and site matches down with it, on a setup that works.
       this.client.listPlatforms(connection).catch((error) => {
+        if (isReadingTooLong(error)) throw error;
         this.logger.warn(
           `Netbox platforms could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
         );
@@ -846,6 +855,7 @@ export class NetboxSyncService {
       // machines does not need them, and a token that cannot read them must
       // not take the rest of the tab down.
       this.client.listClusters(connection).catch((error) => {
+        if (isReadingTooLong(error)) throw error;
         this.logger.warn(
           `Netbox clusters could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
         );
@@ -1022,7 +1032,7 @@ export class NetboxSyncService {
       this.client.listLocations(connection)
         .then((page) => (page.complete ? indexNetboxLocations(page.locations) : null))
         .catch((error) => {
-          if (error instanceof NetboxApiError && error.errorCode === 'reading_too_long') throw error;
+          if (isReadingTooLong(error)) throw error;
           this.logger.warn(
             `Netbox locations could not be read for tenant ${tenantId}: ${plainErrorMessage(error)}`,
           );
@@ -1555,9 +1565,11 @@ export class NetboxSyncService {
     row: NetboxPlanRow,
     write: NetboxPlanWrite,
     defaultEnvironment: string,
+    asRead?: RecordAsRead,
   ): Promise<ApplyOutcome> {
     try {
       return await withTenantExecution(this.dataSource, tenantId, async (manager) => {
+        if (asRead) await this.lockUnchangedRecord(manager, tenantId, asRead);
         const opts = { manager, tenantId, source: 'system', sourceRef: NETBOX_LINK_SOURCE, osSource: 'netbox' as const };
         const warnings = [...row.warnings];
         let assetId = write.assetId;
@@ -1645,6 +1657,7 @@ export class NetboxSyncService {
         return { action, assetId } as ApplyOutcome;
       });
     } catch (error) {
+      if (error instanceof RecordChangedMeanwhile) throw netboxBadRequest('netbox_record_changed');
       this.logRecordFailure(row, error);
       const notice = objectFailureNotice(error);
       await this.upsertLink(tenantId, row, {
@@ -2214,13 +2227,34 @@ export class NetboxSyncService {
       cluster: attachment.target,
     };
     // The row is written in a transaction of its own: the request holds no second connection meanwhile.
-    const applied = await this.outsideCall(current, releaseConnection, () => this.applyRow(tenantId, row, write, local.defaultEnvironment));
+    const applied = await this.outsideCall(current, releaseConnection, () => this.applyRow(
+      tenantId, row, write, local.defaultEnvironment,
+      assetId ? undefined : { id, state: found.state, assetId: found.asset?.id ?? null },
+    ));
     if (!applied.result.ok) throw applied.result.error;
     const outcome = applied.result.value;
     if (outcome.action === 'error') {
       throw new BadRequestException(outcome.notice.text);
     }
     return this.findRecord(applied.manager, tenantId, id);
+  }
+
+  /**
+   * An asset is created for a record once: two people who settle it together, or a run meanwhile, make
+   * one asset. The record stays locked until the asset is linked to it; one already locked is being
+   * settled, and is not waited for.
+   */
+  private async lockUnchangedRecord(manager: EntityManager, tenantId: string, asRead: RecordAsRead): Promise<void> {
+    const [now] = await manager.query(
+      `SELECT state, asset_id FROM asset_external_links WHERE tenant_id = $1 AND source = $2 AND id = $3 FOR UPDATE NOWAIT`,
+      [tenantId, NETBOX_LINK_SOURCE, asRead.id],
+    ).catch((error: any) => {
+      if ((error?.code ?? error?.driverError?.code) === '55P03') return [];
+      throw error;
+    });
+    if (!now || now.state === 'linked' || now.state !== asRead.state || (now.asset_id ?? null) !== asRead.assetId) {
+      throw new RecordChangedMeanwhile();
+    }
   }
 
   /** One asset, one Netbox object: refuses an asset that is gone, or that another object holds. */

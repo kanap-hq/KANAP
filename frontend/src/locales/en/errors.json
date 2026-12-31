@@ -906,6 +906,7 @@
   "INTERFACE_MESSAGE_HAS_RULES": "This message still holds rules. Delete them first.",
   "netbox_reading_too_long": "Netbox took more than 20 minutes to give its inventory. Nothing was synchronised. Try again later.",
   "netbox_record_from_another_address": "This object was read at another Netbox address. Run a synchronisation, then decide.",
+  "netbox_record_changed": "This object was settled meanwhile. Check it, then decide.",
   "netbox_asset_seen_by_glpi": "GLPI still sees this server, so it cannot be retired from here.",
   "glpi_inventory_right_missing": "The GLPI account cannot read the inventory. Give its profile the right to read the computers and the software.",
   "glpi_inventory_unsupported": "This GLPI does not provide its inventory.",

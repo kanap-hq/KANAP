@@ -28,6 +28,7 @@ export const NETBOX_ERROR_CODES = [
   'netbox_asset_seen_by_glpi',
   'netbox_reading_too_long',
   'netbox_record_from_another_address',
+  'netbox_record_changed',
 ] as const;
 
 export type NetboxErrorCode = (typeof NETBOX_ERROR_CODES)[number];
@@ -53,6 +54,7 @@ export const NETBOX_ERROR_MESSAGES: Record<NetboxErrorCode, string> = {
   netbox_asset_seen_by_glpi: 'GLPI still sees this server, so it cannot be retired from here.',
   netbox_reading_too_long: 'Netbox took more than 20 minutes to give its inventory, so nothing was synchronised.',
   netbox_record_from_another_address: 'This object was read at another Netbox address. Run a synchronisation, then decide.',
+  netbox_record_changed: 'This object was settled meanwhile. Check it, then decide.',
 };
 
 export type NetboxFailure = {

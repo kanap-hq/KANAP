@@ -906,6 +906,7 @@
   "INTERFACE_MESSAGE_HAS_RULES": "Diese Nachricht enthält noch Regeln. Löschen Sie sie zuerst.",
   "netbox_reading_too_long": "Netbox hat mehr als 20 Minuten gebraucht, um sein Inventar zu liefern. Es wurde nichts synchronisiert. Versuchen Sie es später erneut.",
   "netbox_record_from_another_address": "Dieses Objekt wurde unter einer anderen Netbox-Adresse gelesen. Starten Sie eine Synchronisierung und entscheiden Sie dann.",
+  "netbox_record_changed": "Dieses Objekt wurde inzwischen bearbeitet. Prüfen Sie es und entscheiden Sie dann.",
   "netbox_asset_seen_by_glpi": "GLPI sieht diesen Server noch, daher kann er hier nicht stillgelegt werden.",
   "glpi_inventory_right_missing": "Das GLPI-Konto darf das Inventar nicht lesen. Geben Sie seinem Profil das Recht, die Computer und die Software zu lesen.",
   "glpi_inventory_unsupported": "Dieses GLPI stellt sein Inventar nicht bereit.",

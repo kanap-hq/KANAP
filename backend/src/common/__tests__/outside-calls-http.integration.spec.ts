@@ -36,7 +36,9 @@ import { assertThrowawayConnection, assertThrowawayDatabase } from './throwaway-
 //   database holds then: a Netbox preview counts and lists the same records, an asset taken
 //   meanwhile is not linked twice;
 // - a refused call keeps the message the screen shows, and leaves nothing behind;
-// - a workspace starts a bounded number of these calls a minute.
+// - a record settled meanwhile makes no second asset;
+// - a workspace starts a bounded number of these calls a minute, and a person without the right
+//   takes nothing from the others.
 
 const NAME = 'outside-calls-http.integration.spec.ts';
 const ANSWER_MS = 300;
@@ -45,16 +47,16 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 type Answer = { status: number; body: any };
 /** What the outside server saw: per path, the fewest connections the pool had out while it answered. */
-const outside = { calls: [] as Array<{ path: string; held: number }>, during: null as null | (() => Promise<void>), broken: false };
+const outside = { calls: [] as Array<{ path: string; held: number }>, during: null as null | (() => Promise<void>), broken: false, machine: 'app-01' };
 
 function outsideServer(ds: DataSource): http.Server {
   const pool = (ds.driver as any).master;
   const list = (results: unknown[]) => ({ count: results.length, next: null, results });
-  const machine = { id: 1, name: 'app-01', status: { value: 'active' }, site: { slug: 'lorient', name: 'Lorient' } };
+  const machine = () => ({ id: 1, name: outside.machine, status: { value: 'active' }, site: { slug: 'lorient', name: 'Lorient' } });
   const answer = (path: string): unknown => {
     if (path === '/api/status/') return { 'netbox-version': '4.1.0' };
-    if (path === '/api/virtualization/virtual-machines/') return list([machine]);
-    if (path === '/api/virtualization/virtual-machines/1/') return machine;
+    if (path === '/api/virtualization/virtual-machines/') return list([machine()]);
+    if (path === '/api/virtualization/virtual-machines/1/') return machine();
     if (path.startsWith('/api/table.json')) return { sensors: [], treesize: 3, 'prtg-version': '24.1.92' };
     if (path.startsWith('/api/')) return list([]);
     if (path.startsWith('/apirest.php/search/')) return { totalcount: 1, data: [{ 1: 'Network', 2: 5 }] };
@@ -151,9 +153,10 @@ async function main() {
     applyTenancyAndPipeline(app, ds);
     await app.listen(0, '127.0.0.1');
     const { port } = app.getHttpServer().address() as AddressInfo;
-    const call = (method: string, path: string, body?: unknown): Promise<Answer> => new Promise((resolve, reject) => {
+    const administrator = { sub: world.userId, email };
+    const call = (method: string, path: string, body?: unknown, person = administrator): Promise<Answer> => new Promise((resolve, reject) => {
       const payload = Buffer.from(body === undefined ? '' : JSON.stringify(body));
-      const token = jwt.sign({ purpose: ACCESS_TOKEN_PURPOSE, sub: world.userId, email, role: 'temporary', tenant_id: tenantId }, process.env.JWT_SECRET!, { expiresIn: '5m' });
+      const token = jwt.sign({ purpose: ACCESS_TOKEN_PURPOSE, ...person, role: 'temporary', tenant_id: tenantId }, process.env.JWT_SECRET!, { expiresIn: '5m' });
       const req = http.request({
         host: '127.0.0.1', port, method, path, timeout: 60_000,
         headers: { Host: `${slug}.lvh.me`, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Content-Length': String(payload.length) },
@@ -279,6 +282,27 @@ async function main() {
       assert.deepEqual([linked.state, linked.asset.id], ['linked', taken]);
     });
 
+    await check('a record settled meanwhile makes no second asset', async () => {
+      const assets = async () => Number((await inTenant((mg) => mg.query(`SELECT count(*) AS n FROM assets WHERE tenant_id = $1`, [tenantId])))[0].n);
+      const clear = () => inTenant((mg) => mg.query(`DELETE FROM asset_external_links WHERE tenant_id = $1 AND external_id = '1'`, [tenantId]));
+      const create = (record: string) => call('POST', `/netbox/records/${record}/resolve`, { action: 'create' });
+      // A name no asset has: the scenario above made an asset of the other one.
+      outside.machine = 'app-02';
+      await clear();
+      let record = await link('1', 'ambiguous');
+      const other = await machineNamed('other-01');
+      let before = await assets();
+      outside.during = async () => { await inTenant((mg) => mg.query(`UPDATE asset_external_links SET state = 'linked', asset_id = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, record, other])); };
+      const refused = await create(record);
+      assert.deepEqual([refused.status, refused.body.code, await assets()], [400, 'netbox_record_changed', before]);
+      // The same choice sent twice at once.
+      await clear();
+      record = await link('1', 'ambiguous');
+      before = await assets();
+      const both = await Promise.all([create(record), create(record)]);
+      assert.deepEqual([both.map((answer) => answer.status).sort(), await assets()], [[201, 400], before + 1], JSON.stringify(both.map((answer) => answer.body)).slice(0, 400));
+    });
+
     await check('an outside server that fails: the message of the screen, and nothing left behind', async () => {
       outside.broken = true;
       const test = await call('POST', '/netbox/integration/test', {});
@@ -290,6 +314,18 @@ async function main() {
       await sleep(100);
       const pool = (ds.driver as any).master;
       assert.equal(pool.waitingCount, 0);
+    });
+
+    await check('a person without the right takes nothing from the administrator', async () => {
+      const visitor = await inTenant(async (mg) => {
+        const roleId = await id(mg, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Visitor', 'None')`, [tenantId]);
+        const address = `visitor-${randomUUID().slice(0, 8)}@example.test`;
+        return { email: address, sub: await id(mg, `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Vic', 'Tor', $3, 'enabled')`, [tenantId, address, roleId]) };
+      });
+      const refused = await Promise.all(Array.from({ length: RATE_LIMITS.outsideServerTest.limit + 1 }, () => call('POST', '/ai/settings/test-glpi', {}, visitor)));
+      assert.deepEqual(Array.from(new Set(refused.map((answer) => answer.status))).sort(), [403, 429]);
+      assert.equal(outside.calls.length, 0);
+      assert.equal((await call('POST', '/ai/settings/test-glpi', {})).status, 201);
     });
 
     await check('a workspace starts a bounded number of tests a minute', async () => {
