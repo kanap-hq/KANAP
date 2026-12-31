@@ -362,12 +362,13 @@
       "field": "Campo",
       "fields": "Campos",
       "hideRawData": "Ocultar datos sin formato",
+      "imported": "Importado: {{value}}",
       "noFieldChanges": "Ningún campo modificado",
       "rawData": "Ver datos sin formato",
       "reason": "Motivo: {{value}}",
       "record": "Registro: {{value}}",
       "source": "Origen: {{value}}",
-      "sourceRef": "Ref. de origen: {{value}}",
+      "sourceOrigin": "Origen: {{value}} ({{origin}})",
       "table": "Tabla: {{value}}",
       "title": "Detalles de la entrada de auditoría",
       "user": "Usuario: {{value}}",
@@ -1673,11 +1674,11 @@
           "removed": "Mensaje desvinculado: {{label}}"
         }
       },
-      "unnamed": {
       "taskMoved": {
         "from": "Tarea añadida: {{label}}, movida desde {{record}}",
         "to": "Tarea retirada: {{label}}, movida a {{record}}"
       },
+      "unnamed": {
         "record": "un registro",
         "version": "una versión",
         "amounts": "un importe",
@@ -1893,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
+    },
+    "origins": {
+      "directory": "directorio de Microsoft Entra",
+      "glpi": "inventario de GLPI",
+      "netbox": "Netbox",
+      "softwareType": "cambio de tipo",
+      "technologyCatalog": "catálogo de tecnologías"
     },
     "reasons": {
       "bad_password": "Contraseña incorrecta",

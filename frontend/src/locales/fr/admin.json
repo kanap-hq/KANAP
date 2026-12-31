@@ -362,12 +362,13 @@
       "field": "Champ",
       "fields": "Champs",
       "hideRawData": "Masquer les données brutes",
+      "imported": "Importé : {{value}}",
       "noFieldChanges": "Aucun champ modifié",
       "rawData": "Voir les données brutes",
       "reason": "Motif : {{value}}",
       "record": "Enregistrement : {{value}}",
       "source": "Source : {{value}}",
-      "sourceRef": "Réf. source : {{value}}",
+      "sourceOrigin": "Source : {{value}} ({{origin}})",
       "table": "Table : {{value}}",
       "title": "Détails de l'entrée d'audit",
       "user": "Utilisateur : {{value}}",
@@ -1673,11 +1674,11 @@
           "removed": "Message délié : {{label}}"
         }
       },
-      "unnamed": {
       "taskMoved": {
         "from": "Tâche ajoutée : {{label}}, déplacée depuis {{record}}",
         "to": "Tâche retirée : {{label}}, déplacée vers {{record}}"
       },
+      "unnamed": {
         "record": "un enregistrement",
         "version": "une version",
         "amounts": "un montant",
@@ -1893,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "Impossible de charger les détails de l'entrée d'audit."
+    },
+    "origins": {
+      "directory": "annuaire Microsoft Entra",
+      "glpi": "inventaire GLPI",
+      "netbox": "Netbox",
+      "softwareType": "changement de type",
+      "technologyCatalog": "catalogue de technologies"
     },
     "reasons": {
       "bad_password": "Mot de passe incorrect",

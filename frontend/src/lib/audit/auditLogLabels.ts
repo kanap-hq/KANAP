@@ -249,16 +249,7 @@ export function auditUserLabel(row: AuditRowLike | null | undefined, t: Translat
 
 /** The table cell: what an export exported or an import filled, else the table's label. */
 export function auditTableLabel(row: AuditRowLike | null | undefined, t: Translate): string {
-  const table = String(row?.table_name || '');
-  if (table === EXPORT_EVENT_TABLE) {
-    const key = exportResourceKey(row?.after_json?.resource);
-    return key ? t(`auditLogs.exportResources.${key}`) : t(`auditLogs.tableNames.${EXPORT_EVENT_TABLE}`);
-  }
-  if (table === IMPORT_EVENT_TABLE) {
-    const key = importListKey(row?.after_json?.list);
-    return key ? t(`auditLogs.exportResources.${key}`) : t(`auditLogs.tableNames.${IMPORT_EVENT_TABLE}`);
-  }
-  return auditTableFilterLabel(table, t);
+  return auditDataListLabel(row, t) || auditTableFilterLabel(row?.table_name || '', t);
 }
 
 /** The value of the table filter that stands for every table a settings page writes (server side, `audit-logs.service.ts`). */
@@ -269,6 +260,31 @@ export function auditTableFilterLabel(table: string | null, t: Translate): strin
   if (!table) return t('auditLogs.shared.empty');
   if (table === SETTINGS_TABLE_FILTER) return t('auditLogs.shared.settingsPages');
   return namesInheritedMember(table) ? table : t(`auditLogs.tableNames.${table}`, { defaultValue: table });
+}
+
+/** The list an export wrote or an import filled, in the reader's language; empty for a list without a name. */
+export function auditDataListLabel(row: AuditRowLike | null | undefined, t: Translate): string {
+  const key = row?.table_name === EXPORT_EVENT_TABLE
+    ? exportResourceKey(row.after_json?.resource)
+    : row?.table_name === IMPORT_EVENT_TABLE ? importListKey(row.after_json?.list) : null;
+  return key ? t(`auditLogs.exportResources.${key}`) : '';
+}
+
+const ORIGIN_KEYS: Record<string, string> = {
+  netbox: 'netbox',
+  'glpi-inventory': 'glpi',
+  'technology-catalog': 'technologyCatalog',
+  'software-type-change': 'softwareType',
+  'entra-sync': 'directory',
+};
+
+/**
+ * What wrote the row, in plain language, when its technical reference says it: an inventory, the
+ * catalog, the directory. Empty for any other reference (an identifier, a code of the application).
+ */
+export function auditOriginLabel(row: AuditRowLike | null | undefined, t: Translate): string {
+  const origin = String(row?.source_ref ?? '').split(':')[0];
+  return Object.prototype.hasOwnProperty.call(ORIGIN_KEYS, origin) ? t(`auditLogs.origins.${ORIGIN_KEYS[origin]}`) : '';
 }
 
 /** The reason of a sign-in or session event in plain language; other rows keep their reference. */

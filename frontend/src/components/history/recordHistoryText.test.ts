@@ -1077,3 +1077,22 @@ describe('the order of the fields of an entry', () => {
     expect(lines.map((line) => line.text ?? line.label)).toEqual(['Description changed', 'Contact added: Cora', 'Status']);
   });
 });
+
+describe('the codes of an asset', () => {
+  it('reads each coded field with the word its page shows', () => {
+    const words: Record<string, string> = {
+      'domains.corp': 'Head office network', 'serverKinds.vm': 'Virtual machine', 'serverProviders.aws': 'Amazon Web Services',
+      'adminZones.t0': 'Tier 0',
+    };
+    const catalogLabel = ((list: string, code: string) => words[`${list}.${code}`] ?? null) as HistoryTextContext['catalogLabel'];
+    const value = (field: string, after: string) => historyLines(item({ kind: 'record' }, [{ field, before: null, after }]), { ...context, table: 'assets', catalogLabel })[0]?.after;
+    expect(value('domain', 'corp')).toBe('Head office network');
+    expect(value('kind', 'vm')).toBe('Virtual machine');
+    expect(value('provider', 'aws')).toBe('Amazon Web Services');
+    expect(value('admin_zone', 't0')).toBe('Tier 0');
+    expect(value('environment', 'prod')).toBe('Prod');
+    // Free texts of the page.
+    expect(value('zone', 'eu-west-3a')).toBe('eu-west-3a');
+    expect(value('region', 'eu-west-3')).toBe('eu-west-3');
+  });
+});

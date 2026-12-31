@@ -66,6 +66,7 @@ function testSecondPassListsInThePersonsWords() {
   const namer = new AiCodeNamer('es', {
     serverProviders: [{ code: 'k2d_cloud', label: 'Nube K2d' }],
     hostingTypes: [{ code: 'k2d_hosting', label: 'Alojamiento K2d' }],
+    domains: [{ code: 'corp-lan', label: 'Red de la sede' }],
   } as any);
   const label = (table: string, field: string, after: string, subject: any = record) => (withStateLabels({ field, before: null, after }, table, subject, namer) as any).after_label;
   assert.equal(label('companies', 'country_iso', 'DE'), 'Alemania');
@@ -73,6 +74,7 @@ function testSecondPassListsInThePersonsWords() {
   assert.equal(label('locations', 'country_iso', 'XX'), undefined);
   assert.equal(label('locations', 'provider', 'k2d_cloud'), 'Nube K2d');
   assert.equal(label('assets', 'provider', 'k2d_hosting'), 'Alojamiento K2d');
+  assert.equal(label('assets', 'domain', 'corp-lan'), 'Red de la sede');
   assert.equal(label('applications', 'users_mode', 'it_users'), 'Derivado');
   assert.equal(label('applications', 'country_iso', 'NL', { kind: 'set' }), 'Países Bajos');
   assert.equal(label('interfaces', 'integration_route_type', 'via_middleware'), 'Vía middleware');

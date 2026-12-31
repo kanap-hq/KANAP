@@ -362,12 +362,13 @@
       "field": "Field",
       "fields": "Fields",
       "hideRawData": "Hide raw data",
+      "imported": "Imported: {{value}}",
       "noFieldChanges": "No fields changed",
       "rawData": "View raw data",
       "reason": "Reason: {{value}}",
       "record": "Record: {{value}}",
       "source": "Source: {{value}}",
-      "sourceRef": "Source ref: {{value}}",
+      "sourceOrigin": "Source: {{value}} ({{origin}})",
       "table": "Table: {{value}}",
       "title": "Audit entry details",
       "user": "User: {{value}}",
@@ -1673,11 +1674,11 @@
           "removed": "Message unlinked: {{label}}"
         }
       },
-      "unnamed": {
       "taskMoved": {
         "from": "Task added: {{label}}, moved from {{record}}",
         "to": "Task removed: {{label}}, moved to {{record}}"
       },
+      "unnamed": {
         "record": "a record",
         "version": "a version",
         "amounts": "an amount",
@@ -1893,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
+    },
+    "origins": {
+      "directory": "Microsoft Entra directory",
+      "glpi": "GLPI inventory",
+      "netbox": "Netbox",
+      "softwareType": "type change",
+      "technologyCatalog": "technology catalog"
     },
     "reasons": {
       "bad_password": "Wrong password",

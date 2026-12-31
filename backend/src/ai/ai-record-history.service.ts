@@ -187,7 +187,7 @@ export const RECORD_HISTORY_LISTS: {
       users_mode: L.usersMode,
       environment: L.environment,
     },
-    assets: { status: L.lifecycle, kind: L.serverKind, environment: L.environment, admin_zone: L.adminZone, provider: L.assetProvider },
+    assets: { status: L.lifecycle, kind: L.serverKind, environment: L.environment, admin_zone: L.adminZone, domain: L.domain, provider: L.assetProvider },
     interfaces: {
       lifecycle: L.lifecycle,
       criticality: L.businessCriticality,

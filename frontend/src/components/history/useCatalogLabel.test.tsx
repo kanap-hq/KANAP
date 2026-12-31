@@ -10,6 +10,8 @@ const settings = {
   pathHopFunctions: [{ code: 'firewall', label: 'Pare-feu de l’espace' }],
   connectionTypes: [{ code: 'tcp', label: 'TCP de l’espace' }],
   applicationCategories: [{ code: 'erp', label: 'ERP de l’espace' }],
+  domains: [{ code: 'corp', label: 'Réseau du siège' }],
+  adminZones: [{ code: 't0', label: 'Niveau 0' }],
 };
 
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
@@ -33,6 +35,8 @@ describe('useCatalogLabel', () => {
     expect(label('pathHopFunctions', 'firewall')).toBe('Pare-feu de l’espace');
     expect(label('connectionTypes', 'tcp')).toBe('TCP de l’espace');
     expect(label('applicationCategories', 'erp')).toBe('ERP de l’espace');
+    expect(label('domains', 'corp')).toBe('Réseau du siège');
+    expect(label('adminZones', 't0')).toBe('Niveau 0');
     expect(label('serverKinds', 'unknown')).toBeNull();
   });
 

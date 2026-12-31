@@ -256,6 +256,37 @@ describe('AuditLogsPage', () => {
     expect(screen.getByText(`Date : ${listDate}`)).toBeTruthy();
   });
 
+  it('says where a change came from in words, and never shows its technical reference', async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    for (const [source_ref, text] of [
+      ['netbox', 'Source: System (Netbox)'],
+      ['glpi-inventory', 'Source: System (GLPI inventory)'],
+      ['technology-catalog', 'Source: System (technology catalog)'],
+      ['entra-sync:deleted', 'Source: System (Microsoft Entra directory)'],
+      [id, 'Source: System'],
+      [`roadmap-version:${id}`, 'Source: System'],
+      ['preview-7', 'Source: System'],
+    ]) {
+      const dialog = await openDetail(auditRow({ source: 'system', source_ref, before_json: { notes: 'a' }, after_json: { notes: 'b' } }));
+      expect(within(dialog).getByText(text), source_ref).toBeTruthy();
+      expect(dialog.textContent, source_ref).not.toContain(source_ref);
+      cleanup();
+    }
+  });
+
+  it('names the list an import filled in place of a table called Import', async () => {
+    const entry = (list: string) => auditRow({ table_name: 'import', action: 'import', source: 'user', source_ref: '99999999-9999-4999-8999-999999999999', after_json: { list, rows: 12 } });
+    const dialog = await openDetail(entry('technology_asset_links'));
+    expect(within(dialog).getByText('Imported: Servers and technologies')).toBeTruthy();
+    expect(dialog.textContent).not.toContain('Table:');
+    expect(dialog.textContent).not.toContain('99999999');
+    cleanup();
+    // A list without a name: the action says it is an import.
+    const unknown = await openDetail(entry('something-new'));
+    expect(unknown.textContent).not.toMatch(/Table:|Imported:/);
+    expect(within(unknown).getByText('Action: Import')).toBeTruthy();
+  });
+
   it('shows the changed fields in a table and the raw JSON only on demand', async () => {
     const entry = auditRow({
       before_json: { status: 'draft', go_live_date: null, mfa_supported: false, name: 'Same name' },
@@ -1007,7 +1038,7 @@ describe('AuditLogsPage', () => {
       ...Object.values(IMPORT_LIST_KEYS).map((key) => `exportResources.${key}`),
       'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import', 'tableNames.share',
       'export.failed', 'export.tooMany', 'export.truncated',
-      'details.reason', 'details.exported',
+      'details.reason', 'details.exported', 'details.imported', 'details.sourceOrigin',
     ];
     for (const key of required) expect(english[key], key).toBeTruthy();
     const variables = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort();
