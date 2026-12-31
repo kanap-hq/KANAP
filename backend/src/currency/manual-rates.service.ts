@@ -5,6 +5,7 @@ import { contractBudgetYears } from '../contracts/contract-budget-years';
 import { contractCurrencySql, contractRunsInYearSql } from '../contracts/contract-terms';
 import { CurrencyRateSet } from './currency-rate-set.entity';
 import { CurrencySettingsService } from './currency-settings.service';
+import { isRateYear } from './rate-years';
 import { FxIngestionService } from './fx-ingestion.service';
 import { FxRateService } from './fx-rate.service';
 import { ISO_CURRENCIES } from './iso-currencies';
@@ -53,8 +54,6 @@ export type CurrenciesInUse = {
   pairs: MissingRatePair[];
 };
 
-const YEAR_MIN = 1990;
-const YEAR_MAX = 2100;
 const RATE_MAX = 1e9;
 
 export const MANUAL_RATE_CURRENCY_MESSAGE = 'Currency must be a 3-letter ISO code.';
@@ -151,8 +150,8 @@ export function parseCurrency(input: unknown): string {
   return code;
 }
 
-function parseYear(input: unknown): number {
-  if (typeof input !== 'number' || !Number.isInteger(input) || input < YEAR_MIN || input > YEAR_MAX) {
+export function parseRateYear(input: unknown): number {
+  if (!isRateYear(input)) {
     codedError(400, MANUAL_RATE_YEAR_CODE, MANUAL_RATE_YEAR_MESSAGE);
   }
   return input;
@@ -238,7 +237,7 @@ export class ManualRatesService {
     manager: EntityManager,
   ): Promise<CurrencyRateSet> {
     const currency = parseCurrency(input?.currency);
-    const year = parseYear(input?.year);
+    const year = parseRateYear(input?.year);
     const rate = parseRate(input?.rate);
     await this.setTenant(manager, tenantId);
     const reporting = (await this.settings.getSettings(tenantId, { manager })).reportingCurrency.toUpperCase();
@@ -294,7 +293,7 @@ export class ManualRatesService {
     manager: EntityManager,
   ): Promise<ManualRateRemoval> {
     const currency = parseCurrency(input?.currency);
-    const year = parseYear(input?.year);
+    const year = parseRateYear(input?.year);
     await this.setTenant(manager, tenantId);
     const reporting = (await this.settings.getSettings(tenantId, { manager })).reportingCurrency.toUpperCase();
 

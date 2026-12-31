@@ -236,6 +236,13 @@ async function testRefreshAnswer() {
   const named = await explicit.api.refreshRates({ years: [2020] }, { tenant: { id: 'tenant-1' }, queryRunner: { manager: explicit.manager } });
   assert.deepEqual(named, { ok: true, completed: false, years: [2020] });
   assert.deepEqual(explicit.reports, [], 'an explicit year list does not read the missing pairs');
+  // A year the rates do not cover is refused; one a budget holds is left out.
+  for (const years of [[2020, 2101], [1989], [2020.5], ['x']] as unknown as number[][]) {
+    await assert.rejects(
+      explicit.api.refreshRates({ years }, { tenant: { id: 'tenant-1' }, queryRunner: { manager: explicit.manager } }),
+      (error: any) => error.getResponse().code === 'year_out_of_range',
+    );
+  }
   console.log('ok - explicit years stay the requested years');
 
   const failing = controller({ missing: [{ currency: 'ZAR', year: 2028 }], completed: true, failed: true, rates: [{ fiscal_year: 2028, rates: { ZAR: 0.05 } }] });
