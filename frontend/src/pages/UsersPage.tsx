@@ -423,7 +423,7 @@ export default function UsersPage() {
     if (!choice) return;
     setInviting(true);
     try {
-      const { left, limit } = await postInvites(selectedRows, choice);
+      const { left, refusals, limit } = await postInvites(selectedRows, choice);
       const success = selectedRows.length - left.length;
       setRefreshKey((k) => k + 1);
       // The people invited are no longer selected, in the list on screen or not: the next click sends
@@ -443,7 +443,11 @@ export default function UsersPage() {
             {!!limit && <Typography variant="body2" sx={{ mb: 2 }}>{getApiErrorMessage(limit, t, '')}</Typography>}
             <DeleteConfirmKept
               label={t('users.messages.invitePartialFail', { count: success, failed: left.length })}
-              items={left.map((row) => ({ id: row.id, name: userDisplayName(row) }))}
+              items={left.map((row) => ({
+                id: row.id,
+                name: userDisplayName(row),
+                reason: refusals.has(row) ? getApiErrorMessage(refusals.get(row), t, '') : undefined,
+              }))}
             />
           </>
         ),

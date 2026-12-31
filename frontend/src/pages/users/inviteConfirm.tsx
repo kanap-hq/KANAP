@@ -97,10 +97,12 @@ const INVITES_AT_ONCE = 4;
 /**
  * Sends the invitations of a selection, a few at a time so that none waits behind all the others
  * until its request gives up. Once the hour's limit is reached, the rest is not asked. `left` holds
- * the people not invited, in the order given, and `limit` the refusal when the limit is the cause.
+ * the people not invited, in the order given, `refusals` the answer each of them got, and `limit` the
+ * refusal when the limit is the cause.
  */
-export async function postInvites<T extends { id: string }>(people: T[], choice: NonNullable<InviteChoice>): Promise<{ left: T[]; limit: unknown }> {
+export async function postInvites<T extends { id: string }>(people: T[], choice: NonNullable<InviteChoice>): Promise<{ left: T[]; refusals: Map<T, any>; limit: unknown }> {
   const invited = new Set<T>();
+  const refusals = new Map<T, any>();
   let limit: unknown = null;
   let next = 0;
   const sendNext = async () => {
@@ -111,9 +113,10 @@ export async function postInvites<T extends { id: string }>(people: T[], choice:
         invited.add(person);
       } catch (error: any) {
         if (getApiErrorCode(error) === 'INVITATIONS_RATE_LIMITED') limit = error;
+        else refusals.set(person, error);
       }
     }
   };
   await Promise.all(Array.from({ length: INVITES_AT_ONCE }, sendNext));
-  return { left: people.filter((person) => !invited.has(person)), limit };
+  return { left: people.filter((person) => !invited.has(person)), refusals, limit };
 }

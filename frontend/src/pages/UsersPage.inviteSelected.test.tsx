@@ -117,14 +117,15 @@ describe('UsersPage, inviting the selected people', () => {
     expect(stillSelected()).toEqual(['u-1', 'u-later']);
   });
 
-  it('goes on after another failure, and names the person', async () => {
+  it('goes on after another failure, and says who is left and why', async () => {
     vi.mocked(api.post).mockImplementation(async (url) => {
-      if (url === '/users/u-1/invite') throw refusal(400, 'SOME_REFUSAL');
+      if (url === '/users/u-1/invite') throw refusal(503, 'INVITATION_EMAIL_NOT_SENT');
       return { data: {} };
     });
     const { stillSelected } = await inviteSelected(3);
     expect(await screen.findByText('users.messages.invitePartialFail|2|1')).toBeInTheDocument();
     expect(screen.getByText('Person 1')).toBeInTheDocument();
+    expect(screen.getByText('errors:INVITATION_EMAIL_NOT_SENT')).toBeInTheDocument();
     expect(screen.queryByText('errors:INVITATIONS_RATE_LIMITED')).not.toBeInTheDocument();
     await waitFor(() => expect(stillSelected()).toEqual(['u-1']));
   });
