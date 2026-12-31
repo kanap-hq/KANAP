@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
-import { ExecutionContext, Injectable } from '@nestjs/common';
-import { ThrottlerGuard, ThrottlerStorage } from '@nestjs/throttler';
+import { applyDecorators, ExecutionContext, Injectable, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard, ThrottlerStorage } from '@nestjs/throttler';
 import { clientAddress } from './client-address';
 import { isRateLimitEnabled } from './rate-limit';
 import { DatabaseHitCounter, DatabaseThrottlerStorage, HitCounter, MemoryHitCounter } from './rate-limit-store';
@@ -104,4 +104,17 @@ export class UserRateLimitGuard extends RateLimitGuard {
     if (!userId) return super.getTracker(req);
     return `user:${req?.tenant?.id ?? '-'}:${userId}`;
   }
+}
+
+/**
+ * The limit of a route that calls an outside server for the person who waits, counted for the
+ * whole workspace: several people do not add up to more calls. With the total time of each call,
+ * it bounds how many run at once. Place it above the route's `@UseGuards(PermissionGuard)`: the
+ * permission check runs first and a refused request is not counted.
+ */
+export function OutsideCallLimit(limit: { limit: number; ttl: number }) {
+  return applyDecorators(
+    UseGuards(UserRateLimitGuard),
+    Throttle({ default: { ...limit, getTracker: (req) => `tenant:${req?.tenant?.id ?? '-'}` } }),
+  );
 }
