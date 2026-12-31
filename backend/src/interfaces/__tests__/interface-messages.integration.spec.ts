@@ -171,6 +171,7 @@ async function deletionOfGroupsAndJobs(runner: QueryRunner) {
   assert.deepEqual([bare.groups, bare.jobs, bare.rule_count], [[], [], 0], 'the two standard groups are not a loss');
   const [{ id: job }] = await manager.query("INSERT INTO interface_jobs(tenant_id, name) VALUES ($1,'Nightly orders') RETURNING id", [tenantId]);
   await manager.query('INSERT INTO interface_job_messages(tenant_id, interface_id, job_id, mapping_set_id) VALUES ($1,$2,$3,$4)', [tenantId, interface_id, job, orders]);
+  await assert.rejects(run(change, bare.fingerprint), { status: 409, response: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } });
   const group = await mappings.createGroup(orders, { title: 'Delivery address' }, actor.userId, { manager });
   const preview = await run(change);
   assert.ok('groups' in preview);

@@ -80,7 +80,7 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
     || (change.action === 'link' && previous.includes(change.message_id))) throw invalid();
   const loss = change.action === 'delete' ? await deletionLoss(mg, actor, id, key!, links, ends, bindings) : null;
   const hash = createHash('sha256').update(stable({ tenant, userId, command, items, versions, links, ends, bindings,
-    ...(loss && { mapping: loss.fingerprint }) })).digest('hex');
+    ...(loss && { mapping: loss.fingerprint, groups: loss.shown.groups, jobs: loss.shown.jobs }) })).digest('hex');
   if (fingerprint === undefined) return { fingerprint: hash, ...loss?.shown };
   if (!fingerprint || hash !== fingerprint) throw stale();
 
