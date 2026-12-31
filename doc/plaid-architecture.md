@@ -190,7 +190,8 @@ The core read tools are:
 - `get_record_history` (the History tab of one record, for the families that have one;
   the other families are refused in words)
 - `search_knowledge`
-- `get_document`
+- `get_document` (both give the document's page, `page_url`: a path in the chat,
+  absolute on MCP)
 - `list_help_topics` and `read_help_section` (the user manual, for every person who
   may use the assistant)
 - `find_setting` (where a setting is set, from the settings page registry, for every
@@ -1465,7 +1466,7 @@ value map applies to every kind of column, and `""` leaves a cell blank, except
 on a budget file's supplier and dimension columns: there the file keeps the
 person's value and the map goes to the check as proposals (below). Names of
 other records (a company, a server, a person) are copied as written: the import
-checks them when it runs. A column of e-mail addresses whose unread values are
+checks them when it runs. A column of e-mail addresses whose filled cells are
 mostly people's names has the read error `names-not-emails`: the card says it once,
 and the card's `assistant_note` tells the model to ask for the addresses or leave the
 column empty (nobody is found by name). The `<attached_table>` summary gives the model the

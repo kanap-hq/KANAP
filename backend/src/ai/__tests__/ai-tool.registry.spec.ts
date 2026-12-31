@@ -1738,6 +1738,7 @@ async function testSearchKnowledgeMapsStableDto() {
   assert.equal(result.total, 1);
   assert.equal(result.items[0].ref, 'DOC-14');
   assert.equal(result.items[0].library.name, 'Operations');
+  assert.match(result.items[0].page_url, /\/knowledge\/DOC-14$/);
   assert.equal(result.complete, false);
   assert.equal((calls[0] as any).matchMode, 'any');
 }
@@ -1810,6 +1811,24 @@ async function testGetDocumentMapsStableDto() {
   assert.equal(result.returned, 1);
   assert.equal(result.truncated, false);
   assert.equal(result.complete, true);
+}
+
+/** A document read says the address of its own page: a path in the chat, absolute over MCP. */
+async function testDocumentReadsCarryTheirPage() {
+  const document = { id: 'doc-1', item_number: 7, title: 'Runbook', status: 'published' };
+  const registry = createRegistry({ knowledge: { search: async () => ({ total: 1, items: [document] }), get: async () => document } });
+  const before = process.env.APP_BASE_URL;
+  process.env.APP_BASE_URL = 'https://app.example.test';
+  try {
+    for (const [context, address] of [[createChatContext(), '/knowledge/DOC-7'], [createContext(), 'https://app.example.test/knowledge/DOC-7']] as const) {
+      const found = await registry.execute(context, 'search_knowledge', { query: 'runbook' }) as any;
+      const read = await registry.execute(context, 'get_document', { document_id: 'DOC-7' }) as any;
+      assert.deepEqual([found.items[0].page_url, read.page_url], [address, address], context.surface);
+    }
+  } finally {
+    if (before === undefined) delete process.env.APP_BASE_URL;
+    else process.env.APP_BASE_URL = before;
+  }
 }
 
 async function testQueryEntitiesDelegatesToQueryExecutor() {
@@ -2615,6 +2634,7 @@ async function run() {
   await testEntityDetailDescribesTheReferenceData();
   await testGetEntityCommentsSchemaExposesPaginationDefaults();
   await testGetDocumentMapsStableDto();
+  await testDocumentReadsCarryTheirPage();
   await testWebSearchRejectsOversizedQueries();
   await testWebSearchReturnsIncompleteResults();
   await testQueryExecutorRejectsStructuredPredicatesInsideQuickSearch();

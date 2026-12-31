@@ -383,6 +383,8 @@ export type AiEntityDetailDto = {
 export type AiKnowledgeSearchResultDto = {
   id: string;
   ref: string;
+  /** The address of its page: a path in the chat, absolute over MCP. An agent's own reads carry none. */
+  page_url?: string | null;
   title: string;
   summary: string | null;
   status: string;
@@ -400,6 +402,8 @@ export type AiKnowledgeSearchResultDto = {
 export type AiDocumentDto = {
   id: string;
   ref: string;
+  /** The address of its page: a path in the chat, absolute over MCP. An agent's own reads carry none. */
+  page_url?: string | null;
   title: string;
   summary: string | null;
   status: string;
