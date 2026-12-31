@@ -83,7 +83,7 @@ Re-run the fixture against the dev tenant to apply them.
 
 | Case | Netbox object | Expected Kadratis result |
 | --- | --- | --- |
-| Identical match, hardware enrichment | Device `PAR-ESX-01`, site Paris Data Center, platform VMware ESXi 8.0, serial `DELL-PAR-ESX01`, rack PAR-R01 U40, IP 10.10.10.11 | Linked to asset `PAR-ESX-01`. Name, site and OS unchanged. Serial, manufacturer, model, rack, unit and IP filled in. |
+| Identical match, hardware enrichment | Device `PAR-ESX-01`, site Paris Data Center, platform VMware ESXi 8.0, serial `DELL-PAR-ESX01`, rack PAR-R01 U40, IP 10.10.10.11 | Linked to asset `PAR-ESX-01`. Name, site, OS and IP unchanged. Serial, manufacturer, model, rack and unit filled in. |
 | Match by hostname, name in a different case | Device `par-esx-02` | Linked to asset `PAR-ESX-02` through the FQDN `par-esx-02.fromage-co.local`. No rename. |
 | Match by serial, different name | Device `GOU-SYNO-01`, serial `SYN-GOU-NAS01` | Linked to asset `GOU-NAS-01`, which carries that serial. Asset renamed to `GOU-SYNO-01`. |
 | Serial already identical | Device `PAR-SAN-02`, serial `NTAP-PAR-SAN02` | Linked by serial. Nothing changes. |
@@ -95,15 +95,15 @@ Re-run the fixture against the dev tenant to apply them.
 | Same IP address, nothing else in common | Device `PAR-APP-09`, 10.10.10.95 | Asset `SRV-COMPTA-OLD` holds that address. Never linked on its own and never created blindly: filed under "To decide" with that asset as the suggestion. |
 | Renamed, nothing in common | Device `PAR-APP-10` | Planned as a new asset. In the preview, choose "Link to an existing asset" and pick `SRV-PAIE-OLD`: the row moves to the updates with its field changes, and nothing is created. |
 | Ambiguous | Device `NYC-SW-01` | Two Kadratis assets are named `NYC-SW-01`. Reported as ambiguous, never merged. |
-| Host created by the fixture | Device `PAR-ESX-05`, PowerEdge R750, serial `DELL-PAR-ESX05`, rack PAR-R01 U32, IP 10.10.10.15 | Linked to asset `PAR-ESX-05` by name. Serial, manufacturer, model, rack, unit and IP filled in. Its cluster membership is not touched. |
+| Host created by the fixture | Device `PAR-ESX-05`, PowerEdge R750, serial `DELL-PAR-ESX05`, rack PAR-R01 U32, IP 10.10.10.15 | Linked to asset `PAR-ESX-05` by name. IP unchanged. Serial, manufacturer, model, rack and unit filled in. Its cluster membership is not touched. |
 | New devices | `PAR-SW-01`, `PAR-DUP-A`, `PAR-DUP-B` | Created as new assets. |
 | New virtual machines | `PAR-LOG-01`, `PAR-CI-01` | Created as new assets. |
 | Unmapped site | `LYO-FW-01`, `LYO-SW-01`, `LYO-NAS-01` in Lyon Warehouse | Ignored while the site has no mapping. Imported once Lyon Warehouse is mapped to a location. |
 | Ignored roles | `PAR-PDU-01` (PDU), `PAR-PP-01` (patch panel) | Ignored. The roles stay unmapped. |
 | Device with no name | Device with serial `DELL-PAR-SPARE01` | Skipped, reported as having no name. |
 | Name that is not a valid hostname | Device `Badge reader entrance` | Asset created with that name and no hostname. |
-| Duplicate primary IP | `PAR-DUP-A` and `PAR-DUP-B`, both 10.10.10.90/24 | Both assets created with the IP. See the note below. |
-| Not in Netbox | Assets `AWS-EC2-BOUTIQUE`, `AWS-RDS-BOUTIQUE`, `AWS-ECS-API` | Untouched. Never reported as absent, since no Netbox object ever claimed them. |
+| Duplicate primary IP | `PAR-DUP-A` and `PAR-DUP-B`, both 10.10.10.90/24 | Both assets created. The second comes without the address, with a warning. See the note below. |
+| Not in Netbox | Assets `AWS-EC2-BOUTIQUE` and `AWS-ECS-API` with their two members each, `AWS-RDS-BOUTIQUE` | Untouched. Never reported as absent, since no Netbox object ever claimed them. |
 
 ## Cluster case table
 
@@ -143,9 +143,8 @@ rack's Location moves every device in that rack with it. Only devices with a map
 | Rename | Drift scenario renames `Salle serveurs` to `Salle serveurs A` | One `Renamed` line in the preview, no diff on any equipment row, and the sub-location is renamed in place. |
 
 Note on the duplicate IP: Kadratis rejects a duplicate only when the IP address and the subnet
-both match, and the Fromage & Co tenant has no subnets configured. So with the fixture as it
-stands, both devices import cleanly and the case does not trigger. It becomes live once a
-subnet covering 10.10.10.0/24 is added to the tenant catalog.
+both match. The Fromage & Co tenant has the subnet 10.10.10.0/24 (`network-plan.mjs`), so the
+case is live. On a tenant loaded before that subnet existed, both devices import cleanly.
 
 `ENFORCE_GLOBAL_UNIQUE` is set to `false` on the Netbox container so it accepts the duplicate
 address in the global table.

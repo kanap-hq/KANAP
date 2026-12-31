@@ -142,8 +142,19 @@ its own: load the current dataset on a new tenant instead.
    spend/CAPEX versions. In the interface **Shop prices** (`IF-FROMAGE-014`),
    the Retail and Trade instances share one SAP extract into Talend. Each
    instance delivers prices to its own production deployment of La Boutique
-   du Fromage. The runner imports this example through the interface file
-   after loading the bindings and connection links from files 22 and 25.
+   du Fromage, and a QA instance to the test shop. The runner imports this
+   example through the interface file after loading the bindings of file 22.
+   `interface-story.mjs` adds the five interfaces with partners
+   (`IF-FROMAGE-015` to `019`), so each of the eight interface types has one:
+   outgoing payments (two sources, SAP and SAP Concur), customer invoices,
+   shipping notices (two destinations, the carrier and CheeseTrack),
+   distributor orders and pay elements. Each has its environments, its jobs,
+   its network connections and a message with a few rules; `IF-FROMAGE-001`,
+   `004` and `014` have a message too. The connection links of file 25 follow
+   a path the data can take: a flow between two cloud services has none.
+   `network-plan.mjs` holds the network: one block of private addresses per
+   site, eleven subnets, and the addresses of 45 assets, the same as those of
+   the Netbox test inventory (`netbox/README.md`).
    The IT landscape also includes the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
@@ -173,6 +184,15 @@ its own: load the current dataset on a new tenant instead.
    firewalls, and removes the VMware vSphere installations older versions put
    on the cluster hosts: the vCenter carries that technology, the hosts keep
    ESXi.
+   Last, `lifecycle-story.mjs` imports the software of three servers through
+   the inventory file (`PAR-DB-01`, `PAR-WEB-01`, `PAR-BKP-01`: 20
+   installations of 15 programs), answers four of the programs the rules leave
+   open (PuTTY becomes a utility), leaves four to decide so the review page
+   has some, and writes the rest on the records. The versions of Veeam,
+   PostgreSQL, NGINX and .NET have known vulnerabilities: they show once the
+   installation reads the vulnerability feed. It then ties a project to five
+   ends of support: PostgreSQL 13, SQL Server 2017, `PAR-ESX-03`, `PAR-ESX-04`
+   and Legacy HR System.
 7. **Service Desk Docs**: a knowledge library with five published guides
    (VPN, SAP access, CaveGuard alerts, guest Wi-Fi, label printers). The
    documents are in `docs/*.md`.
