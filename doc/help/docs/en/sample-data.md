@@ -26,7 +26,7 @@ The set describes Fromage & Co, a fictional cheese maker:
 
 Open the [Costs](portfolio-projects.md#costs) tab of the Workday project to compare its frozen budget with six months of recorded time and the forecast cost at completion. The training cost was added after the budget was frozen.
 
-Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell. Teams are busy at 80 to 90% over the coming three months. Three projects run late, and the roadmap names the person each one waits for. Two deadlines cannot be met, and one request would push two other projects back. Loading takes about a minute.
+Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell. Teams are busy at 80 to 90% over the coming three months. Two projects run late, and the roadmap names the person each one waits for. Two deadlines cannot be met, and one request would push five projects back. Loading takes about a minute.
 
 The set loads in the workspace's language: English, French, German or Spanish (English for any other language). Titles, descriptions, task labels, incidents and documents are translated. Asset types added by the set are named in that language. The names of companies, people, suppliers and applications stay as they are, and a few local names of the French, Dutch and Italian companies keep their own language. After an erase, a new load comes in the same language.
 

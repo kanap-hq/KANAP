@@ -137,6 +137,7 @@ its own: load the current dataset on a new tenant instead.
    contributors (`people-story.mjs`: twelve skills, three to five each), project
    phases and milestones (`project-timeline.mjs`) and team members, the people
    named on two requests, four dependencies between projects, project costs,
+   the applications each project changes (`PROJECT_APPLICATIONS`),
    logged time (`logged-time.mjs`), two saved versions of the roadmap
    (`roadmap-versions.mjs`) and company allocations on selected
    spend/CAPEX versions. In the interface **Shop prices** (`IF-FROMAGE-014`),
@@ -153,7 +154,7 @@ its own: load the current dataset on a new tenant instead.
    `004` and `014` have a message too. The connection links of file 25 follow
    a path the data can take: a flow between two cloud services has none.
    `network-plan.mjs` holds the network: one block of private addresses per
-   site, eleven subnets, and the addresses of 45 assets, the same as those of
+   site, eleven subnets, and the addresses of 46 assets, the same as those of
    the Netbox test inventory (`netbox/README.md`).
    The IT landscape also includes the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
@@ -302,16 +303,18 @@ load. The days of the week stay as written, so the roadmap tells the same story
 whatever the day (dates of the anchor week):
 
 - the contributors are busy at 80 to 90 % over the first three months, at 65 to
-  80 % up to the ninth, then less and less until the sixteenth. Sophie Laurent
-  and Marc Petit are the busiest;
-- three projects end later than planned: E-invoicing 2026 (PRJ-15, three weeks,
-  held by Sophie Laurent), Supplier contract workspace (PRJ-10, four weeks, held
-  by Isabelle Moreau) and Endpoint Compliance Automation (PRJ-14, five weeks,
-  held by Lucas Bernard);
+  80 % up to the ninth, then less from one quarter to the next until the
+  sixteenth. Sophie Laurent and Marc Petit are the busiest; Catherine Blanc has
+  no IT work before Digital Cheese Passport starts, in the fourth month;
+- the planned dates are those of the version in force, so the board, that version
+  and a simulation nobody changed say the same. Two ends were promised earlier and
+  do not hold: E-invoicing 2026 (PRJ-15, three weeks, held by Sophie Laurent) and
+  Endpoint Compliance Automation (PRJ-14, five weeks, held by Lucas Bernard);
 - E-invoicing 2026 is due on 31 December and Workday Global Rollout on
   12 February. They miss it by two and five weeks, even served first;
-- simulating AI Cheese Grading pushes PostgreSQL 13 Retirement five weeks and
-  Digital Cheese Passport eleven weeks past their planned ends;
+- simulating AI Cheese Grading pushes PostgreSQL 13 Retirement nineteen weeks,
+  Digital Cheese Passport fifteen weeks and three other projects two weeks past
+  their planned ends;
 - four projects start the week after the one they depend on. Branch Network
   Segmentation starts no earlier than 22 February (the `deadline` and `not_before` columns);
 - Territory Planning Cockpit has its lead only, and Enora Le Floch the default
@@ -326,8 +329,9 @@ line only) loads the portfolio as on that day; without it, the day of the run,
 on the server's clock (UTC in the API container): near midnight on a Sunday or
 Monday, a person in another time zone sees the roadmap a week before or after
 the load. The story is drawn for the days right after the load: progress does
-not move by itself, so each week later every gap grows by a week, and after a
-few weeks other projects start to run late.
+not move by itself, and the dates of the version in force leave no margin: a week
+later every gap has grown by a week, and seventeen of the nineteen open projects
+end a week or more after their planned end.
 
 Past events stay in the past whatever the day of the load. The incidents
 (`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move
@@ -347,15 +351,20 @@ outside the summer, three in summer, one between Christmas and New Year). A
 month comes close to the availability of the person, so the **Historical**
 capacity stays close to the **Theoretical** one. A re-run counts the entries a
 person already has on a project and adds only what is missing.
+The two projects that ended in 2025 (Legacy CRM Decommission and Connected cheese
+maturation monitoring) have one entry a week inside their own dates (`pastWork`).
 `__tests__/logged-time.test.mjs` checks these rules.
 
 ## Roadmap versions
 
 The runner validates two versions of the roadmap when the workspace has none:
 the first with three projects at a time for a person, the second, in force, with
-two. Validating a version writes its dates on the projects, so the runner then
-writes the planned dates of the files again: that is what leaves three projects
-late on the roadmap.
+two. The planned dates of the files are those the second version gives: after a
+change of an effort, a team, a score or a dependency, take the new ones from
+`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`, which compares them.
+Validating a version writes its dates on the projects, so the runner then writes
+the dates of the files again: that puts back the two promised ends, and nothing
+else.
 
 Without `--shift-years`, the runner behaves as before outside the portfolio:
 the dates as written, and the `y_*` budget columns read against the current
