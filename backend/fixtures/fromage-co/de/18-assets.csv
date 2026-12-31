@@ -33,7 +33,7 @@ NYC-SW-01;NYC-OFF;Network Switch;prod;false;active;2025-01-01;;;Cisco Meraki;Mer
 NYC-AP-01;NYC-OFF;Access Point;prod;false;active;2025-01-01;;;Cisco Meraki;Meraki MR46 — WLAN-AP für die Büroetage in NYC
 AWS-EC2-BOUTIQUE;AWS-EU;Cloud Instance;prod;true;active;2025-06-15;;;;Web-Schicht von La Boutique: zwei EC2-Knoten hinter einem Load Balancer in eu-west-1
 AWS-RDS-BOUTIQUE;AWS-EU;Cloud Database;prod;false;active;2025-06-15;;;Amazon RDS;Datenbank La Boutique — RDS PostgreSQL 16 Multi-AZ in eu-west-1
-AWS-ECS-API;AWS-EU;Cloud Instance;dev;true;active;2025-09-01;;;;API-Microservices von La Boutique: ECS-Cluster mit zwei Container-Hosts
+AWS-ECS-API;AWS-EU;Cloud Instance;qa;true;active;2025-09-01;;;;Testplattform von La Boutique: ECS-Cluster mit zwei Container-Hosts
 PAR-AD-02;PAR-DC1;Virtual Machine;prod;false;active;2022-01-10;;par-ad-02.fromage-co.local;Windows Server 2022;Zweiter Active-Directory-Domänencontroller + DNS
 PAR-VCENTER-01;PAR-DC1;Virtual Machine;prod;false;active;2023-06-01;;par-vcenter-01.fromage-co.local;;vCenter-Server-Appliance — verwaltet den vSphere-Cluster Paris
 PAR-VSPHERE-CL01;PAR-DC1;Other;prod;true;active;2023-06-01;;;;vSphere-Cluster Paris (HA und DRS), verwaltet von PAR-VCENTER-01 — seine VMs wechseln zwischen den Hosts
@@ -45,5 +45,6 @@ PAR-ERP-QA-01;PAR-DC1;Virtual Machine;qa;false;active;2023-09-01;;par-erp-qa-01.
 PAR-ESX-05;PAR-DC1;Physical Server;prod;false;active;2025-09-01;;par-esx-05.fromage-co.local;VMware ESXi 8.0;Dell PowerEdge R750 — 64 Kerne, 512 GB RAM — dritter Host des vSphere-Clusters Paris, für N+1-Kapazität ergänzt
 AWS-EC2-BOUTIQUE-1;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;Webknoten von La Boutique, EC2 m6i.xlarge, erste Verfügbarkeitszone
 AWS-EC2-BOUTIQUE-2;AWS-EU;Cloud Instance;prod;false;active;2025-06-15;;;Amazon Linux 2023;Webknoten von La Boutique, EC2 m6i.xlarge, zweite Verfügbarkeitszone
-AWS-ECS-API-1;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Container-Host der API von La Boutique, erste Verfügbarkeitszone
-AWS-ECS-API-2;AWS-EU;Cloud Instance;dev;false;active;2025-09-01;;;Amazon Linux 2023;Container-Host der API von La Boutique, zweite Verfügbarkeitszone
+AWS-ECS-API-1;AWS-EU;Cloud Instance;qa;false;active;2025-09-01;;;Amazon Linux 2023;Container-Host der API von La Boutique, erste Verfügbarkeitszone
+AWS-ECS-API-2;AWS-EU;Cloud Instance;qa;false;active;2025-09-01;;;Amazon Linux 2023;Container-Host der API von La Boutique, zweite Verfügbarkeitszone
+PAR-HR-01;PAR-DC1;Virtual Machine;prod;false;active;2019-05-01;;par-hr-01.fromage-co.local;Windows Server 2022;PeopleSoft-Server — Lohnabrechnung der italienischen und der US-Tochter, wird nach deren Umstieg auf Workday abgeschaltet

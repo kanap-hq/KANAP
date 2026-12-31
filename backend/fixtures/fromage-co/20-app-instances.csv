@@ -36,3 +36,4 @@ Frigolane Tracking;prod;;;active;enabled;https://tracking.frigolane.example;;EU-
 Salariane Payroll;prod;;;active;enabled;https://payroll.salariane.example;;EU-Paris;Production payroll service
 La Boutique du Fromage;qa;;;active;enabled;https://test.boutique.fromage-co.example;eu-west-1;;Test instance of the online shop
 SAP Concur;prod;;;active;enabled;;;EU-West;SAP Concur production
+Legacy HR System;prod;;;deprecated;enabled;;;EU-Paris;PeopleSoft production, shared by the Italian and US subsidiaries

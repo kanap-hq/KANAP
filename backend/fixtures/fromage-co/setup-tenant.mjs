@@ -1886,6 +1886,8 @@ const APP_COMPANIES = {
   'Snowflake': ['Fromage & Co SA', 'Kaasmeester BV'],
   'SAP Concur': ['Fromage & Co SA', 'Fromage & Co Inc.'],
   'Zoom Workplace': ['Fromage & Co SA', 'Fromage & Co Inc.'],
+  // The two subsidiaries whose payroll has not moved to Workday yet.
+  'Legacy HR System': ['Formaggio Supremo SRL', 'Fromage & Co Inc.'],
 };
 const APP_DEPARTMENTS = {
   'SAP S/4HANA': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Production', 'Fromage & Co SA::Procurement', 'Fromage & Co SA::Logistics'],
@@ -2625,7 +2627,7 @@ const ASSET_CONTAINS = {
   'PAR-VSPHERE-CL01': [
     'PAR-ERP-01', 'PAR-ERP-02', 'PAR-AD-01', 'PAR-SQL-01', 'PAR-VCENTER-01',
     'PAR-DB-01', 'PAR-APP-01', 'PAR-WEB-01', 'PAR-AD-02', 'PAR-SQL-02',
-    'PAR-MON-01', 'PAR-BKP-01',
+    'PAR-MON-01', 'PAR-BKP-01', 'PAR-HR-01',
   ],
   'PAR-ESX-01': [],
   'PAR-ESX-02': [],
@@ -2660,6 +2662,10 @@ const APP_SERVERS = [
   ['QualityLab LIMS', 'prod', 'PAR-APP-01', 'app'],
   ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web', { name: t('Retail') }],
   ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db', { name: t('Retail') }],
+  ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web', { name: t('Trade') }],
+  ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db', { name: t('Trade') }],
+  ['La Boutique du Fromage', 'qa', 'AWS-ECS-API', 'app'],
+  ['Legacy HR System', 'prod', 'PAR-HR-01', 'app'],
   // On a cluster, the row of the cluster replaces those of its members (an older fixture's rows on
   // PAR-SQL-01, PAR-SQL-02, PAR-ESX-01 and PAR-ESX-02 are deleted when it is written).
   ['CheeseTrack', 'prod', 'PAR-SQL-CL01', 'db'],
@@ -2908,7 +2914,8 @@ const INCIDENT_LINKS = {
     technologies: ['PostgreSQL'],
   },
   'Order confirmations sent to the wrong customers': {
-    applications: ['La Boutique du Fromage'],
+    applications: ['Fromage B2B Portal'],
+    assets: ['PAR-APP-01'],
   },
   'Veeam backup jobs failing on the backup SAN': {
     applications: ['Veeam Backup & Replication'],

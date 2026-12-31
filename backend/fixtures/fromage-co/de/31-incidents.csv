@@ -98,13 +98,13 @@ Das Archivziel hat sich bei der SAN-Migration geändert, und niemand hat den Job
 ## Erkenntnisse
 
 Backup- und Archivjobs sind Produktionsdienste: Ihr Erfolg und der belegte Plattenplatz müssen überwacht werden. Eine Infrastrukturänderung, die ein Ziel verschiebt, muss die Jobs einschließen, die dorthin schreiben. Das telefonische Notverfahren hat funktioniert, aber drei Stunden manueller Bestellungen sind ein Kostenfaktor, den die Portal-Roadmap beseitigen muss.";;false;false;;
-;Bestellbestätigungen an falsche Kunden versendet;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Ein Caching-Fehler im Release des Onlineshops verschickte 214 Bestellbestätigungen mit Name, Adresse und Bestellinhalt eines anderen Kunden.;"## Ausführliche Beschreibung
+;Bestellbestätigungen an falsche Kunden versendet;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Ein Caching-Fehler in einem Release des B2B-Portals verschickte 214 Bestellbestätigungen mit Ansprechpartner, Adresse und Bestellung eines anderen Händlers.;"## Ausführliche Beschreibung
 
-Ein Caching-Fehler im Release des Onlineshops, das am 9. Juli 2026 um 13:40 bereitgestellt wurde, führte dazu, dass 214 Bestellbestätigungen mit Name, Adresse und Bestellinhalt eines anderen Kunden verschickt wurden. Die ersten Meldungen erreichten den Kundenservice um 15:30. Das Release wurde um 15:45 zurückgerollt, die E-Mail-Warteschlange um 16:10 gestoppt. Die betroffenen Kunden wurden am 10. Juli per E-Mail informiert, die CNIL am 11. Juli um 10:00 benachrichtigt. Der Vorfall wurde am 24. Juli geschlossen, nachdem die Korrektur und die Meldung geprüft worden waren.
+Ein Caching-Fehler im Release des B2B-Portals, das am 9. Juli 2026 um 13:40 bereitgestellt wurde, führte dazu, dass 214 Bestellbestätigungen mit Ansprechpartner, Adresse und Bestellinhalt eines anderen Händlers verschickt wurden. Die ersten Meldungen erreichten den Kundenservice um 15:30. Das Release wurde um 15:45 zurückgerollt, die E-Mail-Warteschlange um 16:10 gestoppt. Die betroffenen Kunden wurden am 10. Juli per E-Mail informiert, die CNIL am 11. Juli um 10:00 benachrichtigt. Der Vorfall wurde am 24. Juli geschlossen, nachdem die Korrektur und die Meldung geprüft worden waren.
 
 ## Auswirkungen
 
-- 214 Kunden erhielten eine Bestätigungs-E-Mail mit personenbezogenen Daten eines anderen Kunden: Name, Adresse und Bestellinhalt.
+- 214 Händler erhielten eine Bestätigungs-E-Mail mit personenbezogenen Daten eines anderen Händlers: Name des Ansprechpartners, Adresse und Bestellinhalt.
 - Es wurden keine Zahlungsdaten, Passwörter oder Bankdaten offengelegt.
 - Der Kundenservice bearbeitete Anrufe und E-Mails der betroffenen Kunden. Ein Missbrauch der Daten wurde nicht festgestellt.
 
