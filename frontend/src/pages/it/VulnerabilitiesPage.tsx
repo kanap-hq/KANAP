@@ -2230,9 +2230,9 @@ export default function VulnerabilitiesPage() {
             <UpdateCvesPanel outcome={openOutcome} exploitedOnly={exploitedOnly} covered={!!openCve} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>
         )}
-        {!openCve && !openUnverified && !openOutcome && openUpdate && (
-          <Box sx={detailDrawerShellSx} role="region" aria-label={updateName(openUpdate)}>
-            <UpdateDetailPanel update={openUpdate} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
+        {!openUnverified && !openOutcome && openUpdate && (
+          <Box key={openUpdate.id} sx={openCve ? { display: 'none' } : detailDrawerShellSx} role="region" aria-label={updateName(openUpdate)}>
+            <UpdateDetailPanel update={openUpdate} covered={!!openCve} params={updateParams} refreshKey={refreshKey} onOpenCve={setOpenCve} onClose={closeDrawer} />
           </Box>
         )}
       </Drawer>
