@@ -19,6 +19,7 @@ import { normalizeMarkdownRichText } from '../common/markdown-worker';
 import { exportCatalogLabelsIn, findCatalogOption, offeredCatalogList, requireImportCatalogs, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
 import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/integrated-document-bodies';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, isReservedIncidentStatusMove } from './incident.entity';
+import { INCIDENT_DURATION_WORDS, incidentDurationText } from './incident-duration';
 import { incidentVisibleToViewer, type IncidentViewer, type IncidentVisibilityRow } from './incident-visibility';
 import { numberedReference } from '../common/csv-sheet/master-data';
 
@@ -43,6 +44,12 @@ const INCIDENT_CSV_HEADERS: Record<string, Record<CsvLanguage, string>> = {
   detected_at: { en: 'Detected', fr: 'Détecté', de: 'Erkannt', es: 'Detectado' },
   resolved_at: { en: 'Resolved', fr: 'Résolu', de: 'Behoben', es: 'Resuelto' },
   closed_at: { en: 'Closed', fr: 'Clôturé', de: 'Geschlossen', es: 'Cerrado' },
+  duration: {
+    en: INCIDENT_DURATION_WORDS.en.label,
+    fr: INCIDENT_DURATION_WORDS.fr.label,
+    de: INCIDENT_DURATION_WORDS.de.label,
+    es: INCIDENT_DURATION_WORDS.es.label,
+  },
   reporter: { en: 'Reporter', fr: 'Déclarant', de: 'Melder', es: 'Notificante' },
   owner: { en: 'Owner', fr: 'Responsable', de: 'Verantwortlicher', es: 'Responsable' },
   description: { en: 'Description', fr: 'Description', de: 'Beschreibung', es: 'Descripción' },
@@ -609,6 +616,18 @@ export const incidentCsvConfig: CsvEntityConfig = {
     dateTimeField('detected_at', 'Detected', 'Timeline'),
     dateTimeField('resolved_at', 'Resolved', 'Timeline'),
     dateTimeField('closed_at', 'Closed', 'Timeline'),
+    {
+      csvColumn: 'duration',
+      entityProperty: 'duration',
+      type: CsvFieldType.COMPUTED,
+      exportable: true,
+      importable: false,
+      defaultExport: true,
+      label: 'Duration',
+      group: 'Timeline',
+      exportFn: (entity: any, context: CsvExportContext) =>
+        incidentDurationText(entity.detected_at, entity.resolved_at, context.language),
+    },
     {
       csvColumn: 'reporter',
       entityProperty: 'reporter_user_id',
