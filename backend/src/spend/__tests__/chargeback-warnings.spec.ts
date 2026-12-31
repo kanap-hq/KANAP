@@ -1,7 +1,8 @@
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import { backendPath } from '../../common/__tests__/backend-root';
-import { allocationFailureReason } from '../chargeback-report.service';
+import { chargebackWarningWords } from '../../ai/query/ai-chargeback.query';
+import { allocationFailureReason, type ChargebackWarning } from '../chargeback-report.service';
 import { turnoverFxMissingAllMessage, type TurnoverFxMissingWarning } from '../allocation-distribution';
 
 /** The calculator's English `error` becomes a code. A message this report does not know stays as text. */
@@ -115,10 +116,36 @@ function testEveryCalculatorMessageHasACode() {
   }
 }
 
+/** Every code of the report, each with its own sentence for the assistant. The record fails to compile when a code is missing. */
+function testEveryWarningHasASentence() {
+  const items = [{ companyId: 'ny', companyName: 'New York', currency: 'USD', year: 2026 }];
+  const line = { item: 'Payroll', year: 2026 };
+  const warnings: Record<ChargebackWarning['code'], ChargebackWarning> = {
+    turnover_fx_missing: { code: 'turnover_fx_missing', items, reportingCurrency: 'EUR' },
+    turnover_ratio_fx_missing: { code: 'turnover_ratio_fx_missing', items, reportingCurrency: 'EUR' },
+    amount_fx_missing: { code: 'amount_fx_missing', items: [{ currency: 'USD', year: 2026, lines: 1 }], reportingCurrency: 'EUR' },
+    stored_allocation_used: { code: 'stored_allocation_used', ...line, reason: { code: 'select_company' } },
+    allocations_skipped: { code: 'allocations_skipped', ...line, reason: { code: 'select_company' } },
+    missing_paying_company: { code: 'missing_paying_company', ...line },
+  };
+  const sentences = Object.entries(warnings).map(([code, warning]) => {
+    assert.equal(warning.code, code);
+    const text = chargebackWarningWords(warning);
+    assert.ok(!text.includes(code) && text !== 'A line of the report could not be fully counted.', `${code} has its sentence`);
+    return text;
+  });
+  assert.equal(new Set(sentences).size, sentences.length, 'no two codes share a sentence');
+  assert.equal(
+    chargebackWarningWords(warnings.turnover_ratio_fx_missing),
+    'New York receives its share of the costs. Only its IT costs vs turnover ratio is missing: no exchange rate from USD to EUR for 2026.',
+  );
+}
+
 function main() {
   testKnownReasons();
   testStoredSuffix();
   testEveryCalculatorMessageHasACode();
+  testEveryWarningHasASentence();
   console.log('chargeback-warnings.spec: ok');
 }
 
