@@ -390,6 +390,36 @@ async function testBudgetFile(h: Harness, runner: QueryRunner, s: Seed) {
  * the applications: a column named like a template column is read unmapped, its `-` clears the stored
  * value, a blank cell keeps it; the card counts the value cleared and its approval sentence says it.
  */
+/**
+ * E-mail columns that hold people's names: the check says it in one message per column, with the lines
+ * of the person's file, never one unknown address per name; an unknown address keeps its own error.
+ */
+async function testNamesInEmailColumns(h: Harness, runner: QueryRunner, s: Seed) {
+  const admin = ctx(runner, s, 'admin');
+  const people = ['Lucas Bernard', 'Eva Müller', 'inconnu@nulle-part.example', 'Anne-Marie Le Goff'];
+  for (const [key, title, column] of [
+    ['applications', 'name', 'business_owner_email_1'],
+    ['tasks', 'title', 'assignee_email'],
+    ['budget_lines', 'name', 'owner_it_email'],
+  ]) {
+    const file = attach(h, `${key} noms.csv`, ['Titre;Responsable', ...people.map((person, index) => `Noms ${key} ${index};${person}`)].join('\n'));
+    const card = await h.previews.createPreview(admin, 'prepare_import_mapping', {
+      attachment_id: file, entity_type: key, columns: [{ column: title, source: 1, confidence: 'high' }, { column, source: 2, confidence: 'high' }],
+    });
+    await h.previews.rejectPreview(admin, card.preview_id);
+    const { read_errors: readErrors, validation } = card.import_mapping;
+    assert.equal(readErrors[column], 'names-not-emails', key);
+    // A task's unknown person is a warning, the others are errors.
+    const { errors: refused, warnings } = validation.report.file ?? validation.report;
+    const errors = [...refused, ...(Array.isArray(warnings) ? warnings : [])].filter((error: any) => error.column === column || /@|Bernard/i.test(JSON.stringify(error)));
+    assert.deepEqual(errors.filter((error: any) => error.code === 'CSV_NAMES_NOT_EMAILS').map((error: any) => [error.row ?? error.line, error.column, error.params]),
+      [[0, column, { lines: '2, 3, 5' }]], `${key}: ${JSON.stringify(errors)}`);
+    assert.doesNotMatch(JSON.stringify(errors), /Bernard/i, `${key}: no error on a name`);
+    assert.equal(errors.length, 2, `${key}: the unknown address keeps its error: ${JSON.stringify(errors)}`);
+  }
+  console.log('  e-mail columns that hold names: one message per column: OK');
+}
+
 async function testApplicationsClear(h: Harness, runner: QueryRunner, s: Seed) {
   const admin = ctx(runner, s, 'admin');
   await runner.query(
@@ -1412,6 +1442,7 @@ async function run() {
       await testIncidentRights(harness, runner, s);
       await testBudgetFile(harness, runner, s);
       await testApplicationsClear(harness, runner, s);
+      await testNamesInEmailColumns(harness, runner, s);
       await testFiveOwners(harness, runner, s);
       await testSuppliers(harness, runner, s);
       await testSupplierNamesBeyondCase(harness, runner, s);

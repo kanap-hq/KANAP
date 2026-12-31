@@ -66,9 +66,10 @@ export type AiImportCellResult =
 
 /**
  * Why a whole column reads no cell: its dates use both orders, its numbers both decimal marks, or a
- * column of references holds a value without the family's prefix.
+ * column of references holds a value without the family's prefix. `names-not-emails`: a column of
+ * e-mails holds people's names, which the import never looks up (`holdNames`); its addresses are read.
  */
-export type AiImportColumnReadError = 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix';
+export type AiImportColumnReadError = 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix' | 'names-not-emails';
 
 /** How a column's cells convert, settled once on the whole column (the date order, the decimal mark). */
 export interface AiImportColumnReader {
@@ -81,6 +82,17 @@ export interface AiImportColumnReader {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIST_SEPARATOR = /\s*[,;]\s*/;
+/** A person's name: two to six words of letters, a comma or a last mention in brackets allowed (`Müller, Eva (IT)`). */
+const PERSON_NAME = /^[\p{L}\p{M}'’.-]+(?:,?\s+[\p{L}\p{M}'’.-]+){1,5}(?:\s*\([^)]*\))?$/u;
+
+export function isPersonName(value: string): boolean {
+  return PERSON_NAME.test(value.trim());
+}
+
+/** Whether the values an e-mail column did not read are people's names, for more than half of them. */
+export function holdNames(unread: readonly string[]): boolean {
+  return unread.filter(isPersonName).length * 2 > unread.length;
+}
 
 function cellText(cell: SheetCell | undefined): string {
   return cell ? sheetCellText(cell).trim() : '';

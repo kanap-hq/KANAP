@@ -637,6 +637,32 @@ async function testAFrenchTaskFileShowsLabels() {
   console.log('  a French task file: En cours, Bloquant: OK');
 }
 
+/**
+ * An e-mail column of the template whose file column holds people's names: the card says so once for
+ * the column, and Kad is told to ask for the addresses or leave the column empty. Every import.
+ */
+async function testNamesInAnEmailColumn() {
+  const people = 'Titre,Responsable\nPoser la baie,Jean Dupont\nCâbler,"Müller, Eva"\nTester,Anne-Marie Le Goff (DSI)\nRelire,jean@example.com\nLivrer,\n';
+  const prepare = async (csv: string, entity_type = 'tasks', column = 'assignee_email', title = 'title') => {
+    const { previews, context } = createImport({ [FILE]: { csv, filename: 'taches.csv' } }, { tasks: 'admin', applications: 'admin' });
+    return previews.createPreview(context, 'prepare_import_mapping', {
+      attachment_id: FILE, entity_type,
+      columns: [{ column: title, source: 1, confidence: 'high' }, { column, source: 2, confidence: 'high' }],
+    });
+  };
+  for (const [entity, column, title] of [['tasks', 'assignee_email', 'title'], ['applications', 'business_owner_email_1', 'name']]) {
+    const dto = await prepare(people, entity, column, title);
+    assert.deepEqual(dto.import_mapping!.read_errors, { [column]: 'names-not-emails' }, entity);
+    assert.deepEqual(dto.import_mapping!.unread_values[column], ['Jean Dupont', 'Müller, Eva', 'Anne-Marie Le Goff (DSI)'], 'the names, for the addresses the person gives');
+    assert.match(dto.assistant_note!, /holds people's names.*e-mail address.*`values`.*`left_aside`/s, 'what Kad offers');
+  }
+  // Addresses mistyped, logins and placeholders are no names: read as before.
+  const others = await prepare('Titre,Responsable\nA,jean@example\nB,jdupont\nC,N/A\n');
+  assert.deepEqual(others.import_mapping!.read_errors, {});
+  assert.equal(others.assistant_note, undefined);
+  console.log('  names in an e-mail column: said once: OK');
+}
+
 async function rejects(promise: Promise<unknown>, pattern: RegExp, what: string) {
   await assert.rejects(promise, (error: any) => {
     const message = String(error?.response?.message ?? error?.message ?? error);
@@ -1196,6 +1222,7 @@ async function run() {
     await testCleanFile();
     await testMessyFile();
     await testAFrenchTaskFileShowsLabels();
+    await testNamesInAnEmailColumn();
     await testUnknownColumns();
     await testRights();
     await testTemplateNamesTheLanguageToWriteIn();

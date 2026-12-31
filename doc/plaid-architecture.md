@@ -1462,7 +1462,10 @@ value map applies to every kind of column, and `""` leaves a cell blank, except
 on a budget file's supplier and dimension columns: there the file keeps the
 person's value and the map goes to the check as proposals (below). Names of
 other records (a company, a server, a person) are copied as written: the import
-checks them when it runs. The `<attached_table>` summary gives the model the
+checks them when it runs. A column of e-mail addresses whose unread values are
+mostly people's names has the read error `names-not-emails`: the card says it once,
+and the card's `assistant_note` tells the model to ask for the addresses or leave the
+column empty (nobody is found by name). The `<attached_table>` summary gives the model the
 headers, the column types, the first ten rows with their lines of the file and,
 for a file longer than that, the distinct values of each text column whose
 values repeat (half of them distinct at most), with their number of rows: 40 per

@@ -13,7 +13,7 @@ import { AI_IMPORT_PER_ROW_COLUMNS, isImportMatchedColumn } from './ai-import-ta
 import { accentFreeKey, proposalFor } from '../../common/name-matching';
 import type { CsvEntityConfig } from '../../common/csv/csv-field.types';
 import { numberedListColumnOf, numberedListHeader } from '../../common/csv/csv-numbered-lists';
-import { AiImportCellResult, AiImportColumnKind, AiImportColumnReadError, AiImportColumnRule, columnReader } from './ai-import-convert';
+import { AiImportCellResult, AiImportColumnKind, AiImportColumnReadError, AiImportColumnRule, columnReader, holdNames } from './ai-import-convert';
 
 /** The first rows the card shows: rows the model already read in the file's summary. */
 export const IMPORT_MAPPING_SAMPLE_ROWS = 5;
@@ -412,6 +412,9 @@ export function buildImportMapping(
     if (examples.length > 0) unreadValues[column.column] = examples;
     if (inPersonZone && filled > 0) personZoneRead = true;
     if (reader.error) readErrors[column.column] = reader.error;
+    else if (column.kind === 'email' && holdNames(results.flatMap((result) => (result.status === 'unread' ? [result.raw] : [])))) {
+      readErrors[column.column] = 'names-not-emails';
+    }
     columns.push({
       column: column.column, title: column.title, required: column.required, kind: column.kind,
       source: { position, header: headerOf(grid, position) }, value: null, confidence: entry.confidence,

@@ -60,6 +60,15 @@ const PrepareImportMappingInputSchema = z.object({
       + 'an empty column, or a column whose effect the message does not mention.'),
 });
 
+/** What Kad offers when e-mail columns of the file hold people's names: the import finds people by address only. */
+function namesInEmailColumnsNote(mapping: AiImportMappingPreviewDto): string | undefined {
+  const titles = mapping.columns.filter((column) => mapping.read_errors?.[column.column] === 'names-not-emails').map((column) => `"${column.title}"`);
+  if (titles.length === 0) return undefined;
+  return `The file column read for ${titles.join(', ')} holds people's names, and the import expects the e-mail address of each person. `
+    + 'Say it in one sentence, not name by name, and offer two ways: the person gives the addresses (map each name to its address in `values`), '
+    + 'or the column stays empty (leave it out of `columns` and name it in `left_aside`). Never look for the people by their names, nor guess an address.';
+}
+
 function stringOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -291,6 +300,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
     const refused = preview.status === 'failed' && mapping?.result && !mapping.result.ok
       ? importRefusalText(language, mapping.result, new Map(mapping.columns.map((column) => [column.column, column.title])))
       : '';
+    const assistantNote = mapping && preview.status === 'pending' ? namesInEmailColumnsNote(mapping) : undefined;
 
     let summary: string;
     if (language === 'en') {
@@ -322,6 +332,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
       changes: {},
       summary,
       ...(mapping ? { importMapping: mapping } : {}),
+      ...(assistantNote ? { assistantNote } : {}),
     };
   }
 

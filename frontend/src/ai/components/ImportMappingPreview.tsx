@@ -200,7 +200,7 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
                         {readError && (
                           <Box sx={{ color: 'kanap.orangeText' }}>{t(`ai:previewCard.importMapping.readErrors.${readError}`)}</Box>
                         )}
-                        {!readError && column.unread > 0 && (
+                        {(!readError || readError === 'names-not-emails') && column.unread > 0 && (
                           <Box sx={{ color: 'kanap.orangeText' }}>
                             {t('ai:previewCard.importMapping.unread', { count: column.unread })}
                             {unreadValues.length > 0 && (

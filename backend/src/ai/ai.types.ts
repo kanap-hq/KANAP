@@ -569,9 +569,10 @@ export type AiImportMappingPreviewDto = {
   unread_values: Record<string, string[]>;
   /**
    * Why a column reads no cell at all, by column: its dates use both orders, its numbers both decimal
-   * marks, or a column of references holds a value without the family's prefix.
+   * marks, or a column of references holds a value without the family's prefix. `names-not-emails`: a
+   * column of e-mails holds people's names; `unread` counts them and its addresses are read.
    */
-  read_errors: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix'>;
+  read_errors: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix' | 'names-not-emails'>;
   /**
    * The titles of the columns the import matches that the mapping does not fill (an application's
    * supplier found by its publisher), by column: the card names every column by its title. Absent when none.

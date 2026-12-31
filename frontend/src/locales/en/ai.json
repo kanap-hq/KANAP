@@ -399,7 +399,8 @@
       "readErrors": {
         "mixed-date-orders": "Dates written day first and month first",
         "mixed-decimal-marks": "Numbers written with a decimal comma and a decimal point",
-        "reference-without-prefix": "Values without the reference prefix: not read"
+        "reference-without-prefix": "Values without the reference prefix: not read",
+        "names-not-emails": "This column contains names: the import expects addresses"
       }
     },
     "importRun": {

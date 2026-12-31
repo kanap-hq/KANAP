@@ -151,6 +151,7 @@
   "CSV_VALUE_REQUIRED": "Se requiere un valor.",
   "CSV_VALUE_ONE_REQUIRED": "Rellene al menos una columna {{column}}.",
   "CSV_VALUE_CANNOT_BE_CLEARED": "Este valor no se puede vaciar.",
+  "CSV_NAMES_NOT_EMAILS": "Nombres en lugar de direcciones. Líneas: {{lines}}.",
   "CSV_NUMBER_CANNOT_BE_CLEARED": "Este número no se puede vaciar. Escriba 0 para ponerlo a cero o deje la celda vacía para conservar el valor guardado.",
   "CSV_NUMBER_INVALID": "«{{value}}» no es un número.",
   "CSV_DATE_INVALID": "«{{value}}» no es una fecha. Use 2026-09-02 o 02/09/2026.",
