@@ -3,9 +3,11 @@ import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import type { QueryRunner } from 'typeorm';
+import type { EntityManager, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
+import { incidentViewerFromContext, auditLogIncidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
+import { countChangesSinceCreation } from '../../common/creation/creation-changes';
 import { RecordHistoryService, type RecordHistoryChange, type RecordHistoryContext } from '../record-history.service';
 import { audit, seedHistoryData, seedPerson, type HistorySeed, type Level, type Person } from './record-history.fixtures';
 
@@ -14,8 +16,10 @@ import { audit, seedHistoryData, seedPerson, type HistorySeed, type Level, type 
 // - on the record left, removed with the record it went to; on the other, added with the one it left;
 // - the same on every record that holds tasks (project, contract, budget line, incident), and a task
 //   simply attached or detached reads without another record;
-// - the other record is named with the reader's rights only: module, data access, confidential
-//   incident, neighbouring workspace;
+// - the other record is named with the reader's rights only: module, data access, neighbouring
+//   workspace;
+// - a task gone to an incident the reader may not see, or come from one, has no line at all, on no
+//   page, in no count, and does not date the other record;
 // - the page of a record on a journal of many rows reads these moves through the existing indexes;
 // - the record left is dated by the move, as the one reached.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
@@ -29,7 +33,10 @@ type Row = Record<string, unknown>;
 type Related = { type: string; id: string } | null;
 type Seeded = { data: HistorySeed; projectB: string; secret: string; reader: Person; reporter: Person; limited: Person };
 
-async function history(person: Person, tenantId: string, table: string, id: string, permissions = ALL, limited = false): Promise<RecordHistoryChange[]> {
+type Reading = { person: Person; tenantId: string; permissions?: Record<string, Level>; limited?: boolean };
+
+/** One read of a person, in its own transaction, under their data access. */
+async function reading<T>({ person, tenantId, permissions = ALL, limited = false }: Reading, read: (ctx: RecordHistoryContext, manager: EntityManager) => Promise<T>): Promise<T> {
   const runner = dataSource.createQueryRunner();
   await runner.connect();
   await runner.startTransaction();
@@ -40,12 +47,16 @@ async function history(person: Person, tenantId: string, table: string, id: stri
       assert.equal(rows[0]?.mode, 'limited', 'the transaction takes the limited role');
     }
     const ctx: RecordHistoryContext = { tenantId, userId: person.id, isAdmin: false, permissions, manager: runner.manager };
-    const page = await new RecordHistoryService().list(ctx, table, id, { limit: '100' });
-    return page.items.flatMap((item) => item.changes);
+    return await read(ctx, runner.manager);
   } finally {
     await runner.rollbackTransaction().catch(() => undefined);
     await runner.release();
   }
+}
+
+async function history(person: Person, tenantId: string, table: string, id: string, permissions = ALL, limited = false): Promise<RecordHistoryChange[]> {
+  const page = await reading({ person, tenantId, permissions, limited }, (ctx) => new RecordHistoryService().list(ctx, table, id, { limit: '100' }));
+  return page.items.flatMap((item) => item.changes);
 }
 
 /** The sentences on one task: `+T-50 <PRJ-7`, `-T-50 >a contract`. */
@@ -100,6 +111,9 @@ async function seedMoves(runner: QueryRunner, tenantId: string, foreign: { proje
   await through(55, [a, { type: 'incident', id: secret }]);
   await through(56, [a, { type: 'project', id: foreign.project }]);
   await through(57, [a, { type: 'project', id: randomUUID() }]);
+  await through(59, [{ type: 'incident', id: secret }, a]);
+  await through(60, [a, { type: 'incident', id: secret }, b]);
+  await through(61, [line, { type: 'incident', id: secret }]);
   // An older row without its state before, and an update that keeps the record.
   const kept = await through(58, [a]);
   const row = { related_object_type: 'project', related_object_id: data.project };
@@ -149,7 +163,7 @@ async function testTaskHistory({ data, reader }: Seeded) {
   console.log('  the history of the task is unchanged: OK');
 }
 
-async function testRights({ data, projectB, secret, reader, reporter, limited }: Seeded, foreign: { data: HistorySeed; reader: Person }) {
+async function testRights({ data, projectB, reader, limited }: Seeded, foreign: { data: HistorySeed; reader: Person }) {
   const silent = (changes: RecordHistoryChange[], names: string[]) => {
     const text = JSON.stringify(changes);
     for (const name of names) assert.ok(!text.includes(name), `not in the answer: ${name}`);
@@ -168,10 +182,7 @@ async function testRights({ data, projectB, secret, reader, reporter, limited }:
   silent(line, ['Beta line', 'BL-3', data.hiddenLine]);
   assert.ok(said(await history(reader, data.tenantId, 'spend_items', data.opexLine), 'T-54').includes('-T-54 >BL-3'), 'with access to all data: the line');
 
-  // A confidential incident: nothing of it, and the task that now belongs to it is not named either.
   const outsider = await history(reader, data.tenantId, 'portfolio_projects', data.project);
-  silent(outsider, ['Breach', 'INC-41', secret, 'Task 55', 'T-55']);
-  assert.ok(said(await history(reporter, data.tenantId, 'portfolio_projects', data.project), 'T-55').includes('-T-55 >INC-41'), 'its reporter reads both');
 
   // The neighbouring workspace: a payload that names its project names nothing, and its rows stay its own.
   assert.ok(said(outsider, 'T-56').some((text) => /^-T-56 >a (deleted )?project$/.test(text)), 'a project of another workspace is not named');
@@ -182,9 +193,80 @@ async function testRights({ data, projectB, secret, reader, reporter, limited }:
   console.log('  the other record follows the module, the data access, the confidentiality and the workspace: OK');
 }
 
-/** The record a task leaves is dated by the move, as the record it reaches. */
-async function testDates({ data, projectB, reader }: Seeded) {
+/**
+ * A task gone to an incident the person may not see, or come from it: no line on the other record,
+ * not even an unnamed one, whatever the page is cut at, in the counts read before "Cancel creation"
+ * nor in the audit log. Those who read the incident read every line.
+ */
+async function testHiddenIncident({ data, projectB, secret, reader, reporter, limited }: Seeded) {
+  const { tenantId, project } = data;
+  const tasks = (changes: RecordHistoryChange[]) => changes.filter((change) => change.field === 'task');
+  const unnamed = (changes: RecordHistoryChange[]) => tasks(changes).filter((change) => (
+    [change.before, change.after].some((value: any) => value?.hidden) || [change.movedFrom, change.movedTo].some((value: any) => value?.hidden && value.kind === 'incident')
+  ));
+  const outsider = await history(reader, tenantId, 'portfolio_projects', project);
+  assert.deepEqual(unnamed(outsider), [], 'no unnamed task, no unnamed incident');
+  for (const word of ['Breach', 'INC-41', secret, 'T-55', 'T-59']) assert.ok(!JSON.stringify(outsider).includes(word), word);
+  assert.deepEqual(said(outsider, 'T-60'), ['+T-60'], 'a task that is now on a record they read keeps its other lines');
+  assert.deepEqual(said(await history(reader, tenantId, 'portfolio_projects', projectB), 'T-60'), []);
+
+  const [{ ids: quiet }] = await seed(tenantId, (runner) => runner.query(
+    `SELECT array_agg(a.id) AS ids FROM audit_log a JOIN tasks t ON t.id = a.record_id AND t.tenant_id = a.tenant_id WHERE a.tenant_id = $1 AND t.item_number = 61`, [tenantId],
+  )) as Array<{ ids: string[] }>;
+  assert.equal(quiet.length, 2);
+  for (const access of [
+    { person: reader }, { person: limited, permissions: { tasks: 'reader', budget: 'reader' } as Record<string, Level>, limited: true },
+  ]) {
+    const page = await reading({ tenantId, ...access }, (ctx) => new RecordHistoryService().list(ctx, 'spend_items', data.opexLine, { limit: '100' }));
+    assert.ok(!page.items.some((entry) => quiet.includes(entry.id)), 'nor on a budget line, whatever the data access');
+  }
+
+  // Its reporter, and the administrators of the register, read both sides.
+  for (const [person, permissions] of [[reporter, ALL], [reader, { ...ALL, incidents: 'admin' as Level }]] as const) {
+    const a = await history(person, tenantId, 'portfolio_projects', project, permissions);
+    assert.deepEqual(said(a, 'T-55'), ['-T-55 >INC-41', '+T-55']);
+    assert.deepEqual(said(a, 'T-59'), ['+T-59 <INC-41']);
+    assert.deepEqual(said(a, 'T-60'), ['-T-60 >INC-41', '+T-60']);
+    assert.deepEqual(said(await history(person, tenantId, 'portfolio_projects', projectB, permissions), 'T-60'), ['+T-60 <INC-41']);
+  }
+
+  // Cut one entry at a time: each page holds one, and the last page says it is the last.
+  const pages = await reading({ person: reader, tenantId }, async (ctx) => {
+    const found: number[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: { items: unknown[]; nextCursor: string | null } = await new RecordHistoryService().list(ctx, 'portfolio_projects', projectB, { limit: '1', ...(cursor ? { cursor } : {}) });
+      found.push(page.items.length);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return found;
+  });
+  assert.deepEqual(pages, [1], 'the newest row, hidden, leaves no empty page');
+
+  const counted = (person: Person) => reading({ person, tenantId }, async (ctx, manager) => (
+    (await countChangesSinceCreation(manager, tenantId, 'portfolio_projects', project, { viewer: incidentViewerFromContext(ctx) })).children.task
+  ));
+  assert.equal((await counted(reporter)) - (await counted(reader)), 4, 'the count before a cancel leaves the same four rows out');
+
+  const logged = (viewer: IncidentViewer) => reading({ person: reader, tenantId }, async (_ctx, manager) => {
+    const params: unknown[] = [tenantId];
+    const visible = auditLogIncidentVisibilitySql('a', viewer, tenantId, params);
+    const rows: Array<{ n: number }> = await manager.query(
+      `SELECT DISTINCT (coalesce(a.after_json, a.before_json) ->> 'item_number')::int AS n FROM audit_log a
+        WHERE a.tenant_id = $1 AND a.table_name = 'tasks'
+          AND (a.before_json ->> 'related_object_id' = '${secret}' OR a.after_json ->> 'related_object_id' = '${secret}')${visible} ORDER BY 1`, params,
+    );
+    return rows.map((row) => row.n);
+  });
+  assert.deepEqual(await logged({ userId: reader.id, isAdmin: false }), [], 'the audit log leaves out the same rows');
+  assert.deepEqual(await logged({ userId: reporter.id, isAdmin: false }), [55, 59, 60, 61]);
+  console.log('  a task gone to an incident the reader may not see, or come from it, has no line: OK');
+}
+
+/** The record a task leaves is dated by the move, as the record it reaches; not by one a confidential incident is part of. */
+async function testDates({ data, projectB, secret, reader }: Seeded) {
   const old = '2020-01-02T03:04:05.000Z';
+  const year = (rows: Array<{ id: string; updated_at: Date }>, id: string) => new Date(rows.find((row) => row.id === id)!.updated_at).getFullYear();
   const dates = await seed(data.tenantId, async (runner) => {
     const [{ id, row }]: Array<{ id: string; row: Row }> = await runner.query(
       `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id)
@@ -195,7 +277,24 @@ async function testDates({ data, projectB, reader }: Seeded) {
     return runner.query(`SELECT id, updated_at FROM portfolio_projects WHERE tenant_id = $1`, [data.tenantId]) as Promise<Array<{ id: string; updated_at: Date }>>;
   });
   for (const id of [data.project, projectB]) {
-    assert.ok(new Date(dates.find((row) => row.id === id)!.updated_at).getFullYear() > 2020, 'both projects are dated by the move');
+    assert.ok(year(dates, id) > 2020, 'both projects are dated by the move');
+  }
+  // Their date is read by people who may not see the incident: it would tell them of the move.
+  for (const [number, before, after] of [[71, 'project', 'incident'], [72, 'incident', 'project']] as const) {
+    const quiet = await seed(data.tenantId, async (runner) => {
+      const ids = { project: data.project, incident: secret };
+      const [{ id, row }]: Array<{ id: string; row: Row }> = await runner.query(
+        `INSERT INTO tasks (tenant_id, item_number, title, related_object_type, related_object_id)
+         VALUES ($1, $2, 'Quiet', $3, $4) RETURNING id, to_jsonb(tasks) AS row`, [data.tenantId, number, after, ids[after]],
+      );
+      for (const table of ['portfolio_projects', 'incidents']) await runner.query(`UPDATE ${table} SET updated_at = $2 WHERE tenant_id = $1`, [data.tenantId, old]);
+      await audit(runner, { table: 'tasks', recordId: id, action: 'update', before: { ...row, related_object_type: before, related_object_id: ids[before] }, after: row, userId: reader.id });
+      return runner.query(
+        `SELECT id, updated_at FROM portfolio_projects WHERE tenant_id = $1 UNION ALL SELECT id, updated_at FROM incidents WHERE tenant_id = $1`, [data.tenantId],
+      ) as Promise<Array<{ id: string; updated_at: Date }>>;
+    });
+    assert.equal(year(quiet, data.project), 2020, `${before} to ${after}: the project keeps its date`);
+    assert.ok(year(quiet, secret) > 2020, `${before} to ${after}: the incident is dated`);
   }
   console.log('  the record left and the record reached are dated: OK');
 }
@@ -214,6 +313,7 @@ async function run() {
     await testBothSides(seeded);
     await testTaskHistory(seeded);
     await testRights(seeded, foreign);
+    await testHiddenIncident(seeded);
     await testDates(seeded);
     console.log('record-history-task-moves.integration.spec: ok');
   } finally {

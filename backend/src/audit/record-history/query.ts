@@ -1,3 +1,4 @@
+import { auditLogIncidentVisibilitySql, type IncidentViewer } from '../../incidents/incident-visibility';
 import {
   payloadKeyExpression,
   recordHistoryPayloadKeyReads,
@@ -90,6 +91,9 @@ function recordChildLabels(entry: RecordHistoryRecord): string[] {
 /**
  * The page query: its branches and their parameters. `closedLabels` are child labels this
  * reader may not read (a contract's documents, see `contractClosedLabels`): no branch reads them.
+ * With a `viewer`, the rows of other records that tell of an incident this person may not see are
+ * left out by the audit log's own rule, in each branch, so that the page is cut on what is left. The
+ * record's own rows need no rule: its page is open to the reader.
  */
 export function auditPageQuery(
   entry: RecordHistoryRecord,
@@ -98,6 +102,7 @@ export function auditPageQuery(
   cursor: AuditCursor | null,
   fetch: number,
   closedLabels: readonly string[] = [],
+  viewer?: IncidentViewer | null,
 ): AuditPageQuery {
   const open = (label: string) => !closedLabels.includes(label);
   const recordLabels = Array.from(new Set([...entry.auditLabels, ...recordChildLabels(entry).filter(open)])).sort();
@@ -115,17 +120,18 @@ export function auditPageQuery(
     entry.table,
     childLabels,
   ];
+  const visible = viewer ? auditLogIncidentVisibilitySql('a', viewer, tenantId, params) : '';
   const branches = [
     branch(`a.tenant_id = $1 AND a.table_name = ANY($2::text[]) AND a.record_id = $3::uuid`),
-    branch(`a.tenant_id = $1 AND a.parent_table = $7 AND a.parent_id = $3::uuid AND a.table_name = ANY($8::text[])`),
+    branch(`a.tenant_id = $1 AND a.parent_table = $7 AND a.parent_id = $3::uuid AND a.table_name = ANY($8::text[])${visible}`),
   ];
-  if (childLabels.includes('tasks')) branches.push(branch(LEFT_TASKS));
+  if (childLabels.includes('tasks')) branches.push(branch(`${LEFT_TASKS}${visible}`));
   for (const read of payloadKeyReads) {
     const labelParam = params.length + 1;
     params.push(read.labels);
     branches.push(branch(
       `a.tenant_id = $1 AND a.table_name = ANY($${labelParam}::text[])
-        AND ${payloadKeyExpression(read.key)} = $3::text`,
+        AND ${payloadKeyExpression(read.key)} = $3::text${visible}`,
     ));
   }
   return {

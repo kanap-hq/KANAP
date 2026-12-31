@@ -37,6 +37,9 @@ import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
  * held without being changed (a lock before a write, a budget operation holding its lines) keeps
  * its date while its history gains the entry: an accepted gap.
  *
+ * A task moved between a confidential incident and another record does not date that other record
+ * (`confidentialMoves`).
+ *
  * Under data-scoped access the statement runs with the writer's rights: a record the person may
  * only read (a line linked from an application) is not touched, and nothing fails.
  */
@@ -227,5 +230,35 @@ export function recordsToDate(rows: readonly AuditedRow[]): Map<string, string[]
  * transaction and tenant): one statement per table. Call it after the rows are written.
  */
 export async function dateHistoryRecords(manager: Pick<EntityManager, 'query'>, rows: readonly AuditedRow[]): Promise<void> {
-  for (const [table, ids] of recordsToDate(rows)) await touchUpdatedAtMany(manager, table, ids);
+  const silent = await confidentialMoves(manager, rows);
+  for (const [table, ids] of recordsToDate(rows.filter((row) => !silent.has(row)))) await touchUpdatedAtMany(manager, table, ids);
+  for (const [table, ids] of recordsToDate([...silent])) {
+    if (table === 'incidents' || table === 'tasks') await touchUpdatedAtMany(manager, table, ids);
+  }
+}
+
+/** The incident a task row names, before or after the write. */
+function incidentNamed(payload: unknown): string | null {
+  return fieldOf(payload, 'related_object_type') === 'incident' ? lowerUuid(fieldOf(payload, 'related_object_id')) : null;
+}
+
+/**
+ * The moves of a task between a confidential incident and another record. The history of that other
+ * record shows them to nobody outside the incident (`auditPageQuery`), and its date is read by
+ * everyone: as for a label closed by a right, it does not move. The incident and the task are dated.
+ */
+async function confidentialMoves(manager: Pick<EntityManager, 'query'>, rows: readonly AuditedRow[]): Promise<Set<AuditedRow>> {
+  const moves = new Map<AuditedRow, string[]>();
+  for (const row of rows) {
+    if (row.table !== 'tasks' || row.action !== 'update') continue;
+    const [before, after] = [incidentNamed(row.before), incidentNamed(row.after)];
+    if (before !== after) moves.set(row, [before, after].filter((id): id is string => id !== null));
+  }
+  if (moves.size === 0) return new Set();
+  const found: Array<{ id: string }> = await manager.query(
+    'SELECT id FROM incidents WHERE tenant_id = app_current_tenant() AND confidential AND id = ANY($1::uuid[])',
+    [Array.from(new Set([...moves.values()].flat()))],
+  );
+  const confidential = new Set(found.map((incident) => incident.id));
+  return new Set([...moves].filter(([, ids]) => ids.some((id) => confidential.has(id))).map(([row]) => row));
 }

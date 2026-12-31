@@ -5,7 +5,7 @@ import type { TenantRequest } from '../common/decorators/tenant.decorator';
 import { hasLevel } from '../common/relations/relations-access';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { DataAccessReservedException, dataAccessModeOf } from '../data-access/reserved-operations';
-import { incidentViewerFromContext } from '../incidents/incident-visibility';
+import { hasHiddenIncidents, incidentViewerFromContext, type IncidentViewer } from '../incidents/incident-visibility';
 import { recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import {
   FAMILY_KEYS,
@@ -149,8 +149,11 @@ async function readAuditPage(
   cursor: Cursor | null,
   fetch: number,
   closedLabels: readonly string[],
+  viewer: IncidentViewer,
 ): Promise<AuditRow[]> {
-  const query = auditPageQuery(entry, tenantId, id, cursor, fetch, closedLabels);
+  // As the audit log does: without an incident hidden from this person, the rule is left out.
+  const restricted = await hasHiddenIncidents(manager, viewer, tenantId);
+  const query = auditPageQuery(entry, tenantId, id, cursor, fetch, closedLabels, restricted ? viewer : null);
   return manager.query(query.sql, query.params);
 }
 
@@ -256,7 +259,7 @@ export class RecordHistoryService {
         && await resolveBusinessContributorScopeForUser(reader, 'infrastructure', 'reader')) {
       closedLabels.push('interface_connection_links');
     }
-    const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels);
+    const rows = await readAuditPage(manager, ctx.tenantId, entry, recordId, cursor, limit + 1, closedLabels, incidentViewerFromContext(ctx));
     const page = rows.slice(0, limit);
     const pageContext = await loadPageContext(ctx, entry, recordId, page, reader, { costLinkNames: true });
     const operationOf = new Map(page.map((row) => [row.id, row.source_ref ?? null]));

@@ -62,7 +62,7 @@ On the other records, the history lists in the same way the links and parts they
 
 A link between a project or a request and an application, an asset or a budget line, or between an application and a budget line, shows in the history of both records, whichever of the two it was added to or removed from. A change of several links at once gives each linked record its own entry.
 
-A task moved from one project, contract, budget line or incident to another shows in the history of both: removed from the first, with the record it went to, and added to the second, with the record it came from.
+A task moved from one project, contract, budget line or incident to another shows in the history of both: removed from the first, with the record it went to, and added to the second, with the record it came from. When one of the two is a restricted incident you cannot see, the history of the other shows nothing of the move.
 
 A change to an [interface job](interfaces.md#jobs) shows in the history of each interface that uses it. A message linked to a job, or unlinked, shows in the history of its own interface.
 

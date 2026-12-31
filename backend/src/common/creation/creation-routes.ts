@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { requestContextMissing } from '../../auth/module-right-required';
 import { recordHistoryEntry } from '../../audit/record-history.inventory';
+import { incidentViewerFromContext } from '../../incidents/incident-visibility';
 import { creationCancelExpired, issueCreationToken, verifyCreationToken } from './creation-token';
 import { assertCreatorAloneSinceCreation, countChangesSinceCreation, type CreationChanges } from './creation-changes';
 
@@ -12,10 +13,17 @@ import { assertCreatorAloneSinceCreation, countChangesSinceCreation, type Creati
  * (`DELETE :id/creation`). Every family uses them. `table` is the record's table in the history
  * inventory (`record-history.inventory.ts`) and the token's family.
  *
- * `ctx` is the request's `TenantRequest`, or the same three values from a service.
+ * `ctx` is the request's `TenantRequest`, or the same values from a service.
  */
 
-export type CreationContext = { tenantId: string; userId: string; manager?: EntityManager };
+export type CreationContext = {
+  tenantId: string;
+  userId: string;
+  manager?: EntityManager;
+  /** The rights PermissionGuard left on the request: what the person may see of an incident. */
+  isAdmin?: boolean;
+  permissions?: Record<string, string | undefined> | null;
+};
 
 /** What a family adds to the history's count before Cancel: the children no audit row records. */
 export type CreationChangesOptions = {
@@ -27,7 +35,13 @@ export type CreationChangesOptions = {
 
 /** The context of a route that reads the raw request (`@Req()`). */
 export function creationContextOf(req: any): CreationContext {
-  return { tenantId: req?.tenant?.id ?? '', userId: req?.user?.sub ?? '', manager: req?.queryRunner?.manager };
+  return {
+    tenantId: req?.tenant?.id ?? '',
+    userId: req?.user?.sub ?? '',
+    manager: req?.queryRunner?.manager,
+    isAdmin: req?.isAdmin,
+    permissions: req?.permissions,
+  };
 }
 
 function managerOf(ctx: CreationContext): EntityManager {
@@ -67,7 +81,10 @@ export async function readCreationChanges(
   const found = await manager.query(`SELECT 1 FROM ${entry.table} WHERE id = $1 AND tenant_id = $2`, [id, ctx.tenantId]);
   if (!found.length) throw new NotFoundException('Record not found');
   await assertCreatorAloneSinceCreation(manager, ctx.tenantId, table, id, ctx.userId);
-  const changes = await countChangesSinceCreation(manager, ctx.tenantId, table, id, { ignoreFields: options.ignoreFields });
+  const changes = await countChangesSinceCreation(manager, ctx.tenantId, table, id, {
+    ignoreFields: options.ignoreFields,
+    viewer: incidentViewerFromContext(ctx),
+  });
   return { changes: options.extra ? await options.extra(changes, manager) : changes };
 }
 

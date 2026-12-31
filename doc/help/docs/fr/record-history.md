@@ -62,7 +62,7 @@ Sur les autres fiches, l'historique liste de la même façon les liens et les é
 
 Un lien entre un projet ou une demande et une application, un actif ou une ligne budgétaire, ou entre une application et une ligne budgétaire, figure dans l'historique des deux fiches, quelle que soit celle à laquelle il a été ajouté ou retiré. Une modification de plusieurs liens à la fois donne à chaque fiche liée sa propre entrée.
 
-Une tâche déplacée d'un projet, d'un contrat, d'une ligne budgétaire ou d'un incident vers un autre figure dans l'historique des deux : retirée du premier, avec la fiche où elle est allée, et ajoutée au second, avec la fiche d'où elle vient.
+Une tâche déplacée d'un projet, d'un contrat, d'une ligne budgétaire ou d'un incident vers un autre figure dans l'historique des deux : retirée du premier, avec la fiche où elle est allée, et ajoutée au second, avec la fiche d'où elle vient. Quand l'un des deux est un incident restreint que vous ne pouvez pas voir, l'historique de l'autre ne montre rien du déplacement.
 
 Une modification d'un [job d'interface](interfaces.md#jobs) figure dans l'historique de chaque interface qui l'utilise. Un message lié à un job, ou délié, figure dans l'historique de son interface.
 
