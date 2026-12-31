@@ -289,6 +289,15 @@ export function columnMinWidth(col: { minWidth?: number | null; flex?: number | 
   return undefined;
 }
 
+/** The least width a list gives a date column with a filter: "> 31 Dec 24" reads whole under its header. */
+const DATE_FILTER_COLUMN_WIDTH = 160;
+
+/** The width a column opens with. A width the person saved is theirs. */
+function columnWidth(col: { width?: number | null; filter?: unknown }): number | undefined {
+  if (!col.width) return undefined;
+  return col.filter === 'agDateColumnFilter' ? Math.max(col.width, DATE_FILTER_COLUMN_WIDTH) : col.width;
+}
+
 /** A stored width below the column's minimum is lifted. Widths without a minimum stay as saved. */
 export function floorSavedColumnWidths(
   state: ColumnState[],
@@ -501,7 +510,7 @@ function useColumnState(
         hide: isRequired ? false : isDefaultHidden,
         pinned: col.pinned || undefined,
         // The width AG Grid gives a column that declares none, so a reset undoes a resize there too.
-        width: col.width || (col.flex ? undefined : AG_GRID_DEFAULT_COLUMN_WIDTH),
+        width: columnWidth(col) || (col.flex ? undefined : AG_GRID_DEFAULT_COLUMN_WIDTH),
         // Gives a flex column its share again after the user resized it (AG Grid then drops its flex).
         flex: col.flex ?? null,
       };
@@ -692,7 +701,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
         if (agGridCol.filter === 'agDateColumnFilter') agGridCol.filterParams = DATE_FILTER_PARAMS;
         else if (agGridCol.filter === 'agNumberColumnFilter') agGridCol.filterParams = NUMBER_FILTER_PARAMS;
       }
-      // The box under a date column says its filter in words: the text box of the other columns can
+      // The box under a date column says its filter: the text box of the other columns can
       // neither show nor write a date model.
       if (agGridCol.filter === 'agDateColumnFilter') agGridCol.floatingFilterComponent ??= DateFloatingFilter;
 
@@ -745,7 +754,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
       // column definitions (its labels, data it loaded): a width the user set by hand, or restored
       // from the saved layout, would be lost. As initial values they size a new column only.
       if (agGridCol.width !== undefined) {
-        agGridCol.initialWidth ??= agGridCol.width;
+        agGridCol.initialWidth ??= columnWidth(agGridCol);
         delete agGridCol.width;
       }
       if (agGridCol.flex !== undefined) {

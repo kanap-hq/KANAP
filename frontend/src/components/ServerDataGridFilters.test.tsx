@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,7 +83,7 @@ function SearchSpy({ onChange }: { onChange: (search: string) => void }) {
   return null;
 }
 
-const DATE_COLUMN = { field: 'due', headerName: 'Due', filter: 'agDateColumnFilter' } as any;
+const DATE_COLUMN = { field: 'due', headerName: 'Due', width: 120, filter: 'agDateColumnFilter' } as any;
 const DATE_MENU_COLUMN = { field: 'due', headerName: 'Due', width: 170, ...DATE_COLUMN_FILTER } as any;
 
 /** Shaped as the budget list's "To check" column: hidden by default, one box per check, several per row. */
@@ -530,6 +530,15 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     expect(cell.querySelector('input')).toBeNull();
     fireEvent.click(cell.querySelector('button')!);
     await waitFor(() => expect(document.querySelector('.ag-popup input[inputmode="numeric"]')).not.toBeNull());
+  }, 30_000);
+
+  it('a date column opens wide enough for its filter, and keeps the width the person saved', async () => {
+    const first = await mount({ withDateColumn: true, columnPreferencesKey: 'things' });
+    expect(first.api().getColumn('due').getActualWidth()).toBe(160);
+    cleanup();
+    localStorage.setItem('grid-columns:test:u-1:things', JSON.stringify([{ colId: 'name', hide: false }, { colId: 'due', hide: false, width: 110 }]));
+    const saved = await mount({ withDateColumn: true, columnPreferencesKey: 'things' });
+    expect(saved.api().getColumn('due').getActualWidth()).toBe(110);
   }, 30_000);
 
   it('date filter: a plain date column writes its filter in signs under the header, and sends the very model it was given', async () => {
