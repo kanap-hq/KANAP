@@ -166,8 +166,8 @@ async function testInitializeAdvertisesTools(url: string) {
   assert.match(instructions, /reads roles and data access settings only for a person who administers users with access to all data/);
   // The path from a search to one record (Plaid L9, lot F, m4).
   assert.match(instructions, /get_entity_detail and get_entity_context read one record\./);
-  // How-to questions are answered from the user manual of the running version.
-  assert.match(instructions, /user manual \(list_help_topics, read_help_section\)/);
+  // How-to questions are answered from the user manual of the running version and the workspace's documents.
+  assert.match(instructions, /user manual \(list_help_topics, read_help_section\), search_knowledge\./);
   // Where a setting is set: the settings page registry first.
   assert.match(instructions, /Settings: find_setting \(ranked leads, words_not_found\)\./);
   assert.ok(instructions.length < 1200, `instructions stay short (${instructions.length})`);

@@ -76,6 +76,8 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   assert.doesNotMatch(prompt, /closest page/);
   assert.match(prompt, /when `you_can_open` is true, its `page_url` as the link of the page, with `doc_url` only in addition/);
   assert.match(prompt, /otherwise name the page, `right_needed` and `granted_by`, without a link to the page/);
+  // A how-to outside the application looks in the manual and in the workspace's documents, in a plain read too.
+  assert.match(prompt, /How to do something in [^\n]*does not clearly aim at a [^\n]*call search_knowledge too, cite the document that answers, and when nothing does, say you looked in the manual and in the documents\./);
   assert.match(prompt, /\baggregate_entities\b/);
   assert.match(prompt, /\bget_filter_values\b/);
   assert.match(prompt, /\bget_entity_comments\b/);
