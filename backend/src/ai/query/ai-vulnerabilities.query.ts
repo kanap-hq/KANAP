@@ -690,18 +690,18 @@ export async function readAiTechnologySearches(
 }
 
 const FEED_NAMES: Readonly<Record<string, string>> = {
-  nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis', cisa_kev: 'CISA KEV', eu_kev: 'EU KEV', epss: 'EPSS', euvd: 'EUVD', ...DISTRIBUTION_NAMES,
+  comparison: 'Comparison of the sources with the software of this workspace', packages_comparison: 'Comparison of the sources with the Linux packages of this workspace', nvd: 'NVD', cve_org: 'CVE.org', kadratis: 'Kadratis', cisa_kev: 'CISA KEV', eu_kev: 'EU KEV', epss: 'EPSS', euvd: 'EUVD', ...DISTRIBUTION_NAMES,
 };
 
 /**
  * How fresh the feeds are, as the page's feed line (`vulnerabilitySourceReadings`): those that are on, by name, with their last
- * success, whether the last attempt failed and what the page warns about. Never the error text. A platform table: no
- * tenant to carry.
+ * success, whether the last attempt failed and what the page warns about. Never the error text. `comparison` comes first,
+ * when the last run could not compare them with the software of this workspace.
  */
-export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>): Promise<AiVulnerabilityFeed[]> {
+export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<AiVulnerabilityFeed[]> {
   assertAiVulnerabilitiesAvailable();
-  const { items, signals, distributions } = await vulnerabilitySourceReadings(mg);
-  const readings: Array<SourceReading & { warning: SourceWarning | null }> = [...items.filter((feed) => feed.enabled), ...[...signals, ...distributions].filter((feed) => feed.warning)];
+  const { comparison, items, signals, distributions } = await vulnerabilitySourceReadings(mg, tenantId);
+  const readings: Array<SourceReading & { warning: SourceWarning | null }> = [...(comparison ? [comparison] : []), ...items.filter((feed) => feed.enabled), ...[...signals, ...distributions].filter((feed) => feed.warning)];
   return readings.map((feed) => ({
     source: feed.source,
     name: FEED_NAMES[feed.source] ?? feed.source,

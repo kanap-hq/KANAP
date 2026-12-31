@@ -43,7 +43,7 @@ describe('VulnerabilitiesPage on the real grid', () => {
     get.mockReset();
     get.mockImplementation(async (url: string) => (url === '/vulnerabilities'
       ? { data: { items: [ROW], total: 3, cves: 2, page: 1, limit: 50 } }
-      : { data: { software: NONE, search_failed: NONE, applications_to_identify: NONE, servers_without_system: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE } }) as any);
+      : { data: { software: NONE, search_failed: NONE, applications_to_identify: NONE, servers_without_system: NONE, windows_servers: NONE, linux_servers: NONE, containers: NONE, devices: { ...NONE, cves: 0, exploited: 0 } } }) as any);
   });
   afterEach(async () => {
     cleanup();

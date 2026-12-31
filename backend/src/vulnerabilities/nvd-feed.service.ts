@@ -162,6 +162,20 @@ export type FeedRuntime = {
   attempts?: number;
 };
 
+/** What the last run could not do for a workspace, for the page to say it and the next runs to make it up. */
+export type Behind = {
+  /** Its software, or its Linux packages, could not be compared: when the last run that did began, null when none did. */
+  software?: string | null;
+  packages?: string | null;
+  /**
+   * Its e-mails could not be prepared: the news since `since`, when the first of these runs began, and the CVE raised
+   * since. `told`: when the last run that ended before them began.
+   */
+  owed?: { since: string; told: string | null; raised: Array<RaisedCve & { at: string }> };
+};
+/** How far back a run looks for the news it owes. */
+const OWED_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+
 export type FeedSummary = {
   products: number;
   requests: number;
@@ -452,12 +466,21 @@ export class NvdFeedService implements OnModuleInit {
     }
     const notified = await this.notifiedTenantIds();
     const matched: string[] = [];
+    const before = await this.lastRun();
+    // A workspace that fails keeps what the last run that compared it left: the page says so, and the news wait.
+    const behind: Record<string, Behind> = {};
+    const owing = new Set<string>();
     for (const tenantId of await this.tenantIds()) {
+      const notCompared = (what: 'software' | 'packages') => {
+        const earlier = before.behind[tenantId]?.[what];
+        behind[tenantId] = { ...behind[tenantId], [what]: earlier === undefined ? before.compared : earlier };
+      };
       try {
         const judged = await withTenant(this.dataSource, tenantId, async (mg) => this.linuxPackages?.judge(mg, tenantId));
         this.keepRaised(judged?.raised ?? []);
       } catch (error: any) {
         summary.errors.push(`Packages of tenant ${tenantId}: ${error?.message ?? error}`);
+        notCompared('packages');
       }
       // A switch moved during the run is followed first, without news.
       await this.kadratisSwitch;
@@ -470,6 +493,8 @@ export class NvdFeedService implements OnModuleInit {
         matched.push(tenantId);
       } catch (error: any) {
         summary.errors.push(`Matching of tenant ${tenantId}: ${error?.message ?? error}`);
+        notCompared('software');
+        owing.add(tenantId);
       }
     }
     // After every match: a CVE only CVE.org put in the cache receives the signals already
@@ -477,7 +502,14 @@ export class NvdFeedService implements OnModuleInit {
     // at this run, not left to the signals task.
     await this.applyKnownSignals();
     await this.recountPackages(await this.tenantIds());
-    const raised = Array.from(this.raisedCves.values());
+    const forgotten = Date.now() - OWED_FOR_MS;
+    const owedTo = (tenantId: string) => {
+      const earlier = before.behind[tenantId]?.owed;
+      // The severity before the first of the runs counts, as within one of them.
+      const raised = new Map((earlier?.raised ?? []).filter(({ at }) => Date.parse(at) >= forgotten).map((cve) => [cve.cveId, cve]));
+      for (const cve of this.raisedCves.values()) if (!raised.has(cve.cveId)) raised.set(cve.cveId, { ...cve, at: started.toISOString() });
+      return { since: earlier?.since ?? since.toISOString(), told: earlier ? earlier.told : before.ended, raised: Array.from(raised.values()) };
+    };
     let unsent = false;
     for (const tenantId of matched) {
       if (!notified.has(tenantId)) continue;
@@ -485,16 +517,21 @@ export class NvdFeedService implements OnModuleInit {
       try {
         // Claimed once the matching has committed, in its own transaction; sent without awaiting.
         // A claim that fails, or a run that stops before it, is taken up by the next run (`unfinished_since`).
-        digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, since, raised, started));
+        // One whose news the runs before could not prepare hears of what came since the first of them.
+        const owed = owedTo(tenantId);
+        const from = new Date(Math.min(since.getTime(), Math.max(Date.parse(owed.since), forgotten)));
+        digests = await withTenant(this.dataSource, tenantId, (mg) => this.notifier.claim(mg, tenantId, from, owed.raised, started));
       } catch (error: any) {
         unsent = true;
+        owing.add(tenantId);
         summary.errors.push(`Notifications of tenant ${tenantId}: ${error?.message ?? error}`);
       }
       // Even without news: it sends the e-mails of the earlier runs that wait.
       void this.notifier.send(tenantId, digests);
     }
+    for (const tenantId of owing) behind[tenantId] = { ...behind[tenantId], owed: owedTo(tenantId) };
     // Without all its e-mails it did not end, as a run that stops: the next one looks at what it received as news.
-    if (!unsent) await this.markRunCompleted(started);
+    await this.markRun(started, behind, !unsent);
     // Before the throw below: a pass where every product failed still records that it failed.
     await this.markNvdOutcome(summary);
     if (summary.errors.length > 0) this.logger.warn(`[${NVD_FEED_TASK_NAME}] ${summary.errors.length} failure(s): ${summary.errors.join(' | ')}`);
@@ -507,7 +544,8 @@ export class NvdFeedService implements OnModuleInit {
   /**
    * The age of the NVD pass (`vulnerability_feed_sources`, `source = 'nvd'`). A failed write is
    * logged and does not stop the pass. The cursor of another source is left alone. Its own says how the
-   * runs went: `completed_run_at`, when the last one that ended began; `unfinished_since`, when the first
+   * runs went: `completed_run_at`, when the last one that ended began; `compared_run_at`, when the last one that
+   * compared the workspaces did, and `behind`, what it could not do (`Behind`); `unfinished_since`, when the first
    * one began that has not prepared its e-mails yet, answered here (forgotten after a week).
    */
   private async markNvdAttempt(): Promise<Date | null> {
@@ -531,11 +569,26 @@ export class NvdFeedService implements OnModuleInit {
     }
   }
 
-  private async markRunCompleted(started: Date): Promise<void> {
+  /** What the run before left: when the last one that ended and the last one that compared the workspaces began, and what it could not do. */
+  private async lastRun(): Promise<{ ended: string | null; compared: string | null; behind: Record<string, Behind> }> {
+    const [row]: Array<{ ended: string | null; compared: string | null; behind: Record<string, Behind> | null }> = await this.dataSource.query(
+      `SELECT cursor->>'completed_run_at' AS ended, COALESCE(cursor->>'compared_run_at', cursor->>'completed_run_at') AS compared, cursor->'behind' AS behind
+         FROM vulnerability_feed_sources WHERE source = $1`, [NVD_SOURCE],
+    );
+    return { ended: row?.ended ?? null, compared: row?.compared ?? null, behind: row?.behind ?? {} };
+  }
+
+  /** One write: what a run owes is never lost without the run that owes it being done again. */
+  private async markRun(started: Date, behind: Record<string, Behind>, ended: boolean): Promise<void> {
     try {
       await this.dataSource.query(
-        `UPDATE vulnerability_feed_sources SET cursor = (cursor - 'unfinished_since') || jsonb_build_object('completed_run_at', $2::timestamptz) WHERE source = $1`,
-        [NVD_SOURCE, started],
+        `UPDATE vulnerability_feed_sources
+            SET cursor = (cursor - CASE WHEN $3::boolean THEN ARRAY['behind', 'unfinished_since'] ELSE ARRAY['behind'] END)
+                         || jsonb_build_object('compared_run_at', $2::timestamptz)
+                         || CASE WHEN $3::boolean THEN jsonb_build_object('completed_run_at', $2::timestamptz) ELSE '{}'::jsonb END
+                         || $4::jsonb
+          WHERE source = $1`,
+        [NVD_SOURCE, started, ended, JSON.stringify(Object.keys(behind).length > 0 ? { behind } : {})],
       );
     } catch (error) {
       this.warnProgress(error);

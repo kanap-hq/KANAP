@@ -23,6 +23,8 @@ export type PackageFilters = {
   params: unknown[];
   /** Looked for in the name, the packages and the release of the line, and in the number and the summary of its flaws. */
   text: string | null;
+  /** The servers and the containers the text names: their lines are kept too. */
+  carriers?: PackageCarriers | null;
   /** Some packages alone, as the list names them (`packageLabelSql`), or by their name on every distribution; null: all. */
   packages: string[] | null;
   /** The servers and the containers of each filter on assets or applications. */
@@ -100,8 +102,9 @@ function keptSql(filters: PackageFilters, params: unknown[], only?: string): str
   const where = [...filters.on.map(({ servers, containers }) => `(p.asset_ids && ${push(servers)}::uuid[] OR p.sbom_ids && ${push(containers)}::uuid[])`),
     ...(filters.packages ? [`(p.source = ANY(${push(filters.packages)}::text[]) OR ${packageLabelSql('p')} = ANY($${params.length}::text[]))`] : []), ...(only ? [`p.id = ${push(only)}::uuid`] : []),
     ...(filters.actions ? [`${packageActionSql('p')} = ANY(${push(filters.actions)}::text[])`] : [])];
+  const carried = like && filters.carriers ? ` OR p.asset_ids && ${push(filters.carriers.servers)}::uuid[] OR p.sbom_ids && ${push(filters.carriers.containers)}::uuid[]` : '';
   return `kept AS MATERIALIZED (
-       SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like}))` : 'true'} AS named
+       SELECT p.*, ${like ? `(p.source ILIKE ${like} OR p.release ILIKE ${like} OR EXISTS (SELECT 1 FROM unnest(p.packages) AS n(name) WHERE n.name ILIKE ${like})${carried})` : 'true'} AS named
          FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))${where.map((clause) => ` AND ${clause}`).join('')}
      ), flaws AS MATERIALIZED (
        SELECT c.cve_id, COALESCE(${severeSql()}, false) AS severe, ${exploitedSql()} AS exploited,

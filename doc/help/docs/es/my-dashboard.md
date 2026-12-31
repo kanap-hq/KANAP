@@ -234,7 +234,7 @@ Una línea en cero se oculta. Cuando todas las líneas están en cero, el mosaic
 
 Pueden seguir dos tipos de líneas:
 
-- **Sin verificar**: el software, los servidores y los contenedores que Kadratis no ha podido verificar, por ejemplo «Sin verificar: 14 programas · 12 servidores». Haga clic en un número para ver los nombres y qué hacer. Consulte [Sin verificar](vulnerabilities.md#not-verified).
+- **Sin verificar**: el software, los servidores, los equipos y los contenedores que Kadratis no ha podido verificar, por ejemplo «Sin verificar: 14 programas · 12 servidores». Haga clic en un número para ver los nombres y qué hacer. Consulte [Sin verificar](vulnerabilities.md#not-verified).
 - **Un aviso sobre las fuentes**, en naranja: la última lectura ha fallado, los datos de la fuente están [desactualizados](vulnerabilities.md#the-list) o nunca se ha leído, por ejemplo «Sin actualizar desde hace 4 días: NVD». Las cifras pueden estar entonces incompletas.
 
 El mosaico está activado por defecto. Solo existe cuando se siguen las vulnerabilidades. Consulte [Vulnerabilidades](vulnerabilities.md#disponibilidad).

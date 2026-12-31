@@ -13,8 +13,15 @@ import { saidByOwnServersSql } from './vulnerability-reach-counts';
  * another source wrote holds it, or when the CVE came after the inventory wrote it.
  */
 
-/** When the last run that ended began (`nvd-feed.service.ts`): what a link created later concerns was never looked at. */
-export const LAST_RUN = `SELECT (cursor->>'completed_run_at')::timestamptz FROM vulnerability_feed_sources WHERE source = 'nvd'`;
+/** What the last run left the workspace `$1` behind by (`Behind`, `nvd-feed.service.ts`): null when it did all of it. */
+export const BEHIND = `cursor->'behind'->($1::uuid)::text`;
+
+/**
+ * When the last run that ended began (`nvd-feed.service.ts`): what a link created later concerns was never looked at.
+ * For a workspace whose news the runs since could not prepare, the last one that did. `$1` is the workspace.
+ */
+export const LAST_RUN = `SELECT CASE WHEN ${BEHIND}->'owed' IS NULL THEN (cursor->>'completed_run_at')::timestamptz ELSE (${BEHIND}->'owed'->>'told')::timestamptz END
+                           FROM vulnerability_feed_sources WHERE source = 'nvd'`;
 
 /** When an inventory wrote the first of the links `link` grouped together, or filled their exact number; always, when another source wrote one of them. */
 export const writtenAtSql = (link: string) =>

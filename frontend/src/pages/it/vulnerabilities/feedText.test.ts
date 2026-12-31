@@ -287,6 +287,17 @@ describe('describeFeedAges', () => {
     }
     expect(describeFeedAges([row({ source: 'nvd', enabled: false })], en, 'en')).toBeNull();
   });
+
+  it('says that the software of the workspace was not compared, and the age of the EPSS scores', () => {
+    const said = (entry: Partial<FeedSourceStatus> & { source: FeedSourceStatus['source'] }) => describeFeedAges([row(entry)], en, 'en')!;
+    const failing = said({ source: 'comparison', last_success_at: NVD, failing: true, warning: { state: 'failing', days: 0 } });
+    expect(failing.warnings).toEqual(['The last comparison with your software failed']);
+    expect(failing.text).toContain('Comparison with your software on 21 Oct 26');
+    expect(said({ source: 'comparison', last_success_at: EU, failing: true, warning: { state: 'stale', days: 5 } }).warnings).toEqual(['Your software has not been compared for 5 days']);
+    expect(said({ source: 'packages_comparison', last_success_at: NVD, failing: true, warning: { state: 'failing', days: 0 } }).warnings).toEqual(['The last comparison with your Linux packages failed']);
+    expect(said({ source: 'packages_comparison', last_success_at: EU, failing: true, warning: { state: 'stale', days: 5 } }).warnings).toEqual(['Your Linux packages have not been compared for 5 days']);
+    expect(said({ source: 'epss', last_success_at: NVD, score_date: '2026-10-16', warning: { state: 'stale', days: 5 } }).warnings).toEqual(['The EPSS scores have not been updated for 5 days']);
+  });
 });
 
 describe('verdictText', () => {

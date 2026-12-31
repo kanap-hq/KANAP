@@ -109,7 +109,7 @@ const column = (key: string) => (grid.props!.columns as any[]).find((col) => (co
 const FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['to_review'] } });
 const OTHER_FILTERS = JSON.stringify({ state: { filterType: 'set', values: ['handled'] } });
 const listed = (total: number, filters = FILTERS, sort = 'severity:DESC') => act(() => grid.props!.onListRequestChange({ params: { page: 1, limit: 50, sort, filters }, total }));
-const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'search_failed', 'applications_to_identify', 'servers_without_system', 'windows_servers', 'linux_servers', 'containers'].map((key) => [key, { total: 0, items: [] }]));
+const NOTHING_UNVERIFIED = Object.fromEntries(['software', 'search_failed', 'applications_to_identify', 'servers_without_system', 'windows_servers', 'linux_servers', 'containers', 'devices'].map((key) => [key, { total: 0, items: [] }]));
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 const ROW_BOX = 'Select CVE-2026-1001, Tomcat 9.0.80';
 const ROW_NONE_BOX = 'Select CVE-2026-1001, Tomcat Not recorded';

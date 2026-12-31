@@ -848,8 +848,8 @@
           "staleCisaKev_other": "CISA KEV n'a pas été lu depuis {{count}} jours",
           "staleEuKev_one": "EU KEV n'a pas été lu depuis {{count}} jour",
           "staleEuKev_other": "EU KEV n'a pas été lu depuis {{count}} jours",
-          "staleEpss_one": "EPSS n'a pas été lu depuis {{count}} jour",
-          "staleEpss_other": "EPSS n'a pas été lu depuis {{count}} jours",
+          "staleEpss_one": "Les scores EPSS n'ont pas été mis à jour depuis {{count}} jour",
+          "staleEpss_other": "Les scores EPSS n'ont pas été mis à jour depuis {{count}} jours",
           "staleEuvd_one": "EUVD n'a pas été lue depuis {{count}} jour",
           "staleEuvd_other": "EUVD n'a pas été lue depuis {{count}} jours",
           "ubuntu": "Ubuntu",
@@ -875,7 +875,15 @@
           "alpine": "Alpine",
           "failingAlpine": "La dernière lecture des avis d'Alpine a échoué",
           "staleAlpine_one": "Les avis d'Alpine n'ont pas été lus depuis {{count}} jour",
-          "staleAlpine_other": "Les avis d'Alpine n'ont pas été lus depuis {{count}} jours"
+          "staleAlpine_other": "Les avis d'Alpine n'ont pas été lus depuis {{count}} jours",
+          "comparison": "Comparaison avec vos logiciels",
+          "failingComparison": "La dernière comparaison avec vos logiciels a échoué",
+          "staleComparison_one": "Vos logiciels n'ont pas été comparés depuis {{count}} jour",
+          "staleComparison_other": "Vos logiciels n'ont pas été comparés depuis {{count}} jours",
+          "packages_comparison": "Comparaison avec vos paquets Linux",
+          "failingPackagesComparison": "La dernière comparaison avec vos paquets Linux a échoué",
+          "stalePackagesComparison_one": "Vos paquets Linux n'ont pas été comparés depuis {{count}} jour",
+          "stalePackagesComparison_other": "Vos paquets Linux n'ont pas été comparés depuis {{count}} jours"
         }
       },
       "reach": {
@@ -997,7 +1005,9 @@
           "version_unknown": "Version non renseignée",
           "reserved": "Corrigée par Ubuntu Pro seulement",
           "reservedLtss": "Corrigée par SUSE LTSS seulement",
-          "to_confirm": "À confirmer"
+          "to_confirm": "À confirmer",
+          "version_unclear": "Version à préciser",
+          "product_unclear": "Produit à préciser"
         },
         "otherVersion": "Autre version : les sources n'indiquent aucun correctif dans la version {{version}}",
         "targetHint": "Les vulnérabilités connues seulement dans la nouvelle version ne sont pas comptées.",
@@ -1044,16 +1054,17 @@
         "unknownNumber": "Numéro exact inconnu : le correctif est peut-être déjà installé",
         "enterNumber": "Saisir le numéro",
         "summary": {
-          "exploited_one": "{{count, count}} exploitée :",
-          "exploited_other": "{{count, count}} exploitées :",
-          "all_one": "{{count, count}} vulnérabilité :",
-          "all_other": "{{count, count}} vulnérabilités :",
-          "closed_one": "{{count, count}} corrigée ou non applicable",
-          "closed_other": "{{count, count}} corrigées ou non applicables",
-          "partly_one": "{{count, count}} en partie",
-          "partly_other": "{{count, count}} en partie",
-          "open_one": "{{count, count}} non corrigée",
-          "open_other": "{{count, count}} non corrigées"
+          "exploited_one": "{{count, count}} exploitée.",
+          "exploited_other": "{{count, count}} exploitées.",
+          "all_one": "{{count, count}} vulnérabilité.",
+          "all_other": "{{count, count}} vulnérabilités.",
+          "after": "Avec les mises à jour proposées :",
+          "closed_one": "{{count, count}} ne serait plus signalée",
+          "closed_other": "{{count, count}} ne seraient plus signalées",
+          "partly_one": "{{count, count}} resterait sur une partie du parc",
+          "partly_other": "{{count, count}} resteraient sur une partie du parc",
+          "open_one": "{{count, count}} resterait à traiter ou à vérifier",
+          "open_other": "{{count, count}} resteraient à traiter ou à vérifier"
         },
         "outOfAlerts": {
           "label": "Hors des alertes :",
@@ -1061,14 +1072,14 @@
           "exploited_other": "{{count, count}} vulnérabilités exploitées"
         },
         "cves": {
-          "partlyExploited_one": "{{count, count}} vulnérabilité exploitée corrigée en partie",
-          "partlyExploited_other": "{{count, count}} vulnérabilités exploitées corrigées en partie",
-          "partly_one": "{{count, count}} vulnérabilité corrigée en partie",
-          "partly_other": "{{count, count}} vulnérabilités corrigées en partie",
-          "openExploited_one": "{{count, count}} vulnérabilité exploitée non corrigée",
-          "openExploited_other": "{{count, count}} vulnérabilités exploitées non corrigées",
-          "open_one": "{{count, count}} vulnérabilité non corrigée",
-          "open_other": "{{count, count}} vulnérabilités non corrigées",
+          "partlyExploited_one": "{{count, count}} vulnérabilité exploitée qui resterait sur une partie du parc",
+          "partlyExploited_other": "{{count, count}} vulnérabilités exploitées qui resteraient sur une partie du parc",
+          "partly_one": "{{count, count}} vulnérabilité qui resterait sur une partie du parc",
+          "partly_other": "{{count, count}} vulnérabilités qui resteraient sur une partie du parc",
+          "openExploited_one": "{{count, count}} vulnérabilité exploitée qui resterait à traiter ou à vérifier",
+          "openExploited_other": "{{count, count}} vulnérabilités exploitées qui resteraient à traiter ou à vérifier",
+          "open_one": "{{count, count}} vulnérabilité qui resterait à traiter ou à vérifier",
+          "open_other": "{{count, count}} vulnérabilités qui resteraient à traiter ou à vérifier",
           "left": "Reste : {{places}}",
           "leftToConfirm": "À confirmer : {{places}}",
           "toConfirm": "à confirmer",
@@ -1079,7 +1090,11 @@
         },
         "later": "après {{version}}",
         "laterCell": "Après {{version}}",
-        "laterHint": "Les sources disent la version {{version}} encore touchée : installez une version plus récente."
+        "laterHint": "Les sources disent la version {{version}} encore touchée : installez une version plus récente.",
+        "reasonHint": {
+          "version_unclear": "« {{version}} » ne se compare pas aux versions publiées. Saisissez le numéro installé. Si l'éditeur l'héberge, sortez ce logiciel des alertes.",
+          "product_unclear": "Cette technologie réunit vCenter Server et ESXi, dont les versions ont chacune leur numérotation. Reliez chaque serveur à la technologie de son produit."
+        }
       },
       "packages": {
         "title": "Paquets Linux",
@@ -1216,6 +1231,13 @@
         "software_other": "{{count, count}} logiciels",
         "servers_one": "{{count, count}} serveur",
         "servers_other": "{{count, count}} serveurs",
+        "devices_one": "{{count, count}} équipement",
+        "devices_other": "{{count, count}} équipements",
+        "devicesExploited_one": "{{count, count}} vulnérabilité exploitée possible",
+        "devicesExploited_other": "{{count, count}} vulnérabilités exploitées possibles",
+        "devicesHint_one": "{{count, count}} vulnérabilité peut les concerner. Elle reste hors des alertes tant que la version exacte n'est pas saisie.",
+        "devicesHint_other": "Jusqu'à {{count, count}} vulnérabilités peuvent les concerner. Elles restent hors des alertes tant que la version exacte n'est pas saisie.",
+        "enterVersions": "Saisir les versions de {{name}}",
         "containers_one": "{{count, count}} conteneur",
         "containers_other": "{{count, count}} conteneurs",
         "reasons": {
@@ -1232,7 +1254,9 @@
           "no_system_one": "{{count, count}} serveur sans système d'exploitation",
           "no_system_other": "{{count, count}} serveurs sans système d'exploitation",
           "containers_one": "{{count, count}} conteneur dont les paquets ne sont pas examinés",
-          "containers_other": "{{count, count}} conteneurs dont les paquets ne sont pas examinés"
+          "containers_other": "{{count, count}} conteneurs dont les paquets ne sont pas examinés",
+          "devices_one": "{{count, count}} équipement sans version exacte",
+          "devices_other": "{{count, count}} équipements sans version exacte"
         },
         "why": {
           "no_inventory": "aucun inventaire importé",
@@ -1255,12 +1279,12 @@
       "internetFacing": "Accessible depuis Internet",
       "outcomeFilter": {
         "partly_closed": {
-          "label": "Corrigées en partie",
+          "label": "Resteraient sur une partie du parc",
           "hint": "Vulnérabilités qu'une mise à jour corrige sur certaines lignes et laisse ouvertes sur d'autres. Seules les lignes encore ouvertes sont affichées."
         },
         "not_closed": {
-          "label": "Non corrigées",
-          "hint": "Vulnérabilités qu'aucune mise à jour à faire ne corrige avec certitude : aucun correctif n'est nommé, seule une version suivante les corrige, la version n'est pas renseignée, ou les sources se contredisent."
+          "label": "Resteraient à traiter ou à vérifier",
+          "hint": "Vulnérabilités qu'aucune mise à jour à faire ne corrige avec certitude : aucun correctif n'est nommé, seule une version suivante les corrige, la version n'est pas renseignée ou ne se compare pas, le logiciel vient d'un paquet, ou les sources se contredisent."
         },
         "out_of_alerts": {
           "label": "Hors des alertes seulement",

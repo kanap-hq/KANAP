@@ -1,6 +1,7 @@
 import { Box, IconButton, Link as MLink, Stack, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { Fragment } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import TextTooltip from '../../../components/workspace/TextTooltip';
@@ -29,9 +30,12 @@ export type NotVerified = {
   windows_servers: Some<Subject>;
   linux_servers: Some<Subject & { why?: WhyNotExamined }>;
   containers: Some<{ id: string; name: string; version: string | null; application: Subject; why?: WhyNotExamined }>;
+  /** On an operating system that alerts once the exact version is known; `cves` and `exploited`: what may concern them until then. */
+  devices: Some<DeviceWithoutLevel> & { cves: number; exploited: number };
 };
+type DeviceWithoutLevel = Subject & { system: Subject; version: string | null; number: string | null };
 
-const NOT_VERIFIED_KINDS = ['software', 'servers', 'containers'] as const;
+export const NOT_VERIFIED_KINDS = ['software', 'servers', 'devices', 'containers'] as const;
 export type NotVerifiedKind = (typeof NOT_VERIFIED_KINDS)[number];
 
 /** `unverified=<kind>` on the address: its list opens with the page (a record, the home tile). */
@@ -44,8 +48,14 @@ export function unverifiedFromSearch(search: string): NotVerifiedKind | null {
 const reasonsOf = (data: NotVerified) => ({
   software: [['software', data.software.total], ['failed', data.search_failed.total], ['applications', data.applications_to_identify.total]],
   servers: [['windows', data.windows_servers.total], ['linux', data.linux_servers.total], ['no_system', data.servers_without_system.total]],
+  devices: [['devices', data.devices.total]],
   containers: [['containers', data.containers.total]],
 } satisfies Record<NotVerifiedKind, Array<[string, number]>>);
+
+/** "5 devices (7 exploited vulnerabilities possible)": what is out of the alerts for want of a version is said beside them. */
+const withExploited = (kind: NotVerifiedKind, data: NotVerified, text: string, t: TFunction) => (
+  kind === 'devices' && data.devices.exploited > 0 ? `${text} (${t(`${K}.devicesExploited`, { count: data.devices.exploited })})` : text
+);
 
 const linkSx = { fontSize: 13, color: 'inherit', verticalAlign: 'baseline', '&:hover': { color: 'primary.main' } } as const;
 
@@ -79,11 +89,11 @@ export function NotVerifiedLine(props: { data: NotVerified | null | undefined; k
         <Fragment key={kind}>
           {index > 0 && ' · '}
           {props.pageOf ? (
-            <MLink component={RouterLink} to={props.pageOf(kind)} underline="hover" sx={linkSx}>{said.map(reasonText).join(' · ')}</MLink>
+            <MLink component={RouterLink} to={props.pageOf(kind)} underline="hover" sx={linkSx}>{withExploited(kind, data, said.map(reasonText).join(' · '), t)}</MLink>
           ) : (
             <TextTooltip asChild title={said.map(reasonText).join('\n')}>
               <MLink component="button" type="button" underline="hover" onClick={() => props.onOpen?.(kind)} sx={linkSx}>
-                {t(`${K}.${kind}`, { count: said.reduce((sum, [, count]) => sum + count, 0) })}
+                {withExploited(kind, data, t(`${K}.${kind}`, { count: said.reduce((sum, [, count]) => sum + count, 0) }), t)}
               </MLink>
             </TextTooltip>
           )}
@@ -168,6 +178,9 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
       </li>
     );
   };
+  // A system several of them are on: its page has the versions of all of them.
+  const systems = kind === 'devices' && data ? Array.from(new Map(data.devices.items.map(({ system }) => [system.id, system])).values()) : [];
+  const shared = systems.filter(({ id }) => (data?.devices.items.filter(({ system }) => system.id === id).length ?? 0) > 1);
   const several = said.length > 1;
   const count = said.reduce((sum, [, some]) => sum + some, 0);
   return (
@@ -193,6 +206,23 @@ export function NotVerifiedPanel({ kind, data, onClose }: { kind: NotVerifiedKin
             <Rows title={several ? text(['windows', data.windows_servers.total]) : undefined} some={data.windows_servers}>{server}</Rows>
             <Rows title={several ? text(['linux', data.linux_servers.total]) : undefined} some={data.linux_servers}>{server}</Rows>
             <Rows title={several ? text(['no_system', data.servers_without_system.total]) : undefined} some={data.servers_without_system}>{server}</Rows>
+          </>
+        )}
+        {data && kind === 'devices' && data.devices.total > 0 && (
+          <>
+            <Box sx={{ ...listSx, gap: '4px', mb: 3 }}>
+              {data.devices.exploited > 0 && <Box component="span" sx={{ color: 'kanap.orangeText' }}>{t(`${K}.devicesExploited`, { count: data.devices.exploited })}</Box>}
+              <span>{t(`${K}.devicesHint`, { count: data.devices.cves })}</span>
+              {shared.map((system) => <RecordLink key={system.id} to={`/it/technologies/${system.reference || system.id}/servers`}>{t(`${K}.enterVersions`, { name: system.name })}</RecordLink>)}
+            </Box>
+            <Rows some={data.devices}>
+              {(one) => (
+                <li key={one.id}>
+                  <RecordLink to={`/it/assets/${one.reference || one.id}/operations`}>{one.name}</RecordLink>
+                  <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` · ${[one.system.name, one.number ?? one.version].filter(Boolean).join(' ')}`}</Box>
+                </li>
+              )}
+            </Rows>
           </>
         )}
         {data && kind === 'containers' && (

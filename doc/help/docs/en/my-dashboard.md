@@ -234,7 +234,7 @@ A line at zero is hidden. When every line is at zero, the tile says "No critical
 
 Two kinds of lines can follow:
 
-- **Not verified**: the software products, servers and containers Kadratis could not check, for example "Not verified: 14 software products · 12 servers". Click a number for the names and what to do. See [Not verified](vulnerabilities.md#not-verified).
+- **Not verified**: the software products, servers, devices and containers Kadratis could not check, for example "Not verified: 14 software products · 12 servers". Click a number for the names and what to do. See [Not verified](vulnerabilities.md#not-verified).
 - **A warning about the sources**, in orange: the last read failed, the data of the source is [out of date](vulnerabilities.md#the-list), or it has never been read, for example "Not updated for 4 days: NVD". The figures may then be incomplete.
 
 The tile is on by default. It exists only when vulnerabilities are followed. See [Vulnerabilities](vulnerabilities.md#availability).

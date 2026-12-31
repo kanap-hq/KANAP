@@ -129,9 +129,9 @@ describe('VulnerabilitiesTile', () => {
   });
 
   it('says what was not verified, each number leading to its list, and nothing when there is none', async () => {
-    (apiClient.get as any).mockResolvedValue({ ...EMPTY, not_verified: { software: 14, servers: 12, containers: 0 } });
+    (apiClient.get as any).mockResolvedValue({ ...EMPTY, not_verified: { software: 14, servers: 12, devices: 5, containers: 0 } });
     renderTile();
-    expect(await screen.findByTestId('vulnerabilities-tile-not-verified')).toHaveTextContent('Not verified: 14 software products · 12 servers');
+    expect(await screen.findByTestId('vulnerabilities-tile-not-verified')).toHaveTextContent('Not verified: 14 software products · 12 servers · 5 devices');
     fireEvent.click(screen.getByRole('button', { name: '12 servers' }));
     expect(screen.getByTestId('where')).toHaveTextContent('/it/vulnerabilities?view=updates&unverified=servers');
     cleanup();

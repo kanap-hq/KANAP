@@ -1999,7 +1999,7 @@ export class AiAggregateExecutor {
     if (entityType !== 'vulnerabilities') return {};
     const searches = await readAiTechnologySearches(context.manager, context.tenantId, filters);
     return {
-      feeds: await readAiVulnerabilityFeeds(context.manager),
+      feeds: await readAiVulnerabilityFeeds(context.manager, context.tenantId),
       ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
       ...(searches.length ? { technology_search: searches } : {}),
     };

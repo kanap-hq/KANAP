@@ -21,7 +21,10 @@ export type UpdateFigures = { cves: number; cves_closed: number; cves_partly_clo
 export const UPDATE_OUTCOMES = ['partly_closed', 'not_closed'] as const;
 export type UpdateOutcome = (typeof UPDATE_OUTCOMES)[number];
 
-/** "225 exploited: 184 fixed or not applicable · 8 in part · 33 not fixed": the last two open their CVE in the list. */
+/**
+ * "225 exploited. With the updates proposed: 184 would no longer be reported · 8 would remain on some of the servers ·
+ * 33 would remain to handle or check": the last two open their CVE in the list. An estimate, before anything is installed.
+ */
 export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures: UpdateFigures; exploitedOnly: boolean; onOpen: (outcome: UpdateOutcome) => void }) {
   const { t } = useTranslation('it');
   if (figures.cves === 0) return null;
@@ -39,14 +42,28 @@ export function UpdateSummaryLine({ figures, exploitedOnly, onOpen }: { figures:
         {t(`${K}.summary.${exploitedOnly ? 'exploited' : 'all'}`, { count: figures.cves })}
       </Box>
       {' '}
+      {t(`${K}.summary.after`)}{' '}
       {parts.map((part, index) => <Fragment key={index}>{index > 0 && ' · '}{part}</Fragment>)}
     </Typography>
   );
 }
 
-/** "Out of the alerts: 47 exploited vulnerabilities": what is exploited and in no figure of the updates, on the list. */
-export function OutOfAlertsLine({ exploited, onOpen }: { exploited: number; onOpen: () => void }) {
-  const { t } = useTranslation('it');
+/**
+ * "Out of the alerts: 47 exploited vulnerabilities": what is exploited and in no figure of the updates, on the list.
+ * `onRetry`: they could not be read, which must not look like "none".
+ */
+export function OutOfAlertsLine({ exploited, onOpen, onRetry }: { exploited: number; onOpen: () => void; onRetry?: () => void }) {
+  const { t } = useTranslation(['it', 'common']);
+  if (onRetry) {
+    return (
+      <Typography component="div" role="alert" data-testid="updates-out-of-alerts" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
+        {t(`${K}.outOfAlerts.label`)} {t('pages.vulnerabilities.notVerified.unread')}{' · '}
+        <MLink component="button" type="button" underline="hover" onClick={onRetry} sx={{ fontSize: 13, color: 'inherit', verticalAlign: 'baseline', '&:hover': { color: 'primary.main' } }}>
+          {t('common:buttons.retry')}
+        </MLink>
+      </Typography>
+    );
+  }
   if (exploited === 0) return null;
   return (
     <Typography component="div" data-testid="updates-out-of-alerts" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>

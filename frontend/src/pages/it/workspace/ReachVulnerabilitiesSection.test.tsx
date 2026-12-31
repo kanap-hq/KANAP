@@ -522,15 +522,33 @@ describe('ReachVulnerabilitiesSection', () => {
   it('says what was not verified on the record, each part opening its list on the page', () => {
     const none = { total: 0, items: [] };
     const some = (total: number) => ({ total, items: [] });
-    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: { software: some(2), search_failed: some(0), applications_to_identify: none, servers_without_system: some(1), windows_servers: some(1), linux_servers: none, containers: some(1) } } as ReachVulnerabilities;
+    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: { software: some(2), search_failed: some(0), applications_to_identify: none, servers_without_system: some(1), windows_servers: some(1), linux_servers: none, containers: some(1), devices: { ...none, cves: 0, exploited: 0 } } } as ReachVulnerabilities;
     const show = (one: ReachVulnerabilities) => render(<MemoryRouter><ReachVulnerabilitiesSection data={one} kind="asset" subjectReference="AST-1" /></MemoryRouter>);
     const { unmount } = show(data);
     // The containers are listed on their application, each with its reason.
     expect(screen.getByTestId('not-verified')).toHaveTextContent(/^Not verified: 2 software products without an identifier · 1 Windows server without a patch level · 1 server without an operating system$/);
     expect(within(screen.getByTestId('not-verified')).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['software', 'servers'].map((kind) => `/it/vulnerabilities?view=updates&asset=AST-1&unverified=${kind}`));
     unmount();
-    show({ ...data, not_verified: { software: none, search_failed: none, applications_to_identify: none, servers_without_system: none, windows_servers: none, linux_servers: none, containers: some(1) } });
+    show({ ...data, not_verified: { software: none, search_failed: none, applications_to_identify: none, servers_without_system: none, windows_servers: none, linux_servers: none, containers: some(1), devices: { ...none, cves: 0, exploited: 0 } } });
     expect(screen.queryByTestId('not-verified')).toBeNull();
+  });
+
+  it('never says that nothing is to review on a device whose exact version is not known', () => {
+    const none = { total: 0, items: [] };
+    const nothing = { software: none, search_failed: none, applications_to_identify: none, servers_without_system: none, windows_servers: none, linux_servers: none, containers: none, devices: { ...none, cves: 0, exploited: 0 } };
+    const data = { rows: [], totals: { open: 0, severe: 0, exploited_severe: 0 }, not_verified: nothing } as ReachVulnerabilities;
+    const show = (one: ReachVulnerabilities) => render(<MemoryRouter><ReachVulnerabilitiesSection data={one} kind="asset" subjectReference="AST-15" /></MemoryRouter>);
+    const EMPTY = 'No vulnerability to review on this asset.';
+    const first = show(data);
+    expect(screen.getByText(EMPTY)).toBeInTheDocument();
+    first.unmount();
+    const second = show({ ...data, not_verified: { ...nothing, devices: { total: 1, items: [], cves: 118, exploited: 7 } } });
+    expect(screen.queryByText(EMPTY)).toBeNull();
+    const line = screen.getByRole('link', { name: '1 device without its exact version (7 exploited vulnerabilities possible)' });
+    expect(line).toHaveAttribute('href', '/it/vulnerabilities?view=updates&asset=AST-15&unverified=devices');
+    second.unmount();
+    show({ ...data, not_verified: { ...nothing, windows_servers: { total: 1, items: [] } } });
+    expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
   it('wraps the headers of the packages on two lines rather than cutting them', () => {

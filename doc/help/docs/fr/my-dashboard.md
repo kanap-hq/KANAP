@@ -234,7 +234,7 @@ Une ligne à zéro est masquée. Quand toutes les lignes sont à zéro, la tuile
 
 Deux sortes de lignes peuvent suivre :
 
-- **Non vérifiés** : les logiciels, les serveurs et les conteneurs que Kadratis n'a pas pu vérifier, par exemple « Non vérifiés : 14 logiciels · 12 serveurs ». Cliquez sur un nombre pour voir les noms et ce qu'il faut faire. Voir [Non vérifiés](vulnerabilities.md#not-verified).
+- **Non vérifiés** : les logiciels, les serveurs, les équipements et les conteneurs que Kadratis n'a pas pu vérifier, par exemple « Non vérifiés : 14 logiciels · 12 serveurs ». Cliquez sur un nombre pour voir les noms et ce qu'il faut faire. Voir [Non vérifiés](vulnerabilities.md#not-verified).
 - **Un avertissement sur les sources**, en orange : la dernière lecture a échoué, les données de la source sont [trop anciennes](vulnerabilities.md#the-list), ou elle n'a jamais été lue, par exemple « Pas mises à jour depuis 4 jours : NVD ». Les chiffres peuvent alors être incomplets.
 
 La tuile est activée par défaut. Elle n'existe que quand les vulnérabilités sont suivies. Voir [Vulnérabilités](vulnerabilities.md#disponibilite).

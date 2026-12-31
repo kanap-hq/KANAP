@@ -3294,7 +3294,7 @@ export class AiQueryExecutor {
         // The rows and the distinct CVE among them, as the page's total.
         distinct_total: result.distinct_total,
         distinct_label: 'cve',
-        feeds: await readAiVulnerabilityFeeds(context.manager),
+        feeds: await readAiVulnerabilityFeeds(context.manager, context.tenantId),
         ...await readAiLinuxPackagesNote(context.manager, context.tenantId),
         page: result.page,
         limit: result.limit,

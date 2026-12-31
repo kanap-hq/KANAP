@@ -649,15 +649,18 @@ function FeedSourcesBlock({ detail }: { detail: VulnerabilityDetail }) {
   );
 }
 
-type FeedSources = Partial<Record<'items' | 'signals' | 'distributions', FeedSourceStatus[]>>;
+type FeedSources = Partial<Record<'items' | 'signals' | 'distributions', FeedSourceStatus[]>> & {
+  /** Only when the last run could not compare the sources with this workspace. */
+  comparison?: FeedSourceStatus | null;
+};
 
 /**
- * The NVD, CVE.org, the exploitation catalogues and the Linux distributions read, in that order. A
+ * What the last run could not do for this workspace, then the NVD, CVE.org, the exploitation catalogues and the Linux distributions read, in that order. A
  * missing answer shows no line.
  */
 function feedAgeItems(data: FeedSources | undefined): FeedSourceStatus[] | null {
   if (!data || !Array.isArray(data.items)) return null;
-  return [...data.items, ...(Array.isArray(data.signals) ? data.signals : []), ...(Array.isArray(data.distributions) ? data.distributions : [])];
+  return [...(data.comparison ? [data.comparison] : []), ...data.items, ...(Array.isArray(data.signals) ? data.signals : []), ...(Array.isArray(data.distributions) ? data.distributions : [])];
 }
 
 /**
@@ -1880,8 +1883,10 @@ export default function VulnerabilitiesPage() {
   // The utilities stay out of the alerts until the settings say otherwise: the empty line names them.
   const utilitiesOnly = onlyUtilities(request?.params?.filters);
 
-  // An empty list whose rows wait outside the alerts, whatever filters it carries.
-  const outOfAlerts = excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
+  // An empty list whose rows wait outside the alerts, whatever filters it carries; whether some do could not be read.
+  const outOfAlerts = excludedProbe != null && excludedRows.isError ? (
+    <OutOfAlertsLine exploited={0} onOpen={() => setAlerts('excluded')} onRetry={() => { void excludedRows.refetch(); }} />
+  ) : excludedProbe != null && (excludedRows.data ?? 0) > 0 ? (
     <Stack alignItems="center" spacing={0.5} data-testid="vulnerabilities-empty">
       <Typography sx={quietSx}>{t(utilitiesOnly ? 'pages.vulnerabilities.empty.utilitiesNotInAlerts' : 'pages.vulnerabilities.empty.noneInAlerts')}</Typography>
       <Button size="small" onClick={() => setAlerts(utilitiesOnly ? 'all' : 'excluded')}>
@@ -2052,7 +2057,7 @@ export default function VulnerabilitiesPage() {
       />
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', '&:not(:empty)': { mb: 1 } }}>
         {updates && said.figures && <UpdateSummaryLine figures={said.figures} exploitedOnly={exploitedOnly} onOpen={(left) => openView('list', left)} />}
-        {updates && <OutOfAlertsLine exploited={exploitedOut.data ?? 0} onOpen={() => openView('list', OUT_OF_ALERTS)} />}
+        {updates && <OutOfAlertsLine exploited={exploitedOut.data ?? 0} onOpen={() => openView('list', OUT_OF_ALERTS)} onRetry={exploitedOut.isError ? () => { void exploitedOut.refetch(); } : undefined} />}
         {!updates && said.packageCves > 0 && !onPackages && (
           <Typography component="div" data-testid="vulnerabilities-aside" sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>
             {t(`pages.vulnerabilities.packages.${outcome ? 'onlyOnPackages' : 'inUpdates'}`, { count: said.packageCves, total: said.allCves })}

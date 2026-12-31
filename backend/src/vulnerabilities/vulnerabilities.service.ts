@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Features } from '../config/features';
 import { cveListEnabled } from './cve-list-feed.service';
-import { NvdFeedService } from './nvd-feed.service';
+import { NvdFeedService, type Behind } from './nvd-feed.service';
 import type { EntityManager } from 'typeorm';
 import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { InventoryNamesService } from '../inventory/inventory-names.service';
@@ -16,7 +16,7 @@ import { packagedNumber } from '../technologies/package-version';
 import { readSoftware, UUID_RE } from '../technologies/technology-rows';
 import { effectiveCatalogProducts } from '../technologies/catalog/technology-catalog.service';
 import { gridTextClause, gridTextModel } from '../technologies/technologies.service';
-import { TechnologyReachService } from '../technologies/technology-reach.service';
+import { assetInServiceSql, inServiceSql, TechnologyReachService } from '../technologies/technology-reach.service';
 import { compareVersionLabels, versionOrderSql } from '../technologies/version-order';
 import type { ParsedAffected, ParsedAffectedVersion } from './cve-record';
 import { probesOf } from './cve-affected-rules';
@@ -26,10 +26,11 @@ import { mayBeFixedRowSql, numbersInUse, withoutNumber, type WithoutNumber } fro
 import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { readDistributions } from './distribution-platforms';
 import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
+import { BEHIND } from './inventory-links';
 import { withWarning, type SourceWarning } from './vulnerability-source-state';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
 import { packageLabelSql, packagesWithCve, readPackageCves, type PackageFilters } from './linux-packages/package-updates';
-import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
+import { alertedLink, answeredLinkKey, answeredLinks, applicationCountsForTenantSql, applicationLinksSql, applicationsOfServers, assetCountLinksSql, assetCountsForTenantSql, assetLinksSql, carriersOfSubjects, countedNumbersSql, countingRowSql, countsLink, directReachOfTechnologies, EFFECTIVE_SCORE, EFFECTIVE_SEVERITY, exploitedSql, linkTestOf, numberNamesSql, openRowSql, reopenedRowSql, rowJoinsSql, rowOnApplicationsSql, rowOnAssetsSql, ruledOutRowSql, severeSql, technologyInEstateSql, type AlertMode, type LinkKey, type LinkTest, type PackageCarriers, type RowKey } from './vulnerability-reach-counts';
 import type { VendorFix } from './kadratis-feed-format';
 import type { CatalogBranches } from './vulnerability-arbitration';
 import { KADRATIS_SOURCE, kadratisFeedOn, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
@@ -494,6 +495,8 @@ export type RowToUpdate = RowKey & {
   cve_id: string;
   /** Whether it passes the filters on the vulnerabilities: only those are listed and counted. */
   shown: boolean;
+  /** Whether the quick search finds it by itself, and not only on the servers and the applications it names (`carried`). */
+  named: boolean;
   severe: boolean;
   exploited: boolean;
   /** Maybe fixed already on a link without an exact number (`exact-number.ts`). */
@@ -815,9 +818,21 @@ export async function vulnerabilitySignalSources(mg: Pick<EntityManager, 'query'
   });
 }
 
+/**
+ * The comparison of the sources with this workspace, when the last run could not make it (`nvd-feed.service.ts`): what
+ * the page shows is then of `last_success_at`, whatever the date of the sources. Null when it was made.
+ */
+async function failedComparison(mg: Pick<EntityManager, 'query'>, tenantId: string) {
+  if (!Features.VULNERABILITY_FEED_ENABLED) return null;
+  const [row]: Array<{ behind: Behind | null }> = await mg.query(`SELECT ${BEHIND} AS behind FROM vulnerability_feed_sources WHERE source = 'nvd'`, [tenantId]);
+  const failed = ([['comparison', row?.behind?.software], ['packages_comparison', row?.behind?.packages]] as const).find(([, at]) => at !== undefined);
+  return failed ? withWarning({ source: failed[0], enabled: true, failing: true, last_success_at: failed[1] ?? null }) : null;
+}
+
 /** Every source of the page, each with its warning: the feeds, the exploitation catalogues, and the Linux distributions read. */
-export async function vulnerabilitySourceReadings(mg: Pick<EntityManager, 'query'>) {
+export async function vulnerabilitySourceReadings(mg: Pick<EntityManager, 'query'>, tenantId: string) {
   return {
+    comparison: await failedComparison(mg, tenantId),
     items: await vulnerabilityFeedSources(mg),
     signals: await vulnerabilitySignalSources(mg),
     distributions: Features.VULNERABILITY_FEED_ENABLED
@@ -871,6 +886,28 @@ export async function vulnerabilitySubjectIds(
   }
   return { ids: Array.from(ids), unknown };
 }
+
+/** The servers, the applications the person reads and their containers that a text names. */
+export type SubjectsNamed = { assets: string[]; applications: string[]; containers: string[] };
+
+/** By a part of the name (a server: of its host name too), or by the whole reference: `AST-1` is not `AST-10`. Null when it names none. */
+async function subjectsNamed(mg: Pick<EntityManager, 'query'>, tenantId: string, text: string, applications: ApplicationsAccess): Promise<SubjectsNamed | null> {
+  if (text.length < 2) return null;
+  const params: unknown[] = [tenantId, `%${escapeLikePattern(text)}%`, text.toUpperCase()];
+  const scope = applications?.scope ? (params.push(applications.scope.userId), ` AND ${applicationParticipantCondition('ap', `$${params.length}`)}`) : '';
+  const read = applications ? '' : ' AND false';
+  const [row]: SubjectsNamed[] = await mg.query(
+    `SELECT ARRAY(SELECT a.id FROM assets a WHERE a.tenant_id = $1 AND ${assetInServiceSql('a')} AND (a.name ILIKE $2 OR a.hostname ILIKE $2 OR upper(a.asset_reference) = $3)) AS assets,
+            ARRAY(SELECT ap.id FROM applications ap WHERE ap.tenant_id = $1 AND ${inServiceSql('ap')} AND (ap.name ILIKE $2 OR upper(ap.sequential_id) = $3)${read}${scope}) AS applications,
+            ARRAY(SELECT s.id FROM application_sboms s JOIN applications ap ON ap.tenant_id = s.tenant_id AND ap.id = s.application_id AND ${inServiceSql('ap')}
+                   WHERE s.tenant_id = $1 AND s.name ILIKE $2${read}${scope}) AS containers`,
+    params,
+  );
+  return row.assets.length + row.applications.length + row.containers.length > 0 ? row : null;
+}
+
+/** The number of a CVE, whole or begun: it names a vulnerability, and no record. */
+const CVE_NUMBER = /^CVE-(\d|$)/i;
 
 /**
  * The vulnerabilities of a tenant (lot T6a): the rows of `technology_vulnerabilities` with the
@@ -949,19 +986,54 @@ export class VulnerabilitiesService {
     if (filters[CVES_ALERTED]) where.push(`NOT tv.cve_id = ANY(${push(filters[CVES_ALERTED])}::text[])`);
     const inMail = announcedInMailSql('tv', filters.digest, push);
     if (inMail) where.push(inMail);
-    const q = String(filters.q ?? '').trim();
-    if (q) {
-      const like = push(`%${escapeLikePattern(q)}%`);
-      where.push(`(tv.cve_id ILIKE ${like} OR t.name ILIKE ${like} OR ${EFFECTIVE_SUMMARY} ILIKE ${like})`);
-    }
+    const text = await this.textClauses(mg, tenantId, filters.q, push, applications, link);
     const source = sourceChoice(filters.source);
     if (source) where.push(SOURCE_SQL[source]);
     const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
     where.push(...grid.clauses);
-    if (mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects) where.push(mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`);
+    const alerts = mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects ? (mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`) : null;
+    // What a record of the text carries is judged on its own links, as under a filter on it.
+    if (text?.carried) where.push(`(${alerts ? `(${text.named} AND ${alerts})` : text.named} OR ${text.carried})`);
+    else where.push(...(text ? [text.named] : []), ...(alerts ? [alerts] : []));
     // A row ruled out since an e-mail announced it shows under the Match filter only, or with that e-mail.
     if (!inMail && !this.asksRuledOut(filters.filters)) where.push(`NOT ${ruledOutRowSql('tv')}`);
     return where.length ? `AND ${where.join(' AND ')}` : '';
+  }
+
+  /**
+   * The quick search on a row: `named`, by its CVE, its software or its summary; `carried`, by the servers and the
+   * applications of its links, each link meeting `link` (null when the text names none). Null without a text.
+   */
+  private async textClauses(
+    mg: EntityManager, tenantId: string, raw: unknown, push: (value: unknown) => string, applications: ApplicationsAccess, link: LinkTest,
+  ): Promise<{ named: string; carried: string | null; subjects: SubjectsNamed | null } | null> {
+    const q = String(raw ?? '').trim();
+    if (!q) return null;
+    const like = push(`%${escapeLikePattern(q)}%`);
+    const subjects = await this.subjectsOfText(q, mg, tenantId, applications);
+    const on = subjects ? [
+      ...(subjects.assets.length > 0 ? [rowOnAssetsSql({ tenant: '$1', ids: push(subjects.assets) }, 'tv', link)] : []),
+      ...(subjects.applications.length > 0 ? [rowOnApplicationsSql({ tenant: '$1', ids: push(subjects.applications) }, 'tv', link)] : []),
+    ] : [];
+    return {
+      named: `(tv.cve_id ILIKE ${like} OR t.name ILIKE ${like} OR ${softwareReferenceSql('t')} = ${push(q.toUpperCase())}::text OR ${EFFECTIVE_SUMMARY} ILIKE ${like})`,
+      // Read once, apart from the rows: beside an OR the links would be read again for each of them.
+      carried: on.length > 0 ? `tv.id IN (${on.map((clause) => `SELECT tv.id FROM technology_vulnerabilities tv ${rowJoinsSql()} WHERE tv.tenant_id = $1 AND ${clause}`).join(' UNION ALL ')})` : null,
+      subjects,
+    };
+  }
+
+  private subjectsOfText(q: string, mg: EntityManager, tenantId: string, applications: ApplicationsAccess): Promise<SubjectsNamed | null> {
+    return CVE_NUMBER.test(q) ? Promise.resolve(null) : subjectsNamed(mg, tenantId, q, applications);
+  }
+
+  /** The servers, the containers and the applications a text names, as a filter on them would give them. */
+  private async carriersNamed(q: string, { manager: mg, tenantId }: VulnOpts, applications: ApplicationsAccess): Promise<NotVerifiedScope['on'][number] | null> {
+    const subjects = q ? await this.subjectsOfText(q, mg, tenantId, applications) : null;
+    if (!subjects) return null;
+    const servers = await carriersOfSubjects(mg, tenantId, 'asset', subjects.assets);
+    const hosts = await carriersOfSubjects(mg, tenantId, 'application', subjects.applications);
+    return { servers: [...servers.servers, ...hosts.servers], containers: [...hosts.containers, ...subjects.containers], applications: subjects.applications };
   }
 
   /** The filters that read the CVE alone (`c`, `r`): severity, publication, exploitation and EPSS. */
@@ -1011,7 +1083,8 @@ export class VulnerabilitiesService {
     const model = Object.fromEntries(flaws.filter((key) => grid[key] != null).map((key) => [key, grid[key]]));
     where.push(...(await this.gridClauses(mg, tenantId, model, push, applications, linkTestOf('all'))).clauses);
     const on = await this.carriersAsked(filters, opts, applications);
-    return { where, params, text: String(filters.q ?? '').trim() || null, packages: named, on };
+    const text = String(filters.q ?? '').trim();
+    return { where, params, text: text || null, carriers: await this.carriersNamed(text, opts, applications), packages: named, on };
   }
 
   /** The servers, the containers and the applications of each filter on assets or applications. */
@@ -1034,12 +1107,15 @@ export class VulnerabilitiesService {
     const grid = gridModelOf(filters.filters);
     const ticked = (column: string): string[] | null => (grid[column]?.filterType === 'set' && Array.isArray(grid[column].values) ? grid[column].values.filter((value: unknown) => typeof value === 'string') : null);
     const editors = commaList(filters.editor);
+    const text = String(filters.q ?? '').trim();
     return {
       on: await this.carriersAsked(filters, opts, applications),
       software: [commaList(filters.technology), ticked('technology')].filter((refs): refs is string[] => refs !== null && refs.length > 0),
       editors: editors.length > 0 ? editors : ticked('editor'),
       kinds: ticked('kind'),
-      text: String(filters.q ?? '').trim() || null,
+      // Under the number of a CVE, all of it: any of what is not verified may have it.
+      text: text && !CVE_NUMBER.test(text) ? text : null,
+      named: await this.carriersNamed(text, opts, applications),
       packages: await this.packageFilters(filters, opts, applications) !== null,
     };
   }
@@ -1288,18 +1364,19 @@ export class VulnerabilitiesService {
    */
   async rowsToUpdate(
     filters: VulnerabilityFilters, opts: VulnOpts, applications: ApplicationsAccess, only?: RowKey,
-  ): Promise<{ rows: RowToUpdate[]; subjects: Array<Set<string>> }> {
+  ): Promise<{ rows: RowToUpdate[]; subjects: Array<Set<string>>; carried: Set<string> }> {
     const { manager: mg, tenantId } = opts;
     const { state: _state, ...grid } = gridModelOf(filters.filters);
     const params: unknown[] = [tenantId];
     let where = await this.filterSql(mg, tenantId, { ...pickFilters(filters, true), alerts: 'included', filters: pickFilters(grid, true) }, params, applications);
-    const shown = await this.filterSql(mg, tenantId, { ...pickFilters(filters, false), state: undefined, alerts: 'all', filters: pickFilters(grid, false) }, params, applications);
+    const shown = await this.filterSql(mg, tenantId, { ...pickFilters(filters, false), q: undefined, state: undefined, alerts: 'all', filters: pickFilters(grid, false) }, params, applications);
+    const text = await this.textClauses(mg, tenantId, filters.q, (value) => { params.push(value); return `$${params.length}`; }, applications, linkTestOf('all'));
     if (only) {
       params.push(only.technology_id, only.technology_version_id);
       where += ` AND tv.technology_id = $${params.length - 1}::uuid AND tv.technology_version_id IS NOT DISTINCT FROM $${params.length}::uuid`;
     }
-    const rows: RowToUpdate[] = await mg.query(
-      `SELECT tv.id, tv.technology_id, tv.technology_version_id, tv.cve_id, COALESCE((true ${shown}), false) AS shown, COALESCE(${severeSql()}, false) AS severe, ${EXPLOITED_SQL} AS exploited,
+    const found: Array<RowToUpdate & { carried: boolean }> = await mg.query(
+      `SELECT tv.id, tv.technology_id, tv.technology_version_id, tv.cve_id, COALESCE((true ${shown}), false) AS shown, COALESCE(${text?.named ?? 'true'}, false) AS named, ${text?.carried ?? 'false'} AS carried, COALESCE(${severeSql()}, false) AS severe, ${EXPLOITED_SQL} AS exploited,
               ${mayBeFixedRowSql()} AS may_be_fixed, tv.cleared_versions, ${countedNumbersSql()} AS counted_versions,
               concat(extract(epoch FROM c.fetched_at), '|', extract(epoch FROM r.fetched_at), CASE WHEN f.cve_id IS NOT NULL THEN
                 concat('|', f.fixed, '|', f.uncertain_from, '|', f.status, '|', extract(epoch FROM p.last_success_at), '|', (SELECT s.cursor->>'generated_at' FROM vulnerability_feed_sources s WHERE s.source = '${KADRATIS_SOURCE}')) END) AS edition
@@ -1310,22 +1387,27 @@ export class VulnerabilitiesService {
         ORDER BY tv.cve_id`,
       params,
     );
+    const rows = found.map(({ carried, ...row }): RowToUpdate => ({ ...row, shown: row.shown && (row.named || carried) }));
+    const linksOn = async (kind: 'asset' | 'application', ids: string[]) => {
+      const links: LinkKey[] = await mg.query(
+        `SELECT DISTINCT l.technology_id, l.technology_version_id, l.installed_version
+           FROM (${(kind === 'asset' ? assetCountLinksSql : applicationLinksSql)({ tenant: '$1', ids: '$2' })}) l`,
+        [tenantId, ids],
+      );
+      return links.map(updateLinkKey);
+    };
     const subjects: Array<Set<string>> = [];
     for (const kind of ['asset', 'application'] as const) {
       const ticked = grid[kind]?.filterType === 'set' && Array.isArray(grid[kind].values) ? grid[kind].values.map(String) : [];
       for (const refs of [commaList(filters[kind]), ticked]) {
         if (refs.length === 0) continue;
         const { ids } = await vulnerabilitySubjectIds(mg, tenantId, kind, refs, applications);
-        const links: LinkKey[] = await mg.query(
-          `SELECT DISTINCT l.technology_id, l.technology_version_id, l.installed_version
-             FROM (${(kind === 'asset' ? assetCountLinksSql : applicationLinksSql)({ tenant: '$1', ids: '$2' })}) l`,
-          [tenantId, ids],
-        );
-        subjects.push(new Set(links.map(updateLinkKey)));
+        subjects.push(new Set(await linksOn(kind, ids)));
       }
     }
     const versions = new Set(rows.filter((row) => row.shown).map((row) => rowKey(row.technology_id, row.technology_version_id)));
-    return { rows: rows.filter((row) => versions.has(rowKey(row.technology_id, row.technology_version_id))), subjects };
+    const carried = new Set(text?.subjects ? [...await linksOn('asset', text.subjects.assets), ...await linksOn('application', text.subjects.applications)] : []);
+    return { rows: rows.filter((row) => versions.has(rowKey(row.technology_id, row.technology_version_id))), subjects, carried };
   }
 
   /** The applications the software of each row is where its version is (`reach`), among those the user reads, by `rowKey`. */
@@ -1439,7 +1521,7 @@ export class VulnerabilitiesService {
 
   /** How fresh each feed is (`vulnerabilityFeedSources`), each exploitation catalogue (`vulnerabilitySignalSources`) and each Linux distribution read. */
   async sources(opts: VulnOpts) {
-    return vulnerabilitySourceReadings(opts.manager);
+    return vulnerabilitySourceReadings(opts.manager, opts.tenantId);
   }
 
   /**

@@ -278,12 +278,14 @@ export function nvdState(status: string | null | undefined): NvdState {
   }
 }
 
-/** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`. */
-export type FeedSourceName = MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd' | Distribution;
+/** NVD, CVE.org, the Kadratis feed, or one exploitation catalogue of `GET /vulnerabilities/sources`; `comparison`, `packages_comparison`: them all with the software, or the Linux packages, of the workspace. */
+export type FeedSourceName = 'comparison' | 'packages_comparison' | MatchSource | 'cisa_kev' | 'eu_kev' | 'epss' | 'euvd' | Distribution;
 const SCORE_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The locale suffix of a feed's warning (`failingNvd`, `staleCisaKev`). */
 const AGE_SUFFIX: Record<FeedSourceName, string> = {
+  comparison: 'Comparison',
+  packages_comparison: 'PackagesComparison',
   nvd: 'Nvd',
   cve_org: 'CveOrg',
   kadratis: 'Kadratis',

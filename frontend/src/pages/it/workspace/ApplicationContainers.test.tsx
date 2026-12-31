@@ -61,7 +61,7 @@ describe('ApplicationContainers', () => {
       [{ containers: [container({ others: [], check: { ...CHECK, state: 'failed' } })] }, /the examination of this container failed/],
       [{ containers: [container()] }, /Not examined: 1,412 npm/],
       [{ containers: [container({ others: [{ kind: 'other_versions', count: 980 }], check: { ...CHECK, state: 'partial' } })] }, /Not examined: 980 other versions of a package/],
-      [{ containers: [], not_verified: { software: ZERO, search_failed: ZERO, applications_to_identify: ZERO, servers_without_system: ZERO, windows_servers: ZERO, linux_servers: { total: 1, items: [{ id: 's-1', name: 'SRV-1', reference: 'AST-1' }] }, containers: ZERO } }, /Not verified: 1 Linux server whose packages are not examined/],
+      [{ containers: [], not_verified: { software: ZERO, search_failed: ZERO, applications_to_identify: ZERO, servers_without_system: ZERO, windows_servers: ZERO, linux_servers: { total: 1, items: [{ id: 's-1', name: 'SRV-1', reference: 'AST-1' }] }, containers: ZERO, devices: { ...ZERO, cves: 0, exploited: 0 } } }, /Not verified: 1 Linux server whose packages are not examined/],
     ];
     for (const [data, text] of cases) {
       const { unmount } = show(data);

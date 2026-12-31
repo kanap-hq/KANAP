@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../../../api/client';
 import { useLocalizedItOpsSettings } from '../../../hooks/useLocalizedItOpsSettings';
 import { getDotColor, VULNERABILITY_SEVERITY_COLORS } from '../../../utils/statusColors';
+import { NOT_VERIFIED_KINDS, type NotVerifiedKind } from '../../it/vulnerabilities/NotVerified';
 import DashboardTile from './DashboardTile';
 
 const VULNERABILITIES_PAGE = '/it/vulnerabilities';
@@ -23,10 +24,8 @@ export type VulnerabilityHomeSummary = {
   /** The sources whose data is too old, whose last read failed, or that never were read (`days` null). */
   stale_sources: Array<{ source: string; state: (typeof SOURCE_STATES)[number]; since: string | null; days: number | null }>;
   /** What was not verified, by what it is on. */
-  not_verified?: Record<(typeof NOT_VERIFIED)[number], number>;
+  not_verified?: Partial<Record<NotVerifiedKind, number>>;
 };
-
-const NOT_VERIFIED = ['software', 'servers', 'containers'] as const;
 
 const linkSx = {
   display: 'flex',
@@ -114,7 +113,7 @@ export default function VulnerabilitiesTile() {
     // The least of their ages holds for all of them.
     return [{ key: state, label: t(`dashboard.tiles.vulnerabilitiesSources.${state}`, { sources: names, count: Math.min(...those.map((item) => item.days ?? 0)) }) }];
   });
-  const notVerified = NOT_VERIFIED.filter((kind) => (data?.not_verified?.[kind] ?? 0) > 0);
+  const notVerified = NOT_VERIFIED_KINDS.filter((kind) => (data?.not_verified?.[kind] ?? 0) > 0);
 
   return (
     <DashboardTile

@@ -234,7 +234,7 @@ Eine Zeile mit null ist ausgeblendet. Stehen alle Zeilen auf null, zeigt die Kac
 
 Zwei Arten von Zeilen können folgen:
 
-- **Nicht geprüft**: die Software, die Server und die Container, die Kadratis nicht prüfen konnte, zum Beispiel „Nicht geprüft: 14 Software · 12 Server“. Klicken Sie auf eine Zahl, um die Namen zu sehen und was zu tun ist. Siehe [Nicht geprüft](vulnerabilities.md#not-verified).
+- **Nicht geprüft**: die Software, die Server, die Geräte und die Container, die Kadratis nicht prüfen konnte, zum Beispiel „Nicht geprüft: 14 Software · 12 Server“. Klicken Sie auf eine Zahl, um die Namen zu sehen und was zu tun ist. Siehe [Nicht geprüft](vulnerabilities.md#not-verified).
 - **Ein Warnhinweis zu den Quellen**, in Orange: Das letzte Lesen ist fehlgeschlagen, die Daten der Quelle sind [veraltet](vulnerabilities.md#the-list), oder sie wurde noch nie gelesen, zum Beispiel „Seit 4 Tagen nicht aktualisiert: NVD“. Die Zahlen können dann unvollständig sein.
 
 Die Kachel ist standardmäßig eingeschaltet. Sie existiert nur, wenn Schwachstellen verfolgt werden. Siehe [Schwachstellen](vulnerabilities.md#verfugbarkeit).

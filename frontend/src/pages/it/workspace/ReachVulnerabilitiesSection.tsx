@@ -130,7 +130,7 @@ const GROUP_CHOICE_SX = {
   '& .MuiToggleButton-root': { py: '1px', px: 1, fontSize: 12, fontWeight: 400, lineHeight: 1.4, textTransform: 'none', color: 'kanap.text.secondary', borderColor: 'kanap.border.default' },
 } as const;
 
-const ON_A_RECORD = ['software', 'servers'] as const;
+const ON_A_RECORD = ['software', 'servers', 'devices'] as const;
 
 type Props = {
   data: ReachVulnerabilities;
@@ -454,10 +454,10 @@ export default function ReachVulnerabilitiesSection({ data, kind, subjectReferen
   const nothing = rows.length === 0 && indirect.length === 0 && packages.length === 0;
   const showPending = data.pending === true && nothing;
   const showFailed = !showPending && data.search_failed === true && nothing;
-  // Packages nobody examined: their line says it, and "nothing to review" would not be true.
+  // Packages nobody examined, or a system whose level is not known: their line says it, and "nothing to review" would not be true.
   const containers = data.containers ?? [];
   const unread = nothing && !showPending && !showFailed
-    && ((!!check && check.state !== 'examined') || (data.not_verified?.linux_servers.total ?? 0) > 0 || containers.some((one) => one.check?.state !== 'examined' || one.others.length > 0));
+    && ((!!check && check.state !== 'examined') || (['linux_servers', 'windows_servers', 'devices'] as const).some((group) => (data.not_verified?.[group]?.total ?? 0) > 0) || containers.some((one) => one.check?.state !== 'examined' || one.others.length > 0));
   const platformFold = platform.length > 0
     ? { label: t('pages.vulnerabilities.reach.platform', { count: platform.length }), rows: platform }
     : undefined;
