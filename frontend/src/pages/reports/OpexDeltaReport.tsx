@@ -607,21 +607,23 @@ export default function OpexDeltaReport() {
             columnLabel={(column) => `${labelForMetric(column.metric, budgetColumns)} ${column.year}`}
           />
           <Box sx={{ mt: 2, display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-              <Typography variant="body2" color="text.secondary">
-                {modes.length === 2
-                  ? t('reports.opexDelta.topSelectionTotals', { inc: increaseCount, dec: decreaseCount })
-                  : t(modes[0] === 'increase' ? 'reports.opexDelta.topTotalIncrease' : 'reports.opexDelta.topTotalDecrease', { count: processed.length })}
-              </Typography>
-              <Typography variant="subtitle2">
-                {modes.length === 2
-                  ? `${t('reports.opexDelta.incValue', { value: formatNumber(shownTotals.increase) })} · ${t('reports.opexDelta.decValue', { value: formatNumber(shownTotals.decrease) })}`
-                  : formatNumber(modes[0] === 'increase' ? shownTotals.increase : shownTotals.decrease)}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {t('reports.opexDelta.sourceDestinationTotals', { source: formatNumber(topSelectionPrevSum), destination: formatNumber(topSelectionCurrSum) })}
-              </Typography>
-            </Box>
+            {processed.length > 0 && (
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Typography variant="body2" color="text.secondary">
+                  {modes.length === 2
+                    ? t('reports.opexDelta.topSelectionTotals', { inc: increaseCount, dec: decreaseCount })
+                    : t(modes[0] === 'increase' ? 'reports.opexDelta.topTotalIncrease' : 'reports.opexDelta.topTotalDecrease', { count: processed.length })}
+                </Typography>
+                <Typography variant="subtitle2">
+                  {modes.length === 2
+                    ? `${t('reports.opexDelta.incValue', { value: formatNumber(shownTotals.increase) })} · ${t('reports.opexDelta.decValue', { value: formatNumber(shownTotals.decrease) })}`
+                    : formatNumber(modes[0] === 'increase' ? shownTotals.increase : shownTotals.decrease)}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {t('reports.opexDelta.sourceDestinationTotals', { source: formatNumber(topSelectionPrevSum), destination: formatNumber(topSelectionCurrSum) })}
+                </Typography>
+              </Box>
+            )}
             <Box sx={{ display: 'flex', flexDirection: 'column' }}>
               <Typography variant="body2" color="text.secondary">
                 {modes.length === 2

@@ -759,14 +759,13 @@ describe('Reports with the FTE measure', () => {
     await waitFor(() => expect(note()).toContain('reports.measure.detachedList'));
   });
 
-  it('Top items: the top\'s sum is blank when no shown line declares FTE', async () => {
+  it('Top items: no total under the table, and a blank one on the chart, when no shown line declares FTE', async () => {
     // Only c says neither run nor build, and it declares no FTE.
     renderReport(<TopOpexReport />, '/report?measure=fte&runBuild=none');
     await waitFor(() => expect(post.mock.calls.some(([, body]) => body.query.filters?.run_build && body.spec.measures[0]?.field?.startsWith('fte_'))).toBe(true));
     await waitFor(() => expect(screen.getByTestId('layout').getAttribute('data-busy')).toBe('false'));
     expect(gridRows()).toEqual([]);
-    const label = screen.getByText('reports.topOpex.topTotal {"count":0}');
-    expect(label.nextElementSibling?.textContent).toBe('');
+    expect(screen.queryByText(/reports\.topOpex\.topTotal/)).not.toBeInTheDocument();
     expect(chart.options.footnote.text).toMatch(/: $/);
   });
 
