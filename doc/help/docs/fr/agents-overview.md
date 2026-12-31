@@ -68,7 +68,7 @@ Sous le tableau de bord, la section **Parc d'agents** affiche une carte par agen
 - **Type** : le type d'agent, par exemple **Helpdesk** ou **SRE**.
 - **Environnement** : l'environnement de connexion vers lequel il pointe (**Production**, **Pré-production**, **Bac à sable**, **Labo** ou **Simulation**). C'est votre repère pour savoir si l'agent touche à de vrais tickets.
 - **N en attente** : propositions de cet agent en attente de votre décision (mises en évidence lorsqu'elles dépassent zéro).
-- **N en échec** : travail de cet agent qui est bloqué et nécessite un examen (mis en évidence lorsqu'il dépasse zéro). Il apparaît comme **Attention requise** dans la file quotidienne.
+- **N en échec** : contrôles et propositions de cet agent qui sont bloqués et nécessitent un examen (mis en évidence lorsque le nombre dépasse zéro). Ce sont ses lignes sous **Attention requise** dans la file quotidienne.
 - **N automatique(s)** ou **Demander d'abord** : soit le nombre de types d'action promus en automatique, soit **Demander d'abord** lorsque rien n'a été promu.
 
 **Sur un agent de support**, quatre chiffres apparaissent sur la carte :
@@ -90,7 +90,7 @@ Les administrateurs disposent d'un bouton **Nouvel agent** en haut à droite de 
 
 - **Type d'agent** : **Helpdesk** ou **Supervision d'infrastructure (SRE)**. Le nom et la description sont pré-remplis avec des valeurs raisonnables, remplacées si vous changez de type sans les avoir modifiées vous-même.
 - **Nom** et **Description**.
-- **Connexion** : le système de tickets (**GLPI**) pour un agent helpdesk, ou l'**Outil de supervision** pour un agent SRE. Seules les connexions configurées dans votre espace de travail sont proposées. **Gérer les intégrations** mène à **Administration → Intégrations** si la connexion n'est pas encore configurée. Un agent helpdesk a besoin d'un outil de tickets connecté : connectez-en un d'abord, puis créez l'agent. Si aucun outil de supervision n'est connecté, un agent de supervision est tout de même créé. Il reste simplement inactif jusqu'à ce qu'il y en ait un.
+- **Connexion** : le système de tickets (**GLPI**) pour un agent helpdesk, ou l'**Outil de supervision** pour un agent SRE. Seules les connexions configurées dans votre espace de travail sont proposées. **Gérer les intégrations** mène à **Administration → Intégrations** si la connexion n'est pas encore configurée. Si vous ne pouvez pas ouvrir cette page, la boîte de dialogue vous invite à vous adresser à un administrateur. Un agent helpdesk a besoin d'un outil de tickets connecté : connectez-en un d'abord, puis créez l'agent. Si aucun outil de supervision n'est connecté, un agent de supervision est tout de même créé. Il reste simplement inactif jusqu'à ce qu'il y en ait un.
 
 La surveillance, le ciblage et les limites ne sont pas demandés ici. **Créer** ouvre l'onglet **Paramètres** du nouvel agent dans son [espace](agents-workspace.md), où vous terminez cette configuration. L'agent est toujours créé en **Non démarré** : rien ne s'exécute tant que vous n'avez pas défini son mode d'exécution. La démarche recommandée est de terminer les Paramètres, de placer l'agent en **Manuel uniquement** et de le tester sur de vrais tickets (ou alertes), puis de le passer en **Surveillance** une fois que vous avez confiance en sa production.
 

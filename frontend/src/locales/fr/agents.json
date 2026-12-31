@@ -239,7 +239,7 @@
     "acknowledgeAllDone_other": "{{count}} éléments pris en compte.",
     "acknowledgeAllFailed": "Impossible de prendre en compte ces éléments.",
     "agentRemoved": "L’agent n’existe plus",
-    "moreToShow": "{{count}} de plus à afficher",
+    "moreToShow": "Encore {{count}} à afficher",
     "acknowledgeDone": "Pris en compte.",
     "acknowledgeFailed": "Impossible de prendre acte de cet élément.",
     "rerun": "Relancer l’analyse",
