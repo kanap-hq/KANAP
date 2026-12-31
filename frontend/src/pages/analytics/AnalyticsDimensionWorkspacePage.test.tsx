@@ -165,10 +165,10 @@ describe('AnalyticsDimensionWorkspacePage', () => {
     expect(screen.queryByRole('button', { name: 'admin:auditLogs.history.title' })).toBeNull();
   });
 
-  it('declares its description as the place of the cursor once a dimension is created', async () => {
+  it('declares its code as the place of the cursor once a dimension is created', async () => {
     renderAt('/master-data/analytics/dimensions/ax-nature/overview');
-    const description = await screen.findByLabelText('analytics.fields.description');
-    expect(findCreatedRecordField(document.body)).toBe(description);
+    const code = await screen.findByLabelText('analytics.fields.code');
+    expect(findCreatedRecordField(document.body)).toBe(code);
   });
 
   it('saves name, code and description when each field loses focus, with no save button', async () => {
