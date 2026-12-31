@@ -141,6 +141,19 @@ async function main() {
       console.log(`ok - ${path} ${('nature' in body && body.nature) || ''} without a start date is 400`);
     }
 
+    // The title and the currency follow the same rule (`budget-line-title-required.integration.spec.ts`).
+    const complete = { product_name: 'Complete', currency: 'EUR', effective_start: '2026-04-01', paying_company_id: companyId, account_id: accountId };
+    for (const [path, type] of [['/spend-items', {}], ['/budget-lines', { nature: 'opex' }], ['/budget-lines', { nature: 'capex' }]] as const) {
+      for (const [field, message] of [['product_name', 'Title is required.'], ['currency', 'Currency is required.']] as const) {
+        const before = await countLines();
+        const { [field]: _omitted, ...body } = complete;
+        const answer = await post(path, { ...type, ...body });
+        assert.deepEqual([answer.status, answer.body.message, answer.body.field], [400, message, field], `${path} ${JSON.stringify(answer.body)}`);
+        assert.equal(await countLines(), before, `${path} inserted a line`);
+      }
+    }
+    console.log('ok - a line without a title or a currency is 400 by every create route');
+
     const created = await post('/spend-items', {
       product_name: 'With date',
       currency: 'EUR',
