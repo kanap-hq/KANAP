@@ -106,7 +106,7 @@
     "turnoverFxExcludedPair_other": "{{currency}} {{year}} ({{count}} companies)",
     "export": "Export companies",
     "import": "Import companies",
-    "importHint": "Metrics read: {{years}}, from the year of the list. Each year is optional. Accepted values for Status: enabled or disabled.",
+    "importHint": "Metrics read: {{years}}, from the year of the list. Each year is optional.\nStatus: enabled or disabled.",
     "previous": "Previous company",
     "next": "Next company",
     "fields": {
@@ -416,7 +416,7 @@
     "selectExisting": "Select the existing supplier",
     "export": "Export suppliers",
     "import": "Import suppliers",
-    "importHint": "Accepted values for Status: enabled or disabled. The “Disabled on” column takes the end of validity. The contact columns take the e-mail of a contact that already exists in Contacts.",
+    "importHint": "Status: enabled or disabled.\nDisabled on: the end of validity.\nContact columns: the e-mail of a contact that already exists in Contacts.",
     "fields": {
       "name": "Name",
       "erpSupplierId": "ERP supplier ID",
