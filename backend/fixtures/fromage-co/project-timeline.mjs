@@ -75,7 +75,7 @@ export function projectMilestones(t) {
     'SAP Cheddar Migration': [
       [t('Integrator selected'), t('Scope and design'), '2027-03-31', 'pending'],
       [t('Data migration rehearsal passed'), t('Build and data migration'), '2027-08-06', 'pending'],
-      [t('S/4HANA in production'), t('Tests and go-live'), '2027-09-20', 'pending'],
+      [t('New S/4HANA release in production'), t('Tests and go-live'), '2027-09-20', 'pending'],
     ],
     'Cave Climate Digital Twin': [
       [t('Twelve months of cave readings gathered'), t('Sensor history baseline'), '2026-06-26', 'achieved'],

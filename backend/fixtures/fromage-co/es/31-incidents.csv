@@ -6,7 +6,7 @@ El 14 de marzo de 2026 a las 01:20, la pasarela IoT de la Cava B, CAVE-GW-02, de
 ## Impacto
 
 - 18 sensores de la Cava B no enviaron datos de 01:20 a 06:45, una interrupción de cinco horas y veinticinco minutos.
-- El turno de noche no tuvo la tendencia de humedad de la cava de Brie. Dos lotes de Brie se comprobaron a mano a las 07:00: la humedad había bajado al 82%, todavía dentro de la tolerancia aplicada por Calidad.
+- El turno de noche no tuvo la tendencia de humedad de la cava de Brie. Dos lotes de Brie se comprobaron a mano a las 07:00: la humedad había bajado al 82 %, todavía dentro de la tolerancia aplicada por Calidad.
 - No se perdió ningún lote y ninguna entrega a clientes se vio afectada.
 
 ## Causa raíz
@@ -67,7 +67,7 @@ El mantenimiento del 29 de abril dejó las dos VM de producción de SAP en PAR-E
 
 - VM de BW trasladada a PAR-ESX-02 y reservas de memoria comprobadas en las dos VM de SAP (hecho, 30 de abril de 2026).
 - Regla de antiafinidad DRS añadida para las VM de producción de S/4HANA y BW (hecho, 4 de mayo de 2026).
-- Alerta de memoria del host al 90% añadida para los hosts ESXi que alojan la producción de SAP (hecho, 5 de mayo de 2026).
+- Alerta de memoria del host al 90 % añadida para los hosts ESXi que alojan la producción de SAP (hecho, 5 de mayo de 2026).
 - Lista de comprobación de mantenimiento actualizada con una verificación de reservas de memoria y de ubicación para los hosts SAP (hecho, 5 de mayo de 2026).
 - Revisión de capacidad antes de cada cierre mensual durante la migración SAP Cheddar (abierto, responsable Pierre Martin).
 
@@ -91,7 +91,7 @@ El destino de archivado cambió durante la migración SAN y nadie vigilaba la ta
 ## Acciones correctivas
 
 - Tarea de archivado corregida y supervisada (hecho, 2 de junio de 2026).
-- Alerta de uso de disco al 80% en los servidores de bases de datos (hecho, 4 de junio de 2026).
+- Alerta de uso de disco al 80 % en los servidores de bases de datos (hecho, 4 de junio de 2026).
 - Destino de archivado WAL añadido a la lista de comprobación de la migración SAN (hecho, 5 de junio de 2026).
 - Actualizar PostgreSQL 13, sin soporte, dentro de la hoja de ruta del portal (abierto, seguido como tarea correctiva, objetivo diciembre de 2026).
 

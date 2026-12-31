@@ -7,7 +7,7 @@ IF-FROMAGE-002;prod;1;CONN-FROMAGE-008;Extracción de SAP BW, dentro del centro 
 IF-FROMAGE-002;prod;3;CONN-FROMAGE-006;Carga en Power BI por Internet
 IF-FROMAGE-004;prod;1;CONN-FROMAGE-010;Ficheros por lotes entre los dos servidores de París
 IF-FROMAGE-005;prod;1;CONN-FROMAGE-006;Telemetría de las cavas a Datadog por Internet
-IF-FROMAGE-006;prod;1;CONN-FROMAGE-013;Mediciones que muestra el panel en el nodo perimetral
+IF-FROMAGE-006;prod;1;CONN-FROMAGE-013;Mediciones que muestra el panel en el nodo de borde
 IF-FROMAGE-010;prod;3;CONN-FROMAGE-006;Carga en Snowflake por Internet
 IF-FROMAGE-011;prod;1;CONN-FROMAGE-001;De Gouda a París
 IF-FROMAGE-011;prod;1;CONN-FROMAGE-006;De París a Snowflake por Internet

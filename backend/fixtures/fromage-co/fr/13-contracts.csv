@@ -4,7 +4,7 @@ Maintenance et support SAP;Fromage & Co SA;SAP;2023-07-01;12;yes;6;350000;EUR;an
 Abonnement Salesforce;Fromage & Co SA;Salesforce;2025-03-01;12;yes;3;180000;EUR;annual;enabled;sophie.laurent@fromage-co.example;Sales Cloud + Service Cloud — 350 licences Sales + 60 licences Service
 Plateforme ServiceNow;Fromage & Co SA;ServiceNow;2025-01-01;36;yes;3;120000;EUR;annual;enabled;sophie.laurent@fromage-co.example;ITSM Standard — 15 licences agents + Customer Portal
 Workday HCM;Fromage & Co SA;Workday;2025-04-01;36;yes;6;150000;EUR;annual;enabled;sophie.laurent@fromage-co.example;Gestion des effectifs + paie + talents — déploiement mondial
-Infrastructure OVHcloud;Fromage & Co SA;OVHcloud;2024-06-01;24;no;3;85000;EUR;monthly;enabled;pierre.martin@fromage-co.example;Serveurs dédiés + stockage objet — fin de contrat juin 2026
+Infrastructure OVHcloud;Fromage & Co SA;OVHcloud;2024-06-01;24;no;3;85000;EUR;monthly;enabled;pierre.martin@fromage-co.example;Serveurs dédiés + stockage objet — contrat non renouvelé
 Okta Workforce Identity;Fromage & Co SA;Okta;2025-04-01;24;yes;3;45000;EUR;annual;enabled;lucas.bernard@fromage-co.example;SSO + MFA pour 2050+ utilisateurs dans toutes les entités
 Sophos Enterprise Agreement;Fromage & Co SA;Sophos;2025-02-01;36;yes;3;55000;EUR;annual;enabled;lucas.bernard@fromage-co.example;Intercept X Advanced pour 2050+ postes
 Broadcom VMware ELA;Fromage & Co SA;Broadcom;2024-01-01;36;yes;6;80000;EUR;annual;enabled;pierre.martin@fromage-co.example;vSphere Enterprise Plus — 6 licences CPU + vCenter

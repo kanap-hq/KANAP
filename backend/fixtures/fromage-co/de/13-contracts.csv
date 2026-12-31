@@ -4,7 +4,7 @@ SAP-Wartung und Support;Fromage & Co SA;SAP;2023-07-01;12;yes;6;350000;EUR;annua
 Salesforce-Abonnement;Fromage & Co SA;Salesforce;2025-03-01;12;yes;3;180000;EUR;annual;enabled;sophie.laurent@fromage-co.example;Sales Cloud + Service Cloud — 350 Sales- + 60 Service-Lizenzen
 ServiceNow-Plattform;Fromage & Co SA;ServiceNow;2025-01-01;36;yes;3;120000;EUR;annual;enabled;sophie.laurent@fromage-co.example;ITSM Standard — 15 Agentenlizenzen + Customer Portal
 Workday HCM;Fromage & Co SA;Workday;2025-04-01;36;yes;6;150000;EUR;annual;enabled;sophie.laurent@fromage-co.example;Workforce Management + Payroll + Talent — weltweiter Rollout
-OVHcloud-Infrastruktur;Fromage & Co SA;OVHcloud;2024-06-01;24;no;3;85000;EUR;monthly;enabled;pierre.martin@fromage-co.example;Dedizierte Server + Objektspeicher — Vertrag endet Juni 2026
+OVHcloud-Infrastruktur;Fromage & Co SA;OVHcloud;2024-06-01;24;no;3;85000;EUR;monthly;enabled;pierre.martin@fromage-co.example;Dedizierte Server + Objektspeicher — Vertrag wird nicht verlängert
 Okta Workforce Identity;Fromage & Co SA;Okta;2025-04-01;24;yes;3;45000;EUR;annual;enabled;lucas.bernard@fromage-co.example;SSO + MFA für 2050+ Benutzer in allen Gesellschaften
 Sophos Enterprise Agreement;Fromage & Co SA;Sophos;2025-02-01;36;yes;3;55000;EUR;annual;enabled;lucas.bernard@fromage-co.example;Intercept X Advanced für 2050+ Endgeräte
 Broadcom VMware ELA;Fromage & Co SA;Broadcom;2024-01-01;36;yes;6;80000;EUR;annual;enabled;pierre.martin@fromage-co.example;vSphere Enterprise Plus — 6 CPU-Lizenzen + vCenter
@@ -20,4 +20,4 @@ Orange Business — WAN und Mobilfunk;Fromage & Co SA;Orange Business;2024-01-01
 Banque Montclar: Zahlungsdienste;Fromage & Co SA;Banque Montclar;2025-03-01;36;yes;3;9600;EUR;monthly;enabled;maria.casanova@fromage-co.example;Montclar Connect: Zahlungsdateien, Kontoauszüge und Freigaben
 Factuvallon: elektronische Rechnungen;Fromage & Co SA;Factuvallon;2025-09-01;24;yes;3;24000;EUR;annual;enabled;sophie.laurent@fromage-co.example;Zugelassene Plattform, 60.000 Rechnungen pro Jahr, Testbereich inbegriffen
 Frigolane: Kühltransport;Fromage & Co SA;Frigolane;2025-09-01;24;yes;3;18000;EUR;quarterly;enabled;marc.petit@fromage-co.example;Tracking-Dienst des Spediteurs. Der Transport selbst wird je Lieferung berechnet
-Salariane: Lohnabrechnung;Fromage & Co SA;Salariane;2025-04-01;36;yes;6;42000;EUR;monthly;enabled;sophie.laurent@fromage-co.example;Gehaltsabrechnungen und Sozialmeldungen für die französische Gesellschaft
+Salariane: Lohnabrechnung;Fromage & Co SA;Salariane;2025-04-01;36;yes;6;42000;EUR;monthly;enabled;sophie.laurent@fromage-co.example;Gehaltsabrechnungen und Sozialversicherungsmeldungen für die französische Gesellschaft
