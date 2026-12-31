@@ -13,6 +13,7 @@ import { StatusState, deriveStatusFromDisabledAt, resolveLifecycleState } from '
 import { User } from '../users/user.entity';
 import { duplicateNameException } from '../common/duplicate-name';
 import { FiledNames, ImportTargets, matchedNameWarning, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { parentChains } from '../common/parent-chains';
 import {
   cellOf,
   cellText,
@@ -684,19 +685,14 @@ export class BusinessProcessesService {
       if (item.keepsParent && storedByName.has(self)) continue;
       parentOf.set(self, item.parentName ? item.parentName.toLowerCase() : null);
     }
+    const chains = parentChains(parentOf.keys(), (name) => parentOf.get(name));
     {
       for (const item of normalized) {
         const self = (item.body.name as string).toLowerCase();
-        let current = parentOf.get(self) ?? null;
-        for (let hop = 0; current && hop <= parentOf.size; hop += 1) {
-          if (current === self) {
-            errors.push(hop === 0
-              ? rowError(item.line, 'parent_name', 'CSV_BUSINESS_PROCESS_OWN_PARENT', 'A business process cannot be its own parent.')
-              : rowError(item.line, 'parent_name', 'CSV_BUSINESS_PROCESS_PARENT_INSIDE', `${item.body.name} cannot move under ${item.parentName}, which is inside it.`, { name: item.body.name as string, parent: item.parentName }));
-            break;
-          }
-          current = parentOf.get(current) ?? null;
-        }
+        if (!chains.loops.has(self)) continue;
+        errors.push(parentOf.get(self) === self
+          ? rowError(item.line, 'parent_name', 'CSV_BUSINESS_PROCESS_OWN_PARENT', 'A business process cannot be its own parent.')
+          : rowError(item.line, 'parent_name', 'CSV_BUSINESS_PROCESS_PARENT_INSIDE', `${item.body.name} cannot move under ${item.parentName}, which is inside it.`, { name: item.body.name as string, parent: item.parentName }));
       }
     }
 
@@ -760,13 +756,8 @@ export class BusinessProcessesService {
     // Rows by their depth in the tree after the import, top first: when a row is written, every
     // process above it already has its final parent, so the check of create and update sees the
     // final chain above the row (the stored tree alone could still hold the row above its parent).
-    const depthOf = (name: string): number => {
-      let depth = 0;
-      for (let current = parentOf.get(name) ?? null; current && depth <= parentOf.size; current = parentOf.get(current) ?? null) depth += 1;
-      return depth;
-    };
     const writeOrder = toWrite
-      .map((entry, index) => ({ entry, index, depth: depthOf((entry.item.body.name as string).toLowerCase()) }))
+      .map((entry, index) => ({ entry, index, depth: chains.depth.get((entry.item.body.name as string).toLowerCase()) ?? 0 }))
       .sort((a, b) => a.depth - b.depth || a.index - b.index)
       .map(({ entry }) => entry);
 

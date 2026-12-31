@@ -451,6 +451,24 @@ describe('ContractWorkspacePage', () => {
     await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contracts/c-1', { yearly_amount_at_signature: 350000.5 }), { timeout: 3000 });
   });
 
+  it.each([
+    ['contracts.fields.durationMonths', 'duration_months', '12'],
+    ['contracts.fields.noticeMonths', 'notice_period_months', '6'],
+  ])('shows why the API refuses %s past the limit, and the stored value again', async (label, field, stored) => {
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { code: 'CONTRACT_MONTHS_OUT_OF_RANGE', message: 'The duration and the notice period are 12000 months at most.', params: { max: 12000 } } } });
+    renderAt('/ops/contracts/c-1/overview');
+    const months = await screen.findByLabelText(label);
+    await waitFor(() => expect(months).toHaveValue(stored));
+    fireEvent.focus(months);
+    fireEvent.change(months, { target: { value: '99999' } });
+    expect(screen.queryByText('contracts.messages.invalidMonths')).not.toBeInTheDocument();
+    fireEvent.blur(months);
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/contracts/c-1', { [field]: 99999 }));
+    expect(await screen.findByText(/CONTRACT_MONTHS_OUT_OF_RANGE/)).toBeInTheDocument();
+    expect(screen.queryByText('common:messages.notANumber')).not.toBeInTheDocument();
+    await waitFor(() => expect(months).toHaveValue(stored));
+  });
+
   it('saves the notes after a pause once the user types, never on load', async () => {
     renderAt('/ops/contracts/c-1/overview');
     const editor = await screen.findByLabelText('markdown-editor');

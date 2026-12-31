@@ -1,3 +1,4 @@
+import type { ImportExecutionOptions } from '../../common/import-connection';
 import type { PortfolioLinkedReads } from '../portfolio-linked-reads';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -35,6 +36,8 @@ export interface ServiceOpts {
    * `ai_chat` and its preview); the person's own when absent.
    */
   audit?: AuditSourceOptions;
+  /** The zone of the person who writes (see the base service's options). */
+  timeZone?: string | null;
 }
 
 /**
@@ -469,7 +472,7 @@ export class PortfolioProjectsService {
     sourceUrl: string,
     sourceField: string,
     userId: string | null,
-    opts?: ServiceOpts,
+    opts?: ServiceOpts & ImportExecutionOptions,
   ) {
     return this.attachmentsService.importInlineAttachmentFromUrl(projectId, sourceUrl, sourceField, userId, opts);
   }
@@ -503,6 +506,7 @@ export class PortfolioProjectsService {
       isDecision?: boolean;
       decisionOutcome?: string;
       newStatus?: string;
+      timeZone?: string | null;
     },
   ) {
     return this.statusService.addComment(projectId, content, context, tenantId, userId, opts);

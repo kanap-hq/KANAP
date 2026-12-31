@@ -6,7 +6,7 @@ import { sameStoredValue } from '../common/csv-sheet/unchanged';
 import { parseReferenceNumber } from '../common/parse-item-number';
 import { addressLines, jobPlace, JOB_ROLES, JOB_VALUES, type InterfaceJob } from '../interfaces/interface-jobs';
 import { sameSpelling } from '../common/import-targets';
-import { exactFirst, foldKey } from '../common/name-matching';
+import { exactFirst, foldKey, rowsDesignated } from '../common/name-matching';
 import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import { INTERFACE_FILE_ROW_TYPES, interfaceFileColumnUse, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
 import {
@@ -288,7 +288,7 @@ class FileClassifier {
   private company(column: InterfaceFileColumn, designation: InterfaceFileDesignation | null, text: string): string {
     if (!designation) refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is not a company.`, { value: text });
     const found = 'number' in designation ? this.state.companies.filter((company) => company.item_number === designation.number)
-      : named(this.state.companies, designation.text);
+      : [...rowsDesignated(this.state.companies, designation.text)];
     return (this.pick(found, column, text, (company) => `COMP-${company.item_number}`) ?? this.notFound(column, text)).id;
   }
   private deployment(column: InterfaceFileColumn): string | undefined {

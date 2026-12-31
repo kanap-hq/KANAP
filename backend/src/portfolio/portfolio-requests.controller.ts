@@ -30,7 +30,7 @@ import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { incidentViewerFromRequest } from '../incidents/incident-visibility';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { resolveInlineTenantSlug } from '../common/resolve-inline-tenant-slug';
 import { PermissionsService, PermissionLevel } from '../permissions/permissions.service';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
@@ -526,6 +526,7 @@ export class PortfolioRequestsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_requests', 'member')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -542,7 +543,7 @@ export class PortfolioRequestsController {
       slotKey,
       body?.source_url || '',
       req?.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager },
+      { manager: req?.queryRunner?.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, req?.tenant?.id ?? '') },
     );
   }
 
@@ -1046,6 +1047,7 @@ export class PortfolioRequestsController {
     });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_requests', 'member')
   @Post(':id/attachments/inline/import')
@@ -1060,7 +1062,7 @@ export class PortfolioRequestsController {
       body?.source_url || '',
       body?.source_field || 'content',
       req.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager },
+      { manager: req?.queryRunner?.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, req?.tenant?.id ?? '') },
     );
   }
 

@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
+import { companyChargebackExport, globalChargebackExport } from '../chargeback-report.export';
 import { ChargebackReportService } from '../chargeback-report.service';
 import { seedCompany } from './cost-center.fixtures';
 import {
@@ -136,17 +137,71 @@ async function testMissingRateIsLeftOutWithAWarning() {
     // The totals row follows the company report's group totals: Paris cost against Paris turnover.
     assert.equal(global.kpiTotals!.amount, 1200, 'the total cost keeps every company');
     assert.equal(Math.round(global.kpiTotals!.costVsTurnoverPct! * 100) / 100, 0.86, '600 / 70,000, not 1,200 / 70,000');
-    assert.deepEqual(global.warnings, [{
-      code: 'turnover_fx_missing',
+    assert.equal(newYork.amount, 600, 'New York receives its share of the costs');
+    const ratioMissing = [{
+      code: 'turnover_ratio_fx_missing',
       items: [{ companyId: seeded.newYork, companyName: 'New York', currency: 'USD', year: YEAR }],
       reportingCurrency: 'EUR',
-    }]);
+    }];
+    assert.deepEqual(global.warnings, ratioMissing, 'only the ratio is missing: no company is left out of a split');
     const company = await svc.generateCompany(YEAR, 'budget', seeded.newYork, seeded.tenantId, { manager: runner.manager });
     assert.equal(company.company.turnover, null);
     assert.equal(company.globalKpi!.turnover, 70000, 'the global turnover leaves out the company without a rate');
     assert.equal(company.globalKpi!.amount, 1200, 'the global cost keeps every company');
     assert.equal(company.globalKpi!.costVsTurnoverPct, 0.86, 'the ratio sets Paris cost (600) against Paris turnover (70,000) alone');
-    assert.equal(company.warnings.filter((warning) => typeof warning !== 'string' && warning.code === 'turnover_fx_missing').length, 1);
+    assert.equal(company.company.total, 600);
+    assert.deepEqual(company.warnings, ratioMissing, 'the company report: the same warning, once');
+  });
+}
+
+// One line split by turnover leaves New York out, another gives it its share: two facts, two warnings.
+async function testASplitAndARatioWithoutARate() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const { itemId, versionId: byTurnover } = await seedLine(runner, 'opex', seeded.tenantId, YEAR, { planned: repeat('10', 12) }, 2);
+    await runner.query(`UPDATE spend_items SET paying_company_id = $2 WHERE id = $1`, [itemId, seeded.paris]);
+    const items = [{ companyId: seeded.newYork, companyName: 'New York', currency: 'USD', year: YEAR }];
+    const leftOut = { code: 'turnover_fx_missing' as const, items, reportingCurrency: 'EUR' };
+    const share = (company_id: string, allocation_pct: number) => ({ company_id, department_id: null, allocation_pct });
+    const svc = new ChargebackReportService(undefined as any, {
+      computeForVersions: async (versions: Array<{ id: string }>) => new Map(versions.map((v) => [
+        v.id,
+        v.id === byTurnover
+          ? { resolvedMethod: 'turnover', shares: [share(seeded.paris, 100)], warning: leftOut }
+          : { resolvedMethod: 'manual_company', shares: [share(seeded.paris, 50), share(seeded.newYork, 50)] },
+      ])),
+    } as any, fakeFx({}) as any);
+    const expected = [leftOut, { ...leftOut, code: 'turnover_ratio_fx_missing' }];
+    const opts = { manager: runner.manager };
+    const global = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+    assert.equal(global.companies.find((row) => row.companyId === seeded.newYork)!.amount, 600);
+    assert.deepEqual(global.warnings, expected, 'the global report');
+    const company = await svc.generateCompany(YEAR, 'budget', seeded.newYork, seeded.tenantId, opts);
+    assert.deepEqual(company.warnings, expected, 'the company report');
+  });
+}
+
+// A company without a cost has no ratio to miss: neither the one that pays, nor one the report does not name.
+async function testACompanyWithoutACostGivesNoRatioWarning() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const svc = service(seeded, { [`live:${YEAR}:USD`]: 0.9 });
+    const opts = { manager: runner.manager };
+    const { companyId: holding } = await seedCompany(runner, seeded.tenantId, 'Holding');
+    await runner.query(`UPDATE companies SET base_currency = 'JPY' WHERE id = $1`, [holding]);
+    await runner.query(
+      `INSERT INTO company_metrics (tenant_id, company_id, fiscal_year, headcount, turnover) VALUES ($1, $2, $3, 5, 0.1)`,
+      [seeded.tenantId, holding, YEAR],
+    );
+    assert.deepEqual((await svc.generateCompany(YEAR, 'budget', holding, seeded.tenantId, opts)).warnings, [], 'a company outside the report');
+
+    await runner.query(`UPDATE spend_items SET paying_company_id = $2 WHERE tenant_id = $1`, [seeded.tenantId, holding]);
+    const global = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+    assert.equal(global.companies.find((row) => row.companyId === holding)!.paid, 1200);
+    assert.deepEqual(global.warnings, [], 'the global report');
+    const company = await svc.generateCompany(YEAR, 'budget', holding, seeded.tenantId, opts);
+    assert.equal(company.company.turnover, null);
+    assert.deepEqual(company.warnings, [], 'its own report');
   });
 }
 
@@ -177,6 +232,40 @@ async function testACompanyThatOnlyPays() {
       [1200, 20, null, 101500, 60, 1.18],
       'the company report: the same group totals',
     );
+  });
+}
+
+// New York has no IT users, then no headcount: its cost (600) leaves that ratio only. The global report,
+// the group figures of the company report and the last row of both exported tables give the same value.
+async function testACompanyWithoutAFigureLeavesItsRatio() {
+  await inRolledBackTransaction(async (runner) => {
+    const seeded = await seed(runner);
+    const svc = service(seeded, { [`live:${YEAR}:USD`]: 0.9 });
+    const opts = { manager: runner.manager };
+    const metrics = (companyId: string, headcount: number, itUsers: number | null) => runner.query(
+      `UPDATE company_metrics SET headcount = $3, it_users = $4 WHERE tenant_id = $1 AND company_id = $2`,
+      [seeded.tenantId, companyId, headcount, itUsers],
+    );
+    await metrics(seeded.paris, 10, 5);
+    for (const [who, headcount, itUsers, costPerUser, costPerItUser] of [
+      ['no IT users', 10, null, 60, 120],
+      ['zero IT users', 10, 0, 60, 120],
+      ['no headcount', 0, 5, 60, 120],
+    ] as const) {
+      await metrics(seeded.newYork, headcount, itUsers);
+      const expected = [1200, costPerUser, costPerItUser];
+      const global = await svc.generateGlobal(YEAR, 'budget', seeded.tenantId, opts);
+      const totals = global.kpiTotals!;
+      assert.deepEqual([totals.amount, totals.costPerUser, totals.costPerItUser], expected, `${who}: the global report`);
+      const company = await svc.generateCompany(YEAR, 'budget', seeded.paris, seeded.tenantId, opts);
+      const group = company.globalKpi!;
+      assert.deepEqual([group.amount, group.costPerUser, group.costPerItUser], expected, `${who}: the group figures of the company report`);
+      const options = { language: 'en' as const, columnName: 'Budget', limited: false };
+      for (const file of [globalChargebackExport(global, options), companyChargebackExport(company, options)]) {
+        const [footer] = file.tables.find((table) => table.key === 'kpis')!.footer!;
+        assert.deepEqual([footer[1], footer[6], footer[7]].map((cell: any) => Number(cell?.value)), expected, `${who}: the exported table of ${file.fileBase}`);
+      }
+    }
   });
 }
 
@@ -226,11 +315,14 @@ async function testAVersionNotCountedGivesNoWarning() {
 
 void runSpecs('chargeback-turnover-fx.integration.spec', [
   ['testACompanyThatOnlyPays', testACompanyThatOnlyPays],
+  ['testACompanyWithoutAFigureLeavesItsRatio', testACompanyWithoutAFigureLeavesItsRatio],
   ['testAYearWithoutALineReadsInTheReportingCurrency', testAYearWithoutALineReadsInTheReportingCurrency],
   ['testAVersionNotCountedGivesNoWarning', testAVersionNotCountedGivesNoWarning],
   ['testTurnoverIndicatorsAreInTheReportingCurrency', testTurnoverIndicatorsAreInTheReportingCurrency],
   ['testFrozenVersionsConvertAtTheirRateSet', testFrozenVersionsConvertAtTheirRateSet],
   ['testMissingRateIsLeftOutWithAWarning', testMissingRateIsLeftOutWithAWarning],
+  ['testASplitAndARatioWithoutARate', testASplitAndARatioWithoutARate],
+  ['testACompanyWithoutACostGivesNoRatioWarning', testACompanyWithoutACostGivesNoRatioWarning],
 ]);
 
 // `dataSource` is imported so the CI runner schedules this spec on the database lane.

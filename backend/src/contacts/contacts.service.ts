@@ -634,13 +634,14 @@ export class ContactsService {
     const suppliers: SupplierRow[] = suppliersInFile
       ? await this.getSupplierRepo(opts.manager).query(`SELECT id, name, item_number FROM suppliers WHERE tenant_id = $1`, [opts.tenantId])
       : [];
+    const supplierByNumber = new Map(suppliers.map((row) => [Number(row.item_number), row]));
     const supplierRef = (row: SupplierRow) => `${SUPPLIER_PREFIX}-${Number(row.item_number)}`;
     // As on the contact's page, whose supplier picker a contacts member searches (`SUPPLIER_LOOKUP_ACCESS`).
     const picksSuppliers = !!access && (hasLevel(access, 'suppliers', 'reader') || hasLevel(access, 'contacts', 'member'));
     /** The supplier a cell names (`SUP-3`, else a name), or null with the row's error. */
     const supplierOf = (value: string, line: number): SupplierRow | null => {
       const number = parseReferenceNumber(value, SUPPLIER_PREFIX, { prefixRequired: true });
-      const byReference = number == null ? undefined : suppliers.find((row) => Number(row.item_number) === number);
+      const byReference = number == null ? undefined : supplierByNumber.get(number);
       if (byReference) return byReference;
       const column = 'supplier_name';
       const proposed = proposedRecord<SupplierRow>(state, {

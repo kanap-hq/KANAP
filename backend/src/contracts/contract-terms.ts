@@ -67,6 +67,16 @@ import { divRoundHalfAway } from '../common/list-engine/sql-fragments';
 const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
+ * The longest duration and notice of a contract, in months (a thousand years). A contract stored
+ * with a longer one reads as this one, in TypeScript and in SQL.
+ */
+export const CONTRACT_MONTHS_MAX = 12_000;
+
+/** The days a term's dates stay between, on both sides: a date past them reads as the nearest one. */
+const FIRST_DAY = '0001-01-01';
+const LAST_DAY = '9999-12-31';
+
+/**
  * The default number of days before a cancellation deadline during which a renewing contract
  * awaits a decision (`term_state = 'to_decide'`). Each tenant sets its own window
  * (`contract-settings.service.ts`, `readDecisionWindowDays`); the callers pass it as
@@ -134,8 +144,21 @@ function formatYmd(year: number, month: number, day: number): string {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** Midnight UTC of a day; `Date.UTC` would read a year below 100 as one of the 1900s. */
+function utcDay(year: number, month: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date;
+}
+
+function utcYmd(date: Date): string {
+  const year = date.getUTCFullYear();
+  if (year < 1) return FIRST_DAY;
+  return year > 9999 ? LAST_DAY : date.toISOString().slice(0, 10);
+}
+
 function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return utcDay(year, month + 1, 0).getUTCDate();
 }
 
 /** `ymd` plus `months` months (negative to go back), the day brought back to the month's last day. */
@@ -143,6 +166,8 @@ export function addMonthsYmd(ymd: string, months: number): string {
   const [y, m, d] = parseYmd(ymd);
   const total = y * 12 + (m - 1) + months;
   const year = Math.floor(total / 12);
+  if (year < 1) return FIRST_DAY;
+  if (year > 9999) return LAST_DAY;
   const month = total - year * 12 + 1;
   return formatYmd(year, month, Math.min(d, daysInMonth(year, month)));
 }
@@ -150,7 +175,7 @@ export function addMonthsYmd(ymd: string, months: number): string {
 /** `ymd` plus `days` calendar days. */
 export function addDaysYmd(ymd: string, days: number): string {
   const [y, m, d] = parseYmd(ymd);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+  return utcYmd(utcDay(y, m, d + days));
 }
 
 /**
@@ -165,16 +190,42 @@ function toYmd(value: string | Date): string {
 }
 
 /** The UTC calendar day of an end of validity (a bare day is noon UTC of that day). */
-function endOfValidityYmd(value: Date | string | null | undefined): string | null {
+export function endOfValidityYmd(value: Date | string | null | undefined): string | null {
   if (value == null || value === '') return null;
   const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toISOString().slice(0, 10);
+  return Number.isNaN(date.getTime()) ? null : utcYmd(date);
 }
 
 function wholeMonths(value: number | string | null | undefined): number {
   const n = Math.trunc(Number(value ?? 0));
-  return Number.isFinite(n) && n > 0 ? n : 0;
+  return n > 0 ? Math.min(n, CONTRACT_MONTHS_MAX) : 0;
+}
+
+const monthIndexOf = (ymd: string): number => {
+  const [y, m] = parseYmd(ymd);
+  return y * 12 + m;
+};
+
+/** The dates of the terms of `duration` months from `start`, computed from the month counts and never term by term. */
+function termDates(start: string, duration: number, notice: number) {
+  const termStart = (k: number) => addMonthsYmd(start, k * duration);
+  const termEnd = (k: number) => addDaysYmd(termStart(k + 1), -1);
+  const deadline = (k: number) => addMonthsYmd(termEnd(k), -notice);
+  /** The term that contains `day`: the whole months since the start over the duration, minus one when that term starts later in the month. */
+  const termAt = (day: string) => {
+    const k = Math.floor(Math.max(monthIndexOf(day) - monthIndexOf(start), 0) / duration);
+    return k > 0 && termStart(k) > day ? k - 1 : k;
+  };
+  /**
+   * The first term whose deadline is `day` or later: the first one whose end, less the notice, can
+   * reach the month of `day`, or one of the two after it.
+   */
+  const nextDeadlineTerm = (day: string) => {
+    let k = Math.max(0, Math.ceil((monthIndexOf(day) - monthIndexOf(start) + notice) / duration) - 1);
+    for (const last = k + 2; k < last && deadline(k) < day; ) k += 1;
+    return k;
+  };
+  return { termStart, termEnd, deadline, termAt, nextDeadlineTerm };
 }
 
 /** The terms of a contract as of `todayYmd` (`YYYY-MM-DD`, a UTC calendar day). */
@@ -189,15 +240,7 @@ export function computeContractTerms(input: ContractTermsInput, todayYmd: string
   // The terms run on with tacit renewal, or without it up to an end of validity.
   const runs = duration > 0 && (renewal || validUntil !== null);
 
-  const termStart = (k: number) => addMonthsYmd(start, k * duration);
-  const termEnd = (k: number) => addDaysYmd(termStart(k + 1), -1);
-  const deadline = (k: number) => addMonthsYmd(termEnd(k), -notice);
-  /** The term that contains `day` (the first one before the start). Only when the contract renews. */
-  const termAt = (day: string) => {
-    let k = 0;
-    while (termStart(k + 1) <= day) k += 1;
-    return k;
-  };
+  const { termEnd, deadline, termAt, nextDeadlineTerm } = termDates(start, duration, notice);
 
   // The last term: the first one without renewal, the one containing the end of validity with it.
   const lastTerm = !runs ? 0 : validUntil === null ? Infinity : termAt(validUntil);
@@ -205,14 +248,12 @@ export function computeContractTerms(input: ContractTermsInput, todayYmd: string
 
   let next: string | null = null;
   let nextTerm = termIndex;
-  for (let k = termIndex; k <= lastTerm; k += 1) {
-    const candidate = deadline(k);
-    if (validUntil !== null && candidate > validUntil) break;
-    if (candidate >= todayYmd) {
-      next = candidate;
-      nextTerm = k;
-      break;
-    }
+  // Deadlines grow with the term: only the first one on or after today can be the next one.
+  const candidateTerm = runs ? nextDeadlineTerm(todayYmd) : 0;
+  const candidate = deadline(candidateTerm);
+  if (candidateTerm <= lastTerm && candidate >= todayYmd && (validUntil === null || candidate <= validUntil)) {
+    next = candidate;
+    nextTerm = candidateTerm;
   }
 
   const currentTermEnd = termEnd(termIndex);
@@ -251,6 +292,8 @@ export type ContractTermCalendar = {
   deadline: (k: number) => string;
   /** The term that contains `day` (0 before the start). */
   termAt: (day: string) => number;
+  /** The first term whose deadline is `day` or later. */
+  nextDeadlineTerm: (day: string) => number;
   /** The end of validity as a UTC calendar day, or null. */
   validUntil: string | null;
 };
@@ -265,19 +308,7 @@ export function contractTermCalendar(input: ContractTermsInput): ContractTermCal
   const duration = wholeMonths(input.duration_months);
   if (duration === 0) return null;
   const notice = wholeMonths(input.notice_period_months);
-  const termStart = (k: number) => addMonthsYmd(start, k * duration);
-  const termEnd = (k: number) => addDaysYmd(termStart(k + 1), -1);
-  return {
-    termStart,
-    termEnd,
-    deadline: (k: number) => addMonthsYmd(termEnd(k), -notice),
-    termAt: (day: string) => {
-      let k = 0;
-      while (termStart(k + 1) <= day) k += 1;
-      return k;
-    },
-    validUntil: endOfValidityYmd(input.disabled_at),
-  };
+  return { ...termDates(start, duration, notice), validUntil: endOfValidityYmd(input.disabled_at) };
 }
 
 /** The response fields of `computeContractTerms`. */
@@ -285,6 +316,12 @@ export function contractTermFields(input: ContractTermsInput, todayYmd: string, 
   const { renews_at_term_end: _internal, ...fields } = computeContractTerms(input, todayYmd, opts);
   return fields;
 }
+
+/** A SQL date kept between the days the rule reads (LEAST and GREATEST skip a null: give it none). */
+const boundedDaySql = (day: string) => `GREATEST(DATE '${FIRST_DAY}', LEAST(DATE '${LAST_DAY}', ${day}))`;
+
+/** `wholeMonths` in SQL. */
+const wholeMonthsSql = (column: string) => `LEAST(GREATEST(COALESCE(${column}, 0), 0), ${CONTRACT_MONTHS_MAX})`;
 
 /** Today's UTC calendar day in SQL, for expressions that cannot take a value from the caller. */
 export const SQL_TODAY_UTC = `(now() AT TIME ZONE 'UTC')::date`;
@@ -320,7 +357,7 @@ export function contractTermsSql(alias: string, today: string, opts?: ContractTe
   const windowDays = decisionWindowDays(opts);
   const a = alias;
   const monthIndex = (day: string) => `(EXTRACT(YEAR FROM ${day})::int * 12 + EXTRACT(MONTH FROM ${day})::int)`;
-  const addMonths = (day: string, months: string) => `(${day} + make_interval(months => ${months}))::date`;
+  const addMonths = (day: string, months: string) => boundedDaySql(`(${day} + make_interval(months => ${months}))::date`);
   // The term that contains `day` (renewing contracts only, so ct_b.d > 0): the whole months
   // since the start divided by the duration, minus one when that term starts later in the month.
   const termAt = (day: string) => {
@@ -351,12 +388,12 @@ export function contractTermsSql(alias: string, today: string, opts?: ContractTe
                 WHEN ct_e.current_deadline < ct_b.today THEN 'renewed'
                 ELSE 'in_progress' END AS term_state
       FROM (SELECT ${a}.start_date AS s,
-                   GREATEST(COALESCE(${a}.duration_months, 0), 0) AS d,
-                   GREATEST(COALESCE(${a}.notice_period_months, 0), 0) AS n,
+                   ${wholeMonthsSql(`${a}.duration_months`)} AS d,
+                   ${wholeMonthsSql(`${a}.notice_period_months`)} AS n,
                    COALESCE(${a}.auto_renewal, false) AS auto,
                    /* The terms run on: with tacit renewal, or without it up to an end of validity. */
                    (COALESCE(${a}.duration_months, 0) > 0 AND (COALESCE(${a}.auto_renewal, false) OR ${a}.disabled_at IS NOT NULL)) AS runs,
-                   (${a}.disabled_at AT TIME ZONE 'UTC')::date AS valid_until,
+                   CASE WHEN ${a}.disabled_at IS NOT NULL THEN ${boundedDaySql(`(${a}.disabled_at AT TIME ZONE 'UTC')::date`)} END AS valid_until,
                    (${today})::date AS today) ct_b
       CROSS JOIN LATERAL (
         SELECT CASE WHEN ct_b.runs THEN ${termAt('LEAST(ct_b.today, ct_b.valid_until)')} ELSE 0 END AS term_index,
@@ -435,7 +472,7 @@ export function contractCoveredSpan(input: ContractTermsInput): { start: string;
 
 const dayNumber = (ymd: string) => {
   const [y, m, d] = parseYmd(ymd);
-  return Date.UTC(y, m - 1, d) / 86_400_000;
+  return utcDay(y, m, d).getTime() / 86_400_000;
 };
 
 /** The units of `year` the terms cover: each month's covered days times the units of one of its days. */
@@ -479,7 +516,7 @@ export function contractCommitment(input: ContractCommitmentInput, year: number)
 function contractEndSql(a: string): string {
   return `LEAST((${a}.disabled_at AT TIME ZONE 'UTC')::date,
                          CASE WHEN COALESCE(${a}.duration_months, 0) > 0 AND (COALESCE(${a}.auto_renewal, false) OR ${a}.disabled_at IS NOT NULL) THEN NULL
-                              ELSE (${a}.start_date + make_interval(months => GREATEST(COALESCE(${a}.duration_months, 0), 0)))::date - 1 END)`;
+                              ELSE (${a}.start_date + make_interval(months => ${wholeMonthsSql(`${a}.duration_months`)}))::date - 1 END)`;
 }
 
 /**

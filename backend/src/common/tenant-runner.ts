@@ -9,6 +9,13 @@ export type TenantExecutionOptions = {
   runner?: QueryRunner;
 };
 
+/**
+ * Runs `fn` on a connection of the workspace held for `fn` alone. What calls an outside server
+ * takes one of these instead of an entity manager: it reads, calls with no connection held, then
+ * writes.
+ */
+export type TenantRun = <T>(fn: (manager: EntityManager) => Promise<T>) => Promise<T>;
+
 async function setTenantContext(
   runner: ReturnType<DataSource['createQueryRunner']>,
   tenantId: string,

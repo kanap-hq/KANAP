@@ -123,6 +123,17 @@ describe('contractSchedule', () => {
     expect(schedule.state).toMatchObject({ kind: 'cancel', deadline: '2027-01-28' });
   });
 
+  it('stays readable with months past the limit, typed before the API refuses them', () => {
+    for (const months of [99_999, 999_999_999]) {
+      for (const input of [{ duration_months: months, notice_period_months: 1 }, { duration_months: 12, notice_period_months: months }, { duration_months: months, notice_period_months: months }]) {
+        const schedule = contractSchedule({ start_date: '2024-03-01', auto_renewal: true, ...input }, TODAY)!;
+        expect(schedule).toEqual(contractSchedule({ start_date: '2024-03-01', auto_renewal: true, duration_months: Math.min(input.duration_months, 12_000), notice_period_months: Math.min(input.notice_period_months, 12_000) }, TODAY));
+        expect(schedule.termEnd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(schedule.timeline!.years.length).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+
   it('has no timeline without a duration, and nothing without a start date', () => {
     expect(contractSchedule({ start_date: '2026-01-01', duration_months: 0, auto_renewal: true }, TODAY)).toMatchObject({ state: { kind: 'none' }, timeline: null });
     expect(contractSchedule({ start_date: '' }, TODAY)).toBeNull();

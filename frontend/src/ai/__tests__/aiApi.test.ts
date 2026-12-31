@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { streamChat } from '../aiApi';
+import { aiAgentControlApi, streamChat } from '../aiApi';
+import http from '../../api';
 import { AGENT_NAME } from '../../config/product';
 
 const encoder = new TextEncoder();
@@ -152,5 +153,14 @@ describe('streamChat', () => {
     const iterator = streamChat({ message: 'hello' });
     await expect(iterator.next()).rejects.toThrow('socket lost');
     expect(reader.releaseLock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('previewAgentTargeting', () => {
+  it('waits longer than the two minutes the server gives the connected tool', async () => {
+    const post = vi.spyOn(http, 'post').mockResolvedValue({ data: {} });
+    await aiAgentControlApi.previewAgentTargeting('agent-1', {});
+    expect(post.mock.calls[0][2]?.timeout).toBeGreaterThan(120_000);
+    post.mockRestore();
   });
 });

@@ -162,7 +162,7 @@ Consultez les ventilations de coûts à travers toutes les sociétés avec des K
 | Coûts IT par utilisateur | Montant divisé par l'effectif |
 | Coûts IT par utilisateur IT | Montant divisé par les utilisateurs IT |
 
-Une ligne de totaux est épinglée en bas.
+Une ligne de totaux est épinglée en bas. Chaque ratio de la ligne de totaux rapporte le coût des sociétés qui ont la donnée (chiffre d'affaires, effectif ou utilisateurs IT) à cette donnée.
 
 ### Export
 
@@ -194,7 +194,7 @@ Vue détaillée des ventilations de refacturation d'une société avec départem
 
 **Carte récapitulative de la société** : Nom de la société, montant total, devise de reporting, effectif, utilisateurs IT, coût par utilisateur, coût par utilisateur IT et coûts IT vs chiffre d'affaires.
 
-**Chiffre d'affaires dans les rapports de refacturation** : chaque société saisit son chiffre d'affaires en millions de sa devise de base. Les deux rapports de refacturation le convertissent dans la devise de reporting, aux taux de la version budgétaire de l'année, comme les montants. Le chiffre d'affaires, le ratio coûts IT vs CA et le chiffre d'affaires global des tableaux de KPI utilisent la valeur convertie. Quand une devise n'a pas de taux pour l'année, les sociétés dans cette devise sont écartées des indicateurs de chiffre d'affaires, et un avertissement en haut du rapport nomme chacune d'elles. Le ratio global coûts IT vs CA est alors calculé sur les seules sociétés dont le chiffre d'affaires a été converti, pour les coûts comme pour le chiffre d'affaires. Kadratis récupère le taux manquant en arrière-plan.
+**Chiffre d'affaires dans les rapports de refacturation** : chaque société saisit son chiffre d'affaires en millions de sa devise de base. Les deux rapports de refacturation le convertissent dans la devise de reporting, aux taux de la version budgétaire de l'année, comme les montants. Le chiffre d'affaires, le ratio coûts IT vs CA et le chiffre d'affaires global des tableaux de KPI utilisent la valeur convertie. Quand une devise n'a pas de taux pour l'année, les sociétés dans cette devise reçoivent quand même leur part des coûts. Seuls leurs indicateurs de chiffre d'affaires manquent, et un avertissement en haut du rapport le signale pour chacune d'elles. Une société n'est exclue de la répartition que pour les lignes budgétaires réparties selon le chiffre d'affaires : un avertissement distinct la nomme. Le ratio global coûts IT vs CA est alors calculé sur les seules sociétés dont le chiffre d'affaires a été converti, pour les coûts comme pour le chiffre d'affaires. Kadratis récupère le taux manquant en arrière-plan.
 
 **Totaux par département** (lorsque activé) :
 

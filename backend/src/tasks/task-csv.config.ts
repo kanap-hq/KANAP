@@ -22,7 +22,8 @@ import { contractReference, contractReferenceNumber } from '../contracts/contrac
 import type { CsvLanguage } from '../common/csv-sheet';
 import type { CsvCallerAccess, CsvImportParams } from '../common/csv';
 import { hasLevel } from '../common/relations/relations-access';
-import { exactFirst, findRecordByName, foldKey, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
+import { rowsWithKey } from '../common/list-index';
+import { findRecordByName, foldKey, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, rowsDesignated, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
 import { budgetLineReference } from '../spend/budget-nature';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { shownTaskClassification } from './task-shown-classification';
@@ -551,10 +552,17 @@ async function anchorPhases(rows: CsvImportRow[], context: CsvImportContext): Pr
     [context.tenantId, [...new Set(candidates.map((entry) => entry.projectId))], [...new Set(parsedIds)]],
   );
   const phaseById = new Map(phases.map((phase) => [phase.id.toLowerCase(), phase]));
+  const phasesOf = new Map<string, typeof phases>();
+  for (const phase of phases) {
+    const project = phase.project_id.toLowerCase();
+    const known = phasesOf.get(project);
+    if (known) known.push(phase);
+    else phasesOf.set(project, [phase]);
+  }
   const MISSING = new Set(['CSV_REFERENCE_NOT_FOUND_CLEARED', 'CSV_REFERENCE_NOT_FOUND_KEPT']);
   for (const { row, projectId } of candidates) {
     const cell = cellText(row, 'phase_name');
-    const own = phases.filter((phase) => phase.project_id.toLowerCase() === projectId);
+    const own = phasesOf.get(projectId) ?? [];
     const missing = row.warnings.find((warning) => warning.column === 'phase_name' && MISSING.has(String(warning.code)));
     const take = (phase: { id: string }) => {
       row.parsed.phase_id = phase.id;
@@ -569,7 +577,7 @@ async function anchorPhases(rows: CsvImportRow[], context: CsvImportContext): Pr
     }
     const beyondCase = relatedObjectBeyondCase(context.access, params.unmatched, 'phase_name', 'portfolio_projects')(cell);
     // The phase the task has, when the cell names it, whatever others of its name the project has.
-    const stored = exactFirst(own.filter((phase) => foldKey(phase.name) === foldKey(cell)), cell, (phase) => phase.name)
+    const stored = rowsDesignated(own, cell)
       .find((phase) => phase.id.toLowerCase() === String(row.existingEntity?.phase_id ?? '').toLowerCase());
     const found = stored ? { kind: 'one' as const, row: stored, how: 'exact' as const } : findRecordByName(own, cell, { beyondCase });
     if (found.kind === 'one') {
@@ -667,7 +675,7 @@ async function followTaskObjects(rows: CsvImportRow[], context: CsvImportContext
     const storedRecord = byId.get(String(row.existingEntity[key]).toLowerCase());
     if (projectId) {
       if (!storedRecord || storedRecord.project_id?.toLowerCase() === projectId) continue;
-      const same = exactFirst(named.filter((record) => record.project_id?.toLowerCase() === projectId && foldKey(record.name) === foldKey(storedRecord.name)), storedRecord.name, (record) => record.name);
+      const same = rowsDesignated(rowsWithKey(named, projectOfPhase, projectId), storedRecord.name);
       if (same.length === 1) {
         row.parsed[key] = same[0].id;
         continue;
@@ -689,6 +697,9 @@ async function followTaskObjects(rows: CsvImportRow[], context: CsvImportContext
   }
 }
 
+
+/** The project of a phase, as `followTaskObjects` looks its phases up. */
+const projectOfPhase = (phase: { project_id: string | null }): string => phase.project_id?.toLowerCase() ?? '';
 
 /** A task's stored list of people (jsonb) names the same people as the file, in any order. */
 function samePeople(stored: unknown, next: string[]): boolean {

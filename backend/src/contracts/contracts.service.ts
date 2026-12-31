@@ -12,7 +12,7 @@ import { AuditService, type AuditSourceOptions } from '../audit/audit.service';
 import { parseExportPagination, parsePagination, type Sort } from '../common/pagination';
 import { textSortKey } from '../common/list-sort';
 import * as path from 'path';
-import { deriveStatusFromDisabledAt, endOfValidityFromDate, isDisabled, resolveLifecycleState } from '../common/status';
+import { deriveStatusFromDisabledAt, endOfValidityFromDate, isActiveAt, isDisabled, resolveLifecycleState } from '../common/status';
 import { applyStatusFilter, extractStatusFilterFromAgModel } from '../common/status-filter';
 import { ContractUpsertDto } from './dto/contract.dto';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
@@ -40,8 +40,10 @@ import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attac
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
 import { ImportTargets, matchedNameWarning, sharedTargetError } from '../common/import-targets';
-import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, undoneMatch } from '../common/name-matching';
-import { contractTermFields, contractTermsSql, passedTermEnd, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields, type ContractTermsInput } from './contract-terms';
+import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, rowsNamed, undoneMatch } from '../common/name-matching';
+import { rowsWithKey } from '../common/list-index';
+import { isYearBetween, yearRefusal } from '../common/year-range';
+import { CONTRACT_MONTHS_MAX, contractTermFields, contractTermsSql, passedTermEnd, sqlDateLiteral, turnsOffRenewalOfRenewedContract, type ContractTermFields, type ContractTermsInput } from './contract-terms';
 import { readDecisionWindowDays } from './contract-settings.service';
 import { renewalDecisionSql } from './contract-renewal';
 import { readRenewalDecisions, renewalDecisionOf } from './contract-renewal.service';
@@ -194,18 +196,36 @@ function costCenterCell(centers: readonly CostCenterName[]): (center: CostCenter
   return (center) => (named.get(foldKey(center.name))! > 1 ? center.code : center.name);
 }
 
-/** The `duration_months` and `notice_period_months` columns are 32-bit integers. */
-const MONTH_COUNT_MAX = 2147483647;
+/** A record's code as a cell names it, case aside. */
+const foldedCode = (row: { code?: string | null }): string => foldKey(row.code ?? '');
+
+/** The refusal of a duration or a notice longer than the terms are computed for. */
+const MONTHS_OUT_OF_RANGE = {
+  code: 'CONTRACT_MONTHS_OUT_OF_RANGE',
+  message: `The duration and the notice period are ${CONTRACT_MONTHS_MAX} months at most.`,
+  params: { max: CONTRACT_MONTHS_MAX },
+};
+
+/** The years a contract may start in, and end in: an end of validity `9999-12-31` says "no end" in many systems. */
+const START_YEARS = { min: 1900, max: 2199 };
+const END_YEAR_MAX = 9999;
+
+/** The refusal of a start date out of the years a contract may start in, or null. */
+function startYearRefusal(ymd: string) {
+  const year = Number(ymd.slice(0, 4));
+  return isYearBetween(year, START_YEARS.min, START_YEARS.max) ? null : yearRefusal(ymd.slice(0, 4), START_YEARS.min, START_YEARS.max);
+}
 
 /**
  * A whole number of months. A blank cell keeps `fallback` (12 and 1, the column defaults).
  * Any other text is invalid: the fallback stands in so the row's other checks still run.
+ * `tooLong`: past `CONTRACT_MONTHS_MAX`, refused unless the contract already has this value.
  */
-function wholeMonthCount(raw: string, fallback: number): { value: number; invalid: boolean } {
+function wholeMonthCount(raw: string, fallback: number): { value: number; invalid: boolean; tooLong?: boolean } {
   if (raw === '') return { value: fallback, invalid: false };
   if (!/^\d+$/.test(raw)) return { value: fallback, invalid: true };
   const value = Number(raw);
-  if (!Number.isSafeInteger(value) || value > MONTH_COUNT_MAX) return { value: fallback, invalid: true };
+  if (value > CONTRACT_MONTHS_MAX) return { value, invalid: false, tooLong: true };
   return { value, invalid: false };
 }
 
@@ -938,7 +958,21 @@ export class ContractsService {
     currency?: string | null;
     company_id?: string | null;
     supplier_id?: string | null;
-  }) {
+  }, written: ContractUpsertDto, stored?: Contract) {
+    // The values the terms are computed from, when the write changes them: a contract that already
+    // holds an older one still opens and still saves its other fields.
+    const changes = (column: 'duration_months' | 'notice_period_months') => written[column] != null && Number(written[column]) !== Number(stored?.[column]);
+    if ((changes('duration_months') && Number(written.duration_months) > CONTRACT_MONTHS_MAX)
+      || (changes('notice_period_months') && Number(written.notice_period_months) > CONTRACT_MONTHS_MAX)) {
+      throw new BadRequestException(MONTHS_OUT_OF_RANGE);
+    }
+    const start = written.start_date ? String(written.start_date).slice(0, 10) : null;
+    const startRefusal = start && start !== String(stored?.start_date ?? '').slice(0, 10) ? startYearRefusal(start) : null;
+    if (startRefusal) throw new BadRequestException(startRefusal);
+    const end = written.disabled_at ? new Date(written.disabled_at) : null;
+    if (end && end.getTime() !== (stored?.disabled_at ? new Date(stored.disabled_at).getTime() : null) && end.getUTCFullYear() > END_YEAR_MAX) {
+      throw new BadRequestException(yearRefusal(end.getUTCFullYear(), START_YEARS.min, END_YEAR_MAX));
+    }
     const freq = (body.billing_frequency || 'annual').toString();
     const allowed = ['monthly','quarterly','annual','other'];
     if (!allowed.includes(freq)) throw new BadRequestException('billing_frequency must be monthly|quarterly|annual|other');
@@ -996,7 +1030,7 @@ export class ContractsService {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(Contract);
     if (!rawBody?.name) throw new BadRequestException('name is required');
-    this.validateInput(rawBody);
+    this.validateInput(rawBody, rawBody);
     const body = await this.writableBody(mg, rawBody);
     // The notes are rich text.
     if (body.notes !== undefined) body.notes = await normalizeMarkdownRichText(body.notes, { fieldName: 'notes' });
@@ -1045,7 +1079,7 @@ export class ContractsService {
     // A contract read but not modifiable (an owner out of the edit nodes, a contract opened
     // through a visible line): the clear 403 before the UPDATE policy would touch no row.
     await assertContractsEditable(mg, [id]);
-    this.validateInput({ ...existing, ...rawBody });
+    this.validateInput({ ...existing, ...rawBody }, rawBody, existing);
     const body = await this.writableBody(mg, rawBody, existing);
     // The notes are rich text: a changed text is checked as a write, the stored one is kept as it is.
     if (body.notes !== undefined) {
@@ -1550,12 +1584,14 @@ export class ContractsService {
 
     // Preload reference maps by name/email for resolution
     type Named = { id: string; name: string; item_number?: number | string | null; code?: string | null };
-    const allCompanies: Named[] = await mg.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`);
-    const allSuppliers: Named[] = await mg.query(`SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`);
+    type Lasting = Named & { disabled_at: Date | null };
+    const allCompanies: Lasting[] = await mg.query(`SELECT id, name, item_number, disabled_at FROM companies WHERE tenant_id = app_current_tenant()`);
+    const allSuppliers: Lasting[] = await mg.query(`SELECT id, name, item_number, disabled_at FROM suppliers WHERE tenant_id = app_current_tenant()`);
     const allUsers = await mg.query(`SELECT id, email FROM users WHERE tenant_id = app_current_tenant()`);
     const allNodes: Array<CostCenterName & { status: string }> = await mg.query(`SELECT id, name, code, status::text AS status FROM cost_centers WHERE tenant_id = app_current_tenant()`);
     const enabledNodes = allNodes.filter((node) => node.status === 'enabled');
     const centerCell = costCenterCell(allNodes);
+    const closedIds = new Set([...allCompanies, ...allSuppliers].filter((row) => !isActiveAt(row.disabled_at)).map((row) => row.id));
     const accounts = new AccountsByAddress<{ id: string; email: string }>(allUsers);
     // The record a name names, in each family (lot I3 of 26.11.9); its matches beyond case, for the result.
     const state: ImportMatchState = { matches: new Map(), refused: new Map() };
@@ -1569,19 +1605,30 @@ export class ContractsService {
       prefix && row.item_number != null && Number(row.item_number) > 0 ? `${prefix}-${Number(row.item_number)}` : null;
     // A record a refusal names: by its reference, a cost center (which has none) by its code.
     const labelOf = (prefix: string | null, row: Named): string | null => refOf(prefix, row) ?? row.code ?? null;
+    const byId = {
+      company_name: new Map(allCompanies.map((row) => [row.id, row])),
+      supplier_name: new Map(allSuppliers.map((row) => [row.id, row])),
+      cost_center: new Map(allNodes.map((row): [string, Named] => [row.id, row])),
+    } as const;
+    const enabledIds = new Set(enabledNodes.map((node) => node.id));
+    // The enabled centers and a disabled one a contract has: one list per such center.
+    const withStored = new Map<string, readonly Named[]>();
+    const rowsWith = (rows: readonly Named[], stored: Named): readonly Named[] => {
+      const known = withStored.get(stored.id) ?? [...rows, stored];
+      withStored.set(stored.id, known);
+      return known;
+    };
     // `storedId`: the record the contract of the row has in this column.
     const recordOf = (column: keyof typeof families, value: string, line: number, storedId?: string | null): Named | null => {
       const family = families[column];
       const isCenter = column === 'cost_center';
-      const everyRow: readonly Named[] = isCenter ? allNodes : family.rows;
-      const stored = storedId ? everyRow.find((row) => row.id === storedId) : undefined;
+      const stored = storedId ? byId[column].get(storedId) : undefined;
       if (stored && (value.trim() === stored.name.trim() || (isCenter && value.trim() === centerCell(stored as CostCenterName)))) return stored;
       // A new place is an enabled center; the one the contract has counts too.
-      const rows: readonly Named[] = stored && !(family.rows as readonly Named[]).includes(stored) ? [...family.rows, stored] : family.rows;
-      const hasCode = (row: Named) => foldKey(row.code ?? '') === foldKey(value);
-      const hasName = (row: Named) => foldKey(row.name) === foldKey(value);
+      const rows: readonly Named[] = stored && isCenter && !enabledIds.has(stored.id) ? rowsWith(family.rows, stored) : family.rows;
+      const withCode = (list: readonly Named[]) => rowsWithKey(list, foldedCode, foldKey(value));
       // A center's code comes after the names written so, and before the names accents aside.
-      const byCode = isCenter && !rows.some(hasName) ? rows.find(hasCode) : undefined;
+      const byCode = isCenter && rowsNamed(rows, value).length === 0 ? withCode(rows)[0] : undefined;
       if (byCode) return byCode;
       const reads = !!access && hasLevel(access, family.module, 'reader');
       const proposed = proposedRecord<Named>(state, {
@@ -1599,7 +1646,7 @@ export class ContractsService {
         }
         return found.row;
       }
-      if (isCenter && found.kind === 'none' && allNodes.some((row) => hasCode(row) || hasName(row))) {
+      if (isCenter && found.kind === 'none' && (withCode(allNodes).length > 0 || rowsNamed(allNodes, value).length > 0)) {
         errors.push(rowError(line, column, 'CSV_REFERENCE_DISABLED', `${family.label} '${value}' is disabled`, { value }));
         return null;
       }
@@ -1715,9 +1762,23 @@ export class ContractsService {
       const named = !target && name && supplier ? targets.find(name, supplier.id) : { kind: 'none' as const };
       if (named.kind === 'many') errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
       const exists = target ?? (named.kind === 'one' ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: named.row.id } }) : null);
+      // A disabled company or supplier stays on the contract that has it, and is refused on any other.
+      if (company && company.id !== exists?.company_id && closedIds.has(company.id)) {
+        errors.push(rowError(line, 'company_name', 'CSV_REFERENCE_DISABLED', `company '${company_name}' is disabled`, { value: company_name }));
+      }
+      if (supplier && supplier.id !== exists?.supplier_id && closedIds.has(supplier.id)) {
+        errors.push(rowError(line, 'supplier_name', 'CSV_REFERENCE_DISABLED', `supplier '${supplier_name}' is disabled`, { value: supplier_name }));
+      }
       if (owner_email && accounts.isShared(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${owner_email}'.`, { value: owner_email }));
       else if (owner_email && !accounts.find(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
+      for (const [column, months] of [['duration_months', duration], ['notice_period_months', notice]] as const) {
+        if (months.tooLong && Number(exists?.[column]) !== months.value) {
+          errors.push(rowError(line, column, MONTHS_OUT_OF_RANGE.code, MONTHS_OUT_OF_RANGE.message, MONTHS_OUT_OF_RANGE.params));
+        }
+      }
+      const startRefusal = start_date && start_date !== String(exists?.start_date ?? '').slice(0, 10) ? startYearRefusal(start_date) : null;
+      if (startRefusal) errors.push(rowError(line, 'start_date', startRefusal.code, startRefusal.message, startRefusal.params));
       if (!start_date && !keeps(r, 'start_date')) errors.push(rowError(line, 'start_date', 'CSV_VALUE_REQUIRED', 'start_date is required'));
       if (currency && currency.length !== 3) errors.push(rowError(line, 'currency', 'CSV_CURRENCY_INVALID', 'currency must be 3 letters', { value: currency }));
       if (!BILLING_FREQUENCIES.includes(billing_frequency)) {

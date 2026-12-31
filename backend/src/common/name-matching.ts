@@ -1,3 +1,5 @@
+import { rowsWithKey } from './list-index';
+
 /**
  * How an import finds an existing record by the name a file gives it (lots I1 and I3 of 26.11.9,
  * "match before create"). One rule for every import, the budget file's and the others:
@@ -90,6 +92,22 @@ export function trigramSimilarity(left: ReadonlySet<string>, right: ReadonlySet<
   return shared / (left.size + right.size - shared);
 }
 
+type Named = { name: string };
+const writtenName = (row: Named) => row.name.trim();
+const foldedName = (row: Named) => foldKey(row.name);
+const accentFreeName = (row: Named) => accentFreeKey(row.name);
+
+/** The rows whose name is `cell` case aside (`foldKey`), or accents aside too (`accentFreeKey`), in the order of the list. */
+export function rowsNamed<T extends Named>(rows: readonly T[], cell: string, how: 'case' | 'accents' = 'case'): readonly T[] {
+  return how === 'case' ? rowsWithKey(rows, foldedName, foldKey(cell)) : rowsWithKey(rows, accentFreeName, accentFreeKey(cell));
+}
+
+/** The rows `cell` designates: those written exactly so, outer spaces aside, whatever their variants; else those of its name, case and spaces aside. Several: none is chosen. */
+export function rowsDesignated<T extends Named>(rows: readonly T[], cell: string): readonly T[] {
+  const exact = rowsWithKey(rows, writtenName, cell.trim());
+  return exact.length > 0 ? exact : rowsNamed(rows, cell);
+}
+
 export type NameMatch<T> = { kind: 'none' } | { kind: 'many' } | { kind: 'one'; row: T; how: MatchHow };
 
 /**
@@ -104,16 +122,15 @@ export function matchByName<T extends { name: string }>(
   options: { beyondCase: boolean; translate?: (cell: string, rows: readonly T[]) => T[] } = { beyondCase: true },
 ): NameMatch<T> {
   const text = cell.trim();
-  const pick = (found: T[], how: MatchHow): NameMatch<T> | null => {
+  const pick = (found: readonly T[], how: MatchHow): NameMatch<T> | null => {
     if (found.length === 1) return { kind: 'one', row: found[0], how };
     return found.length > 1 ? { kind: 'many' } : null;
   };
-  const same = exactFirst(rows.filter((row) => foldKey(row.name) === foldKey(text)), text, (row) => row.name);
-  const named = pick([...same], same.some((row) => spacedKey(row.name) === spacedKey(text)) ? 'exact' : 'case');
+  const same = rowsDesignated(rows, text);
+  const named = pick(same, same.some((row) => spacedKey(row.name) === spacedKey(text)) ? 'exact' : 'case');
   if (named) return named;
   if (!options.beyondCase) return { kind: 'none' };
-  const key = accentFreeKey(text);
-  const accents = pick(rows.filter((row) => accentFreeKey(row.name) === key), 'accents');
+  const accents = pick(rowsNamed(rows, text, 'accents'), 'accents');
   if (accents) return accents;
   if (options.translate) {
     const translated = pick(options.translate(text, rows), 'translation');
@@ -186,13 +203,23 @@ export function noteNameMatch(
 /** The records a refusal for a name of several records names: the first ones. */
 export const AMBIGUOUS_NAMES_SHOWN = 5;
 
+/** The values undone in each column, folded: read once per list. */
+const UNDONE_KEYS = new WeakMap<object, Map<string, Set<string>>>();
+
 /** Whether the person undid the match of `value` in `column` (an import's `unmatched`): then it is found case aside only. */
 export function undoneMatch(
   unmatched: ReadonlyArray<{ column: string; value: string }> | null | undefined,
   column: string,
   value: string,
 ): boolean {
-  return (unmatched ?? []).some((item) => item.column === column && foldKey(item.value) === foldKey(value));
+  if (!unmatched || unmatched.length === 0) return false;
+  let undone = UNDONE_KEYS.get(unmatched);
+  if (!undone) {
+    undone = new Map();
+    for (const item of unmatched) undone.set(item.column, (undone.get(item.column) ?? new Set()).add(foldKey(item.value)));
+    UNDONE_KEYS.set(unmatched, undone);
+  }
+  return undone.get(column)?.has(foldKey(value)) === true;
 }
 
 /** What a name of a file finds in a list an import reads itself: nothing, several records (named), or one. */
@@ -216,10 +243,9 @@ export function findRecordByName<T extends { name: string }>(
 ): RecordNameLookup<T> {
   const found = matchByName(rows, cell, { beyondCase: options.beyondCase });
   if (found.kind !== 'many') return found;
-  const text = foldKey(cell);
-  const sameCase = exactFirst(rows.filter((row) => foldKey(row.name) === text), cell, (row) => row.name);
+  const sameCase = rowsDesignated(rows, cell);
   const level = sameCase.length > 1 ? 'case' : 'accents';
-  const among = level === 'case' ? sameCase : rows.filter((row) => accentFreeKey(row.name) === accentFreeKey(cell));
+  const among = level === 'case' ? sameCase : rowsNamed(rows, cell, 'accents');
   return {
     kind: 'many',
     level,
@@ -272,16 +298,24 @@ export interface ImportRefusedProposal {
   count: number;
 }
 
+/** The first proposal of each folded value of a column that names another value: read once per column. */
+const PROPOSED_NAMES = new WeakMap<object, Map<string, string>>();
+
 /** Kad's proposal for `value` in `column`: none when it names the value itself, case aside (no proposal to check). */
 export function proposalFor(proposals: ImportProposals | null | undefined, column: string, value: string): string | undefined {
   const byValue = proposals?.[column];
   if (!byValue) return undefined;
-  const key = foldKey(value);
-  for (const [from, to] of Object.entries(byValue)) {
-    const target = String(to ?? '').trim();
-    if (foldKey(from) === key && target !== '' && foldKey(target) !== key) return target;
+  let targets = PROPOSED_NAMES.get(byValue);
+  if (!targets) {
+    targets = new Map();
+    for (const [from, to] of Object.entries(byValue)) {
+      const key = foldKey(from);
+      const target = String(to ?? '').trim();
+      if (!targets.has(key) && target !== '' && foldKey(target) !== key) targets.set(key, target);
+    }
+    PROPOSED_NAMES.set(byValue, targets);
   }
-  return undefined;
+  return targets.get(foldKey(value));
 }
 
 /** Notes a refused proposal on `line`: one entry per column and value, with its lines (the first ones) and their count. */

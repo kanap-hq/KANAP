@@ -24,7 +24,7 @@ import { OperatingSystemService, type OperatingSystemPreview } from '../technolo
 import { INSTALLED_VERSION_MAX, installedVersionOf, ofAnotherVersion, operatingSystemNumbersOf, type VersionPrefixes } from '../technologies/installed-version';
 import { hasLevel } from '../common/relations/relations-access';
 import { isSharedTargetError } from '../common/import-targets';
-import { accentFreeKey, exactFirst, foldKey, foldedNameSql, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
+import { exactFirst, foldKey, foldedNameSql, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, rowsDesignated, rowsNamed, undoneMatch, AMBIGUOUS_NAMES_SHOWN } from '../common/name-matching';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { isValidHostname } from './hostname.util';
 import { isValidIpAddress } from './ip-address.util';
@@ -266,7 +266,9 @@ async function resolveClusterNames(
   const byName = new Map<string, Candidate[]>();
   for (const candidate of candidates) {
     const key = nameKey(candidate.name);
-    byName.set(key, [...(byName.get(key) ?? []), candidate]);
+    const same = byName.get(key);
+    if (same) same.push(candidate);
+    else byName.set(key, [candidate]);
   }
 
   // A name of the cell (lot I3 of 26.11.9): Kad's proposal first, for a person who reads the servers
@@ -276,7 +278,8 @@ async function resolveClusterNames(
   // beyond case is noted.
   const reads = readsInfrastructure(context);
   const { params } = context;
-  const clustersNamed = (name: string) => exactFirst((byName.get(nameKey(name)) ?? []).filter((c) => c.isCluster), name, (c) => c.name);
+  const allClusters = candidates.filter((c) => c.isCluster);
+  const clustersNamed = (name: string) => rowsDesignated(allClusters, name);
   const clusterOfName = (name: string, line: number): readonly Candidate[] | 'ambiguous' => {
     const undone = undoneMatch(params.unmatched, 'cluster', name);
     const proposal = undone ? undefined : proposalFor(params.proposals, 'cluster', name);
@@ -302,7 +305,7 @@ async function resolveClusterNames(
     const ownCluster = (): Candidate | null => {
       const clusters = clustersNamed(name);
       if (clusters.length > 0 || (byName.get(nameKey(name)) ?? []).length > 0 || !reads) return clusters.length === 1 ? clusters[0] : null;
-      const accents = candidates.filter((c) => c.isCluster && accentFreeKey(c.name) === accentFreeKey(name));
+      const accents = rowsNamed(allClusters, name, 'accents');
       return accents.length === 1 ? accents[0] : null;
     };
     // The server's own match first (lot I6b of 26.12.1): Kad naming the cluster the name finds alone is
@@ -321,8 +324,7 @@ async function resolveClusterNames(
     }
     const clusters = clustersNamed(name);
     if (clusters.length > 0 || (byName.get(nameKey(name)) ?? []).length > 0 || !reads || undone) return clusters;
-    const key = accentFreeKey(name);
-    const accents = candidates.filter((c) => c.isCluster && accentFreeKey(c.name) === key);
+    const accents = [...rowsNamed(allClusters, name, 'accents')];
     if (accents.length === 1) note(accents[0], 'server');
     if (accents.length <= 1) return accents;
     return ambiguous(accents);

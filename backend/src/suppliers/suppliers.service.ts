@@ -13,6 +13,7 @@ import { SupplierUpsertDto } from './dto/supplier.dto';
 import { andCondition, assertSetFilterModes, compileReferenceFilter, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { parseReferenceNumber, parseReferenceSearch, type ReferenceSearch } from '../common/parse-item-number';
 import { parseFilters } from '../common/parse-filters';
+import { isEmailShape } from '../common/text-scan';
 import { sortedFindQuery } from '../common/list-sort';
 import {
   cellOf,
@@ -505,12 +506,11 @@ export class SuppliersService {
           : { status: status ?? StatusState.ENABLED, ...(clearsEnd ? { disabled_at: null } : {}) }),
       };
       const emails: Record<string, string | null> = {};
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       for (const column of CONTACT_COLUMNS) {
         const email = cellText(row, column, mode).toLowerCase() || null;
         emails[column] = email;
         if (!email) continue;
-        if (!emailRegex.test(email)) {
+        if (!isEmailShape(email)) {
           errors.push({ row: line, column, message: `Invalid ${column} email`, code: 'CSV_EMAIL_INVALID', params: { value: email } });
         } else contactCells.push({ row: line, column, email });
       }

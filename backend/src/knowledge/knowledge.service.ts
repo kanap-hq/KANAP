@@ -7421,10 +7421,19 @@ export class KnowledgeService {
     documentId: string,
     sourceUrl: string,
     userId?: string | null,
-    opts?: { manager?: EntityManager; sourceField?: string | null } & DocumentAccessOptions,
+    opts?: ImportExecutionOptions & { sourceField?: string | null },
   ) {
-    const file = await this.remoteInlineImages.importFromUrl(sourceUrl);
-    return this.uploadAttachment(documentId, file, userId || null, opts);
+    // The document is the person's to change before its image is asked for, and still is after.
+    const before = this.getManager(opts);
+    const id = await this.resolveDocumentId(documentId, before);
+    await this.assertDocumentWritable(id, before, userId || null);
+    const { file, manager } = await this.readRemoteImage(sourceUrl, { ...opts, manager: before });
+    return this.uploadAttachment(id, file, userId || null, { manager, sourceField: opts?.sourceField });
+  }
+
+  /** An image read at its address, and the manager to save it with (`importForRequest`). */
+  readRemoteImage(sourceUrl: string, opts?: ImportExecutionOptions) {
+    return this.remoteInlineImages.importForRequest(sourceUrl, opts);
   }
 
   async getAttachmentMeta(

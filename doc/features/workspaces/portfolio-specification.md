@@ -801,7 +801,7 @@ Interactive planning workspace (`/portfolio/planning`) with two modes:
 - Marker label is intentionally hidden to avoid overlap with scale headers
 - On initial load and on range changes (when `monthOffset = 0`), chart scroll is adjusted so today appears near 25% of the visible width
 - Dragging a project bar updates `planned_start` / `planned_end`
-- Validation prevents `planned_end < planned_start`
+- Validation prevents `planned_end < planned_start`; a new planned date is in a year from 1900 to 2199 (`YEAR_OUT_OF_RANGE`), a stored one outside is kept
 - Double-click behavior routes to project workspace:
   - Project row -> `/portfolio/projects/:id/overview`
   - Milestone row -> `/portfolio/projects/:projectId/timeline`

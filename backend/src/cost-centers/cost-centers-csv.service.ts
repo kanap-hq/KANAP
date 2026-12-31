@@ -47,6 +47,7 @@ import {
   StoredCostCenter,
   validateCostCenterGraph,
 } from './cost-centers.service';
+import { parentChains } from '../common/parent-chains';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -416,7 +417,7 @@ export class CostCentersCsvService {
     }
     if (!dryRun) {
       // Parents first: the (tenant_id, parent_id) key must find its parent when each row is written.
-      const depth = depthIn(after);
+      const { depth } = parentChains(after.keys(), (id) => after.get(id)?.parent_id);
       toWrite.sort((a, b) => (depth.get(a.id) ?? 0) - (depth.get(b.id) ?? 0) || a.line - b.line);
       for (const row of toWrite) {
         await this.costCenters.persist(ctx, row.existing, row.values, row.id);
@@ -450,21 +451,6 @@ export class CostCentersCsvService {
 
 function graphNode(id: string, values: Pick<CostCenterValues, 'code' | 'name' | 'kind' | 'parent_id' | 'company_id'>): CostCenterGraphNode {
   return { id, code: values.code, name: values.name, kind: values.kind, parent_id: values.parent_id ?? null, company_id: values.company_id ?? null };
-}
-
-/** Depth of each node in a graph already checked for loops (the walk is bounded anyway). */
-function depthIn(graph: Map<string, CostCenterGraphNode>): Map<string, number> {
-  const depth = new Map<string, number>();
-  for (const id of graph.keys()) {
-    let hops = 0;
-    let current = graph.get(id)?.parent_id ?? null;
-    while (current && hops <= graph.size) {
-      hops += 1;
-      current = graph.get(current)?.parent_id ?? null;
-    }
-    depth.set(id, hops);
-  }
-  return depth;
 }
 
 function sortErrors(errors: CostCenterImportResult['errors']) {

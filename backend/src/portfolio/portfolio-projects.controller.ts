@@ -28,7 +28,7 @@ import { csvExportBody } from '../common/csv/send-csv-export';
 import { createRequestReleaseConnection } from '../common/import-connection';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import {
   CreateProjectInput,
   UpdateProjectInput,
@@ -533,6 +533,7 @@ export class PortfolioProjectsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -540,6 +541,7 @@ export class PortfolioProjectsController {
     @Param('id') idOrRef: string,
     @Param('slotKey') slotKey: string,
     @Body() body: { source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
@@ -549,7 +551,7 @@ export class PortfolioProjectsController {
       slotKey,
       body?.source_url || '',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 
@@ -685,11 +687,13 @@ export class PortfolioProjectsController {
     @Param('id') idOrRef: string,
     @Body() body: UpdateProjectInput,
     @Tenant() ctx: TenantRequest,
+    @Query('tz') timeZone?: string,
   ) {
     assertContributorProjectFields(ctx, body as Record<string, unknown>);
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
     return this.svc.update(id, body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
+      timeZone,
     });
   }
 
@@ -1192,6 +1196,7 @@ export class PortfolioProjectsController {
       new_status?: string;
     },
     @Tenant() ctx: TenantRequest,
+    @Query('tz') timeZone?: string,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'member');
     return this.svc.addComment(
@@ -1205,6 +1210,7 @@ export class PortfolioProjectsController {
         isDecision: body?.is_decision,
         decisionOutcome: body?.decision_outcome,
         newStatus: body?.new_status,
+        timeZone,
       },
     );
   }
@@ -1261,12 +1267,14 @@ export class PortfolioProjectsController {
     });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
   @Post(':id/attachments/inline/import')
   async importInlineAttachment(
     @Param('id') idOrRef: string,
     @Body() body: { source_field?: string; source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
@@ -1275,7 +1283,7 @@ export class PortfolioProjectsController {
       body?.source_url || '',
       body?.source_field || 'content',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 

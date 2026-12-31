@@ -1,3 +1,4 @@
+import type { ImportExecutionOptions } from '../../common/import-connection';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -202,10 +203,10 @@ export class PortfolioAttachmentsService extends PortfolioProjectsBaseService {
     sourceUrl: string,
     sourceField: string,
     userId: string | null,
-    opts?: ServiceOpts,
+    opts?: ServiceOpts & ImportExecutionOptions,
   ) {
-    const file = await this.remoteInlineImages.importFromUrl(sourceUrl);
-    return this.uploadInlineAttachment(projectId, file, sourceField, userId, opts);
+    const { file, manager } = await this.remoteInlineImages.importForRequest(sourceUrl, opts);
+    return this.uploadInlineAttachment(projectId, file, sourceField, userId, { ...opts, manager });
   }
 
   /**

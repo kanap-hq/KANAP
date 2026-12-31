@@ -162,7 +162,7 @@ Zeigen Sie Kostenzuordnungen über alle Unternehmen hinweg mit Zusammenfassungs-
 | IT-Kosten pro Benutzer | Betrag geteilt durch Mitarbeiterzahl |
 | IT-Kosten pro IT-Benutzer | Betrag geteilt durch IT-Benutzer |
 
-Eine Summenzeile ist unten angeheftet.
+Eine Summenzeile ist unten angeheftet. Jede Verhältniszahl der Summenzeile bezieht die Kosten der Unternehmen, für die der Wert vorliegt (Umsatz, Mitarbeiterzahl oder IT-Benutzer), auf diesen Wert.
 
 ### Export
 
@@ -194,7 +194,7 @@ Detailansicht der Leistungsverrechnungs-Zuordnungen eines einzelnen Unternehmens
 
 **Unternehmens-Zusammenfassungskarte**: Unternehmensname, Gesamtbetrag, Berichtswährung, Mitarbeiterzahl, IT-Benutzer, Kosten pro Benutzer, Kosten pro IT-Benutzer und IT-Kosten vs. Umsatz.
 
-**Umsatz in den Leistungsverrechnungsberichten**: Jedes Unternehmen erfasst seinen Umsatz in Millionen seiner Basiswährung. Beide Berichte rechnen ihn zu den Kursen der Budgetversion des Jahres in die Berichtswährung um, wie die Beträge. Der Umsatz, das Verhältnis IT-Kosten vs. Umsatz und der Gesamtumsatz der KPI-Tabellen verwenden den umgerechneten Wert. Hat eine Währung für das Jahr keinen Kurs, bleiben die Unternehmen in dieser Währung aus den Umsatzkennzahlen heraus, und eine Warnung oben im Bericht nennt jedes von ihnen. Das globale Verhältnis IT-Kosten vs. Umsatz wird dann nur über die Unternehmen berechnet, deren Umsatz umgerechnet wurde, bei den Kosten wie beim Umsatz. Kadratis ruft den fehlenden Kurs im Hintergrund ab.
+**Umsatz in den Leistungsverrechnungsberichten**: Jedes Unternehmen erfasst seinen Umsatz in Millionen seiner Basiswährung. Beide Berichte rechnen ihn zu den Kursen der Budgetversion des Jahres in die Berichtswährung um, wie die Beträge. Der Umsatz, das Verhältnis IT-Kosten vs. Umsatz und der Gesamtumsatz der KPI-Tabellen verwenden den umgerechneten Wert. Hat eine Währung für das Jahr keinen Kurs, erhalten die Unternehmen in dieser Währung trotzdem ihren Anteil an den Kosten. Nur ihre Umsatzkennzahlen fehlen, und eine Warnung oben im Bericht weist für jedes von ihnen darauf hin. Von der Zuordnung ausgeschlossen ist ein Unternehmen nur bei den Budgetzeilen, die nach Umsatz verteilt werden: Eine eigene Warnung nennt es. Das globale Verhältnis IT-Kosten vs. Umsatz wird dann nur über die Unternehmen berechnet, deren Umsatz umgerechnet wurde, bei den Kosten wie beim Umsatz. Kadratis ruft den fehlenden Kurs im Hintergrund ab.
 
 **Abteilungs-Summen** (wenn aktiviert):
 

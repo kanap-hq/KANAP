@@ -32,7 +32,6 @@ import type { ExportFileFormat } from '../common/xlsx/format';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
 import {
-  exactFirst,
   findRecordByName,
   foldKey,
   listedMatches,
@@ -41,6 +40,7 @@ import {
   noteRefusedProposal,
   proposalFor,
   proposedRecord,
+  rowsDesignated,
   undoneMatch,
   type ImportMatchState,
   type ImportNameMatch,
@@ -776,8 +776,7 @@ function recordByName<T extends { name: string }>(
   });
   if (proposed?.kind === 'one') return proposed.row;
   if (proposed?.kind === 'many') return ambiguousAmong(line, column, name, proposed.names);
-  const key = foldKey(name);
-  const hits = exactFirst(rows.filter((row) => foldKey(row.name) === key), name, (row) => row.name);
+  const hits = rowsDesignated(rows, name);
   if (hits.length > 1) return rowError(line, column, 'CSV_NAME_AMBIGUOUS', `Several records are named "${name}".`, { value: name });
   if (hits.length === 1) return hits[0];
   if (!reads || undoneMatch(request.unmatched, column, name)) return missing();
