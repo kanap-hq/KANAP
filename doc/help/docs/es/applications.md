@@ -288,7 +288,7 @@ La pestaña Despliegues documenta dónde se ejecuta realmente la aplicación: un
 - **SSO habilitado** / **MFA soportado**
 - **Notas**
 
-**Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o que usa una instancia de interfaz no se puede eliminar: el icono de eliminación indica lo que aún tiene, con los nombres de sus servidores. Retírelo primero.
+**Añadir despliegue** abre un diálogo con estos campos. Un despliegue nuevo empieza en el primer entorno que aún no tiene ninguno. Dos despliegues del mismo entorno, con las mismas empresas y el mismo nombre, se rechazan: dé un nombre a uno de ellos, u otras empresas. El chip de ciclo de vida en el encabezado de un despliegue también puede cambiarse en línea desde un menú emergente. Un despliegue que todavía tiene servidores o que usa una instancia de interfaz no se puede eliminar. Haga clic en su icono de eliminación para ver qué lo usa todavía: una ventana nombra hasta tres de sus servidores, cuenta los demás y cuenta los flujos de interfaz. Retírelos primero.
 
 Elija el entorno al crear el despliegue. Una vez creado, ni esta pestaña ni Kad permiten cambiarlo. Para trasladar la actividad a otro entorno, cree allí un despliegue y elíjalo en las instancias afectadas, en la [pestaña Instancias](interfaces.md#instances) de cada interfaz. Si cambia el entorno de una instancia de interfaz, sus despliegues se mantienen donde están.
 

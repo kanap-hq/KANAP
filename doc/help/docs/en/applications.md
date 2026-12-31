@@ -288,7 +288,7 @@ The Deployments tab documents where the application actually runs: one block per
 - **SSO enabled** / **MFA supported**
 - **Notes**
 
-**Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or is used by an interface instance cannot be deleted: the delete icon says what it still has, with the names of its servers. Remove them first.
+**Add deployment** opens a dialog with these fields. A new deployment starts on the first environment that has none yet. Two deployments of the same environment, with the same companies and the same name, are refused: give one of them a name, or other companies. The lifecycle chip on a deployment header can also be changed inline from a popup menu. A deployment that still has servers or is used by an interface instance cannot be deleted. Click its delete icon to see what still uses it: a window names up to three of its servers, counts the others and counts the interface flows. Remove them first.
 
 Choose the environment when you create a deployment. Both this tab and Kad keep that environment fixed. To move work to another environment, create a deployment there and choose it in the affected instances, on the [Instances tab](interfaces.md#instances) of each interface. Changing the environment of an interface instance keeps its deployments in place.
 
