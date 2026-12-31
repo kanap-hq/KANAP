@@ -262,10 +262,12 @@ Fristen und Schwellenwerte hängen von Ihrer Rechtsordnung und Ihrer Branche ab.
 - Die Nachweise selbst, als Anhänge und verknüpfte Dokumente
 - Die Vorfallanalyse mit der Ursache, den Korrekturmaßnahmen und den Erkenntnissen, Version für Version aufbewahrt, und die Folgeaufgaben, die die Umsetzung der Maßnahmen belegen
 - Gefilterte Sichten nach Zeitraum, Schweregrad, Kategorie oder Compliance-Merkmal, direkt aus der Liste
-- Ein Export des Registers als CSV oder Excel (**Exportieren** in der Liste), für Prüfer und für Ihr eigenes Archiv. Die Datei beginnt mit der INC-Referenz. Er folgt den Filtern, der Suche und der Sortierung der Liste, und bei aktivem Filter nennt der Dialog die Anzahl der exportierten Vorfälle. Eingeschränkte Vorfälle entfallen, es sei denn, Sie dürfen sie sehen; die Datei enthält eine importierbare Spalte **Auf Registeradministratoren beschränken**
+- Ein Export des Registers als CSV oder Excel (**Exportieren** in der Liste), für Prüfer und für Ihr eigenes Archiv. Die Datei beginnt mit der INC-Referenz und nennt die **Dauer** jedes behobenen Vorfalls, so wie seine Seite sie anzeigt. Der Export folgt den Filtern, der Suche und der Sortierung der Liste, und bei aktivem Filter nennt der Dialog die Anzahl der exportierten Vorfälle. Eingeschränkte Vorfälle entfallen, es sei denn, Sie dürfen sie sehen; die Datei enthält eine importierbare Spalte **Auf Registeradministratoren beschränken**
 - Ein PDF-Bericht zu einem einzelnen Vorfall (**PDF exportieren** im Arbeitsbereich), für den Prüfer, der eine Akte statt des gesamten Registers möchte
 
 **Ein bestehendes Register importieren**: **Importieren** in der Liste nimmt eine CSV-Datei oder eine Excel-Arbeitsmappe (`.xlsx`) entgegen. Lassen Sie die Referenzspalte leer, um Vorfälle anzulegen (Kadratis vergibt die nächsten INC-Nummern), oder behalten Sie die Referenz INC-N bei, um die passenden Datensätze zu aktualisieren. Eine Referenz, die zu keinem Vorfall passt, den Sie sehen dürfen, lehnt die Zeile ab, und die Prüfung meldet das: Leeren Sie die Zelle, um den Vorfall anzulegen. Mit **Nur vorhandene aktualisieren** wird eine solche Zeile stattdessen übersprungen. Jeder importierte Vorfall erhält einen Journaleintrag, der auf die Herkunft aus einer Datei hinweist. Exportieren Sie zuerst oder laden Sie die leere Vorlage herunter, wenn Sie das exakte Spaltenlayout möchten. Die Vorlage berücksichtigt die Filter der Liste nicht.
+
+Die Spalte **Dauer** wird aus dem Erkennungs- und dem Behebungsdatum berechnet. Der Import ignoriert sie und weist in seinem Bericht darauf hin.
 
 Kopfzeilen, Schweregrad und Status werden in der Sprache des Exports geschrieben. Der Import akzeptiert Kopfzeilen und Werte in jeder der vier Sprachen, ebenso die technischen Codes (`major`, `in_progress`). Ein unbekannter Wert wird abgelehnt, und die Meldung nennt die zulässigen Namen.
 
@@ -289,7 +291,7 @@ Der Import ist der einzige Vorgang, der noch in einen geschlossenen oder abgebro
 
 Der Bericht folgt der Sprache der Oberfläche (Englisch, Französisch, Deutsch oder Spanisch). Er ist in dieser Reihenfolge aufgebaut:
 
-1. Kopfzeile und Eigenschaften des Vorfalls
+1. Kopfzeile (Schweregrad, Status, Daten und, sobald der Vorfall behoben ist, seine Dauer) und Eigenschaften des Vorfalls
 2. Die kurze Beschreibung
 3. Die Vorfallanalyse in ihrem aktuellen Stand, mit ihrer Formatierung und ihren Bildern
 4. Das Journal in chronologischer Reihenfolge, einschließlich der Analyseversionen, auf die die Einträge verweisen
