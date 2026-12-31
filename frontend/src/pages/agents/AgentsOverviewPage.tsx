@@ -40,6 +40,7 @@ import {
   ticketingProviderKeyForDefinition,
   Section,
   statusLabel,
+  workItemNeedsAttention,
 } from '../../components/agents/agentControlPrimitives';
 import {
   categoryFromFilters,
@@ -542,17 +543,10 @@ export default function AgentsOverviewPage() {
                 const watching = definition.agent_type === 'sre'
                   ? sreScheduledPollEnabled(definition.trigger_policy_json)
                   : !!agentHelpdeskSummary?.ingestion.enabled;
-                const pending = data.actionPool.filter((action) => {
-                  const metadata = action.metadata_json ?? {};
-                  // Count only actionable pending proposals — exclude expired/terminal ones the
-                  // backend already drops from the badge and the approvals inbox (can_reject=false),
-                  // so the card matches what the user can actually act on.
-                  return metadata.agent_definition_id === definition.id
-                    && action.status === 'pending'
-                    && (action.execution_readiness?.can_reject ?? true);
-                }).length;
+                // Counted by the server with the badge: the lists of this page hold their first rows.
+                const pending = data.badgesQuery.data?.pendingByAgent[definition.id] ?? 0;
                 const failed = (overview?.work_items ?? []).filter((item) =>
-                  item.agent_definition_id === definition.id && ['failed', 'dead_letter'].includes(item.status)
+                  item.agent_definition_id === definition.id && workItemNeedsAttention(item)
                 ).length;
                 const automaticCount = definition.automatic_action_classes?.length ?? 0;
                 const label = lifecycleStatusKey(definition.status, watching, automaticCount, !!activePause || !!agentHelpdeskSummary?.ingestion.paused);

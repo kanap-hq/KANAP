@@ -2936,13 +2936,23 @@ export class AiAgentControlService {
   }
 
   async getBadges(context: AiExecutionContextWithManager) {
-    const pendingApprovals = await whereAgentAction(context.manager.getRepository(AiActionRequest)
+    const rows = await whereAgentAction(context.manager.getRepository(AiActionRequest)
       .createQueryBuilder('action')
+      .select("action.metadata_json->>'agent_definition_id'", 'agent_definition_id')
+      .addSelect('COUNT(*)', 'count')
       .where('action.tenant_id = :tenantId', { tenantId: context.tenantId }), 'action')
       .andWhere('action.status = :status', { status: 'pending' })
       .andWhere('(action.expires_at IS NULL OR action.expires_at > now())')
-      .getCount();
-    return { pendingApprovals };
+      .groupBy("action.metadata_json->>'agent_definition_id'")
+      .getRawMany<{ agent_definition_id: string | null; count: string }>();
+    const pendingByAgent: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.agent_definition_id) pendingByAgent[row.agent_definition_id] = Number(row.count);
+    }
+    return {
+      pendingApprovals: rows.reduce((total, row) => total + Number(row.count), 0),
+      pendingByAgent,
+    };
   }
 
   async listActivity(context: AiExecutionContextWithManager, options: AgentControlActivityOptions = {}) {

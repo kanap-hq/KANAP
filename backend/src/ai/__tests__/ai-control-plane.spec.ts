@@ -449,6 +449,18 @@ function createMemoryManager() {
             const result = await builder.getMany();
             return result[0] ?? null;
           },
+          // The one grouped read of the services: a count per agent of the metadata.
+          select: () => builder,
+          addSelect: () => builder,
+          groupBy: () => builder,
+          getRawMany: async () => {
+            const counts = new Map<string | null, number>();
+            for (const row of await builder.getMany()) {
+              const agentId = row.metadata_json?.agent_definition_id ?? null;
+              counts.set(agentId, (counts.get(agentId) ?? 0) + 1);
+            }
+            return [...counts].map(([agent_definition_id, count]) => ({ agent_definition_id, count: String(count) }));
+          },
           getCount: async () => {
             const result = await builder.getMany();
             return result.length;
@@ -10688,6 +10700,22 @@ async function seedConversationPreviewActions(context: any, actions: AiActionReq
   return { witness, expiredAgent, preview, orphan, expired };
 }
 
+// The overview lists the latest checks, and every older one that still needs attention.
+async function testTheOverviewKeepsTheChecksThatNeedAttention() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const repo = manager.getRepository(AiAgentWorkItem);
+  const item = (id: string, status: string, ageMinutes: number, metadata: Record<string, unknown> = {}) => repo.save(repo.create({
+    id, tenant_id: context.tenantId, agent_definition_id: 'agent-1', status, metadata_json: metadata, updated_at: new Date(Date.now() - ageMinutes * 60_000),
+  }));
+  for (const [id, status] of [['new-1', 'completed'], ['new-2', 'failed'], ['new-3', 'completed']]) await item(id, status, 1);
+  await item('old-completed', 'completed', 60);
+  await item('old-seen', 'dead_letter', 60, { attention_acknowledged: { at: '2026-12-01T09:00:00.000Z' } });
+  await item('old-failed', 'dead_letter', 60);
+  const overview = await new AiAgentWorkQueueService().listOverview(context, { limit: 3 });
+  assert.deepEqual(overview.workItems.map((row: any) => row.id).sort(), ['new-1', 'new-2', 'new-3', 'old-failed']);
+}
+
 async function testConversationPreviewsStayOffTheAgentScreens() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
@@ -10707,7 +10735,7 @@ async function testConversationPreviewsStayOffTheAgentScreens() {
   assert.deepEqual(pending.items.map((item: any) => item.id), [seeded.witness.id]);
   const all = await service.listActionRequests(context, { status: 'all', limit: 50 });
   assert.deepEqual(new Set(all.items.map((item: any) => item.id)), new Set([seeded.witness.id, seeded.expiredAgent.id]));
-  assert.deepEqual(await service.getBadges(context), { pendingApprovals: 1 });
+  assert.deepEqual(await service.getBadges(context), { pendingApprovals: 1, pendingByAgent: { [String(seeded.witness.metadata_json?.agent_definition_id)]: 1 } });
   assert.deepEqual(await service.getAttentionSummary(context), { actions: 1, work_items: 0, total: 1 });
 
   const activity = await service.listActivity(context, { limit: 100 });
@@ -18878,6 +18906,7 @@ async function run() {
   await testAgentControlQueueOverviewReturnsLinkedActionRequests();
   await testAgentControlActivityTimelineAndDailyMetrics();
   await testAgentActivityShowsTheReferenceOfTheTarget();
+  await testTheOverviewKeepsTheChecksThatNeedAttention();
   await testConversationPreviewsStayOffTheAgentScreens();
   await testAgentScreenDecisionsTreatAConversationPreviewAsUnknown();
   await testTheSweeperLeavesAQueuedConversationPreviewToItsConversation();

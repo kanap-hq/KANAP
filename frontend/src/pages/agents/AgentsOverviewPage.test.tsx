@@ -19,6 +19,8 @@ let capabilitiesState: { data: any } = { data: undefined };
 let canOpenAiSettings = true;
 let fleetCost: { today_eur: number; last_7_days_eur: number } | undefined;
 let fleetDefinitions: Array<Record<string, unknown>> = [];
+let fleetWorkItems: Array<Record<string, unknown>> = [];
+let fleetPending: Record<string, number> = {};
 let fleetConnections: { ticketing: string[]; monitoring: string[] } = { ticketing: [], monitoring: [] };
 
 vi.mock('../../ai/useAiCapabilities', () => ({
@@ -39,8 +41,8 @@ const idleMutation = { isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() }
 
 vi.mock('./useAgentControlData', () => ({
   useAgentControlData: () => ({
-    queueQuery: { data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost, connections: fleetConnections }, isLoading: false },
-    badgesQuery: { data: { pendingApprovals: 0 } },
+    queueQuery: { data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost, connections: fleetConnections, work_items: fleetWorkItems }, isLoading: false },
+    badgesQuery: { data: { pendingApprovals: 0, pendingByAgent: fleetPending } },
     error: null,
     message: null,
     setError: vi.fn(),
@@ -118,6 +120,8 @@ function shown(value: string): string {
 
 beforeEach(() => {
   fleetDefinitions = [];
+  fleetWorkItems = [];
+  fleetPending = {};
 });
 
 describe('AgentsOverviewPage included model banner', () => {
@@ -252,6 +256,16 @@ describe('AgentsOverviewPage agent card', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+
+  it('counts the pending proposals of the server and the failed checks nobody has seen', () => {
+    fleetPending = { 'agent-1': 137, 'agent-2': 4 };
+    const check = { agent_definition_id: 'agent-1', status: 'dead_letter', metadata_json: null };
+    fleetWorkItems = [check, { ...check, metadata_json: { attention_acknowledged: { at: '2026-12-01T09:00:00.000Z' } } }];
+    renderFleet();
+    const card = screen.getByRole('button', { name: /Night watch/ });
+    expect(card).toHaveTextContent('137 pending');
+    expect(card).toHaveTextContent('1 failed');
   });
 
   it('opens the agent from the card and the confirmation from delete', async () => {

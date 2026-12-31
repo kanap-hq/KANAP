@@ -1147,6 +1147,8 @@ export type AiAgentControlEmergencyPause = {
 
 export type AiAgentControlBadgeSummary = {
   pendingApprovals: number;
+  /** The same proposals, by agent id: an agent with none is absent. */
+  pendingByAgent: Record<string, number>;
 };
 
 export type AiAgentControlActivityType = 'proposal' | 'decision' | 'execution' | 'configuration' | 'check' | 'pause' | 'error';

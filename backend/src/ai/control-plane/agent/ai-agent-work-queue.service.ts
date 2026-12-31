@@ -42,6 +42,7 @@ import {
 } from './agent-definition-defaults';
 import { isRecord } from '../../../common/object-guards';
 import { metadataObject as policyObject, stringFromMetadata as stringFromPolicy } from '../agent-control/agent-control-util';
+import { workItemRowNeedsAttention } from '../agent-control/ai-agent-attention.util';
 import { actionClassForCapabilityName } from './ai-agent-autonomy';
 import { codedForbidden } from '../../../auth/module-right-required';
 
@@ -170,11 +171,11 @@ const ACTIVE_WORK_ITEM_STATUSES = new Set(['queued', 'leased', 'running', 'waiti
 // occurrence becomes eligible for a fresh work item (see
 // monitoringOccurrenceReadiness).
 export const MONITORING_DEAD_LETTER_RETRY_BACKOFF_MS = 60 * 60 * 1000;
-const TERMINAL_WORK_ITEM_STATUSES = new Set(['completed', 'dead_letter']);
 // How long an unchanged ticket whose work item used up its attempts waits for a new one.
 const TICKET_DEAD_LETTER_RETRY_MS = 24 * 60 * 60 * 1000;
 /** `metadata_json.source` of a work item the ticket poll queued, for a ticket its scope matched. */
 export const TICKET_POLL_WORK_ITEM_SOURCE = 'scheduled_new_tickets_only';
+const TERMINAL_WORK_ITEM_STATUSES = new Set(['completed', 'dead_letter']);
 const RETRYABLE_WORK_ITEM_STATUSES = new Set(['queued', 'leased', 'running', 'failed']);
 // Every status write on a work item goes through applyWorkItemTransition; a from→to pair
 // outside this map is logged as a warning (never blocked — several writers run inside
@@ -694,12 +695,12 @@ function sameStringSet(left: unknown, right: unknown): boolean {
     && leftValues.every((value, index) => value === rightValues[index]);
 }
 
-function dateFromUnknown(value: unknown): Date | null {
 /** An error message as a text or jsonb column takes it: no NUL, no character cut in half. */
 function storedMessage(message: string, maxLength: number): string {
   return message.replace(/\0/g, '').slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, '');
 }
 
+function dateFromUnknown(value: unknown): Date | null {
   if (value instanceof Date && Number.isFinite(value.getTime())) {
     return value;
   }
@@ -1409,8 +1410,8 @@ export class AiAgentWorkQueueService {
     context: AiExecutionContextWithManager,
     definition: AiAgentDefinition,
     dedupKey: string,
-  ): Promise<AiAgentWorkItem | null> {
     latestBy: 'created_at' | 'updated_at' = 'updated_at',
+  ): Promise<AiAgentWorkItem | null> {
     const rows = await this.workItemRepo(context).find({
       where: {
         tenant_id: context.tenantId,
@@ -1891,7 +1892,6 @@ export class AiAgentWorkQueueService {
     if (!workItem || workItem.status === 'completed' || workItem.status === 'dead_letter' || workItem.status === 'waiting_approval') {
       return;
     }
-  }
     const attempt = failedWorkItemAttempt(error, workItemId);
     if (attempt) {
       workItem.attempt_count += 1;
@@ -1904,6 +1904,7 @@ export class AiAgentWorkQueueService {
     // failWorkItem dead-letters when attempt_count has reached max_attempts,
     // otherwise schedules the configured retry backoff.
     await this.failWorkItem(context, workItem, error);
+  }
 
   // The run row of a rolled-back attempt that used tokens, kept with its estimated usage: the daily
   // caps count the rows of ai_runs, and its steps are gone with the savepoint. An attempt that
@@ -2230,8 +2231,8 @@ export class AiAgentWorkQueueService {
     definition: AiAgentDefinition,
     targetRef: string,
     externalUpdatedAt: Date | null,
-  ): Promise<boolean> {
     now: Date,
+  ): Promise<boolean> {
     const binding = requireTicketingBinding(definition);
     const latest = await this.findLatestWorkItemForDedupKey(context, definition, this.workItemDedupKey({
       agentDefinitionId: definition.id,
@@ -3205,7 +3206,8 @@ export class AiAgentWorkQueueService {
         const rightTime = right.updated_at instanceof Date ? right.updated_at.getTime() : Date.parse(String(right.updated_at ?? ''));
         return rightTime - leftTime;
       })
-      .slice(0, limit);
+      // What needs attention stays listed however old it is, as the attention count says it.
+      .filter((item, index) => index < limit || workItemRowNeedsAttention(item));
     const targetStates = (await this.targetStateRepo(context).find({ where: { tenant_id: context.tenantId } }))
       .sort((left, right) => {
         const leftTime = left.updated_at instanceof Date ? left.updated_at.getTime() : Date.parse(String(left.updated_at ?? ''));

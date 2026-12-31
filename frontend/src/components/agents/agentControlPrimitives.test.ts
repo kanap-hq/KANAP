@@ -356,6 +356,9 @@ describe('actions that need attention', () => {
     expect(actionNeedsAttention(action({ status: 'approved', error_message: null, metadata_json: null }))).toBe(false);
     expect(actionNeedsAttention(action({ status: 'expired', error_message: null, metadata_json: null }))).toBe(false);
     expect(actionNeedsAttention(action({ status: 'approved', error_message: 'Provider unavailable' }))).toBe(true);
+    // Its execution is queued again: it waits for no one, as the server counts it.
+    const queued = { approved_batch_context: { execution_queued: true, last_execution_error: 'Provider unavailable' } };
+    expect(actionNeedsAttention(action({ status: 'approved', executed_at: null, error_message: 'Provider unavailable', metadata_json: queued }))).toBe(false);
   });
 });
 

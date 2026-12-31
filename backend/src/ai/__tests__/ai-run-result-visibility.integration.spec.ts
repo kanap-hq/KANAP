@@ -722,7 +722,7 @@ async function seedConversationPreviews(s: Seed) {
     await manager.query(
       `INSERT INTO ai_action_requests (id, tenant_id, capability_name, capability_version, effect, status, target_type, target_ref, idempotency_key, action_payload_json, provider_kind, provider_key, input_hash, input_summary, metadata_json, expires_at)
        VALUES ($1, $2, 'ticketing.ticket.internal_note.add_approved', '1.0.0', 'write', 'pending', 'ticket', $3, $4, $5::jsonb, 'ticketing', 'mock', $6, '{}'::jsonb, $7::jsonb, now() + interval '1 hour')`,
-      [witness, s.tenantId, `T-${TAG}-witness`, randomBytes(16).toString('hex'), JSON.stringify({ ticketId: `T-${TAG}-witness`, body: 'Witness note.' }), randomBytes(32).toString('hex'), JSON.stringify({ agent_definition_id: randomUUID() })],
+      [witness, s.tenantId, `T-${TAG}-witness`, randomBytes(16).toString('hex'), JSON.stringify({ ticketId: `T-${TAG}-witness`, body: 'Witness note.' }), randomBytes(32).toString('hex'), JSON.stringify({ agent_definition_id: WITNESS_AGENT })],
     );
   });
   const [purged] = await as(s, s.people.administrator, ({ manager }) => manager.query(
@@ -732,6 +732,8 @@ async function seedConversationPreviews(s: Seed) {
   assert.deepEqual(purged, { preview_id: null, conversation_id: null }, 'the purge kept the preview link');
   return { conversation, rows, orphan, witness };
 }
+
+const WITNESS_AGENT = randomUUID();
 
 async function decisionState(s: Seed, actionIds: string[]) {
   return as(s, s.people.administrator, async ({ manager }) => JSON.stringify(await manager.query(
@@ -756,7 +758,7 @@ async function testAChangePreparedInAConversationIsDecidedThereByItsAuthorOnly(s
     assert.ok(listed.items.some((item: any) => item.id === ACTIONS.agent.id), 'GET actions lost the agent action');
     const pending = await as(s, reader, (ctx) => control.listActionRequests(ctx as any, { status: 'pending', limit: 100 }));
     assert.deepEqual(pending.items.map((item: any) => item.id), [witness], 'GET actions?status=pending lists a conversation preview');
-    assert.deepEqual(await as(s, reader, (ctx) => control.getBadges(ctx as any)), { pendingApprovals: 1 });
+    assert.deepEqual(await as(s, reader, (ctx) => control.getBadges(ctx as any)), { pendingApprovals: 1, pendingByAgent: { [WITNESS_AGENT]: 1 } });
     // The trace of the conversation's run reads them, offers no decision and counts none as pending.
     const detail: any = await as(s, reader, (ctx) => control.getRunDetail(ctx as any, s.runs.chat));
     for (const id of [rows.fresh.action, orphan]) {

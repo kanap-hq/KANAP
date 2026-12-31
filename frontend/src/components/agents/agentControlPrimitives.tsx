@@ -577,6 +577,8 @@ export function attentionAcknowledgedAt(metadataJson: unknown): string | null {
 export function actionNeedsAttention(action: AiAgentControlActionRequest): boolean {
   if (attentionAcknowledgedAt(action.metadata_json)) return false;
   if (['failed', 'dead_letter'].includes(action.status)) return true;
+  // A queued execution is tried again by itself.
+  if (actionHasQueuedExecution(action)) return false;
   return !!actionAttentionMessage(action) && ['approved', 'expired'].includes(action.status);
 }
 
