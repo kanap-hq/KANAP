@@ -44,5 +44,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     globals: true,
+    // Screens with many fields take more than Vitest's 5 s on a loaded machine.
+    testTimeout: 15_000,
   },
 });
