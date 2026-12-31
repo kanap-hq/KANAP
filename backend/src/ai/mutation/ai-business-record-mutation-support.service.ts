@@ -3075,7 +3075,7 @@ export class AiBusinessRecordMutationSupportService {
       case 'contracts':
         return this.contracts.update(id, fields as any, context.userId, { manager: context.manager, audit });
       case 'projects':
-        return this.portfolioProjects.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, tenantId: context.tenantId, userId: context.userId, audit });
+        return this.portfolioProjects.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, tenantId: context.tenantId, userId: context.userId, timeZone: context.timeZone, audit });
       case 'requests':
         return this.portfolioRequests.update(id, fields as any, context.tenantId, context.userId, { manager: context.manager, audit });
       case 'interfaces':

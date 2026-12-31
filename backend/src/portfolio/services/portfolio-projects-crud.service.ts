@@ -658,13 +658,13 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
         movedToInProgress = true;
         // The actual start is set once, the first time the project moves to In progress.
         if (existing.actual_start == null) {
-          existing.actual_start = new Date();
+          existing.actual_start = await this.actualDay(mg, tenantId, userId, opts?.timeZone);
         }
       }
 
       // Set actual end date when transitioning to 'done'
       if (newStatus === 'done' && existing.status !== 'done') {
-        existing.actual_end = new Date();
+        existing.actual_end = await this.actualDay(mg, tenantId, userId, opts?.timeZone);
       }
 
       existing.status = newStatus;

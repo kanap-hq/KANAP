@@ -358,7 +358,7 @@ function useTopIncreases(scope: BudgetScope, enabled: boolean, column: AmountCol
     // The line's reference; its id only when it has none (the page opens either).
     path: buildItemPath('budget', row.itemNumber != null ? formatItemRef('budget', row.itemNumber) : row.id),
   })), [query.data]);
-  return { items, fxMissing: query.data?.fxMissing, reportingCurrency: reportingCurrencyOf(query.data), isLoading: enabled && (query.isLoading || !columnReady) };
+  return { items, fxMissing: query.data?.fxMissing, reportingCurrency: reportingCurrencyOf(query.data), isLoading: enabled && (query.isLoading || !columnReady), isError: query.isError, refetch: query.refetch };
 }
 
 /** All / OPEX / CAPEX choice of a dashboard tile, remembered per tile; a type the user cannot read falls back to the default. */
@@ -497,7 +497,7 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
   const topFxMissing = topItemsResult?.fxMissing;
   const topLoading = topQueryLoading || (readableScopes.length > 0 && !budgetColumns.ready);
   const [topMode, setTopMode] = useTopLinesMode();
-  const { items: topIncreases, fxMissing: increasesFxMissing, reportingCurrency: increasesCurrency, isLoading: increasesLoading } = useTopIncreases(topScope, readableScopes.length > 0 && tileEnabled('top-lines') && topMode === 'increase', defaultColumn.key, budgetColumns.ready, 5);
+  const { items: topIncreases, fxMissing: increasesFxMissing, reportingCurrency: increasesCurrency, isLoading: increasesLoading, isError: increasesError, refetch: refetchIncreases } = useTopIncreases(topScope, readableScopes.length > 0 && tileEnabled('top-lines') && topMode === 'increase', defaultColumn.key, budgetColumns.ready, 5);
 
   const [myBudgetScope, setMyBudgetScope] = useTileScope('myBudget');
   const myBudget = useMyBudget(myBudgetScope, profile, defaultColumn.key, readableScopes.length > 0 && tileEnabled('my-budget') && budgetColumns.ready);
@@ -751,6 +751,8 @@ export default function BudgetSection({ tiles: tilesConfig, loading = false, lea
             subtitle={topMode === 'increase' ? t('dashboard.columnYvsYminus1', { column: defaultColumn.label }) : columnY}
             currency={(topMode === 'increase' ? increasesCurrency : topItemsResult?.reportingCurrency) ?? undefined}
             isLoading={topLoading}
+            isError={topMode === 'increase' && increasesError}
+            onRetry={refetchIncreases}
             action={(
               <Stack direction="row" alignItems="center">
                 <ItemScopeTabs allowAll value={topScope} onChange={setTopScope} />

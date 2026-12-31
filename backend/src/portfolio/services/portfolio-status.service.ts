@@ -41,6 +41,8 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
       isDecision?: boolean;
       decisionOutcome?: string;
       newStatus?: string;
+      /** The zone of the person who decides (`ServiceOpts.timeZone`). */
+      timeZone?: string | null;
     },
   ) {
     const mg = this.getManager(opts);
@@ -72,13 +74,13 @@ export class PortfolioStatusService extends PortfolioProjectsBaseService {
         movedToInProgress = true;
         // The actual start is set once, the first time the project moves to In progress.
         if (project.actual_start == null) {
-          project.actual_start = new Date();
+          project.actual_start = await this.actualDay(mg, tenantId, userId, opts.timeZone);
         }
       }
 
       // Handle 'done' transition - set actual end date
       if (newStatus === 'done' && project.status !== 'done') {
-        project.actual_end = new Date();
+        project.actual_end = await this.actualDay(mg, tenantId, userId, opts.timeZone);
       }
 
       project.status = newStatus;

@@ -13,7 +13,7 @@ import { FxRateService, FxLookupKey, FxResolvedRate } from '../currency/fx-rate.
 import { BUDGET_COLUMN_MEASURE, BudgetColumn } from './amounts-write.util';
 import { DEFAULT_BUDGET_COLUMNS, readBudgetColumns } from '../budget-columns/budget-columns.util';
 import { BudgetNature, naturesAnd } from './budget-nature';
-import { AllocationWarning, amountFxMissingWarning, convertTurnovers, turnoverFxMissingWarning, turnoverMissingItems } from './allocation-distribution';
+import { AllocationWarning, amountFxMissingWarning, convertTurnovers, type TurnoverFxMissingWarning, turnoverFxMissingWarning, turnoverMissingItems } from './allocation-distribution';
 import { transactionDataAccessMode } from '../data-access/data-access';
 import { DataAccessLimitedException } from '../data-access/line-write-checks';
 import { withFullDataAccess } from '../data-access/full-data-access';
@@ -65,10 +65,27 @@ export type MissingPayingCompanyWarning = {
 };
 
 /**
- * A warning of the report: structured data the screen words in the user's language
- * (`TurnoverFxMissingWarning`, `AmountFxMissingWarning`, and the allocation failures above).
+ * Companies that receive their share of the costs, but whose turnover has no rate: only their
+ * IT costs vs turnover ratio is missing. `turnover_fx_missing` is a company left out of a split.
  */
-export type ChargebackWarning = AllocationWarning | ChargebackAllocationFailureWarning | MissingPayingCompanyWarning;
+export type TurnoverRatioFxMissingWarning = Pick<TurnoverFxMissingWarning, 'items' | 'reportingCurrency'> & {
+  code: 'turnover_ratio_fx_missing';
+};
+
+/**
+ * A warning of the report: structured data the screen words in the user's language
+ * (`TurnoverFxMissingWarning`, `AmountFxMissingWarning`, and the report's own warnings above).
+ */
+export type ChargebackWarning =
+  | AllocationWarning
+  | TurnoverRatioFxMissingWarning
+  | ChargebackAllocationFailureWarning
+  | MissingPayingCompanyWarning;
+
+/** Whether a company consumes in the report: only then does it have indicators (`companyKpis`). */
+function hasCost(ctx: Pick<ChargebackComputationContext, 'companyTotals'>, companyId: string): boolean {
+  return Math.abs(toCurrency(ctx.companyTotals.get(companyId) ?? 0)) > 0.0001;
+}
 
 function warningKey(warning: ChargebackWarning): string {
   return JSON.stringify(warning);
@@ -505,7 +522,7 @@ export class ChargebackReportService {
   private companyKpis(ctx: ChargebackComputationContext) {
     const rows = [];
     for (const [companyId, amount] of ctx.companyTotals) {
-      if (Math.abs(toCurrency(amount)) <= 0.0001) continue;
+      if (!hasCost(ctx, companyId)) continue;
       const amountRaw = ctx.companyTotalsRaw.get(companyId) ?? 0;
       const metricRow = ctx.companyMetrics.get(companyId);
       const headcount = metricRow ? Number(metricRow.headcount ?? 0) : 0;
@@ -1183,7 +1200,7 @@ export class ChargebackReportService {
    * Converts the turnovers of `companies` (their metrics of the year in `ctx.companyMetrics`)
    * into the reporting currency, at the report's rate set (`ctx.turnoverRateSetId`), into
    * `ctx.turnovers`. A company whose currency has no rate is stored as null (left out of the
-   * totals) and named in a warning (`turnover_fx_missing`).
+   * totals) and, when it has a cost in the report, named in a warning (`turnover_ratio_fx_missing`).
    */
   private async convertCompanyTurnovers(
     ctx: ChargebackComputationContext,
@@ -1208,9 +1225,9 @@ export class ChargebackReportService {
     // Present, so a later company view does not convert the same company again.
     for (const item of converted.missing) ctx.turnovers.set(item.companyId, null);
     const warning = turnoverFxMissingWarning(
-      turnoverMissingItems(converted.missing, ctx.year, companies),
+      turnoverMissingItems(converted.missing.filter((item) => hasCost(ctx, item.companyId)), ctx.year, companies),
       converted.reportingCurrency,
     );
-    if (warning && !ctx.warnings.some((existing) => warningKey(existing) === warningKey(warning))) ctx.warnings.push(warning);
+    if (warning) ctx.warnings.push({ ...warning, code: 'turnover_ratio_fx_missing' });
   }
 }
