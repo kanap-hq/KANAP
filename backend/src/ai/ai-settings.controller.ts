@@ -1,12 +1,14 @@
 import { Body, Controller, Get, Patch, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RATE_LIMITS } from '../common/rate-limit';
+import { OutsideCallLimit } from '../common/rate-limit.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { Features } from '../config/features';
 import { AiPolicyService } from './ai-policy.service';
 import { AiSettingsService } from './ai-settings.service';
 import { UpdateAiSettingsDto } from './dto/update-ai-settings.dto';
-import { AiTenantExecutionService } from './execution/ai-tenant-execution.service';
+import { AiTenantExecutionService, withoutHeldConnection } from './execution/ai-tenant-execution.service';
 import { AiBuiltinUsageService } from './platform/ai-builtin-usage.service';
 import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import { GlpiService } from './glpi/glpi.service';
@@ -114,6 +116,7 @@ export class AiSettingsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
   @Post('test-glpi')
   async testGlpi(
     @Body() body: {
@@ -124,13 +127,11 @@ export class AiSettingsController {
     @Req() req: AiSettingsRequest,
   ) {
     const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.glpi.testConnection(context.tenantId, body, manager);
-      },
-      { transaction: false },
+    return withoutHeldConnection(
+      this.tenantExecutor,
+      context,
+      (manager) => this.policy.assertSettingsAccess(context, manager),
+      ({ tenantRun }) => this.glpi.testConnection(context.tenantId, body, tenantRun),
     );
   }
 }

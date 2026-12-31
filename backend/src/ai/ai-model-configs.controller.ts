@@ -1,6 +1,8 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RATE_LIMITS } from '../common/rate-limit';
+import { OutsideCallLimit } from '../common/rate-limit.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { AiModelConfigService } from './ai-model-config.service';
 import { appliedModelTimeouts } from './ai-model-timeouts';
@@ -8,7 +10,7 @@ import { AiPolicyService } from './ai-policy.service';
 import { AiProviderTestService } from './ai-provider-test.service';
 import { AiSecretCipherService } from './ai-secret-cipher.service';
 import { CreateAiModelConfigDto, TestAiModelConfigDto, UpdateAiModelConfigDto } from './dto/ai-model-config.dto';
-import { AiTenantExecutionService } from './execution/ai-tenant-execution.service';
+import { AiTenantExecutionService, inTenant, withoutHeldConnection } from './execution/ai-tenant-execution.service';
 import { reasoningEffortSupport } from './providers/reasoning-effort.capability';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 
@@ -216,6 +218,7 @@ export class AiModelConfigsController {
   // for a saved one): the values sent are tested, a value not sent is the saved one. The
   // saved key is decrypted server-side and only sent to the destination it was saved for.
   @ReservedToUnscopedDataAccess()
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
   @Post(['test', ':id/test'])
   async test(
     @Param('id', new ParseUUIDPipe({ optional: true })) id: string | undefined,
@@ -225,11 +228,12 @@ export class AiModelConfigsController {
     @Req() req: AiModelConfigsRequest,
   ) {
     const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        const config = id ? await this.modelConfigs.getById(context.tenantId, id, manager) : null;
+    return withoutHeldConnection(
+      this.tenantExecutor,
+      context,
+      (manager) => this.policy.assertSettingsAccess(context, manager),
+      async (outside) => {
+        const config = id ? await inTenant(outside, ({ manager }) => this.modelConfigs.getById(context.tenantId, id, manager)) : null;
         return this.providerTest.testModelDraft(
           {
             provider: body?.provider,
@@ -249,7 +253,6 @@ export class AiModelConfigsController {
             : null,
         );
       },
-      { transaction: false },
     );
   }
 }
