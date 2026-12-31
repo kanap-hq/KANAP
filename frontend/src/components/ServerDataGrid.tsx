@@ -408,7 +408,7 @@ export function layoutWithoutRevealed(state: ColumnState[], revealed: ReadonlySe
 /**
  * A date column filtered with date models (the menu's date filter). The box under the header shows
  * the filter in words, every condition included, opens the menu on a click and clears in one click
- * (`DateFloatingFilter`).
+ * (`DateFloatingFilter`). The grid gives a column with the bare `agDateColumnFilter` the same.
  */
 export const DATE_COLUMN_FILTER = {
   filter: 'agDateColumnFilter',
@@ -672,6 +672,9 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
         if (agGridCol.filter === 'agDateColumnFilter') agGridCol.filterParams = DATE_FILTER_PARAMS;
         else if (agGridCol.filter === 'agNumberColumnFilter') agGridCol.filterParams = NUMBER_FILTER_PARAMS;
       }
+      // The box under a date column says its filter in words: the text box of the other columns can
+      // neither show nor write a date model.
+      if (agGridCol.filter === 'agDateColumnFilter') agGridCol.floatingFilterComponent ??= DateFloatingFilter;
 
       // Pinned rows (totals) use the default renderer so numeric columns keep
       // AG Grid's right alignment. Custom React renderers wrap content in a

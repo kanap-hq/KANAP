@@ -477,6 +477,36 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     await waitFor(() => expect(document.querySelector('.ag-popup input[inputmode="numeric"]')).not.toBeNull());
   }, 30_000);
 
+  it('date filter: a plain date column writes its filter in words under the header, and sends the very model it was given', async () => {
+    const due = { filterType: 'date', type: 'greaterThan', dateFrom: '2026-12-31 00:00:00', dateTo: null };
+    const search = { current: '' };
+    const states: any[] = [];
+    const grid = await mount({
+      withDateColumn: true,
+      initialFilterModel: { due },
+      onSearchChange: (next) => { search.current = next; },
+      onQueryStateChange: (state) => states.push(state),
+    });
+    const cell = floatingFilterCell('due');
+    await waitFor(() => expect(cell.textContent).toBe('Filters.date.greaterThan'));
+    expect(cell.querySelector('input')).toBeNull();
+
+    // The view, the server and the address keep the model as it was written.
+    expect(grid.api().getFilterModel()).toEqual({ due });
+    expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due });
+    expect(states[states.length - 1].filterModel).toEqual({ due });
+    const range = { filterType: 'date', type: 'inRange', dateFrom: '2026-01-01 00:00:00', dateTo: '2026-03-31 00:00:00' };
+    await act(async () => { grid.api().setFilterModel({ due: range }); });
+    await quiet();
+    expect(cell.textContent).toBe('Filters.date.inRange');
+    expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due: range });
+    expect(JSON.parse(new URLSearchParams(search.current).get('filters')!)).toEqual({ due: range });
+
+    fireEvent.click(cell.querySelector('button[aria-label="filters.clearFilter"]')!);
+    await waitFor(() => expect(lastRequestFilters()).toBeNull());
+    expect(cell.textContent).toBe('');
+  }, 30_000);
+
   it("date filter: the app's date field in place of the browser picker, and the server gets an ISO date", async () => {
     layoutPopups();
     const grid = await mount({ withDateColumn: true });
