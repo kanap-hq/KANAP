@@ -221,7 +221,7 @@ export default function ChangeTypeDialog({ items, initialType, application, open
     setError(null);
     try {
       // The ones refused in the preview are not sent: they would only be refused again.
-      const result = await changeType(to, accepted, { ...joining, ...(needsFamily ? { family } : {}) });
+      const result = await changeType(to, accepted.map(({ kind, id, to_complete }) => ({ kind, id, ...(to_complete.includes('family') ? { family } : {}) })), joining);
       if (result.changed.length === 0) {
         setError(result.refused[0]?.refusals[0] ? refusalText(result.refused[0].refusals[0], to, t) : t('it:softwareType.failed'));
         void query.refetch();

@@ -39,19 +39,21 @@ export type TypeChangeResult = {
   changed: Array<{ kind: SoftwareKind; id: string; reference: string | null; name: string; from: { kind: SoftwareKind; id: string; reference: string | null } }>;
   refused: Array<{ kind: SoftwareKind; id: string; reference: string | null; name: string | null; refusals: TypeChangeRefusal[] }>;
   /** The bodies that take the change back; empty when it cannot be undone. */
-  undo: Array<{ to: SoftwareKind; items: Array<{ kind: SoftwareKind; id: string }> }>;
+  undo: Array<{ to: SoftwareKind; items: AskedItem[] }>;
 };
 
-const itemsOf = (items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>) => items.map(({ kind, id }) => ({ kind, id }));
+/** `family`: the one the record takes as a technology, when nobody gave it one. */
+type AskedItem = Pick<TypeChangeItem, 'kind' | 'id'> & { family?: string };
+const itemsOf = (items: readonly AskedItem[]) => items.map(({ kind, id, family }) => ({ kind, id, ...(family ? { family } : {}) }));
 
 /** `application`: the one the record joins, the same product already, whatever its name. */
-export type TypeChangeChoice = { family?: string; application?: string };
+export type TypeChangeChoice = { application?: string };
 
-export const previewTypeChange = async (to: SoftwareKind, items: TypeChangeItem[], choice: Pick<TypeChangeChoice, 'application'> = {}) => (
+export const previewTypeChange = async (to: SoftwareKind, items: TypeChangeItem[], choice: TypeChangeChoice = {}) => (
   await api.post<{ items: TypeChangePreview[] }>('/software-types/preview', { to, items: itemsOf(items), ...choice })
 ).data.items;
 
-export const changeType = async (to: SoftwareKind, items: ReadonlyArray<Pick<TypeChangeItem, 'kind' | 'id'>>, choice: TypeChangeChoice = {}) => (
+export const changeType = async (to: SoftwareKind, items: readonly AskedItem[], choice: TypeChangeChoice = {}) => (
   await api.post<TypeChangeResult>('/software-types/change', { to, items: itemsOf(items), ...choice })
 ).data;
 

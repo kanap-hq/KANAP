@@ -162,6 +162,25 @@ async function testTechnologyToUtilityAndBack(harness: Harness) {
   });
 }
 
+/** A utility that becomes a technology takes the family of the catalog; without one it is asked, for that record alone, and undoing asks nothing. */
+async function testFamilyOfAUtility(harness: Harness) {
+  await harness.inSpace(async (runner, { tenantId, userId }) => {
+    const svc = harness.get(SoftwareTypeChangeService);
+    const opts = { manager: runner.manager, tenantId, userId };
+    const known = await software(runner, tenantId, 'PostgreSQL', { kind: 'utility', catalog_key: 'postgresql' });
+    const typed = await software(runner, tenantId, 'Shelf Packer', { kind: 'utility' });
+    const items = [known, typed].map((id) => ({ kind: 'utility', id }));
+    const familyOf = async (id: string) => (await runner.query(`SELECT family FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, id]))[0].family;
+    const { items: previews } = await svc.preview({ to: 'technology', items }, opts);
+    assert.deepEqual(previews.map(({ family, to_complete }: any) => [family, to_complete]), [['database', []], [null, ['family']]]);
+    assert.equal((await svc.change({ to: 'technology', items: [items[1]] }, opts)).refused[0].refusals[0].reason, 'family_required');
+    const { refused } = await svc.change({ to: 'technology', items: [items[0], { ...items[1], family: 'other' }] }, opts);
+    assert.deepEqual([refused, await familyOf(known), await familyOf(typed)], [[], 'database', 'other']);
+    const { undo } = await svc.change({ to: 'utility', items: [{ kind: 'technology', id: typed }] }, opts);
+    assert.deepEqual((await svc.change(undo[0], opts)).refused, [], 'the family it had');
+  });
+}
+
 /** The software an application follows becomes the record; another application that shares it goes on naming it. */
 async function testTrackedApplication(harness: Harness) {
   await harness.inSpace(async (runner, { tenantId, userId }) => {
@@ -320,6 +339,7 @@ void runOn('software type round trip', [
   ['the version an application joined says', testJoinedVersion],
   ['a technology becomes an application and comes back the same', testTechnologyToApplicationAndBack],
   ['a technology becomes a utility and comes back the same', testTechnologyToUtilityAndBack],
+  ['the family of a utility that becomes a technology', testFamilyOfAUtility],
   ['the software of an application becomes the technology', testTrackedApplication],
   ['an application that follows nothing becomes a utility', testUntrackedApplicationToUtility],
   ['the refusals of a batch', testRefusalsInABatch],

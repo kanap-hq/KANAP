@@ -24,6 +24,8 @@ import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { defaultVulnerabilityAlerts, OPERATING_SYSTEM_CATALOG_KEYS } from '../vulnerabilities/vulnerability-alerts';
 import { readVulnerabilitySettings } from '../vulnerabilities/vulnerability-settings.service';
 import { openRowSql, vulnerabilityCountsEnabled } from '../vulnerabilities/vulnerability-reach-counts';
+import { catalogFamilyForTenant } from './catalog/catalog-releases';
+import { TechnologyCatalogService } from './catalog/technology-catalog.service';
 import { isActiveHostingType, isCloudHostingType, resolveHostingType } from './hosting-type';
 import { everyKind, isSoftwareKind, kindAnd, namespaceOf, RECORD_KINDS, SOFTWARE_KINDS, softwareReference, type RecordKind, type SoftwareKind } from './software-kind';
 import { sameProduct } from './same-product';
@@ -49,9 +51,11 @@ export type TypeChangeOpts = {
 
 /** A record to change: a technology or a utility by its id or reference, an application by its id or `APP-n`. */
 export type TypeChangeItem = { kind: SoftwareKind; id: string };
+/** A record to change, with the family it takes as a technology when it has none of its own. */
+export type AskedItem = TypeChangeItem & { family?: string };
 /** `application`: the one a record alone joins, which follows the same product already, whatever its name (the duplicate its page shows). */
 export type TypeChangeBody = { to?: unknown; items?: unknown; family?: unknown; application?: unknown };
-type Asked = { to: SoftwareKind; items: TypeChangeItem[]; family: string | null; application: string | null };
+type Asked = { to: SoftwareKind; items: AskedItem[]; family: string | null; application: string | null };
 
 /** Why a record keeps its type. */
 export type TypeChangeRefusalReason =
@@ -132,7 +136,7 @@ export type TypeChangeResult = {
   changed: ChangedRecord[];
   refused: Array<TypeChangeItem & { reference: string | null; name: string | null; refusals: TypeChangeRefusal[] }>;
   /** The bodies that take the change back, one per former type; empty when nothing can be undone. */
-  undo: Array<{ to: SoftwareKind; items: TypeChangeItem[] }>;
+  undo: Array<{ to: SoftwareKind; items: AskedItem[] }>;
 };
 
 type ApplicationRow = {
@@ -231,6 +235,7 @@ export class SoftwareTypeChangeService {
     private readonly storage: StorageService,
     private readonly itOps: ItOpsSettingsService,
     private readonly incidents: IncidentRelationsService,
+    private readonly catalog: TechnologyCatalogService,
     @Optional() private readonly cpeEvents?: TechnologyCpeEvents,
   ) {}
 
@@ -242,7 +247,7 @@ export class SoftwareTypeChangeService {
     const sharing = new Map<string, TypeChangePreview[]>();
     for (const item of items) {
       const subject = await this.subjectOf(item, opts, false);
-      const preview = subject ? await this.previewOf(subject, asked, opts) : this.notFound(item);
+      const preview = subject ? await this.previewOf(subject, askedFor(asked, item), opts) : this.notFound(item);
       previews.push(preview);
       if (subject?.kind !== 'application' || !subject.software || preview.refusals.length > 0) continue;
       sharing.set(subject.software.id, [...(sharing.get(subject.software.id) ?? []), preview]);
@@ -259,7 +264,7 @@ export class SoftwareTypeChangeService {
   /** Changes the records that can be, and says why the others cannot. */
   async change(body: TypeChangeBody, opts: TypeChangeOpts): Promise<TypeChangeResult & { files: TypeChangeFiles }> {
     const asked = this.bodyOf(body);
-    const { to, items, family } = asked;
+    const { to, items } = asked;
     const { manager: mg, tenantId } = opts;
     // What the import holds changes too: no reading runs meanwhile.
     await lockInventory(mg, tenantId);
@@ -280,17 +285,17 @@ export class SoftwareTypeChangeService {
           const record = subject.kind === 'application' ? shared.get(subject.app.id) : undefined;
           if (subject.kind === 'application' && record && become.has(record)) subject = { ...subject, software: await this.readRow(record, [to], opts, true), joins: true };
           // Every count, whatever the caller reads: what moves is the whole set.
-          const preview = await this.previewOf(subject, asked, { ...opts, access: FULL_ACCESS, incidentViewer: { userId: null, isAdmin: true } });
+          const preview = await this.previewOf(subject, askedFor(asked, item), { ...opts, access: FULL_ACCESS, incidentViewer: { userId: null, isAdmin: true } });
           if (preview.to_complete.includes('family')) preview.refusals.push({ reason: 'family_required', count: 1 });
           if (preview.refusals.length) throw new TypeChangeRefused(preview.refusals);
           const changed = subject.kind === 'application'
-            ? await this.fromApplication(subject, to as RecordKind, family, preview, own, opts)
+            ? await this.fromApplication(subject, to as RecordKind, item.family ?? asked.family, preview, own, opts)
             : to === 'application'
               ? await this.toApplication(subject.row, preview, own, opts)
-              : await this.withinRecords(subject.row, to, family, opts);
+              : await this.withinRecords(subject.row, to, preview.family, opts);
           if (subject.kind === 'application') become.add(changed.id);
           result.changed.push(changed);
-          if (preview.undoable) this.addUndo(result.undo, changed);
+          if (preview.undoable) this.addUndo(result.undo, changed, subject.kind === 'technology' && to === 'utility' ? subject.row.family : null);
         });
         files.copies.push(...own.copies);
         files.originals.push(...own.originals);
@@ -302,7 +307,7 @@ export class SoftwareTypeChangeService {
           await this.removeKeys(files.copies);
           throw error;
         }
-        result.refused.push({ ...item, ...labelOf(subject), refusals });
+        result.refused.push({ kind: item.kind, id: item.id, ...labelOf(subject), refusals });
       }
     }
     return { ...result, files };
@@ -319,7 +324,7 @@ export class SoftwareTypeChangeService {
   // ==================== THE THREE WAYS ====================
 
   private async withinRecords(row: SoftwareRow, to: SoftwareKind, family: string | null, opts: TypeChangeOpts): Promise<ChangedRecord> {
-    const after = await this.rewrite(row, to, { former_reference: row.former_reference, ...(family && to === 'technology' ? { family } : {}) }, opts);
+    const after = await this.rewrite(row, to, { former_reference: row.former_reference, ...(family && family !== row.family ? { family } : {}) }, opts);
     return this.changedRecord({ kind: row.kind, id: row.id, reference: softwareReference(row.kind, row.item_number) }, after);
   }
 
@@ -673,12 +678,13 @@ export class SoftwareTypeChangeService {
     const items = Array.isArray(body.items) ? body.items : [];
     if (items.length === 0) throw new BadRequestException('Choose at least one record.');
     if (items.length > ITEMS_MAX) throw new BadRequestException(`At most ${ITEMS_MAX} records at once.`);
-    const seen = new Map<string, TypeChangeItem>();
+    const seen = new Map<string, AskedItem>();
+    const familyOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().toLowerCase() : null);
     for (const item of items) {
       if (!isSoftwareKind(item?.kind) || typeof item?.id !== 'string') throw new BadRequestException('Each record needs its kind and its id.');
-      seen.set(`${item.kind}|${item.id.trim().toLowerCase()}`, { kind: item.kind, id: item.id.trim() });
+      seen.set(`${item.kind}|${item.id.trim().toLowerCase()}`, { kind: item.kind, id: item.id.trim(), ...(familyOf(item.family) ? { family: familyOf(item.family)! } : {}) });
     }
-    const family = typeof body.family === 'string' && body.family.trim() ? body.family.trim().toLowerCase() : null;
+    const family = familyOf(body.family);
     const application = typeof body.application === 'string' && body.application.trim() ? body.application.trim() : null;
     if (application && (body.to !== 'application' || seen.size !== 1)) throw new BadRequestException('Name an application for one record that becomes an application.');
     return { to: body.to, items: Array.from(seen.values()), family, application };
@@ -747,7 +753,7 @@ export class SoftwareTypeChangeService {
   // ==================== PREVIEW ====================
 
   private notFound(item: TypeChangeItem): TypeChangePreview {
-    return { ...emptyPreview(item), refusals: [{ reason: 'not_found', count: 1 }] };
+    return { ...emptyPreview({ kind: item.kind, id: item.id }), refusals: [{ reason: 'not_found', count: 1 }] };
   }
 
   private async previewOf(subject: Subject, { to, family, application }: Asked, opts: TypeChangeOpts): Promise<TypeChangePreview> {
@@ -776,6 +782,7 @@ export class SoftwareTypeChangeService {
     let kept = await this.keptOf(row.id, null, opts);
     const readable = this.readable(access, n);
     const links: Counts = Object.fromEntries(GOVERNANCE.map((key) => [key, readable(key)]));
+    const familyTaken = to === 'technology' ? family ?? await this.familyOf(row, opts) : null;
     const refusals = await this.refusalsOfRow(row, to, row.name, opts);
     let joins: TypeChangePreview['joins'] = null;
     let adds: TypeChangePreview['adds'] = null;
@@ -829,8 +836,8 @@ export class SoftwareTypeChangeService {
       moved: to === 'application' ? { ...links, incidents: readable('incidents') } : {},
       lost,
       deployments,
-      to_complete: to === 'application' && !joins ? ['criticality', ...(n('owners') ? [] : ['owners']), 'companies'] : [],
-      family: to === 'technology' ? family ?? row.family : null,
+      to_complete: to === 'application' && !joins ? ['criticality', ...(n('owners') ? [] : ['owners']), 'companies'] : to === 'technology' && !familyTaken ? ['family'] : [],
+      family: familyTaken,
       hosting_type: to === 'technology' ? row.hosting_type : null,
       new_reference: joins ? joins.reference : softwareReference(to, row.item_number),
       refusals,
@@ -1015,6 +1022,13 @@ export class SoftwareTypeChangeService {
         ORDER BY id`, [opts.tenantId, row.name, row.id, row.catalog_key, asked]);
   }
 
+  /** The family of a utility: its own, else that of its entry of the catalog. Null when nobody gave it one: a record typed by hand starts with `other`. */
+  private async familyOf(row: SoftwareRow, opts: TypeChangeOpts): Promise<string | null> {
+    if (row.family && row.family !== 'other') return row.family;
+    const entry = row.catalog_key ? this.catalog.shippedProduct(row.catalog_key) : undefined;
+    return entry ? catalogFamilyForTenant(entry.family, (await this.itOps.getSettings(opts.tenantId, { manager: opts.manager })).technologyFamilies) : null;
+  }
+
   private async assertFamily(family: string, opts: TypeChangeOpts): Promise<void> {
     const settings = await this.itOps.getSettings(opts.tenantId, { manager: opts.manager });
     if (!(settings.technologyFamilies ?? []).some((item) => item.code === family)) throw new TypeChangeRefused([{ reason: 'invalid_fields', count: 1, fields: ['family'] }]);
@@ -1093,13 +1107,17 @@ export class SoftwareTypeChangeService {
     return { kind: after.kind, id: after.id, reference: after.kind === 'application' ? after.reference ?? null : softwareReference(after.kind, after.item_number), name: after.name, from };
   }
 
-  private addUndo(undo: TypeChangeResult['undo'], changed: ChangedRecord) {
-    const item = { kind: changed.kind, id: changed.id };
+  /** `family`: the one the record had, which it takes back. */
+  private addUndo(undo: TypeChangeResult['undo'], changed: ChangedRecord, family: string | null) {
+    const item: AskedItem = { kind: changed.kind, id: changed.id, ...(family ? { family } : {}) };
     const group = undo.find(({ to }) => to === changed.from.kind);
     if (group) group.items.push(item);
     else undo.push({ to: changed.from.kind, items: [item] });
   }
 }
+
+/** What is asked of one record: its own family before the one given for all. */
+const askedFor = (asked: Asked, { family }: AskedItem): Asked => (family ? { ...asked, family } : asked);
 
 const idOf = (subject: Subject) => (subject.kind === 'application' ? subject.app.id : subject.row.id);
 

@@ -103,9 +103,22 @@ describe('ChangeTypeButton', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Database' }));
     fireEvent.click(save);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'technology', items: [{ kind: 'application', id: 'a-1' }], family: 'database' });
+    expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'technology', items: [{ kind: 'application', id: 'a-1', family: 'database' }] });
     expect(await screen.findByText('ERP is now a technology: TEC-9.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('asks the family of the utility that has none, and leaves the other its own', async () => {
+    const [zip, papercut] = [ZIP, PAPERCUT].map((item) => ({ ...item, kind: 'utility' as const }));
+    answers([preview(zip), preview(papercut, { to_complete: ['family'] })],
+      { changed: [changed(zip, ZIP), changed(papercut, PAPERCUT)], undo: [{ to: 'utility', items: [{ kind: 'technology', id: 't-5' }] }] });
+    const { dialog, onChanged } = open([zip, papercut], true);
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Technology/ }));
+    fireEvent.mouseDown(await within(dialog).findByRole('combobox', { name: 'family' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Database' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to technology' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(post).toHaveBeenLastCalledWith('/software-types/change', { to: 'technology', items: [{ kind: 'utility', id: 't-5' }, { kind: 'utility', id: 't-4', family: 'database' }] });
   });
 
   it('says that applications of one software become one record, under its name, and counts what it keeps once', async () => {
