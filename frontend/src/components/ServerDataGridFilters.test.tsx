@@ -494,6 +494,23 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     expect(savedHide('status')).toBe(true);
   }, 30_000);
 
+  it('a column used again before the grid is ready still leaves it the next time', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let api: any = null;
+    const grid = (statusUnused: boolean) => (
+      <Grid queryClient={queryClient} onGridApiReady={(a) => { api = a; }} columnPreferencesKey="things" statusUnused={statusUnused} />
+    );
+    const view = render(grid(true));
+    expect(api).toBeNull();
+    view.rerender(grid(false));
+    await waitFor(() => expect(api).not.toBeNull());
+    await quiet();
+    expect(api.getColumn('status').isVisible()).toBe(true);
+    view.rerender(grid(true));
+    await quiet();
+    expect(api.getColumn('status').isVisible()).toBe(false);
+  }, 30_000);
+
   it('a saved layout opened while the page does not use a column gives it back as saved', async () => {
     localStorage.setItem('grid-columns:test:u-1:things', JSON.stringify([{ colId: 'name', hide: false }, { colId: 'status', hide: false }]));
     const grid = await mount({ columnPreferencesKey: 'things', statusUnused: true });

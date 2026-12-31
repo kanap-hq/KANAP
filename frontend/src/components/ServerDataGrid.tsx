@@ -884,8 +884,10 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   useEffect(() => {
     const changed = new Set(`${appliedUnusedRef.current},${unusedColumnsKey}`.split(',').filter(Boolean));
     const api = gridApiRef.current;
-    if (appliedUnusedRef.current === unusedColumnsKey || !api) return;
+    if (appliedUnusedRef.current === unusedColumnsKey) return;
+    // Before the grid is ready too: it then opens on the layout of the columns in use.
     appliedUnusedRef.current = unusedColumnsKey;
+    if (!api) return;
     api.applyColumnState?.({ state: Array.from(changed, (colId) => ({ colId, hide: columnStateManager.isHidden(colId) })) });
     setCurrentColumnState((api.getColumnState?.() ?? []) as ColumnState[]);
   }, [unusedColumnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
