@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AiEntityService } from '../ai-entity.service';
 
-function createService(overrides?: { knowledge?: Record<string, unknown> }) {
+function createService(overrides?: { knowledge?: Record<string, unknown>; policy?: Record<string, unknown> }) {
   return new AiEntityService(
     {
       searchMentionOptions: async () => ({ items: [], total: 0 }),
@@ -20,6 +20,7 @@ function createService(overrides?: { knowledge?: Record<string, unknown> }) {
       canReadEntityType: async () => false,
       canReadKnowledge: async () => true,
       assertEntityTypeReadAccess: async () => undefined,
+      ...(overrides?.policy ?? {}),
     } as any,
   );
 }
@@ -60,10 +61,10 @@ async function testIndexedSearchAllReadsBothBudgetNatureTypes() {
   assert.deepEqual((result as any).warnings, []);
   const searchStatements = sqlStatements.filter(isIndexSearch);
   assert.equal(searchStatements.length, 1);
-  // The AI family reads the two index types of the budget lines; nothing reads `spend_items` directly.
+  // The AI family reads the two index types of the budget lines, in the one statement of the search.
   const types = params[sqlStatements.indexOf(searchStatements[0])].find((value) => Array.isArray(value)) as string[];
   assert.deepEqual(types, ['spend_items', 'capex_items']);
-  assert.equal(sqlStatements.some((sql) => sql.includes('FROM spend_items')), false);
+  assert.equal(sqlStatements.some((sql) => !isIndexSearch(sql) && sql.includes('FROM spend_items')), false);
   assert.equal(sqlStatements.some((sql) => sql.includes('SAVEPOINT')), false);
   assert.equal(searchStatements[0].includes(`websearch_to_tsquery('kanap_fr'`), true);
   assert.equal(searchStatements[0].includes('similarity(label,'), true);
@@ -128,7 +129,7 @@ async function testIndexedSearchAllAppliesDocumentLibraryAcl() {
 
 async function testIndexedRowsMapToTheBudgetLineFamily(applicationClassifications: Record<string, string | number> = {}) {
   const updatedAt = new Date('2026-06-01T08:00:00.000Z');
-  const service = createService();
+  const service = createService({ policy: { canReadEntityType: async () => true } });
   const context = createContext(async (sql) => {
     if (!isIndexSearch(sql)) return [];
     return [

@@ -7,13 +7,13 @@ import { asset } from '../../technologies/__tests__/technologies.fixtures';
 // Migration 1856940000000 against a real database, in a transaction that is rolled back: the cluster
 // text left on an asset goes to its notes, tenant by tenant, and the column goes; the purge of the
 // sign-in events has its index; the sync of the limited access policies locks the tables of its
-// policies, and no other, before its first GRANT. The two functions keep everything else. Played
-// down, up, up again, down.
+// policies, and no other, before its first GRANT; a contract linked to a CAPEX line refreshes its
+// entry. The functions keep everything else. Played down, up, up again, down.
 
 const migration = new AssetClusterTextAuthIndexGrantLock1856940000000();
 
 const PAST = '2020-01-01 00:00:00+00';
-const FUNCTIONS = ['public.search_index_refresh_assets(uuid,uuid[])', 'public.data_access_sync_policies()'];
+const FUNCTIONS = ['public.search_index_refresh_assets(uuid,uuid[])', 'public.data_access_sync_policies()', 'public.search_index_sync_link_contract_spend_items()'];
 
 async function definitions(runner: QueryRunner): Promise<string[]> {
   const rows: Array<{ body: string }> = await runner.query(
@@ -148,9 +148,10 @@ async function testUnexpectedFunction() {
 
 async function testFunctionsOtherwiseUnchanged() {
   await inRolledBackTransaction(async (runner) => {
-    const [assets, sync] = await definitions(runner);
+    const [assets, sync, link] = await definitions(runner);
     await play(runner, 'down');
-    const [assetsBefore, syncBefore] = await definitions(runner);
+    const [assetsBefore, syncBefore, linkBefore] = await definitions(runner);
+    assert.equal(link, linkBefore.replaceAll('search_index_refresh_spend_items(', `search_index_refresh_budget_lines('opex', `));
     assert.equal(assets, assetsBefore.replace('a.domain, a.cluster, a.region', 'a.domain, a.region'));
     assert.match(assets, /SECURITY DEFINER/);
     assert.match(assets, /SET search_path TO/);

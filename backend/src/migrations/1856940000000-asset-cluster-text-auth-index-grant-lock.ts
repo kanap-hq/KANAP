@@ -26,6 +26,13 @@ const POLICY_LOCKS_THEN_GRANT_LOOP = `      -- An ANALYZE holds its table while 
       END LOOP;
 ${GRANT_LOOP}`;
 
+const LINKED_CONTRACT = 'search_index_sync_link_contract_spend_items()';
+/** The refresh of the OPEX entries, and the one of both natures, for the line a link leaves and the one it names. */
+const LINE_REFRESHES = ['OLD', 'NEW'].map((row) => ({
+  opex: `search_index_refresh_spend_items(${row}.tenant_id,`,
+  both: `search_index_refresh_budget_lines('opex', ${row}.tenant_id,`,
+}));
+
 /**
  * - `assets.cluster`, the former text of the clusters of an asset, goes: 1855000000000 turned it into
  *   memberships (`asset_cluster_members`), the only thing read since. That migration left the text of
@@ -39,8 +46,11 @@ ${GRANT_LOOP}`;
  *   to write a table's `pg_class` row, then wait for the lock an ANALYZE (autovacuum) held while
  *   waiting for that row. The lock is the one ANALYZE takes: it blocks neither the reads nor the
  *   writes. The other tables are not locked: a VACUUM or an index build there does not hold the sync.
+ * - A contract linked to a CAPEX line, or unlinked from it, writes the search entry of the line at
+ *   once, as for an OPEX line: the trigger refreshed the OPEX entries alone, and the name of the
+ *   contract waited for the refresh of the night to come or to go.
  *
- * Both functions are read back and patched: nothing else of them changes. Idempotent. down() puts
+ * The functions are read back and patched: nothing else of them changes. Idempotent. down() puts
  * back the column (empty: its last texts stay in the notes), the functions, and drops the index.
  */
 export class AssetClusterTextAuthIndexGrantLock1856940000000 implements MigrationInterface {
@@ -56,9 +66,11 @@ export class AssetClusterTextAuthIndexGrantLock1856940000000 implements Migratio
     }
     await queryRunner.query(`CREATE INDEX IF NOT EXISTS ${AUTH_INDEX} ON audit_log (tenant_id, created_at) WHERE table_name = 'auth'`);
     await patchFunction(queryRunner, SYNC_POLICIES, GRANT_LOOP, POLICY_LOCKS_THEN_GRANT_LOOP);
+    for (const { opex, both } of LINE_REFRESHES) await patchFunction(queryRunner, LINKED_CONTRACT, opex, both);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
+    for (const { opex, both } of LINE_REFRESHES) await patchFunction(queryRunner, LINKED_CONTRACT, both, opex);
     await patchFunction(queryRunner, SYNC_POLICIES, POLICY_LOCKS_THEN_GRANT_LOOP, GRANT_LOOP);
     await queryRunner.query(`DROP INDEX IF EXISTS ${AUTH_INDEX}`);
     await queryRunner.query('ALTER TABLE assets ADD COLUMN IF NOT EXISTS cluster text');

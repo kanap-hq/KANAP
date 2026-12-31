@@ -3,16 +3,21 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
-import { incidentOwnVectorSql, taskOwnVectorSql } from '../search-index/search-index-readable-vector';
+import { incidentOwnVectorSql, interfaceOwnVectorSql, lineOwnVectorSql, taskOwnVectorSql } from '../search-index/search-index-readable-vector';
 
 // The search finds a record by the name of a linked record only for a person who reads that linked
 // record, as the record's page shows it: a task by its project, budget line, contract or incident,
-// an incident by its applications, assets and technologies. Everyone who reads the record finds it
-// by its own words: title, reference, description, status, people, company, labels, review document.
+// an incident by its applications, assets and technologies, a budget line by its contracts, an
+// interface by its business process. Everyone who reads the record finds it by its own words: title,
+// reference, description, status, people, company, labels, review document, supplier, account.
 //
 // - The general search and the search of one family (`search_all`), in the chat and over MCP, and
 //   the mention picker give the same answer, and the total counts the rows of the answer.
-// - The exclusion operator (`-word`) and the order of the results say nothing of an unread name.
+// - The exclusion operator (`-word`), the words between quotes and the order of the results say
+//   nothing of an unread name.
+// - The former name of a linked record, which the entry holds until the night, neither.
+// - The contract of a line and the business process of an interface are left out of the metadata of
+//   who does not read them, and the answer says so.
 // - The words of the record alone are computed in the query: they stay the ones the index holds.
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -27,8 +32,9 @@ type Harness = { app: any; dataSource: DataSource; entities: any; tools: any };
 
 /**
  * Berta is a Business Contributor who takes part in one project and one application. The others read
- * their modules whole: tasks alone, tasks and projects, incidents alone, incidents and applications,
- * incidents and infrastructure.
+ * their modules whole: tasks alone, tasks and projects, incidents alone, incidents and applications
+ * (which read the interfaces too), incidents and infrastructure, budget alone, budget and contracts,
+ * applications and business processes.
  */
 const PERMISSIONS = {
   berta: { portfolio_projects: 'contributor', tasks: 'contributor', incidents: 'reader', applications: 'reader' },
@@ -37,12 +43,16 @@ const PERMISSIONS = {
   incidents: { incidents: 'reader' },
   applications: { incidents: 'reader', applications: 'reader' },
   infrastructure: { incidents: 'reader', infrastructure: 'reader' },
+  budget: { budget: 'reader' },
+  contracts: { budget: 'reader', contracts: 'reader' },
+  processes: { applications: 'reader', business_processes: 'reader' },
   full: {},
 } as const;
 type Profile = keyof typeof PERMISSIONS;
 const PROFILES = Object.keys(PERMISSIONS) as Profile[];
 
-type Seed = { tenantId: string; users: Record<Profile, string>; tasks: Record<string, string>; incidents: Record<string, string> };
+type Family = 'tasks' | 'incidents' | 'budget_lines' | 'interfaces';
+type Seed = { tenantId: string; users: Record<Profile, string>; ids: Record<Family, Record<string, string>>; outside: string };
 
 async function createHarness(): Promise<Harness> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for search-linked-names.integration.spec.ts.');
@@ -89,14 +99,21 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   }
 
   const company = await insert('companies', { name: 'Lemur Holding', country_iso: 'FR', city: 'Paris' });
-  const supplier = await insert('suppliers', { name: 'Supplier' });
+  const supplier = await insert('suppliers', { name: 'Puffin software' });
   const inside = await insert('portfolio_projects', { name: 'Albatross rollout', item_number: 1 });
   const outside = await insert('portfolio_projects', { name: 'Pelican rollout', item_number: 2 });
   await link('portfolio_project_team', { project_id: inside, user_id: users.berta, role: 'member' });
-  const line = await insert('spend_items', {
-    nature: 'opex', product_name: 'Cormorant licence', currency: 'EUR', effective_start: '2026-01-01', item_number: 1, paying_company_id: company,
-  });
+  const chart = await insert('chart_of_accounts', { code: 'CHART', name: 'Chart', country_iso: 'FR' });
+  const account = await insert('accounts', { coa_id: chart, account_number: 606100, account_name: 'Stork purchases' });
+  const lines: Record<string, string> = {};
+  for (const [i, [key, nature, name]] of ([['opex', 'opex', 'Cormorant licence'], ['capex', 'capex', 'Cormorant servers'], ['alone', 'opex', 'Cormorant alone'], ['aloneCapex', 'capex', 'Cormorant alone']] as const).entries()) {
+    lines[key] = await insert('spend_items', {
+      nature, product_name: name, description: 'Yearly gannet', notes: 'Note plover', currency: 'EUR', effective_start: '2026-01-01', item_number: 1 + i,
+      paying_company_id: company, supplier_id: supplier, account_id: account,
+    });
+  }
   const contract = await insert('contracts', { name: 'Flamingo support', company_id: company, supplier_id: supplier, start_date: '2026-01-01' });
+  for (const key of ['opex', 'capex']) await link('contract_spend_items', { contract_id: contract, spend_item_id: lines[key] });
 
   const incidents: Record<string, string> = {};
   const incident = async (key: string, number: number, title: string, description: string) => {
@@ -108,6 +125,15 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   const mine = await insert('applications', { name: 'Ocelot portal', sequential_id: 'APP-41', status: 'enabled' });
   const other = await insert('applications', { name: 'Jaguar portal', sequential_id: 'APP-42', status: 'enabled' });
   await link('application_owners', { application_id: mine, user_id: users.berta, owner_type: 'business' });
+  const process = await insert('business_processes', { name: 'Narwhal invoicing' });
+  const interfaces: Record<string, string> = {};
+  for (const [i, key] of ['linked', 'alone'].entries()) {
+    interfaces[key] = await insert('interfaces', {
+      name: 'Daily flow', interface_reference: `INT-${i + 1}`, business_purpose: 'Carries dugong', overview_notes: 'Overview manatee',
+      source_application_id: mine, target_application_id: other, business_process_id: key === 'linked' ? process : null,
+    });
+  }
+  await link('interface_legs', { interface_id: interfaces.linked, leg_type: 'EXTRACT', from_role: 'SOURCE', to_role: 'TARGET', trigger_type: 'schedule', integration_pattern: 'file', data_format: 'csv', order_index: 1, job_name: 'JOB_WALRUS' });
   const asset = await insert('assets', { name: 'Tapir server', hostname: 'tapir01', kind: 'server', environment: 'prod' });
   const technology = await insert('technologies', { name: 'Okapi database', item_number: 1 });
   for (const application of [mine, other]) await link('incident_applications', { incident_id: incidents.linked, application_id: application });
@@ -121,7 +147,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
 
   const tasks: Record<string, string> = {};
   for (const [i, [key, type, related]] of ([
-    ['inside', 'project', inside], ['outside', 'project', outside], ['line', 'spend_item', line],
+    ['inside', 'project', inside], ['outside', 'project', outside], ['line', 'spend_item', lines.opex],
     ['contract', 'contract', contract], ['incident', 'incident', incidents.source], ['alone', null, null],
   ] as const).entries()) {
     tasks[key] = await insert('tasks', {
@@ -129,9 +155,10 @@ async function seed(runner: QueryRunner): Promise<Seed> {
       labels: JSON.stringify(['wombat']), owner_ids: '[]', viewer_ids: '[]', assignee_user_id: users.berta, creator_id: users.full, company_id: company,
     });
   }
-  // The entries hold every link and document written after their record.
+  // The entries hold every link and document written after their record, and are later than them all.
   await runner.query(`SELECT search_index_refresh_tasks($1::uuid, NULL::uuid[]), search_index_refresh_incidents($1::uuid, NULL::uuid[])`, [tenantId]);
-  return { tenantId, users, tasks, incidents };
+  await runner.query(`UPDATE search_index SET indexed_at = now() + interval '1 hour' WHERE tenant_id = $1`, [tenantId]);
+  return { tenantId, users, ids: { tasks, incidents, budget_lines: lines, interfaces }, outside };
 }
 
 const ctx = (runner: QueryRunner, s: Seed, profile: Profile, surface: 'chat' | 'mcp' = 'chat') => ({
@@ -142,8 +169,6 @@ const ctx = (runner: QueryRunner, s: Seed, profile: Profile, surface: 'chat' | '
   authMethod: surface === 'mcp' ? 'api_key' as const : 'jwt' as const,
   manager: runner.manager,
 });
-
-type Family = 'tasks' | 'incidents';
 
 /** The ids of the family found by every path of the search, which agree and count their rows. */
 async function found(h: Harness, runner: QueryRunner, s: Seed, profile: Profile, family: Family, query: string): Promise<string[]> {
@@ -175,9 +200,11 @@ async function assertFoundBy(h: Harness, runner: QueryRunner, s: Seed, family: F
 
 const TASK_READERS: Profile[] = ['berta', 'tasks', 'projects', 'full'];
 const INCIDENT_READERS: Profile[] = ['berta', 'incidents', 'applications', 'infrastructure', 'full'];
+const LINE_READERS: Profile[] = ['budget', 'contracts', 'full'];
+const INTERFACE_READERS: Profile[] = ['applications', 'processes', 'full'];
 
 async function testTasks(h: Harness, runner: QueryRunner, s: Seed) {
-  const by = (key: string, query: string, expected: Profile[]) => assertFoundBy(h, runner, s, 'tasks', TASK_READERS, s.tasks[key], query, expected);
+  const by = (key: string, query: string, expected: Profile[]) => assertFoundBy(h, runner, s, 'tasks', TASK_READERS, s.ids.tasks[key], query, expected);
   await by('inside', 'Albatross', ['berta', 'projects', 'full']);
   await by('outside', 'Pelican', ['projects', 'full']);
   await by('outside', 'Peli', ['projects', 'full']);
@@ -186,7 +213,7 @@ async function testTasks(h: Harness, runner: QueryRunner, s: Seed) {
   await by('contract', 'Flamingo', ['full']);
   await by('incident', 'Heron', ['berta', 'full']);
   // Its own words, whatever the task is linked to.
-  for (const [i, key] of Object.keys(s.tasks).entries()) {
+  for (const [i, key] of Object.keys(s.ids.tasks).entries()) {
     for (const query of [`T-${11 + i}`, String(11 + i), 'Prepare step', 'quokka', 'quok', 'berta', 'Fulgence', 'Lemur', 'wombat', 'quokka wombat']) {
       await by(key, query, TASK_READERS);
     }
@@ -196,7 +223,7 @@ async function testTasks(h: Harness, runner: QueryRunner, s: Seed) {
 
 async function testIncidents(h: Harness, runner: QueryRunner, s: Seed) {
   const by = (query: string, expected: Profile[], key = 'linked') =>
-    assertFoundBy(h, runner, s, 'incidents', INCIDENT_READERS, s.incidents[key], query, expected);
+    assertFoundBy(h, runner, s, 'incidents', INCIDENT_READERS, s.ids.incidents[key], query, expected);
   await by('Ocelot', ['berta', 'applications', 'full']);
   await by('APP-41', ['berta', 'applications', 'full']);
   await by('Jaguar', ['applications', 'full']);
@@ -207,12 +234,57 @@ async function testIncidents(h: Harness, runner: QueryRunner, s: Seed) {
   await by('binturong', INCIDENT_READERS, 'alone');
 }
 
-/** Excluding a word, or ranking by it, says nothing of a name the person does not read. */
+async function testBudgetLines(h: Harness, runner: QueryRunner, s: Seed) {
+  const by = (key: string, query: string, expected: Profile[]) => assertFoundBy(h, runner, s, 'budget_lines', LINE_READERS, s.ids.budget_lines[key], query, expected);
+  for (const [i, key] of Object.keys(s.ids.budget_lines).entries()) {
+    const linked = key === 'opex' || key === 'capex';
+    await by(key, 'Flamingo', linked ? ['contracts', 'full'] : []);
+    await by(key, 'gannet Flamingo', linked ? ['contracts', 'full'] : []);
+    for (const query of [`BL-${1 + i}`, 'Cormorant', 'gannet', 'plover', 'Puffin', 'Lemur', 'Stork', '606100', 'plover Stork']) await by(key, query, LINE_READERS);
+  }
+}
+
+async function testInterfaces(h: Harness, runner: QueryRunner, s: Seed) {
+  const by = (query: string, expected: Profile[], key = 'linked') =>
+    assertFoundBy(h, runner, s, 'interfaces', INTERFACE_READERS, s.ids.interfaces[key], query, expected);
+  await by('Narwhal', ['processes', 'full']);
+  await by('dugong Narwhal', ['processes', 'full']);
+  for (const query of ['INT-1', 'Daily flow', 'dugong', 'manatee', 'Ocelot', 'Jaguar', 'JOB_WALRUS']) await by(query, INTERFACE_READERS);
+  await by('dugong', INTERFACE_READERS, 'alone');
+}
+
+/** The metadata of a result names no unread record, and the answer says that it does not. */
+async function testMetadata(h: Harness, runner: QueryRunner, s: Seed) {
+  // The entry of a CAPEX line does not name its contract: only who does not read contracts is checked.
+  for (const [family, key, query, field, name, profiles, readers] of [
+    ['budget_lines', 'opex', 'Cormorant', 'contract', 'Flamingo support', LINE_READERS, ['contracts', 'full']],
+    ['budget_lines', 'capex', 'Cormorant', 'contract', 'Flamingo support', ['budget'], []],
+    ['interfaces', 'linked', 'dugong', 'business_process', 'Narwhal invoicing', INTERFACE_READERS, ['processes', 'full']],
+  ] as Array<[Family, string, string, string, string, Profile[], Profile[]]>) {
+    for (const profile of profiles) {
+      const result: any = await h.tools.execute(ctx(runner, s, profile), 'search_all', { query, entity_types: [family] });
+      const metadata = result.items.find((item: any) => item.id === s.ids[family][key]).metadata;
+      const reads = readers.includes(profile);
+      assert.equal(metadata[field], reads ? name : undefined, `${profile}, ${family} ${key}: ${field}`);
+      assert.equal(field in metadata, reads, `${profile}, ${family} ${key}: left out, not null`);
+      assert.deepEqual((result.fields_withheld ?? []).map((note: any) => note.field), reads ? [] : [field], `${profile}, ${family}: said in the answer`);
+    }
+  }
+}
+
+/** Excluding a word, ranking by it or joining it to a phrase says nothing of a name the person does not read. */
 async function testNoTraceOfTheName(h: Harness, runner: QueryRunner, s: Seed) {
-  for (const [profile, family, name] of [
-    ['tasks', 'tasks', 'Pelican'], ['berta', 'tasks', 'Pelican'], ['incidents', 'incidents', 'Tapir'], ['berta', 'incidents', 'Jaguar'],
-  ] as Array<[Profile, Family, string]>) {
-    for (const query of [(word: string) => `quokka -${word} -zzyzx`, (word: string) => `quokka or ${word}`]) {
+  // `phrase`: the last word before the unread name and the first one after it, or before a read one.
+  for (const [profile, family, name, own, phrase] of [
+    ['tasks', 'tasks', 'Pelican', 'quokka', 'holding wombat'], ['berta', 'tasks', 'Pelican', 'quokka', 'holding wombat'],
+    ['incidents', 'incidents', 'Tapir', 'quokka', 'cause binturong'], ['berta', 'incidents', 'Jaguar', 'quokka', 'cause binturong'],
+    ['applications', 'incidents', 'Tapir', 'quokka', 'binturong ocelot'], ['budget', 'budget_lines', 'Flamingo', 'gannet', 'note plover'],
+    ['applications', 'interfaces', 'Narwhal', 'dugong', 'jaguar portal'],
+  ] as Array<[Profile, Family, string, string, string]>) {
+    for (const query of [
+      (word: string) => `${own} -${word} -zzyzx`, (word: string) => `${own} or ${word}`,
+      (word: string) => `"${phrase}" or ${word}`, (word: string) => `"${phrase} ${word}"`, (word: string) => `${own} -"${phrase}" or ${word}`,
+    ]) {
       assert.deepEqual(
         await found(h, runner, s, profile, family, query(name)),
         await found(h, runner, s, profile, family, query('unknownword')),
@@ -220,14 +292,44 @@ async function testNoTraceOfTheName(h: Harness, runner: QueryRunner, s: Seed) {
       );
     }
   }
-  assert.equal((await found(h, runner, s, 'full', 'tasks', 'quokka -Pelican -zzyzx')).includes(s.tasks.outside), false, 'full: the word excludes the task');
+  assert.equal((await found(h, runner, s, 'full', 'tasks', 'quokka -Pelican -zzyzx')).includes(s.ids.tasks.outside), false, 'full: the word excludes the task');
+}
+
+/** A record renamed since the entry was written: its former name, still in the entry, is not a word for who does not read it. */
+async function testFormerName(h: Harness, runner: QueryRunner, s: Seed) {
+  await runner.query('SAVEPOINT former_name');
+  const rename = async (table: string, column: string, from: string) => {
+    await runner.query(`UPDATE search_index SET indexed_at = now() - interval '1 hour' WHERE tenant_id = $1`, [s.tenantId]);
+    await runner.query(`UPDATE ${table} SET ${column} = 'Renamed' WHERE tenant_id = $1 AND ${column} LIKE $2`, [s.tenantId, `${from}%`]);
+  };
+  for (const [table, column, name, family, key, readers, expected] of [
+    ['portfolio_projects', 'name', 'Pelican', 'tasks', 'outside', TASK_READERS, ['projects', 'full']],
+    ['contracts', 'name', 'Flamingo', 'tasks', 'contract', TASK_READERS, ['full']],
+    ['incidents', 'title', 'Heron', 'tasks', 'incident', TASK_READERS, ['berta', 'full']],
+    ['contracts', 'name', 'Flamingo', 'budget_lines', 'opex', LINE_READERS, ['contracts', 'full']],
+    ['business_processes', 'name', 'Narwhal', 'interfaces', 'linked', INTERFACE_READERS, ['processes', 'full']],
+  ] as Array<[string, string, string, Family, string, Profile[], Profile[]]>) {
+    await rename(table, column, name);
+    await assertFoundBy(h, runner, s, family, readers, s.ids[family][key], name, expected);
+    await runner.query('ROLLBACK TO SAVEPOINT former_name');
+  }
+  // The names an incident holds are written again at once, and those of a line whose contract leaves it.
+  await rename('technologies', 'name', 'Okapi');
+  await assertFoundBy(h, runner, s, 'incidents', INCIDENT_READERS, s.ids.incidents.linked, 'Okapi', []);
+  await runner.query('ROLLBACK TO SAVEPOINT former_name');
+  await runner.query('DELETE FROM contract_spend_items WHERE tenant_id = $1', [s.tenantId]);
+  for (const key of ['opex', 'capex']) await assertFoundBy(h, runner, s, 'budget_lines', LINE_READERS, s.ids.budget_lines[key], 'Flamingo', []);
+  await runner.query('ROLLBACK TO SAVEPOINT former_name');
 }
 
 /** The words of the record alone, as the query computes them, are the ones the index holds. */
 async function testSameWordsAsTheIndex(runner: QueryRunner, s: Seed) {
   for (const [family, table, vectorSql, id] of [
-    ['tasks', 'tasks', taskOwnVectorSql('src'), s.tasks.alone],
-    ['incidents', 'incidents', incidentOwnVectorSql('src'), s.incidents.alone],
+    ['tasks', 'tasks', taskOwnVectorSql('src'), s.ids.tasks.alone],
+    ['incidents', 'incidents', incidentOwnVectorSql('src'), s.ids.incidents.alone],
+    ['spend_items', 'spend_items', lineOwnVectorSql('src'), s.ids.budget_lines.alone],
+    ['capex_items', 'spend_items', lineOwnVectorSql('src'), s.ids.budget_lines.aloneCapex],
+    ['interfaces', 'interfaces', interfaceOwnVectorSql('src'), s.ids.interfaces.alone],
   ]) {
     const [row] = await runner.query(
       `SELECT search_index.search_vector::text AS stored, (${vectorSql})::text AS computed
@@ -252,7 +354,11 @@ async function run() {
       for (const [name, test] of [
         ['tasks', () => testTasks(h, runner, s)],
         ['incidents', () => testIncidents(h, runner, s)],
+        ['budget lines', () => testBudgetLines(h, runner, s)],
+        ['interfaces', () => testInterfaces(h, runner, s)],
+        ['metadata', () => testMetadata(h, runner, s)],
         ['no trace of the name', () => testNoTraceOfTheName(h, runner, s)],
+        ['former name', () => testFormerName(h, runner, s)],
         ['same words as the index', () => testSameWordsAsTheIndex(runner, s)],
       ] as Array<[string, () => Promise<void>]>) {
         await test().then(() => console.log(`ok - ${name}`), (error) => {

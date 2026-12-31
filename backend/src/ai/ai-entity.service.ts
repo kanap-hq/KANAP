@@ -49,7 +49,7 @@ import { catalogEntryName, catalogKeysNameContaining } from '../technologies/cat
 import { TechnologyLinksService } from '../technologies/technology-links.service';
 import { assetInServiceSql, type ReachedApplication, TechnologyReachService, withoutJit } from '../technologies/technology-reach.service';
 import { AiPolicyService } from './ai-policy.service';
-import { readableSearchVectors } from './search-index/search-index-readable-vector';
+import { readableSearch } from './search-index/search-index-readable-vector';
 import { buildRef, entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
 import {
   participantConditionForAiEntity,
@@ -63,7 +63,8 @@ import { classificationLabels } from '../applications/services/application-class
 import { readClassificationCatalog } from './ai-classification-catalog.util';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { AiRecordCostsService, type AiCostFamily, type AiRecordCostBlock } from './ai-record-costs.service';
-import { AI_TASK_CONVERTED_REQUEST_WITHHELD } from './query/ai-linked-read-notes.util';
+import type { AiWithheldField } from './query/ai-filter.types';
+import { AI_TASK_CONVERTED_REQUEST_WITHHELD, mergeFieldNotes } from './query/ai-linked-read-notes.util';
 import {
   asksForUnreadFamily,
   notSearchedFamiliesAskedBy,
@@ -1015,9 +1016,9 @@ export class AiEntityService {
     const limit = Math.min(Math.max(Number(input.limit) || 100, 1), 100);
     const offset = Math.min(Math.max(Number(input.offset) || 0, 0), 5000);
 
-    const { rows, total: indexTotal } = allowed.length > 0
+    const { rows, total: indexTotal, withheld } = allowed.length > 0
       ? await this.runSearchIndexQuery(context, allowed, input.query, limit, offset)
-      : { rows: [] as any[], total: 0 };
+      : { rows: [], total: 0 };
     const scored = rows.map((row) => this.searchIndexRowToSummary(row));
     // The reference data joins the first page, at its rank among the index's rows.
     const page = offset === 0 ? mergeByScore(scored, hits.items).slice(0, limit) : scored;
@@ -1039,6 +1040,7 @@ export class AiEntityService {
       entity_types: [...allowed, ...hits.types] as AiSearchAllEntityType[],
       failed_entity_types: hits.failed.map((entry) => entry.type) as AiSearchAllEntityType[],
       warnings: this.referenceSearchWarnings(hits),
+      fields_withheld: withheld,
     };
   }
 
@@ -1048,7 +1050,7 @@ export class AiEntityService {
     query: string,
     limit: number,
     offset: number,
-  ): Promise<{ rows: any[]; total: number }> {
+  ): Promise<{ rows: any[]; total: number; withheld?: AiWithheldField[] }> {
     // The AI family `budget_lines` reads the two index types of the budget lines (one per
     // nature); every other family reads its own type (`ai.types.ts`).
     const indexEntityTypes = Array.from(new Set(entityTypes.flatMap((type) => searchIndexEntityTypesFor(type))));
@@ -1190,11 +1192,11 @@ export class AiEntityService {
             OR similarity(label, ${qRef}) > 0.35`;
 
     // The words a person searches in, for the families whose entry holds names they do not read: the
-    // records linked to a task or an incident (`readableSearchVectors`), and the administration
-    // fields of a person (job, role, company, team...), for others than their readers.
-    // The others find a person by the name and the email, as the users list: the label, the email
-    // and the A-weighted part of the users vector (migration 1853000000000).
-    const readable = await readableSearchVectors(
+    // records linked to a task, an incident, a budget line or an interface (`readableSearch`), and
+    // the administration fields of a person (job, role, company, team...), for others than their
+    // readers. The others find a person by the name and the email, as the users list: the label, the
+    // email and the A-weighted part of the users vector (migration 1853000000000).
+    const { vectors: readable, candidate, withheld } = await readableSearch(
       context, indexEntityTypes, (family) => this.canReadType(context, family), push, `${tsq} || COALESCE(${prefixTsq}, ''::tsquery)`,
     );
     if (indexEntityTypes.includes('users') && !(await this.usersAdminView(context))) {
@@ -1202,13 +1204,6 @@ export class AiEntityService {
     }
     const readableTypesRef = readable.size ? push([...readable.keys()]) : null;
     const vector = readable.size ? 'readable.vector' : 'search_vector';
-    if (readable.size) {
-      scopeClauses.push(`AND (search_index.entity_type <> ALL(${readableTypesRef}::text[])
-            OR ${identityHit}
-            OR COALESCE(extra_json->>'email', '') ILIKE ${likeRef}
-            OR ${vector} @@ ${tsq}
-            OR (${prefixRef}::text IS NOT NULL AND ${vector} @@ ${prefixTsq}))`);
-    }
 
     // A technology adopted from the catalog is also found by the name of its catalog entry, which
     // the index does not hold (it holds the record's own name): the entries are matched in memory,
@@ -1223,6 +1218,14 @@ export class AiEntityService {
     const jobOwners: string[] = indexEntityTypes.includes('interfaces') && !prefixed && !bare && q.length >= 3
       ? await interfacesWithJob(context.manager, searchPattern(q)) : [];
     const jobHit = jobOwners.length ? `(entity_type = 'interfaces' AND entity_id = ANY(${push(jobOwners)}::uuid[]))` : null;
+    if (readable.size) {
+      scopeClauses.push(`AND (search_index.entity_type <> ALL(${readableTypesRef}::text[])
+            OR ${identityHit}
+            OR COALESCE(extra_json->>'email', '') ILIKE ${likeRef}
+            OR ${vector} @@ ${tsq}
+            OR (${prefixRef}::text IS NOT NULL AND ${vector} @@ ${prefixTsq})
+            ${jobHit ? `OR ${jobHit}` : ''})`);
+    }
     const catalogKey = searchesTechnologies
       ? `CASE WHEN entity_type IN ('technologies', 'utilities') THEN (
            SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id${kindAnd('ct', RECORD_KINDS)}) END`
@@ -1263,8 +1266,9 @@ export class AiEntityService {
          AND (
                ${identityHit}
             OR search_vector @@ ${tsq}
-            ${readable.size ? `-- A word the query excludes may be one of an unread name: those rows are judged on \`readable\`.
-            OR (${tsq}::text LIKE '%!%' AND entity_type = ANY(${readableTypesRef}::text[]))` : ''}
+            ${readable.size ? `-- An unread name may hold a word the query excludes, or stand between two it wants side by
+            -- side: those rows are judged on \`readable\`.
+            OR (${candidate} AND entity_type = ANY(${readableTypesRef}::text[]))` : ''}
             OR (${prefixRef}::text IS NOT NULL AND search_vector @@ ${prefixTsq})
             OR LOWER(COALESCE(extra_json->>'email', '')) = LOWER(${qRef})
             ${catalogHit ? `OR ${catalogHit}` : ''}
@@ -1281,9 +1285,11 @@ export class AiEntityService {
       ? await withoutJit(context.manager, sql, params)
       : await context.manager.query(sql, params);
 
+    for (const row of rows) row.withheld = withheld.get(row.entity_type)?.field;
     return {
       rows,
       total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
+      withheld: mergeFieldNotes([...withheld].filter(([type]) => rows.some((row) => row.entity_type === type)).map(([, note]) => note)),
     };
   }
 
@@ -1379,6 +1385,8 @@ export class AiEntityService {
     if (metadataKeys || type === 'budget_lines') {
       metadata = {};
       for (const key of metadataKeys ?? []) {
+        // A linked record the person does not read is left out, never given as null, which reads as "none".
+        if (key === row.withheld) continue;
         const value = extra ? extra[key] : null;
         metadata[key] = key === 'project_availability'
           ? toNullableNumber(value)
