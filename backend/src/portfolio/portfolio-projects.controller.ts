@@ -685,11 +685,13 @@ export class PortfolioProjectsController {
     @Param('id') idOrRef: string,
     @Body() body: UpdateProjectInput,
     @Tenant() ctx: TenantRequest,
+    @Query('tz') timeZone?: string,
   ) {
     assertContributorProjectFields(ctx, body as Record<string, unknown>);
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
     return this.svc.update(id, body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, {
       manager: ctx.manager,
+      timeZone,
     });
   }
 
@@ -1192,6 +1194,7 @@ export class PortfolioProjectsController {
       new_status?: string;
     },
     @Tenant() ctx: TenantRequest,
+    @Query('tz') timeZone?: string,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'member');
     return this.svc.addComment(
@@ -1205,6 +1208,7 @@ export class PortfolioProjectsController {
         isDecision: body?.is_decision,
         decisionOutcome: body?.decision_outcome,
         newStatus: body?.new_status,
+        timeZone,
       },
     );
   }
