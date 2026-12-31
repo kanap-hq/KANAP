@@ -3807,7 +3807,7 @@
       "cacheReadHint": "Prix par million de tokens relus depuis le cache du fournisseur (souvent « cached input » sur sa page tarifs). Vide : le coût d’entrée s’applique, ou un dixième de celui-ci pour Anthropic.",
       "advanced": "Paramètres avancés",
       "timeout": "Délai (secondes)",
-      "timeoutHint": "Durée d'attente avant d'abandonner l'appel. Les modèles locaux ont souvent besoin de plus de temps.",
+      "timeoutHint": "Durée d'attente avant d'abandonner l'appel. Les modèles locaux ont souvent besoin de plus de temps. {{max}} secondes au maximum.",
       "timeoutDefaultBoth": "{{agent}} : {{chat}}, agents : {{agents}}",
       "timeoutRange": "{{min}} à {{max}}",
       "reasoningEffort": "Effort de raisonnement",

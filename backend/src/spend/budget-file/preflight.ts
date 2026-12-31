@@ -19,6 +19,8 @@ import { BudgetFileRead, firstAmountYear, interpretBudgetFile, InterpretedRow, F
 import { tokenError } from './token';
 import { columnOfMeasure } from './columns';
 import { hintState, LineIndex, lineState, RowKeys, rowSums, unusual } from './lookalikes';
+import { rowsWithKey } from '../../common/list-index';
+import { isEmailShape } from '../../common/text-scan';
 import { DATA_ACCESS_LEAVES_ACCESS_MESSAGE, DATA_ACCESS_PLACEMENT_MESSAGE } from '../../data-access/line-write-checks';
 import {
   accentFreeKey,
@@ -53,6 +55,7 @@ import {
   BudgetFileSentence,
   BudgetFileSnapshotLine,
   CalculationLinesWarning,
+  CatalogAccount,
   CatalogCostCenter,
   CostCenterCompanyWarning,
   CatalogSupplier,
@@ -86,8 +89,6 @@ const MISSING_LABELS: Record<string, { one: string; many: string; where: string 
   users: { one: 'user', many: 'users', where: 'Administration > Users' },
   projects: { one: 'project', many: 'projects', where: 'Portfolio > Projects' },
 };
-
-const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Records an error of the row's `column`: its English sentence, and the code and values the interface translates. */
 type Fail = (column: string | null, message: string, code?: string, params?: BudgetFileSentence['params']) => void;
@@ -630,10 +631,10 @@ function lookalikeAccount(input: PreflightInput, row: InterpretedRow, companyId:
   if (cell.kind !== 'value') return undefined;
   if (!companyId) return null;
   const chartId = input.catalog.companies.find((company) => company.id === companyId)?.coaId ?? input.catalog.defaultCoaId;
-  const inChart = input.catalog.accounts.filter((account) => (account.coaId ?? null) === (chartId ?? null));
-  const matched = matchCode(cell.text.replace(/\s+/g, ''), inChart.map((account) => account.number));
+  const inChart = accountsOfChart(input.catalog, chartId ?? null);
+  const matched = matchCode(cell.text.replace(/\s+/g, ''), codesOf(inChart, (account) => account.number));
   if (matched.kind !== 'exact' && matched.kind !== 'stripped') return null;
-  return inChart.find((account) => account.number === matched.code)?.id ?? null;
+  return rowsWithKey(inChart, accountNumber, matched.code)[0]?.id ?? null;
 }
 
 /**
@@ -1024,8 +1025,8 @@ function resolveAccount(
   if (!company.known || !company.id) return;
   const companyRow = input.catalog.companies.find((item) => item.id === company.id);
   const chartId = companyRow?.coaId ?? input.catalog.defaultCoaId;
-  const inChart = input.catalog.accounts.filter((account) => (account.coaId ?? null) === (chartId ?? null));
-  const matched = matchCode(digits, inChart.map((account) => account.number));
+  const inChart = accountsOfChart(input.catalog, chartId ?? null);
+  const matched = matchCode(digits, codesOf(inChart, (account) => account.number));
   if (matched.kind === 'ambiguous') {
     fail('account_number', `account_number '${digits}' matches more than one account.`, 'BUDGET_FILE_VALUE_AMBIGUOUS', { value: digits });
     return;
@@ -1035,7 +1036,7 @@ function resolveAccount(
     miss(bag, 'accounts', digits);
     return;
   }
-  const account = inChart.find((item) => item.number === matched.code);
+  const account = rowsWithKey(inChart, accountNumber, matched.code)[0];
   if (!account) return;
   if (!isActiveAt(account.disabledAt) && account.id !== (live?.accountId ?? null)) {
     fail('account_number', `Account ${account.number} is disabled.`, 'BUDGET_FILE_DISABLED', { value: account.number });
@@ -1321,7 +1322,7 @@ function resolveOwners(
       }
       continue;
     }
-    if (!EMAIL.test(cell.text)) {
+    if (!isEmailShape(cell.text)) {
       fail(owner.id, `${owner.id} is invalid.`, 'CSV_EMAIL_INVALID', { value: cell.text });
       continue;
     }
@@ -1957,17 +1958,39 @@ function yearSum(version: StoredVersion | undefined, measure: AmountMeasure): bi
   return version.months[measure].reduce((sum, month) => sum + (month.cents ?? 0n), 0n);
 }
 
+// The keys the lists of the catalog are looked up by, one per row of the file (`rowsWithKey`).
+const chartOfAccount = (account: CatalogAccount): string => account.coaId ?? '';
+const accountNumber = (account: CatalogAccount): string => account.number;
+const centerCode = (center: CatalogCostCenter): string => center.code;
+const foldedCenterCode = (center: CatalogCostCenter): string => center.code.trim().toLowerCase();
+const erpId = (supplier: CatalogSupplier): string => (supplier.erpId ?? '').trim();
+const foldedErpId = (supplier: CatalogSupplier): string => erpId(supplier).toLowerCase();
+const userEmail = (user: CatalogUser): string => user.email.trim().toLowerCase();
+
+function accountsOfChart(catalog: PreflightInput['catalog'], chartId: string | null): readonly CatalogAccount[] {
+  return rowsWithKey(catalog.accounts, chartOfAccount, chartId ?? '');
+}
+
+/** The codes of a list of the catalog, one array per list for `matchCode` to keep its index. */
+const LIST_CODES = new WeakMap<object, string[]>();
+
+function codesOf<T>(rows: readonly T[], codeOf: (row: T) => string): readonly string[] {
+  let codes = LIST_CODES.get(rows);
+  if (!codes || codes.length !== rows.length) LIST_CODES.set(rows, codes = rows.map(codeOf));
+  return codes;
+}
+
 function findCostCenter(
   centers: CatalogCostCenter[],
   cell: string,
 ): { kind: 'none' } | { kind: 'ambiguous' } | { kind: 'one'; center: CatalogCostCenter } {
-  const matched = matchCode(cell.trim(), centers.map((center) => center.code));
+  const matched = matchCode(cell.trim(), codesOf(centers, (center) => center.code));
   if (matched.kind === 'exact' || matched.kind === 'stripped') {
-    const center = centers.find((item) => item.code === matched.code);
+    const center = rowsWithKey(centers, centerCode, matched.code)[0];
     return center ? { kind: 'one', center } : { kind: 'none' };
   }
   if (matched.kind === 'ambiguous') return { kind: 'ambiguous' };
-  const folded = centers.filter((center) => center.code.trim().toLowerCase() === cell.trim().toLowerCase());
+  const folded = rowsWithKey(centers, foldedCenterCode, cell.trim().toLowerCase());
   if (folded.length === 1) return { kind: 'one', center: folded[0] };
   if (folded.length > 1) return { kind: 'ambiguous' };
   return { kind: 'none' };
@@ -2060,7 +2083,7 @@ function noteMatch<T extends Listed>(bag: Bag, line: number, found: ListedMatch<
  * names in the workspace's list (`rows`: a reference list, never other budget lines, and empty for a
  * list the person may not read), once per value. A value created is keyed as its creation is
  * (`created`: two spellings, one value created, one entry), so that the entries of outcome create are
- * the values the load creates.
+ * the values the load creates. The closest names are taken for the entries the result lists only.
  */
 function noteCandidates(
   bag: Bag,
@@ -2075,7 +2098,7 @@ function noteCandidates(
   const key = created === undefined ? cellKey(column, value) : `${column}\u0000create\u0000${created}`;
   const entry = bag.matching.candidates.get(key) ?? {
     column, name: dimensionName, value: value.trim(), outcome, lines: [], count: 0,
-    candidates: closestNames(value, rows.map((row) => row.name)),
+    candidates: bag.matching.candidates.size < MATCH_LIST_LIMIT ? closestNames(value, rows) : [],
   };
   addLine(entry, line);
   bag.matching.candidates.set(key, entry);
@@ -2088,18 +2111,17 @@ function addLine(entry: { lines: number[]; count: number }, line: number): void 
 
 function matchErp(rows: CatalogSupplier[], cell: string): { kind: 'none' } | { kind: 'many' } | { kind: 'one'; row: CatalogSupplier } {
   const text = cell.trim();
-  const exact = rows.filter((row) => (row.erpId ?? '').trim() === text);
+  const exact = rowsWithKey(rows, erpId, text);
   if (exact.length === 1) return { kind: 'one', row: exact[0] };
   if (exact.length > 1) return { kind: 'many' };
-  const folded = rows.filter((row) => (row.erpId ?? '').trim().toLowerCase() === text.toLowerCase() && (row.erpId ?? '').trim() !== '');
+  const folded = text === '' ? [] : rowsWithKey(rows, foldedErpId, text.toLowerCase());
   if (folded.length === 1) return { kind: 'one', row: folded[0] };
   if (folded.length > 1) return { kind: 'many' };
   return { kind: 'none' };
 }
 
 function findUser(users: CatalogUser[], email: string): CatalogUser | null {
-  const key = email.trim().toLowerCase();
-  return users.find((user) => user.email.trim().toLowerCase() === key) ?? null;
+  return rowsWithKey(users, userEmail, email.trim().toLowerCase())[0] ?? null;
 }
 
 function parseProject(text: string): number | null {

@@ -42,7 +42,10 @@ vi.mock('../../auth/AuthContext', () => ({
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme', isPlatformHost: false }) }));
 vi.mock('../../config/FeaturesContext', () => ({ useFeatures: () => ({ config: { deploymentMode: 'multi-tenant', features: {} } }) }));
 vi.mock('../../ai/useAiCapabilities', () => ({ useAiCapabilities: () => ({ data: undefined }) }));
-vi.mock('../../components/onboarding/useOnboarding', () => ({ useOnboarding: () => ({ state: env.onboarding }) }));
+vi.mock('../../components/onboarding/useOnboarding', async (importOriginal) => ({
+  sampleDataRunning: (await importOriginal<typeof import('../../components/onboarding/useOnboarding')>()).sampleDataRunning,
+  useOnboarding: () => ({ state: env.onboarding && { ...sampleData('idle'), ...env.onboarding } }),
+}));
 vi.mock('../../components/onboarding/OnboardingStatusLine', () => ({ default: () => null }));
 vi.mock('../../components/onboarding/FirstStepsTile', () => ({
   default: () => <div data-testid="block">first steps</div>,
@@ -93,15 +96,22 @@ vi.mock('./actions/QuickLogTimeModal', () => ({ default: () => null }));
 
 import WorkspaceDashboardPage from './WorkspaceDashboardPage';
 
-function renderHome() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+const sampleData = (status: string) => ({ reset_in_progress: status === 'resetting', sample_data: { status, step: null } });
+
+function home(client: QueryClient) {
+  return (
     <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <MemoryRouter><WorkspaceDashboardPage /></MemoryRouter>
       </ThemeProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+function renderHome() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(home(client));
+  return { ...view, again: () => view.rerender(home(client)) };
 }
 
 const blocks = () => screen.getAllByTestId('block').map((block) => block.textContent);
@@ -113,7 +123,7 @@ const shown = () => screen.getAllByTestId('block').filter((block) => {
   return true;
 }).map((block) => block.textContent);
 const sectionNames = () => screen.getAllByRole('group').map((group) => group.getAttribute('aria-label')).filter(Boolean);
-const steps = [{ key: 'x', done_at: null }];
+const steps = [{ key: 'x', done_at: null, automatic: false }];
 
 describe('home page sections', () => {
   beforeEach(() => {
@@ -191,6 +201,29 @@ describe('home page sections', () => {
     expect(await screen.findByText('dashboard.allTilesEmpty')).toBeInTheDocument();
   });
 
+  it('waits while the workspace is loaded or erased, then shows everything again', async () => {
+    env.empty = ['my-tasks', 'projects-i-lead', 'application-compliance'];
+    env.budgetEmpty = true;
+    env.onboarding = { angle: 'budget', steps, ...sampleData('loading') };
+    const view = renderHome();
+    for (const status of ['loading', 'resetting']) {
+      env.onboarding = { angle: 'budget', steps, ...sampleData(status) };
+      view.again();
+      expect(screen.queryAllByTestId('block')).toEqual([]);
+      expect(screen.queryByRole('group', { name: 'nav:workspaces.budgetManagement' })).not.toBeInTheDocument();
+      expect(screen.queryByText('dashboard.allTilesEmpty')).not.toBeInTheDocument();
+      expect(screen.queryByText('dashboard.noTilesEnabled')).not.toBeInTheDocument();
+      expect(view.container.querySelectorAll('.MuiSkeleton-root').length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'dashboard.customize.start' })).toBeDisabled();
+    }
+    env.empty = [];
+    env.budgetEmpty = false;
+    env.onboarding = { angle: 'budget', steps, ...sampleData('loaded') };
+    view.again();
+    await waitFor(() => expect(blocks()).toEqual(['first steps', 'budget section', 'my-tasks', 'projects-i-lead', 'application-compliance']));
+    expect(view.container.querySelector('.MuiSkeleton-root')).toBeNull();
+  });
+
   it('offers one budget line action, without a request or a contract action', async () => {
     renderHome();
     await screen.findByText('my-tasks');
@@ -213,9 +246,10 @@ describe('customizing the home page', () => {
   });
 
   const customize = async () => {
-    renderHome();
+    const view = renderHome();
     await screen.findByText('my-tasks');
     fireEvent.click(screen.getByRole('button', { name: 'dashboard.customize.start' }));
+    return view;
   };
 
   it('shows every tile with its controls, the empty ones included, and the option instead of the quick actions', async () => {
@@ -248,6 +282,16 @@ describe('customizing the home page', () => {
     const enabled = saved.tiles.filter((tile: { enabled: boolean }) => tile.enabled).map((tile: { id: string }) => tile.id);
     expect(enabled).toEqual(['projects-i-lead', 'application-compliance', 'recently-viewed']);
     expect(env.updateBudget).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the draft while the workspace is erased', async () => {
+    const view = await customize();
+    fireEvent.click(within(screen.getByRole('group', { name: 'dashboard.sections.work' })).getByRole('button', { name: 'dashboard.customize.hideTile' }));
+    env.onboarding = { angle: null, steps: [], ...sampleData('resetting') };
+    view.again();
+    expect(blocks()).toContain('projects-i-lead');
+    expect(blocks()).not.toContain('my-tasks');
+    expect(screen.getByRole('button', { name: 'dashboard.customize.done' })).toBeInTheDocument();
   });
 
   it('leaves everything as it was on Cancel', async () => {

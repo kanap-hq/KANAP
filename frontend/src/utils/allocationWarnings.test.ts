@@ -25,6 +25,29 @@ describe('allocationWarningText', () => {
     );
   });
 
+  it('says in each language that only the ratio is missing', () => {
+    const ratio = { ...warning, code: 'turnover_ratio_fx_missing' as const };
+    const expected = {
+      en: 'New York receives its share of the costs. Only its IT costs vs turnover ratio is missing: no exchange rate from USD to EUR for 2026.',
+      fr: "New York reçoit bien sa part des coûts. Seul son ratio Coûts IT vs chiffre d'affaires manque\u00a0: pas de taux de change USD vers EUR pour 2026.",
+      de: 'New York erhält seinen Anteil an den Kosten. Nur das Verhältnis IT-Kosten vs. Umsatz fehlt: kein Wechselkurs von USD nach EUR für 2026.',
+      es: 'New York recibe su parte de los costes. Solo falta su ratio Costes IT vs. facturación: no hay tipo de cambio de USD a EUR para 2026.',
+    };
+    for (const [lng, text] of Object.entries(expected)) {
+      const t = i18n.getFixedT(lng);
+      expect(allocationWarningText(t, ratio)).toBe(text);
+      // The ratio has the name of its column in the indicators table.
+      expect(text).toContain(t('ops:reports.columns.itCostsVsTurnover'));
+    }
+    expect(allocationWarningKey(ratio)).not.toBe(allocationWarningKey(warning));
+  });
+
+  it('titles the box of warnings without saying that allocations were skipped', () => {
+    for (const [lng, title] of [['en', 'Warnings'], ['fr', 'Avertissements'], ['de', 'Warnungen'], ['es', 'Advertencias']]) {
+      expect(i18n.getFixedT(lng)('ops:reports.shared.warningsTitle')).toBe(title);
+    }
+  });
+
   it('counts the companies without naming them when the server withholds their names', () => {
     const withheld = {
       ...warning,

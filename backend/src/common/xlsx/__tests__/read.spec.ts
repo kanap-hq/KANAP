@@ -279,6 +279,8 @@ function limits() {
     maxElements: 12_000_000,
     maxGridCells: 5_000_000,
     maxCellTextLength: 32_767,
+    maxTextLength: 100_000_000,
+    maxNumberFormatLength: 2_000,
     maxRows: 200_000,
     maxValueRows: 200_000,
     maxColumns: 16_384,
@@ -337,6 +339,20 @@ function limits() {
   refuses(() => rowsOf({ sheetData: `${threeValueRows}<row r="10"><c r="A10"><v>4</v></c></row>` }, { maxValueRows: 3 }), 'XLSX_TOO_LARGE', 'maxValueRows');
   assert.equal(rowsOf({ sheetData: '<row r="1"><c r="XFD1"><v>1</v></c></row>' })[0].length, 16_384);
   refuses(() => rowsOf({ sheetData: '<row r="1"><c r="XFE1"><v>1</v></c></row>' }), 'XLSX_TOO_LARGE', 'maxColumns');
+
+  // The text of all the cells: a shared text counts for each cell that shows it, a number as it is written in full.
+  const shared = { sharedStrings: [si('abcde')], sheetData: '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c></row>' };
+  assert.equal(rowsOf(shared, { maxTextLength: 10 })[0].length, 2);
+  refuses(() => rowsOf(shared, { maxTextLength: 9 }), 'XLSX_TOO_LARGE', 'maxTextLength');
+  refuses(() => rowsOf({ sheetData: '<row r="1"><c r="A1"><v>1E+300</v></c></row>' }, { maxTextLength: 300 }), 'XLSX_TOO_LARGE', 'maxTextLength', 'a number in full');
+
+  // Number formats: the length of one a cell style uses; one no cell uses is not read.
+  const format = (length: number, used: boolean) => rowsOf({
+    sheetData: '<row r="1"><c r="A1" s="1"><v>1</v></c></row>', numFmts: `<numFmt numFmtId="200" formatCode="${'0'.repeat(length)}"/>`, cellXfs: [0, used ? 200 : 0],
+  });
+  assert.deepEqual(format(2_000, true), [[number('1')]]);
+  refuses(() => format(2_001, true), 'XLSX_TOO_LARGE', 'maxNumberFormatLength');
+  assert.deepEqual(format(2_001, false), [[number('1')]]);
 
   // Attributes of one element and elements of one part, counted as the parser reads them: saxes holds
   // every attribute of an element before it reports it, and nothing else bounds the elements.

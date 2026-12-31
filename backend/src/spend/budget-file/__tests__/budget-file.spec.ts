@@ -974,6 +974,20 @@ const rowChoices = (report: { matching?: { choices: BudgetFileChoice[] } }) => (
 const looks = (report: { lookalikes?: { lines: Array<{ line: number; target: { ref: string }; reason?: string; outcome: string }> } }) =>
   report.lookalikes?.lines.map((entry) => [entry.line, entry.target.ref, entry.reason, entry.outcome]) ?? [];
 
+/** Many rows and many stored lines with one same amount and supplier: the titles compared in a bounded time. */
+async function testManyLinesOfOneAmount() {
+  const size = 1000;
+  const like = lookFixture().stored.filter((item) => item.itemNumber === 10)[0];
+  const stored = Array.from({ length: size }, (_, index) => ({ ...like, id: `m${index}`, itemNumber: 100 + index, name: `Stored licence ${index}` }));
+  // The second year differs from the lines': one equal amount does not make them the same.
+  const rows = Array.from({ length: size }, (_, index) => `opex,,${index === 500 ? 'Stored licence 73 bis' : `Other title ${index}`},Acme,6100,EUR,Microsoft,120000,5000`);
+  const started = performance.now();
+  const { report } = await lookPlan(rows, { stored, header: `${LOOK_HEADER},budget_2027` });
+  const elapsed = performance.now() - started;
+  assert.deepEqual(looks(report), [[502, 'BL-100', 'close_title', 'ignored']], 'the smallest line number of a close title');
+  assert.ok(elapsed < 3000, `${size} rows against ${size} lines of one amount took ${Math.round(elapsed)} ms`);
+}
+
 /** The three rules, their order, and what is no lookalike. */
 async function testLookalikeRules() {
   // a. The same title, case and accents aside, and the same supplier (none on both included).
@@ -1562,6 +1576,7 @@ async function main() {
   await testFreezeByNature();
   await testDuplicatesByNature();
   await testLookalikeRules();
+  await testManyLinesOfOneAmount();
   await testLeftOutLeavesNothing();
   await testLookalikeUpdate();
   await testChoicesForAllWithALineGone();

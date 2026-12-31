@@ -1390,7 +1390,7 @@
       "loadingData": "Daten werden geladen…",
       "run": "Ausführen",
       "noDataForYear": "Keine KPI-Daten für das ausgewählte Jahr verfügbar.",
-      "warningsTitle": "Einige Zuordnungen wurden übersprungen",
+      "warningsTitle": "Warnungen",
       "keyTable": "Schlüsseltabelle",
       "summaryTable": "Zusammenfassungstabelle",
       "chart": "Diagramm",
@@ -1412,6 +1412,7 @@
         "driverSumZero": "Die Summe der Treiberwerte muss positiv sein.",
         "companiesUnavailable": "Einige Unternehmen sind für die manuelle Zuordnung nicht verfügbar.",
         "turnoverRate": "Kein Wechselkurs für den Umsatz der ausgewählten Unternehmen.",
+        "turnoverRatioFxMissing": "{{company}} erhält seinen Anteil an den Kosten. Nur das Verhältnis IT-Kosten vs. Umsatz fehlt: kein Wechselkurs von {{currency}} nach {{reportingCurrency}} für {{year}}.",
         "provideDriver": "Geben Sie {{driver}} für die ausgewählten Unternehmen an."
       },
       "unnamedAccount": "Unbenanntes Konto",

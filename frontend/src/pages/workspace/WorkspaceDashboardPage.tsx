@@ -46,7 +46,7 @@ import QuickLogTimeModal from './actions/QuickLogTimeModal';
 import SampleDataBanner from '../admin/sample-data/SampleDataBanner';
 import OnboardingStatusLine from '../../components/onboarding/OnboardingStatusLine';
 import FirstStepsTile, { firstStepsShown } from '../../components/onboarding/FirstStepsTile';
-import { useOnboarding } from '../../components/onboarding/useOnboarding';
+import { sampleDataRunning, useOnboarding } from '../../components/onboarding/useOnboarding';
 import { angleSection, resolveSections, SECTION_TITLE_KEYS, type SectionId, type SectionState } from './sections';
 import BudgetSection, { useBudgetTileAccess } from './BudgetSection';
 import TileSection, { sectionSortId, type SectionEntry } from './TileSection';
@@ -119,6 +119,8 @@ export default function WorkspaceDashboardPage() {
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const editing = draft !== null;
+  // While the workspace is erased or loaded, the page waits: no tile shows the old or the empty content.
+  const waiting = configLoading || (sampleDataRunning(onboarding) && !editing);
   const [logTimeOpen, setLogTimeOpen] = useState(false);
   const [newDocAnchorEl, setNewDocAnchorEl] = useState<null | HTMLElement>(null);
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
@@ -207,9 +209,9 @@ export default function WorkspaceDashboardPage() {
   const stepsSection = showFirstSteps
     ? (shownSections.find((section) => section.id === angleSection(angle) && !section.hidden) ?? shownSections.find((section) => !section.hidden))?.id ?? null
     : null;
-  const allEmpty = !editing && hideEmpty && !configLoading && !stepsSection && shownSections.length > 0
+  const allEmpty = !editing && hideEmpty && !waiting && !stepsSection && shownSections.length > 0
     && shownSections.every((section) => empty.has(section.id));
-  const noTileOn = !editing && !configLoading && !stepsSection
+  const noTileOn = !editing && !waiting && !stepsSection
     && !shownSections.some((section) => (section.id === 'budget'
       ? budgetTiles.some((tile) => tile.enabled && budgetAccess.canViewTile(tile.id) && tile.id !== 'my-tasks')
       : homeTiles.some((tile) => tile.enabled && canViewTile(tile.id) && TILE_REGISTRY[tile.id]?.section === section.id)));
@@ -457,7 +459,7 @@ export default function WorkspaceDashboardPage() {
           <Box flex={1} />
           <Tooltip title={t('dashboard.customize.start')}>
             <span>
-              <IconButton aria-label={t('dashboard.customize.start')} onClick={startEditing} size="small" disabled={configLoading}>
+              <IconButton aria-label={t('dashboard.customize.start')} onClick={startEditing} size="small" disabled={waiting}>
                 <TuneIcon />
               </IconButton>
             </span>
@@ -466,7 +468,7 @@ export default function WorkspaceDashboardPage() {
         )}
       </Paper>
 
-      {configLoading ? (
+      {waiting ? (
         <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))`, gap: 3 }}>
           {[1, 2, 3, 4].map((i) => <TileLoader key={i} />)}
         </Box>

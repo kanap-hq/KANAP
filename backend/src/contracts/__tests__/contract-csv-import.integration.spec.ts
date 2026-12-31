@@ -339,6 +339,42 @@ async function testExportImportedAgainIsUnchanged() {
   });
 }
 
+/** The months and the start year have bounds, refused with a code; a stored value past them stays, the other fields still save. */
+async function testBoundsOfTheTerms() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'contract-bounds');
+    const { companyId } = await seedCompany(runner, tenantId, 'Acme');
+    const [supplier] = await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Dell') RETURNING id, name`, [tenantId]);
+    const svc = contracts();
+    const opts = { manager: runner.manager };
+    const base = { name: 'Bounded', company_id: companyId, supplier_id: supplier.id, start_date: '2026-01-01' };
+    const refusal = async (call: Promise<unknown>) => call.then(() => null, (error: any) => error.getResponse().code);
+    assert.equal(await refusal(svc.create({ ...base, duration_months: 12_001 }, undefined, opts)), 'CONTRACT_MONTHS_OUT_OF_RANGE');
+    assert.equal(await refusal(svc.create({ ...base, notice_period_months: 12_001 }, undefined, opts)), 'CONTRACT_MONTHS_OUT_OF_RANGE');
+    assert.equal(await refusal(svc.create({ ...base, start_date: '0026-01-01' }, undefined, opts)), 'YEAR_OUT_OF_RANGE');
+    const saved: any = await svc.create({ ...base, duration_months: 12_000, disabled_at: '9999-12-31' }, undefined, opts);
+    assert.equal(saved.duration_months, 12_000);
+
+    const id = await seedContract(runner, { ...base, tenant_id: tenantId, item_number: 900, name: 'Older', duration_months: 2147483647, auto_renewal: true });
+    const kept: any = await svc.update(id, { notes: 'read again', duration_months: 2147483647 }, undefined, opts);
+    assert.equal(kept.duration_months, 2147483647);
+    assert.equal(await refusal(svc.update(id, { duration_months: 2147483646 }, undefined, opts)), 'CONTRACT_MONTHS_OUT_OF_RANGE');
+    assert.equal((await svc.get(id, opts as any)).name, 'Older', 'the contract opens');
+
+    const again: any = await svc.importCsv({
+      file: { buffer: Buffer.from((await svc.exportCsv('data', opts)).content, 'utf8') } as Express.Multer.File, dryRun: true, access: { isAdmin: true }, mode: 'enrich',
+    }, opts);
+    assert.deepEqual([again.ok, again.unchanged], [true, 2], JSON.stringify(again.errors));
+
+    const file = 'name,company_name,supplier_name,start_date,duration_months,notice_period_months\n'
+      + `Too long,Acme,${supplier.name},2026-01-01,99999,1\nToo early,Acme,${supplier.name},0026-01-01,12,1\n`;
+    const checked: any = await svc.importCsv({ file: { buffer: Buffer.from(file, 'utf8') } as Express.Multer.File, dryRun: true, access: { isAdmin: true }, mode: 'enrich' }, opts);
+    const codes = checked.errors.map((error: any) => `${error.row} ${error.column} ${error.code}`);
+    assert.ok(codes.includes('2 duration_months CONTRACT_MONTHS_OUT_OF_RANGE'), codes.join('; '));
+    assert.ok(codes.some((code: string) => code.startsWith('3 start_date ')), codes.join('; '));
+  });
+}
+
 // A row links a contract to an active company and supplier (end of validity, not the stored status);
 // a contract keeps the ones it already has, found by its reference or by its name and supplier.
 async function testDisabledCompanyOrSupplierIsRefused() {
@@ -412,6 +448,7 @@ async function testDisabledCompanyOrSupplierIsRefused() {
 }
 
 void runSpecs('contract-csv-import.integration.spec', [
+  ['testBoundsOfTheTerms', testBoundsOfTheTerms],
   ['testIdenticalRowsUnchanged', testIdenticalRowsUnchanged],
   ['testExportImportedAgainIsUnchanged', testExportImportedAgainIsUnchanged],
   ['testDisabledCompanyOrSupplierIsRefused', testDisabledCompanyOrSupplierIsRefused],

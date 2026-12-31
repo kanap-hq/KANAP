@@ -363,3 +363,13 @@ export function contractCommitmentSweep(): ContractCommitmentSweepRow[] {
   }
   return rows;
 }
+
+/** Values a contract may hold from before they were checked: read the same in TypeScript, in SQL and on the screen. */
+export const CONTRACT_EXTREME_ROWS = {
+  'the longest integers': { today: '2026-06-15', start: '2026-01-01', months: 2147483647, notice: 2147483647, renewal: true, disabledAt: null },
+  'a month until the year 9999': { today: '2026-06-15', start: '2026-01-31', months: 1, notice: 1, renewal: false, disabledAt: '9999-12-31T12:00:00Z' },
+  'an end past the year 9999': { today: '2026-06-15', start: '2026-01-01', months: 12, notice: 3, renewal: true, disabledAt: '+020000-01-01T00:00:00.000Z' },
+  'a long notice on short terms': { today: '2026-06-15', start: '2026-03-31', months: 1, notice: 11_999, renewal: true, disabledAt: null },
+  'a start in the first years': { today: '2026-06-15', start: '0026-02-28', months: 1, notice: 3, renewal: true, disabledAt: null },
+  'a start near the last year': { today: '2026-06-15', start: '9999-06-30', months: 12, notice: 3, renewal: true, disabledAt: null },
+} as const;
