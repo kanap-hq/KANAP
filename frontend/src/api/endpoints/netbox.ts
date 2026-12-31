@@ -39,6 +39,7 @@ export type NetboxNoticeCode =
   | 'cluster_not_mapped'
   | 'cluster_match_invalid'
   | 'cluster_other_present'
+  | 'object_settled_meanwhile'
   | 'fetch_incomplete'
   | 'save_failed'
   | 'validation_failed'
