@@ -1892,7 +1892,7 @@ const APP_DEPARTMENTS = {
   'Salesforce Sales Cloud': { companies: ['Kaasmeester BV', 'Fromage & Co Inc.'], departments: ['Fromage & Co SA::Sales & Marketing', 'Formaggio Supremo SRL::Commerciale'] },
   'Workday HCM': ['Fromage & Co SA::Human Resources'],
   'Montclar Connect': ['Fromage & Co SA::Finance & Controlling'],
-  'Facturion': ['Fromage & Co SA::Finance & Controlling'],
+  'Factuvallon': ['Fromage & Co SA::Finance & Controlling'],
   'Frigolane Tracking': ['Fromage & Co SA::Logistics'],
   'Salariane Payroll': ['Fromage & Co SA::Human Resources'],
   'CheeseTrack': ['Fromage & Co SA::Production', 'Fromage & Co SA::Quality & R&D', 'Formaggio Supremo SRL::Produzione'],
@@ -2726,7 +2726,7 @@ const REMOVED_INSTALLATIONS = {
 };
 
 const PROCESS_APPLICATIONS = {
-  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal', 'Facturion'],
+  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal', 'Factuvallon'],
   'Procure-to-Pay': ['SAP S/4HANA', 'Coupa Procurement', 'Montclar Connect'],
   'Supply Chain Management': ['SAP S/4HANA', 'CheeseTrack', 'Frigolane Tracking'],
   'Employee Lifecycle Management': ['Workday HCM', 'Salariane Payroll'],

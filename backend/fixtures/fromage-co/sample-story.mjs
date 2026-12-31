@@ -41,7 +41,7 @@ export const CONTRACT_APPLICATIONS = {
   'Broadcom VMware ELA': ['VMware vSphere'],
   'Nearshore Digital — development': ['Cornerstone OnDemand'],
   'Banque Montclar: payment services': ['Montclar Connect'],
-  'Facturion: electronic invoices': ['Facturion'],
+  'Factuvallon: electronic invoices': ['Factuvallon'],
   'Frigolane: refrigerated transport': ['Frigolane Tracking'],
   'Salariane: payroll services': ['Salariane Payroll'],
 };

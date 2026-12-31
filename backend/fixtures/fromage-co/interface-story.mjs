@@ -9,7 +9,7 @@ const SAP = 'SAP S/4HANA';
 const EXPENSES = 'SAP Concur';
 const TALEND = 'Talend Data Integration';
 const BANK = 'Montclar Connect';
-const INVOICING = 'Facturion';
+const INVOICING = 'Factuvallon';
 const CARRIER = 'Frigolane Tracking';
 const TRACEABILITY = 'CheeseTrack';
 const PORTAL = 'Fromage B2B Portal';
@@ -61,9 +61,9 @@ export function partnerInterfaces(t) {
       flows: [['direct', INVOICING, how('scheduled', 'rest_api_async', 'xml')]],
       instances: [
         { environment: 'prod', flows: [{ leg: 'direct', from: SAP, to: INVOICING, over: ['CONN-FROMAGE-006'],
-          job: { name: 'INVOICE_SEND', on: SAP, source_addresses: '/sap/invoices/outbound', target_addresses: 'https://api.facturion.example/v1/invoices', authentication_mode: 'oauth2', trigger_details: t('Every hour from 07:00 to 19:00') } }] },
+          job: { name: 'INVOICE_SEND', on: SAP, source_addresses: '/sap/invoices/outbound', target_addresses: 'https://api.factuvallon.example/v1/invoices', authentication_mode: 'oauth2', trigger_details: t('Every hour from 07:00 to 19:00') } }] },
         { environment: 'qa', flows: [{ leg: 'direct', from: SAP, to: INVOICING, over: ['CONN-FROMAGE-006'],
-          job: { name: 'INVOICE_SEND', on: SAP, source_addresses: '/sap/invoices/outbound', target_addresses: 'https://test.facturion.example/v1/invoices', authentication_mode: 'oauth2', trigger_details: t('On request, for the pilot customers') } }] },
+          job: { name: 'INVOICE_SEND', on: SAP, source_addresses: '/sap/invoices/outbound', target_addresses: 'https://test.factuvallon.example/v1/invoices', authentication_mode: 'oauth2', trigger_details: t('On request, for the pilot customers') } }] },
       ],
     },
     {

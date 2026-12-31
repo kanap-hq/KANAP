@@ -51,7 +51,7 @@ test('five contracts and applications are linked, by names the data set holds in
   assert.deepEqual(pairs.sort(), [
     'Banque Montclar: payment services > Montclar Connect',
     'Broadcom VMware ELA > VMware vSphere',
-    'Facturion: electronic invoices > Facturion',
+    'Factuvallon: electronic invoices > Factuvallon',
     'Frigolane: refrigerated transport > Frigolane Tracking',
     'Nearshore Digital — development > Cornerstone OnDemand',
     'SAP Maintenance & Support > SAP BW/4HANA',

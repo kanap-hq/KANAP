@@ -30,8 +30,8 @@ Veeam Backup & Replication;prod;;;active;enabled;;;EU-Paris;Veeam production bac
 VMware vSphere;prod;;;active;enabled;;;EU-Paris;Paris vSphere production platform
 QuickBooks Online;prod;;;active;enabled;;;US-East;QuickBooks company file of the US distribution entity
 Montclar Connect;prod;;;active;enabled;https://connect.banque-montclar.example;;EU-West;Production bank channel
-Facturion;prod;;;active;enabled;https://api.facturion.example;;EU-Paris;Production platform for electronic invoices
-Facturion;qa;;;active;enabled;https://test.facturion.example;;EU-Paris;Test space for the pilot customers
+Factuvallon;prod;;;active;enabled;https://api.factuvallon.example;;EU-Paris;Production platform for electronic invoices
+Factuvallon;qa;;;active;enabled;https://test.factuvallon.example;;EU-Paris;Test space for the pilot customers
 Frigolane Tracking;prod;;;active;enabled;https://tracking.frigolane.example;;EU-Paris;Production service of the carrier
 Salariane Payroll;prod;;;active;enabled;https://payroll.salariane.example;;EU-Paris;Production payroll service
 La Boutique du Fromage;qa;;;active;enabled;https://test.boutique.fromage-co.example;eu-west-1;;Test instance of the online shop

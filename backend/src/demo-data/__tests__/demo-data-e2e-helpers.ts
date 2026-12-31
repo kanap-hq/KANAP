@@ -1185,7 +1185,7 @@ async function assertContractApplications(tenantId: string, language: string) {
     { contract: vmware, application: 'VMware vSphere' },
     { contract: nearshore, application: 'Cornerstone OnDemand' },
     { contract: await datasetText(language, 'Banque Montclar: payment services'), application: 'Montclar Connect' },
-    { contract: await datasetText(language, 'Facturion: electronic invoices'), application: 'Facturion' },
+    { contract: await datasetText(language, 'Factuvallon: electronic invoices'), application: 'Factuvallon' },
     { contract: await datasetText(language, 'Frigolane: refrigerated transport'), application: 'Frigolane Tracking' },
     { contract: await datasetText(language, 'Salariane: payroll services'), application: 'Salariane Payroll' },
   ];
