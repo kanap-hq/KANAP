@@ -792,7 +792,7 @@ export class CompaniesService {
    * Name, country and city are NOT NULL columns: an empty one is refused with a 400 naming the
    * field (`code: 'required'`) before the database. Create requires them; update refuses them
    * only when the body sends them. The starting company of a workspace has no city yet: its city is
-   * stored empty.
+   * stored empty, and an update that sends it back empty leaves it so (`withoutBlankCity`).
    */
   private assertRequiredFields(body: CompanyUpsertDto, mode: 'create' | 'update', startingCompany = false) {
     for (const [field, label] of [['name', 'Name'], ['country_iso', 'Country'], ['city', 'City']] as const) {
@@ -808,6 +808,13 @@ export class CompaniesService {
         message: `${label} is required.`,
       });
     }
+  }
+
+  /** What an update writes: a blank city sent for a company that has none yet changes nothing. */
+  private withoutBlankCity(stored: Company, body: CompanyUpsertDto): CompanyUpsertDto {
+    if (body.city === undefined || body.city?.trim() || stored.city.trim()) return body;
+    const { city: _unchanged, ...rest } = body;
+    return rest;
   }
 
   async create(body: CompanyUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; startingCompany?: boolean }) {
@@ -869,8 +876,9 @@ export class CompaniesService {
     const repo = this.getRepo(opts?.manager);
     const existing = await this.get(id, { manager: opts?.manager });
     const before = { ...existing };
-    this.assertRequiredFields(body ?? {}, 'update');
-    const { status: statusInput, disabled_at, ...rest } = body ?? {};
+    const sent = this.withoutBlankCity(before, body ?? {});
+    this.assertRequiredFields(sent, 'update');
+    const { status: statusInput, disabled_at, ...rest } = sent;
     if (rest.name !== undefined && rest.name !== before.name) await this.assertNameFree(repo.manager, rest.name, id);
     Object.assign(existing, rest);
     // Auto-assign or adjust CoA when country changes or missing
@@ -1169,9 +1177,10 @@ export class CompaniesService {
         }
       }
       // City, country and currency are NOT NULL: a blank one the row writes is refused here; one a
-      // stored company may keep (`enrich`, or the column absent) once the row is matched.
+      // stored company may keep (`enrich`, the column absent, or a city it does not have yet) once
+      // the row is matched.
       for (const [column, message] of REQUIRED_COMPANY_CELLS) {
-        if (column !== 'name' && cellOf(row, column) === '' && !keepsStoredValue(row, read.present, column, mode)) {
+        if (column !== 'name' && column !== 'city' && cellOf(row, column) === '' && !keepsStoredValue(row, read.present, column, mode)) {
           errors.push(rowError(line, column, 'CSV_VALUE_REQUIRED', message));
         }
       }
@@ -1322,9 +1331,10 @@ export class CompaniesService {
         item.company = { ...item.company, name: existing.name };
       }
       // A required value the row leaves blank: refused for a new company, and for a stored one
-      // unless the row completes it (the column absent, or `enrich`).
+      // unless the row completes it (the column absent, or `enrich`) or gives back the empty city
+      // of a company that has none, as the export writes it.
       const required = REQUIRED_COMPANY_CELLS.filter(([column]) => cellOf(item.row, column) === ''
-        && (!existing || !keepsStoredValue(item.row, read.present, column, mode)));
+        && !(existing && (keepsStoredValue(item.row, read.present, column, mode) || (column === 'city' && !existing.city.trim()))));
       if (required.length > 0) {
         for (const [column, message] of required) errors.push(rowError(item.line, column, 'CSV_VALUE_REQUIRED', message));
         continue;
@@ -1340,7 +1350,7 @@ export class CompaniesService {
       // when completing, keeps the stored value. The stored end of validity's day keeps its time
       // of day: the export writes the day only.
       cleared += clearedValueCount(existing, item.row, mode, CLEARABLE_COMPANY_FIELDS);
-      item.company = storedRecordValues(item.company, item.row, read.present, mode);
+      item.company = this.withoutBlankCity(existing, storedRecordValues(item.company, item.row, read.present, mode));
       item.lifecycle = { ...item.lifecycle, disabled_at: keepStoredEndOfValidity(existing.disabled_at, item.lifecycle.disabled_at) };
       existingOf.set(item, existing);
     }

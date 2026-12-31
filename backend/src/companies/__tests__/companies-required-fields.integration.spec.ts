@@ -68,6 +68,12 @@ void runSpecs('companies required fields', [
       const created = await svc.create(without, undefined, opts);
       const rows: Array<{ city: string }> = await runner.query(`SELECT city FROM companies WHERE id = $1`, [created.id]);
       assert.deepStrictEqual(rows, [{ city: '' }]);
+      // An update that sends the empty city back leaves it so, and writes the rest.
+      const update = (body: Record<string, unknown>) => svc.update(created.id, body, undefined, { manager: runner.manager });
+      for (const city of [null, '', ' ']) await update({ city, notes: `Sent ${JSON.stringify(city)}` });
+      assert.deepStrictEqual(await runner.query(`SELECT city, notes FROM companies WHERE id = $1`, [created.id]), [{ city: '', notes: 'Sent " "' }]);
+      await update({ city: 'Lyon' });
+      await underSavepoint(runner, () => expectRequired('city', () => update({ city: '' })));
     });
   }],
   ['update refuses a null or blank name, country or city, and leaves out the fields it does not send', async () => {

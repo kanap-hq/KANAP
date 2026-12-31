@@ -104,6 +104,37 @@ async function testBlankCityRefused() {
   });
 }
 
+/**
+ * The starting company of a workspace has no city: its own export loads back in both modes, and a
+ * blank city beside another change leaves it empty.
+ */
+async function testCompanyWithoutCityLoadsBack() {
+  await withCompanies('no-city', async (runner, tenantId, svc) => {
+    const opts = { manager: runner.manager };
+    const start = await svc.create({ name: 'Start', country_iso: 'FR', base_currency: 'EUR' }, undefined, { ...opts, startingCompany: true });
+    await setTenant(runner, tenantId);
+    const exported = await svc.exportCsv('data', { ...opts, language: 'en', year: YEAR });
+    const load = (file: Express.Multer.File, mode: 'enrich' | 'replace', dryRun: boolean) =>
+      svc.importCsv({ file, dryRun, userId: null, language: 'en', year: YEAR, mode }, opts) as Promise<Report>;
+    for (const mode of ['replace', 'enrich'] as const) {
+      const same = await load({ buffer: Buffer.from(exported.content) } as Express.Multer.File, mode, false);
+      assert.equal(same.ok, true, `${mode}: ${JSON.stringify(same.errors)}`);
+      assert.deepEqual([same.updated, same.unchanged], [0, 1], `${mode}: the export changes nothing`);
+      for (const dryRun of [true, false]) {
+        const changed = await load(fileOf([company({ name: 'Start', city: '', notes: `By ${mode}` })]), mode, dryRun);
+        assert.equal(changed.ok, true, `${mode}, dryRun=${dryRun}: ${JSON.stringify(changed.errors)}`);
+        assert.equal(changed.updated, 1, mode);
+      }
+      const rows = await runner.query(`SELECT city, notes FROM companies WHERE id = $1`, [start.id]);
+      assert.deepEqual(rows, [{ city: '', notes: `By ${mode}` }], `${mode}: the other change is written`);
+    }
+    // Once it has a city, a blank one is refused again when replacing.
+    await svc.update(start.id, { city: 'Lyon' }, undefined, opts);
+    const refused = await load(fileOf([company({ name: 'Start', city: '' })]), 'replace', false);
+    assert.deepEqual(refused.errors.map((error) => error.message), ['city is required']);
+  });
+}
+
 /** Metrics for a frozen year are refused at the check; a row that does not set them still loads. */
 async function testFrozenYearRefusedAtCheck() {
   await withCompanies('frozen', async (runner, tenantId, svc) => {
@@ -282,6 +313,7 @@ async function testTemplateExampleRow() {
 
 void runSpecs('companies csv import', [
   ['a blank city is refused at the check, like the other required columns', testBlankCityRefused],
+  ['a company without a city loads back from its export', testCompanyWithoutCityLoadsBack],
   ['metrics for a frozen year are refused at the check', testFrozenYearRefusedAtCheck],
   ['two rows with the same name are refused at the check', testDuplicateNameInFile],
   ['metric year columns are optional and a year outside the window is ignored', testOptionalYearColumns],
