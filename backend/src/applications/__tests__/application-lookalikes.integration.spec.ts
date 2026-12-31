@@ -210,7 +210,10 @@ async function testOneApplicationTwoRows() {
     const update: ImportLookalikeChoice = { kind: 'lookalike', line: 3, action: 'update', id: compta.id };
     const result = await importCsv(ctx, ['name;editor', 'comptabilité;Sage', 'Comptabilite;Cegid'], { dryRun: true, lookalikes: [update] });
     assert.deepEqual(result.errors, []);
-    assert.deepEqual(result.warnings.map((warning) => [warning.row, warning.code, warning.params]), [[3, 'CSV_LOOKALIKE_SAME_RECORD', { ref: compta.ref, other: 2 }]]);
+    assert.deepEqual(result.warnings.map((warning) => [warning.row, warning.code, warning.params]), [
+      [2, 'CSV_NAME_MATCHED_CASE', { name: 'comptabilité', stored: 'Comptabilité' }],
+      [3, 'CSV_LOOKALIKE_SAME_RECORD', { ref: compta.ref, other: 2 }],
+    ]);
     assert.deepEqual(result.lookalikes!.lines.map((entry) => entry.outcome), ['ignored']);
   });
 }

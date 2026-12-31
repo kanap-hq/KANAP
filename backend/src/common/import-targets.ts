@@ -9,6 +9,14 @@ import { AMBIGUOUS_NAMES_SHOWN, exactFirst, foldKey } from './name-matching';
  * Several, identical or variants: the row is refused, never given one of them.
  */
 
+/**
+ * Serializes the loads of a family (`table`) in the workspace until the end of the transaction, taken
+ * before the load reads anything: a second load of the same new records finds those of the first one.
+ */
+export async function lockImport(manager: { query: (sql: string, params?: unknown[]) => Promise<any> }, table: string): Promise<void> {
+  await manager.query(`SELECT pg_advisory_xact_lock(hashtext('imports:' || $1 || ':' || app_current_tenant()::text))`, [table]);
+}
+
 /** Two spellings of a name the unique indexes take for one: case and outer spaces aside, inner spaces kept. */
 export function sameSpelling(a: unknown, b: unknown): boolean {
   const spelling = (value: unknown) => String(value ?? '').trim().toLowerCase();

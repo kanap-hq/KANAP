@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import type { QueryRunner } from 'typeorm';
 import { CsvExportService } from '../../common/csv/csv-export.service';
 import { CsvImportService } from '../../common/csv/csv-import.service';
@@ -192,7 +193,7 @@ async function testUnseenTaskByName() {
       `INSERT INTO incidents (tenant_id, item_number, title, severity, detected_at, confidential, reporter_user_id) VALUES ($1, 1, 'Private', 'major', now(), true, $2) RETURNING id`,
       [tenantId, reporter],
     );
-    const unseen = await task('Rotate keys', 'incident', incident.id, 1);
+    const unseen = await task('Rotate keys', 'incident', incident.id, 901);
     const load = (csv: string, params: Partial<CsvImportParams>) => service.import(file(csv), { dryRun: false, operation: 'upsert', ...params }, {
       manager: runner.manager, tenantId, userId: importer, isAdmin: false,
     });
@@ -202,19 +203,28 @@ async function testUnseenTaskByName() {
       for (const dryRun of [true, false]) {
         const only = await load(`title;labels\n${title};found`, { dryRun, operation: 'update_only' });
         assert.deepEqual([only.updated, only.errors, only.warnings], [0, [], []], title);
-        assert.ok(!JSON.stringify(only).includes('T-1') && !JSON.stringify(only).includes(unseen), title);
+        assert.ok(!JSON.stringify(only).includes('T-901') && !JSON.stringify(only).includes(unseen), title);
       }
     }
     assert.deepEqual(await stored(), [before], 'left as it is');
-    assert.equal((await load(`id;title;labels\n${unseen};Rotate keys;found`, { dryRun: true })).ok, false, 'by its id');
+    // By its id, as an id no task has: a new task on an upsert, nothing on an update.
+    for (const operation of ['upsert', 'insert_only', 'update_only'] as const) {
+      for (const dryRun of [true, false]) {
+        await runner.query('SAVEPOINT by_id');
+        const [hidden, absent] = [await load(`id;title;labels\n${unseen};Other;found`, { dryRun, operation }), await load(`id;title;labels\n${randomUUID()};Another;found`, { dryRun, operation })];
+        assert.deepEqual([hidden, absent].map(({ ok, inserted, updated, errors }) => [ok, inserted, updated, errors]), Array(2).fill([true, operation === 'update_only' ? 0 : 1, 0, []]), `${operation} ${dryRun}`);
+        assert.deepEqual((await stored()).find(({ id }) => id === unseen), before, 'left as it is');
+        await runner.query('ROLLBACK TO SAVEPOINT by_id');
+      }
+    }
     // Beside a task the person sees, the name means that one; two of them are named, never the third.
-    const seen = await task('Rotate  keys', null, null, 2);
+    const seen = await task('Rotate  keys', null, null, 902);
     const one = await load('title;labels\nROTATE KEYS;found', {});
     assert.deepEqual([one.ok, one.updated], [true, 1], JSON.stringify(one.errors));
     assert.deepEqual((await stored()).map(({ id, labels }) => [id, (labels ?? []).includes('found')]), [[unseen, false], [seen, true]]);
-    await task('Rotate   keys', null, null, 3);
+    await task('Rotate   keys', null, null, 903);
     const several = await load('title;labels\nROTATE KEYS;found', { dryRun: true });
-    assert.deepEqual(several.errors.map(({ code, params }) => [code, String(params?.names).split(', ').sort()]), [['CSV_UPDATE_TARGET_SHARED', ['T-2', 'T-3']]]);
+    assert.deepEqual(several.errors.map(({ code, params }) => [code, String(params?.names).split(', ').sort()]), [['CSV_UPDATE_TARGET_SHARED', ['T-902', 'T-903']]]);
   });
 }
 
@@ -254,6 +264,43 @@ async function testObjectOfASharedName() {
   });
 }
 
+/** An id of no record here, beside a name (the file of another workspace): the object is found by its name or reference. */
+async function testObjectOfAnUnknownId() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId, visible, line, task } = await seed(runner);
+    const [project] = await runner.query(`INSERT INTO portfolio_projects (tenant_id, item_number, name, status) VALUES ($1, 1, 'Atlas', 'in_progress') RETURNING id`, [tenantId]);
+    const [incident] = await runner.query(`INSERT INTO incidents (tenant_id, item_number, title, severity, detected_at) VALUES ($1, 4, 'Outage', 'major', now()) RETURNING id`, [tenantId]);
+    const objects = [['project', 'Atlas', project.id], ['contract', 'CTR-3', visible], ['spend_item', 'Hidden line', line], ['incident', 'INC-4', incident.id]];
+    const header = 'title;related_object_type;related_object_id;related_object_name';
+    const result = await importCsv(runner, tenantId, [header, ...objects.map(([type, name]) => `On ${type};${type};${randomUUID()};${name}`)].join('\n'), {});
+    assert.deepEqual([result.errors, result.inserted], [[], 4]);
+    const linked = await runner.query(`SELECT related_object_type AS type, related_object_id AS id FROM tasks WHERE tenant_id = $1`, [tenantId]);
+    assert.deepEqual(new Map(linked.map(({ type, id }: any) => [type, id])), new Map(objects.map(([type, , id]) => [type, id])));
+    const missing = await importCsv(runner, tenantId, `${header}\nNew;project;${randomUUID()};Nobody`, { dryRun: true });
+    assert.deepEqual(missing.errors.map(({ column, code }) => [column, code]), [['related_object_name', 'CSV_REFERENCE_NOT_FOUND']]);
+    // A stored task keeps its object while the file gives its id.
+    await task('Known', 'project', project.id, 90);
+    assert.equal((await importCsv(runner, tenantId, `${header}\nKnown;project;${project.id};Renamed since`, { dryRun: true })).unchanged, 1);
+  });
+}
+
+/** Two objects of one name, for a person who does not read their family: refused without naming them. */
+async function testUnreadObjectsOfASharedName() {
+  await inRolledBackTransaction(async (runner) => {
+    const { tenantId } = await seed(runner);
+    await runner.query(`INSERT INTO portfolio_projects (tenant_id, item_number, name, status) VALUES ($1, 1, 'Atlas', 'in_progress'), ($1, 2, 'Atlas', 'in_progress')`, [tenantId]);
+    const refusal = async (permissions: Record<string, string>) => (await service.import(
+      file('title;related_object_type;related_object_name\nNew;project;Atlas'), { dryRun: true, operation: 'upsert' },
+      { manager: runner.manager, tenantId, userId: null, isAdmin: false, access: { isAdmin: false, permissions } as any },
+    )).errors;
+    const [read] = await refusal({ tasks: 'admin', portfolio_projects: 'reader' });
+    assert.deepEqual([read.code, read.params?.names], ['CSV_NAME_AMBIGUOUS_AMONG', 'PRJ-1, PRJ-2']);
+    const unread = await refusal({ tasks: 'admin' });
+    assert.equal(unread.length, 1);
+    assert.ok(!JSON.stringify(unread).includes('PRJ-'), JSON.stringify(unread));
+  });
+}
+
 void runSpecs('task-csv-hidden-link.integration.spec', [
   ['hidden objects kept', testHiddenObjectsAreKept],
   ['label names no contract', testLabelNamesNoContract],
@@ -262,4 +309,6 @@ void runSpecs('task-csv-hidden-link.integration.spec', [
   ['a task the person cannot see, by its name', testUnseenTaskByName],
   ['an address two accounts have', testSharedAddress],
   ['one of two projects of a name', testObjectOfASharedName],
+  ['an object by its name beside an id of no record', testObjectOfAnUnknownId],
+  ['two objects of a name the person does not read', testUnreadObjectsOfASharedName],
 ]);

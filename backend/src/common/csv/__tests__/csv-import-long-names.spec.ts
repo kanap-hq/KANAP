@@ -23,7 +23,7 @@ async function check(stored: string[], cell: string) {
 
 (async () => {
   const found = await check(['  Atlas CRM  '], 'atlas crm');
-  assert.deepEqual([found.ok, found.updated, found.inserted], [true, 1, 0], 'outer spaces and case aside');
+  assert.deepEqual([found.ok, found.unchanged, found.inserted], [true, 1, 0], 'outer spaces and case aside');
 
   const started = process.hrtime.bigint();
   await check([`a${' '.repeat(200_000)}b`], 'Atlas');

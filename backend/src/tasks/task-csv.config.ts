@@ -382,6 +382,32 @@ function givesRelatedObjectId(row: CsvImportRow): boolean {
 }
 
 /**
+ * An id that names no object the person sees here (a file of another workspace), beside a name: the row is
+ * read by its name, as with a blank id. The id a stored task has stays its own.
+ */
+async function nameObjectsOfUnknownIds(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
+  const giving = rows.filter((row) => row.errors.length === 0 && !skippedByOperation(row, context.params.operation)
+    && givesRelatedObjectId(row) && cellText(row, 'related_object_name')
+    && cellText(row, 'related_object_id').toLowerCase() !== String(row.existingEntity?.related_object_id ?? '').toLowerCase());
+  for (const [type, { table }] of Object.entries(RELATED_OBJECT_TABLES)) {
+    const idOf = (row: CsvImportRow) => cellText(row, 'related_object_id').toLowerCase();
+    const typed = giving.filter((row) => importedObjectType(row) === type);
+    if (typed.length === 0) continue;
+    const params: unknown[] = [context.tenantId, [...new Set(typed.map(idOf).filter((id) => TASK_UUID_RE.test(id)))]];
+    const visible = type === 'incident' ? incidentVisibilitySql('o', incidentViewerForSql(context.viewer), params) : '';
+    const read: Array<{ id: string }> = await context.manager.query(
+      `SELECT o.id::text AS id FROM ${table} o WHERE o.tenant_id = $1 AND o.id = ANY($2::uuid[])${visible}`, params,
+    );
+    const known = new Set(read.map(({ id }) => id));
+    for (const row of typed) {
+      if (known.has(idOf(row))) continue;
+      row.raw = { ...row.raw, related_object_id: '' };
+      row.parsed.related_object_id = row.existingEntity?.related_object_id ?? null;
+    }
+  }
+}
+
+/**
  * The related object a row names by its name (lot I3 of 26.11.9), found at the check as at the load,
  * as `relatedObjectsByName` finds it: case aside, then accents aside for a person who reads its
  * family. A match beyond case is listed; a name nothing finds, or several, refuses the row. A row
@@ -453,7 +479,11 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
         continue;
       }
       const names = found.kind === 'many' ? found.names.join(', ') : '';
-      row.errors.push(found.kind === 'many'
+      // The records of a family the person does not read are not named.
+      const hidden = !!module && !!context.access && !reads;
+      row.errors.push(found.kind === 'many' && hidden
+        ? { row: row.rowNumber, column: 'related_object_name', message: `"${name}" may designate several records`, code: 'CSV_NAME_AMBIGUOUS', params: { value: name } }
+        : found.kind === 'many'
         ? { row: row.rowNumber, column: 'related_object_name', message: `"${name}" may designate several records: ${names}`, code: 'CSV_NAME_AMBIGUOUS_AMONG', params: { value: name, names } }
         : { row: row.rowNumber, column: 'related_object_name', message: `"${name}" was not found.`, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: name } });
     }
@@ -1092,41 +1122,8 @@ export const taskCsvConfig: CsvEntityConfig = {
     },
   ],
 
-  /** A task of a restricted incident the importer cannot see is no task: not found by its name, never named. */
+  /** A task of a restricted incident the importer cannot see is no task: found neither by its name nor by its id, never named. */
   visibleSql: (alias, context, params) => taskIncidentVisibilitySql(alias, context.viewer, params),
-
-  /**
-   * A row that names a task by id must not reach a task of a restricted incident the
-   * importer cannot see: the id reads as nonexistent, so update-only refuses the row
-   * and upsert never overwrites the hidden record.
-   */
-  beforeValidate: async (rows, context) => {
-    const viewer = context.viewer;
-    if (!viewer || viewer.isAdmin) return;
-    const ids = Array.from(new Set(rows
-      .map((row) => cellText(row, 'id'))
-      .filter((id) => TASK_UUID_RE.test(id))));
-    if (ids.length === 0) return;
-    const params: unknown[] = [context.tenantId, ids];
-    const visible = taskIncidentVisibilitySql('t', viewer, params).replace(/^\s*AND\s+/, '');
-    if (!visible) return;
-    const hiddenRows: Array<{ id: string }> = await context.manager.query(
-      `SELECT t.id::text AS id
-       FROM tasks t
-       WHERE t.tenant_id = $1
-         AND t.id = ANY($2::uuid[])
-         AND NOT (${visible})`,
-      params,
-    );
-    if (hiddenRows.length === 0) return;
-    const hidden = new Set(hiddenRows.map((row) => row.id.toLowerCase()));
-    for (const row of rows) {
-      const id = cellText(row, 'id').toLowerCase();
-      if (hidden.has(id)) {
-        row.errors.push({ row: row.rowNumber, column: 'id', message: 'Task not found' });
-      }
-    }
-  },
 
   /**
    * `-` on the related object makes the task standalone (`detachTasks`).
@@ -1137,6 +1134,7 @@ export const taskCsvConfig: CsvEntityConfig = {
    */
   afterValidate: async (rows, context) => {
     detachTasks(rows, context.params.operation);
+    await nameObjectsOfUnknownIds(rows, context);
     keepObjectsOutsideAccess(rows, context.params.operation);
     await checkIncidentIds(rows, context);
     await resolveRelatedObjects(rows, context);

@@ -1,11 +1,14 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import type { EntityManager } from 'typeorm';
+import { AuditLog } from '../../audit/audit.entity';
+import { AuditService } from '../../audit/audit.service';
 import { CsvExportService } from '../../common/csv/csv-export.service';
 import { CsvImportService } from '../../common/csv/csv-import.service';
 import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
 import { CsvResolverService } from '../../common/csv/csv-resolver.service';
 import { assert, assertSucceeded, progress, Race, runRaceSpecs, settle, sql, withRace } from '../../spend/__tests__/race-harness';
+import { ContractsService } from '../../contracts/contracts.service';
 import { TasksCsvService } from '../tasks-csv.service';
 
 // The load of the shared CSV import (lot I6 of 26.11.9, passes F and G): it works from the records it
@@ -166,10 +169,48 @@ async function aTimeEntryDoesNotWait() {
   });
 }
 
+function importContracts(manager: EntityManager, csv: string) {
+  const args: any[] = Array.from({ length: 9 }, () => undefined);
+  args[4] = new AuditService(manager.getRepository(AuditLog));
+  args[7] = { syncFromSupplier: async () => undefined };
+  const file = { buffer: Buffer.from(csv, 'utf8'), originalname: 'contracts.csv' } as Express.Multer.File;
+  return new (ContractsService as any)(...args).importCsv({ file, dryRun: false }, { manager });
+}
+
+/** Two loads of one file of new records: the second waits for the first, finds its records, and creates none. */
+async function newRecordsAreCreatedOnce() {
+  await withRace('csv-load-new', async (race) => {
+    await race.seedWith(async (runner) => {
+      await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city, base_currency) VALUES ($1, 'Fromage Co', 'FR', 'Lyon', 'EUR')`, [race.tenantId]);
+      await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Dell')`, [race.tenantId]);
+    });
+    const loads: Array<[string, string, (manager: EntityManager) => Promise<any>]> = [
+      ['tasks', 'title', (manager) => importTasks(manager, race.tenantId, 'title\nAtlas')],
+      ['contracts', 'name', (manager) => importContracts(manager, 'name;company_name;supplier_name;start_date\nAtlas;Fromage Co;Dell;2024-01-15')],
+    ];
+    for (const [table, column, load] of loads) {
+      const [first, second] = [await race.open(`first ${table}`), await race.open(`second ${table}`)];
+      const created = race.gate(first, { label: 'the record created', when: 'after', match: (text) => new RegExp(`^\\s*INSERT INTO "?${table}"?\\s*\\(`).test(text) });
+      const a = race.start(first, load);
+      assert.equal(await progress(a, { party: first, gate: created }), 'gated', 'harness: the first load pauses once it created the record');
+      const b = race.start(second, load);
+      assert.equal(await progress(b, { party: second }), 'blocked', `the second load of ${table} waits`);
+      created.release();
+      for (const [work, inserted] of [[a, 1], [b, 0]] as const) {
+        const result = await settle(work);
+        assertSucceeded(result, table);
+        assert.equal((result as any).value.inserted, inserted, `${table}: ${JSON.stringify((result as any).value.errors)}`);
+      }
+      assert.equal((await race.read(`SELECT id FROM ${table} WHERE tenant_id = $1 AND ${column} = 'Atlas'`, [race.tenantId])).length, 1, table);
+    }
+  });
+}
+
 void runRaceSpecs('Shared CSV import load lock', [
   ['a move saved before the load locks the task is kept', moveBeforeTheLockIsKept],
   ['a move saved once the load locked the task waits, then applies', moveAfterTheLockWaits],
   ['two loads crossing the same tasks wait for each other, no deadlock', crossedLoadsDoNotDeadlock],
   ['a task deleted before the lock refuses its row, not inserted again', deletedBeforeTheLockIsRefused],
   ['a time entry on a locked task does not wait', aTimeEntryDoesNotWait],
+  ['two loads of the same new records create them once', newRecordsAreCreatedOnce],
 ]);

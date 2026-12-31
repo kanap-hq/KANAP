@@ -131,7 +131,7 @@ async function families(runner: QueryRunner, tenantId: string): Promise<Family[]
       seed: (name) => runner.query(`INSERT INTO departments (tenant_id, company_id, name) VALUES ($1, $2, $3)`, [tenantId, companyId, name]),
       // The company is found by the same rule.
       header: 'company_name;name;description', row: (name, change) => `Fromage  Co;${name};${change}`,
-      load: (file, dryRun) => departments.importCsv({ file, dryRun, userId: null }, opts) as Promise<any>,
+      load: (file, dryRun) => departments.importCsv({ file, dryRun, userId: null, access: { isAdmin: true } } as any, opts) as Promise<any>,
       create: (name) => departments.create({ company_id: companyId, name } as any, undefined, opts),
     },
     {
@@ -242,6 +242,25 @@ async function testSpacesUpdate() {
   });
 }
 
+/** Another case alone: the stored name stays too, and the check says it. */
+async function testCaseKeepsTheName() {
+  await eachFamily(async (family, runner, tenantId) => {
+    await family.seed('Atlas CRM');
+    for (const dryRun of [true, false]) {
+      const result = await family.load(upload([family.header, family.row('atlas crm', 'Changed')]), dryRun);
+      assert.deepEqual([problems(result), result.inserted, result.updated], [[], 0, 1]);
+      assert.deepEqual((result.warnings ?? []).map((w) => [w.row, w.column, w.code, w.params]), [[2, columnOf(family), 'CSV_NAME_MATCHED_CASE', { name: 'atlas crm', stored: 'Atlas CRM' }]]);
+    }
+    assert.deepEqual(await namesOf(runner, family, tenantId), ['Atlas CRM']);
+    if (!family.shared) return;
+    // Found by its id, the record takes the name of the file.
+    const [{ id }] = await runner.query(`SELECT id FROM ${family.table} WHERE tenant_id = $1`, [tenantId]);
+    const renamed = await family.load(upload([`id;${family.header}`, `${id};${family.row('atlas crm', 'Changed')}`]), false);
+    assert.deepEqual([problems(renamed), renamed.warnings], [[], []]);
+    assert.deepEqual(await namesOf(runner, family, tenantId), ['atlas crm']);
+  });
+}
+
 async function testExactSpellingWins() {
   await eachFamily(async (family, runner, tenantId) => {
     for (const name of ['Atlas CRM', 'Atlas  CRM']) await family.seed(name);
@@ -318,6 +337,20 @@ async function testUnknownIdKeepsTheRecord() {
   });
 }
 
+/** A new record takes an id of its own, whatever the file writes: the id may be another workspace's record. */
+async function testNewRecordTakesItsOwnId() {
+  await eachFamily(async (family, runner, tenantId) => {
+    if (!family.shared) return;
+    const id = '7a1b7f0e-6f0f-4a53-9c1e-0a4a4b9d1c12';
+    const file = upload([`id;${family.header}`, `${id};${family.row('Atlas CRM', 'Changed')}`]);
+    for (const dryRun of [true, false]) {
+      const result = await family.load(file, dryRun);
+      assert.deepEqual([problems(result), result.inserted, result.updated], [[], 1, 0]);
+    }
+    assert.deepEqual(await runner.query(`SELECT id = $2 AS filed FROM ${family.table} WHERE tenant_id = $1`, [tenantId, id]), [{ filed: false }]);
+  });
+}
+
 async function testScreenRefusesTheName() {
   await eachFamily(async (family) => {
     if (!family.create) return;
@@ -371,6 +404,11 @@ async function testTwinCompanies() {
     };
     assert.deepEqual(await read(departments, 'company_name;name;description', 'Acme X;Finance;', 'Acme  X;Finance;'), [[], 0, 0], 'departments');
     assert.deepEqual(await read(departments, 'company_name;name;description', 'acme x;Finance;'), [[[2, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG']], 0, 0], 'a variant');
+    const reader = new DepartmentsService(undefined as any, undefined as any, new AuditService(runner.manager.getRepository(AuditLog)));
+    const unread = await reader.importCsv({
+      file: upload(['company_name;name', 'acme x;Finance']), dryRun: true, userId: null, access: { isAdmin: false, permissions: { departments: 'admin' } },
+    } as any, { manager: runner.manager });
+    assert.deepEqual(unread.errors.map(({ code, params }) => [code, params]), [['CSV_NAME_AMBIGUOUS', { value: 'acme x' }]], 'companies the person does not read');
     const centers = { load: (file: Express.Multer.File) => costCentersOf(runner).importCsv({ file, dryRun: true, language: 'en', access: { isAdmin: true, permissions: {} } } as any, { manager: runner.manager, tenantId, userId: null } as any) as Promise<any> };
     assert.deepEqual(await read(centers, 'code;name;kind;company_name', 'CC6;Center;cost_center;Acme X', 'CC7;Center;cost_center;Acme  X'), [[], 0, 0], 'cost centers');
     assert.deepEqual(await read(contracts, 'name;company_name;supplier_name;start_date', 'C;Acme  X;Dell;2024-01-15'), [[], 1, 0], 'contracts');
@@ -393,10 +431,12 @@ async function testTwinParents() {
 
 void runSpecs('import-updates-by-name', [
   ['other spaces update the stored record', testSpacesUpdate],
+  ['another case keeps the stored name', testCaseKeepsTheName],
   ['the exact spelling wins', testExactSpellingWins],
   ['several records of a name are refused', testSeveralRecordsRefused],
   ['nothing but case and spaces is set aside', testNothingElseIsSetAside],
   ['an unknown id keeps the record', testUnknownIdKeepsTheRecord],
+  ['a new record takes an id of its own', testNewRecordTakesItsOwnId],
   ['records of twin companies read back', testTwinCompanies],
   ['a process under one of two twins', testTwinParents],
   ['two spellings in one file are a duplicate', testTwoSpellingsInTheFile],

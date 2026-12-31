@@ -31,7 +31,7 @@ import {
 } from './csv-field.types';
 import { CsvResolverService, type FkNameLookup } from './csv-resolver.service';
 import { checkImportMembership, settlePendingNames } from './csv-membership';
-import { FiledNames, ImportTargets, isSharedTargetError, matchedNameWarning, sameSpelling, sharedTargetError } from '../import-targets';
+import { FiledNames, ImportTargets, isSharedTargetError, lockImport, matchedNameWarning, sameSpelling, sharedTargetError } from '../import-targets';
 import { foldKey, listedMatches, listedRefusedProposals, noteNameMatch, noteRefusedProposal, proposalFor, undoneMatch } from '../name-matching';
 import { CsvExportService, denormalizeCsvFormulaValue } from './csv-export.service';
 import { CsvJsonValidators } from './csv-json-validators';
@@ -217,6 +217,8 @@ export class CsvImportService {
 
     // Get importable fields
     const importFields = config.fields.filter((f) => f.importable !== false);
+
+    if (!params.dryRun) await lockImport(opts.manager, config.tableName);
 
     // Preload FK resolvers
     // The load locks the departments and streams it reads, the check nothing (`parentReadLock`).
@@ -719,8 +721,12 @@ export class CsvImportService {
         await this.parseField(config, field, raw, parsedRow, context, rules);
       }
 
-      // The record keeps its own id, whatever the file writes: an id nothing has, beside a name that has one.
-      if (existingEntity) for (const field of importFields) if (field.isIdentityColumn) parsedRow.parsed[field.entityProperty] = existingEntity[field.entityProperty];
+      // The record keeps its own id, and a new one takes its own: an id nothing has here may be a record of another workspace.
+      for (const field of importFields) {
+        if (!field.isIdentityColumn) continue;
+        if (existingEntity) parsedRow.parsed[field.entityProperty] = existingEntity[field.entityProperty];
+        else delete parsedRow.parsed[field.entityProperty];
+      }
       if (existingEntity) this.keepStoredRichText(importFields, raw, parsedRow, existingEntity);
       if (existingEntity && String(existingEntity.id) === String(found[i]?.id)) this.settleKey(config, raw, parsedRow, shared, context);
 
@@ -768,7 +774,7 @@ export class CsvImportService {
 
   /**
    * On a row that finds its record by the key: refused when several records may be meant
-   * (`ImportTargets`); else the record keeps its name when the file writes it with other spaces, and it is said.
+   * (`ImportTargets`); else the record keeps its name when the file writes it in another case or with other spaces, and it is said.
    */
   private settleKey(config: CsvEntityConfig, raw: Record<string, string>, row: CsvImportRow, shared: FoundRecords['shared'], context: CsvImportContext): void {
     const key = this.keyOf(config, raw);
@@ -783,7 +789,7 @@ export class CsvImportService {
     for (const property of config.upsertKey) {
       const stored = row.existingEntity[property];
       const cell = this.keyText(raw, columnOf(property));
-      if (sameSpelling(cell, stored)) continue;
+      if (cell === String(stored ?? '').trim()) continue;
       const warning = matchedNameWarning(row.rowNumber, columnOf(property), cell, String(stored));
       if (warning) row.warnings.push(warning);
       row.parsed[property] = stored;

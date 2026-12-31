@@ -39,7 +39,7 @@ import {
 import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attach.util';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
-import { ImportTargets, matchedNameWarning, sharedTargetError } from '../common/import-targets';
+import { ImportTargets, lockImport, matchedNameWarning, sharedTargetError } from '../common/import-targets';
 import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, rowsNamed, undoneMatch } from '../common/name-matching';
 import { rowsWithKey } from '../common/list-index';
 import { isYearBetween, yearRefusal } from '../common/year-range';
@@ -1581,6 +1581,8 @@ export class ContractsService {
     if (amounts.error) return { ok: false, dryRun, total: 0, inserted: 0, updated: 0, unchanged: 0, errors: [{ row: 0, message: amounts.error }], ...report };
     const rows = read.rows;
     if (rows.length === 0) return { ok: false, dryRun, total: 0, inserted: 0, updated: 0, unchanged: 0, errors: [{ row: 0, message: 'Empty CSV' }], ...report };
+
+    if (!dryRun) await lockImport(mg, 'contracts');
 
     // Preload reference maps by name/email for resolution
     type Named = { id: string; name: string; item_number?: number | string | null; code?: string | null };
