@@ -26,6 +26,7 @@ import { accountNatureRefusal } from '../item-write.util';
 import { notApplicableDimensionMessage, notApplicableValueMessage } from '../item-analytics.util';
 import { natureChangeMessage } from '../budget-file/preflight';
 import { realSummaryDeps } from './oracle/oracle-deps';
+import { ensureBudgetVersion } from '../budget-version-ensure';
 import { preflightBudgetFile } from './budget-file.fixtures';
 import {
   changeAuditRows,
@@ -346,6 +347,26 @@ async function testRules() {
   });
 }
 
+/** A version of a year out of the budget years is refused; a line that already holds one still opens the change of type. */
+async function testYearsOutOfTheBudgetYears() {
+  await inRolledBackTransaction(async (runner) => {
+    const { w, ctx } = await seed(runner);
+    const line = await seedTypeChangeLine(runner, w, { itemNumber: NUMBER + 2, years: [2026] });
+    const version = { tenantId: w.tenantId, itemId: line.id, versionName: 'Far', inputGrain: 'annual' as const, asOfDate: '2026-01-01', allocationMethod: 'default' };
+    for (const year of [2147483647, 2200, 1899, 2026.5, Number.NaN]) {
+      await assert.rejects(ensureBudgetVersion(runner.manager, 'opex', { ...version, year }), (error: any) => error.getResponse().code === 'YEAR_OUT_OF_RANGE', String(year));
+    }
+    await runner.query(
+      `INSERT INTO spend_versions (tenant_id, spend_item_id, budget_year, version_name, input_grain, as_of_date, allocation_method)
+       VALUES ($1, $2, 2147483647, 'Far', 'annual', '2026-01-01', 'default')`,
+      [w.tenantId, line.id],
+    );
+    const check = await controllers(runner).opex.changeTypeCheck(line.id, undefined, ctx);
+    assert.equal(check.first_year, 2026);
+    assert.ok(check.years.length > 1 && check.years.length <= 2199 - 2026 + 1, `${check.years.length} years offered`);
+  });
+}
+
 async function testLineWithoutBudget() {
   await inRolledBackTransaction(async (runner) => {
     const { w, ctx } = await seed(runner);
@@ -382,5 +403,6 @@ runSpecs('budget-line-type-change.integration.spec', [
   ['in place: OPEX to CAPEX and back, everything kept, numbers, tasks, search, routes, lists, chargeback, audit', testRoundTrip],
   ['in place: level, body, freezes of both types, account and dimensions', testRules],
   ['in place: a line without a budget', testLineWithoutBudget],
+  ['years out of the budget years: refused at input, a stored one still opens', testYearsOutOfTheBudgetYears],
   ['a budget file names the line by its BL number in its new type', testBudgetFile],
 ]);
