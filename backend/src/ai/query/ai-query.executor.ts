@@ -4458,7 +4458,14 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'business_processes') {
-      const row = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const process = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const people: Array<{ id: string; name: string }> = await context.manager.query(
+        `SELECT id, COALESCE(NULLIF(btrim(concat_ws(' ', first_name, last_name)), ''), email) AS name
+           FROM users WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+        [context.tenantId, [process.owner_user_id, process.it_owner_user_id].filter(Boolean)],
+      );
+      const nameOf = (id: string | null) => people.find((person) => person.id === id)?.name ?? null;
+      const row = { ...process, owner_name: nameOf(process.owner_user_id), it_owner_name: nameOf(process.it_owner_user_id) };
       return this.toDetailResult(this.mapBusinessProcess(row), row);
     }
 

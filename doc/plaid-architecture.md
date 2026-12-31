@@ -167,7 +167,13 @@ match. Each family runs in its own savepoint: one that fails is named in
 marked incomplete.
 
 `get_entity_context` takes `applications`, `assets`, `projects`, `requests`,
-`tasks` and `technologies` (`AI_CONTEXT_ENTITY_TYPES` in `ai.types.ts`).
+`tasks`, `technologies`, `utilities`, `contracts` and `business_processes`
+(`AI_CONTEXT_ENTITY_TYPES` in `ai.types.ts`). A business process comes with its
+owners, parent and sub-processes, and the applications, requests and projects its
+page lists, read by the page's own queries: those of a sub-process name it in
+`via_sub_process`. A family the person does not read is in `fields_withheld`, one
+narrowed to a Business Contributor's participation in `fields_partial`, and a
+group present with a `total` of 0 is empty.
 
 The core read tools are:
 

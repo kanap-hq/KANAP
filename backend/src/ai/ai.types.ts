@@ -160,6 +160,7 @@ export const AI_CONTEXT_ENTITY_TYPES = [
   'technologies',
   'utilities',
   'contracts',
+  'business_processes',
 ] as const;
 
 /**
