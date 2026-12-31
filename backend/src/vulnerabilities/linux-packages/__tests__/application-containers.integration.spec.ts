@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
 import type { DataSource } from 'typeorm';
 import { vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
+import { Features } from '../../../config/features';
 import { application, apply, asset, contextOf, decideServer, host, read, refused, runInventorySpec, software, type World } from '../../../inventory/__tests__/inventory.fixtures';
 import { ADVISORY_FILES, indexAddress, LinuxAdvisoriesFeedService, type LinuxFeedRuntime } from '../linux-advisories-feed.service';
 import { DEFAULT_FILE_LIMITS } from '../public-files';
@@ -105,11 +106,26 @@ async function testAnApplication(world: World) {
   const answer = await vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, ALL, null) as any;
   assert.deepEqual([answer.items[0].containers, answer.not_verified.containers.total, answer.application_containers.map((one: any) => [one.name, one.check.state, one.others])], [1, 0, [['nginx', 'examined', { npm: 2 }]]]);
 
+  // The source turned off on the External feeds page: the container says why, and is among what is not verified.
+  Features.LINUX_PACKAGES_FEED_ENABLED = false;
+  try {
+    await s.packages.judge(world.mg, world.tenantId);
+    const silent = await s.reach.ofApplication(shop, s.opts, ALL);
+    assert.deepEqual([silent.containers!.map(({ check }) => [check!.state, check!.reason, check!.release]), silent.packages, (await s.list.notVerified({}, s.opts, ALL)).containers.total], [[['not_examined', 'turned_off', 'Alpine Linux 3.20']], [], 1]);
+  } finally {
+    Features.LINUX_PACKAGES_FEED_ENABLED = true;
+  }
+  await s.packages.judge(world.mg, world.tenantId);
+  assert.deepEqual((await s.reach.ofApplication(shop, s.opts, ALL)).packages.length, 1);
+  const [again] = (await s.updates.list({}, s.opts, ALL)).items;
+  await world.mg.query(`UPDATE applications SET criticality = 'business_critical' WHERE id = $1`, [shop]);
+  assert.deepEqual([(await s.updates.list({ application_marks: 'critical' }, s.opts, ALL)).total, (await s.updates.list({ application_marks: 'external_facing' }, s.opts, ALL)).total], [1, 0]);
+
   // Who does not read the application learns that there is one, and neither its name nor its container's.
   const other = await world.mg.query(`INSERT INTO users (tenant_id, email, role_id, status) SELECT $1, 'other-containers@example.test', role_id, 'enabled' FROM users WHERE id = $2 RETURNING id`, [world.tenantId, world.userId]).then((rows: any[]) => rows[0].id);
   const narrow = { scope: { userId: other } } as any;
   assert.deepEqual((await s.updates.list({}, s.opts, narrow)).items.map((item) => [item.containers, item.applications, item.applications_hidden]), [[0, 0, 1]]);
-  assert.deepEqual([(await s.updates.detail({ update: list.items[0].id }, s.opts, narrow)).containers_list, (await s.updates.detail({ update: list.items[0].id }, s.opts, null)).containers_list], [[], null]);
+  assert.deepEqual([(await s.updates.detail({ update: again.id }, s.opts, narrow)).containers_list, (await s.updates.detail({ update: again.id }, s.opts, null)).containers_list], [[], null]);
   assert.deepEqual((await s.list.detail(cve(1), s.opts, narrow)).applications_list, []);
   await assert.rejects(vulnerabilityUpdatesAnswer(s.updates, s.reach, { application: shop }, s.opts, narrow, null), /is not an application of this workspace/, 'the assistant says no more');
   await assert.rejects(s.reach.ofApplication(shop, s.opts, narrow), /not found/);

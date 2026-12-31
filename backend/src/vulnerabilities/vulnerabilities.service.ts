@@ -25,7 +25,7 @@ import { rowAlertsSql, vulnerabilityAlertsSql } from './vulnerability-alerts';
 import { mayBeFixedRowSql, numbersInUse, withoutNumber, type WithoutNumber } from './exact-number';
 import { publishedNamingCount, vulnerabilitySearchStates, type VulnerabilitySearchState } from './vulnerability-search-state';
 import { readDistributions } from './distribution-platforms';
-import { distributionReadings } from './linux-packages/linux-advisories-feed.service';
+import { distributionReadings, linuxPackagesOn } from './linux-packages/linux-advisories-feed.service';
 import { BEHIND } from './inventory-links';
 import { withWarning, type SourceWarning } from './vulnerability-source-state';
 import { packagesInServiceSql, readContainers, type ContainerOf } from './linux-packages/package-counts';
@@ -40,7 +40,7 @@ import { MATCH_SOURCES, NOT_RATED, severityOf, VULNERABILITY_STATES, type MatchB
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
 import { cumulativeMonthSql } from './windows-cumulative-updates';
-import { firstApplications, firstNames, namedServers, readableApplications, topCriticality, type ReadableApplication } from './vulnerability-reach-names';
+import { APPLICATION_MARKS, firstApplications, firstNames, markedApplications, namedServers, readableApplications, topCriticality, type ReadableApplication } from './vulnerability-reach-names';
 import { notVerified, softwareAskedAbout, softwareWithoutIdentifier, type NotVerified, type NotVerifiedScope } from './vulnerability-not-verified';
 import { everyKind, isSoftwareKind, softwareReference, softwareReferenceSql, SOFTWARE_KINDS, type SoftwareKind } from '../technologies/software-kind';
 import { applicationsOfSoftware, type SoftwareApplication } from '../technologies/software-applications';
@@ -84,6 +84,12 @@ export type VulnerabilityFilters = {
    * direct link. An unknown application, or one the user does not read, is a 400.
    */
   application?: unknown;
+  /**
+   * `critical` (the highest business criticality of the workspace), `external_facing` (open to the Internet), or both,
+   * comma separated: the rows of the applications the user reads that have one of these marks, as `application` keeps
+   * them. Anything else, or a user who reads no application, is a 400.
+   */
+  application_marks?: unknown;
   /**
    * `1`: the rows whose technology touches the estate (installed on an asset in service or declared
    * by an application in service, `technologyInEstateSql`), as the home tile counts them. `0` or
@@ -511,7 +517,7 @@ export type RowToUpdate = RowKey & {
 export const updateLinkKey = (link: LinkKey) => JSON.stringify([link.technology_id, link.technology_version_id, link.installed_version]);
 
 /** The filters and the columns that pick a software and where it is. The others pick vulnerabilities. */
-const SOFTWARE_FILTERS = ['technology', 'technologies', 'editor', 'kind', 'version', 'asset', 'application', 'estate'];
+const SOFTWARE_FILTERS = ['technology', 'technologies', 'editor', 'kind', 'version', 'asset', 'application', 'application_marks', 'estate'];
 const pickFilters = (filters: object, ofSoftware: boolean) => Object.fromEntries(Object.entries(filters).filter(([key]) => SOFTWARE_FILTERS.includes(key) === ofSoftware));
 
 /** The grid's filter model, empty when it cannot be read. */
@@ -835,7 +841,7 @@ export async function vulnerabilitySourceReadings(mg: Pick<EntityManager, 'query
     comparison: await failedComparison(mg, tenantId),
     items: await vulnerabilityFeedSources(mg),
     signals: await vulnerabilitySignalSources(mg),
-    distributions: Features.VULNERABILITY_FEED_ENABLED
+    distributions: linuxPackagesOn()
       ? (await distributionReadings(mg)).map(({ source, last_success_at, last_attempt_at, failing }) => withWarning({ source, last_success_at, last_attempt_at, failing, enabled: true }))
       : [],
   };
@@ -941,6 +947,17 @@ export class VulnerabilitiesService {
     return ids;
   }
 
+  /** The applications `application_marks` asks for, none when no application has the mark; null without that filter. */
+  private async markedIds(mg: EntityManager, tenantId: string, filters: VulnerabilityFilters, applications: ApplicationsAccess): Promise<string[] | null> {
+    const asked = commaList(filters.application_marks);
+    if (asked.length === 0) return null;
+    const marks = APPLICATION_MARKS.filter((mark) => asked.includes(mark));
+    if (marks.length < new Set(asked).size) throw new BadRequestException(`application_marks must be ${APPLICATION_MARKS.join(' or ')}, or both.`);
+    // "None" would read as "nothing to fix" to a person who cannot see which applications are.
+    if (!applications) throw new BadRequestException('application_marks needs the right to read applications.');
+    return markedApplications(mg, tenantId, marks, applications);
+  }
+
   /**
    * The WHERE clause of the filters, on `tv` (rows), `t` (technologies), `c` (cache) and `r` (CVE.org
    * record). `applications` is what the user reads: the application filters stay inside it.
@@ -981,6 +998,8 @@ export class VulnerabilitiesService {
     if (assets.length) where.push(rowOnAssetsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'asset', assets, applications)) }, 'tv', link));
     const apps = commaList(filters.application);
     if (apps.length) where.push(rowOnApplicationsSql({ tenant: '$1', ids: push(await this.subjectIdsOrThrow(mg, tenantId, 'application', apps, applications)) }, 'tv', link));
+    const marked = await this.markedIds(mg, tenantId, filters, applications);
+    if (marked) where.push(marked.length ? rowOnApplicationsSql({ tenant: '$1', ids: push(marked) }, 'tv', link) : 'false');
     if (estateChoice(filters.estate)) where.push(technologyInEstateSql('tv'));
     if (filters[ROWS_LEFT]) where.push(`tv.id = ANY(${push(filters[ROWS_LEFT].rows)}::uuid[])`);
     if (filters[CVES_ALERTED]) where.push(`NOT tv.cve_id = ANY(${push(filters[CVES_ALERTED])}::text[])`);
@@ -991,7 +1010,7 @@ export class VulnerabilitiesService {
     if (source) where.push(SOURCE_SQL[source]);
     const grid = await this.gridClauses(mg, tenantId, filters.filters, push, applications, link);
     where.push(...grid.clauses);
-    const alerts = mode !== 'all' && !assets.length && !apps.length && !grid.onSubjects ? (mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`) : null;
+    const alerts = mode !== 'all' && !assets.length && !apps.length && !marked && !grid.onSubjects ? (mode === 'included' ? ROW_ALERTS : `NOT ${ROW_ALERTS}`) : null;
     // What a record of the text carries is judged on its own links, as under a filter on it.
     if (text?.carried) where.push(`(${alerts ? `(${text.named} AND ${alerts})` : text.named} OR ${text.carried})`);
     else where.push(...(text ? [text.named] : []), ...(alerts ? [alerts] : []));
@@ -1099,6 +1118,8 @@ export class VulnerabilitiesService {
         on.push({ ...await carriersOfSubjects(mg, tenantId, kind, ids), applications: kind === 'application' ? ids : [] });
       }
     }
+    const marked = await this.markedIds(mg, tenantId, filters, applications);
+    if (marked) on.push({ ...await carriersOfSubjects(mg, tenantId, 'application', marked), applications: marked });
     return on;
   }
 
@@ -1405,6 +1426,8 @@ export class VulnerabilitiesService {
         subjects.push(new Set(await linksOn(kind, ids)));
       }
     }
+    const marked = await this.markedIds(mg, tenantId, filters, applications);
+    if (marked) subjects.push(new Set(await linksOn('application', marked)));
     const versions = new Set(rows.filter((row) => row.shown).map((row) => rowKey(row.technology_id, row.technology_version_id)));
     const carried = new Set(text?.subjects ? [...await linksOn('asset', text.subjects.assets), ...await linksOn('application', text.subjects.applications)] : []);
     return { rows: rows.filter((row) => versions.has(rowKey(row.technology_id, row.technology_version_id))), subjects, carried };

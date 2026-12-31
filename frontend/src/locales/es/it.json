@@ -710,6 +710,10 @@
         "1y": "Menos de un año",
         "older1y": "Más de un año"
       },
+      "applicationMarks": {
+        "label": "Aplicaciones",
+        "all": "Todas"
+      },
       "exploited": {
         "badge": "Explotada activamente",
         "tooltip": "Explotada activamente: incluida por la CISA (Estados Unidos) y/o la Unión Europea.",
@@ -1205,6 +1209,7 @@
           "no_system_server": "Paquetes sin examinar: el inventario no indica la distribución Linux de este servidor.",
           "not_examined": "Paquetes sin examinar: esta versión de Kadratis no cubre {{release}}.",
           "incomplete_advisories": "Paquetes sin examinar: los avisos públicos que lee Kadratis (OSV) no tienen todas las actualizaciones publicadas para {{release}}.",
+          "turned_off": "Paquetes sin examinar: la fuente «Paquetes Linux» está desactivada, en la página Fuentes externas.",
           "not_read": "Paquetes aún sin examinar: avisos aún por leer ({{release}}).",
           "kernelMissing": {
             "foreign": "Kernel sin examinar: no es uno de los de la distribución.",
@@ -1269,6 +1274,7 @@
           "failed": "el examen ha fallado",
           "not_examined": "{{release}} no compatible",
           "incomplete_advisories": "avisos públicos incompletos para {{release}}",
+          "turned_off": "fuente «Paquetes Linux» desactivada",
           "not_read": "avisos aún por leer"
         },
         "whyHint": {

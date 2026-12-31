@@ -1351,6 +1351,7 @@
       "vulnerability_feed_enabled": "Lecture des vulnérabilités",
       "cve_list_feed_enabled": "Lecture de la liste CVE.org",
       "kadratis_feed_enabled": "Lecture des correctifs annoncés par les éditeurs",
+      "linux_packages_feed_enabled": "Lecture des paquets Linux",
       "technology_catalog_sync_enabled": "Lecture du catalogue des technologies",
       "nvd_api_key_set": "Clé d'API NVD définie",
       "nvd_api_key_replaced": "Clé d'API NVD remplacée",
@@ -4290,9 +4291,9 @@
     "cveList": "Liste publiée des CVE (CVE.org)",
     "kadratis": "Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0)",
     "kadratisHint": "La source Kadratis ajoute des correctifs éditeur : Amazon Corretto, Cisco, Docker, Grafana, Keycloak, NGINX, Node.js, Red Hat, Redis, Spring et d'autres.",
+    "linuxPackages": "Paquets Linux",
+    "linuxPackagesHint": "Cette source ajoute les correctifs des distributions Linux : Ubuntu, Debian, Red Hat, AlmaLinux, SUSE et Alpine.",
     "distributions": {
-      "title": "Paquets Linux",
-      "hint": "Lus pour les distributions des serveurs dont l'inventaire liste les paquets, et des conteneurs des applications. Ces listes de paquets restent sur cette installation.",
       "ubuntu": "Ubuntu, par Canonical (CC BY-SA 4.0)",
       "debian": "Debian, par OSV.dev (CC BY 4.0)",
       "redhat": "Red Hat, par OSV.dev (CC BY 4.0)",
@@ -4302,7 +4303,7 @@
     },
     "technologyCatalog": "Catalogue des technologies (endoflife.date)",
     "cveListNeedsVulnerabilities": "La liste de CVE.org est lue avec les vulnérabilités : activez-les d'abord.",
-    "kadratisNeedsVulnerabilities": "Cette source est lue avec les vulnérabilités : activez-les d'abord.",
+    "sourceNeedsVulnerabilities": "Cette source est lue avec les vulnérabilités : activez-les d'abord.",
     "firstReadingStarted": "La première lecture a démarré. Elle peut prendre plusieurs minutes.",
     "reading": {
       "never": "Pas encore lu",

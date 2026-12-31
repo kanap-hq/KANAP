@@ -478,6 +478,7 @@ Die Seite [Schwachstellen](../vulnerabilities.md), ihre E-Mail-Benachrichtigunge
 | `KEV_FEED_URL` | Adresse eines Spiegels des CISA-Katalogs bekannter ausgenutzter Schwachstellen. Standard ist der GitHub-Spiegel der CISA, weil `www.cisa.gov` Adressen von Rechenzentren abweist. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Adresse eines Spiegels der täglichen EPSS-Werte. EPSS ist bei [FIRST](https://www.first.org/epss) beschrieben. | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Adresse eines Spiegels der europäischen Schwachstellendatenbank der ENISA (europäischer Katalog und EUVD-Zuordnung). | `https://euvdservices.enisa.europa.eu` |
+| `LINUX_PACKAGES_FEED_ENABLED` | Schaltet nur die Korrekturen der Pakete der Linux-Distributionen aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
 | `LINUX_PACKAGES_FEED_URL` | Ein Spiegel der Hinweise und Paketlisten der Linux-Distributionen: eine http(s)-Adresse oder der absolute Pfad eines Ordners, der im Container `api` eingebunden ist. Siehe [Linux-Pakete von einem Spiegel](#linux-packages-mirror). | *nicht gesetzt* |
 | `KADRATIS_FEED_ENABLED` | Schaltet nur die von Herstellern angekündigten Korrekturen aus (`false`), während die anderen Quellen weiterlaufen. | Der Wert von `VULNERABILITY_FEED_ENABLED` |
 | `KADRATIS_FEED_URL` | Adresse eines Spiegels der Kadratis-Hinweise: der Ordner, der `feed.json.gz` und `feed.json.gz.sig` unverändert bereitstellt, ohne den Header `Content-Encoding`. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
@@ -497,7 +498,7 @@ Hinweise:
 - Ein Server ohne Netzzugang liest die Liste aus einer Datei: Tragen Sie ihren Pfad in `CVE_LIST_EXPORT_URL` ein und legen Sie dort so oft Sie möchten einen neuen Export ab. Die Daten sind so aktuell wie die zuletzt abgelegte Datei, und Kadratis zeigt das Datum dieser Datei als Datum des Lesens an.
 - Eine leere Spiegeladresse behält die Standardadresse. Eine Quelle, die der Server nicht erreicht, lässt ihre Spalten unverändert und wird in der Zusammenfassung der Aufgabe genannt. Die anderen Quellen laufen weiter.
 - Die E-Mail-Benachrichtigungen setzen außerdem einen eingerichteten E-Mail-Versand voraus (Resend oder SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED` und `NVD_API_KEY` lassen sich auch auf der Seite [Externe Datenquellen](../external-feeds.md) festlegen, die sie sofort anwendet. Ein in dieser Datei festgelegter Wert hat Vorrang und wird dort gesperrt angezeigt.
 - Starten Sie die API nach einer Änderung dieser Werte in der Datei neu.
 
 ### Linux-Pakete von einem Spiegel { #linux-packages-mirror }
@@ -731,6 +732,7 @@ S3_FORCE_PATH_STYLE=false
 # EUVD_BASE_URL=
 # KADRATIS_FEED_ENABLED=
 # KADRATIS_FEED_URL=
+# LINUX_PACKAGES_FEED_ENABLED=
 # LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=
 # CVE_LIST_EXPORT_URL=
@@ -897,7 +899,7 @@ Nur erforderlich, wenn die entsprechende Funktion aktiviert ist.
 | `epss.empiricalsecurity.com` oder Ihr Spiegel | 443 | Tägliche EPSS-Werte | Wenn `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu` oder Ihr Spiegel | 443 | Europäische Schwachstellendatenbank (ENISA): europäischer Katalog und EUVD-Kennungen | Wenn `VULNERABILITY_FEED_ENABLED=true` |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | Die CVE.org-Liste (von den Herstellern geschriebene Einträge) | Wenn `VULNERABILITY_FEED_ENABLED=true`, außer bei `CVE_LIST_FEED_ENABLED=false` oder wenn `CVE_LIST_EXPORT_URL` einen Spiegel nennt |
-| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine sowie die Paketlisten von Ubuntu, Debian und Alpine | Wenn `VULNERABILITY_FEED_ENABLED=true` und ein Inventar die Pakete von Linux-Servern aufführt oder eine Anwendung Container hat, außer wenn `LINUX_PACKAGES_FEED_URL` einen Spiegel nennt |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine sowie die Paketlisten von Ubuntu, Debian und Alpine | Wenn `VULNERABILITY_FEED_ENABLED=true` und ein Inventar die Pakete von Linux-Servern aufführt oder eine Anwendung Container hat, außer wenn `LINUX_PACKAGES_FEED_ENABLED=false` gesetzt ist oder `LINUX_PACKAGES_FEED_URL` einen Spiegel nennt |
 | `endoflife.date` oder Ihr Spiegel | 443 | Versionen und Supportende-Daten des Technologiekatalogs | Wenn `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Jährliche Wechselkurse | Optional |
 | `open.er-api.com` | 443 | Tageswechselkurse | Optional |

@@ -13,6 +13,12 @@ import { saidByOwnServersSql } from './vulnerability-reach-counts';
  * another source wrote holds it, or when the CVE came after the inventory wrote it.
  */
 
+/**
+ * `newly_concerned_at` of a row the switch of a source wrote (`matchTenant`, `silent`): no e-mail tells of it,
+ * and whatever happens to it later is news as on any other row. A date no row has.
+ */
+export const WRITTEN_QUIETLY = `'epoch'::timestamptz`;
+
 /** What the last run left the workspace `$1` behind by (`Behind`, `nvd-feed.service.ts`): null when it did all of it. */
 export const BEHIND = `cursor->'behind'->($1::uuid)::text`;
 

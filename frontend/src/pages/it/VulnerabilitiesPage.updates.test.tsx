@@ -136,6 +136,27 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     expect(grid.props!.initialState.filter.filterModel).toEqual(filters);
   });
 
+  it('keeps the critical applications and those open to the Internet, both views alike', async () => {
+    renderPage('/it/vulnerabilities?view=updates&application_marks=critical,unknown');
+    expect([grid.props!.extraParams, grid.props!.extraNarrows]).toEqual([{ alerts: 'included', application_marks: 'critical' }, true]);
+    const toolbar = render(themed(grid.props!.toolbarExtras));
+    const field = screen.getByRole('combobox', { name: 'Applications' });
+    expect(field).toHaveTextContent('Critical');
+    fireEvent.mouseDown(field);
+    fireEvent.click(await screen.findByRole('option', { name: 'Open to the Internet' }));
+    await waitFor(() => expect(grid.props!.extraParams).toEqual({ alerts: 'included', application_marks: 'critical,external_facing' }));
+    expect(new URLSearchParams(screen.getByTestId('location').textContent!.split('?')[1]).get('application_marks')).toBe('critical,external_facing');
+    toolbar.unmount();
+    fireEvent.click(screen.getByRole('tab', { name: 'Vulnerabilities' }));
+    await waitFor(() => expect(grid.props!.endpoint).toBe('/vulnerabilities'));
+    expect([grid.props!.extraParams, grid.props!.extraNarrows]).toEqual([{ alerts: 'included', application_marks: 'critical,external_facing' }, true]);
+    await column('version').filterParams.getValues({ context: { getQueryState: () => ({ filters: {} }) } });
+    expect(getMock).toHaveBeenCalledWith('/vulnerabilities/filter-values', expect.objectContaining({ params: { fields: 'version', alerts: 'included', application_marks: 'critical,external_facing' } }));
+    act(() => grid.props!.onResetFilters());
+    await waitFor(() => expect(grid.props!.extraParams).toEqual({ alerts: 'included' }));
+    expect(screen.getByTestId('location')).not.toHaveTextContent('application_marks');
+  });
+
   it('says the version installed, the version to move to and what it closes, in the order of the server', () => {
     renderPage();
     expect((grid.props!.columns as any[]).every((col) => col.sortable === false)).toBe(true);

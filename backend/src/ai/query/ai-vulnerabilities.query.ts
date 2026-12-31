@@ -713,9 +713,15 @@ export async function readAiVulnerabilityFeeds(mg: Pick<EntityManager, 'query'>,
   }));
 }
 
-/** What the rows leave out when servers or containers have packages to update: their vulnerabilities are read by package. Nothing otherwise. */
+/** What the rows leave out: the vulnerabilities of the packages of servers and containers, read by package, or by nobody while their source is turned off. Nothing without them. */
 export async function readAiLinuxPackagesNote(mg: Pick<EntityManager, 'query'>, tenantId: string): Promise<{ linux_packages?: string }> {
-  const [row] = await mg.query(`SELECT count(*)::int AS n FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')}))`, [tenantId]);
+  const [row] = await mg.query(
+    `SELECT (SELECT count(*) FROM package_updates p WHERE p.tenant_id = $1 AND p.id = ANY(ARRAY(${packagesInServiceSql('$1')})))::int AS n,
+            (EXISTS (SELECT 1 FROM asset_external_links h WHERE h.tenant_id = $1 AND h.package_check->>'reason' = 'turned_off')
+              OR EXISTS (SELECT 1 FROM application_sboms s WHERE s.tenant_id = $1 AND s.package_check->>'reason' = 'turned_off')) AS turned_off`,
+    [tenantId],
+  );
+  if (row?.turned_off) return { linux_packages: 'The packages of Linux servers and containers are not examined, as the Linux packages source is turned off on the External feeds page: their vulnerabilities are missing here.' };
   return row?.n > 0
     ? { linux_packages: `The vulnerabilities of the packages of Linux servers and containers (${row.n} packages to update in the workspace) are not in these rows and not in this total: get_vulnerability_updates gives them.` }
     : {};

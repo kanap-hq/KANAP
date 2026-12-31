@@ -1351,6 +1351,7 @@
       "vulnerability_feed_enabled": "Vulnerabilities read",
       "cve_list_feed_enabled": "CVE.org list read",
       "kadratis_feed_enabled": "Reading of the fixes announced by vendors",
+      "linux_packages_feed_enabled": "Reading of the Linux packages",
       "technology_catalog_sync_enabled": "Technology catalog read",
       "nvd_api_key_set": "NVD API key set",
       "nvd_api_key_replaced": "NVD API key replaced",
@@ -4290,9 +4291,9 @@
     "cveList": "Published CVE list (CVE.org)",
     "kadratis": "Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)",
     "kadratisHint": "The Kadratis source adds vendor fixes: Amazon Corretto, Cisco, Docker, Grafana, Keycloak, NGINX, Node.js, Red Hat, Redis, Spring and others.",
+    "linuxPackages": "Linux packages",
+    "linuxPackagesHint": "This source adds the fixes of the Linux distributions: Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine.",
     "distributions": {
-      "title": "Linux packages",
-      "hint": "Read for the distributions of the servers whose inventory lists their packages, and of the containers of the applications. These lists of packages stay on this installation.",
       "ubuntu": "Ubuntu, by Canonical (CC BY-SA 4.0)",
       "debian": "Debian, through OSV.dev (CC BY 4.0)",
       "redhat": "Red Hat, through OSV.dev (CC BY 4.0)",
@@ -4302,7 +4303,7 @@
     },
     "technologyCatalog": "Technology catalog (endoflife.date)",
     "cveListNeedsVulnerabilities": "The CVE.org list is read with the vulnerabilities: turn them on first.",
-    "kadratisNeedsVulnerabilities": "This source is read with the vulnerabilities: turn them on first.",
+    "sourceNeedsVulnerabilities": "This source is read with the vulnerabilities: turn them on first.",
     "firstReadingStarted": "The first reading has started. It can take several minutes.",
     "reading": {
       "never": "Not read yet",

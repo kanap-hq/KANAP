@@ -8821,6 +8821,10 @@
     "application": null,
     "applicationId": null,
     "application_id": null,
+    "application_marks": [
+      "critical",
+      "external_facing"
+    ],
     "application_role": [
       "source",
       "target",

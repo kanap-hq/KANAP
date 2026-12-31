@@ -710,6 +710,10 @@
         "1y": "Less than a year",
         "older1y": "More than a year"
       },
+      "applicationMarks": {
+        "label": "Applications",
+        "all": "All"
+      },
       "exploited": {
         "badge": "Actively exploited",
         "tooltip": "Actively exploited: listed by CISA (United States) and/or the European Union.",
@@ -1205,6 +1209,7 @@
           "no_system_server": "Packages not examined: the inventory does not name the Linux distribution of this server.",
           "not_examined": "Packages not examined: this version of Kadratis does not cover {{release}}.",
           "incomplete_advisories": "Packages not examined: the public advisories Kadratis reads (OSV) do not have every update published for {{release}}.",
+          "turned_off": "Packages not examined: the Linux packages source is turned off, on the External feeds page.",
           "not_read": "Packages not examined yet: advisories still to be read ({{release}}).",
           "kernelMissing": {
             "foreign": "Kernel not examined: it is not one of the distribution's.",
@@ -1269,6 +1274,7 @@
           "failed": "the examination failed",
           "not_examined": "{{release}} not covered",
           "incomplete_advisories": "incomplete public advisories for {{release}}",
+          "turned_off": "Linux packages source turned off",
           "not_read": "advisories still to be read"
         },
         "whyHint": {

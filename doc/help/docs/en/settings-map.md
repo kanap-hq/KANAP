@@ -72,7 +72,7 @@ The [All settings](all-settings.md) page of the application leads to the same pa
 |---|---|---|---|
 | Administration > Installation > **Email** | SMTP server · Resend · Server address · Port · Implicit TLS · User name · Sender · API key | The Administrator role and access to all data | [Email](email.md) |
 | Administration > Installation > **Security** | Sessions and links · Inactivity before sign-out · Password reset link · Invitation link · Retention · Sign-in events | The Administrator role and access to all data | [Security](security.md) |
-| Administration > Installation > **External feeds** | Vulnerabilities (NVD, CISA, EPSS, ENISA) · Published CVE list (CVE.org) · Fixes announced by vendors, by Kadratis (CC BY-SA 4.0) · Technology catalog (endoflife.date) · NVD API key | The Administrator role and access to all data | [External feeds](external-feeds.md) |
+| Administration > Installation > **External feeds** | Vulnerabilities (NVD, CISA, EPSS, ENISA) · Published CVE list (CVE.org) · Fixes announced by vendors, by Kadratis (CC BY-SA 4.0) · Linux packages · Technology catalog (endoflife.date) · NVD API key | The Administrator role and access to all data | [External feeds](external-feeds.md) |
 | Administration > Installation > **Scheduled tasks** | Schedule · Enabled · Last run · Run now | The Administrator role and access to all data | [Scheduled Tasks](scheduled-tasks.md) |
 | Administration > Installation > **Configuration file** | Set in the file · Set on the screen · Default value · Filter the variables | The Administrator role and access to all data | [Configuration file](on-premise/configuration-file.md) |
 

@@ -1,7 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import { EventLoopShare } from '../../common/event-loop-share';
 import { withTenant } from '../../common/tenant-runner';
+import { feedSwitchNow } from '../../installation/feeds-installation-settings';
+import { InstallationSettingsService } from '../../installation/installation-settings.service';
 import { connectionsFirst, operatingSystemOf } from '../../inventory/inventory-plan';
 import { withoutNestedLoops } from '../../inventory/inventory-statement';
 import { INVENTORY_HOST_TYPE } from '../../inventory/inventory.types';
@@ -24,7 +26,7 @@ import type { PackageFamily } from './package-version-order';
  * - `partial`: the inventory, or the file of a container, lists some packages, and not those every system has: they
  *   answer for nothing. The image of a single program, without a C library, is one of them, and so is a file with more
  *   versions of a package than an image has, which are not all kept;
- * - `not_examined`: Kadratis does not read the advisories of its distribution;
+ * - `not_examined`: Kadratis does not read the advisories of its distribution, or their source is turned off;
  * - `not_read`: it does, and has not read them yet;
  * - `failed`: the judgement of this container alone did not succeed.
  * Without a list of packages there is no judgement at all (null).
@@ -34,9 +36,10 @@ export type PackageCheck = {
   /**
    * - `incomplete_advisories`: not examined, although advisories exist: the ones Kadratis can read lack updates the
    *   distribution published;
+   * - `turned_off`: not examined, as the installation turned off the packages of the Linux distributions;
    * - `many_versions`: partial, as the file has more versions of a package than are kept.
    */
-  reason?: 'incomplete_advisories' | 'many_versions';
+  reason?: 'incomplete_advisories' | 'turned_off' | 'many_versions';
   /** Null: the inventory of a server, or the list of components of a container, does not name its system. */
   release: string | null;
   packages: number;
@@ -59,6 +62,8 @@ export type PackageCheck = {
 };
 
 export type LinuxJudgement = {
+  /** False: the source is turned off. What changed of judge is then no news (`matchTenant`, `silent`). */
+  on: boolean;
   servers: number;
   updates: number;
   raised: RaisedCve[];
@@ -83,8 +88,8 @@ type Host = {
 };
 /** A container of an application in service, from its list of components. */
 type Container = { id: string; label: string | null; release: LinuxRelease | null; packages: number; libraries: string[]; cut: boolean };
-/** What one pass judges: the servers or not, these containers, and those said to have failed. */
-type Pass = { servers: boolean; containers: Container[]; failed: Container[] };
+/** What one pass judges: the servers or not, these containers, and those said to have failed; nothing while the source is turned off (`on`). */
+type Pass = { on: boolean; servers: boolean; containers: Container[]; failed: Container[] };
 /** What one release is judged for: its servers, then its containers, both named by their place in that order. */
 type Carriers = { hosts: Host[]; containers: Container[] };
 type PackageRow = { name: string; publisher: string | null; version: string; on: number[] };
@@ -108,6 +113,9 @@ type Tally = { names: string[]; unrecognised: number; open: Set<PackageVerdict>;
  *
  * It runs in the vulnerability feed's pass, before the matching, and after an inventory was read or
  * applied. No e-mail speaks of a package.
+ *
+ * Turned off on the External feeds page, no package is judged: the lines go, every server and container says why, and
+ * its system and its products are compared with the other sources again (`NvdFeedService.followLinuxSwitch`).
  */
 @Injectable()
 export class LinuxPackagesService {
@@ -120,7 +128,13 @@ export class LinuxPackagesService {
     private readonly dataSource: DataSource,
     private readonly feed: LinuxAdvisoriesFeedService,
     private readonly matcher: VulnerabilityMatchService,
+    /** The switch as stored now, whichever process moved it. Specs that build the service by hand leave it out. */
+    @Optional() private readonly settings?: InstallationSettingsService,
   ) {}
+
+  private on(): Promise<boolean> {
+    return feedSwitchNow(this.settings, 'linux_packages_feed_enabled');
+  }
 
   /** Reads what the distributions publish, for the releases the workspaces `tenantIds` have. One reading at a time; it never throws. */
   collect(tenantIds: () => Promise<string[]>, runtime: LinuxFeedRuntime = defaultLinuxFeedRuntime()): Promise<LinuxFeedSummary[]> {
@@ -137,13 +151,14 @@ export class LinuxPackagesService {
   }
 
   private async readAll(tenantIds: () => Promise<string[]>, runtime: LinuxFeedRuntime): Promise<LinuxFeedSummary[]> {
+    if (!(await this.on())) return [];
     const estate: LinuxEstate = { releases: new Set(), kernels: new Set() };
     for (const tenantId of await tenantIds()) {
       const own = await withTenant(this.dataSource, tenantId, (mg) => this.estate(mg, tenantId));
       for (const release of own.releases) estate.releases.add(release);
       for (const kernel of own.kernels) estate.kernels.add(kernel);
     }
-    return estate.releases.size > 0 ? this.feed.collect(estate, runtime) : [];
+    return estate.releases.size > 0 ? this.feed.collect(estate, runtime, () => this.on()) : [];
   }
 
   /** The releases of the servers and containers of one workspace whose packages are known, and the kernels of Ubuntu its servers have. */
@@ -202,25 +217,27 @@ export class LinuxPackagesService {
    */
   async judge(mg: EntityManager, tenantId: string): Promise<LinuxJudgement> {
     await mg.query(`SELECT pg_advisory_xact_lock(hashtext('linux-packages'), hashtext($1))`, [tenantId]);
+    // Once the lock is held: the last judgement written follows the switch.
+    const on = await this.on();
     const containers = await this.containers(mg, tenantId);
     try {
-      return await this.attempt(mg, tenantId, { servers: true, containers, failed: [] });
+      return await this.attempt(mg, tenantId, { on, servers: true, containers, failed: [] });
     } catch (error: any) {
       if (containers.length === 0) throw error;
       this.logger.warn(`[linux-packages] judged again without the containers that fail: ${String(error?.message ?? error).slice(0, 300)}`);
     }
     const sound = await this.judgeable(mg, tenantId, containers);
     try {
-      return await this.attempt(mg, tenantId, { servers: true, containers: sound, failed: containers.filter((one) => !sound.includes(one)) });
+      return await this.attempt(mg, tenantId, { on, servers: true, containers: sound, failed: containers.filter((one) => !sound.includes(one)) });
     } catch (error) {
       if (sound.length === 0) throw error;
-      return this.attempt(mg, tenantId, { servers: true, containers: [], failed: containers });
+      return this.attempt(mg, tenantId, { on, servers: true, containers: [], failed: containers });
     }
   }
 
   /** The containers that can be judged: each half is tried, down to the ones that fail alone. Nothing a trial writes is kept. */
   private async judgeable(mg: EntityManager, tenantId: string, containers: Container[]): Promise<Container[]> {
-    const passed = await this.attempt(mg, tenantId, { servers: false, containers, failed: [] }, false).then(() => true, () => false);
+    const passed = await this.attempt(mg, tenantId, { on: true, servers: false, containers, failed: [] }, false).then(() => true, () => false);
     if (passed || containers.length === 1) return passed ? containers : [];
     const middle = Math.ceil(containers.length / 2);
     return [...await this.judgeable(mg, tenantId, containers.slice(0, middle)), ...await this.judgeable(mg, tenantId, containers.slice(middle))];
@@ -253,6 +270,7 @@ export class LinuxPackagesService {
     /** The servers or the containers of a release that can be judged; what is said of the others is written. */
     const place = <T extends Host | Container>(one: T, kept: (carriers: Carriers) => T[]) => {
       if (!one.release) said(one, 'not_examined', lacksAdvisories(one.label) ? 'incomplete_advisories' : undefined);
+      else if (!pass.on) said(one, 'not_examined', 'turned_off');
       else if (!readable.releases.has(one.release.label)) {
         waiting = true;
         said(one, 'not_read');
@@ -266,7 +284,8 @@ export class LinuxPackagesService {
     for (const container of pass.failed) said(container, 'failed');
     for (const container of pass.containers) {
       // Another image than a system's, or a list that lacks most of it: what it does not name is not known.
-      if (container.release && container.cut) said(container, 'partial', 'many_versions');
+      if (!pass.on) place(container, (carriers) => carriers.containers);
+      else if (container.release && container.cut) said(container, 'partial', 'many_versions');
       else if (container.release && !container.libraries.includes(SYSTEM_PACKAGE[container.release.family])) said(container, 'partial');
       else place(container, (carriers) => carriers.containers);
     }
@@ -291,7 +310,7 @@ export class LinuxPackagesService {
     await this.writeLines(mg, tenantId, lines, share);
     const technologies = await this.writeChecks(mg, tenantId, checks);
     await this.writeCounts(mg, tenantId);
-    return { servers: checks.size, updates: lines.length, raised, technologies, waiting };
+    return { on: pass.on, servers: checks.size, updates: lines.length, raised, technologies, waiting };
   }
 
   /** Counts the flaws of the packages to update again: a severity or an exploitation may have changed since. */

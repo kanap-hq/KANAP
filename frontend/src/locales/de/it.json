@@ -710,6 +710,10 @@
         "1y": "Weniger als ein Jahr",
         "older1y": "Mehr als ein Jahr"
       },
+      "applicationMarks": {
+        "label": "Anwendungen",
+        "all": "Alle"
+      },
       "exploited": {
         "badge": "Aktiv ausgenutzt",
         "tooltip": "Aktiv ausgenutzt: gelistet von der CISA (Vereinigte Staaten) und/oder der Europäischen Union.",
@@ -1205,6 +1209,7 @@
           "no_system_server": "Pakete nicht untersucht: Das Inventar nennt die Linux-Distribution dieses Servers nicht.",
           "not_examined": "Pakete nicht untersucht: Diese Version von Kadratis deckt {{release}} nicht ab.",
           "incomplete_advisories": "Pakete nicht untersucht: Die öffentlichen Hinweise, die Kadratis liest (OSV), enthalten nicht jedes für {{release}} veröffentlichte Update.",
+          "turned_off": "Pakete nicht untersucht: Die Quelle „Linux-Pakete“ ist auf der Seite Externe Datenquellen ausgeschaltet.",
           "not_read": "Pakete noch nicht untersucht: Hinweise noch zu lesen ({{release}}).",
           "kernelMissing": {
             "foreign": "Kernel nicht untersucht: Er stammt nicht von der Distribution.",
@@ -1269,6 +1274,7 @@
           "failed": "die Prüfung ist fehlgeschlagen",
           "not_examined": "{{release}} nicht unterstützt",
           "incomplete_advisories": "unvollständige öffentliche Hinweise für {{release}}",
+          "turned_off": "Quelle „Linux-Pakete“ ausgeschaltet",
           "not_read": "Hinweise noch einzulesen"
         },
         "whyHint": {

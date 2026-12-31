@@ -4,10 +4,10 @@ import { InstallationDomain } from './installation-settings';
 export const NVD_KEY_PATTERN = /^[\x21-\x7e]+$/;
 
 /**
- * The external feeds of the installation (table `installation_feed_settings`): the four switches
+ * The external feeds of the installation (table `installation_feed_settings`): the five switches
  * and the NVD key. In the cloud they hold for every workspace. The defaults are those the code read
  * from the file before the settings existed: the vulnerabilities and the living catalog on in the
- * cloud and off on-premise, the CVE.org list and the Kadratis feed following the vulnerabilities. A switch is read from
+ * cloud and off on-premise, the CVE.org list, the Kadratis feed and the Linux packages following the vulnerabilities. A switch is read from
  * the file as `parseBoolean` reads it. `NVD_API_BASE_URL`, the mirrors of the other sources and
  * `ENDOFLIFE_API_BASE_URL` stay in the file.
  *
@@ -34,6 +34,11 @@ export const FEEDS_INSTALLATION_DOMAIN: InstallationDomain = {
       key: 'kadratis_feed_enabled', column: 'kadratis_feed_enabled', env: 'KADRATIS_FEED_ENABLED', type: 'boolean',
       default: (context) => context.value('vulnerability_feed_enabled') === true,
     },
+    // What the Linux distributions publish of their packages: as the CVE.org list.
+    {
+      key: 'linux_packages_feed_enabled', column: 'linux_packages_feed_enabled', env: 'LINUX_PACKAGES_FEED_ENABLED', type: 'boolean',
+      default: (context) => context.value('vulnerability_feed_enabled') === true,
+    },
     // The living catalog of technologies (endoflife.date).
     {
       key: 'technology_catalog_sync_enabled', column: 'technology_catalog_sync_enabled', env: 'TECHNOLOGY_CATALOG_SYNC_ENABLED', type: 'boolean',
@@ -50,6 +55,7 @@ export const FEEDS_INSTALLATION_DOMAIN: InstallationDomain = {
     VULNERABILITY_FEED_ENABLED: value('vulnerability_feed_enabled') === true,
     CVE_LIST_FEED_ENABLED: value('cve_list_feed_enabled') === true,
     KADRATIS_FEED_ENABLED: value('kadratis_feed_enabled') === true,
+    LINUX_PACKAGES_FEED_ENABLED: value('linux_packages_feed_enabled') === true,
     TECHNOLOGY_CATALOG_SYNC_ENABLED: value('technology_catalog_sync_enabled') === true,
   }),
 };

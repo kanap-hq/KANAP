@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { DataSource, type EntityManager } from 'typeorm';
 import { EventLoopShare } from '../../common/event-loop-share';
 import { takeTenantRunLock } from '../../common/tenant-run-lock';
+import { Features } from '../../config/features';
 import { PRODUCT_NAME } from '../../config/product';
 import { APP_VERSION } from '../../config/version';
 import { ApkAdvisoryCollector, DebAdvisoryCollector, RpmAdvisoryCollector, type PackageAdvisories } from './advisory-collector';
@@ -75,6 +76,9 @@ export type LinuxFeedSummary = { source: AdvisorySource; status: 'updated' | 'no
 /** The distributions, as a person names them. */
 export const DISTRIBUTION_NAMES: Record<AdvisorySource, string> = { ubuntu: 'Ubuntu', debian: 'Debian', redhat: 'Red Hat', almalinux: 'AlmaLinux', suse: 'SUSE', alpine: 'Alpine Linux' };
 
+/** Whether the packages of the Linux distributions are compared: their own switch on the External feeds page, with the vulnerabilities. */
+export const linuxPackagesOn = (): boolean => Features.VULNERABILITY_FEED_ENABLED && Features.LINUX_PACKAGES_FEED_ENABLED;
+
 /** `undated`: read on a mirror that does not say how old its copy is. */
 export type DistributionReading = { source: AdvisorySource; last_success_at: Date | null; last_attempt_at: Date | null; last_error: string | null; failing: boolean; undated: boolean };
 
@@ -111,7 +115,8 @@ export async function publishedReadings(mg: Pick<EntityManager, 'query'>): Promi
  * What Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine publish of their packages: their security advisories,
  * in the OSV format, and the lists of their packages where the advisories name sources. Public files,
  * downloaded whole for the distributions at least one server or container runs; what a server lists never leaves. The vulnerability feed's
- * run reads them before the servers are judged (`NvdFeedService.run`), under the same switch.
+ * run reads them before the servers are judged (`NvdFeedService.run`). Turned off (`linux_packages_feed_enabled`), nothing more is
+ * downloaded; what was read stays for the day it is turned on again, and nobody is judged by it (`LinuxPackagesService.judge`).
  *
  * Each address is read once a day at most, and downloaded only when it changed. A mirror
  * (`LINUX_PACKAGES_FEED_URL`) gives the same files; in a folder they are read where they are, as soon as
@@ -126,15 +131,16 @@ export class LinuxAdvisoriesFeedService {
 
   constructor(private readonly dataSource: DataSource) {}
 
-  /** The pass. It never throws: a failure is in the summary and on `vulnerability_feed_sources`. */
-  async collect(estate: LinuxEstate, runtime: LinuxFeedRuntime = defaultLinuxFeedRuntime()): Promise<LinuxFeedSummary[]> {
+  /** The pass. It never throws: a failure is in the summary and on `vulnerability_feed_sources`. `on` is asked before each file. */
+  async collect(estate: LinuxEstate, runtime: LinuxFeedRuntime = defaultLinuxFeedRuntime(), on: () => Promise<boolean> = async () => true): Promise<LinuxFeedSummary[]> {
     const releases = Array.from(estate.releases, (label) => linuxReleaseOf(label)).filter((release): release is LinuxRelease => !!release);
     const summaries: LinuxFeedSummary[] = [];
     for (const source of Object.keys(ADVISORY_FILES) as AdvisorySource[]) {
       const own = releases.filter((release) => release.source === source);
       if (own.length === 0) continue;
+      if (!(await on())) break;
       try {
-        summaries.push(await this.readAlone(source, runtime, () => this.readSource(source, own, source === 'ubuntu' ? estate.kernels : new Set(), runtime)));
+        summaries.push(await this.readAlone(source, runtime, () => this.readSource(source, own, source === 'ubuntu' ? estate.kernels : new Set(), runtime, on)));
       } catch (error: any) {
         const message = String(error?.message ?? error).slice(0, ERROR_LIMIT);
         this.logger.warn(`[linux-advisories] ${source}: ${message}`);
@@ -164,7 +170,7 @@ export class LinuxAdvisoriesFeedService {
     }
   }
 
-  private async readSource(source: AdvisorySource, used: LinuxRelease[], kernels: ReadonlySet<string>, runtime: LinuxFeedRuntime): Promise<LinuxFeedSummary> {
+  private async readSource(source: AdvisorySource, used: LinuxRelease[], kernels: ReadonlySet<string>, runtime: LinuxFeedRuntime, on: () => Promise<boolean>): Promise<LinuxFeedSummary> {
     const [row]: Array<{ cursor: LinuxCursor }> = await this.dataSource.query(
       `INSERT INTO vulnerability_feed_sources AS s (source, last_attempt_at) VALUES ($1, now())
        ON CONFLICT (source) DO UPDATE SET last_attempt_at = now() RETURNING cursor`,
@@ -173,8 +179,11 @@ export class LinuxAdvisoriesFeedService {
     const files = row?.cursor?.files ?? {};
     const directory = await mkdtemp(path.join(runtime.tmpDir, 'linux-advisories-'));
     let packages = 0;
+    let stopped = false;
     const failures: string[] = [];
     const attempt = async (reading: () => Promise<number>) => {
+      stopped ||= !(await on());
+      if (stopped) return;
       try {
         packages += await reading();
       } catch (error: any) {
@@ -202,6 +211,8 @@ export class LinuxAdvisoriesFeedService {
     } finally {
       await rm(directory, { recursive: true, force: true }).catch(() => undefined);
     }
+    // Turned off on the way: the distribution was not read whole, and what is missing is read the day it is on again.
+    if (stopped) return { source, status: packages > 0 ? 'updated' : 'not_modified', packages };
     // What is wrong with the address of a mirror is so for each file.
     const error = failures.length > 0 ? [...new Set(failures)].join('. ').slice(0, ERROR_LIMIT) : undefined;
     if (error) this.logger.warn(`[linux-advisories] ${source}: ${error}`);

@@ -311,6 +311,8 @@ export class NvdFeedService implements OnModuleInit {
   private draining = false;
   /** The last switch of the Kadratis feed being followed (`followKadratisSwitch`). */
   private kadratisSwitch: Promise<void> = Promise.resolve();
+  /** The judgement of the packages after the last switch of theirs (`judgeQuietly`). */
+  private linuxSwitch: Promise<unknown> = Promise.resolve();
   /** Starts the queue again after a failure, when nothing else is waiting. */
   private wake: NodeJS.Timeout | undefined;
   /** Reads of the transactions' status that failed in a row, and when the next one is tried. */
@@ -352,6 +354,7 @@ export class NvdFeedService implements OnModuleInit {
 
   onModuleInit() {
     this.installationSettings?.onSwitched('kadratis_feed_enabled', () => this.followKadratisSwitch());
+    this.installationSettings?.onSwitched('linux_packages_feed_enabled', () => this.followLinuxSwitch());
     this.cpeEvents?.subscribe((event) => this.onCpeProductsAdded(event));
     this.cpeEvents?.subscribePackages(({ manager, tenantId }) => this.onCpeProductsAdded({ manager, tenantId, technologyId: PACKAGES, products: [] }));
     this.signals?.onNewlyExploited((cveIds) => this.announceExploited(cveIds));
@@ -427,6 +430,7 @@ export class NvdFeedService implements OnModuleInit {
   private async runOnce(runtime: FeedRuntime): Promise<FeedSummary> {
     // Turned off in the file, or while the vulnerabilities were off: let go before what this run looks at as news.
     if (this.kadratisFeed && !(await this.kadratisOn())) await this.followKadratisSwitch();
+    if (this.linuxPackages && !(await this.linuxOn())) await this.followLinuxSwitch();
     const unfinished = await this.markNvdAttempt();
     // The rows detected from now on, whatever writes them, are this run's news (notifications), with
     // those of a run that stopped before its e-mails: a CVE told already is not told again.
@@ -475,15 +479,18 @@ export class NvdFeedService implements OnModuleInit {
         const earlier = before.behind[tenantId]?.[what];
         behind[tenantId] = { ...behind[tenantId], [what]: earlier === undefined ? before.compared : earlier };
       };
+      // A switch moved during the run is followed first, without news.
+      await Promise.all([this.kadratisSwitch, this.linuxSwitch]);
       try {
         const judged = await withTenant(this.dataSource, tenantId, async (mg) => this.linuxPackages?.judge(mg, tenantId));
         this.keepRaised(judged?.raised ?? []);
+        if (judged && !judged.on) await this.matchQuietly(tenantId, judged.technologies);
       } catch (error: any) {
         summary.errors.push(`Packages of tenant ${tenantId}: ${error?.message ?? error}`);
         notCompared('packages');
       }
-      // A switch moved during the run is followed first, without news.
-      await this.kadratisSwitch;
+      // The judgement takes its time.
+      await Promise.all([this.kadratisSwitch, this.linuxSwitch]);
       try {
         const result = await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId));
         summary.tenants_matched += 1;
@@ -712,6 +719,10 @@ export class NvdFeedService implements OnModuleInit {
     return feedSwitchNow(this.installationSettings, 'kadratis_feed_enabled');
   }
 
+  private linuxOn(): Promise<boolean> {
+    return feedSwitchNow(this.installationSettings, 'linux_packages_feed_enabled');
+  }
+
   /** The Kadratis feed read, or let go while its switch is off, even when it moves during the download. */
   private async readKadratis(): Promise<KadratisSummary | undefined> {
     if (await this.kadratisOn()) {
@@ -740,16 +751,68 @@ export class NvdFeedService implements OnModuleInit {
           `SELECT id FROM technologies WHERE tenant_id = $1 AND catalog_key = ANY($2::text[])${everyKind('the feed follows all that is tracked')}`,
           [tenantId, products],
         ));
-        for (const { id } of technologies) {
-          try {
-            await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId, id, { silent: true }));
-          } catch (error: any) {
-            this.logger.warn(`[${NVD_FEED_TASK_NAME}] matching of technology ${id} after the switch of the Kadratis feed: ${String(error?.message ?? error).slice(0, 300)}`);
-          }
-        }
+        await this.matchQuietly(tenantId, technologies.map(({ id }) => id));
       }
     }).catch((error: any) => this.logger.warn(`[${NVD_FEED_TASK_NAME}] the switch of the Kadratis feed waits for the next run: ${String(error?.message ?? error).slice(0, 300)}`));
     return this.kadratisSwitch;
+  }
+
+  /** What a switch changes in these technologies, without an e-mail. One that cannot be matched waits for the next run. */
+  private async matchQuietly(tenantId: string, technologyIds: string[]): Promise<void> {
+    for (const id of technologyIds) {
+      try {
+        await withTenant(this.dataSource, tenantId, (mg) => this.matcher.matchTenant(mg, tenantId, id, { silent: true }));
+      } catch (error: any) {
+        this.logger.warn(`[${NVD_FEED_TASK_NAME}] matching of technology ${id} after the switch of a source: ${String(error?.message ?? error).slice(0, 300)}`);
+      }
+    }
+  }
+
+  /**
+   * The switch of the Linux packages has moved, as that of the Kadratis feed above: every server and container is judged
+   * by its packages again, or no more. Turned on, what was read before answers at once, then what the distributions
+   * publish is read, which may take minutes: turned off meanwhile, that is followed without waiting for it.
+   */
+  @NeverRejects()
+  async followLinuxSwitch(): Promise<void> {
+    if (!this.linuxPackages || !(await this.feedOn())) return;
+    const waiting = await this.judgeQuietly();
+    if (!(await this.linuxOn())) return this.packagesWaiting.clear();
+    for (const tenantId of waiting) this.packagesWaiting.add(tenantId);
+    try {
+      const read = await this.linuxPackages.collect(() => this.tenantIds());
+      if (read.some(({ status }) => status === 'updated')) await this.judgeQuietly();
+    } finally {
+      for (const tenantId of waiting) this.packagesWaiting.delete(tenantId);
+    }
+  }
+
+  /** Judges the packages of every workspace, and matches what changed of judge without an e-mail. The workspaces that wait for a first reading. It never rejects. */
+  private judgeQuietly(): Promise<string[]> {
+    const judged = this.linuxSwitch.then(async () => {
+      const waiting: string[] = [];
+      const updated: string[] = [];
+      for (const tenantId of await this.tenantIds()) {
+        try {
+          const { technologies, updates, waiting: waits } = await withTenant(this.dataSource, tenantId, (mg) => this.linuxPackages!.judge(mg, tenantId));
+          if (waits) waiting.push(tenantId);
+          if (updates > 0) updated.push(tenantId);
+          await this.matchQuietly(tenantId, technologies);
+        } catch (error: any) {
+          this.logger.warn(`[${NVD_FEED_TASK_NAME}] packages of tenant ${tenantId} after their switch: ${String(error?.message ?? error).slice(0, 300)}`);
+        }
+      }
+      if (updated.length > 0) {
+        await this.applyKnownSignals();
+        await this.recountPackages(updated);
+      }
+      return waiting;
+    }).catch((error: any): string[] => {
+      this.logger.warn(`[${NVD_FEED_TASK_NAME}] the switch of the Linux packages waits for the next run: ${String(error?.message ?? error).slice(0, 300)}`);
+      return [];
+    });
+    this.linuxSwitch = judged;
+    return judged;
   }
 
   /** Resolves once the after-commit queue and the collections it started are finished (for the specs). */
@@ -880,6 +943,7 @@ export class NvdFeedService implements OnModuleInit {
   private async judgePackages(tenantId: string): Promise<void> {
     const judged = await withTenant(this.dataSource, tenantId, async (mg) => this.linuxPackages?.judge(mg, tenantId));
     if (!judged) return;
+    if (!judged.on) return this.matchQuietly(tenantId, judged.technologies);
     for (const technologyId of judged.technologies) this.addDue({ tenantId, technologyId, products: [] }, Date.now());
     if (judged.updates > 0) {
       await this.applyKnownSignals();

@@ -7,6 +7,7 @@ import type { DataSource } from 'typeorm';
 import { application, apply, asset, decideServer, host, read, runInventorySpec, software, technology, type World } from '../../../inventory/__tests__/inventory.fixtures';
 import { VulnerabilityUpdatesInputSchema, vulnerabilityUpdatesAnswer } from '../../../ai/ai-vulnerability-updates';
 import { readAiLinuxPackagesNote } from '../../../ai/query/ai-vulnerabilities.query';
+import { Features } from '../../../config/features';
 import { feedReadStates } from '../../../installation/feeds-installation-status';
 import { takeTenantRunLock } from '../../../common/tenant-run-lock';
 import { NvdFeedService, type FeedRuntime } from '../../nvd-feed.service';
@@ -235,6 +236,215 @@ async function testTurnedOff(world: World) {
     service.linuxPackages = linuxPackages;
     delete service.feedOn;
   }
+}
+
+/** The CVE a run in progress would tell the IT owners of, on servers the last run that ended had looked at. */
+const newsOf = async (world: World): Promise<string[]> => {
+  const [{ since }] = await world.mg.query(`SELECT now() AS since`);
+  await world.mg.query(`UPDATE asset_technologies SET created_at = now() - interval '3 days', observed_at = now() - interval '3 days' WHERE tenant_id = $1`, [world.tenantId]);
+  await world.mg.query(
+    `INSERT INTO vulnerability_feed_sources AS s (source, cursor) VALUES ('nvd', jsonb_build_object('completed_run_at', now() - interval '1 day'))
+     ON CONFLICT (source) DO UPDATE SET cursor = s.cursor || EXCLUDED.cursor`);
+  const notifier = world.h.get('vulnerabilities/vulnerability-notifications.service', 'VulnerabilityNotificationsService') as import('../../vulnerability-notifications.service').VulnerabilityNotificationsService;
+  return (await notifier.candidates(world.mg, world.tenantId, since)).map((one) => one.item.cveId).sort();
+};
+
+/** A flaw of the Ubuntu system itself, of these versions, published before the last run. */
+async function flawOfTheSystem(world: World, id: string, versions = { exact: '24.04' as string | null, before: null as string | null }) {
+  await flaw(world, id, 'critical', 9.8);
+  await world.mg.query(`UPDATE vulnerability_cves SET published_at = now() - interval '2 days', fetched_at = now() - interval '2 days' WHERE cve_id = $1`, [id]);
+  await world.mg.query(
+    `INSERT INTO vulnerability_cve_matches (cve_id, product, criteria, version_exact, version_end, end_including, vulnerable) VALUES ($1, 'o:canonical:ubuntu_linux', $2, $3, $4, CASE WHEN $4::text IS NOT NULL THEN false END, true)`,
+    [id, `cpe:2.3:o:canonical:ubuntu_linux:${versions.exact ?? '*'}:*:*:*:lts:*:*:*`, versions.exact, versions.before]);
+}
+
+/** The passes of the feeds on the transaction of the test, with the switch of the External feeds page. */
+function switchOf(world: World, s: Awaited<ReturnType<typeof estate>>) {
+  const nothing = async () => undefined;
+  const page = {
+    on: true, day: 0, statements: [] as string[], matched: [] as Array<[string | undefined, boolean]>, news: [] as string[],
+    whileReading: () => undefined as void, duringTheRun: () => undefined as void, moved: nothing as () => Promise<void>,
+  };
+  const query = (sql: string, params?: unknown[]) => { page.statements.push(sql); return world.mg.query(sql, params); };
+  const pool = { query, createQueryRunner: () => ({ manager: world.mg, query, connect: nothing, startTransaction: nothing, commitTransaction: nothing, rollbackTransaction: nothing, release: nothing }) } as unknown as DataSource;
+  const settings = {
+    currentValue: async (_domain: string, key: string) => (key === 'linux_packages_feed_enabled' ? page.on : true),
+    onSwitched: (key: string, follow: () => Promise<void>) => { if (key === 'linux_packages_feed_enabled') page.moved = follow; },
+  } as any;
+  const real = world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService') as import('../../vulnerability-match.service').VulnerabilityMatchService;
+  const matcher = {
+    matchTenant: (mg: any, tenant: string, id?: string, opts?: { silent?: boolean }) => { page.matched.push([id, opts?.silent === true]); return real.matchTenant(mg, tenant, id, opts); },
+    cacheCves: real.cacheCves.bind(real),
+  } as any;
+  // A run looks at what was written since the transaction of the test began, which is what dates its rows.
+  const notifier = { claim: async () => { page.news.push(...await newsOf(world)); return []; }, send: nothing } as any;
+  const { LinuxPackagesService } = require('../linux-packages.service');
+  const packages = new LinuxPackagesService(pool, s.feed, matcher, settings) as import('../linux-packages.service').LinuxPackagesService;
+  packages.minimumPackages = 1;
+  const collect = packages.collect.bind(packages);
+  packages.collect = (ids) => {
+    const runtime = runtimeOf(s.host, Date.now() + page.day * DAY);
+    return collect(ids, { ...runtime, fetch: (async (url: string, init?: RequestInit) => { page.whileReading(); return runtime.fetch(url, init); }) as unknown as typeof fetch });
+  };
+  const passes = new NvdFeedService(pool, { register: () => false } as any, matcher, notifier, undefined, undefined, undefined, settings, undefined, packages);
+  Object.assign(passes as any, {
+    tenantIds: async () => [world.tenantId], notifiedTenantIds: async () => new Set([world.tenantId]),
+    collect: async () => { page.duringTheRun(); return { products: 0, requests: 0, cves: 0, failed_products: [], errors: [], tenants_matched: 0, rows_added: 0, rows_removed: 0 }; },
+  });
+  passes.onModuleInit();
+  return Object.assign(page, { passes, move: async (on: boolean) => { page.on = on; page.matched.length = 0; await page.moved(); } });
+}
+
+/**
+ * The switch of the source, moved on the External feeds page. Off, no package is judged, every server says why and counts by
+ * its system again; on, what was read answers at once, without a download. The matching it asks for sends no e-mail.
+ */
+async function testTheSwitch(world: World) {
+  const s = await estate(world);
+  const [one] = s.servers;
+  const [system] = await world.mg.query(`SELECT technology_id, technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [world.tenantId, one]);
+  // Three flaws of the system itself: one still to review, one an e-mail told of, one handled.
+  const [open, told, handled] = [cve(20), cve(21), cve(22)];
+  for (const id of [open, told, handled]) await flawOfTheSystem(world, id);
+  await world.mg.query(`UPDATE technologies SET vulnerability_alerts = true, vulnerability_alerts_chosen = true, cpe_products = ARRAY['o:canonical:ubuntu_linux'] WHERE id = $1`, [system.technology_id]);
+  await world.mg.query(`INSERT INTO technology_owners (tenant_id, technology_id, user_id, owner_type) VALUES ($1, $2, $3, 'it')`, [world.tenantId, system.technology_id, world.userId]);
+  await world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService').matchTenant(world.mg, world.tenantId);
+  await world.mg.query(`UPDATE technology_vulnerabilities SET detected_at = now() - interval '2 days' WHERE tenant_id = $1`, [world.tenantId]);
+  await world.mg.query(`UPDATE technology_vulnerabilities SET state = 'handled', state_changed_at = now() - interval '1 day', state_changed_by = $3 WHERE tenant_id = $1 AND cve_id = $2`, [world.tenantId, handled, world.userId]);
+  await world.mg.query(
+    `INSERT INTO audit_log (tenant_id, table_name, record_id, action, after_json, source, source_ref)
+     VALUES ($1, 'vulnerability_notifications', $2::uuid, 'create', jsonb_build_object('key', concat_ws(':', $3::text, $2::text, $4::text), 'recipient_user_id', $3::text, 'cve_id', $4::text), 'system', 'vulnerability-feed')`,
+    [world.tenantId, system.technology_id, world.userId, told]);
+  const rows = async () => (await world.mg.query(`SELECT cve_id, state, matching FROM technology_vulnerabilities WHERE tenant_id = $1 AND technology_id = $2 ORDER BY cve_id`, [world.tenantId, system.technology_id]))
+    .map((row: any) => [row.cve_id, row.state, row.matching]);
+  const bySystem = [[open, 'to_review', true], [told, 'to_review', true], [handled, 'handled', true]];
+  const byPackages = [[told, 'to_review', false], [handled, 'handled', false]];
+  assert.deepEqual([await rows(), await newsOf(world)], [bySystem, []]);
+  const said = async () => {
+    const { totals, package_check: check, packages } = await s.reach.ofAsset(one, s.opts);
+    return [(await s.updates.list({}, s.opts, ALL)).items.flatMap((item) => item.package?.name ?? []), packages.length, totals!.open, check?.state, check?.reason, (await s.list.notVerified({}, s.opts, ALL)).linux_servers.total];
+  };
+  const on = [['openssl', 'linux', 'tomcat9'], 3, 4, 'examined', undefined, 0];
+  const off = [[], 0, 2, 'not_examined', 'turned_off', 2];
+  const quietly = () => assert.ok(page.matched.some(([id]) => id === system.technology_id) && page.matched.every(([, silent]) => silent), JSON.stringify(page.matched));
+  /** What a run matched: the system quietly, with the products of the distribution, then the whole workspace. */
+  const quietlyFirst = () => assert.deepEqual([page.matched.findIndex(([, silent]) => !silent), page.matched.at(-1), page.matched.some(([id]) => id === system.technology_id)], [page.matched.length - 1, [undefined, false], true]);
+
+  const page = switchOf(world, s);
+  await page.move(true);
+  assert.deepEqual([await said(), s.host.asked.length, await rows()], [on, 9, byPackages], 'turned on: read, then judged');
+  quietly();
+
+  await page.move(false);
+  assert.deepEqual([await said(), s.host.asked.length], [off, 9]);
+  quietly();
+  assert.deepEqual([await rows(), await newsOf(world)], [bySystem, []], 'what a person decided holds, and a run in progress tells nobody');
+  // The same rows, written by anything else, are news: the test would see it.
+  await world.mg.query('SAVEPOINT news');
+  await world.mg.query(`UPDATE technology_vulnerabilities SET newly_concerned_at = CASE WHEN cve_id = $2 THEN now() END WHERE tenant_id = $1 AND state = 'to_review'`, [world.tenantId, told]);
+  assert.deepEqual(await newsOf(world), [open, told]);
+  await world.mg.query('ROLLBACK TO SAVEPOINT news');
+  // What happens later to a row the switch wrote is news as on any other: what was to confirm is sure.
+  await world.mg.query(`UPDATE technology_vulnerabilities SET match_basis = 'version_not_comparable' WHERE tenant_id = $1 AND cve_id = $2`, [world.tenantId, open]);
+  await world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService').matchTenant(world.mg, world.tenantId);
+  assert.deepEqual(await newsOf(world), [open]);
+  await world.mg.query('ROLLBACK TO SAVEPOINT news');
+  assert.match((await readAiLinuxPackagesNote(world.mg, world.tenantId)).linux_packages!, /are not examined, as the Linux packages source is turned off/);
+  assert.equal((await s.reach.ofAsset(one, s.opts)).package_check!.release, 'Ubuntu 24.04');
+  assert.equal((await world.mg.query(`SELECT count(*)::int AS n FROM package_updates WHERE tenant_id = $1`, [world.tenantId]))[0].n, 0);
+  Features.LINUX_PACKAGES_FEED_ENABLED = false;
+  try {
+    assert.deepEqual((await feedReadStates(world.mg)).distributions, [], 'the page shows no reading of a source that is off');
+  } finally {
+    Features.LINUX_PACKAGES_FEED_ENABLED = true;
+  }
+  assert.equal((await feedReadStates(world.mg)).distributions.length, 1, 'what was read is kept');
+
+  await page.move(true);
+  assert.deepEqual([await said(), s.host.asked.length], [on, 9], 'on again the same day: at once, nothing is downloaded');
+  quietly();
+
+  // Turned off while the files are read: what they bring judges nobody.
+  Object.assign(page, { day: 2, whileReading: () => { page.on = false; } });
+  s.host.etag = '"2"';
+  await page.move(true);
+  page.whileReading = () => undefined;
+  assert.deepEqual([await said(), s.host.asked.length, page.passes.packagesPending(world.tenantId)], [off, 10, false], 'the files that follow are not downloaded');
+
+  // Turned off in the file: the next run lets go before the moment from which it looks for news, and reads nothing.
+  page.on = true;
+  await page.moved();
+  assert.deepEqual(await said(), on);
+  const asked = s.host.asked.length;
+  Object.assign(page, { on: false, day: 9 });
+  page.statements.length = 0;
+  page.matched.length = 0;
+  await page.passes.run();
+  const news = page.statements.findIndex((sql) => sql.includes('clock_timestamp() AS started'));
+  quietlyFirst();
+  assert.deepEqual([await said(), s.host.asked.length], [off, asked]);
+  assert.ok(news > 0 && page.statements.slice(0, news).filter((sql) => sql.includes('set_config')).length >= 2, 'before the news');
+  assert.deepEqual([await rows(), page.news], [bySystem, []]);
+
+  // Turned off during a run, by another process: the run is the first to see it.
+  page.on = true;
+  await page.moved();
+  page.matched.length = 0;
+  page.duringTheRun = () => { page.on = false; };
+  await page.passes.run();
+  quietlyFirst();
+  assert.deepEqual([await said(), await rows(), page.news], [off, bySystem, []]);
+}
+
+/**
+ * A third server of the same version lists no package: its number alone keeps the rows matching while the packages answer for the
+ * two others. A decision taken on all of them holds when the packages answer no more, and a CVE published since the last run is told.
+ */
+async function testTheSwitchOfAMixedFleet(world: World) {
+  const s = await estate(world);
+  const [system] = await world.mg.query(`SELECT technology_id, technology_version_id FROM asset_technologies WHERE tenant_id = $1 AND asset_id = $2 AND is_operating_system`, [world.tenantId, s.servers[0]]);
+  await world.mg.query(`UPDATE asset_technologies SET installed_version = '24.04.1' WHERE tenant_id = $1 AND technology_id = $2`, [world.tenantId, system.technology_id]);
+  await world.mg.query(
+    `INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, technology_version_id, installed_version, is_operating_system) VALUES ($1, $2, $3, $4, '24.04.3', true)`,
+    [world.tenantId, await asset(world, 'SRV-3'), system.technology_id, system.technology_version_id]);
+  await world.mg.query(`UPDATE technologies SET vulnerability_alerts = true, vulnerability_alerts_chosen = true, cpe_products = ARRAY['o:canonical:ubuntu_linux'] WHERE id = $1`, [system.technology_id]);
+  await world.mg.query(`INSERT INTO technology_owners (tenant_id, technology_id, user_id, owner_type) VALUES ($1, $2, $3, 'it')`, [world.tenantId, system.technology_id, world.userId]);
+  const [handled, noted] = [cve(23), cve(24)];
+  for (const id of [handled, noted]) await flawOfTheSystem(world, id, { exact: null, before: '24.10' });
+  const matcher = world.h.get('vulnerabilities/vulnerability-match.service', 'VulnerabilityMatchService') as import('../../vulnerability-match.service').VulnerabilityMatchService;
+  await matcher.matchTenant(world.mg, world.tenantId);
+  await world.mg.query(`UPDATE technology_vulnerabilities SET detected_at = now() - interval '2 days', state_changed_at = now() - interval '1 day', state_changed_by = $2, state = CASE WHEN cve_id = $3 THEN 'handled' ELSE state END WHERE tenant_id = $1`, [world.tenantId, world.userId, handled]);
+  assert.deepEqual(await newsOf(world), []);
+  const rows = async () => (await world.mg.query(`SELECT cve_id, state, matching, concerned_versions, reopened_at FROM technology_vulnerabilities WHERE tenant_id = $1 AND technology_id = $2 ORDER BY cve_id`, [world.tenantId, system.technology_id]))
+    .map((row: any) => [row.cve_id, row.state, row.matching, row.concerned_versions, row.reopened_at]);
+  const kept = [[handled, 'handled', true, ['24.04.1', '24.04.3'], null], [noted, 'to_review', true, ['24.04.1', '24.04.3'], null]];
+  assert.deepEqual(await rows(), kept);
+
+  const page = switchOf(world, s);
+  await page.move(true);
+  const [{ n: answered }] = await world.mg.query(`SELECT count(*)::int AS n FROM asset_external_links WHERE tenant_id = $1 AND cardinality(packaged_link_ids) > 0`, [world.tenantId]);
+  assert.deepEqual([await rows(), answered], [kept, 2], 'the two servers the packages answer for still name their number');
+  await matcher.matchTenant(world.mg, world.tenantId);
+  await page.move(false);
+  assert.deepEqual([await rows(), await newsOf(world)], [kept, []], 'what a person decided holds');
+  // A number nobody decided on puts the row back to review, as without any switch.
+  await world.mg.query('SAVEPOINT decision');
+  await page.move(true);
+  await world.mg.query(`UPDATE technology_vulnerabilities SET concerned_versions = ARRAY['24.04.3'] WHERE tenant_id = $1`, [world.tenantId]);
+  await page.move(false);
+  assert.deepEqual((await rows()).map(([id, state]: any[]) => [id, state]), [[handled, 'to_review'], [noted, 'to_review']]);
+  assert.deepEqual(await newsOf(world), [], 'without an e-mail');
+  await world.mg.query('ROLLBACK TO SAVEPOINT decision');
+
+  // Turned off during a run that has just read a new CVE: the switch does not silence it.
+  await page.move(true);
+  const fresh = cve(25);
+  await flawOfTheSystem(world, fresh, { exact: '24.04.1', before: null });
+  await world.mg.query(`UPDATE vulnerability_cves SET published_at = now() - interval '1 hour' WHERE cve_id = $1`, [fresh]);
+  await flawOfTheSystem(world, cve(26), { exact: '24.04.1', before: null });
+  page.duringTheRun = () => { page.on = false; };
+  await page.passes.run();
+  assert.deepEqual([(await rows()).map(([id]: any[]) => id), page.news], [[handled, noted, fresh, cve(26)], [fresh]]);
 }
 
 /** A Rocky server and a Red Hat one list packages of the same names: whichever is read first, Red Hat's says the same. */
@@ -541,6 +751,10 @@ async function testOneCount(world: World) {
   assert.deepEqual(await packagesUnder({ q: cve(5) }), [['linux', 1]]);
   assert.deepEqual(await packagesUnder({ technology: product }), [], 'a package is no technology');
   assert.deepEqual((await packagesUnder({ application: shop })).length, 3);
+  assert.deepEqual(await packagesUnder({ application_marks: 'critical,external_facing' }), [], 'no application is marked');
+  await world.mg.query(`UPDATE applications SET external_facing = true WHERE id = $1`, [shop]);
+  assert.deepEqual([await packagesUnder({ application_marks: 'external_facing' }), await packagesUnder({ application_marks: 'critical' })], [await packagesUnder({ application: shop }), []]);
+  await world.mg.query(`UPDATE applications SET external_facing = false WHERE id = $1`, [shop]);
   assert.deepEqual(await packagesUnder({ filters: JSON.stringify({ asset: { filterType: 'set', values: [one] }, severity: { filterType: 'set', values: ['critical'] } }) }), [['openssl', 1]]);
 
   const line = list.items.find((item) => item.package?.name === 'openssl')!;
@@ -754,4 +968,4 @@ async function testSuse(world: World) {
   assert.deepEqual(said, [[['sudo', null, 0, [], [1, '1.9.15p5-150600.3.15.1']]], [['sudo', '1.9.15p5-150600.3.15.1', 1, [], null]]]);
 }
 
-void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOrderByApplication, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);
+void runInventorySpec('linux packages', [testReadingOnceADay, testOneReleaseFails, testNewKernel, testTwoProcesses, testTurnedOff, testTheSwitch, testTheSwitchOfAMixedFleet, testReadingOrder, testNotRated, testSeverityOfTheKernel, testWhatIsLeftOut, testReadingFromAFolder, testMirrorDate, testServer, testOrderByApplication, testToConfirmAlone, testPackagesOfTheColumn, testOneCount, testSearchingSaid, testWhatIsNotExamined, testTwoWorkspaces, testWhenItIsJudged, testRedHat, testSuse]);

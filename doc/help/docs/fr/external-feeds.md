@@ -1,6 +1,6 @@
 # Flux externes
 
-La page Flux externes active ou désactive les sources publiques que Kadratis lit : les vulnérabilités publiées, la liste CVE.org, les correctifs annoncés par les éditeurs et le catalogue des technologies. Elle indique quand chacune a été lue pour la dernière fois et contient la clé NVD.
+La page Flux externes active ou désactive les sources publiques que Kadratis lit : les vulnérabilités publiées, la liste CVE.org, les correctifs annoncés par les éditeurs, les paquets des distributions Linux et le catalogue des technologies. Elle indique quand chacune a été lue pour la dernière fois et contient la clé NVD.
 
 ## Où la trouver
 
@@ -20,6 +20,7 @@ Chaque source a un interrupteur. Un interrupteur s'enregistre dès que vous le b
 | **Vulnérabilités (NVD, CISA, EPSS, ENISA)** | Les vulnérabilités publiées par la NVD, toutes les 6 heures, pour les produits CPE que nomment vos technologies, et pour le noyau Linux quand un serveur a un noyau examiné. Aussi les signaux d'exploitation : le catalogue de la CISA des vulnérabilités exploitées, la base européenne des vulnérabilités de l'ENISA et les scores EPSS du jour. Voir [Vulnérabilités](vulnerabilities.md). | Activé dans le cloud, désactivé sur site |
 | **Liste publiée des CVE (CVE.org)** | Les fiches que les éditeurs écrivent sur leurs propres produits, lues avec les vulnérabilités. Disponible seulement quand les vulnérabilités sont activées. | Suit les vulnérabilités |
 | **Correctifs annoncés par les éditeurs, par Kadratis (CC BY-SA 4.0)** | Les correctifs que les éditeurs annoncent et que les bases publiques ne donnent pas toujours, pour des produits comme Grafana, NGINX ou Keycloak. Disponible seulement quand les vulnérabilités sont activées. Voir [Correctifs annoncés par les éditeurs](#vendor-fixes). | Suit les vulnérabilités |
+| **Paquets Linux** | Les correctifs des distributions Linux que vos serveurs et conteneurs utilisent, comparés à leurs paquets. Disponible seulement quand les vulnérabilités sont activées. Voir [Paquets Linux](#linux-packages). | Suit les vulnérabilités |
 | **Catalogue des technologies (endoflife.date)** | Les nouvelles versions et dates de fin de support des produits du catalogue dont viennent vos technologies, chaque jour. Désactivé, chaque version de Kadratis apporte son propre catalogue au démarrage. Voir [Versions issues du catalogue](technologies.md#versions-issues-du-catalogue). | Activé dans le cloud, désactivé sur site |
 
 Activer les vulnérabilités ou le catalogue des technologies lance aussitôt la première lecture. La page l'indique : la première lecture peut prendre plusieurs minutes, davantage pour les vulnérabilités avec la liste CVE.org. Les correctifs annoncés par les éditeurs sont lus en quelques secondes.
@@ -28,12 +29,13 @@ Sur le service hébergé, désactiver les vulnérabilités demande d'abord une c
 
 ### Paquets Linux { #linux-packages }
 
-**Paquets Linux** apparaît sous les correctifs annoncés par les éditeurs dès qu'un serveur dont l'inventaire liste les paquets, ou un [conteneur](vulnerabilities.md#containers) d'une application, utilise une distribution que Kadratis lit. Il n'a pas d'interrupteur à lui : il est lu avec les vulnérabilités.
+**Paquets Linux** est lu avec les vulnérabilités, dans le cloud et sur site. Cette source a son interrupteur, activé par défaut avec les vulnérabilités. Sous l'interrupteur, une ligne par distribution apparaît dès qu'un serveur dont l'inventaire liste les paquets, ou un [conteneur](vulnerabilities.md#containers) d'une application, utilise une distribution que Kadratis lit.
 
 - **Ce qu'il lit** : les avis de sécurité d'Ubuntu, Debian, Red Hat, AlmaLinux, SUSE et Alpine et, pour Ubuntu, Debian et Alpine, les listes de leurs paquets. Seules les distributions de vos serveurs et conteneurs sont lues, une fois par jour au plus, et seulement quand le fichier a changé. Le fichier d'Ubuntu est relu aussitôt quand un serveur fait tourner un type de noyau qu'aucun autre n'avait.
 - **Quand un fichier est mauvais** : un fichier coupé, ou qui ne nomme plus une version d'une distribution que vos serveurs utilisent, ne remplace jamais la dernière lecture. La ligne de la distribution le dit sur cette page. Un échec sur une version laisse les autres à jour.
 - **Ce qui est envoyé** : rien sur vos serveurs ni vos conteneurs. Kadratis télécharge les fichiers publics en entier, puis les compare à vos paquets sur son propre serveur.
 - **Sans accès à internet** : sur site, `LINUX_PACKAGES_FEED_URL` désigne un miroir ou un dossier où vous copiez les fichiers (voir [Paquets Linux depuis un miroir](on-premise/configuration.md#linux-packages-mirror)). Sans lui, rien n'est lu, et la fiche de chaque serveur ou application dit que les paquets ne sont pas examinés. Avec un miroir ou un dossier, la date de la lecture est celle des fichiers copiés. Quand un miroir web ne donne pas cette date, la ligne indique **Date des fichiers inconnue** : vérifiez sur le miroir que la copie est récente.
+- **Quand vous la désactivez** : Kadratis ne télécharge plus rien des distributions et n'examine plus aucun paquet. En quelques instants, les paquets à mettre à jour quittent les listes, et les serveurs et conteneurs concernés passent dans **Non vérifiés**, avec la raison sur leur fiche. Les autres sources comparent encore la version de leur système, ce qui montre peu de ses vulnérabilités. Quand vous la réactivez, les mises à jour reviennent aussitôt à partir des fichiers déjà lus, puis les fichiers sont relus. Vos états et vos notes sont conservés. Aucun e-mail ne part dans un sens ni dans l'autre. Un changement dans le fichier de configuration s'applique à la lecture suivante.
 - **Licences** : chaque ligne nomme l'éditeur des données et leur licence.
 
 Voir [Paquets Linux](vulnerabilities.md#linux-packages) pour l'effet sur vos vulnérabilités.
@@ -73,7 +75,7 @@ Conserver une clé demande le secret de chiffrement de l'installation (`SETTINGS
 
 ## Paramètres venant du fichier de configuration
 
-Le fichier de configuration l'emporte. Quand il définit `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` ou `NVD_API_KEY`, l'interrupteur ou la carte correspondant montre la valeur du fichier, verrouillée, avec **Défini dans le fichier de configuration**. **Tester** reste disponible pour une clé venant du fichier. Pour définir la valeur sur cette page, retirez la ligne du fichier et redémarrez Kadratis. Les variables sont décrites dans [Configuration on-premise](on-premise/configuration.md#optional-vulnerabilities).
+Le fichier de configuration l'emporte. Quand il définit `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` ou `NVD_API_KEY`, l'interrupteur ou la carte correspondant montre la valeur du fichier, verrouillée, avec **Défini dans le fichier de configuration**. **Tester** reste disponible pour une clé venant du fichier. Pour définir la valeur sur cette page, retirez la ligne du fichier et redémarrez Kadratis. Les variables sont décrites dans [Configuration on-premise](on-premise/configuration.md#optional-vulnerabilities).
 
 Les adresses des miroirs (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` et les autres) et la clé des taux de change restent dans le fichier de configuration.
 

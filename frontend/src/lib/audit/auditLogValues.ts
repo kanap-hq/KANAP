@@ -2015,6 +2015,7 @@ const EXPORT_PARAM_LABEL_KEYS: Record<string, string> = {
   // The vulnerabilities list's choices and columns, as the page names them.
   alerts: 'it:pages.vulnerabilities.alerts.label',
   exploited: 'it:pages.vulnerabilities.shortcut.exploitedOnly',
+  application_marks: 'it:pages.vulnerabilities.applicationMarks.label',
   estate: 'it:pages.vulnerabilities.estateFilter.label',
   digest: 'it:pages.vulnerabilities.digestFilter.label',
   outcome: 'it:pages.vulnerabilities.updates.tab',
@@ -2180,6 +2181,10 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   exploited: {
     yes: 'auditLogs.values.yes',
     no: 'auditLogs.values.no',
+  },
+  application_marks: {
+    critical: 'it:pages.vulnerabilities.severities.critical',
+    external_facing: 'it:pages.vulnerabilities.internetFacing',
   },
   state: {
     to_review: 'it:pages.vulnerabilities.states.to_review',

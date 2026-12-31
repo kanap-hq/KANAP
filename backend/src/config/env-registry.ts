@@ -448,6 +448,10 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
     screen: 'ops.feeds', example: commented('vulnerabilities', ''),
   }),
   entry('KADRATIS_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed', example: commented('vulnerabilities', '') }),
+  entry('LINUX_PACKAGES_FEED_ENABLED', {
+    domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else that of the vulnerabilities',
+    screen: 'ops.feeds', example: commented('vulnerabilities', ''),
+  }),
   entry('LINUX_PACKAGES_FEED_URL', { domain: 'feeds', modes: BOTH, kind: 'operator', reason: 'tuning', example: commented('vulnerabilities', '') }),
   entry('CVE_LIST_FEED_ENABLED', {
     domain: 'feeds', modes: BOTH, kind: 'operator', takesEffect: 'immediate', default: 'the value stored for the installation, else that of the vulnerabilities',
@@ -652,6 +656,8 @@ export const ENV_EXAMPLE_SECTIONS: readonly EnvExampleSection[] = [
     'VULNERABILITY_FEED_ENABLED unless set to false.',
     'KADRATIS_FEED_URL: optional mirror of the Kadratis advisories, the folder that serves',
     'feed.json.gz and feed.json.gz.sig as they are (no Content-Encoding header).',
+    'LINUX_PACKAGES_FEED_ENABLED: the fixes of the packages of the Linux distributions, on with',
+    'VULNERABILITY_FEED_ENABLED unless set to false.',
     'LINUX_PACKAGES_FEED_URL: optional mirror of what the Linux distributions publish of their',
     'packages (an http(s) address or the path of a folder in the api container). It keeps each',
     'file under its host and its path, as wget -x does.',

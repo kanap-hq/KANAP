@@ -478,6 +478,7 @@ The [Vulnerabilities](../vulnerabilities.md) page, its email notifications, the 
 | `KEV_FEED_URL` | Address of a mirror of the CISA catalog of known exploited vulnerabilities. The default is CISA's GitHub mirror, because `www.cisa.gov` refuses data-centre addresses. | `https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json` |
 | `EPSS_FEED_URL` | Address of a mirror of the daily EPSS scores. EPSS is described at [FIRST](https://www.first.org/epss). | `https://epss.empiricalsecurity.com/epss_scores-current.csv.gz` |
 | `EUVD_BASE_URL` | Address of a mirror of ENISA's European vulnerability database (the European catalog and the EUVD mapping). | `https://euvdservices.enisa.europa.eu` |
+| `LINUX_PACKAGES_FEED_ENABLED` | Turns off the fixes of the packages of the Linux distributions on their own (`false`), while the other sources keep running. | The value of `VULNERABILITY_FEED_ENABLED` |
 | `LINUX_PACKAGES_FEED_URL` | A mirror of the advisories and package lists of the Linux distributions: an http(s) address or the absolute path of a folder mounted in the `api` container. See [Linux packages from a mirror](#linux-packages-mirror). | *unset* |
 | `KADRATIS_FEED_ENABLED` | Turns off the fixes announced by vendors on their own (`false`), while the other sources keep running. | The value of `VULNERABILITY_FEED_ENABLED` |
 | `KADRATIS_FEED_URL` | Address of a mirror of the Kadratis advisories: the folder that serves `feed.json.gz` and `feed.json.gz.sig` as they are, without a `Content-Encoding` header. | `https://raw.githubusercontent.com/kanap-hq/kadratis-advisories/main/feed` |
@@ -497,7 +498,7 @@ Notes:
 - A server without network access reads the list from a file: set `CVE_LIST_EXPORT_URL` to its path, and drop a new export there as often as you like. The data are as fresh as the last file dropped, and Kadratis shows the date of that file as the date of the reading.
 - An empty mirror address keeps the default one. A source the server cannot reach leaves its columns as they are and is named in the summary of the task. The other sources continue.
 - The email notifications also need email to be configured (Resend or SMTP).
-- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED` and `NVD_API_KEY` can also be set on the [External feeds](../external-feeds.md) page, which applies them at once. A value set in this file wins and is shown locked there.
+- `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED` and `NVD_API_KEY` can also be set on the [External feeds](../external-feeds.md) page, which applies them at once. A value set in this file wins and is shown locked there.
 - Restart the API after changing these values in the file.
 
 ### Linux packages from a mirror { #linux-packages-mirror }
@@ -731,6 +732,7 @@ S3_FORCE_PATH_STYLE=false
 # EUVD_BASE_URL=
 # KADRATIS_FEED_ENABLED=
 # KADRATIS_FEED_URL=
+# LINUX_PACKAGES_FEED_ENABLED=
 # LINUX_PACKAGES_FEED_URL=
 # CVE_LIST_FEED_ENABLED=
 # CVE_LIST_EXPORT_URL=
@@ -896,7 +898,7 @@ Only required if the corresponding feature is enabled.
 | `raw.githubusercontent.com`, or your mirror | 443 | CISA catalog of known exploited vulnerabilities (CISA GitHub mirror) and the Kadratis advisories | If `VULNERABILITY_FEED_ENABLED=true` |
 | `epss.empiricalsecurity.com`, or your mirror | 443 | Daily EPSS scores | If `VULNERABILITY_FEED_ENABLED=true` |
 | `euvdservices.enisa.europa.eu`, or your mirror | 443 | European vulnerability database (ENISA): European catalog and EUVD identifiers | If `VULNERABILITY_FEED_ENABLED=true` |
-| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Security advisories of Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine, and the package lists of Ubuntu, Debian and Alpine | If `VULNERABILITY_FEED_ENABLED=true` and an inventory lists the packages of Linux servers, or an application has containers, unless `LINUX_PACKAGES_FEED_URL` names a mirror |
+| `security-metadata.canonical.com`, `archive.ubuntu.com`, `osv-vulnerabilities.storage.googleapis.com`, `deb.debian.org`, `dl-cdn.alpinelinux.org` | 443 | Security advisories of Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine, and the package lists of Ubuntu, Debian and Alpine | If `VULNERABILITY_FEED_ENABLED=true` and an inventory lists the packages of Linux servers, or an application has containers, unless `LINUX_PACKAGES_FEED_ENABLED=false` or `LINUX_PACKAGES_FEED_URL` names a mirror |
 | `api.github.com`, `github.com`, `release-assets.githubusercontent.com` | 443 | The CVE.org list (records written by the publishers) | If `VULNERABILITY_FEED_ENABLED=true`, unless `CVE_LIST_FEED_ENABLED=false` or `CVE_LIST_EXPORT_URL` names a mirror |
 | `endoflife.date`, or your mirror | 443 | Versions and end of support dates of the technology catalog | If `TECHNOLOGY_CATALOG_SYNC_ENABLED=true` |
 | `api.worldbank.org` | 443 | Annual FX rates | Optional |

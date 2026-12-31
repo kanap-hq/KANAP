@@ -1,6 +1,6 @@
 # Externe Datenquellen
 
-Die Seite Externe Datenquellen schaltet die öffentlichen Quellen ein oder aus, die Kadratis liest: die veröffentlichten Schwachstellen, die CVE.org-Liste, die von Herstellern angekündigten Korrekturen und den Technologiekatalog. Sie zeigt, wann jede Quelle zuletzt abgerufen wurde, und enthält den NVD-Schlüssel.
+Die Seite Externe Datenquellen schaltet die öffentlichen Quellen ein oder aus, die Kadratis liest: die veröffentlichten Schwachstellen, die CVE.org-Liste, die von Herstellern angekündigten Korrekturen, die Pakete der Linux-Distributionen und den Technologiekatalog. Sie zeigt, wann jede Quelle zuletzt abgerufen wurde, und enthält den NVD-Schlüssel.
 
 ## Wo Sie es finden
 
@@ -20,6 +20,7 @@ Jede Quelle hat einen Schalter. Ein Schalter wird gespeichert, sobald Sie ihn um
 | **Schwachstellen (NVD, CISA, EPSS, ENISA)** | Alle 6 Stunden die von der NVD veröffentlichten Schwachstellen für die CPE-Produkte, die Ihre Technologien nennen, und für den Linux-Kernel, wenn ein Server einen untersuchten Kernel hat. Außerdem die Signale zur Ausnutzung: den Katalog der CISA der ausgenutzten Schwachstellen, die europäische Schwachstellendatenbank der ENISA und die täglichen EPSS-Werte. Siehe [Schwachstellen](vulnerabilities.md). | In der Cloud ein, On-Premise aus |
 | **Veröffentlichte CVE-Liste (CVE.org)** | Die Datensätze, die Hersteller über ihre eigenen Produkte schreiben, mit den Schwachstellen abgerufen. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. | Folgt den Schwachstellen |
 | **Von Herstellern angekündigte Korrekturen, von Kadratis (CC BY-SA 4.0)** | Die Korrekturen, die Hersteller ankündigen und die öffentliche Datenbanken nicht immer angeben, für Produkte wie Grafana, NGINX oder Keycloak. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. Siehe [Von Herstellern angekündigte Korrekturen](#vendor-fixes). | Folgt den Schwachstellen |
+| **Linux-Pakete** | Die Korrekturen der Linux-Distributionen, die Ihre Server und Container nutzen, verglichen mit deren Paketen. Nur verfügbar, solange die Schwachstellen eingeschaltet sind. Siehe [Linux-Pakete](#linux-packages). | Folgt den Schwachstellen |
 | **Technologiekatalog (endoflife.date)** | Die neuen Versionen und Supportende-Daten der Katalogprodukte, aus denen Ihre Technologien stammen, jeden Tag. Ausgeschaltet bringt jede Kadratis-Version beim Start ihren eigenen Katalog mit. Siehe [Versionen aus dem Katalog](technologies.md#versionen-aus-dem-katalog). | In der Cloud ein, On-Premise aus |
 
 Das Einschalten der Schwachstellen oder des Technologiekatalogs startet sofort den ersten Abruf. Die Seite sagt es: Der erste Abruf kann mehrere Minuten dauern, bei den Schwachstellen mit der CVE.org-Liste länger. Die von Herstellern angekündigten Korrekturen sind in wenigen Sekunden abgerufen.
@@ -28,12 +29,13 @@ Im gehosteten Dienst verlangt das Ausschalten der Schwachstellen zuerst eine Bes
 
 ### Linux-Pakete { #linux-packages }
 
-**Linux-Pakete** erscheint unter den von Herstellern angekündigten Korrekturen, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest. Es gibt dafür keinen eigenen Schalter: Der Abruf erfolgt mit den Schwachstellen.
+**Linux-Pakete** wird mit den Schwachstellen abgerufen, in der Cloud und On-Premise. Diese Quelle hat ihren eigenen Schalter, der standardmäßig mit den Schwachstellen eingeschaltet ist. Unter dem Schalter erscheint eine Zeile je Distribution, sobald ein Server, dessen Inventar seine Pakete aufführt, oder ein [Container](vulnerabilities.md#containers) einer Anwendung eine Distribution nutzt, die Kadratis liest.
 
 - **Was abgerufen wird**: die Sicherheitshinweise von Ubuntu, Debian, Red Hat, AlmaLinux, SUSE und Alpine und, für Ubuntu, Debian und Alpine, die Listen ihrer Pakete. Nur die Distributionen Ihrer Server und Container werden abgerufen, höchstens einmal am Tag und nur, wenn sich die Datei geändert hat. Die Datei von Ubuntu wird sofort erneut abgerufen, wenn ein Server eine Art von Kernel nutzt, die kein anderer Server hatte.
 - **Wenn eine Datei fehlerhaft ist**: Eine abgeschnittene Datei, oder eine, die eine von Ihren Servern genutzte Version einer Distribution nicht mehr nennt, ersetzt nie den letzten Abruf. Die Zeile der Distribution sagt es auf dieser Seite. Ein Fehler bei einer Version lässt die anderen aktuell.
 - **Was gesendet wird**: nichts über Ihre Server oder Container. Kadratis lädt die öffentlichen Dateien vollständig herunter und vergleicht sie auf dem eigenen Server mit Ihren Paketen.
 - **Ohne Internetzugang**: On-Premise nennt `LINUX_PACKAGES_FEED_URL` einen Spiegel oder einen Ordner, in den Sie die Dateien kopieren (siehe [Linux-Pakete von einem Spiegel](on-premise/configuration.md#linux-packages-mirror)). Ohne diese Angabe wird nichts abgerufen, und der Datensatz jedes Servers oder jeder Anwendung sagt, dass die Pakete nicht untersucht werden. Mit einem Spiegel oder einem Ordner ist das Datum des Lesens das der kopierten Dateien. Wenn ein Web-Spiegel dieses Datum nicht angibt, zeigt die Zeile **Datum der Dateien unbekannt**: Prüfen Sie auf dem Spiegel, ob die Kopie aktuell ist.
+- **Wenn Sie sie ausschalten**: Kadratis lädt nichts mehr von den Distributionen herunter und untersucht kein Paket mehr. Kurz darauf verlassen die zu aktualisierenden Pakete die Listen, und die betroffenen Server und Container stehen unter **Nicht geprüft**, mit dem Grund in ihrem Datensatz. Die anderen Quellen vergleichen weiterhin die Version ihres Systems, was nur wenige seiner Schwachstellen zeigt. Wenn Sie die Quelle wieder einschalten, kommen die Aktualisierungen sofort aus den bereits abgerufenen Dateien zurück, danach werden die Dateien erneut abgerufen. Ihre Status und Notizen bleiben erhalten. In beiden Fällen geht keine E-Mail hinaus. Eine Änderung in der Konfigurationsdatei gilt ab dem nächsten Abruf.
 - **Lizenzen**: Jede Zeile nennt den Herausgeber der Daten und ihre Lizenz.
 
 Die Wirkung auf Ihre Schwachstellen steht unter [Linux-Pakete](vulnerabilities.md#linux-packages).
@@ -73,7 +75,7 @@ Zum Speichern eines Schlüssels braucht die Installation ihr Verschlüsselungsge
 
 ## Einstellungen aus der Konfigurationsdatei
 
-Die Konfigurationsdatei hat Vorrang. Wenn sie `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` oder `NVD_API_KEY` festlegt, zeigt der passende Schalter oder die passende Karte den Wert aus der Datei, gesperrt, mit **In der Konfigurationsdatei festgelegt**. **Testen** bleibt für einen Schlüssel aus der Datei verfügbar. Um den Wert auf dieser Seite festzulegen, entfernen Sie die Zeile aus der Datei und starten Sie Kadratis neu. Die Variablen sind unter [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities) beschrieben.
+Die Konfigurationsdatei hat Vorrang. Wenn sie `VULNERABILITY_FEED_ENABLED`, `CVE_LIST_FEED_ENABLED`, `KADRATIS_FEED_ENABLED`, `LINUX_PACKAGES_FEED_ENABLED`, `TECHNOLOGY_CATALOG_SYNC_ENABLED` oder `NVD_API_KEY` festlegt, zeigt der passende Schalter oder die passende Karte den Wert aus der Datei, gesperrt, mit **In der Konfigurationsdatei festgelegt**. **Testen** bleibt für einen Schlüssel aus der Datei verfügbar. Um den Wert auf dieser Seite festzulegen, entfernen Sie die Zeile aus der Datei und starten Sie Kadratis neu. Die Variablen sind unter [On-Premise-Konfiguration](on-premise/configuration.md#optional-vulnerabilities) beschrieben.
 
 Die Adressen der Spiegel (`NVD_API_BASE_URL`, `CVE_LIST_EXPORT_URL`, `ENDOFLIFE_API_BASE_URL` und die anderen) und der Schlüssel für die Wechselkurse bleiben in der Konfigurationsdatei.
 

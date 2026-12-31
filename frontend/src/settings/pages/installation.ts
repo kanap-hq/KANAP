@@ -62,6 +62,7 @@ export const INSTALLATION_SETTINGS_PAGES: SettingsPageEntry[] = [
       'admin:feedsSettings.vulnerabilities',
       'admin:feedsSettings.cveList',
       'admin:feedsSettings.kadratis',
+      'admin:feedsSettings.linuxPackages',
       'admin:feedsSettings.technologyCatalog',
       'admin:feedsSettings.nvdKey.field',
     ],

@@ -333,7 +333,7 @@ async function testBehind() {
     },
     send: async () => undefined,
   };
-  const packages = { collect: async () => [], judge: async (_mg: unknown, id: string) => { down(id, 'packages'); return { raised: [] }; }, writeCounts: async () => undefined };
+  const packages = { collect: async () => [], judge: async (_mg: unknown, id: string) => { down(id, 'packages'); return { on: true, technologies: [], raised: [] }; }, writeCounts: async () => undefined };
   const run = async (...what: Failure[]) => {
     fails = what;
     claims.clear();

@@ -483,6 +483,10 @@ describe('ReachVulnerabilitiesSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('(OSV) do not have every update published for SUSE Linux Enterprise Server 16.');
     expect(screen.queryByText(NOTHING)).toBeNull();
     unmount();
+    const off = renderSection({ data: { ...none, package_check: { ...CHECK, state: 'not_examined', reason: 'turned_off', release: 'Ubuntu 24.04' } } });
+    expect(screen.getByRole('status')).toHaveTextContent('Packages not examined: the Linux packages source is turned off, on the External feeds page.');
+    expect(screen.queryByText(NOTHING)).toBeNull();
+    off.unmount();
     // Examined, and up to date: Red Hat publishes only what it fixed, which the line says.
     renderSection({ data: { ...none, package_check: { ...CHECK, release: 'Red Hat Enterprise Linux 9', unrecognised: 0, unrecognised_names: [], unfixed: null, unfixed_kernel: null, kernel: { known: true, name: 'kernel', version: null } } } });
     expect(screen.getByText(NOTHING)).toBeInTheDocument();

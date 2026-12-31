@@ -937,7 +937,7 @@ function switchOn(runner: QueryRunner, tenantIds: string[], bytes: Buffer) {
   const page = { on: true, bytes, statements, duringTheDownload: () => undefined as void, moved: nothing as () => Promise<void> };
   const settings = {
     currentValue: async (_domain: string, key: string) => key === 'vulnerability_feed_enabled' || page.on,
-    onSwitched: (key: string, follow: () => Promise<void>) => { assert.equal(key, 'kadratis_feed_enabled'); page.moved = follow; },
+    onSwitched: (key: string, follow: () => Promise<void>) => { if (key === 'kadratis_feed_enabled') page.moved = follow; },
   };
   const source = {
     collect: async () => { const summary = await feedOn(runner).collect(runtime(page.bytes)); page.duringTheDownload(); return summary; },

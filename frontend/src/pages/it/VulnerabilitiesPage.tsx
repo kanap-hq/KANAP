@@ -22,6 +22,7 @@ import { reportFilterMenuProps } from '../../components/reports/ReportLayout';
 import ServerDataGrid, { EnhancedColDef, type ColumnLayoutStamp, type ListRequest } from '../../components/ServerDataGrid';
 import { SELECT_CELL_STYLE } from '../../components/bulk-edit/bulkSelection';
 import { KanapDialog, PropertyRow } from '../../components/design';
+import MultiChoiceField from '../../components/fields/MultiChoiceField';
 import { RelationRef } from '../../components/workspace/RelationsTable';
 import { useFeatures } from '../../config/FeaturesContext';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -74,7 +75,7 @@ import {
   DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
   SoftwareLink,
 } from './vulnerabilities/detailParts';
-import { ApplicationNames, ServerNames } from './vulnerabilities/ReachNames';
+import { APPLICATION_MARKS, ApplicationNames, ServerNames, useTopCriticality, type ApplicationMark } from './vulnerabilities/ReachNames';
 import { CannotLookUp, NotVerifiedLine, NotVerifiedPanel, unverifiedFromSearch, type NotVerified, type NotVerifiedKind, type SoftwareWithoutIdentifier } from './vulnerabilities/NotVerified';
 import { OutOfAlertsLine, UPDATE_OUTCOMES, UpdateCvesPanel, UpdateSummaryLine, type UpdateFigures, type UpdateOutcome } from './vulnerabilities/UpdateSummary';
 import { UPDATE_ACTIONS, UPDATES_ENDPOINT, UpdateDetailPanel, hiddenFilters, updateColumns, updateName, type VulnerabilityUpdate } from './vulnerabilities/VulnerabilityUpdates';
@@ -303,6 +304,12 @@ export function alertsFromSearch(search: string): AlertsFilter {
 /** `exploited=1` on the address. Any other value leaves the shortcut off, and the API then receives no `exploited`. */
 export function exploitedOnlyFromSearch(search: string): boolean {
   return new URLSearchParams(search).get('exploited') === '1';
+}
+
+/** `application_marks` on the address: the applications at the highest criticality, those open to the Internet, or both. An unknown one is left out. */
+export function applicationMarksFromSearch(search: string): ApplicationMark[] {
+  const asked = (new URLSearchParams(search).get('application_marks') ?? '').split(',');
+  return APPLICATION_MARKS.filter((mark) => asked.includes(mark));
 }
 
 /**
@@ -1341,6 +1348,10 @@ export default function VulnerabilitiesPage() {
   const alerts = updates ? 'included' : alertsFromSearch(location.search);
   const published = publishedFromSearch(location.search);
   const exploitedOnly = exploitedOnlyFromSearch(location.search);
+  const { hasLevel } = useAuth();
+  // The filters on the applications only for a user who reads the applications (the API keeps the user's own).
+  const readsApplications = hasLevel('applications', 'reader');
+  const applicationMarks = readsApplications ? applicationMarksFromSearch(location.search).join(',') : '';
   const estate = estateFromSearch(location.search);
   const digest = digestFromSearch(location.search);
   const outcome = updates ? null : outcomeFromSearch(location.search);
@@ -1354,21 +1365,19 @@ export default function VulnerabilitiesPage() {
       alerts,
       ...publishedDays,
       ...(exploitedOnly ? { exploited: 'yes' } : {}),
+      ...(applicationMarks ? { application_marks: applicationMarks } : {}),
       ...(estate ? { estate: '1' } : {}),
       ...(digest ? { digest } : {}),
       ...(outcome ? { outcome } : {}),
       ...(outcomeActions ? { action: outcomeActions } : {}),
     }),
-    [alerts, digest, estate, exploitedOnly, outcome, outcomeActions, publishedDays],
+    [alerts, applicationMarks, digest, estate, exploitedOnly, outcome, outcomeActions, publishedDays],
   );
   const queryClient = useQueryClient();
-  const { hasLevel } = useAuth();
   const { config } = useFeatures();
   const enabled = config.features.vulnerabilityFeed === true;
   const allowed = hasLevel('infrastructure', 'reader');
-  // The Applications column filter only for a user who reads the applications (the API keeps the user's own).
-  const readsApplications = hasLevel('applications', 'reader');
-
+  const topCriticality = useTopCriticality({ enabled: enabled && allowed && readsApplications });
   const canEdit = hasLevel('infrastructure', 'member');
   // The Applications column has a filter only for a user who reads the applications.
   const initialModel = useMemo(() => {
@@ -1542,6 +1551,7 @@ export default function VulnerabilitiesPage() {
     if (Object.keys(filters).length > 0) params.filters = JSON.stringify(filters);
     params.alerts = alerts;
     if (exploitedOnly) params.exploited = 'yes';
+    if (applicationMarks) params.application_marks = applicationMarks;
     if (publishedDays.from) params.from = publishedDays.from;
     if (publishedDays.to) params.to = publishedDays.to;
     if (estate) params.estate = '1';
@@ -1550,7 +1560,7 @@ export default function VulnerabilitiesPage() {
     if (outcomeActions) params.action = outcomeActions;
     const res = await getWithListContext<{ version?: Array<string | null> }>(`${ENDPOINT}/filter-values`, params);
     return (res.data?.version || []).map((value) => ({ value, label: value ?? t('pages.vulnerabilities.versionNone') }));
-  }, [alerts, digest, estate, exploitedOnly, outcome, outcomeActions, publishedDays, t, updates]);
+  }, [alerts, applicationMarks, digest, estate, exploitedOnly, outcome, outcomeActions, publishedDays, t, updates]);
 
   const assetValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('asset', context), []);
   const applicationValues = useCallback(({ context }: { context?: any }) => subjectFilterValues('application', context), []);
@@ -1823,6 +1833,7 @@ export default function VulnerabilitiesPage() {
     alerts?: AlertsFilter;
     published?: PublishedPeriod;
     exploitedOnly?: boolean;
+    applicationMarks?: ApplicationMark[];
     subject?: null;
     estate?: false;
     digest?: null;
@@ -1844,6 +1855,10 @@ export default function VulnerabilitiesPage() {
     if (next.exploitedOnly !== undefined) {
       if (next.exploitedOnly) params.set('exploited', '1');
       else params.delete('exploited');
+    }
+    if (next.applicationMarks !== undefined) {
+      if (next.applicationMarks.length > 0) params.set('application_marks', next.applicationMarks.join(','));
+      else params.delete('application_marks');
     }
     if (next.subject === null) for (const kind of SUBJECT_KINDS) params.delete(kind);
     if (next.estate === false) params.delete('estate');
@@ -1909,7 +1924,7 @@ export default function VulnerabilitiesPage() {
   ) : undefined;
 
   // An email whose list is empty while nothing else narrows it: this workspace does not know it.
-  const onlyDigest = !updates && digest != null && alerts === 'all' && published === 'all' && !exploitedOnly && !estate && outcome == null
+  const onlyDigest = !updates && digest != null && alerts === 'all' && published === 'all' && !exploitedOnly && !applicationMarks && !estate && outcome == null
     && !request?.params?.filters && !request?.params?.q;
   const unknownDigest = onlyDigest ? (
     <Typography sx={quietSx} data-testid="vulnerabilities-empty">{t('pages.vulnerabilities.empty.unknownDigest')}</Typography>
@@ -1950,6 +1965,23 @@ export default function VulnerabilitiesPage() {
           <MenuItem key={period} value={period} sx={drawerMenuItemSx}>{t(`pages.vulnerabilities.published.${period}`)}</MenuItem>
         ))}
       </TextField>
+    </Stack>
+  );
+
+  const applicationsFilter = readsApplications && (
+    <Stack direction="row" spacing={0.75} alignItems="center">
+      <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.vulnerabilities.applicationMarks.label')}</Typography>
+      <MultiChoiceField<ApplicationMark>
+        fullWidth={false}
+        keepOrder
+        options={[...APPLICATION_MARKS]}
+        value={applicationMarksFromSearch(location.search)}
+        onChange={(chosen) => writeSearch({ applicationMarks: APPLICATION_MARKS.filter((mark) => chosen.includes(mark)) })}
+        getOptionLabel={(mark) => (mark === 'critical' ? topCriticality : t('pages.vulnerabilities.internetFacing'))}
+        ariaLabel={t('pages.vulnerabilities.applicationMarks.label')}
+        allLabel={t('pages.vulnerabilities.applicationMarks.all')}
+        sx={inlineControlSx}
+      />
     </Stack>
   );
 
@@ -2007,6 +2039,7 @@ export default function VulnerabilitiesPage() {
     <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" sx={{ columnGap: 2, rowGap: 1 }}>
       {!updates && alertsFilter}
       {publishedFilter}
+      {applicationsFilter}
       <FormControlLabel
         sx={{ mr: 0 }}
         control={(
@@ -2021,7 +2054,7 @@ export default function VulnerabilitiesPage() {
       />
     </Stack>
   );
-  const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, subject: null, estate: false, digest: null, outcome: null });
+  const resetFilters = () => writeSearch({ alerts: 'included', published: 'all', exploitedOnly: false, applicationMarks: [], subject: null, estate: false, digest: null, outcome: null });
   // The rows change: a selection made on the rows before would not be the one on screen.
   const onRowsChanged = () => { setSelection(NO_SELECTION); setRefreshKey((k) => k + 1); };
 
@@ -2083,7 +2116,7 @@ export default function VulnerabilitiesPage() {
         endpoint={UPDATES_ENDPOINT}
         queryKey="vulnerability-updates"
         extraParams={extraParams}
-        extraNarrows={published !== 'all' || exploitedOnly || estate || digest != null}
+        extraNarrows={published !== 'all' || exploitedOnly || !!applicationMarks || estate || digest != null}
         onResetFilters={resetFilters}
         defaultFilterModel={OPENING_FILTER_MODEL}
         toolbarExtras={toolbar}
@@ -2106,7 +2139,7 @@ export default function VulnerabilitiesPage() {
           <Typography sx={quietSx} data-testid="vulnerabilities-empty">
             {said.notSearched > 0
               ? t('pages.vulnerabilities.updates.empty.notSearched', { count: said.notSearched })
-              : published !== 'all' || exploitedOnly || estate || digest != null
+              : published !== 'all' || exploitedOnly || !!applicationMarks || estate || digest != null
                 ? t('pages.vulnerabilities.updates.empty.filtered')
                 : t('pages.vulnerabilities.updates.empty.none')}
           </Typography>
@@ -2119,7 +2152,7 @@ export default function VulnerabilitiesPage() {
         endpoint={ENDPOINT}
         queryKey="vulnerabilities"
         extraParams={extraParams}
-        extraNarrows={alerts !== 'included' || published !== 'all' || exploitedOnly || estate || digest != null || outcome != null}
+        extraNarrows={alerts !== 'included' || published !== 'all' || exploitedOnly || !!applicationMarks || estate || digest != null || outcome != null}
         onResetFilters={resetFilters}
         defaultFilterModel={OPENING_FILTER_MODEL}
         resetSortOnReset
@@ -2160,7 +2193,7 @@ export default function VulnerabilitiesPage() {
         emptyState={(
           onPackages ?? outOfAlerts ?? cannotLookUp ?? unknownDigest ?? (
             <Typography sx={quietSx} data-testid="vulnerabilities-empty">
-              {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || estate || outcome != null
+              {request?.params?.filters || request?.params?.q || alerts !== 'included' || published !== 'all' || exploitedOnly || !!applicationMarks || estate || outcome != null
                 ? t('pages.vulnerabilities.empty.filtered')
                 : t(said.packageCves > 0 ? 'pages.vulnerabilities.packages.noneElse' : 'pages.vulnerabilities.empty.none')}
             </Typography>

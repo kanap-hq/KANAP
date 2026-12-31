@@ -11,9 +11,9 @@ import api from '../../api';
 import { KanapDialogProvider } from '../../components/design';
 import type { FeedReadStates, FeedSwitchKey, InstallationFeedsState } from './installationFeedsApi';
 
-// The installation's External feeds page: four switches saved one by one, the menus of the person
-// refreshed after each; a value of the configuration file is locked; the CVE.org list and the Kadratis
-// feed wait for the vulnerabilities; in the cloud, turning the vulnerabilities off is confirmed first. The NVD key
+// The installation's External feeds page: five switches saved one by one, the menus of the person
+// refreshed after each; a value of the configuration file is locked; the CVE.org list, the Kadratis
+// feed and the Linux packages wait for the vulnerabilities; in the cloud, turning the vulnerabilities off is confirmed first. The NVD key
 // card tests the key and says in one sentence what the NVD answered.
 
 vi.mock('../../api', () => ({
@@ -24,7 +24,7 @@ vi.mock('../../config/FeaturesContext', () => ({
   useFeatures: () => ({ isSingleTenant: features.singleTenant, refresh: features.refresh }),
 }));
 
-const SWITCH_KEYS: FeedSwitchKey[] = ['vulnerability_feed_enabled', 'cve_list_feed_enabled', 'kadratis_feed_enabled', 'technology_catalog_sync_enabled'];
+const SWITCH_KEYS: FeedSwitchKey[] = ['vulnerability_feed_enabled', 'cve_list_feed_enabled', 'kadratis_feed_enabled', 'linux_packages_feed_enabled', 'technology_catalog_sync_enabled'];
 
 function stateWith(values: Partial<Record<FeedSwitchKey, boolean>> = {}, locked: FeedSwitchKey[] = [], keySet = false): InstallationFeedsState {
   const settings = Object.fromEntries(SWITCH_KEYS.map((key) => [key, {
@@ -60,6 +60,7 @@ function renderPage() {
 const vulnerabilities = () => screen.findByLabelText('Vulnerabilities (NVD, CISA, EPSS, ENISA)') as Promise<HTMLInputElement>;
 const cveList = () => screen.findByLabelText('Published CVE list (CVE.org)') as Promise<HTMLInputElement>;
 const kadratisFeed = () => screen.findByLabelText('Fixes announced by vendors, by Kadratis (CC BY-SA 4.0)') as Promise<HTMLInputElement>;
+const linuxPackages = () => screen.findByLabelText('Linux packages') as Promise<HTMLInputElement>;
 const catalog = () => screen.findByLabelText('Technology catalog (endoflife.date)') as Promise<HTMLInputElement>;
 
 beforeEach(() => {
@@ -179,7 +180,8 @@ describe('InstallationFeedsPage', () => {
     state = stateWith({ vulnerability_feed_enabled: false });
     renderPage();
     expect(await kadratisFeed()).toBeDisabled();
-    expect(screen.getByLabelText('This source is read with the vulnerabilities: turn them on first.')).toBeInTheDocument();
+    // The Kadratis feed and the Linux packages, each on its switch.
+    expect(screen.getAllByLabelText('This source is read with the vulnerabilities: turn them on first.')).toHaveLength(2);
   });
 
   it('shows the reading of the Kadratis feed while it is on, and warns when its file is over a day old', async () => {
@@ -221,8 +223,30 @@ describe('InstallationFeedsPage', () => {
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { nvd_api_key: null }));
   }
 
-  it('shows each Linux distribution read, with its licence and its failure, while the vulnerabilities are on', async () => {
-    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
+  it('turns the Linux packages off and on by their own switch, says what the source adds, and waits for the vulnerabilities', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, linux_packages_feed_enabled: true });
+    status = { ...status, distributions: [{ source: 'ubuntu', last_success_at: '2026-12-26T06:00:00.000Z', last_failure_at: null, last_error: null }] };
+    renderPage();
+    expect(await linuxPackages()).toBeChecked();
+    expect(screen.getByLabelText('This source adds the fixes of the Linux distributions: Ubuntu, Debian, Red Hat, AlmaLinux, SUSE and Alpine.')).toBeInTheDocument();
+    expect(await screen.findByTestId('distribution-readings')).toBeInTheDocument();
+    fireEvent.click(await linuxPackages());
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/installation/feeds', { linux_packages_feed_enabled: false }));
+    await waitFor(async () => expect(await linuxPackages()).not.toBeChecked());
+    // Off: no reading, whatever the last answer said.
+    expect(screen.queryByTestId('distribution-readings')).toBeNull();
+    fireEvent.click(await linuxPackages());
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/admin/installation/feeds', { linux_packages_feed_enabled: true }));
+    expect(await screen.findByTestId('distribution-readings')).toBeInTheDocument();
+    cleanup();
+    state = stateWith({ vulnerability_feed_enabled: false });
+    renderPage();
+    expect(await linuxPackages()).toBeDisabled();
+    expect(screen.getAllByLabelText('This source is read with the vulnerabilities: turn them on first.')).toHaveLength(2);
+  });
+
+  it('shows each Linux distribution read, with its licence and its failure, while its switch is on', async () => {
+    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true, linux_packages_feed_enabled: true });
     status = {
       ...status,
       distributions: [
@@ -265,7 +289,7 @@ describe('InstallationFeedsPage', () => {
   });
 
   it('shows nothing of the Linux distributions when none was read', async () => {
-    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true });
+    state = stateWith({ vulnerability_feed_enabled: true, cve_list_feed_enabled: true, linux_packages_feed_enabled: true });
     status = { ...status, distributions: [] };
     renderPage();
     await vulnerabilities();

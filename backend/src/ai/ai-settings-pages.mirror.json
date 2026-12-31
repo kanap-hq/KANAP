@@ -6092,6 +6092,18 @@
           }
         },
         {
+          "key": "admin:feedsSettings.linuxPackages",
+          "installation": false,
+          "open": null,
+          "change": null,
+          "label": {
+            "en": "Linux packages",
+            "fr": "Paquets Linux",
+            "de": "Linux-Pakete",
+            "es": "Paquetes Linux"
+          }
+        },
+        {
           "key": "admin:feedsSettings.technologyCatalog",
           "installation": false,
           "open": null,

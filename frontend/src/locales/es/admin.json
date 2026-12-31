@@ -1351,6 +1351,7 @@
       "vulnerability_feed_enabled": "Lectura de las vulnerabilidades",
       "cve_list_feed_enabled": "Lectura de la lista de CVE.org",
       "kadratis_feed_enabled": "Lectura de las correcciones anunciadas por los editores",
+      "linux_packages_feed_enabled": "Lectura de los paquetes Linux",
       "technology_catalog_sync_enabled": "Lectura del catálogo de tecnologías",
       "nvd_api_key_set": "Clave de API de la NVD definida",
       "nvd_api_key_replaced": "Clave de API de la NVD reemplazada",
@@ -4290,9 +4291,9 @@
     "cveList": "Lista publicada de CVE (CVE.org)",
     "kadratis": "Correcciones anunciadas por los editores, de Kadratis (CC BY-SA 4.0)",
     "kadratisHint": "La fuente Kadratis añade correcciones de los editores: Amazon Corretto, Cisco, Docker, Grafana, Keycloak, NGINX, Node.js, Red Hat, Redis, Spring y otros.",
+    "linuxPackages": "Paquetes Linux",
+    "linuxPackagesHint": "Esta fuente añade las correcciones de las distribuciones Linux: Ubuntu, Debian, Red Hat, AlmaLinux, SUSE y Alpine.",
     "distributions": {
-      "title": "Paquetes Linux",
-      "hint": "Se leen para las distribuciones de los servidores cuyo inventario incluye sus paquetes, y de los contenedores de las aplicaciones. Estas listas de paquetes permanecen en esta instalación.",
       "ubuntu": "Ubuntu, de Canonical (CC BY-SA 4.0)",
       "debian": "Debian, a través de OSV.dev (CC BY 4.0)",
       "redhat": "Red Hat, a través de OSV.dev (CC BY 4.0)",
@@ -4302,7 +4303,7 @@
     },
     "technologyCatalog": "Catálogo de tecnologías (endoflife.date)",
     "cveListNeedsVulnerabilities": "La lista de CVE.org se lee con las vulnerabilidades: actívelas primero.",
-    "kadratisNeedsVulnerabilities": "Esta fuente se lee con las vulnerabilidades: actívelas primero.",
+    "sourceNeedsVulnerabilities": "Esta fuente se lee con las vulnerabilidades: actívelas primero.",
     "firstReadingStarted": "La primera lectura ha comenzado. Puede tardar varios minutos.",
     "reading": {
       "never": "Aún no leído",

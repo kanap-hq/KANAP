@@ -755,9 +755,10 @@ const CLOSED_LISTS: Declared = {
   user_id: null,
   from: null,
   to: null,
-  // The vulnerabilities list (`VulnerabilitiesPage.tsx`): its alerts choice, exploited only, the estate, and its column filters.
+  // The vulnerabilities list (`VulnerabilitiesPage.tsx`): its alerts choice, exploited only, the marks of the applications, the estate, and its column filters.
   alerts: ['included', 'excluded', 'all'],
   exploited: ['yes', 'no'],
+  application_marks: ['critical', 'external_facing'],
   estate: ['1', '0'],
   // What the updates to make leave open, behind the figures of their summary.
   outcome: ['partly_closed', 'not_closed', 'out_of_alerts'],

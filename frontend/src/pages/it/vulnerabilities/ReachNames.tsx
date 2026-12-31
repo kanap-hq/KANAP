@@ -9,10 +9,14 @@ import { useLocale } from '../../../i18n/useLocale';
 /** An application of a line. `critical`: at the highest level of the workspace's business criticality. */
 export type NamedApplication = { name: string; critical: boolean; external_facing: boolean };
 
+/** The marks an application is filtered by, as `GET /vulnerabilities` names them. */
+export const APPLICATION_MARKS = ['critical', 'external_facing'] as const;
+export type ApplicationMark = (typeof APPLICATION_MARKS)[number];
+
 /** The label of that level, in the workspace's words. */
-export function useTopCriticality(): string {
+export function useTopCriticality(options: { enabled?: boolean } = {}): string {
   const { t } = useTranslation('it');
-  const { data } = useLocalizedItOpsSettings();
+  const { data } = useLocalizedItOpsSettings(options);
   return useMemo(() => {
     const levels = (data?.businessCriticalityLevels ?? []).filter((level) => !level.deprecated);
     const top = levels.reduce<(typeof levels)[number] | null>((best, level) => (!best || (level.rank ?? 0) > (best.rank ?? 0) ? level : best), null);

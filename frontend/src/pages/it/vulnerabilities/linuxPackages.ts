@@ -23,8 +23,8 @@ export type LinuxPackage = {
 /** What a record says of the packages of a server or of a container (`PackageCheck`). */
 export type PackageCheck = {
   state: 'examined' | 'partial' | 'not_examined' | 'not_read' | 'failed';
-  /** The advisories Kadratis can read lack updates of this distribution, or the file has too many versions of a package. */
-  reason?: 'incomplete_advisories' | 'many_versions';
+  /** The advisories Kadratis can read lack updates of this distribution, the source is turned off, or the file has too many versions of a package. */
+  reason?: 'incomplete_advisories' | 'turned_off' | 'many_versions';
   /** Null: the file of a container does not name its system. */
   release: string | null;
   packages: number;

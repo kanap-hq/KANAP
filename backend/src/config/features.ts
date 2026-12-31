@@ -26,8 +26,8 @@ export const Features = {
   // The web search key (BRAVE_SEARCH_API_KEY, else the one set on the installation's AI page).
   AI_WEB_SEARCH_READY: installationFeatures.AI_WEB_SEARCH_READY === true,
   // The external feeds (TECHNOLOGY_CATALOG_SYNC_ENABLED, VULNERABILITY_FEED_ENABLED,
-  // CVE_LIST_FEED_ENABLED, KADRATIS_FEED_ENABLED, else the installation's External feeds page): on by default in the
-  // cloud, off by default on-premise.
+  // CVE_LIST_FEED_ENABLED, KADRATIS_FEED_ENABLED, LINUX_PACKAGES_FEED_ENABLED, else the installation's External
+  // feeds page): on by default in the cloud, off by default on-premise.
   // The living catalog of technologies reads endoflife.date (or ENDOFLIFE_API_BASE_URL); off, the
   // catalog shipped with each version is synced at start.
   TECHNOLOGY_CATALOG_SYNC_ENABLED: installationFeatures.TECHNOLOGY_CATALOG_SYNC_ENABLED === true,
@@ -38,6 +38,8 @@ export const Features = {
   CVE_LIST_FEED_ENABLED: installationFeatures.CVE_LIST_FEED_ENABLED === true,
   // The fixes announced by vendors (the Kadratis feed), by default as the vulnerability feed too.
   KADRATIS_FEED_ENABLED: installationFeatures.KADRATIS_FEED_ENABLED === true,
+  // What the Linux distributions publish of their packages, by default as the vulnerability feed too.
+  LINUX_PACKAGES_FEED_ENABLED: installationFeatures.LINUX_PACKAGES_FEED_ENABLED === true,
   // Data imports read an Excel workbook (.xlsx, its first sheet) as well as a CSV file: on by default.
   // IMPORT_XLSX=false brings back the CSV-only imports, a workbook refused with the "save as CSV" sentence.
   IMPORT_XLSX: (process.env.IMPORT_XLSX ?? '').trim() ? parseBoolean(process.env.IMPORT_XLSX) : true,

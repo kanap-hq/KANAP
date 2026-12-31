@@ -29,6 +29,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 // The CVE.org list is off on-premise unless a customer turns it on: here it is on in both modes (`withoutCveList` for the other case).
 Features.VULNERABILITY_FEED_ENABLED = true;
 Features.CVE_LIST_FEED_ENABLED = true;
+Features.LINUX_PACKAGES_FEED_ENABLED = true;
 
 export async function withoutCveList(run: () => Promise<void>): Promise<void> {
   Features.CVE_LIST_FEED_ENABLED = false;

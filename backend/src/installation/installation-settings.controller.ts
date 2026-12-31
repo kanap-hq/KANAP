@@ -188,7 +188,8 @@ export class InstallationSettingsController {
    * pages, the routes and `GET /config/public` this process serves follow the switch at once (the
    * other processes at their next refresh, within 30 seconds). A feed switched on starts its first
    * reading at once, as a run of its scheduled task (the vulnerabilities, and the catalog). The Kadratis
-   * feed is read or let go at once too, either way, without that task (`NvdFeedService.followKadratisSwitch`).
+   * feed and the Linux packages are read or let go at once too, either way, without that task
+   * (`NvdFeedService.followKadratisSwitch`, `followLinuxSwitch`).
    */
   @Patch('feeds')
   async updateFeeds(@Body() body: Record<string, unknown>, @Tenant() ctx: TenantRequest, @Req() req: any) {
@@ -208,7 +209,9 @@ export class InstallationSettingsController {
         this.logger.warn(`Installation settings refresh after a write failed: ${error instanceof Error ? error.message : String(error)}`);
       }
       // Moved with the vulnerabilities, which it follows: their run does it.
-      if (moved('kadratis_feed_enabled') && !moved('vulnerability_feed_enabled')) this.settings.switched('kadratis_feed_enabled');
+      for (const key of ['kadratis_feed_enabled', 'linux_packages_feed_enabled']) {
+        if (moved(key) && !moved('vulnerability_feed_enabled')) this.settings.switched(key);
+      }
       for (const task of firstReads) {
         try {
           await this.scheduledTasks?.triggerTask(task);
