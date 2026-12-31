@@ -135,12 +135,13 @@ const DateFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilterProps
             px: 0,
             justifyContent: 'flex-start',
             overflow: 'hidden',
-            // A period goes on two lines where the column does not hold both its ends side by side.
-            whiteSpace: model?.type === 'inRange' ? 'normal' : 'nowrap',
-            lineHeight: model?.type === 'inRange' ? '16px' : undefined,
+            whiteSpace: 'nowrap',
             textOverflow: 'ellipsis',
             display: 'block',
             textAlign: 'left',
+            // A period goes on two lines where the column does not hold both its ends side by side. The
+            // two lines fill the height of the button (32 px), which leaves none for its padding.
+            ...(model?.type === 'inRange' && { display: 'flex', alignItems: 'center', whiteSpace: 'normal', lineHeight: '16px', py: 0 }),
           }}
         >
           {signs}
