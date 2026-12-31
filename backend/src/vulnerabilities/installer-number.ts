@@ -1,3 +1,5 @@
+import { VMWARE_UPDATE_PRODUCTS, withEsxiBuild } from './vmware-versions';
+
 /**
  * The number a publisher gives to a release, from the one an installer or a person writes for it. An
  * inventory of Windows reads the installer's own number, larger than any fix: compared as it is, it
@@ -5,7 +7,8 @@
  */
 export function publishedNumber(number: string, products: readonly string[]): string {
   if (products.includes('a:python:python')) return pythonRelease(number);
-  return products.some((product) => product.startsWith('o:microsoft:windows')) ? windowsBuild(number) : number;
+  const written = products.some((product) => VMWARE_UPDATE_PRODUCTS.has(product)) ? withEsxiBuild(number) : number;
+  return products.some((product) => product.startsWith('o:microsoft:windows')) ? windowsBuild(written) : written;
 }
 
 /** What Python writes behind a release, as its installer counts it: `a1` is 101, `rc2` is 122, a final release 150. */
