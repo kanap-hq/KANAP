@@ -6,6 +6,7 @@ import { AddressInfo } from 'node:net';
 import { INestApplication, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { getStorageToken } from '@nestjs/throttler';
 import * as jwt from 'jsonwebtoken';
 import { DataSource, QueryRunner } from 'typeorm';
 import dataSource from '../../data-source';
@@ -70,6 +71,8 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || `cost-centers-tree-http-${ran
     },
     { provide: DataSource, useValue: dataSource },
     { provide: StripeConfigService, useValue: { isConfigured: () => false } },
+    // The invitation limit of the user routes: not reached by the routes under test.
+    { provide: getStorageToken(), useValue: {} },
   ],
 })
 class TreeProbeModule {}

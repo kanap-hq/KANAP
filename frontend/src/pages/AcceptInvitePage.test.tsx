@@ -18,7 +18,7 @@ vi.mock('../components/AuthFrame', () => ({
 const i18n = vi.hoisted(() => {
   const labels: Record<string, string> = {
     'errors:rate_limited': 'Too many attempts. Wait a few minutes and try again.',
-    'errors:INVALID_TOKEN': 'The link is invalid or has expired.',
+    'errors:PASSWORD_LINK_INVALID': 'This link is invalid or has expired. Request a new one.',
   };
   // A stable t: a new function on each render would loop effects.
   const t = (key: string) => labels[key] ?? key;
@@ -60,9 +60,9 @@ describe('AcceptInvitePage errors', () => {
 
   it('translates an answer that carries a code', async () => {
     const alert = await submitRefused({
-      response: { status: 400, data: { code: 'INVALID_TOKEN', message: 'invalid or expired token' } },
+      response: { status: 400, data: { code: 'PASSWORD_LINK_INVALID', message: 'invalid or expired token' } },
     });
-    expect(alert).toHaveTextContent('The link is invalid or has expired.');
+    expect(alert).toHaveTextContent('This link is invalid or has expired. Request a new one.');
     expect(alert).not.toHaveTextContent('invalid or expired token');
   });
 

@@ -239,6 +239,8 @@ export const DATA_ACCESS_PATHS: DataAccessPathEntry[] = [
   { file: 'auth/entra.controller.ts', member: 'confirmLink', site: 'with_tenant', class: 'no_scoped_table', reason: 'Microsoft link confirmation: the account, its pending link and an audit_log entry' },
   { file: 'auth/entra.controller.ts', member: 'handleSetupCallback', site: 'with_tenant', class: 'no_scoped_table', reason: 'Entra setup callback: audit_log entry on the tenant' },
   { file: 'auth/entra.controller.ts', member: 'issueLoginSession', site: 'with_tenant', class: 'no_scoped_table', reason: 'Entra sign-in: the person and their session' },
+  { file: 'auth/oidc/oidc.controller.ts', member: 'completeLoginSession', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'OpenID Connect sign-in: opens its own transaction' },
+  { file: 'auth/oidc/oidc.controller.ts', member: 'confirmLink', site: 'skip_tenant_transaction', class: 'no_scoped_table', reason: 'OpenID Connect link confirmation: opens its own transaction' },
   { file: 'auth/oidc/oidc.controller.ts', member: 'startLogin', site: 'with_tenant', class: 'no_scoped_table', reason: 'OpenID Connect sign-in: the sign-in settings of the tenant' },
   { file: 'auth/oidc/oidc.controller.ts', member: 'callback', site: 'with_tenant', class: 'no_scoped_table', reason: 'OpenID Connect return: the sign-in settings of the tenant' },
   { file: 'auth/oidc/oidc.controller.ts', member: 'signIn', site: 'with_tenant', class: 'no_scoped_table', reason: 'OpenID Connect sign-in: the person\'s account and its link' },

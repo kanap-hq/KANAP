@@ -63,6 +63,7 @@ import {
 } from '../lib/richClipboardMarkdown';
 import { boundedAutoLinkPlugin } from './markdownEditorAutoLink';
 import { mayChangeText, PERSON_EVENTS, sameButOwnLinks } from './markdownEditorChanges';
+import { enterInsertedBlockPlugin } from './markdownEditorEnterBlock';
 import { htmlAsTextPlugin, watchLinkAddresses } from './markdownEditorHtmlGuard';
 import { imageDialogFocusPlugin } from './markdownEditorImageDialogFocus';
 import { listTabPlugin } from './markdownEditorListTab';
@@ -740,6 +741,7 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
       listsPlugin(),
       listTabPlugin({ listsOnly: page }),
       selectedBlockPlugin(),
+      enterInsertedBlockPlugin(),
       quotePlugin(),
       linkPlugin({ disableAutoLink: true }),
       boundedAutoLinkPlugin(),

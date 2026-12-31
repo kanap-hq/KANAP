@@ -117,6 +117,8 @@ Quand vous modifiez un utilisateur, la fenêtre a deux onglets : **Identité**, 
 
 **Envoyer une invitation**, **Inviter** et **Enregistrer et inviter** envoient une invitation par e-mail à la personne, après une confirmation.
 
+Une personne peut envoyer jusqu'à 500 invitations par heure. Dans le cloud, un espace de travail peut en envoyer jusqu'à 1 000. Quand la limite est atteinte, **Inviter** indique combien de personnes ont été invitées et nomme les autres. Elles restent sélectionnées : cliquez de nouveau sur **Inviter** une heure plus tard.
+
 Dans un espace de travail sans authentification unique, l'invitation contient un lien pour définir un mot de passe. Le lien est valable 7 jours par défaut ; une nouvelle invitation envoie un nouveau lien.
 
 Dans un espace de travail où [Microsoft Entra ID](authentication.md#microsoft-entra-id) est connecté, ou [OpenID Connect](authentication.md#openid-connect) activé, la confirmation demande aussi comment la personne se connectera :

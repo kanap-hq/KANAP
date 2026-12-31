@@ -36,8 +36,8 @@ export const RATE_LIMITS = {
   authPasswordChangeFailures: { limit: 5, ttl: 15 * 60_000 },
   /**
    * Sign-in with Microsoft or an OpenID Connect server (`GET /auth/{entra,oidc}/callback`,
-   * `POST /auth/{entra,oidc}/session`, `GET /auth/oidc/login`): every
-   * successful sign-in passes through both routes, and the staff of one organisation often share
+   * `POST /auth/{entra,oidc}/session`, `GET /auth/{entra,oidc}/login`): every
+   * successful sign-in passes through these routes, and the staff of one organisation often share
    * one outbound address, so this budget is a wide one.
    */
   ssoSignIn: { limit: 60, ttl: 60_000 },
@@ -174,4 +174,17 @@ export const RATE_LIMITS = {
    * Multi-tenant mode only: on-premise the tenant is the whole installation.
    */
   shareLinkRecipientsPerTenant: { limit: 1000, ttl: 60 * 60_000 },
+  /**
+   * Invitations e-mailed by one person over an hour, first ones and repeated ones together, in both
+   * modes (`InvitationRateLimit`, users/invitation-rate-limit.ts). The users page sends one request
+   * per person ticked: two hundred people invited at once on the first day, and again after a
+   * mistake, stay under it.
+   */
+  invitationsPerUser: { limit: 500, ttl: 60 * 60_000 },
+  /**
+   * Invitations e-mailed by one tenant over an hour, all its administrators together: as many as its
+   * "Send link" recipients. Every tenant shares one mail queue, about 5,000 e-mails an hour with
+   * Resend. Multi-tenant mode only: on-premise the tenant is the whole installation.
+   */
+  invitationsPerTenant: { limit: 1000, ttl: 60 * 60_000 },
 };
