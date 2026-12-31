@@ -160,7 +160,7 @@ describe('OPEX list opened from a report link', () => {
     await waitFor(() => expect(floatingFilterCell('cost_center_label').querySelector('button[aria-label="filters.clearFilter"]')).not.toBeNull());
     expect(floatingFilterCell('has_fte').querySelector('button[aria-label="filters.clearFilter"]')).not.toBeNull();
     expect(floatingFilterCell('disabled_at').querySelector('button[aria-label="filters.clearFilter"]')).not.toBeNull();
-    expect(floatingFilterCell('disabled_at').textContent?.toLowerCase()).toContain('filters.date.greaterthan');
+    expect(floatingFilterCell('disabled_at').textContent).toContain('> ');
     // On screen: right after the name, not at their place far right in the layout (where they opened
     // off screen and the list looked narrowed for no reason).
     const order = grid.api.getAllGridColumns().filter((column: any) => column.isVisible()).map((column: any) => column.getColId());

@@ -413,7 +413,7 @@ export function layoutWithoutRevealed(state: ColumnState[], revealed: ReadonlySe
 
 /**
  * A date column filtered with date models (the menu's date filter). The box under the header shows
- * the filter in words, every condition included, opens the menu on a click and clears in one click
+ * the filter in signs, every condition included, opens the menu on a click and clears in one click
  * (`DateFloatingFilter`). The grid gives a column with the bare `agDateColumnFilter` the same.
  */
 export const DATE_COLUMN_FILTER = {

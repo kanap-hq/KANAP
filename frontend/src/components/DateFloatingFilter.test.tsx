@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../locales/en/common.json';
 import fr from '../locales/fr/common.json';
@@ -16,7 +16,7 @@ const translation = vi.hoisted(() => ({ t: null as any }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: translation.t }) }));
 vi.mock('../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 
-import DateFloatingFilter, { dateFilterText } from './DateFloatingFilter';
+import DateFloatingFilter, { dateFilterSigns, dateFilterText } from './DateFloatingFilter';
 
 const enT = translator(en as Record<string, unknown>) as any;
 const frT = translator(fr as Record<string, unknown>) as any;
@@ -42,6 +42,19 @@ describe('dateFilterText', () => {
   });
 });
 
+describe('dateFilterSigns', () => {
+  it('puts the date first behind a sign, and keeps the words for blank and not blank', () => {
+    expect(dateFilterSigns(enT, condition('greaterThan', '2025-01-01 00:00:00'), 'en')).toBe('> 1 Jan 25');
+    expect(dateFilterSigns(enT, condition('lessThan', '2025-01-01 00:00:00'), 'en')).toBe('< 1 Jan 25');
+    expect(dateFilterSigns(enT, condition('notEqual', '2025-01-01 00:00:00'), 'en')).toBe('≠ 1 Jan 25');
+    expect(dateFilterSigns(enT, condition('equals', '2025-03-04'), 'en')).toBe('4 Mar 25');
+    expect(dateFilterSigns(frT, condition('inRange', '2025-01-02 00:00:00', '2025-02-03 00:00:00'), 'fr')).toBe('2 janv. 25 – 3 févr. 25');
+    expect(dateFilterSigns(frT, condition('notBlank'), 'fr')).toBe('Non vide');
+    expect(dateFilterSigns(frT, WINDOW, 'fr')).toBe('Vide ou > 31 déc. 24');
+    expect(dateFilterSigns(enT, null, 'en')).toBe('');
+  });
+});
+
 describe('DateFloatingFilter', () => {
   function setup(model: Record<string, unknown>) {
     let current = { ...model };
@@ -61,10 +74,10 @@ describe('DateFloatingFilter', () => {
     return { api, showParentFilter };
   }
 
-  it('shows the combined model in words, opens the menu on a click and clears the column in one click', () => {
+  it('shows the combined model in signs and says it in words, opens the menu on a click and clears the column in one click', () => {
     const { api, showParentFilter } = setup({ disabled_at: WINDOW, has_fte: { filterType: 'set', values: ['yes'] } });
     const box = screen.getByRole('button', { name: 'Filter End of validity: Blank or after 31 Dec 24' });
-    expect(box).toHaveTextContent('Blank or after 31 Dec 24');
+    expect(box).toHaveTextContent('Blank or > 31 Dec 24');
     fireEvent.click(box);
     expect(showParentFilter).toHaveBeenCalledTimes(1);
 
@@ -73,6 +86,20 @@ describe('DateFloatingFilter', () => {
     expect(api.setFilterModel).toHaveBeenCalledWith({ has_fte: { filterType: 'set', values: ['yes'] } });
     expect(screen.queryByRole('button', { name: 'Clear filter' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Filter End of validity' })).toHaveTextContent('');
+  });
+
+  it('closes its tooltip on the click that opens the menu', async () => {
+    const { showParentFilter } = setup({ disabled_at: WINDOW });
+    const box = screen.getByRole('button', { name: 'Filter End of validity: Blank or after 31 Dec 24' });
+    fireEvent.mouseOver(box);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Blank or after 31 Dec 24');
+    fireEvent.click(box);
+    expect(showParentFilter).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    // It comes back at the next visit.
+    fireEvent.mouseLeave(box);
+    fireEvent.mouseOver(box);
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
   });
 
   it('without a filter: an empty box, no icon of its own (the grid draws the filter button), no clear button', () => {

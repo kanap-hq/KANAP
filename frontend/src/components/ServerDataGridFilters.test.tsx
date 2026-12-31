@@ -532,7 +532,7 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     await waitFor(() => expect(document.querySelector('.ag-popup input[inputmode="numeric"]')).not.toBeNull());
   }, 30_000);
 
-  it('date filter: a plain date column writes its filter in words under the header, and sends the very model it was given', async () => {
+  it('date filter: a plain date column writes its filter in signs under the header, and sends the very model it was given', async () => {
     const due = { filterType: 'date', type: 'greaterThan', dateFrom: '2026-12-31 00:00:00', dateTo: null };
     const search = { current: '' };
     const states: any[] = [];
@@ -543,7 +543,7 @@ describe('ServerDataGrid column filters follow the grid model', () => {
       onQueryStateChange: (state) => states.push(state),
     });
     const cell = floatingFilterCell('due');
-    await waitFor(() => expect(cell.textContent).toBe('Filters.date.greaterThan'));
+    await waitFor(() => expect(cell.textContent).toBe('> 31 Dec 26'));
     expect(cell.querySelector('input')).toBeNull();
 
     // The view, the server and the address keep the model as it was written.
@@ -553,7 +553,7 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     const range = { filterType: 'date', type: 'inRange', dateFrom: '2026-01-01 00:00:00', dateTo: '2026-03-31 00:00:00' };
     await act(async () => { grid.api().setFilterModel({ due: range }); });
     await quiet();
-    expect(cell.textContent).toBe('Filters.date.inRange');
+    expect(cell.textContent).toBe('1 Jan 26 – 31 Mar 26');
     expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due: range });
     expect(JSON.parse(new URLSearchParams(search.current).get('filters')!)).toEqual({ due: range });
 
