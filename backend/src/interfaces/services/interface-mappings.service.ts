@@ -1,4 +1,4 @@
-import { groupsGone, insertMessageLinks, instanceMessages, ownGroups, readMessageLinks } from '../interface-messages';
+import { assertMessageName, groupsGone, insertMessageLinks, instanceMessages, ownGroups, readMessageLinks } from '../interface-messages';
 import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields, missesSource,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
@@ -205,21 +205,6 @@ export class InterfaceMappingsService {
     });
     if (!rule) throw new NotFoundException('Mapping rule not found');
     return rule;
-  }
-
-  private async ensureSetNameUnique(
-    interfaceId: string,
-    name: string,
-    manager?: EntityManager,
-    excludeId?: string,
-  ) {
-    const repo = this.getSetRepo(manager);
-    const existing = await repo.findOne({ where: { tenant_id: tenant(), interface_id: interfaceId, name } as any });
-    if (existing && existing.id !== excludeId) {
-      throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping set with this name already exists', {
-        code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', params: { name },
-      });
-    }
   }
 
   private normalizeGroupTitleKey(value: unknown) {
@@ -465,7 +450,7 @@ export class InterfaceMappingsService {
     const target = await this.ensureInterface(interfaceId, mg);
     const repo = this.getSetRepo(mg);
     const name = this.normalizeRequiredText(body?.name, 'name');
-    await this.ensureSetNameUnique(interfaceId, name, mg);
+    await assertMessageName(mg, target.tenant_id, interfaceId, name, null);
 
     const existing = await repo.find({ where: { tenant_id: tenant(), interface_id: interfaceId } as any });
     const shouldBeDefault = existing.length === 0 || body?.is_default === true;
@@ -511,7 +496,7 @@ export class InterfaceMappingsService {
 
     if (this.has(body, 'name')) {
       const name = this.normalizeRequiredText(body?.name, 'name');
-      await this.ensureSetNameUnique(existing.interface_id, name, mg, existing.id);
+      await assertMessageName(mg, existing.tenant_id, existing.interface_id, name, existing.id);
       existing.name = name;
     }
     if (this.has(body, 'description')) {

@@ -202,9 +202,20 @@ async function takenName(runner: QueryRunner) {
     await expectCodedRefusal(reserved, () => run({ action: 'create', name }));
     await expectCodedRefusal(reserved, () => run({ action: 'rename', name, message_id: other }));
   }
-  const kept = (await mappings.createSet(interface_id, { name: 'default' }, actor.userId, { manager }))!.id as string;
+  // The route that writes a message directly follows the same rule.
+  for (const name of ['employees', 'Default', 'default']) {
+    const taken = { ...refused, params: { name } };
+    await expectCodedRefusal(taken, () => mappings.createSet(interface_id, { name }, actor.userId, { manager }));
+    await expectCodedRefusal(taken, () => mappings.updateSet(other, { name }, actor.userId, { manager }));
+  }
+  assert.equal((await mappings.updateSet(other, { name: 'ORDERS' }, actor.userId, { manager }))!.name, 'ORDERS');
+  const [{ id: kept }] = await manager.query("INSERT INTO interface_mapping_sets(tenant_id, interface_id, name) VALUES ($1,$2,'default') RETURNING id", [actor.tenantId, interface_id]);
+  assert.equal((await mappings.updateSet(kept, { name: 'default', description: 'Kept' }, actor.userId, { manager }))!.description, 'Kept');
   assert.ok((await run({ action: 'rename', name: 'DEFAULT', message_id: kept })).fingerprint);
   assert.ok((await run({ action: 'rename', name: 'Returns', message_id: kept })).fingerprint);
+  // An interface without a message still starts with its empty one.
+  await manager.query('DELETE FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2', [actor.tenantId, interface_id]);
+  assert.deepEqual((await mappings.listSets(interface_id, { manager })).items.map(set => set.name), ['Default']);
 }
 
 /** An instance uses no message of an output it excludes: a move of the instance leaves that message's rules out. */

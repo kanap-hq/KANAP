@@ -1,4 +1,5 @@
 import { InterfaceBindingsService } from '../../interface-bindings/interface-bindings.service';
+import { assertMessageName } from '../interface-messages';
 import { InterfaceMappingsService } from '../services/interface-mappings.service';
 import { ConnectionsLegsService } from '../../connections/services/connections-legs.service';
 import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
@@ -40,7 +41,7 @@ async function testMappingGroupAndRuleTaken() {
   await expectCodedRefusal({
     status: 400, code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', message: 'A mapping set with this name already exists',
     params: { name: 'Orders' },
-  }, () => svc.ensureSetNameUnique('interface-1', 'Orders', managerFinding({ one: { id: 'set-1' } })));
+  }, () => assertMessageName({ query: async () => [{ id: 'set-1', name: 'orders' }] } as any, 'tenant-1', 'interface-1', 'Orders', null));
   await expectCodedRefusal({
     status: 400, code: 'INTERFACE_MAPPING_RULE_KEY_TAKEN', message: 'A mapping rule with this rule_key already exists in this set',
     params: { key: 'ORD-1' },

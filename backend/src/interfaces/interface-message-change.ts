@@ -1,8 +1,7 @@
-import { BadRequestException, ConflictException, HttpStatus, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { writeAuditLogs } from '../audit/audit.service';
-import { takenRefusal } from '../common/duplicate-name';
 import { touchUpdatedAt } from '../common/updated-at-trigger';
 import { stable } from '../interface-bindings/interface-instance-commands.service';
 import { dropMessageJobs } from '../interface-bindings/interface-job-writes';
@@ -11,7 +10,7 @@ import { lockInterfaceWriteScope } from './interface-companies';
 import type { MessageEdit } from './interface-editor-command';
 import { applyMappingChange, previewMappingChange } from './interface-mapping-change';
 import { lockInterfaceInstances } from './interface-instance-write';
-import { groupsGone, insertMessageLinks, messageCatalog, messagesFor, ownGroups, type MessageLink } from './interface-messages';
+import { assertMessageName, groupsGone, insertMessageLinks, messageCatalog, messagesFor, ownGroups, type MessageLink } from './interface-messages';
 import type { InterfaceImpactAccess } from './interface-usage-impact';
 import type { InterfaceMappingsService } from './services/interface-mappings.service';
 
@@ -62,13 +61,7 @@ export async function editMessage(mg: EntityManager, actor: InterfaceImpactAcces
   const instance = route?.interface_instance_id ?? null;
   let key = 'message_id' in change ? change.message_id : null;
   if (key && !items.some(m => m.id === key)) throw invalid();
-  // "Default" names the empty message every interface starts with, which no screen shows: reserved, except for a message that has it.
-  const wanted = 'name' in change ? change.name.toLowerCase() : null;
-  if ('name' in change && (items.some(m => m.id !== key && m.name.toLowerCase() === wanted)
-    || (wanted === 'default' && items.find(m => m.id === key)?.name.toLowerCase() !== wanted))) {
-    throw takenRefusal(HttpStatus.BAD_REQUEST, 'A mapping set with this name already exists', {
-      code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', params: { name: change.name } });
-  }
+  if ('name' in change) await assertMessageName(mg, tenant, id, change.name, key);
   const ends = await mg.query<Array<{ id: string; leg_type: string }>>(
     'SELECT id, leg_type FROM interface_legs WHERE tenant_id=$1 AND interface_id=$2 ORDER BY id', [tenant, id]);
   const bindings = await mg.query<Array<{ id: string; interface_instance_id: string; interface_leg_id: string }>>(
