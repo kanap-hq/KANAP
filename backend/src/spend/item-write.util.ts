@@ -44,6 +44,8 @@ import {
  * - a line needs a paying company: a create without one is refused, and an update may never clear
  *   the company a line holds. A line stored without one (created at its title by earlier versions
  *   of the screen) keeps taking edits that leave it empty.
+ * - a line needs a title and a currency: a create without one, or an update that empties one, is
+ *   refused (`assertRequiredText`); an update that omits them keeps the stored ones.
  * - a new line needs an account (`ACCOUNT_REQUIRED`), whatever the door. Updates are not checked: a
  *   line stored without one (created before this rule) keeps taking edits.
  * - last, the linked fields the write leaves empty are filled from the values it sets
@@ -156,6 +158,11 @@ export function parseRunBuild(value: unknown): RunBuild | null | undefined {
 /** The refusal of a new line without an account. */
 export const ACCOUNT_REQUIRED = 'Account is required.';
 
+/** A text column a line may not lose (NOT NULL): the 400 names the field. The value is written as given. */
+function assertRequiredText(value: unknown, field: string, label: string): void {
+  if (String(value ?? '').trim() === '') throw new BadRequestException({ message: `${label} is required.`, field });
+}
+
 /** The refusal of an account outside the chart of accounts of the line's paying company. */
 export const ACCOUNT_CHART_REFUSAL = 'Selected account does not belong to the paying company\'s Chart of Accounts';
 
@@ -244,6 +251,9 @@ export async function resolveItemWrite(
   // gives a real date (an empty one used to reach PostgreSQL and answer 500). Checked before the
   // company lookup so a missing date is a 400 on every path (API, budget lines, file, AI).
   if (!existing || 'effective_start' in values) assertEffectiveStart(values.effective_start);
+  // The title and the currency follow the same rule (the CAPEX title is already in `product_name`).
+  if (!existing || 'product_name' in values) assertRequiredText(values.product_name, 'product_name', 'Title');
+  if (!existing || 'currency' in values) assertRequiredText(values.currency, 'currency', 'Currency');
   const lifecycle: ItemWrite['lifecycle'] = {};
   for (const key of LIFECYCLE_INPUTS) {
     if (supplied(key)) (lifecycle as any)[key] = input[key];
