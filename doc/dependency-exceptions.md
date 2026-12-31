@@ -50,7 +50,6 @@ This table lists the major upgrades that are planned or queued for planning, inc
 | `@types/node` | backend | 24.x | 26.x (follows the Node.js of the images) | To be scheduled |
 | `fast-csv` | backend | 4.x | 5.x | To be scheduled |
 | `helmet` | backend | 7.x | 8.x | To be scheduled |
-| `marked` | backend | 14.x | 18.x | To be scheduled |
 | `pino` | backend | 9.x | 10.x | To be scheduled |
 | `pino-http` | backend | 9.x | 11.x | To be scheduled |
 | `stripe` | backend | 20.x | 23.x | To be scheduled |
@@ -62,7 +61,6 @@ This table lists the major upgrades that are planned or queued for planning, inc
 | `ag-charts-community` | frontend | 9.x | 14.x | To be scheduled |
 | `ag-grid-community` | frontend | 32.x | 36.x | To be scheduled |
 | `ag-grid-react` | frontend | 32.x | 36.x | To be scheduled |
-| `i18next` | frontend | 25.x | 26.x | To be scheduled |
 | `react-i18next` | frontend | 16.x | 17.x | To be scheduled |
 | `typescript` | frontend | 5.x | 7.x | To be scheduled |
 | `actions/checkout` | .github/workflows | v4 | v7 | To be scheduled |
