@@ -90,6 +90,16 @@ export const XLSX_READ_LIMITS = {
   maxGridCells: 5_000_000,
   /** Characters of one cell (Excel's own limit). */
   maxCellTextLength: 32_767,
+  /**
+   * Characters of all the cells together, a shared text counted for each cell that shows it. The
+   * widest budget file (`maxGridCells`), every amount written with 18 characters, holds about 85,000,000.
+   */
+  maxTextLength: 100_000_000,
+  /**
+   * Characters of a number format a cell style uses. Excel takes 255 when it is typed, and may
+   * write more for the same format (escapes, a locale).
+   */
+  maxNumberFormatLength: 2_000,
   /** Highest row holding a value. */
   maxRows: 200_000,
   /**
@@ -146,6 +156,8 @@ function tooLarge(limit: keyof XlsxReadLimits, limits: XlsxReadLimits): XlsxRead
     maxElements: `a part of the file holds more than ${count(value)} XML elements`,
     maxGridCells: `the sheet has more than ${count(value)} cells`,
     maxCellTextLength: `a cell holds more than ${count(value)} characters`,
+    maxTextLength: `the cells of the sheet hold more than ${count(value)} characters together`,
+    maxNumberFormatLength: `a number format has more than ${count(value)} characters`,
     maxRows: `the sheet has more than ${count(value)} rows`,
     maxValueRows: `the sheet has more than ${count(value)} rows`,
     maxColumns: `the sheet has more than ${count(value)} columns`,
@@ -643,12 +655,20 @@ function parseStyles(data: Buffer, limits: XlsxReadLimits): CellStyles {
     },
     text() {},
   }, limits);
-  const dateStyles = formatOfStyle.map((id): DateStyle => {
+  const styleOf = (id: number): DateStyle => {
     const custom = customFormats.get(id);
     if (custom !== undefined) {
+      if (custom.length > limits.maxNumberFormatLength) throw tooLarge('maxNumberFormatLength', limits);
       return isDateTimeFormatCode(custom) ? 'dateTime' : isDateFormatCode(custom) ? 'date' : isPercentFormatCode(custom) ? 'percent' : 'none';
     }
     return BUILTIN_TIME_FORMATS.has(id) ? 'dateTime' : BUILTIN_DATE_FORMATS.has(id) ? 'date' : BUILTIN_PERCENT_FORMATS.has(id) ? 'percent' : 'none';
+  };
+  // Many styles share one format: each format is read once.
+  const styleOfFormat = new Map<number, DateStyle>();
+  const dateStyles = formatOfStyle.map((id): DateStyle => {
+    const style = styleOfFormat.get(id) ?? styleOf(id);
+    styleOfFormat.set(id, style);
+    return style;
   });
   return { dateStyles, quotePrefixed };
 }
@@ -726,10 +746,16 @@ export function serialToDateTime(serial: number, date1904: boolean, showsTime: b
 // ---------------------------------------------------------------------------------------------------
 // Sheet
 
-const NUMBER_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+const NUMBER_TEXT = /^[+-]?(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const ISO_DAY_START = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/;
 const CELL_REF = /^([A-Za-z]{1,3})(\d+)?$/;
 const ROW_NUMBER = /^\d{1,7}$/;
+
+/** The length of a number written in full (`1E+300` is 301 digits), as the importers write it. */
+function plainNumberLength(text: string): number {
+  const at = text.search(/[eE]/);
+  return at < 0 ? text.length : at + Math.min(Math.abs(Number(text.slice(at + 1))), 400);
+}
 
 function columnNumber(letters: string): number {
   let value = 0;
@@ -758,6 +784,7 @@ function sheetHandlers(context: SheetContext, onRow?: XlsxRowTaker): { handlers:
   const valueText = new TextBuffer(limits);
   const inlineText = new TextBuffer(limits);
   let gridCells = 0;
+  let textLength = 0;
   let cellElements = 0;
   let valueRows = 0;
 
@@ -780,6 +807,8 @@ function sheetHandlers(context: SheetContext, onRow?: XlsxRowTaker): { handlers:
   const place = (cell: XlsxReadCell): void => {
     if (cell.kind === 'empty') return;
     if (rowNumber > limits.maxRows) throw tooLarge('maxRows', limits);
+    textLength += cell.kind === 'number' ? plainNumberLength(cell.value) : cell.kind === 'text' ? cell.value.length : 0;
+    if (textLength > limits.maxTextLength) throw tooLarge('maxTextLength', limits);
     let target = row;
     if (!target) {
       valueRows += 1;

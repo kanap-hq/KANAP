@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { KanapDialogProvider } from '../../components/design';
 import { createAppTheme } from '../../config/ThemeContext';
 import en from '../../locales/en/it.json';
 import fr from '../../locales/fr/it.json';
@@ -88,15 +89,17 @@ function renderPage(entry = '/it/connection-map', map: typeof MAP = MAP, summari
   });
   render(
     <ThemeProvider theme={createAppTheme('light')}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter initialEntries={[entry]}>
-          <Routes>
-            <Route path="/it/connection-map" element={<><ConnectionMapPage /><Search /></>} />
-            <Route path="/it/assets/:id" element={<Where />} />
-            <Route path="/it/assets/:id/:tab" element={<Where />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>
+      <KanapDialogProvider>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <MemoryRouter initialEntries={[entry]}>
+            <Routes>
+              <Route path="/it/connection-map" element={<><ConnectionMapPage /><Search /></>} />
+              <Route path="/it/assets/:id" element={<Where />} />
+              <Route path="/it/assets/:id/:tab" element={<Where />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      </KanapDialogProvider>
     </ThemeProvider>,
   );
 }

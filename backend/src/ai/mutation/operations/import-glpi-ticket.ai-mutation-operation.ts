@@ -43,6 +43,7 @@ import {
 import { findImgSourceValues } from '../../../common/text-scan';
 import { AiWriteLanguage, previewSummaryText, quoted, taskDetailText, taskPriorityText, ticketImportCardText, ticketImportDetailText, writeActionText } from '../../ai-write-texts';
 import { AGENT_NAME } from '../../../config/product';
+import { TimeLimitError, withinTotalTime } from '../../../admin/ops/with-timeout';
 
 const RELATION_TYPE_VALUES = ['standalone', 'project', 'budget_line'] as const;
 const PRIORITY_LEVEL_VALUES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
@@ -590,6 +591,12 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
     prompt_hint: `Compatibility only. For new ticket escalation previews, prefer \`import_ticket\` with \`provider_key: "glpi"\` and \`ticket_id\`. The task requestor is always the current ${AGENT_NAME} user.`,
   };
 
+  /**
+   * Every image of a ticket is read while the approval holds its transaction: this bounds them all
+   * together. An image left out is told among the warnings of the card. Replaced in specs.
+   */
+  imagesReadingMaxMs = 60_000;
+
   protected constructor(
     private readonly support: AiTaskMutationSupportService,
     private readonly tasks: TasksUnifiedService,
@@ -671,6 +678,8 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
     rawTargets: string[];
     attachmentRefs?: TicketAttachmentRef[] | null;
     sourceField: 'description' | 'content';
+    /** The time left to read the images of the ticket, all its texts together. */
+    withinImagesTime: ReturnType<typeof withinTotalTime>;
   }): Promise<{ replacements: Map<string, string>; importedCount: number; warnings: string[] }> {
     const replacements = new Map<string, string>();
     const warnings: string[] = [];
@@ -680,12 +689,12 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
       try {
         const attachmentRef = attachmentRefForTarget(params.attachmentRefs, rawTarget);
         const read = unwrapAdapterResult<TicketAttachmentReadResult>(
-          await params.provider.readTicketAttachment(params.context, {
+          await params.withinImagesTime(() => params.provider.readTicketAttachment(params.context, {
             ticketId: params.ticketId,
             target: rawTarget,
             source: attachmentRef?.source ?? (params.sourceField === 'content' ? 'ticket_note' : 'ticket_description'),
             sourceNoteId: attachmentRef?.sourceNoteId ?? null,
-          }),
+          })),
           `Ticket attachment ${rawTarget} could not be read.`,
         );
         const document = {
@@ -706,8 +715,11 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
         registerReplacementKeys(replacements, rawTarget, inlineUrl, read.attachment.sourceUri ?? attachmentRef?.sourceUri ?? null);
         importedCount += 1;
       } catch (error: any) {
+        const reason = error instanceof TimeLimitError
+          ? 'the images of the ticket took too long to read'
+          : String(error?.message || error || 'unknown error');
         warnings.push(
-          `Skipped ticket ${params.sourceField} image ${rawTarget}: ${String(error?.message || error || 'unknown error')}`,
+          `Skipped ticket ${params.sourceField} image ${rawTarget}: ${reason}`,
         );
       }
     }
@@ -1063,6 +1075,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
       try {
         const tenantSlug = await this.loadCurrentTenantSlug(context);
         const provider = await this.providers.ticketing(context, providerKey);
+        const withinImagesTime = withinTotalTime(this.imagesReadingMaxMs, 'Ticket images');
 
         if (rawImageTargets.length > 0) {
           const descriptionImages = await this.importInlineImagesForSourceField({
@@ -1080,6 +1093,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
               sourceUri: textOrNull(mutation.ticket_source_url) ?? textOrNull(mutation.glpi_source_url),
             })),
             sourceField: 'description',
+            withinImagesTime,
           });
           importedImageCount = descriptionImages.importedCount;
           warnings.push(...descriptionImages.warnings);
@@ -1130,6 +1144,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
             rawTargets: followupImageTargets,
             attachmentRefs: followupAttachmentRefs,
             sourceField: 'content',
+            withinImagesTime,
           });
           followupImageReplacements = followupImages.replacements;
           importedFollowupImageCount = followupImages.importedCount;

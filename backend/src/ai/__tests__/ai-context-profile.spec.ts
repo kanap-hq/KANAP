@@ -818,6 +818,32 @@ function testFindSettingIsOfferedInEveryProfileWithTools() {
   }
 }
 
+/** A long run of spaces or marks inside a message is read in one pass. */
+function testLongRunsAreReadQuickly() {
+  const run = 12000;
+  const started = performance.now();
+  for (const text of [
+    `Mets en évidence les lignes${' '.repeat(run)}b`,
+    `Mets en évidence les lignes${'\n'.repeat(run)}b`,
+    `Create an incident${' '.repeat(run)}b`,
+    `Passe TEC-12${' '.repeat(run)}b`,
+    `Passe TEC-12${' !'.repeat(run / 2)}b`,
+    `Alors${' '.repeat(run)}b`,
+  ]) selectAiContextProfile(text);
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 2000, `long runs of spaces and marks were read in ${Math.round(elapsed)} ms`);
+  // The spaces around a break and at the end of a sentence do not count.
+  for (const text of [
+    "Mets en évidence les applications retirées   et   passe leur criticité à basse",
+    'Passe TEC-12 en utilitaire',
+    'Passe TEC-12 en utilitaire  stp !! ',
+    'Passe TEC-12 en utilitaire...',
+    'Create an   incident for the outage',
+    'Open incident for the outage',
+  ]) assert.equal(selectAiContextProfile(text).promptMode, 'write', text);
+  assert.equal(selectAiContextProfile('Mets en évidence les lignes   ,   sans centre de coûts').promptMode, 'read');
+}
+
 async function run() {
   for (const url of ['/ops/budget/BL-127', '/ops/opex/OPX-7', '/ops/capex/CPX-2']) {
     assert.equal(selectAiContextProfile(`Update the notes of [line](${url})`).name, 'write_financial');
@@ -851,6 +877,7 @@ async function run() {
   testWritesOpeningWithWhereKeepTheirProfile();
   testWritesJoinedToAWhereKeepTheirProfile();
   testFindSettingIsOfferedInEveryProfileWithTools();
+  testLongRunsAreReadQuickly();
 }
 
 void run();

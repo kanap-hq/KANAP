@@ -1,12 +1,18 @@
 # Weekly dependency update pull requests: minor and patch updates only, grouped per ecosystem
 # and folder. Major versions are upgraded in planned lots (see doc/dependency-exceptions.md), so
 # every major is ignored here.
+#
+# `cooldown`: a version is proposed once it has been out for seven days. `default-days` alone, since
+# the docker and github-actions ecosystems do not take the semver-*-days keys. It applies to version
+# updates only: a security update is proposed at once.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: deps
@@ -21,6 +27,8 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     commit-message:
       prefix: deps
@@ -39,6 +47,8 @@ updates:
     directory: /marketing/web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: deps
@@ -53,6 +63,8 @@ updates:
     directory: /backend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: deps
@@ -67,6 +79,8 @@ updates:
     directory: /frontend
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: deps
@@ -81,6 +95,8 @@ updates:
     directory: /marketing
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: deps
@@ -95,6 +111,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 2
     commit-message:
       prefix: deps

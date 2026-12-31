@@ -227,6 +227,8 @@ Dans le panneau Propriétés de la dimension, cochez les champs dans **Champs li
 
 Sur la page d'une valeur, chaque champ lié de la dimension a son propre champ. Choisissez **Run** ou **Build**, ou une valeur active de la dimension qu'il renseigne : c'est la **valeur liée** de la valeur pour ce champ. Vider le champ retire le lien ; la valeur liée elle-même reste. Une valeur désactivée ne peut pas être choisie comme valeur liée. Une valeur liée désactivée après avoir été choisie reste affichée, avec une icône à côté du libellé du champ. Pour définir les valeurs liées de nombreuses valeurs à la fois, utilisez le fichier des valeurs. Voir [Import/export CSV](#importexport-csv).
 
+Une valeur liée n'est proposée qu'aux lignes auxquelles elle s'applique. Quand la valeur liée, ou sa dimension, est réservée aux lignes CAPEX, les lignes OPEX qui contiennent la valeur ne la reçoivent jamais (et inversement). Une icône à côté du libellé du champ le signale alors, par exemple « Non proposée aux lignes OPEX : la valeur liée est réservée aux lignes CAPEX. »
+
 Une valeur liée est une proposition. Une ligne budgétaire qui contient la valeur sans sa valeur liée est signalée à vérifier, voir [Valeurs liées](budget-lines.md#linked-values).
 
 Décocher un champ dans **Champs liés** le retire avec ses valeurs liées. Quand des valeurs en portent, une confirmation les compte d'abord, par exemple « 3 valeurs perdent leur lien avec le champ « Activité ». Aucune ligne budgétaire ne change. » Supprimer une valeur ou une dimension retire aussi ses liens : ceux qu'elle porte, et ceux d'autres valeurs qui pointent vers elle. Les valeurs à l'autre bout restent. Supprimer une dimension qu'une autre dimension renseigne retire aussi ce champ lié. La confirmation de suppression compte les liens retirés. Retirer des liens ne change aucune ligne budgétaire.
@@ -377,7 +379,7 @@ Les sept rapports budgétaires peuvent aussi être restreints à une valeur d'un
 - Pour créer une valeur ou vider une cellule, indiquez la dimension.
 - Kad peut définir, modifier ou retirer les valeurs liées d'une valeur, sur une valeur qu'il crée ou met à jour. Demandez par exemple : « Mets l'Activité de l'ordre d'imputation 4100 sur Projets ». L'aperçu nomme le champ et la valeur liée. Les règles de la page de la valeur s'appliquent : seulement un champ que la dimension renseigne, et seulement une valeur active.
 - Avec le droit de lecture sur l'analytique, Kad lit aussi les paramètres de chaque dimension, son nombre de valeurs et les lignes qui l'utilisent. Demandez par exemple : « Quelles dimensions sont obligatoires ? »
-- Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
+- Kad et le serveur MCP lisent les champs liés de chaque dimension et les valeurs liées de chaque valeur, avec les types de ligne auxquels une valeur liée n'est pas proposée. Demandez par exemple : « À quelle activité appartient l'ordre d'imputation 4100 ? »
 
 ---
 

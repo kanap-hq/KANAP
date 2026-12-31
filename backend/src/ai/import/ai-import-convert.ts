@@ -7,6 +7,7 @@ import { catalogAliases } from '../../it-ops-settings/catalog-codes';
 import { findCatalogOption, type CatalogOptionLike } from '../../it-ops-settings/catalog-resolve';
 import { accentFreeKey, foldKey } from '../../common/name-matching';
 import { parseReferenceNumber } from '../../common/parse-item-number';
+import { isEmailShape } from '../../common/text-scan';
 import { isBlank } from '../attachments/table-attachment';
 import { countryCode } from './ai-import-countries';
 import { parseNamedMonthDate } from './ai-import-dates';
@@ -85,8 +86,7 @@ export interface AiImportColumnReader {
   error: AiImportColumnReadError | null;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LIST_SEPARATOR = /\s*[,;]\s*/;
+const LIST_SEPARATOR = /[,;]/;
 /** A person's name: two to six words of letters, a comma or a last mention in brackets allowed (`Müller, Eva (IT)`). */
 const PERSON_NAME = /^[\p{L}\p{M}'’.-]+(?:,?\s+[\p{L}\p{M}'’.-]+){1,5}(?:\s*\([^)]*\))?$/u;
 
@@ -223,7 +223,7 @@ function cellReader(
           const raw = cellText(cell);
           if (raw === '') return { status: 'blank' };
           // A percentage written as text (`45 %`) is the number before its sign.
-          const parsed = parseCsvAmount(rule.percent ? raw.replace(/\s*%$/, '') : raw, mark);
+          const parsed = parseCsvAmount(rule.percent ? raw.replace(/%$/, '').trimEnd() : raw, mark);
           return parsed.kind === 'value' ? { status: 'converted', value: parsed.decimal.toString() } : { status: 'unread', raw };
         },
       };
@@ -259,7 +259,7 @@ function cellReader(
     case 'country':
       return readerOf(countryCode, rule.multi === true, map);
     case 'email':
-      return readerOf((raw) => (EMAIL.test(raw) ? raw : null), false, map);
+      return readerOf((raw) => (isEmailShape(raw) ? raw : null), false, map);
     case 'reference':
       if (rule.prefix) return prefixedReferenceReader(rule.prefix, cells);
       return readerOf((raw) => raw, false, map);
@@ -334,7 +334,7 @@ function readerOf(convert: (raw: string) => string | null, multi: boolean, map: 
       const raw = cellText(cell);
       if (raw === '') return { status: 'blank' };
       const items = multi
-        ? raw.split(LIST_SEPARATOR).map((item) => map.get(foldKey(item)) ?? item).filter((item) => item !== '')
+        ? raw.split(LIST_SEPARATOR).map((item) => item.trim()).map((item) => map.get(foldKey(item)) ?? item).filter((item) => item !== '')
         : [raw];
       if (items.length === 0) return { status: 'blank' };
       const converted: string[] = [];

@@ -5,7 +5,7 @@ import { writeXlsx } from '../../xlsx';
 import { withImportXlsx } from '../../__tests__/import-xlsx-flag';
 import { workbookOfCsv } from '../../__tests__/workbook-of-csv';
 import { CsvDecodeError } from '../decode';
-import { csvSeparatorOf, readImportText } from '../read';
+import { csvSeparatorOf, IMPORT_TEXT_MAX_LENGTH, readImportText } from '../read';
 import { CSV_ROW_CAP } from '../types';
 import { handmadeXlsx } from '../../xlsx/__tests__/fixtures/handmade';
 import { minimalXls } from './office-files';
@@ -109,6 +109,18 @@ async function testSheetsAndRefusals() {
 }
 
 /** A chart of accounts template in .xlsx: the same check as its CSV, and the sheet named when there are two. */
+/** A small workbook whose cells all show one long text: refused while it is read, before its text is built. */
+async function testTextOfTheWorkbookIsBounded() {
+  const text = 'a'.repeat(32_000);
+  const workbook = (rows: number) => handmadeXlsx({
+    sharedStrings: [`<si><t>${text}</t></si>`],
+    sheetData: Array.from({ length: rows }, (_, i) => `<row r="${i + 1}"><c r="A${i + 1}" t="s"><v>0</v></c></row>`).join(''),
+  });
+  assert.equal((await readImportText(workbook(20))).text.split('\n').length, 20);
+  await assert.rejects(readImportText(workbook(IMPORT_TEXT_MAX_LENGTH / 32_000 + 1)), (error: any) => (
+    error.getStatus() === 400 && error.getResponse().code === 'XLSX_TOO_LARGE' && /characters together/.test(error.message)));
+}
+
 async function testCoaTemplate() {
   const service = new AdminCoaTemplatesService(undefined as any, undefined as any);
   const template = [
@@ -132,6 +144,7 @@ async function main() {
   await testDateTimeCells();
   await testSheetsAndRefusals();
   await testCoaTemplate();
+  await testTextOfTheWorkbookIsBounded();
   console.log('import-text.spec: all assertions passed');
 }
 

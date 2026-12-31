@@ -688,6 +688,19 @@ describe('AdminAiModelsPage model dialog', () => {
     }
   });
 
+  it('refuses a timeout above the maximum before saving', async () => {
+    withList([MODEL]);
+    renderPage();
+    await screen.findByText('Mistral medium');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    const field = await screen.findByPlaceholderText('300', { exact: false });
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.change(field, { target: { value: '601' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(field, { target: { value: '600' } });
+    expect(save).toBeEnabled();
+  });
+
   it('shows the agent range when the stages differ, and both limits for a new model', async () => {
     withList([{ ...MODEL, used_by: { chat: false, agents: [{ id: 'a1', name: 'Triage' }] }, is_default: false }], {
       chat_ms: 600_000, agent_ms_min: 120_000, agent_ms_max: 180_000,

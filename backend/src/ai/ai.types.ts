@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
 import { z } from 'zod';
+import type { TenantRun } from '../common/tenant-runner';
 import type { BudgetFileChoice } from '../spend/budget-file/types';
 import type { ImportLookalikes } from '../common/csv/csv-lookalikes';
 import type { ImportUpdate } from '../common/csv-sheet/master-data';
@@ -244,6 +245,14 @@ export type AiExecutionContext = {
 
 export type AiExecutionContextWithManager = AiExecutionContext & {
   manager: EntityManager;
+};
+
+/**
+ * The context of work that calls an outside server while a person waits: it holds no connection,
+ * and takes one for each read or write (`inTenant`, execution/ai-tenant-execution.service.ts).
+ */
+export type AiExecutionContextWithRun = AiExecutionContext & {
+  tenantRun: TenantRun;
 };
 
 export type AiEntityMetadataScalar = string | number | boolean | null;

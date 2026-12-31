@@ -1,3 +1,4 @@
+import type { ImportExecutionOptions } from '../../common/import-connection';
 import type { PortfolioLinkedReads } from '../portfolio-linked-reads';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
@@ -469,7 +470,7 @@ export class PortfolioProjectsService {
     sourceUrl: string,
     sourceField: string,
     userId: string | null,
-    opts?: ServiceOpts,
+    opts?: ServiceOpts & ImportExecutionOptions,
   ) {
     return this.attachmentsService.importInlineAttachmentFromUrl(projectId, sourceUrl, sourceField, userId, opts);
   }

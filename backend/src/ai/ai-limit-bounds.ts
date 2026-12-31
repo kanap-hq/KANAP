@@ -11,6 +11,14 @@ export type WholeNumberBounds = { readonly min: number; readonly max: number };
  */
 export const AI_SETTINGS_DAY_BOUNDS = { min: 1, max: 3650 } as const;
 
+/** The timeout of a model of the registry: ten minutes at most, for the assistant and the agents. */
+export const AI_MODEL_TIMEOUT_MS_BOUNDS = { min: 1, max: 600_000 } as const;
+
+/** The timeout a model applies: one saved above the maximum, before there was one, counts as the maximum. */
+export function modelTimeoutMs(saved: number | null | undefined): number | null {
+  return saved == null ? null : Math.min(saved, AI_MODEL_TIMEOUT_MS_BOUNDS.max);
+}
+
 /** A number given (not null) must be a whole number within its bounds: a 400 with its code otherwise. */
 export function assertWholeNumberInBounds(field: string, value: unknown, bounds: WholeNumberBounds): void {
   if (value === undefined || value === null) return;

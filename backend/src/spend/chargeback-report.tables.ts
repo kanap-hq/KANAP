@@ -188,8 +188,9 @@ export type ChargebackKpiTotals = {
 /**
  * The totals row of the two reports' indicators, null without a company. Every ratio divides
  * amounts in the reporting currency: the raw amounts and turnovers are in each line's or company's
- * own currency and cannot be added together. The turnover ratio sets the cost of the companies whose
- * turnover is known against that turnover alone: a company without one is left out of both sides.
+ * own currency and cannot be added together. Each ratio (turnover, headcount, IT users) sets the cost
+ * of the companies that have the figure against that figure alone: a company without it is left out of
+ * both sides. The total amount keeps every company.
  */
 export function chargebackKpiTotals(rows: readonly Omit<GlobalChargebackKpiInput, 'companyId' | 'costPerUser'>[]): ChargebackKpiTotals | null {
   if (rows.length === 0) return null;
@@ -198,13 +199,20 @@ export function chargebackKpiTotals(rows: readonly Omit<GlobalChargebackKpiInput
   let itUsers = 0;
   let turnover = 0;
   let amountWithTurnover = 0;
+  let amountWithHeadcount = 0;
+  let amountWithItUsers = 0;
   for (const row of rows) {
-    amount += Number(row.amount ?? 0);
-    headcount += Number(row.headcount ?? 0);
-    itUsers += Number(row.itUsers ?? 0);
+    const rowAmount = Number(row.amount ?? 0);
+    const rowHeadcount = Number(row.headcount ?? 0);
+    const rowItUsers = Number(row.itUsers ?? 0);
+    amount += rowAmount;
+    headcount += rowHeadcount;
+    itUsers += rowItUsers;
+    if (rowHeadcount > 0) amountWithHeadcount += rowAmount;
+    if (rowItUsers > 0) amountWithItUsers += rowAmount;
     if (row.turnover != null) {
       turnover += Number(row.turnover);
-      amountWithTurnover += Number(row.amount ?? 0);
+      amountWithTurnover += rowAmount;
     }
   }
   return {
@@ -213,8 +221,8 @@ export function chargebackKpiTotals(rows: readonly Omit<GlobalChargebackKpiInput
     itUsers,
     turnover: toCurrency(turnover),
     costVsTurnoverPct: turnover > 0 ? (amountWithTurnover / turnover) * 100 : null,
-    costPerUser: headcount > 0 ? amount / headcount : null,
-    costPerItUser: itUsers > 0 ? amount / itUsers : null,
+    costPerUser: headcount > 0 ? amountWithHeadcount / headcount : null,
+    costPerItUser: itUsers > 0 ? amountWithItUsers / itUsers : null,
   };
 }
 

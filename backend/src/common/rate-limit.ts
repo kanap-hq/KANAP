@@ -128,6 +128,25 @@ export const RATE_LIMITS = {
   entraApplicationTest: { limit: 10, ttl: 60_000 },
   /** Test of the workspace's OpenID Connect settings (`POST admin/auth/oidc/test`), per user: each one calls the server. */
   oidcSettingsTest: { limit: 10, ttl: 60_000 },
+  /**
+   * Test of a connection to an outside server (Netbox, GLPI, PRTG, a model), per workspace and
+   * per route: the whole workspace shares the count, whoever presses the button
+   * (`OutsideCallLimit`, common/rate-limit.guard.ts).
+   */
+  outsideServerTest: { limit: 10, ttl: 60_000 },
+  /**
+   * What a screen reads on an outside server while its person waits (the Netbox matches, preview
+   * and decisions, the preview of an agent's scope), per workspace and per route. A person who
+   * settles a Netbox preview asks it again at each choice, most often without a call.
+   */
+  outsideServerRead: { limit: 60, ttl: 60_000 },
+  /** The choices a person searches while typing (the scope of an agent), per workspace and per route. */
+  outsideServerSearch: { limit: 120, ttl: 60_000 },
+  /**
+   * The images a pasted text names by their address, one request each, per workspace and per route:
+   * a pasted page may bring dozens.
+   */
+  remoteImageImport: { limit: 120, ttl: 60_000 },
   documentExport: { limit: 5, ttl: 60_000 },
   documentImport: { limit: 5, ttl: 60_000 },
   /**

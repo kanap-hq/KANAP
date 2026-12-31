@@ -227,6 +227,8 @@ Haken Sie im Bereich Eigenschaften der Dimension die Felder unter **Verknüpfte 
 
 Auf der Seite eines Werts hat jedes verknüpfte Feld der Dimension ein eigenes Feld. Wählen Sie **Run** oder **Build** oder einen aktiven Wert der Dimension, die es füllt: Das ist der **verknüpfte Wert** des Werts für dieses Feld. Wenn Sie das Feld leeren, wird die Verknüpfung entfernt; der verknüpfte Wert selbst bleibt. Ein deaktivierter Wert kann nicht als verknüpfter Wert gewählt werden. Ein verknüpfter Wert, der nach seiner Auswahl deaktiviert wurde, bleibt sichtbar, mit einem Symbol neben der Beschriftung des Felds. Um die verknüpften Werte vieler Werte auf einmal festzulegen, verwenden Sie die Datei der Werte. Siehe [CSV-Import/Export](#csv-importexport).
 
+Ein verknüpfter Wert wird nur den Zeilen vorgeschlagen, für die er gilt. Gilt der verknüpfte Wert oder seine Dimension nur für CAPEX-Zeilen, erhalten OPEX-Zeilen mit dem Wert ihn nie (und umgekehrt). Ein Symbol neben der Feldbezeichnung weist dann darauf hin, zum Beispiel „Wird OPEX-Zeilen nicht vorgeschlagen: Der verknüpfte Wert gilt nur für CAPEX-Zeilen.“
+
 Ein verknüpfter Wert ist ein Vorschlag. Eine Budgetzeile, die den Wert ohne seinen verknüpften Wert enthält, wird als zu prüfen markiert, siehe [Verknüpfte Werte](budget-lines.md#linked-values).
 
 Wenn Sie ein Feld unter **Verknüpfte Felder** abwählen, wird es mit seinen verknüpften Werten entfernt. Haben Werte solche, zählt eine Bestätigung sie zuerst, zum Beispiel „3 Werte verlieren ihre Verknüpfung mit Aktivität. Keine Budgetzeile ändert sich.“ Das Löschen eines Werts oder einer Dimension entfernt auch ihre Verknüpfungen: die eigenen und die anderer Werte, die auf sie verweisen. Die Werte am anderen Ende bleiben. Das Löschen einer Dimension, die eine andere Dimension füllt, entfernt auch dieses verknüpfte Feld. Die Löschbestätigung zählt die entfernten Verknüpfungen. Das Entfernen von Verknüpfungen ändert keine Budgetzeile.
@@ -377,7 +379,7 @@ Die sieben Budgetberichte lassen sich auch auf einen Wert einer Dimension eingre
 - Geben Sie die Dimension an, wenn Sie einen Wert anlegen oder eine Zelle leeren möchten.
 - Kad kann die verknüpften Werte eines Werts setzen, ändern oder entfernen, wenn es einen Wert anlegt oder aktualisiert. Fragen Sie zum Beispiel: „Setze die Aktivität von Innenauftrag 4100 auf Projekte.“ Die Vorschau nennt das Feld und den verknüpften Wert. Es gelten dieselben Regeln wie auf der Seite des Werts: nur ein Feld, das die Dimension füllt, und nur ein aktiver Wert.
 - Mit Leserecht auf Analytik liest Kad auch die Einstellungen jeder Dimension, die Zahl ihrer Werte und die Zeilen, die sie verwenden. Fragen Sie zum Beispiel: „Welche Dimensionen sind Pflicht?“
-- Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
+- Kad und der MCP-Server lesen die verknüpften Felder jeder Dimension und die verknüpften Werte jedes Werts, mit den Zeilentypen, denen ein verknüpfter Wert nicht vorgeschlagen wird. Fragen Sie zum Beispiel: „Zu welcher Aktivität gehört Innenauftrag 4100?“
 
 ---
 

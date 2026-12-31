@@ -1,4 +1,4 @@
-import { addMonthsYmd, computeContractTerms, endOfValidityYmd, wholeMonths, type ContractTerms, type ContractTermsInput } from './contractTerms';
+import { addDaysYmd as addDays, addMonthsYmd, computeContractTerms, endOfValidityYmd, wholeMonths, type ContractTerms, type ContractTermsInput } from './contractTerms';
 
 /**
  * What the contract page says about a contract's deadlines, from the term rule of
@@ -18,10 +18,6 @@ const DAY_MS = 86_400_000;
 function dayNumber(ymd: string): number {
   const [y, m, d] = ymd.split('-').map(Number);
   return Math.round(Date.UTC(y, m - 1, d) / DAY_MS);
-}
-
-function addDays(ymd: string, days: number): string {
-  return new Date((dayNumber(ymd) + days) * DAY_MS).toISOString().slice(0, 10);
 }
 
 /** Whole days from `from` to `to` (negative when `to` is earlier). */
