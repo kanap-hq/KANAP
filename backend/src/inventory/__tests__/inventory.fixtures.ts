@@ -154,7 +154,7 @@ export async function inHouse(world: World, name: string, environments?: string[
 /** A name CVE.org publishes, with `count` CVE. */
 export async function published(mg: Pick<EntityManager, 'query'>, vendor: string, product: string, count = 1): Promise<void> {
   for (let index = 0; index < count; index += 1) {
-    const cve = `CVE-2099-${String(Math.floor(Math.random() * 1e9))}`;
+    const cve = `CVE-2099-${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
     await mg.query(`INSERT INTO vulnerability_cve_records (cve_id, state) VALUES ($1, 'published')`, [cve]);
     await mg.query(`INSERT INTO vulnerability_cve_affected (cve_id, container, vendor, product, vendor_key, product_key) VALUES ($1, 'cna', $2, $3, $4, $5)`, [cve, vendor, product, cveNameKey(vendor), cveNameKey(product)]);
   }
