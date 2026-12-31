@@ -16,7 +16,7 @@ import { formatCsvDateTime, instantInTimeZone, type CsvLanguage } from '../commo
 import { allocateItemNumbers } from '../common/item-number.service';
 import { parseItemNumber } from '../common/parse-item-number';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
-import { exportCatalogLabelsIn, findCatalogOption, offeredCatalogList, requireImportCatalogs, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
+import { catalogOptionName, exportCatalogLabelsIn, findCatalogOption, offeredCatalogList, requireImportCatalogs, type CatalogOptionLike } from '../it-ops-settings/catalog-resolve';
 import { keepStoredSlotBodies, sameAsStoredWithDocuments } from '../knowledge/integrated-document-bodies';
 import { INCIDENT_SEVERITIES, INCIDENT_STATUSES, isReservedIncidentStatusMove } from './incident.entity';
 import { incidentVisibleToViewer, type IncidentViewer, type IncidentVisibilityRow } from './incident-visibility';
@@ -470,7 +470,7 @@ async function refuseUnknownCategories(rows: CsvImportRow[], context: CsvImportC
   });
   if (filled.length === 0) return;
   const categories = (await requireImportCatalogs(context)).incidentCategories;
-  const names = categories.map((category) => category.label).join(', ');
+  const names = categories.map(catalogOptionName).join(', ');
   for (const row of filled) {
     const category = String(row.parsed.category);
     let resolved: CatalogOptionLike | null;
@@ -485,7 +485,7 @@ async function refuseUnknownCategories(rows: CsvImportRow[], context: CsvImportC
       const held = row.isInsert ? null : row.existingEntity?.category ?? null;
       if (!resolved.deprecated || held === resolved.code) continue;
       const allowed = offeredCatalogList(categories, held);
-      const name = resolved.label || resolved.code;
+      const name = catalogOptionName(resolved);
       row.errors.push({
         row: row.rowNumber,
         column: 'category',

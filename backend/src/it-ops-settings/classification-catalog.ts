@@ -117,7 +117,7 @@ export function validateClassificationCatalog(catalog: ClassificationCatalog): C
   return next;
 }
 
-export function resolveClassificationOption(value: unknown, options: Array<{ code: string; label: string; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[] }>, existing?: string | null): string | null {
+export function resolveClassificationOption(value: unknown, options: Array<{ code: string; label: string; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[]; shownLabel?: string }>, existing?: string | null): string | null {
   if (value === null) return null;
   if (typeof value !== 'string' || !value.trim()) throw codedRefusal('classification_value_required', 'Classification must be a tenant code or unambiguous label; use null to clear it');
   const text = normalizeAlias(value);
@@ -130,7 +130,7 @@ export function resolveClassificationOption(value: unknown, options: Array<{ cod
       params: { value },
     });
   }
-  if (matches[0].deprecated && matches[0].code !== existing) throw codedRefusal('classification_retired', `Classification "${value}" is deprecated and cannot be newly assigned`, { value: matches[0].label || value });
+  if (matches[0].deprecated && matches[0].code !== existing) throw codedRefusal('classification_retired', `Classification "${value}" is deprecated and cannot be newly assigned`, { value: matches[0].shownLabel || matches[0].label || value });
   return matches[0].code;
 }
 

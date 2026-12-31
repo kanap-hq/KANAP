@@ -35,16 +35,18 @@ export function shippedLabelsOf(list: string, option: { code?: string | null; la
 
 /**
  * The catalogs with, on each value still carrying its shipped label or a former one, the labels the
- * app shows for it in every language (`shippedLabels`), so an import accepts them. Other values are unchanged.
+ * app shows for it in every language (`shippedLabels`), so an import accepts them, and in `language`
+ * (`shownLabel`), so its refusals name them as the screen does. Other values are unchanged.
  */
-export function withShippedLabels(settings: ItOpsSettings): ItOpsSettings {
+export function withShippedLabels(settings: ItOpsSettings, language?: CatalogLanguage): ItOpsSettings {
   const next: Record<string, unknown> = { ...settings };
   for (const list of Object.keys(SHIPPED_CATALOG_LABELS)) {
     const options = (settings as unknown as Record<string, unknown>)[list];
     if (!Array.isArray(options)) continue;
     next[list] = options.map((option) => {
       const shippedLabels = shippedLabelsOf(list, option);
-      return shippedLabels.length ? { ...option, shippedLabels } : option;
+      if (!shippedLabels.length) return option;
+      return { ...option, shippedLabels, ...(language ? { shownLabel: shippedLabelIn(list, option, language) } : {}) };
     });
   }
   return next as unknown as ItOpsSettings;

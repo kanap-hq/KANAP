@@ -1,8 +1,18 @@
 import { BadRequestException } from '@nestjs/common';
+import type { CsvLanguage } from '../common/csv-sheet/types';
 import { codedRefusal, matchCatalogAliases, normalizeAlias, type CatalogTranslations } from './catalog-codes';
 import { shippedLabelIn, withShippedLabels } from './catalog-shipped-labels';
 
-export type CatalogOptionLike = { code: string; label?: string | null; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[] };
+export type CatalogOptionLike = {
+  code: string; label?: string | null; deprecated?: boolean; translations?: CatalogTranslations; shippedLabels?: string[];
+  /** The name the screen shows in the reader's language (`withShippedLabels`); absent for a name the workspace gave. */
+  shownLabel?: string;
+};
+
+/** The name of an entry in a message: as the screen shows it when the language is known, else its catalog name. */
+export function catalogOptionName(option: CatalogOptionLike): string {
+  return String(option.shownLabel || option.label || '').trim() || option.code;
+}
 
 /**
  * Shared resolution policy for catalog values coming from the API, CSV or Plaid: an input matches an
@@ -30,7 +40,7 @@ export function findCatalogOption<T extends CatalogOptionLike>(
   const matches = matchCatalogAliases(selectable, key);
   const distinct = [...new Map(matches.map((option) => [option.code, option])).values()];
   if (distinct.length > 1) {
-    const names = distinct.map((option) => String(option.label || option.code)).join(', ');
+    const names = distinct.map(catalogOptionName).join(', ');
     throw codedRefusal('catalog_value_ambiguous', `"${String(input)}" matches several values (${names}); use the exact name of one of them`, { value: String(input), matches: names });
   }
   return distinct[0] ?? null;
@@ -56,8 +66,8 @@ export function offeredCatalogOptions<T extends CatalogOptionLike>(options: T[],
 export function offeredCatalogList(options: CatalogOptionLike[], held?: unknown): string {
   return offeredCatalogOptions(options, held)
     .map((option) => {
-      const label = String(option.label || '').trim();
-      return label && label !== option.code ? `${option.code} (${label})` : option.code;
+      const label = catalogOptionName(option);
+      return label !== option.code ? `${option.code} (${label})` : option.code;
     })
     .join(', ');
 }
@@ -134,7 +144,7 @@ export function resolveOfferedCatalogCode(input: unknown, options: CatalogOption
       what: opts.what, list: opts.list, retired: false, value, offered,
     });
   }
-  const name = String(option.label || '').trim() || option.code;
+  const name = catalogOptionName(option);
   throw catalogValueRefusal(
     { value: name, allowed, retired: true, valueCode: option.code, list: opts.list },
     `The ${opts.what} "${name}" is retired: only a record that already holds it keeps it. Use one of: ${allowed}.`,
@@ -158,7 +168,7 @@ export function resolveCatalogCode<T extends CatalogOptionLike>(input: unknown, 
   const option = findCatalogOption(input, options);
   if (option) return option.code;
   if (mode === 'strict') {
-    const allowed = options.map((item) => String(item.label || item.code)).join(', ');
+    const allowed = options.map(catalogOptionName).join(', ');
     throw codedRefusal('catalog_value_unknown', `Unknown value "${String(input)}"; use one of ${allowed}`, { value: String(input), allowed });
   }
   return String(input).trim();
@@ -167,11 +177,12 @@ export function resolveCatalogCode<T extends CatalogOptionLike>(input: unknown, 
 /**
  * Import hooks need the effective catalogs; the entity CSV service preloads them under the tenant lock.
  * They come with the labels shown for the shipped values in every language, so a value typed as the
- * user sees it ("Serveur physique") resolves to its code.
+ * user sees it ("Serveur physique") resolves to its code, and with the names of the file's language, which
+ * the refusals list.
  */
-export async function requireImportCatalogs(context: { itOpsSettings?: import('./it-ops-settings.service').ItOpsSettings }): Promise<import('./it-ops-settings.service').ItOpsSettings> {
+export async function requireImportCatalogs(context: { itOpsSettings?: import('./it-ops-settings.service').ItOpsSettings; language?: CsvLanguage }): Promise<import('./it-ops-settings.service').ItOpsSettings> {
   if (!context.itOpsSettings) throw new Error('CSV import context is missing the IT Ops catalogs');
-  return withShippedLabels(context.itOpsSettings);
+  return withShippedLabels(context.itOpsSettings, context.language);
 }
 
 /** Replaces catalog codes by names on an export row (arrays element-wise); unknown codes stay as they are. */
