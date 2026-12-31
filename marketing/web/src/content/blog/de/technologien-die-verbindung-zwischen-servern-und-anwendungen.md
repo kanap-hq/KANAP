@@ -73,7 +73,7 @@ Ihre Technologien lassen sich nach und nach oder in großer Zahl erfassen.
 Sobald die Technologien verknüpft sind, beantworten sich die Fragen aus der Einleitung ohne zusätzliche Arbeit.
 
 - **Kein Supportende wird übersehen**: Der Bericht nennt die Server und Anwendungen, die eine Version nutzen, deren Support im gewählten Horizont endet.
-- **Die Schwachstellen**: Veröffentlichte Schwachstellen werden Version für Version abgeglichen, bis zu den Fachanwendungen. Darum geht es im Artikel [Schwachstellen: von der CVE zur Fachanwendung](/de/blog/schwachstellen-von-der-cve-zur-fachanwendung).
+- **Die Schwachstellen**: Veröffentlichte Schwachstellen werden Version für Version abgeglichen, bis zu den Fachanwendungen. Darum geht es im Artikel [Schwachstellenmanagement: wie Kadratis Ihnen hilft](/de/blog/schwachstellenmanagement-anstehende-updates).
 - **Die privilegierten Zugänge**: Ein Verzeichnisdienst wie Entra ID wird einer Administrationszone zugeordnet, zum Beispiel Tier 0. Die Zonenansicht meldet die Server, die einen Verzeichnisdienst außerhalb der sensibelsten Zone tragen.
 - **Die Kosten**: Der Reiter Beziehungen einer Technologie bündelt ihre Verträge, mit Fälligkeit und Jahresbetrag, und ihre Budgetzeilen, mit ihrer Summe. Was vSphere kostet, steht in seinem Datensatz, neben den Servern, auf denen es läuft.
 

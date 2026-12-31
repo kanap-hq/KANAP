@@ -73,7 +73,7 @@ Sus tecnologías pueden introducirse sobre la marcha o de forma masiva.
 Una vez vinculadas las tecnologías, las preguntas de la introducción encuentran su respuesta sin trabajo adicional.
 
 - **Ningún fin de soporte pasa desapercibido**: el informe nombra los servidores y las aplicaciones que usan una versión cuyo soporte termina, en el horizonte que usted elija.
-- **Las vulnerabilidades**: las vulnerabilidades publicadas se relacionan versión por versión, hasta las aplicaciones de negocio. Es el tema del artículo [Vulnerabilidades: de la CVE a la aplicación de negocio](/es/blog/vulnerabilidades-de-la-cve-a-la-aplicacion-de-negocio).
+- **Las vulnerabilidades**: las vulnerabilidades publicadas se relacionan versión por versión, hasta las aplicaciones de negocio. Es el tema del artículo [Gestión de vulnerabilidades: cómo le ayuda Kadratis](/es/blog/gestion-de-vulnerabilidades-actualizaciones-pendientes).
 - **Los accesos privilegiados**: un servicio de directorio como Entra ID se sitúa en una zona de administración, por ejemplo el nivel 0. La vista de zonas señala los servidores que alojan un directorio fuera de la zona más sensible.
 - **El coste**: la pestaña Relaciones de una tecnología reúne sus contratos, con su vencimiento y su importe anual, y sus líneas presupuestarias, con su total. Lo que cuesta vSphere se lee en su ficha, junto a los servidores que lo alojan.
 

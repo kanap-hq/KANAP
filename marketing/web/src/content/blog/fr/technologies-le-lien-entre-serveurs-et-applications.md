@@ -73,7 +73,7 @@ Vos technologies peuvent être saisies au fil de l'eau ou en masse.
 Une fois les technologies reliées, les questions de l'introduction trouvent leur réponse sans travail supplémentaire.
 
 - **Les fins de support sont inratables** : le rapport nomme les serveurs et les applications utilisant une version qui arrive en fin de support, à l'horizon que vous choisissez.
-- **Les vulnérabilités** : les failles publiées sont rapprochées version par version, jusqu'aux applications métier. C'est le sujet de l'article [Vulnérabilités : de la CVE à l'application métier](/fr/blog/vulnerabilites-de-la-cve-a-l-application-metier).
+- **Les vulnérabilités** : les failles publiées sont rapprochées version par version, jusqu'aux applications métier. C'est le sujet de l'article [Gestion des vulnérabilités : comment Kadratis vous aide](/fr/blog/gestion-des-vulnerabilites-mises-a-jour-a-faire).
 - **Les accès à privilèges** : un service d'annuaire comme Entra ID se place dans une zone d'administration, par exemple le tier 0. La vue des zones signale les serveurs qui portent un annuaire hors de la zone la plus sensible.
 - **Le coût** : l'onglet Relations d'une technologie rassemble ses contrats, avec leur échéance et leur montant annuel, et ses lignes budgétaires, avec leur total. Ce que coûte vSphere se lit sur sa fiche, à côté des serveurs qui le portent.
 
