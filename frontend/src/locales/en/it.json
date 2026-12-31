@@ -1820,6 +1820,8 @@
         "applications_other": "{{count, count}} new applications",
         "technologies_one": "{{count, count}} new technology",
         "technologies_other": "{{count, count}} new technologies",
+        "systemTechnologies_one": "{{count, count}} operating system technology created",
+        "systemTechnologies_other": "{{count, count}} operating system technologies created",
         "utilities_one": "{{count, count}} new utility",
         "utilities_other": "{{count, count}} new utilities",
         "seeUtilities": "See the utilities",

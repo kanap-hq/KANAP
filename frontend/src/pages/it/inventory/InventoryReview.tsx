@@ -552,6 +552,13 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       key: `records:${id}`, name, to: t(`${K}proposal.${editor ? 'identifiesWithEditor' : 'identifies'}`, { product, editor }), side: reference, actions: [],
     })),
   ];
+  /** What the operating systems of the servers add, beside the software. */
+  const ofSystems = toWrite > 0 ? plan?.operating_systems.technologies : undefined;
+  const systemRows = (ofSystems?.items ?? []).map(({ target, servers }): Change => {
+    const name = targetName(t, target);
+    return { key: `systems:${name}`, name, note: t(`${K}detail.os`), to: t(`${K}proposal.new`), side: t(`${K}review.servers`, { count: servers }), actions: [] };
+  }).filter(({ name }) => name.toLowerCase().includes(q.toLowerCase()));
+  const newSystems = q ? systemRows.length : ofSystems?.created ?? 0;
   /** The type of a record to create, changed on the line. */
   const typeMenu = (row: InventorySoftware, target: NewTarget) => {
     const type = typeOf(target);
@@ -613,6 +620,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     };
   };
   const softwareRows = Object.fromEntries(TYPES.map((type) => [type, software[type].rows.filter(stays('software')).map(softwareChange)])) as Record<InventorySoftwareType, Change[]>;
+  softwareRows.technology.push(...systemRows);
   const back = (onClick: () => void) => ({ key: 'back', label: t(`${K}actions.takeBack`), onClick });
   const why = (row: InventoryServer | InventorySoftware) => (row.reason === 'person' ? reasonText(t, row) : row.decision_note);
   /** What a rule left aside comes back by saying what it is. */
@@ -644,7 +652,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
   const loaded = started && (allRead || shown);
   const asked = (summary ? summary.software.to_decide + askedAlone + unplaced.places : 0) + differs.open;
   const askedFound = q ? askedPlaces.length + askedServers.total + askedSoftware.total + askedDifferences.total : asked;
-  const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total + identified.length : toWrite;
+  const changesFound = q ? created.total + linked.total + updated.total + TYPES.reduce((sum, type) => sum + software[type].total, 0) + takenDifferences.total + identified.length + newSystems : toWrite + newSystems;
   const left = (summary ? summary.software.set_aside + summary.servers.set_aside : 0) + differs.keep;
   const suggested = (summary?.suggested_by_kad?.software ?? 0) + (summary?.suggested_by_kad?.servers ?? 0);
   const waitsForKad = kadRuns && !peeking;
@@ -669,11 +677,12 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
     const { report } = result;
     const refusedOf = (...kinds: string[]) => report.refused.items.filter(({ kind }) => kinds.includes(kind)).length;
     const said = (counts: ReadonlyArray<readonly [string, number]>) => counts.filter(([, count]) => count > 0).map(([key, count]) => t(`${K}result.${key}`, { count }));
-    // The new records are among the software linked: how many of each type.
-    const made = said([['applications', report.applications.created ?? 0], ['technologies', report.technologies.created], ['utilities', report.utilities?.created ?? 0]]);
+    const bySystems = report.operating_systems.technologies?.created ?? 0;
+    // The new records are among the software linked, those of the operating systems aside: how many of each type.
+    const made = said([['applications', report.applications.created ?? 0], ['technologies', report.technologies.created - bySystems], ['utilities', report.utilities?.created ?? 0]]);
     const linkedSoftware = said([['software', Math.max(0, result.software - refusedOf('software'))]]).map((text) => (made.length > 0 ? `${text} (${made.join(', ')})` : text));
     const parts = [
-      ...said([['serversCreated', report.servers.created], ['serversLinked', report.servers.linked], ['locations', report.locations?.created ?? 0]]),
+      ...said([['serversCreated', report.servers.created], ['serversLinked', report.servers.linked], ['locations', report.locations?.created ?? 0], ['systemTechnologies', bySystems]]),
       ...linkedSoftware,
       ...said([['records', Math.max(0, result.updates - refusedOf('operating_system', 'difference'))]]),
     ];
@@ -703,7 +712,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
       { key: 'created', count: created.total, rows: newRows.length },
       { key: 'linked', count: linked.total, rows: linkedRows.length },
       { key: 'updated', count: updated.total + takenDifferences.total + (q ? identified.length : toComplete), rows: updatedRows.length },
-      ...TYPES.map((type) => ({ key: type as string, count: software[type].total, rows: softwareRows[type].length })),
+      ...TYPES.map((type) => ({ key: type as string, count: software[type].total + (type === 'technology' ? newSystems : 0), rows: softwareRows[type].length })),
     ].filter(({ rows }) => rows > 0);
     const title = (key: string) => t(`${K}groupsOfChanges.${key}`, { count: groups.find((group) => group.key === key)?.count ?? 0 });
     const shows = (key: string) => groups.some((group) => group.key === key);
@@ -825,7 +834,7 @@ export default function InventoryReview({ sources, source, glpi }: { sources: Re
             {glpi && <Button variant="action" component={RouterLink} to="/it/settings/glpi">{t('pages.netbox.tabs.mappings')}</Button>}
             {glpi ? <GlpiReadButton glpi={glpi} onRefused={setRefusal} /> : !dropping && <Button variant="action" onClick={() => setDropping(true)}>{t(`${K}actions.otherFile`)}</Button>}
             <HistoryPanelButton><InventoryHistory /></HistoryPanelButton>
-            {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite }))}
+            {lines && toWrite > 0 && writeButton(t(`${K}actions.write`, { count: toWrite + newSystems }))}
           </>
         )}
       />

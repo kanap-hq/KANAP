@@ -869,13 +869,15 @@ export class InventoryApplyService {
     }
     const written = state.systems.filter((system) => system.state === 'write' || system.state === 'fill');
     const newSystems = await this.newSystems(mg, tenantId, written);
+    /** The technologies only an operating system adds, among those created. */
+    const ofSystems: typeof created.technology = new Map();
     for (const { host, target, name, version } of newSystems) {
       if (target) {
         // A software of this name makes the same record.
         const same = [...created.technology.values(), ...created.utility.values()].find((entry) => 'name' in entry.target && entry.target.name.toLowerCase() === target.name.toLowerCase());
         const entry = same ?? { target, servers: new Set<string>() };
         entry.servers.add(host.id);
-        if (!same) created.technology.set(targetKey(target), entry);
+        if (!same) for (const added of [created.technology, ofSystems]) added.set(targetKey(target), entry);
       }
       if (version) versions.set(`system:${name}|${version}`.toLowerCase(), { technology: name, label: version });
     }
@@ -937,6 +939,7 @@ export class InventoryApplyService {
       operating_systems: {
         written: written.length, unchanged: state.systems.filter((system) => system.state === 'unchanged').length,
         items: written.slice(0, ITEMS).map(({ host, label, installed_version }) => ({ server: assetOf(host)?.name ?? host.name, system: numbered(label, installed_version) })),
+        technologies: createdOf(ofSystems),
       },
       applications: {
         assigned: assigned.length,
