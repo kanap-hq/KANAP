@@ -456,7 +456,8 @@ export default function ConnectionWorkspacePage() {
     confirmLabel: t('common:buttons.discard'),
     intent: 'danger',
   }), [dialogs, t]);
-  useLeaveGuard(() => isCreate && createDirty, confirmDiscard);
+  // While it is being written there is no draft to drop: the record is kept, with what was typed.
+  useLeaveGuard(() => isCreate && createDirty && !creation.writing, confirmDiscard);
 
   const handleClose = React.useCallback(async () => {
     if (isCreate) {

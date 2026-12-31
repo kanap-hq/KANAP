@@ -9,6 +9,7 @@ import { KanapDialogProvider } from '../../components/design';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
 import { resetCreationStore } from '../../components/workspace/creation/creationStore';
 import api from '../../api';
+import { isLeaveGuarded } from '../../hooks/leaveGuard';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
 
@@ -365,6 +366,8 @@ describe('Connection born complete', () => {
     click('add ssh');
     await settle();
     expect(mocked.patch).not.toHaveBeenCalled();
+    // The connection being written is kept: leaving asks nothing about a draft.
+    expect(isLeaveGuarded()).toBe(false);
     answer({ data: { ...created } });
     await waitFor(() => expect(location()).toBe('/it/connections/CONN-7/overview'));
     expect(mocked.patch).toHaveBeenCalledTimes(1);

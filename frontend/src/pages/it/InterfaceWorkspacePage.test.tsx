@@ -11,6 +11,7 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
 import api from '../../api';
+import { isLeaveGuarded } from '../../hooks/leaveGuard';
 import { PAGE_FIELD, pressInto } from '../../test/creationHold';
 import InterfaceWorkspacePage from './InterfaceWorkspacePage';
 
@@ -407,8 +408,12 @@ describe('InterfaceWorkspacePage (draft)', () => {
       ? { data: { ...INTERFACE, id: 'int-5', interface_reference: 'INT-5', name: 'Payroll' } }
       : answerGet(url)));
     renderNew('/it/interfaces/new/flow', <GoTo path="/it/interfaces/INT-5/overview" />);
-    await fillDraft();
+    await fillDraft({ target: false });
+    expect(isLeaveGuarded()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    // The interface is being written, and is kept: leaving asks nothing about a draft.
+    expect(isLeaveGuarded()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'go elsewhere' }));
     expect(await screen.findByRole('heading', { name: 'Payroll' })).toBeInTheDocument();
     await act(async () => { answer({ data: CREATED }); });

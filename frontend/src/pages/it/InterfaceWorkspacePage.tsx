@@ -679,7 +679,8 @@ export default function InterfaceWorkspacePage() {
     title: t('workspace.interface.exchange.discard'), message: t('workspace.interface.exchange.discardText'),
     confirmLabel: t('common:buttons.discard'), intent: 'danger',
   }), [mappingDirty, dialogs, t]);
-  useLeaveGuard(() => isCreate && createDirty, confirmDiscard);
+  // While it is being written there is no draft to drop: the record is kept, with what was typed.
+  useLeaveGuard(() => isCreate && createDirty && !creation.writing, confirmDiscard);
 
   const closeWorkspace = React.useCallback(async () => {
     if (isCreate) {
