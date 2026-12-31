@@ -56,8 +56,8 @@ async function run() {
       return id;
     };
     const adminRole = await role('Administrator', {});
-    const bcRole = await role('Business Contributor', { budget: 'reader', infrastructure: 'reader', applications: 'reader', portfolio_projects: 'reader' });
-    const budgetOnly = await role('Budget reader', { budget: 'reader', infrastructure: 'reader' });
+    const bcRole = await role('Business Contributor', { budget: 'reader', infrastructure: 'reader', applications: 'reader', portfolio_projects: 'reader', tasks: 'reader' });
+    const budgetOnly = await role('Budget reader', { budget: 'reader', infrastructure: 'reader', tasks: 'reader' });
     const adminId = await user('admin', adminRole.id);
     const bcId = await user('bc', bcRole.id);
     const readerId = await user('reader', budgetOnly.id);

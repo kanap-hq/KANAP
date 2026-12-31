@@ -1401,7 +1401,7 @@ async function testCreateTaskPreviewResolvesSpendItemRelation() {
 
   assert.equal(result.changes.relation.to, 'BL-42 - SQL Server License');
   assert.equal(saved[0].mutation_input.relation_id, 'spend-1');
-  assert.equal(businessPermissionChecks.length, 0);
+  assert.deepEqual(businessPermissionChecks.map(([, resource, level]) => [resource, level]), [['budget', 'reader']]);
 }
 
 async function testCreateTaskPreviewResolvesCapexRelation() {

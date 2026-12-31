@@ -103,6 +103,7 @@ import {
   applyScopeToAiQuery,
   resolveAiDocumentIncidentViewer,
   resolveAiParticipationAccessScope,
+  resolveAiRecordTasks,
   ResolvedAiScope,
 } from './ai-query-scope.util';
 import {
@@ -1180,6 +1181,7 @@ export class AiAggregateExecutor {
           applicationScope: readsApplications
             ? await resolveAiParticipationAccessScope(context, 'applications')
             : undefined,
+          ...await resolveAiRecordTasks(context, reads),
         },
       );
       const ids = result.ids || [];

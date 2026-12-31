@@ -64,7 +64,7 @@ import { classificationLabels } from '../applications/services/application-class
 import { readClassificationCatalog } from './ai-classification-catalog.util';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { AiRecordCostsService, type AiCostFamily, type AiRecordCostBlock } from './ai-record-costs.service';
-import { AI_TASK_CONVERTED_REQUEST_WITHHELD } from './query/ai-linked-read-notes.util';
+import { AI_RECORD_TASKS_WITHHELD, AI_TASK_CONVERTED_REQUEST_WITHHELD, mergeFieldNotes } from './query/ai-linked-read-notes.util';
 import {
   asksForUnreadFamily,
   notSearchedFamiliesAskedBy,
@@ -4003,20 +4003,23 @@ export class AiEntityService {
          ORDER BY u.last_name ASC NULLS LAST, u.first_name ASC NULLS LAST, u.email ASC NULLS LAST`,
         [projectId, tenantId],
       );
+    // The project's tasks on their own right: without it the group is absent, each phase's count is
+    // null, and `fields_withheld` says so.
+    const readsTasks = await this.canReadType(context, 'tasks');
     const phaseRows = await manager.query<any[]>(
         `SELECT phase.name,
                 phase.status,
                 phase.sequence,
                 phase.planned_start,
                 phase.planned_end,
-                COUNT(t.id)::int AS task_count
+                ${readsTasks ? 'COUNT(t.id)::int' : 'NULL::int'} AS task_count
          FROM portfolio_project_phases phase
-         LEFT JOIN tasks t ON t.phase_id = phase.id AND t.tenant_id = phase.tenant_id
+         LEFT JOIN tasks t ON t.phase_id = phase.id AND t.tenant_id = phase.tenant_id ${projectTaskScopeSql}
          WHERE phase.project_id = $1
            AND phase.tenant_id = $2
          GROUP BY phase.id, phase.name, phase.status, phase.sequence, phase.planned_start, phase.planned_end
          ORDER BY phase.sequence ASC, phase.name ASC`,
-        [projectId, tenantId],
+        projectTaskParams,
       );
     const projectTaskRows = await manager.query<any[]>(
         `SELECT t.id,
@@ -4048,6 +4051,8 @@ export class AiEntityService {
       })
       : [];
     const recentActivity = await this.listRecentActivity(manager, { tenantId, projectId });
+    const cost = await this.costBlock(context, 'projects', projectId);
+    const withheld = mergeFieldNotes(cost.fields_withheld, readsTasks ? [] : [AI_RECORD_TASKS_WITHHELD]);
 
     return {
       entity: {
@@ -4089,7 +4094,8 @@ export class AiEntityService {
         { relation: 'integrated_documents', label: 'Integrated Documents', items: integratedDocumentRows },
       ].filter((group) => group.items.length > 0)),
       knowledge: await this.getKnowledgeContext(context, 'projects', projectId, manager),
-      ...await this.costBlock(context, 'projects', projectId),
+      ...cost,
+      ...(withheld ? { fields_withheld: withheld } : {}),
     };
   }
 
