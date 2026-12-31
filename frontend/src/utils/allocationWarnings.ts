@@ -23,6 +23,16 @@ export type TurnoverFxMissingWarning = {
 };
 
 /**
+ * Companies of a chargeback report that receive their share of the costs, but whose turnover has
+ * no rate: only their IT costs vs turnover ratio is missing (backend `chargeback-report.service.ts`).
+ */
+export type TurnoverRatioFxMissingWarning = {
+  code: 'turnover_ratio_fx_missing';
+  items: TurnoverFxMissingItem[];
+  reportingCurrency: string;
+};
+
+/**
  * Budget lines left out of every sum of a chargeback report: their currency has no rate into
  * `reportingCurrency` for their year (backend `chargeback-report.service.ts`).
  */
@@ -64,6 +74,7 @@ export type MissingPayingCompanyWarning = {
 export type ReportWarning =
   | string
   | TurnoverFxMissingWarning
+  | TurnoverRatioFxMissingWarning
   | AmountFxMissingWarning
   | ChargebackAllocationFailureWarning
   | MissingPayingCompanyWarning;
@@ -129,6 +140,13 @@ export function allocationWarningText(t: TFunction, warning: ReportWarning): str
         year: item.year,
         reportingCurrency: warning.reportingCurrency,
       })).join('\n');
+    case 'turnover_ratio_fx_missing':
+      return (warning.items ?? []).map((item) => t('ops:reports.shared.chargebackWarnings.turnoverRatioFxMissing', {
+        company: item.companyName.trim() || t('master-data:companies.companyFallback'),
+        currency: item.currency,
+        year: item.year,
+        reportingCurrency: warning.reportingCurrency,
+      })).join('\n');
     default: {
       const unknown: never = warning;
       return unknown;
@@ -147,6 +165,7 @@ export function allocationWarningKey(warning: ReportWarning): string {
     case 'missing_paying_company':
       return `${warning.code}:${warning.year}:${warning.item}`;
     case 'turnover_fx_missing':
+    case 'turnover_ratio_fx_missing':
       return `${warning.code}:${(warning.items ?? []).map((item) => `${item.companyId}:${item.currency}:${item.year}`).join(',')}`;
     default: {
       const unknown: never = warning;

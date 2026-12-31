@@ -1390,7 +1390,7 @@
       "loadingData": "Loading data…",
       "run": "Run",
       "noDataForYear": "No KPI data available for the selected year.",
-      "warningsTitle": "Some allocations were skipped",
+      "warningsTitle": "Warnings",
       "keyTable": "Key table",
       "summaryTable": "Summary table",
       "chart": "Chart",
@@ -1412,6 +1412,7 @@
         "driverSumZero": "The driver values must sum to a positive amount.",
         "companiesUnavailable": "Some companies are not available for manual allocation.",
         "turnoverRate": "No exchange rate for the turnover of the selected companies.",
+        "turnoverRatioFxMissing": "{{company}} receives its share of the costs. Only its IT costs vs turnover ratio is missing: no exchange rate from {{currency}} to {{reportingCurrency}} for {{year}}.",
         "provideDriver": "Provide {{driver}} for the selected companies."
       },
       "unnamedAccount": "Unnamed account",

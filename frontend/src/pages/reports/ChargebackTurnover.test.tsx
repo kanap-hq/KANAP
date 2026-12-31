@@ -121,6 +121,25 @@ describe('chargeback turnover indicator', () => {
     expect(warning.closest('a')).toBeNull();
   });
 
+  it.each([
+    ['company', '/reports/chargeback/company', <CompanyChargebackReport />],
+    ['global', '/reports/chargeback/global', <GlobalChargebackReport />],
+  ])('says in the %s report that only the ratio is missing, under a neutral title', async (_name, path, report) => {
+    const current = get.getMockImplementation() as (url: string) => Promise<{ data: Record<string, unknown> }>;
+    const base = await current(path);
+    const warnings = [{
+      code: 'turnover_ratio_fx_missing',
+      items: [{ companyId: 'co-1', companyName: 'Acme France', currency: 'KPW', year: 2026 }],
+      reportingCurrency: 'GBP',
+    }];
+    get.mockImplementation(async (url: string) => (url === path ? { data: { ...base.data, warnings } } : { data: { items: [] } }));
+    renderReport(report);
+    const box = await screen.findByRole('alert');
+    expect(box).toHaveTextContent('reports.shared.warningsTitle');
+    expect(box).toHaveTextContent('ops:reports.shared.chargebackWarnings.turnoverRatioFxMissing');
+    expect(box).not.toHaveTextContent('allocationWarnings.turnoverFxMissing');
+  });
+
   it('shows the turnover of the global report in the reporting currency', async () => {
     renderReport(<GlobalChargebackReport />);
     await waitFor(() => expect(cellTexts()).toContain('Acme France'));
