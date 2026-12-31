@@ -830,6 +830,17 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
             width: 'min(92vw, 22rem) !important',
             maxWidth: 'min(92vw, 22rem) !important',
           },
+          // An image narrower than its two buttons keeps them beside it: the box is at least twice their width.
+          // The image and its resize handles share the first cell, as wide as the image.
+          '.kanap-mdx-root [class*="_imageWrapper_"]:has(> [class*="_editImageToolbar_"])': {
+            display: 'inline-grid',
+            justifyContent: 'start',
+            alignContent: 'start',
+            minWidth: 128,
+            minHeight: 40,
+            '& > :not([class*="_editImageToolbar_"])': { gridArea: '1 / 1' },
+            '& > :has(> [class*="_imageResizer_"])': { position: 'relative', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } },
+          },
           '.kanap-mdx-root [data-radix-popper-content-wrapper]': {
             zIndex: `${theme.zIndex.modal + 2} !important`,
           },
