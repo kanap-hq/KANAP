@@ -293,7 +293,8 @@ type FoundSite = { file: string; member: string; site: DataAccessPathSite; count
 
 const SITE_PATTERNS: Array<{ site: DataAccessPathSite; pattern: RegExp }> = [
   { site: 'transaction_false', pattern: /\btransaction\s*:\s*false\b/g },
-  { site: 'tenant_executor_run', pattern: /\btenantExecutor\s*\.\s*run\s*\(/g },
+  // `withoutHeldConnection` takes the executor and runs each read of the route on it, without a transaction.
+  { site: 'tenant_executor_run', pattern: /\b(?:tenantExecutor\s*\.\s*run|withoutHeldConnection)\s*\(/g },
   { site: 'with_tenant_execution', pattern: /\bwithTenantExecution\s*\(/g },
   { site: 'with_tenant', pattern: /\bwithTenant\s*\(/g },
 ];

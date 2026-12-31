@@ -3795,7 +3795,7 @@
       "cacheReadHint": "Precio por millón de tokens leídos desde la caché del proveedor (a menudo «cached input» en su página de precios). Vacío: se aplica el coste de entrada, o una décima parte de este para Anthropic.",
       "advanced": "Configuración avanzada",
       "timeout": "Tiempo de espera (segundos)",
-      "timeoutHint": "Cuánto tiempo esperar a este modelo antes de desistir. Los modelos locales suelen necesitar más tiempo.",
+      "timeoutHint": "Cuánto tiempo esperar a este modelo antes de desistir. Los modelos locales suelen necesitar más tiempo. {{max}} segundos como máximo.",
       "timeoutDefaultBoth": "{{agent}}: {{chat}}, agentes: {{agents}}",
       "timeoutRange": "{{min}} a {{max}}",
       "reasoningEffort": "Esfuerzo de razonamiento",

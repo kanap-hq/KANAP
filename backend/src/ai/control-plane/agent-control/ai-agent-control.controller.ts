@@ -16,10 +16,12 @@ import {
 } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { JwtAuthGuard } from '../../../auth/jwt-auth.guard';
+import { RATE_LIMITS } from '../../../common/rate-limit';
+import { OutsideCallLimit } from '../../../common/rate-limit.guard';
 import { SkipTenantTransaction } from '../../../common/skip-tenant-transaction.decorator';
 import { AiExecutionContext, AiExecutionContextWithManager } from '../../ai.types';
 import { AiPolicyService } from '../../ai-policy.service';
-import { AiTenantExecutionService } from '../../execution/ai-tenant-execution.service';
+import { AiTenantExecutionService, withoutHeldConnection } from '../../execution/ai-tenant-execution.service';
 import { AiAgentHelpdeskTicketingIngestionService } from '../agent/ai-agent-helpdesk-ticketing-ingestion.service';
 import { AiAgentMonitoringAlertIngestionService } from '../agent/ai-agent-monitoring-alert-ingestion.service';
 import {
@@ -359,6 +361,7 @@ export class AiAgentControlController {
     return this.runRead(context, (tenantContext) => this.control.getAgentEffectivePrompt(tenantContext, id));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead, { perPerson: true })
   @Post('agents/:id/targeting-preview')
   async previewAgentTargeting(
     @Req() req: any,
@@ -366,9 +369,11 @@ export class AiAgentControlController {
     @Body() body: AgentControlTargetingPreviewInput = {},
   ) {
     const context = this.buildContext(req);
-    return this.runTransaction(context, 'admin', (tenantContext) => this.control.previewAgentTargeting(tenantContext, id, body ?? {}));
+    return withoutHeldConnection(this.tenantExecutor, context, (manager) => this.assertAccess(context, manager, 'admin'), (outside) =>
+      this.control.previewAgentTargeting(outside, id, body ?? {}));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerSearch, { perPerson: true })
   @Get('agents/:id/targeting-options/:field')
   async getAgentTargetingOptions(
     @Req() req: any,
@@ -378,9 +383,8 @@ export class AiAgentControlController {
     @Query('limit') limit?: string,
   ) {
     const context = this.buildContext(req);
-    return this.runRead(context, (tenantContext) =>
-      this.control.getAgentTargetingOptions(tenantContext, id, field, { query, limit }),
-    );
+    return withoutHeldConnection(this.tenantExecutor, context, (manager) => this.assertAccess(context, manager, 'read'), (outside) =>
+      this.control.getAgentTargetingOptions(outside, id, field, { query, limit }));
   }
 
   @Post('agents/:id')

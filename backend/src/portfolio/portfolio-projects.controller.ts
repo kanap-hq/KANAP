@@ -28,7 +28,7 @@ import { csvExportBody } from '../common/csv/send-csv-export';
 import { createRequestReleaseConnection } from '../common/import-connection';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import {
   CreateProjectInput,
   UpdateProjectInput,
@@ -533,6 +533,7 @@ export class PortfolioProjectsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -540,6 +541,7 @@ export class PortfolioProjectsController {
     @Param('id') idOrRef: string,
     @Param('slotKey') slotKey: string,
     @Body() body: { source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
@@ -549,7 +551,7 @@ export class PortfolioProjectsController {
       slotKey,
       body?.source_url || '',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 
@@ -1261,12 +1263,14 @@ export class PortfolioProjectsController {
     });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_projects', 'contributor')
   @Post(':id/attachments/inline/import')
   async importInlineAttachment(
     @Param('id') idOrRef: string,
     @Body() body: { source_field?: string; source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     const { id } = await this.resolveForAccess(idOrRef, ctx, 'contributor');
@@ -1275,7 +1279,7 @@ export class PortfolioProjectsController {
       body?.source_url || '',
       body?.source_field || 'content',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 

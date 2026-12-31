@@ -30,7 +30,7 @@
  * deadline has not passed. It is keyed by the term that contains the end chosen, where the
  * contract, now without renewal, looks for its end decision.
  */
-import { addDaysYmd, contractTermCalendar, type ContractTermsInput } from './contract-terms';
+import { addDaysYmd, contractTermCalendar, endOfValidityYmd, type ContractTermsInput } from './contract-terms';
 
 export const RENEWAL_DECISIONS = ['renew', 'terminate', 'renegotiate', 'end'] as const;
 export type RenewalDecision = (typeof RENEWAL_DECISIONS)[number];
@@ -118,17 +118,10 @@ export function renewalTerms(input: RenewalInput, today: string): { pending: Ren
     next_term_end: cal.termEnd(k + 1),
   });
   const now = cal.termAt(today);
-  let k = now;
-  // A notice longer than the term puts a deadline before its term starts: a few steps at most.
-  while (cal.deadline(k) < today) k += 1;
+  // A notice longer than the term puts a deadline before its term starts.
+  const k = Math.max(now, cal.nextDeadlineTerm(today));
   const current = k > now && cal.termEnd(now) >= today ? term(now) : null;
   return { pending: term(k), current };
-}
-
-function endOfValidityYmd(value: Date | string | null | undefined): string | null {
-  if (value == null || value === '') return null;
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
 /**

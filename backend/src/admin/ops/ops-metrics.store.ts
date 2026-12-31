@@ -82,6 +82,8 @@ export interface ProcessMetrics {
 type LoopWindow = { endedAt: number; seconds: number; min: number; max: number; mean: number; p50: number; p95: number; p99: number };
 
 const MAX_AGE_MS = 15 * 60_000; // 15 minutes
+/** Requests kept at most (15 minutes at 200 per second and more); the oldest leave first, a tenth at a time. */
+export const MAX_ENTRIES = 200_000;
 const PRUNE_INTERVAL_MS = 60_000; // prune every 60 seconds
 const MAX_ROUTE_GROUPS = 30;
 const MAX_ERROR_ENTRIES = 15;
@@ -99,6 +101,9 @@ export class OpsMetricsStore {
   private eldSince = Date.now();
   private loopWindows: LoopWindow[] = [];
   private startCpu = process.cpuUsage();
+
+  /** Smaller in the specs. */
+  protected maxEntries = MAX_ENTRIES;
 
   constructor() {
     this.pruneTimer = setInterval(() => this.prune(), PRUNE_INTERVAL_MS);
@@ -153,6 +158,7 @@ export class OpsMetricsStore {
 
   record(entry: RequestEntry): void {
     this.entries.push(entry);
+    if (this.entries.length > this.maxEntries) this.entries.splice(0, Math.ceil(this.maxEntries / 10));
   }
 
   snapshot() {

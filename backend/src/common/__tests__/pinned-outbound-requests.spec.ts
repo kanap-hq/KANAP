@@ -386,7 +386,7 @@ async function testProviderTestsCloseTheStream(port: number) {
     model: 'm',
     endpoint_url: `http://127.0.0.1:${port}/v1`,
     api_key: 'test-key',
-  });
+  }, {});
   assert.equal(platformTest.ok, true, platformTest.message);
   assert.ok(globalFetchCalls > 0, 'platform provider test: global fetch');
   await expectConnectionsClosed('platform provider test');

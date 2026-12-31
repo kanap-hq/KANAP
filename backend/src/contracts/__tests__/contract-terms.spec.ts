@@ -12,7 +12,7 @@ import {
   turnsOffRenewalOfRenewedContract,
 } from '../contract-terms';
 import * as Front from '../../../../frontend/src/pages/contracts/contractTerms';
-import { CONTRACT_COMMITMENT_CASES, CONTRACT_DECISION_CASES, CONTRACT_TERM_CASES, contractTermSweep } from './contract-terms.cases';
+import { CONTRACT_COMMITMENT_CASES, CONTRACT_DECISION_CASES, CONTRACT_EXTREME_ROWS, CONTRACT_TERM_CASES, contractTermSweep } from './contract-terms.cases';
 
 // The contract term rule in TypeScript (contracts/contract-terms.ts): the hand-worked cases,
 // month arithmetic, and the frontend copy (frontend/src/pages/contracts/contractTerms.ts,
@@ -154,5 +154,30 @@ assert.equal(contractCommitmentCents(fromThe15th, 2026) + contractCommitmentCent
 assert.equal(contractCommitment({ start_date: new Date(2023, 6, 1), duration_months: 12, auto_renewal: true, yearly_amount_at_signature: '350000.00' }, 2027), 350000, 'Date and string inputs');
 assert.throws(() => contractCommitmentCents(fromThe15th, 2026.5), /Invalid year/);
 assert.throws(() => contractCommitmentSql('c; DROP', '2026'), /Invalid table alias/);
+
+// A contract stored with extreme values opens, on both sides, and its dates stay between the years 1 and 9999.
+for (const [label, row] of Object.entries(CONTRACT_EXTREME_ROWS)) {
+  const input = { start_date: row.start, duration_months: row.months, notice_period_months: row.notice, auto_renewal: row.renewal, disabled_at: row.disabledAt };
+  const got = computeContractTerms(input, row.today);
+  const front = Front.computeContractTerms(input, row.today)!;
+  assert.deepEqual(
+    [front.term_index, front.current_term_end, front.next_cancellation_deadline, front.cancellation_deadline],
+    [got.term_index, got.current_term_end, got.next_cancellation_deadline, got.cancellation_deadline],
+    `${label}: frontend copy`,
+  );
+  assert.match(got.current_term_end, /^\d{4}-\d{2}-\d{2}$/, label);
+}
+assert.equal(addMonthsYmd('0050-01-31', 1), '0050-02-28', 'a year below 100 is not one of the 1900s');
+
+// The term is computed, never counted term by term: a term of one month up to the year 9999, a
+// notice of a thousand years. A thousand readings take a few milliseconds.
+const startedAt = performance.now();
+for (let i = 0; i < 1000; i += 1) {
+  const far = computeContractTerms({ start_date: '2026-01-31', duration_months: 1, notice_period_months: 0, auto_renewal: true, disabled_at: '9999-12-31T12:00:00Z' }, '2026-06-15');
+  assert.equal(far.term_index, 4);
+  const early = computeContractTerms({ start_date: '2026-01-01', duration_months: 1, notice_period_months: 12_000, auto_renewal: true }, '2026-06-15');
+  assert.equal(early.next_cancellation_deadline, '2026-06-30');
+}
+assert.ok(performance.now() - startedAt < 2000, 'the reading does not depend on the number of terms');
 
 console.log(`contract-terms.spec: ok (${CONTRACT_TERM_CASES.length} cases, ${compared} sweep rows, ${CONTRACT_COMMITMENT_CASES.length} commitment cases)`);

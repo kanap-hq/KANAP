@@ -8,6 +8,7 @@ import {
   PROVIDER_TEST_MAX_TOKENS,
   PROVIDER_TEST_TIMEOUT_MS,
   PROVIDER_TEST_USAGE_GRACE_MS,
+  providerTestTotalTime,
 } from './provider-test.constants';
 import { AiProviderRegistry } from './providers/ai-provider-registry.service';
 import {
@@ -113,6 +114,7 @@ export class AiProviderTestService {
     // Closing the iterator while a read is pending waits for the provider's next chunk: the
     // request is aborted first, so a stream left open after the grace ends at once.
     const abort = new AbortController();
+    const total = providerTestTotalTime();
     try {
       const stream = adapter.createStream({
         model: model!,
@@ -140,7 +142,7 @@ export class AiProviderTestService {
         let deadline: Promise<'grace'> | null = null;
         for (;;) {
           const next = iterator.next();
-          const result = deadline ? await Promise.race([next, deadline]) : await next;
+          const result = await Promise.race(deadline ? [next, deadline] : [next, total.passed]);
           if (result === 'grace' || result.done) break;
           const event = result.value;
           if (latencyMs === null) {
@@ -163,8 +165,10 @@ export class AiProviderTestService {
         }
       } finally {
         clearTimeout(graceTimer);
+        total.clear();
         abort.abort();
-        await iterator.return?.(undefined).catch(() => undefined);
+        // A provider that does not hear the abort ends on its own: the test does not wait for it.
+        void iterator.return?.(undefined).catch(() => undefined);
       }
 
       return {

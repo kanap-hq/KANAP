@@ -51,4 +51,17 @@ const future = row({ resolved_at: ahead.resolved_at }, { resolved_at: ahead.reso
 refuseWrongDateOrder(INCIDENT_DATES, [future], 'upsert' as any);
 assert.deepEqual(future.errors.map((error: any) => [error.column, error.code]), [['resolved_at', 'incident_resolved_in_future']]);
 
+// The planned dates of a project or a phase stay in the years its costs are counted for; a stored date outside them is kept.
+const far = { planned_start: '2026-01-01', planned_end: '9999-12-31' };
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, far)), 'YEAR_OUT_OF_RANGE');
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { planned_start: '0202-01-01', planned_end: null })), 'YEAR_OUT_OF_RANGE');
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { planned_start: '1998-01-01', planned_end: '2199-12-31' })), null);
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { ...far, planned_start: '2027-01-01' }, far)), null);
+assert.equal(refusal(() => assertDateOrder(PLANNED_DATES, { ...far, planned_end: '9998-12-31' }, far)), 'YEAR_OUT_OF_RANGE');
+const farRow = row({ planned_end: far.planned_end }, { planned_end: far.planned_end }, null);
+const keptRow = row({ planned_end: far.planned_end }, { planned_end: far.planned_end }, { ...far });
+refuseWrongDateOrder(PLANNED_DATES, [farRow, keptRow], 'upsert' as any);
+assert.deepEqual(farRow.errors.map((error: any) => [error.column, error.code]), [['planned_end', 'YEAR_OUT_OF_RANGE']]);
+assert.deepEqual(keptRow.errors, []);
+
 console.log('date-order.spec: ok');

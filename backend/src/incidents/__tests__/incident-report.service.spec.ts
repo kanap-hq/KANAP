@@ -371,6 +371,27 @@ function testReporterAndJournalWords() {
   assert.equal(deMarkdown.includes('Meldende'), false);
 }
 
+/** The duration of the page follows the resolution date; an open incident has no such line. */
+function testDurationLineInFourLanguages() {
+  const expected = {
+    en: ['Resolved', '- **Duration:** 3h 0m'],
+    fr: ['Résolu', '- **Durée:** 3 h 0 min'],
+    de: ['Behoben', '- **Dauer:** 3 Std. 0 Min.'],
+    es: ['Resuelto', '- **Duración:** 3 h 0 min'],
+  } as const;
+  for (const lang of ['en', 'fr', 'de', 'es'] as const) {
+    const [resolved, line] = expected[lang];
+    const lines = buildMarkdown(fixture(), lang, labelsFor(lang)).split('\n');
+    const at = lines.findIndex((text) => text.startsWith(`- **${resolved}:**`));
+    assert.ok(at >= 0, `${lang}: resolution line`);
+    assert.equal(lines[at + 1], line, `${lang}: duration right after the resolution`);
+    const open = buildMarkdown(
+      fixture({ incident: { ...fixture().incident, status: 'open', resolved_at: null } }), lang, labelsFor(lang),
+    );
+    assert.equal(open.includes(`**${labelsFor(lang).duration}:**`), false, `${lang}: no line without a resolution`);
+  }
+}
+
 function testFrenchChangeLabels() {
   const markdown = buildMarkdown(fixture(), 'fr', labelsFor('fr'));
   assert.match(markdown, /Statut: En cours → Résolu/);
@@ -695,6 +716,7 @@ async function run() {
   testReportTimestampsUseTimezone();
   testRestrictedDocumentsOmitted();
   testReporterAndJournalWords();
+  testDurationLineInFourLanguages();
   testFrenchChangeLabels();
   testSystemEntriesInReportLanguage();
   testLinkChangeLinesInReportLanguage();

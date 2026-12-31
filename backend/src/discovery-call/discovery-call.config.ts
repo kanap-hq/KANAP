@@ -1,3 +1,4 @@
+import { isEmailShape } from '../common/text-scan';
 import { Features } from '../config/features';
 
 export type DiscoveryCallConfig = {
@@ -10,8 +11,6 @@ export type DiscoveryCallConfig = {
 };
 
 const EMPTY: DiscoveryCallConfig = { url: '', fallbackEmail: '', webhookSecret: '' };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function httpUrl(value: string): string {
   try {
@@ -34,7 +33,7 @@ export function discoveryCallConfig(env: NodeJS.ProcessEnv = process.env): Disco
   const fallbackEmail = (env.DISCOVERY_CALL_FALLBACK_EMAIL ?? '').trim();
   return {
     url: httpUrl((env.DISCOVERY_CALL_URL ?? '').trim()),
-    fallbackEmail: EMAIL.test(fallbackEmail) ? fallbackEmail : '',
+    fallbackEmail: isEmailShape(fallbackEmail) ? fallbackEmail : '',
     webhookSecret: (env.DISCOVERY_CALL_WEBHOOK_SECRET ?? '').trim(),
   };
 }
