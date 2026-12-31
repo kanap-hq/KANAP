@@ -880,9 +880,9 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
         </>
       )}
       <Stack spacing={2}>
-        {/* A long list is acted on far from the top: the answer stays in view. */}
+        {/* A long list is acted on far from the top: the answer stays in view. The shadow covers the page's own margin (16 px) above it. */}
         {(data.error || data.message) && (
-          <Stack spacing={1} sx={{ position: 'sticky', top: 0, zIndex: 3, bgcolor: 'background.default' }}>
+          <Stack spacing={1} sx={{ position: 'sticky', top: 0, zIndex: 3, bgcolor: 'background.default', boxShadow: (theme) => `0 -16px 0 ${theme.palette.background.default}` }}>
             {data.error && <Alert severity="error" onClose={() => data.setError(null)}>{data.error}</Alert>}
             {data.message && <Alert severity="success" onClose={() => data.setMessage(null)}>{data.message}</Alert>}
           </Stack>
