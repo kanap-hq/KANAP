@@ -4,6 +4,7 @@ import { rowProblemErrors, type ImportReportError } from '../common/csv-sheet/ma
 import type { CsvDataRow } from '../common/csv-sheet/types';
 import { sameStoredValue } from '../common/csv-sheet/unchanged';
 import { parseReferenceNumber } from '../common/parse-item-number';
+import { trailingRun } from '../common/text-scan';
 import { addressLines, jobPlace, JOB_ROLES, JOB_VALUES, type InterfaceJob } from '../interfaces/interface-jobs';
 import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import { INTERFACE_FILE_ROW_TYPES, interfaceFileColumnUse, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
@@ -93,8 +94,9 @@ class Refusal extends Error {
 function refuse(code: string, column: string | undefined, message: string, params: Record<string, string> = {}): never {
   throw new Refusal(code, column, message, params);
 }
+const TRAILING_SPACES = trailingRun(' ', false);
 /** A name as a natural key, as SQL compares it (`lower(btrim(name))`): outer spaces only, then lower case. */
-export const nameKey = (text: string | null | undefined) => (text ?? '').replace(/^ +| +$/g, '').toLowerCase();
+export const nameKey = (text: string | null | undefined) => (text ?? '').replace(/^ +/, '').replace(TRAILING_SPACES, '').toLowerCase();
 const key = nameKey;
 const sorted = (ids: readonly string[] | null | undefined) => [...(ids ?? [])].sort();
 const same = (stored: unknown, next: unknown) => (Array.isArray(stored) || Array.isArray(next)

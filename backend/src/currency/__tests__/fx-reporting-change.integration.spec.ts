@@ -75,6 +75,12 @@ async function main() {
          VALUES ($1, $2, 'Budget', 'annual', '2024-01-01', 2024, 'default', $3)`,
         [tenantId, item.id, pinned.id],
       );
+      // A version outside the years the rates cover: the refresh leaves its year out.
+      await tx.query(
+        `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, input_grain, as_of_date, budget_year, allocation_method)
+         VALUES ($1, $2, 'Far', 'annual', '2024-01-01', 2150, 'default')`,
+        [tenantId, item.id],
+      );
       const [company] = await tx.query(
         `INSERT INTO companies (tenant_id, name, country_iso, city, base_currency)
          VALUES ($1, 'London mill', 'FR', 'Lyon', 'GBP') RETURNING id`,
@@ -121,6 +127,7 @@ async function main() {
       assert.ok(saved.refreshYears.includes(year), `years ${saved.refreshYears.join(',')} include ${year}`);
     }
     assert.ok(!saved.refreshYears.includes(2018), 'a company year without turnover is not refreshed');
+    assert.ok(!saved.refreshYears.includes(2150), 'a year no rate covers is left out: the refresh below takes the years as they are returned');
     assert.ok(ingestion.hasQueuedRefresh(tenantId), 'the refresh is queued by the save');
     await runner.commitTransaction();
     await runner.release();

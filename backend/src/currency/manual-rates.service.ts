@@ -5,6 +5,7 @@ import { contractBudgetYears } from '../contracts/contract-budget-years';
 import { contractCurrencySql, contractRunsInYearSql } from '../contracts/contract-terms';
 import { CurrencyRateSet } from './currency-rate-set.entity';
 import { CurrencySettingsService } from './currency-settings.service';
+import { isRateYear } from './rate-years';
 import { FxIngestionService } from './fx-ingestion.service';
 import { FxRateService } from './fx-rate.service';
 import { ISO_CURRENCIES } from './iso-currencies';
@@ -53,8 +54,6 @@ export type CurrenciesInUse = {
   pairs: MissingRatePair[];
 };
 
-const YEAR_MIN = 1990;
-const YEAR_MAX = 2100;
 const RATE_MAX = 1e9;
 
 export const MANUAL_RATE_CURRENCY_MESSAGE = 'Currency must be a 3-letter ISO code.';
@@ -151,8 +150,8 @@ export function parseCurrency(input: unknown): string {
   return code;
 }
 
-function parseYear(input: unknown): number {
-  if (typeof input !== 'number' || !Number.isInteger(input) || input < YEAR_MIN || input > YEAR_MAX) {
+export function parseRateYear(input: unknown): number {
+  if (!isRateYear(input)) {
     codedError(400, MANUAL_RATE_YEAR_CODE, MANUAL_RATE_YEAR_MESSAGE);
   }
   return input;
@@ -238,7 +237,7 @@ export class ManualRatesService {
     manager: EntityManager,
   ): Promise<CurrencyRateSet> {
     const currency = parseCurrency(input?.currency);
-    const year = parseYear(input?.year);
+    const year = parseRateYear(input?.year);
     const rate = parseRate(input?.rate);
     await this.setTenant(manager, tenantId);
     const reporting = (await this.settings.getSettings(tenantId, { manager })).reportingCurrency.toUpperCase();
@@ -294,7 +293,7 @@ export class ManualRatesService {
     manager: EntityManager,
   ): Promise<ManualRateRemoval> {
     const currency = parseCurrency(input?.currency);
-    const year = parseYear(input?.year);
+    const year = parseRateYear(input?.year);
     await this.setTenant(manager, tenantId);
     const reporting = (await this.settings.getSettings(tenantId, { manager })).reportingCurrency.toUpperCase();
 
@@ -520,7 +519,8 @@ export class ManualRatesService {
    * Every year a change of reporting currency has to refresh for the new base:
    * budget version years (a frozen version is one of them), company metric years
    * with a turnover, the years contract amounts are read for, and the current
-   * calendar year with the year before and the year after it.
+   * calendar year with the year before and the year after it. A year no rate
+   * covers is left out: `rates/refresh` refuses it.
    */
   async reportingChangeYears(tenantId: string, manager: EntityManager): Promise<number[]> {
     await this.setTenant(manager, tenantId);
@@ -543,10 +543,10 @@ export class ManualRatesService {
     const years = new Set<number>([currentYear - 1, currentYear, currentYear + 1]);
     for (const row of rows) {
       const year = typeof row.year === 'number' ? row.year : Number(row.year);
-      if (Number.isInteger(year)) years.add(year);
+      years.add(year);
     }
     for (const year of await contractBudgetYears(manager, tenantId, currentYear)) years.add(year);
-    return Array.from(years).sort((a, b) => a - b);
+    return Array.from(years).filter(isRateYear).sort((a, b) => a - b);
   }
 
   /**

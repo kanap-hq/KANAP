@@ -1,5 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
+import { BUDGET_YEAR_MAX, BUDGET_YEAR_MIN } from '../common/csv-sheet/types';
+import { requireYear } from '../common/year-range';
 import { AmountScope } from './amounts-write.util';
 import { lockBudgetLine, lockBudgetVersions } from './budget-locks';
 import { SpendVersion } from './spend-version.entity';
@@ -18,7 +20,8 @@ import { SpendVersion } from './spend-version.entity';
  * ends with the same version, without error.
  *
  * Returns null when the name is already taken by another year of the item:
- * the caller decides how to refuse.
+ * the caller decides how to refuse. A year outside the budget years is refused (400) here, for
+ * every caller.
  */
 export type BudgetVersionEntity = SpendVersion;
 
@@ -51,10 +54,11 @@ export async function ensureBudgetVersion(
   scope: AmountScope,
   params: EnsureBudgetVersionParams,
 ): Promise<EnsuredBudgetVersion | null> {
+  const year = requireYear(params.year, BUDGET_YEAR_MIN, BUDGET_YEAR_MAX);
   const t = SCOPES[scope];
   const columns = ['tenant_id', t.itemFk, 'budget_year', 'version_name', 'input_grain', 'is_approved', 'as_of_date', 'allocation_method', 'notes'];
   const values: unknown[] = [
-    params.tenantId, params.itemId, params.year, params.versionName, params.inputGrain, false, params.asOfDate,
+    params.tenantId, params.itemId, year, params.versionName, params.inputGrain, false, params.asOfDate,
     params.allocationMethod, params.notes ?? null,
   ];
   const casts = ['', '::uuid', '::int', '', '::input_grain', '', '::date', '', ''];
@@ -80,7 +84,7 @@ export async function ensureBudgetVersion(
   if (!id) {
     const [existing] = await manager.query(
       `SELECT id FROM ${t.versions} WHERE tenant_id = $1 AND ${t.itemFk} = $2 AND budget_year = $3`,
-      [params.tenantId, params.itemId, params.year],
+      [params.tenantId, params.itemId, year],
     );
     id = existing?.id;
   }

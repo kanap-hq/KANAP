@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { applicationDayOf } from '../applications/application-rules';
 import type { CsvImportParams, CsvImportRow } from './csv';
 import { importCell } from './csv/csv-import-cells';
+import { isYearBetween, yearRefusal } from './year-range';
 
 /** Two dates of a record, the second never before the first. */
 export type DateOrder = {
@@ -14,6 +15,8 @@ export type DateOrder = {
   message: (first: string, last: string) => string;
   /** The last date tells what happened: it cannot be ahead of now. Same shape of refusal as the order. */
   ahead?: { code: string; message: (last: string) => string };
+  /** The years both dates may be in: the costs and the planning count the years between them one by one. */
+  years?: { min: number; max: number };
 };
 
 /** The minute of an instant: the screen's fields hold no seconds, a stamp of the server does. */
@@ -30,6 +33,7 @@ export const PLANNED_DATES: DateOrder = {
   last: 'planned_end',
   read: applicationDayOf,
   message: (first, last) => `The planned end (${last}) cannot come before the planned start (${first}).`,
+  years: { min: 1900, max: 2199 },
 };
 
 export const TASK_DATES: DateOrder = {
@@ -80,8 +84,21 @@ function aheadOfNow(order: DateOrder, next: Dated, stored?: Dated): string | nul
   return stored && last === read(stored) ? null : last;
 }
 
+/** The first date a write puts outside the order's years; as above, a date the write leaves as stored passes. */
+function yearOutside(order: DateOrder, next: Dated, stored?: Dated): { field: string; refusal: ReturnType<typeof yearRefusal> } | null {
+  if (!order.years) return null;
+  const { min, max } = order.years;
+  for (const field of [order.first, order.last]) {
+    const [value, before] = [next, stored].map((record) => order.read((record as Record<string, unknown> | null | undefined)?.[field]));
+    if (value && value !== before && !isYearBetween(Number(value.slice(0, 4)), min, max)) return { field, refusal: yearRefusal(value.slice(0, 4), min, max) };
+  }
+  return null;
+}
+
 /** 400 with the order's code when the record's resulting dates are in the wrong order. */
 export function assertDateOrder(order: DateOrder, next: Dated, stored?: Dated): void {
+  const outside = yearOutside(order, next, stored);
+  if (outside) throw new BadRequestException(outside.refusal);
   const dates = wrongOrder(order, next, stored);
   if (dates) throw new BadRequestException({ code: order.code, message: order.message(dates.first, dates.last), params: dates });
   const ahead = aheadOfNow(order, next, stored);
@@ -102,6 +119,11 @@ export function refuseWrongDateOrder(order: DateOrder, rows: CsvImportRow[], ope
       return value == null || value === '' ? row.existingEntity?.[field] ?? null : value;
     };
     const next = { [order.first]: resulting(order.first), [order.last]: resulting(order.last) };
+    const outside = yearOutside(order, next, row.existingEntity);
+    if (outside) {
+      row.errors.push({ row: row.rowNumber, column: outside.field, ...outside.refusal });
+      continue;
+    }
     const dates = wrongOrder(order, next, row.existingEntity);
     const ahead = dates ? null : aheadOfNow(order, next, row.existingEntity);
     if (ahead) row.errors.push({ row: row.rowNumber, column: order.last, message: order.ahead!.message(ahead), code: order.ahead!.code });

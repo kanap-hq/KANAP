@@ -36,6 +36,8 @@ export interface ServiceOpts {
    * `ai_chat` and its preview); the person's own when absent.
    */
   audit?: AuditSourceOptions;
+  /** The zone of the person who writes (see the base service's options). */
+  timeZone?: string | null;
 }
 
 /**
@@ -504,6 +506,7 @@ export class PortfolioProjectsService {
       isDecision?: boolean;
       decisionOutcome?: string;
       newStatus?: string;
+      timeZone?: string | null;
     },
   ) {
     return this.statusService.addComment(projectId, content, context, tenantId, userId, opts);

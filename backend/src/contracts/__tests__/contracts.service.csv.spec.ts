@@ -223,7 +223,7 @@ async function testImportReportsEveryErrorOfARow() {
 // Text that is not a whole number of months is a row error. Blank keeps the column default, and 0 is a number.
 async function testInvalidMonthCountsAreRowErrors() {
   const svc = createService();
-  for (const value of ['soon', '12.5', '12abc', '-1', '2147483648']) {
+  for (const value of ['soon', '12.5', '12abc', '-1', '12001', '2147483648']) {
     const row = `New Deal;Fromage Co;Dell;;2024-01-01;${value};no;1;0;EUR;annual;enabled;;`;
     const result = await svc.importCsv(
       { file: { buffer: Buffer.from(`${HEADER}\n${row}\n`, 'utf8') } as any, dryRun: true },
@@ -231,7 +231,9 @@ async function testInvalidMonthCountsAreRowErrors() {
     );
     assert.equal(result.ok, false, value);
     assert.deepEqual(errorsByColumn(result, 2), {
-      duration_months: { code: 'CSV_NUMBER_INVALID', params: { value } },
+      duration_months: Number(value) > 12_000
+        ? { code: 'CONTRACT_MONTHS_OUT_OF_RANGE', params: { max: 12_000 } }
+        : { code: 'CSV_NUMBER_INVALID', params: { value } },
     }, JSON.stringify(result.errors));
   }
   for (const row of [

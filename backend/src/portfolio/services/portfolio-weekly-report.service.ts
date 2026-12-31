@@ -1040,16 +1040,30 @@ export class PortfolioWeeklyReportService {
    * closed status. The creation event counts: a CSV import or an agent can create a task
    * already done or a request already rejected, and such an item never gets an update to
    * detect. Reading the last event also keeps an item reopened later out of the list.
+   *
+   * The effort allocations of a project are audited under their own table, with the project as
+   * the record. Their updates are read as updates of the project's allocation mode, the only part
+   * the report names.
    */
   private eventCtes(auditTable: string): string {
+    const projects = auditTable === 'portfolio_projects';
+    const values = (column: string) =>
+      projects
+        ? `CASE WHEN al.table_name = 'portfolio_project_effort_allocations'
+                THEN jsonb_build_object((al.after_json->>'effort_type') || '_effort_allocation_mode', al.${column}->'mode')
+                ELSE al.${column} END AS ${column}`
+        : `al.${column}`;
     return `
       period_events AS (
-        SELECT al.record_id, al.action, al.before_json, al.after_json, al.created_at, al.id, al.user_id,
+        SELECT al.record_id, al.action, ${values('before_json')}, ${values('after_json')},
+               al.created_at, al.id, al.user_id,
                CASE WHEN al.table_name = 'portfolio_projects' AND al.action = 'update'
                       AND al.source_ref LIKE 'roadmap-version:%' THEN al.source_ref END AS roadmap_ref
         FROM audit_log al
         WHERE al.tenant_id = $1
-          AND al.table_name = '${auditTable}'
+          AND (al.table_name = '${auditTable}'${projects ? `
+            OR (al.table_name = 'portfolio_project_effort_allocations' AND al.action = 'update'
+              AND al.after_json->>'effort_type' IN ('it', 'business'))` : ''})
           AND al.record_id IS NOT NULL
           AND al.action IN ('create', 'update')
           AND al.created_at >= ($2::date::timestamp AT TIME ZONE $4)
@@ -1156,7 +1170,7 @@ export class PortfolioWeeklyReportService {
           MIN(pe.created_at) FILTER (WHERE pe.action = 'create') AS created_at,
           MAX(pe.created_at) FILTER (WHERE pe.action = 'update' AND pe.roadmap_ref IS NULL) AS modified_at,
           COUNT(*) FILTER (WHERE pe.action = 'update' AND pe.roadmap_ref IS NULL) AS update_count
-          ${auditTable === 'portfolio_projects' ? `, jsonb_agg(DISTINCT jsonb_build_object(
+          ${projects ? `, jsonb_agg(DISTINCT jsonb_build_object(
             'ref', pe.roadmap_ref, 'day', (pe.created_at AT TIME ZONE $4)::date::text
           )) FILTER (WHERE pe.roadmap_ref IS NOT NULL) AS validations` : ''}
         FROM period_events pe
