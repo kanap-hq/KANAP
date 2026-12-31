@@ -435,7 +435,7 @@ export function buildImportMapping(
     if (examples.length > 0) unreadValues[column.column] = examples;
     if (inPersonZone && filled > 0) personZoneRead = true;
     if (reader.error) readErrors[column.column] = reader.error;
-    else if (column.kind === 'email' && holdNames(results.flatMap((result) => (result.status === 'unread' ? [result.raw] : [])))) {
+    else if (column.kind === 'email' && holdNames(results)) {
       readErrors[column.column] = 'names-not-emails';
     }
     columns.push({

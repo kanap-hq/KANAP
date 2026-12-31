@@ -359,52 +359,66 @@ const KEPT_NAME_LINES = 10;
 
 type ReportError = { row?: number; line?: number; column?: string | null; message: string; code?: string; params?: Record<string, unknown> };
 
+type NamedReport = {
+  ok: boolean;
+  errors?: ReadonlyArray<object>;
+  warnings?: unknown;
+  errorCount?: number;
+  /** The rows that look like a stored record, by line: the import reads no person of a row it leaves out. */
+  lookalikes?: { targets: Readonly<Record<string, unknown>> };
+};
+
 /**
- * An import's report with the messages on an e-mail column's names said once for the column: the import
- * reads each name as an unknown address, row by row (an error, or a warning for a task's people), which
- * says nothing of what the file holds. A message on an address, or on another cell of the row, stays as
- * the import wrote it.
+ * An import's report with the messages on an e-mail column's names said once for the column, on its lines:
+ * the import reads each name as an unknown address, row by row (an error, or a warning for a task's
+ * people), which says nothing of what the file holds. A message on an address, or on another column of
+ * the row, stays as the import wrote it. A column of names the import said nothing of (another error
+ * stopped its check first) is an error: the card never offers to import names as addresses.
  */
-export function namesSaidOnce<T extends { errors?: ReadonlyArray<object>; warnings?: unknown; errorCount?: number }>(report: T, names: NamesInEmailColumns | undefined, lines: readonly number[]): T {
+export function namesSaidOnce<T extends NamedReport>(report: T, names: NamesInEmailColumns | undefined, lines: readonly number[]): T {
   if (!names?.size) return report;
-  const errors = report.errors && columnNamesOnce(report.errors as readonly ReportError[], names, lines);
+  const said = new Set<string>();
+  const errors = columnNamesOnce((report.errors ?? []) as readonly ReportError[], names, lines, said);
+  // The budget file's warnings are lists by subject, none on a cell's e-mail.
+  const warnings = Array.isArray(report.warnings) ? columnNamesOnce(report.warnings as ReportError[], names, lines, said) : undefined;
+  const leftOut = report.lookalikes?.targets ?? {};
+  for (const [column, cells] of names) {
+    if (!said.has(column) && [...cells.keys()].some((row) => !(row in leftOut))) errors.push(namesError(column, cells, lines));
+  }
   return {
     ...report,
-    ...(errors ? { errors } : {}),
-    // The budget file's warnings are lists by subject, none on a cell's e-mail.
-    ...(Array.isArray(report.warnings) ? { warnings: columnNamesOnce(report.warnings as ReportError[], names, lines) } : {}),
-    ...(errors && report.errorCount !== undefined ? { errorCount: report.errorCount - (report.errors!.length - errors.length) } : {}),
+    ok: report.ok && !errors.some((error) => error.code === NAMES_NOT_EMAILS),
+    errors,
+    ...(warnings ? { warnings } : {}),
+    ...(report.errorCount !== undefined ? { errorCount: report.errorCount - (report.errors?.length ?? 0) + errors.length } : {}),
   };
 }
 
-function columnNamesOnce(messages: readonly ReportError[], names: NamesInEmailColumns, lines: readonly number[]): ReportError[] {
-  const errors: ReportError[] = [];
-  const said = new Map<string, { error: ReportError; lines: number[] }>();
-  for (const error of messages) {
+/** The message of an e-mail column that holds names: the lines of the person's file that hold one. */
+function namesError(column: string, cells: ReadonlyMap<number, string>, lines: readonly number[]): ReportError & { row: number; line: number } {
+  const found = [...cells.keys()].map((row) => personLine(row, lines));
+  const listed = `${found.slice(0, KEPT_NAME_LINES).join(', ')}${found.length > KEPT_NAME_LINES ? '…' : ''}`;
+  // `row` for a row import, `line` for the budget file: the file itself.
+  return { row: 0, line: 0, column, code: NAMES_NOT_EMAILS, params: { lines: listed }, message: `Names instead of addresses. Lines: ${listed}.` };
+}
+
+/** `messages` with those on a name of an e-mail column replaced by the column's one message; `said` gets each such column. */
+function columnNamesOnce(messages: readonly ReportError[], names: NamesInEmailColumns, lines: readonly number[], said: Set<string>): ReportError[] {
+  return messages.flatMap((error): ReportError[] => {
     const row = error.row ?? error.line ?? 0;
-    const column = [...names].find(([key, cells]) => {
+    // A message that names its column is about that column alone; without one, its value names the cells.
+    const columns = [...names].filter(([key, cells]) => {
       const name = cells.get(row);
-      return name !== undefined && (error.column === key || Object.values(error.params ?? {}).some((value) => foldKey(String(value)) === foldKey(name)));
-    })?.[0];
-    if (column === undefined) {
-      errors.push(error);
-      continue;
-    }
-    let one = said.get(column);
-    if (!one) {
-      const whole: ReportError = { ...('line' in error ? { line: 0 } : { row: 0 }), column, code: NAMES_NOT_EMAILS, message: '' };
-      said.set(column, one = { error: whole, lines: [] });
-      errors.push(whole);
-    }
-    const line = personLine(row, lines);
-    if (!one.lines.includes(line)) one.lines.push(line);
-  }
-  for (const { error, lines: found } of said.values()) {
-    const listed = `${found.slice(0, KEPT_NAME_LINES).join(', ')}${found.length > KEPT_NAME_LINES ? '…' : ''}`;
-    error.params = { lines: listed };
-    error.message = `Names instead of addresses. Lines: ${listed}.`;
-  }
-  return errors;
+      if (name === undefined) return false;
+      return error.column ? error.column === key : Object.values(error.params ?? {}).some((value) => foldKey(String(value)) === foldKey(name));
+    });
+    if (columns.length === 0) return [error];
+    return columns.flatMap(([column, cells]) => {
+      if (said.has(column)) return [];
+      said.add(column);
+      return [namesError(column, cells, lines)];
+    });
+  });
 }
 
 /** Counts a message under its code and column, with its line of the person's file (0: the file itself). */

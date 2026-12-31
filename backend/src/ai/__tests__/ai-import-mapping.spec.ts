@@ -660,6 +660,11 @@ async function testNamesInAnEmailColumn() {
   const others = await prepare('Titre,Responsable\nA,jean@example\nB,jdupont\nC,N/A\n');
   assert.deepEqual(others.import_mapping!.read_errors, {});
   assert.equal(others.assistant_note, undefined);
+  // Good addresses and a placeholder: a column of addresses, whose cell is read as before.
+  const placeholder = await prepare(['Titre,Responsable', ...Array.from({ length: 10 }, (_, index) => `T${index},p${index}@example.com`), 'X,À définir'].join('\n'));
+  assert.deepEqual(placeholder.import_mapping!.read_errors, {});
+  assert.deepEqual(placeholder.import_mapping!.unread_values, { assignee_email: ['À définir'] });
+  assert.equal(placeholder.assistant_note, undefined);
   console.log('  names in an e-mail column: said once: OK');
 }
 

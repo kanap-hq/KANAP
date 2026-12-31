@@ -23,7 +23,7 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 const ColumnMappingSchema = z.object({
   column: z.string().trim().min(1).max(80)
     .describe('A column of the import template, as describe_import_template names it (`go_live_date`).'),
-  source: z.union([z.number().int().min(1), z.array(z.number().int().min(1)).min(1).max(60)]).nullable().optional()
+  source: z.union([z.number().int().min(1), z.array(z.number().int().min(1)).min(1).max(60), z.null()]).optional()
     .describe('The file column it reads: its position, as the summary numbers the columns. A list of positions for a `multi` column '
       + 'the file spreads over several columns (`Labels`, `Labels`).'),
   value: z.string().trim().max(200).nullable().optional()

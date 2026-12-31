@@ -420,6 +420,120 @@ async function testNamesInEmailColumns(h: Harness, runner: QueryRunner, s: Seed)
   console.log('  e-mail columns that hold names: one message per column: OK');
 }
 
+/** A person's name in an e-mail column never hides the message of another column, and each column says its own lines. */
+async function testNamesBesideOtherColumns(h: Harness, runner: QueryRunner, s: Seed) {
+  const admin = ctx(runner, s, 'admin');
+  const file = attach(h, 'applications noms ailleurs.csv', [
+    'Titre;Metier;IT;Societe',
+    'Noms ailleurs 1;Jean Dupont;Jean Dupont;Jean Dupont',
+    'Noms ailleurs 2;Eva Müller;;',
+    'Noms ailleurs 3;;Eva Müller;',
+  ].join('\n'));
+  const card = await h.previews.createPreview(admin, 'prepare_import_mapping', {
+    attachment_id: file, entity_type: 'applications', columns: [
+      { column: 'name', source: 1, confidence: 'high' }, { column: 'business_owner_email_1', source: 2, confidence: 'high' },
+      { column: 'it_owner_email_1', source: 3, confidence: 'high' }, { column: 'companies', source: 4, confidence: 'high' },
+    ],
+  });
+  await h.previews.rejectPreview(admin, card.preview_id);
+  const { report, error_count: count } = card.import_mapping.validation;
+  const said = report.errors.map((error: any) => [error.code, error.column, error.row, error.params.lines ?? error.params.name]);
+  assert.deepEqual(said.sort(), [
+    ['APPLICATION_COMPANY_NOT_FOUND', 'companies', 2, 'Jean Dupont'],
+    ['CSV_NAMES_NOT_EMAILS', 'business_owner_email_1', 0, '2, 3'],
+    ['CSV_NAMES_NOT_EMAILS', 'it_owner_email_1', 0, '2, 4'],
+  ]);
+  assert.equal(count, 3);
+  console.log('  names in e-mail columns beside other columns: every message kept, each column its lines: OK');
+}
+
+/** The contacts keep the address as written: names are refused there too, even when another column stops the check first. */
+async function testNamesAsContactAddresses(h: Harness, runner: QueryRunner, s: Seed) {
+  const admin = ctx(runner, s, 'admin');
+  const check = async (rows: string[]) => {
+    const file = attach(h, 'contacts noms.csv', ['Prenom;Nom;Adresse;Fournisseur', ...rows].join('\n'));
+    const card = await h.previews.createPreview(admin, 'prepare_import_mapping', {
+      attachment_id: file, entity_type: 'contacts', columns: ['first_name', 'last_name', 'email', 'supplier_name'].map((column, index) => ({ column, source: index + 1, confidence: 'high' })),
+    });
+    await h.previews.rejectPreview(admin, card.preview_id);
+    return card.import_mapping.validation;
+  };
+  const names = await check(['Jean;Dupont;Jean Dupont;', 'Eva;Müller;Eva Müller;']);
+  assert.equal(names.ok, false, 'the card cannot be approved');
+  assert.deepEqual(names.report.errors.map((error: any) => [error.code, error.column, error.params.lines]), [['CSV_NAMES_NOT_EMAILS', 'email', '2, 3']]);
+  const stopped = await check(['Jean;Dupont;Jean Dupont;Fournisseur inconnu', 'Eva;Müller;Eva Müller;']);
+  assert.equal(stopped.ok, false);
+  assert.deepEqual(stopped.report.errors.map((error: any) => error.code).sort(), ['CSV_NAMES_NOT_EMAILS', 'CSV_REFERENCE_NOT_FOUND']);
+  assert.equal(stopped.error_count, 2);
+  console.log('  names as contact addresses: refused: OK');
+}
+
+/** The call as the chat makes it, through the dispatcher: its contract, its input validation, then the tool. */
+async function callTool(h: Harness, context: any, input: unknown): Promise<any> {
+  const { AiCapabilityDispatcherService } = require('../control-plane/dispatcher/ai-capability-dispatcher.service');
+  const { output } = await h.app.get(AiCapabilityDispatcherService).execute(context, {
+    capabilityName: 'prepare_import_mapping', input, execution: { surface: 'chat', trigger_kind: 'human_user' },
+  });
+  return output;
+}
+
+/** A task file as people send it, from the call of the tool to the tasks it creates. */
+async function testTaskFileThroughTheDispatcher(h: Harness, runner: QueryRunner, s: Seed) {
+  const admin = ctx(runner, s, 'admin');
+  await insertId(runner,
+    `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status, locale) VALUES ($1, 'pierre.martin@fromage-co.example', 'Pierre', 'Martin', $2, 'enabled', 'fr')`,
+    [s.tenantId, s.roles.reader]);
+  const file = attach(h, 'taches.csv', [
+    'Titre;Labels;Labels;Labels;Responsable',
+    'Renouveler les certificats du portail B2B;certificats;securite;portail;Sophie Laurent',
+    'Archiver les journaux CheeseTrack;journaux;cheesetrack;;Lucas Bernard',
+    'Tester la restauration du SAN de Paris;sauvegarde;veeam;pra;Marc Petit',
+    'Mettre à jour le pare-feu de Gouda;reseau;gouda;;Amélie Rousseau',
+    'Nettoyer les comptes inactifs Okta;securite;okta;Securite;pierre.martin@fromage-co.example',
+    'Vérifier les onduleurs de Parme;electricite;parme;;jeanne.inconnue@fromage-co.example',
+  ].join('\n'));
+  const title = { column: 'title', source: 1, confidence: 'high' };
+  const call = (...columns: object[]) => callTool(h, admin, { attachment_id: file, entity_type: 'tasks', columns: [title, ...columns] });
+
+  // Every form the source takes: a position, null or nothing beside a value, a list.
+  for (const [entry, position] of [
+    [{ column: 'labels', source: 2, confidence: 'high' }, 2],
+    [{ column: 'labels', source: null, value: 'import', confidence: 'high' }, null],
+    [{ column: 'labels', value: 'import', confidence: 'high' }, null],
+  ] as const) {
+    const card = await call(entry);
+    await h.previews.rejectPreview(admin, card.preview_id);
+    assert.equal(card.import_mapping.columns.find((column: any) => column.column === 'labels').source?.position ?? null, position, JSON.stringify(entry));
+  }
+
+  const card = await call({ column: 'labels', source: [2, 3, 4], confidence: 'high' }, { column: 'assignee_email', source: 5, confidence: 'high' });
+  const mapping = card.import_mapping;
+  assert.deepEqual(mapping.columns.find((column: any) => column.column === 'labels').source,
+    { position: 2, header: 'Labels', more: [{ position: 3, header: 'Labels' }, { position: 4, header: 'Labels' }] });
+  assert.deepEqual(mapping.unplaced, []);
+  assert.deepEqual(mapping.read_errors, { assignee_email: 'names-not-emails' });
+  assert.match(card.assistant_note, /holds people's names/);
+  assert.equal(mapping.validation.ok, true, JSON.stringify(mapping.validation));
+  // The model reads the messages counted; the card lists them, on the person's lines.
+  assert.deepEqual(mapping.validation.issues.map((issue: any) => [issue.level, issue.code, issue.count]), [
+    ['warning', 'CSV_NAMES_NOT_EMAILS', 1], ['warning', 'CSV_REFERENCE_NOT_FOUND_CLEARED', 1],
+  ]);
+  const [{ warnings }] = await runner.query(
+    `SELECT current_values->'import_mapping'->'validation'->'report'->'warnings' AS warnings FROM ai_mutation_previews WHERE tenant_id = $1 AND id = $2`,
+    [s.tenantId, card.preview_id]);
+  assert.deepEqual(warnings.map((warning: any) => [warning.row, warning.code, warning.params.lines ?? warning.params.value]), [
+    [0, 'CSV_NAMES_NOT_EMAILS', '2, 3, 4, 5'],
+    [7, 'CSV_REFERENCE_NOT_FOUND_CLEARED', 'jeanne.inconnue@fromage-co.example'],
+  ]);
+  const done = await h.previews.executePreview(admin, card.preview_id);
+  assert.equal(done.status, 'executed', JSON.stringify(done));
+  const [created] = await runner.query(
+    `SELECT t.labels, u.email FROM tasks t LEFT JOIN users u ON u.id = t.assignee_user_id AND u.tenant_id = t.tenant_id WHERE t.tenant_id = $1 AND t.title = 'Nettoyer les comptes inactifs Okta'`,
+    [s.tenantId]);
+  assert.deepEqual(created, { labels: ['securite', 'okta'], email: 'pierre.martin@fromage-co.example' });
+  console.log('  a task file through the dispatcher: one source, a list, null, none; the card and its tasks: OK');
+}
+
 async function testApplicationsClear(h: Harness, runner: QueryRunner, s: Seed) {
   const admin = ctx(runner, s, 'admin');
   await runner.query(
@@ -1443,6 +1557,9 @@ async function run() {
       await testBudgetFile(harness, runner, s);
       await testApplicationsClear(harness, runner, s);
       await testNamesInEmailColumns(harness, runner, s);
+      await testNamesBesideOtherColumns(harness, runner, s);
+      await testNamesAsContactAddresses(harness, runner, s);
+      await testTaskFileThroughTheDispatcher(harness, runner, s);
       await testFiveOwners(harness, runner, s);
       await testSuppliers(harness, runner, s);
       await testSupplierNamesBeyondCase(harness, runner, s);

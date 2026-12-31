@@ -94,9 +94,10 @@ export function isPersonName(value: string): boolean {
   return PERSON_NAME.test(value.trim());
 }
 
-/** Whether the values an e-mail column did not read are people's names, for more than half of them. */
-export function holdNames(unread: readonly string[]): boolean {
-  return unread.filter(isPersonName).length * 2 > unread.length;
+/** Whether an e-mail column holds people's names: more than half of its filled cells, the addresses read included. */
+export function holdNames(cells: readonly AiImportCellResult[]): boolean {
+  const names = cells.filter((cell) => cell.status === 'unread' && isPersonName(cell.raw)).length;
+  return names * 2 > cells.filter((cell) => cell.status !== 'blank').length;
 }
 
 function cellText(cell: SheetCell | undefined): string {
