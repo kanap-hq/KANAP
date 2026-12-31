@@ -177,6 +177,41 @@ async function testImport() {
  * own column the same way the key does). With a second cluster whose name differs only by its spaces,
  * the one written exactly as the cell is taken, and another spelling is refused.
  */
+/** Two clusters of one name: a server keeps the one it is in, as its export reads back; a server in neither is refused. */
+async function testTwinClusters() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'acc-w');
+    const locationId = await seedLocation(runner, tenantId);
+    const twins = [await asset(runner, tenantId, 'cl-twin', true), await asset(runner, tenantId, 'cl-twin', true)];
+    const other = await asset(runner, tenantId, 'cl-other', true);
+    const [first, second, both] = [await asset(runner, tenantId, 'node-1'), await asset(runner, tenantId, 'node-2'), await asset(runner, tenantId, 'node-3')];
+    await asset(runner, tenantId, 'node-4');
+    for (const [cluster, node] of [[twins[0], first], [twins[1], second], [twins[0], both], [twins[1], both]]) await member(runner, tenantId, cluster, node);
+    await place(runner, tenantId, locationId);
+    const stored = () => runner.query(`SELECT cluster_id, asset_id FROM asset_cluster_members WHERE tenant_id = $1 ORDER BY 1, 2`, [tenantId]);
+    const before = await stored();
+    const kept = ['node-1;LOC-1;vm;prod;no;cl-twin', 'node-2;LOC-1;vm;prod;no;CL-twin', 'node-3;LOC-1;vm;prod;no;cl-twin, cl-twin'];
+    for (const dryRun of [true, false]) {
+      const same = await importCsv(runner, tenantId, kept, { dryRun });
+      assert.deepEqual([same.errors, same.unchanged, same.updated, same.cleared], [[], 3, 0, 0]);
+    }
+    const refused = await importCsv(runner, tenantId, ['node-4;LOC-1;vm;prod;no;cl-twin'], { dryRun: true });
+    assert.deepEqual(refused.errors.map((error) => [error.column, error.code]), [['cluster', 'CSV_CLUSTER_AMBIGUOUS']]);
+    // Two clusters whose names differ by their case alone: a server in both keeps both.
+    await runner.query('SAVEPOINT spelled');
+    await runner.query(`UPDATE assets SET name = 'CL-Twin' WHERE id = $1`, [twins[1]]);
+    assert.equal((await importCsv(runner, tenantId, ['node-3;LOC-1;vm;prod;no;cl-twin, CL-Twin'], {})).unchanged, 1);
+    await runner.query('ROLLBACK TO SAVEPOINT spelled');
+    // Written beside another cluster: the twin it is in stays, the other one is added.
+    for (const dryRun of [true, false]) {
+      const joined = await importCsv(runner, tenantId, ['node-2;LOC-1;vm;prod;no;cl-twin, cl-other'], { dryRun });
+      assert.deepEqual([joined.errors, joined.updated, joined.cleared], [[], 1, 0]);
+    }
+    const key = (row: { cluster_id: string; asset_id: string }) => `${row.cluster_id} ${row.asset_id}`;
+    assert.deepEqual((await stored()).map(key).sort(), [...before, { cluster_id: other, asset_id: second }].map(key).sort());
+  });
+}
+
 async function testInnerSpaces() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'acc-sp');
@@ -194,8 +229,9 @@ async function testInnerSpaces() {
     assert.deepEqual(await memberships(runner, tenantId), ['Cluster  Nord>node-1'], 'the cluster as it is stored');
 
     await asset(runner, tenantId, 'Cluster Nord', true);
-    const twice = await importCsv(runner, tenantId, ['node-1;LOC-1;vm;prod;no;cluster nord'], { dryRun: true });
-    assert.deepEqual(twice.errors.map((error) => [error.column, error.code]), [['cluster', 'CSV_CLUSTER_AMBIGUOUS']]);
+    // Another spelling of both: the server in one of them stays in it, a new server is refused.
+    const twice = await importCsv(runner, tenantId, ['node-1;LOC-1;vm;prod;no;cluster nord', 'node-2;LOC-1;vm;prod;no;cluster nord'], { dryRun: true });
+    assert.deepEqual(twice.errors.map((error) => [error.row, error.column, error.code]), [[3, 'cluster', 'CSV_CLUSTER_AMBIGUOUS']]);
     result = await importCsv(runner, tenantId, rows, {});
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.deepEqual(await memberships(runner, tenantId), ['Cluster Nord>node-1'], 'the cluster written as the cell');
@@ -342,6 +378,7 @@ runSpecs('asset-csv-cluster.integration.spec.ts', [
   ['the export writes the names of the real clusters', testExport],
   ['a filled cell replaces the clusters, `-` clears them, a blank cell keeps them, counted', testImport],
   ['a run of inner spaces is one space, in the cell and in the stored name', testInnerSpaces],
+  ['two clusters of one name: the one the server is in', testTwinClusters],
   ['the operating system: blank keeps, `-` removes the link', testOperatingSystem],
   ['an export read back changes nothing', testRoundTrip],
   ['the import refuses each wrong name at the check and at the load', testErrors],
