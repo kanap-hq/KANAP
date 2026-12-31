@@ -533,7 +533,7 @@ Le système normalise automatiquement les valeurs lors de l'import, donc `Virtua
 - `-` retire l'actif de tous ses clusters.
 - Une cellule vide garde les clusters de l'actif.
 
-**Vérification préalable** signale une erreur sur la ligne quand un nom ne correspond à aucun actif, correspond à plusieurs clusters ou désigne un actif qui n'est pas un cluster. Elle refuse aussi une ligne qui se nomme elle-même, une ligne qui est ou devient un cluster, et un cluster qui a un système d'exploitation : l'import n'en retire jamais. Les colonnes `is_cluster` et `operating_system` suivent les règles de [Clusters](#clusters).
+**Vérification préalable** signale une erreur sur la ligne quand un nom ne correspond à aucun actif, correspond à plusieurs clusters ou désigne un actif qui n'est pas un cluster. Elle refuse aussi une ligne qui se nomme elle-même, une ligne qui est ou devient un cluster, et un cluster qui a un système d'exploitation : l'import n'en retire jamais. Quand plusieurs clusters portent le même nom, un serveur déjà membre de l'un d'eux y reste. Les colonnes `is_cluster` et `operating_system` suivent les règles de [Clusters](#clusters).
 
 ### Correspondance et mises à jour
 

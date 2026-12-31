@@ -535,7 +535,7 @@ The system automatically normalizes values during import, so `Virtual Machine`, 
 - `-` takes the asset out of every cluster.
 - An empty cell keeps the clusters of the asset.
 
-**Preflight** reports an error on the row when a name matches no asset, matches several clusters, or names an asset that is not a cluster. It also refuses a row that names itself, a row that is or becomes a cluster, and a cluster that has an operating system: the import never removes one. The `is_cluster` and `operating_system` columns follow the rules of [Clusters](#clusters).
+**Preflight** reports an error on the row when a name matches no asset, matches several clusters, or names an asset that is not a cluster. It also refuses a row that names itself, a row that is or becomes a cluster, and a cluster that has an operating system: the import never removes one. When several clusters have the same name, a server already in one of them stays in it. The `is_cluster` and `operating_system` columns follow the rules of [Clusters](#clusters).
 
 ### Matching and updates
 

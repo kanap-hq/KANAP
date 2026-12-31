@@ -535,7 +535,7 @@ El sistema normaliza automáticamente los valores durante la importación, por l
 - `-` saca el activo de todos los clústeres.
 - Una celda vacía conserva los clústeres del activo.
 
-**Verificación previa** señala un error en la fila cuando un nombre no corresponde a ningún activo, corresponde a varios clústeres o designa un activo que no es un clúster. También rechaza una fila que se nombra a sí misma, una fila que es o pasa a ser un clúster, y un clúster que tiene sistema operativo: la importación nunca quita uno. Las columnas `is_cluster` y `operating_system` siguen las reglas de [Clústeres](#clusteres).
+**Verificación previa** señala un error en la fila cuando un nombre no corresponde a ningún activo, corresponde a varios clústeres o designa un activo que no es un clúster. También rechaza una fila que se nombra a sí misma, una fila que es o pasa a ser un clúster, y un clúster que tiene sistema operativo: la importación nunca quita uno. Cuando varios clústeres tienen el mismo nombre, un servidor que ya pertenece a uno de ellos permanece en él. Las columnas `is_cluster` y `operating_system` siguen las reglas de [Clústeres](#clusteres).
 
 ### Coincidencia y actualizaciones
 

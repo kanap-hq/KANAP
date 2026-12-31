@@ -535,7 +535,7 @@ Das System normalisiert Werte automatisch beim Import, sodass `Virtual Machine`,
 - `-` nimmt das Asset aus jedem Cluster heraus.
 - Eine leere Zelle behält die Cluster des Assets.
 
-**Preflight** meldet einen Fehler in der Zeile, wenn ein Name zu keinem Asset passt, zu mehreren Clustern passt oder ein Asset nennt, das kein Cluster ist. Abgelehnt wird auch eine Zeile, die sich selbst nennt, eine Zeile, die ein Cluster ist oder wird, und ein Cluster mit Betriebssystem: Der Import entfernt nie eines. Die Spalten `is_cluster` und `operating_system` folgen den Regeln unter [Cluster](#cluster).
+**Preflight** meldet einen Fehler in der Zeile, wenn ein Name zu keinem Asset passt, zu mehreren Clustern passt oder ein Asset nennt, das kein Cluster ist. Abgelehnt wird auch eine Zeile, die sich selbst nennt, eine Zeile, die ein Cluster ist oder wird, und ein Cluster mit Betriebssystem: Der Import entfernt nie eines. Tragen mehrere Cluster denselben Namen, bleibt ein Server, der bereits zu einem davon gehört, in diesem. Die Spalten `is_cluster` und `operating_system` folgen den Regeln unter [Cluster](#cluster).
 
 ### Abgleich und Updates
 
