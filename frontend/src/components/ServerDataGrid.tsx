@@ -95,6 +95,12 @@ export type EnhancedColDef<T> = ColDef<T> & {
   required?: boolean; // cannot be hidden
   defaultHidden?: boolean; // hidden by default
   category?: string; // for grouping in chooser
+  /**
+   * The page has no use for this column now (the library of a list of one library): it leaves the
+   * grid and the chooser, and comes back as the person had left it, shown or hidden. Not `hide`,
+   * which would apply again each time the page hands its columns to the grid.
+   */
+  unused?: boolean;
 };
 
 export type ServerDataGridProps<T> = {
@@ -470,6 +476,15 @@ function useColumnState(
   }
 
   const getStorageKey = () => scopedKey ?? legacyKey;
+  // The person's own choice for each column, hidden or not: what an `unused` column, hidden by the
+  // page, is saved as and comes back to.
+  const hiddenByChoiceRef = useRef(new Map<string, boolean>());
+  const isUnused = (colId: string | null | undefined) => columns.some((col) => col.unused && columnId(col) === colId);
+  /** The person's layout as the grid shows it: the unused columns hidden. */
+  const shownLayout = (layout: ColumnState[]): ColumnState[] => {
+    hiddenByChoiceRef.current = new Map(layout.map((col) => [String(col.colId), !!col.hide]));
+    return layout.map((col) => (isUnused(col.colId) ? { ...col, hide: true } : col));
+  };
   // The stamp the layout in the grid was loaded under: a save writes that one, so a stamp that
   // changes while the grid is open still finds a layout to migrate.
   const loadedStampRef = useRef<string | null>(stamp?.value ?? null);
@@ -493,7 +508,7 @@ function useColumnState(
     });
   }, [columns, requiredColumns, defaultHiddenColumns]);
 
-  const loadColumnState = useCallback((): ColumnState[] => {
+  const readLayout = useCallback((): ColumnState[] => {
     const storageKey = getStorageKey();
     if (!storageKey) return getDefaultColumnState();
     // Every caller applies what this returns to the grid: the layout there is under this stamp.
@@ -539,18 +554,22 @@ function useColumnState(
     }
   }, [getStorageKey, getDefaultColumnState, columns, requiredColumns, layoutVersion, stamp]);
 
-  const saveColumnState = useCallback((state: ColumnState[]) => {
+  const loadColumnState = () => shownLayout(readLayout());
+
+  const saveColumnState = useCallback((shown: ColumnState[]) => {
     const storageKey = getStorageKey();
     if (!storageKey) return;
     
     try {
+      const state = shown.map((col) => (isUnused(col.colId) ? { ...col, hide: hiddenByChoiceRef.current.get(String(col.colId)) } : col));
+      hiddenByChoiceRef.current = new Map(state.map((col) => [String(col.colId), !!col.hide]));
       const payload = layoutVersion == null ? state : { v: layoutVersion, columns: state };
       localStorage.setItem(storageKey, JSON.stringify(payload));
       if (loadedStampRef.current != null) localStorage.setItem(`${storageKey}:stamp`, loadedStampRef.current);
     } catch (e) {
       console.warn('Failed to save column state to localStorage:', e);
     }
-  }, [getStorageKey, layoutVersion]);
+  }, [getStorageKey, layoutVersion, columns]);
 
   const resetColumnState = useCallback(() => {
     const storageKey = getStorageKey();
@@ -561,10 +580,11 @@ function useColumnState(
         console.warn('Failed to remove column state from localStorage:', e);
       }
     }
-    return getDefaultColumnState();
-  }, [getStorageKey, getDefaultColumnState]);
+    return shownLayout(getDefaultColumnState());
+  }, [getStorageKey, getDefaultColumnState, columns]);
 
   return {
+    isHidden: (colId: string) => isUnused(colId) || !!hiddenByChoiceRef.current.get(colId),
     loadColumnState,
     saveColumnState,
     resetColumnState,
@@ -654,7 +674,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // Process columns to move custom properties to context to avoid AG Grid warnings
   const processedColumns = useMemo(() => {
     return columns.map(col => {
-      const { required, defaultHidden, category, ...agGridCol } = col;
+      const { required, defaultHidden, category, unused, ...agGridCol } = col;
 
       const field = col.field || col.colId || '';
 
@@ -858,6 +878,18 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
     }
   }, [scopedColumnKey, columnLayoutStamp?.value]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A column the page stops using leaves the grid; one it uses again comes back as the person left it.
+  const unusedColumnsKey = columns.filter((col) => col.unused).map(columnId).join(',');
+  const appliedUnusedRef = useRef(unusedColumnsKey);
+  useEffect(() => {
+    const changed = new Set(`${appliedUnusedRef.current},${unusedColumnsKey}`.split(',').filter(Boolean));
+    const api = gridApiRef.current;
+    if (appliedUnusedRef.current === unusedColumnsKey || !api) return;
+    appliedUnusedRef.current = unusedColumnsKey;
+    api.applyColumnState?.({ state: Array.from(changed, (colId) => ({ colId, hide: columnStateManager.isHidden(colId) })) });
+    setCurrentColumnState((api.getColumnState?.() ?? []) as ColumnState[]);
+  }, [unusedColumnsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Column state change handler
   const onColumnStateChanged = useCallback((e: any) => {
     const api = e?.api ?? gridApiRef.current;
@@ -996,7 +1028,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // Get visible columns for the chooser. A column the caller keeps out of the tool panel only
   // exists to carry a filter coming from a link, so it never shows up in the list either.
   const visibleColumns = useMemo(() => {
-    return columns.filter(col => !col.suppressColumnsToolPanel).map(col => {
+    return columns.filter(col => !col.suppressColumnsToolPanel && !col.unused).map(col => {
       const field = columnId(col);
       const columnState = currentColumnState.find(state => state.colId === field);
       const isRequired = col.required || requiredColumns.includes(field);

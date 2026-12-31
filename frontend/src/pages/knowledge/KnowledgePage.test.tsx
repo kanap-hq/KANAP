@@ -459,8 +459,8 @@ describe('KnowledgePage place in the tree', () => {
     expect(sent()).toEqual({ library_id: 'lib-docs' });
     act(() => grid.props!.onTotalChange(12));
     expect(title()).toContain(`Documents · ${instance.t('libraries.documentCount', { count: 12 })}`);
-    expect(column('library_key').hide).toBe(true);
-    expect(column('folder_key').hide).toBeUndefined();
+    expect(column('library_key').unused).toBe(true);
+    expect(column('folder_key').unused).toBeUndefined();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
@@ -500,7 +500,9 @@ describe('KnowledgePage place in the tree', () => {
     await choose(ALL);
     expect(chosen()).toBe(ALL);
     expect(sent()).toEqual({});
-    expect(column('library_key').hide).toBe(false);
+    expect(column('library_key').unused).toBe(false);
+    // `hide` would undo the person's own choice each time the page hands its columns to the grid.
+    expect(column('library_key').hide).toBeUndefined();
     // The library stays open in the tree.
     expect(await row('Réseau')).toBeInTheDocument();
   });

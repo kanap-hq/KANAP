@@ -50,6 +50,8 @@ type GridProps = {
   withDateColumn?: boolean;
   /** That date column uses the date menu under the header, as the asset list does. */
   withDateMenu?: boolean;
+  /** The page has no use for the Status column now. */
+  statusUnused?: boolean;
 };
 
 type Row = { id: string; name: string; other: string; status: string; secret?: string };
@@ -95,13 +97,13 @@ const CHECKS_COLUMN = {
   valueGetter: (p: any) => (p.data?.to_check ?? []).join(', '),
 } as any;
 
-function Grid({ queryClient, getValues, withSuppressedColumn, withDateColumn, withDateMenu, withChecksColumn, onSearchChange, ...props }: GridProps) {
+function Grid({ queryClient, getValues, withSuppressedColumn, withDateColumn, withDateMenu, withChecksColumn, statusUnused, onSearchChange, ...props }: GridProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         {onSearchChange && <SearchSpy onChange={onSearchChange} />}
         <ServerDataGrid<Row>
-          columns={[...columns(!!withSuppressedColumn, getValues), ...(withDateColumn ? [withDateMenu ? DATE_MENU_COLUMN : DATE_COLUMN] : []), ...(withChecksColumn ? [CHECKS_COLUMN] : [])]}
+          columns={[...columns(!!withSuppressedColumn, getValues).map((col) => (statusUnused !== undefined && col.field === 'status' ? { ...col, unused: statusUnused } : col)), ...(withDateColumn ? [withDateMenu ? DATE_MENU_COLUMN : DATE_COLUMN] : []), ...(withChecksColumn ? [CHECKS_COLUMN] : [])]}
           endpoint="/things"
           queryKey="things"
           defaultSort={{ field: 'name', direction: 'ASC' }}
@@ -464,6 +466,42 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     await quiet();
     expect(grid.api().getColumn('secret').isVisible()).toBe(false);
     expect(grid.api().getFilterModel()).toHaveProperty('secret');
+  }, 30_000);
+
+  it('a column the page stops using leaves the grid and the chooser, and comes back as the person left it', async () => {
+    const grid = await mount({ columnPreferencesKey: 'things', statusUnused: false });
+    const visible = () => grid.api().getColumn('status').isVisible();
+    const unused = async (statusUnused: boolean) => { grid.rerender({ statusUnused }); await quiet(); };
+    expect(visible()).toBe(true);
+    await unused(true);
+    expect(visible()).toBe(false);
+    // Another column hidden meanwhile saves the layout, with the choice the person made for this one.
+    await toggleInChooser('Other');
+    expect(chooserRow('Status')).toBeNull();
+    expect(savedHide('other')).toBe(true);
+    expect(savedHide('status')).toBe(false);
+    await unused(false);
+    expect(visible()).toBe(true);
+    expect(grid.api().getColumn('other').isVisible()).toBe(false);
+
+    // Hidden by the person: it stays hidden through new columns and after another place.
+    await toggleInChooser('Status');
+    await unused(false);
+    expect(visible()).toBe(false);
+    await unused(true);
+    await unused(false);
+    expect(visible()).toBe(false);
+    expect(savedHide('status')).toBe(true);
+  }, 30_000);
+
+  it('a saved layout opened while the page does not use a column gives it back as saved', async () => {
+    localStorage.setItem('grid-columns:test:u-1:things', JSON.stringify([{ colId: 'name', hide: false }, { colId: 'status', hide: false }]));
+    const grid = await mount({ columnPreferencesKey: 'things', statusUnused: true });
+    expect(grid.api().getColumn('status').isVisible()).toBe(false);
+    expect(savedHide('status')).toBe(false);
+    grid.rerender({ statusUnused: false });
+    await quiet();
+    expect(grid.api().getColumn('status').isVisible()).toBe(true);
   }, 30_000);
 
   it('date filter: the floating cell opens the date menu and keeps no text box', async () => {
