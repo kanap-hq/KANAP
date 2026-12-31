@@ -106,6 +106,25 @@ describe('ContactSelect', () => {
     }
   });
 
+  it('gives the chosen contact back on Escape, and marks it in the list', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    apiGet.mockImplementation(async (url: string) => (
+      { data: url === '/contacts' ? { items: CONTACTS.map((contact) => ({ ...contact })) } : { ...CONTACTS[0] } }
+    ));
+    renderSelect({ value: 'c-1' });
+    const input = await screen.findByDisplayValue('Anna Berg (Acme)') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: 'a' } });
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/contacts', { params: { limit: 20, q: 'a' } }));
+    await waitFor(() => expect(screen.getByRole('option', { name: /Anna Berg/ })).toHaveAttribute('aria-selected', 'true'));
+    expect(screen.getByRole('option', { name: /desk@acme/ })).toHaveAttribute('aria-selected', 'false');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('Anna Berg (Acme)');
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('None of the options match'))).toEqual([]);
+    warn.mockRestore();
+  });
+
   it('draws 32 px rows and compact 12 px group headings', async () => {
     renderSelect();
     fireEvent.mouseDown(screen.getByRole('combobox'));

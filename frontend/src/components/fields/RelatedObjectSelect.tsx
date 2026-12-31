@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { budgetLineLabel, type BudgetLineLabel } from '../finance/budgetLineLabel';
 import EnumAutocomplete from './EnumAutocomplete';
 import { FieldLabel } from '../design';
-import useHeldOption from '../../hooks/useHeldOption';
+import useHeldOption, { useSearchText } from '../../hooks/useHeldOption';
 
 export type RelatedObjectType = 'project' | 'spend_item' | 'contract' | 'incident' | null;
 
@@ -62,8 +62,7 @@ export default function RelatedObjectSelect({
   hideLabel = false,
 }: RelatedObjectSelectProps) {
   const { t } = useTranslation('common');
-  // The text of the field, and what the list is searched with: only what the person types.
-  const [text, setText] = React.useState('');
+  // What the list is searched with: only what the person types.
   const [inputValue, setInputValue] = React.useState('');
   const selectedType = typeValue(relationType);
   // A task is added to a project, or moved to one, only by a person who contributes to it.
@@ -131,6 +130,8 @@ export default function RelatedObjectSelect({
     searching: inputValue !== '',
   });
 
+  const searchText = useSearchText(selectedItem ? optionLabel(selectedItem) : '', setInputValue);
+
   // Always keep the current value in the options so Autocomplete does not drop
   // it when a typed search omits it.
   const options = React.useMemo(() => {
@@ -184,18 +185,7 @@ export default function RelatedObjectSelect({
           options={options}
           value={selectedItem}
           onChange={handleItemChange}
-          inputValue={text}
-          onInputChange={(_, val, reason) => {
-            setText(val);
-            if (reason === 'input' || reason === 'clear') setInputValue(val);
-          }}
-          // Escape closes the list and gives the chosen label back, as leaving the field does.
-          onClose={(_, reason) => {
-            if (reason !== 'escape') return;
-            setText(selectedItem ? optionLabel(selectedItem) : '');
-            setInputValue('');
-          }}
-          onBlur={() => setInputValue('')}
+          {...searchText}
           getOptionLabel={optionLabel}
           isOptionEqualToValue={(option, value) => option?.id === value?.id}
           renderOption={(props, option) => (

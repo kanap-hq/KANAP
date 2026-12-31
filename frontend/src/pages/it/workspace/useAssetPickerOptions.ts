@@ -3,6 +3,10 @@ import api from '../../../api';
 import useHeldOption from '../../../hooks/useHeldOption';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 
+/** "AST-10 · PAR-SQL-01": how the connection pickers name an asset. */
+export const assetLabel = (asset: ServerOption | null): string =>
+  (asset ? `${asset.asset_reference ? `${asset.asset_reference} · ` : ''}${asset.name}` : '');
+
 type Params = {
   /** Read the list and resolve the selection: false while the picker shows its entity mode. */
   enabled: boolean;

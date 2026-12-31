@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AutocompleteCloseReason, AutocompleteInputChangeReason } from '@mui/material';
 
 /**
  * The chosen record of a picker whose list is searched on the server, as one object for as long as
@@ -15,9 +16,33 @@ export default function useHeldOption<T>({ id, found, fallback = null, searching
   /** Text is typed. */
   searching: boolean;
 }): T | null {
-  const held = React.useRef<{ id: string; option: T | null } | null>(null);
-  if (!id) held.current = null;
-  else if (held.current?.id !== id || !held.current.option) held.current = { id, option: found ?? fallback };
-  else if (found && !searching) held.current.option = found;
-  return held.current?.option ?? null;
+  // Every record chosen here is remembered whole: a refused save brings the previous one back while
+  // the list still shows the last search, without it.
+  const held = React.useRef(new Map<string, T>());
+  if (!id) return null;
+  const current = held.current.get(id);
+  const next = !current || (found && !searching) ? found ?? fallback : current;
+  if (next) held.current.set(id, next);
+  return next;
+}
+
+/**
+ * The text of such a picker, as props of its Autocomplete. What the person types stays and searches;
+ * Escape gives the chosen label back, as leaving the field does, and both end the search.
+ */
+export function useSearchText(chosenLabel: string, onSearch: (text: string) => void) {
+  const [text, setText] = React.useState('');
+  return {
+    inputValue: text,
+    onInputChange: (_: React.SyntheticEvent | null, next: string, reason: AutocompleteInputChangeReason) => {
+      setText(next);
+      if (reason === 'input' || reason === 'clear') onSearch(next);
+    },
+    onClose: (_: React.SyntheticEvent, reason: AutocompleteCloseReason) => {
+      if (reason !== 'escape') return;
+      setText(chosenLabel);
+      onSearch('');
+    },
+    onBlur: () => onSearch(''),
+  };
 }

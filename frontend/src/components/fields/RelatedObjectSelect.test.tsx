@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -156,7 +157,7 @@ describe.each([
   ['incident', '/incidents', { id: 'r-1', item_number: 4, title: 'Alpha' }, 'INC-4 · Alpha', { id: 'r-2', item_number: 7, title: 'Beta' }, 'INC-7 · Beta'],
 ] as const)('searching another %s from a linked one', (relationType, url, linked, linkedLabel, other, otherLabel) => {
   /** Opens the field on the linked record and types "Beta", whose answer waits for `answer`. */
-  async function typeBeta(items: unknown[] = [other]) {
+  async function typeBeta(items: unknown[] = [other], save?: (setId: (id: string) => void) => void) {
     let answer = () => undefined as void;
     mocked.get.mockImplementation((async (_url: string, config: { params: { q?: string } }) => {
       if (!config.params.q) return { data: { items: [linked] } };
@@ -164,10 +165,23 @@ describe.each([
       return { data: { items } };
     }) as never);
     const onChangeId = vi.fn();
+    function Task() {
+      const [id, setId] = useState('r-1');
+      return (
+        <RelatedObjectSelect
+          relationType={relationType}
+          relationId={id}
+          relationName={id === 'r-1' ? 'Alpha' : 'Beta'}
+          onChangeId={(...args) => { onChangeId(...args); save?.(setId); }}
+          onChangeType={() => undefined}
+          hideLabel
+        />
+      );
+    }
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <ThemeProvider theme={createAppTheme('light')}>
-          <RelatedObjectSelect relationType={relationType} relationId="r-1" relationName="Alpha" onChangeId={onChangeId} onChangeType={() => undefined} hideLabel />
+          <Task />
         </ThemeProvider>
       </QueryClientProvider>,
     );
@@ -194,6 +208,16 @@ describe.each([
     await answer();
     await screen.findByRole('option', { name: otherLabel });
     expect(input.value).toBe('Beta');
+  });
+
+  it('gives the linked record back whole when the save of another one is refused', async () => {
+    let refuse = () => undefined as void;
+    const { input, answer } = await typeBeta(undefined, (setId) => { setId('r-2'); refuse = () => setId('r-1'); });
+    await answer();
+    fireEvent.click(await screen.findByRole('option', { name: otherLabel }));
+    await waitFor(() => expect(input.value).toBe(otherLabel));
+    act(() => refuse());
+    expect(input.value).toBe(linkedLabel);
   });
 
   it.each(['Escape', 'leaving the field'])('gives the linked record back on %s', async (how) => {
