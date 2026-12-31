@@ -84,7 +84,10 @@ vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
 vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
   default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
-    <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
+    <>
+      <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
+      <button type="button" onClick={() => void onPatch({ specification_markdown: 'One file a day' })}>type a specification</button>
+    </>
   ),
 }));
 vi.mock('./workspace/InterfaceRelationsTab', () => ({ default: () => null }));
@@ -307,6 +310,30 @@ describe('InterfaceWorkspacePage (draft)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/start'));
     expect(del).not.toHaveBeenCalled();
+  });
+
+  it('saves on the new interface what was typed while it was being written', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    post.mockImplementation((url: string) => {
+      if (url === '/interfaces') return new Promise((resolve) => { answer = resolve; });
+      return Promise.resolve({ data: url.endsWith('/locks') ? { lock_token: 'lock-1' } : {} });
+    });
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    // The answer is slow: a type and a category are chosen, and a text is typed, meanwhile.
+    fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
+    fireEvent.click(screen.getByRole('button', { name: 'type a specification' }));
+    await act(async () => { answer({ data: CREATED }); });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/flow'));
+    expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { interface_type: 'partner', data_category: 'orders' });
+    expect(patch).toHaveBeenCalledWith(
+      '/interfaces/int-9/integrated-documents/specification',
+      expect.objectContaining({ content_markdown: 'One file a day' }),
+      { headers: { 'X-Lock-Token': 'lock-1' } },
+    );
+    expect(del).toHaveBeenCalledWith('/interfaces/int-9/integrated-documents/specification/locks', { headers: { 'X-Lock-Token': 'lock-1' } });
+    expect(post.mock.calls.filter(([url]) => url === '/interfaces')).toHaveLength(1);
   });
 
   it('creates a complete interface on Create and stays on it with Done, which goes back where the creation started', async () => {
