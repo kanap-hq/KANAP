@@ -141,7 +141,7 @@ const content: OnPremContent = {
     body: 'Self-Hosting ist kostenlos. Sie können Support buchen und Ihre eigene Infrastruktur behalten.',
     bullets: [
       'Standardsupport für 2.490 € netto pro Jahr. Bevorzugter E-Mail-Support für den Produktivbetrieb, Antwort bei blockierenden Vorfällen innerhalb eines Arbeitstags und 90 Tage Support pro Version.',
-      'Enterprise-Support für 12.490 € netto pro Jahr. Wir betreuen Produktion und Abnahmeumgebung, beginnen bei blockierenden Vorfällen innerhalb von 4 Geschäftsstunden mit der Bearbeitung, unterstützen Versionen ein Jahr und verfassen individuelle Update-Hinweise für Ihre Installation.',
+      'Enterprise-Support für 12.490 € netto pro Jahr, Standardinstallation inklusive. Wir betreuen Produktion und Abnahmeumgebung, beginnen bei blockierenden Vorfällen innerhalb von 4 Geschäftsstunden mit der Bearbeitung, unterstützen Versionen ein Jahr und verfassen individuelle Update-Hinweise für Ihre Installation.',
     ],
     ctaLabel: 'Supportangebote vergleichen',
     ctaHref: '/offer',

@@ -141,7 +141,7 @@ const content: OnPremContent = {
     body: 'L’auto-hébergement est gratuit. Vous pouvez souscrire un support sans changer d’infrastructure.',
     bullets: [
       'Support standard à 2 490 € HT par an. Assistance prioritaire par e-mail pour la production, réponse sous un jour ouvré en cas d’incident bloquant et couverture des versions pendant 90 jours.',
-      'Support Entreprise à 12 490 € HT par an. Production et recette couvertes, prise en charge d’un incident bloquant sous 4 heures ouvrées, versions couvertes un an et note de mise à jour propre à votre installation.',
+      'Support Entreprise à 12 490 € HT par an. Installation standard comprise, production et recette couvertes, prise en charge d’un incident bloquant sous 4 heures ouvrées, versions couvertes un an et note de mise à jour propre à votre installation.',
     ],
     ctaLabel: 'Voir les offres de support',
     ctaHref: '/offer',

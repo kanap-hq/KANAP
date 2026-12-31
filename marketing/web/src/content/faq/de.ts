@@ -67,7 +67,7 @@ const content: FaqContent = {
         },
         {
           q: 'Was bietet der Enterprise-Support zusätzlich?',
-          a: 'Für 12.490 € netto pro Jahr deckt Ihr Vertrag Produktion und Abnahmeumgebung vor Ort oder in der dedizierten Cloud ab. Wir unterstützen jede Version ein Jahr und schreiben individuelle Update-Hinweise für Ihre Installation. Vierteljährlich besprechen wir unsere Supportzusagen, kommende Versionen und Ihre Prioritäten. Hosting auf SecNumCloud-qualifizierter Infrastruktur bieten wir gegen Aufpreis mit einem separaten Angebot an.',
+          a: 'Für 12.490 € netto pro Jahr deckt Ihr Vertrag Produktion und Abnahmeumgebung vor Ort oder in der dedizierten Cloud ab. Die Standardinstallation ist enthalten. In der dedizierten Cloud stellen wir Ihre Instanz bereit. Auf Ihren eigenen Servern begleiten wir Ihr Team nach dem <a href="https://doc.kadratis.com/de/on-premise/installation-example/">empfohlenen Verfahren</a> bis zur Inbetriebnahme auf einer dedizierten virtuellen Maschine. Andere Architekturen, Datenübernahme und Schulungen bieten wir separat an. Wir unterstützen jede Version ein Jahr und schreiben individuelle Update-Hinweise für Ihre Installation. Vierteljährlich besprechen wir unsere Supportzusagen, kommende Versionen und Ihre Prioritäten. Hosting auf SecNumCloud-qualifizierter Infrastruktur bieten wir gegen Aufpreis mit einem separaten Angebot an.',
         },
         {
           q: 'Wie bearbeiten Sie blockierende Vorfälle im Enterprise-Support?',

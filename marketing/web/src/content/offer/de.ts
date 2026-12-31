@@ -95,6 +95,7 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Standardinstallation ohne Aufpreis enthalten',
             'Quartalsgespräch zu unseren Supportzusagen, kommenden Versionen und Ihren Prioritäten für die Weiterentwicklung',
             'Vorrangige Prüfung Ihrer Entwicklungswünsche',
             { label: 'Update-Hinweise speziell für Ihre Installation', highlight: true },
@@ -109,7 +110,7 @@ const content: OfferContent = {
         question: 'Wer betreibt Kadratis?',
         selfHosted: {
           title: 'Sie selbst auf Ihren Servern',
-          description: 'Wir stimmen unsere Servicezusagen auf Ihre Installation ab.',
+          description: 'Wir begleiten Ihr Team bis zur Inbetriebnahme auf einer dedizierten virtuellen Maschine und stimmen unsere Zusagen auf Ihre Installation ab.',
         },
         cloud: {
           title: 'Wir in der dedizierten Kadratis Cloud',
@@ -152,7 +153,7 @@ const content: OfferContent = {
       subtitle: 'Kostenpflichtig · Abrechnung pro Tag',
       body: 'Durchgeführt von einem erfahrenen CIO, der Ihre Herausforderungen aus eigener Praxis kennt. Optionale Hilfe, um mehr Wert aus Kadratis zu ziehen: IT-Audits, CIO advisory, Funktionen nach Maß. Der Tagessatz beträgt 1.190 € ohne Vertrag und 950 € mit Support- oder Hosting-Vertrag.',
       items: [
-        'Einrichtung, Konfiguration, Onboarding, Schulung',
+        'Individuelle Installation, Konfiguration, Onboarding, Schulung',
         'IT-Audit',
         'CIO advisory zu Ihrem IT-Governance-Modell',
         'Entwicklung spezifischer Funktionen für Ihren Bedarf',

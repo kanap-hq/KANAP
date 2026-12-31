@@ -95,6 +95,7 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Instalación estándar incluida, sin coste adicional',
             'Reunión trimestral sobre nuestros compromisos de soporte, las próximas versiones y sus prioridades de desarrollo',
             'Estudio prioritario de sus solicitudes de mejora',
             { label: 'Una nota de actualización redactada específicamente para su instalación', highlight: true },
@@ -109,7 +110,7 @@ const content: OfferContent = {
         question: '¿Quién aloja Kadratis?',
         selfHosted: {
           title: 'Usted, en sus servidores',
-          description: 'Adaptamos nuestros compromisos de servicio a su instalación.',
+          description: 'Guiamos a su equipo hasta la puesta en marcha en una máquina virtual dedicada y adaptamos nuestros compromisos a su instalación.',
         },
         cloud: {
           title: 'Nosotros, en Kadratis Cloud dedicado',
@@ -152,7 +153,7 @@ const content: OfferContent = {
       subtitle: 'De pago · facturada por jornada',
       body: 'A cargo de un CIO experimentado, que conoce sus retos desde dentro. Ayuda opcional para sacar más valor de Kadratis: auditoría de sistemas de información, CIO advisory, funcionalidades a medida. La jornada de consultoría cuesta 1 190 € sin contrato y 950 € con un contrato de soporte o alojamiento.',
       items: [
-        'Instalación, configuración, onboarding, formación',
+        'Instalación a medida, configuración, onboarding, formación',
         'Auditoría de sistemas de información',
         'CIO advisory sobre su modelo de gobernanza de TI',
         'Desarrollo de funcionalidades específicas para sus necesidades',

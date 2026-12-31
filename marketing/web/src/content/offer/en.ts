@@ -95,6 +95,7 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Standard installation included at no extra charge',
             'Quarterly review of our support commitments, upcoming releases and your development priorities',
             'Priority review of your enhancement requests',
             { label: 'Release notes written specifically for your installation', highlight: true },
@@ -109,7 +110,7 @@ const content: OfferContent = {
         question: 'Who hosts Kadratis?',
         selfHosted: {
           title: 'You, on your servers',
-          description: 'We tailor our service commitments to your installation.',
+          description: 'We guide your team through to go-live on a dedicated virtual machine and tailor our commitments to your installation.',
         },
         cloud: {
           title: 'We host it on dedicated Kadratis Cloud',
@@ -152,7 +153,7 @@ const content: OfferContent = {
       subtitle: 'Paid · billed by the day',
       body: 'Delivered by an experienced CIO who knows your challenges first-hand. Optional help to get more value from Kadratis: IT audits, CIO advisory, features built for you. The daily rate is €1,190 without a contract and €950 with a support or hosting contract.',
       items: [
-        'Setup, configuration, onboarding, training',
+        'Custom installation, configuration, onboarding, training',
         'IT audit',
         'CIO advisory on your IT governance model',
         'Custom features developed to your needs',
