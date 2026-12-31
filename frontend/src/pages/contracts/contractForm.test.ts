@@ -22,6 +22,10 @@ describe('contract form values', () => {
     expect(parseMonths(' 6 ')).toBe(6);
     expect(parseMonths('1.5')).toBeNull();
     expect(parseMonths('-1')).toBeNull();
+    // A number past the limit is a number: the API refuses it and says why.
+    expect(parseMonths('99999')).toBe(99999);
+    expect(parseMonths('999999999')).toBe(999999999);
+    expect(parseMonths('9999999999')).toBeNull();
   });
 
   it('shows whole amounts without decimals and the others with two', () => {

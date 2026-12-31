@@ -6,7 +6,7 @@ import { publishedNumber } from '../vulnerabilities/installer-number';
 import { withEsxiBuild } from '../vulnerabilities/vmware-versions';
 import { compareVersions, versionOrder, versionSegments } from '../vulnerabilities/vulnerability-rules';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
-import { boundedText, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
+import { boundedText, INVENTORY_LIMITS, INVENTORY_LINK_SOURCE, NEW_UTILITY, type InventorySource } from './inventory.types';
 import type { ObservedHost } from './server-recognition';
 import { softwareVersion } from './software-name';
 
@@ -429,9 +429,9 @@ function windowsNumber(os: ObservedHost['os']): { installed_version: string | nu
  * `worded`: with the version the source gives without a digit, which counts when a version has that name.
  */
 export function operatingSystemOf(os: ObservedHost['os']): { label: string; installed_version: string | null; /** Two exact numbers that contradict each other: none is taken. */ numbers?: string[]; worded?: string } | null {
-  const name = String(os.name ?? '').replace(/[®™]|\((?:r|tm)\)/gi, '').replace(/^microsoft\s+/i, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const name = String(os.name ?? '').slice(0, INVENTORY_LIMITS.name).replace(/[®™]|\((?:r|tm)\)/gi, '').replace(/^microsoft\s+/i, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   if (!name) return null;
-  const given = softwareVersion({ name, version: String(os.version ?? '').replace(/\s*\([^)]*\)/g, '') }) ?? '';
+  const given = softwareVersion({ name, version: String(os.version ?? '').slice(0, INVENTORY_LIMITS.name).replace(/\s*\([^)]*\)/g, '') }) ?? '';
   const version = /\d/.test(given) ? given : '';
   const windows = /^windows (server )?(\d{4}|\d+(?:\.\d+)?|vista|xp)( r2)?/i.exec(name);
   if (windows) {

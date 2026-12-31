@@ -269,6 +269,8 @@
   "COMPANY_METRIC_IT_USERS_INVALID": "Los usuarios IT deben ser un número entero, 0 o más.",
   "COMPANY_METRIC_TURNOVER_INVALID": "La facturación debe ser un número, 0 o más.",
   "COMPANY_METRIC_TURNOVER_DECIMALS": "La facturación admite 3 decimales como máximo.",
+  "YEAR_OUT_OF_RANGE": "«{{value}}» no es un año entre {{min}} y {{max}}.",
+  "CONTRACT_MONTHS_OUT_OF_RANGE": "La duración y el preaviso son de {{max}} meses como máximo.",
   "CONTRACT_HAS_COMPLIANCE_RECORDS": "Este contrato tiene {{usages}}. Desactívelo en lugar de eliminarlo.",
   "INCIDENT_NOT_FOUND": "Este incidente no existe o no puede verlo.",
   "INCIDENT_HAS_REGULATORY_RECORDS": "Este incidente tiene {{usages}} (datos personales, notificación a la autoridad o partes notificadas). Se conserva como evidencia de auditoría: cancélelo o ciérrelo en lugar de eliminarlo.",

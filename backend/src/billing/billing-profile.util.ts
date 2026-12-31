@@ -1,4 +1,5 @@
 import { isISO31661Alpha2 } from 'class-validator';
+import { isEmailShape } from '../common/text-scan';
 
 /**
  * The invoice details a tenant must fill in before it subscribes, and the EU VAT
@@ -52,7 +53,7 @@ export function isEuCountry(code: string | null | undefined): boolean {
 }
 
 export function isValidEmail(value: string | null | undefined): boolean {
-  return filled(value) && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  return filled(value) && isEmailShape(value.trim());
 }
 
 /** A VAT number without spaces, dots and dashes, uppercased. */
