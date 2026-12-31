@@ -17,16 +17,16 @@ The set describes Fromage & Co, a fictional cheese maker:
 
 - **4 companies** in France, the Netherlands, Italy and the United States
 - **19 fictional users**, who cannot sign in and receive no e-mail
-- **Applications and their landscape**: 54 applications with their deployments, 19 interfaces of every type (with the bank, the carrier, the distributors, the payroll provider and others), 16 connections, and the network of each site
-- **Ends of support with a plan**: five systems at the end of their life, each with the project that deals with it. Some of these projects end after the date, and the report says so
-- **The software of three servers**: twenty installations read from an inventory file, a few of them with known vulnerabilities, and four programs left for you to decide on
+- **Applications and their landscape**: 54 applications with their deployments, 19 interfaces covering every type, 16 connections and the network of each site. Some interfaces reach partners: the bank, the carrier, the distributors, the payroll provider
+- **Ends of support with a plan**: five systems at or near the end of their support, each tied to the project that deals with it. Some of these projects end after that date, and the report says so
+- **The software of three servers**: twenty installations read from an inventory file. A few have known vulnerabilities, and four programs wait for your decision
 - **Contracts, the budget of the current year, projects and tasks**
-- **A year of planned work**: about twenty projects with their teams, phases and milestones, the skills and availability of fifteen contributors, six months of recorded time and two saved versions of the roadmap
+- **A year of planned work**: about twenty projects with their teams, some with phases and milestones. The set also holds the skills and availability of fifteen contributors, six months of recorded time and two saved versions of the roadmap
 - **Budget lines classified on the [recommended dimensions](analytics.md#recommended-dimensions)**: every line has a cost pool and an IT tower, CAPEX lines and build lines have a purpose, and CAPEX lines have a priority. The set also adds **Recurrence**, **Business domain** and **Budget reference**, with their values, in the workspace's language
 
 Open the [Costs](portfolio-projects.md#costs) tab of the Workday project to compare its frozen budget with six months of recorded time and the forecast cost at completion. The training cost was added after the budget was frozen.
 
-Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell: teams busy at 80 to 90% over the coming three months, three projects running late and the person who holds each of them, two deadlines that cannot hold, a request that would push two other projects back. Loading takes about a minute.
+Dates follow the current year, so the budget always looks up to date. Projects, requests and their tasks are dated from the day of the load, so the roadmap always has a story to tell. Teams are busy at 80 to 90% over the coming three months. Three projects run late, and the roadmap names the person each one waits for. Two deadlines cannot be met, and one request would push two other projects back. Loading takes about a minute.
 
 The set loads in the workspace's language: English, French, German or Spanish (English for any other language). Titles, descriptions, task labels, incidents and documents are translated. Asset types added by the set are named in that language. The names of companies, people, suppliers and applications stay as they are, and a few local names of the French, Dutch and Italian companies keep their own language. After an erase, a new load comes in the same language.
 

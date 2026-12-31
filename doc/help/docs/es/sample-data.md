@@ -17,13 +17,16 @@ El conjunto describe Fromage & Co, una quesería ficticia:
 
 - **4 empresas** en Francia, los Países Bajos, Italia y Estados Unidos
 - **19 usuarios ficticios**, que no pueden iniciar sesión y no reciben ningún correo electrónico
-- **Aplicaciones y su panorama**: instancias, interfaces y conexiones
+- **Aplicaciones y su panorama**: 54 aplicaciones con sus despliegues, 19 interfaces que cubren todos los tipos, 16 conexiones y la red de cada sede. Algunas interfaces llegan a socios: el banco, el transportista, los distribuidores, el proveedor de nóminas
+- **Fines de soporte con un plan**: cinco sistemas que han llegado al fin de su soporte o están cerca, cada uno vinculado al proyecto que se ocupa de él. Algunos de estos proyectos terminan después de la fecha, y el informe lo indica
+- **El software de tres servidores**: veinte instalaciones leídas de un archivo de inventario. Algunas tienen vulnerabilidades conocidas, y cuatro programas esperan su decisión
 - **Contratos, el presupuesto del año en curso, proyectos y tareas**
+- **Un año de trabajo planificado**: unos veinte proyectos con sus equipos, algunos con fases e hitos. El conjunto incluye también las competencias y la disponibilidad de quince colaboradores, seis meses de tiempo registrado y dos versiones guardadas de la hoja de ruta
 - **Líneas presupuestarias clasificadas según las [dimensiones recomendadas](analytics.md#dimensiones-recomendadas)**: cada línea tiene un tipo de coste y un dominio TI, las líneas CAPEX y las líneas build tienen un motivo, y las líneas CAPEX una prioridad. El conjunto añade también **Recurrencia**, **Dominio de negocio** y **Referencia presupuestaria**, con sus valores, en el idioma del espacio de trabajo
 
 Abra la pestaña [Costes](portfolio-projects.md#costs) del proyecto Workday para comparar el presupuesto congelado, el coste real de seis meses de trabajo registrado y el coste previsto al finalizar. El coste de la formación se añadió después de congelar el presupuesto.
 
-Las fechas siguen el año en curso, de modo que el presupuesto siempre parece actualizado. Los proyectos, las solicitudes y sus tareas se fechan a partir del día de la carga, de modo que la hoja de ruta siempre tiene una historia que contar: proyectos con retraso, plazos que no se pueden cumplir y una solicitud que retrasaría otro proyecto. La carga tarda unos dos minutos.
+Las fechas siguen el año en curso, de modo que el presupuesto siempre parece actualizado. Los proyectos, las solicitudes y sus tareas se fechan a partir del día de la carga, de modo que la hoja de ruta siempre tiene una historia que contar. Los equipos están ocupados entre un 80 y un 90 % durante los próximos tres meses. Tres proyectos llevan retraso, y la hoja de ruta nombra a la persona de la que depende cada uno. Dos plazos no se pueden cumplir, y una solicitud retrasaría otros dos proyectos. La carga tarda alrededor de un minuto.
 
 El conjunto se carga en el idioma del espacio de trabajo: inglés, francés, alemán o español (inglés para cualquier otro idioma). Los títulos, las descripciones, las etiquetas de las tareas, los incidentes y los documentos están traducidos. Los tipos de activo que añade el conjunto se nombran en ese idioma. Los nombres de empresas, personas, proveedores y aplicaciones no cambian, y algunos nombres locales de las empresas francesa, neerlandesa e italiana conservan su propio idioma. Tras un borrado, una nueva carga se hace en el mismo idioma.
 

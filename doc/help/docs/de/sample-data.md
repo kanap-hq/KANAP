@@ -17,13 +17,16 @@ Der Datensatz beschreibt Fromage & Co, einen fiktiven Käsehersteller:
 
 - **4 Unternehmen** in Frankreich, den Niederlanden, Italien und den Vereinigten Staaten
 - **19 fiktive Benutzer**, die sich nicht anmelden können und keine E-Mails erhalten
-- **Anwendungen und ihre Landschaft**: Instanzen, Schnittstellen und Verbindungen
+- **Anwendungen und ihre Landschaft**: 54 Anwendungen mit ihren Bereitstellungen, 19 Schnittstellen aller Typen, 16 Verbindungen und das Netzwerk jedes Standorts. Einige Schnittstellen führen zu Partnern: Bank, Spediteur, Händler, Lohnabrechnungsdienstleister
+- **Supportende mit Plan**: fünf Systeme, deren Support abgelaufen ist oder bald endet, jeweils mit dem Projekt verknüpft, das sich darum kümmert. Einige dieser Projekte enden nach dem Termin, und der Bericht weist darauf hin
+- **Die Software von drei Servern**: zwanzig Installationen aus einer Inventardatei. Einige haben bekannte Schwachstellen, und vier Programme warten auf Ihre Entscheidung
 - **Verträge, das Budget des laufenden Jahres, Projekte und Aufgaben**
+- **Ein Jahr geplante Arbeit**: rund zwanzig Projekte mit ihren Teams, einige mit Phasen und Meilensteinen. Dazu kommen die Kompetenzen und die Verfügbarkeit von fünfzehn Mitwirkenden, sechs Monate erfasste Zeit und zwei gespeicherte Versionen der Roadmap
 - **Budgetzeilen, nach den [empfohlenen Dimensionen](analytics.md#empfohlene-dimensionen) klassifiziert**: Jede Zeile hat eine Kostenart und einen IT-Bereich, CAPEX-Zeilen und Build-Zeilen haben einen Zweck, und CAPEX-Zeilen eine Priorität. Der Satz fügt außerdem **Wiederkehr**, **Geschäftsbereich** und **Budgetreferenz** mit ihren Werten in der Sprache des Arbeitsbereichs hinzu
 
 Öffnen Sie im Workday-Projekt den Reiter [Kosten](portfolio-projects.md#costs). Vergleichen Sie das eingefrorene Budget mit den Istkosten aus sechs Monaten Zeiterfassung und den voraussichtlichen Gesamtkosten. Die Schulungskosten kamen erst nach dem Einfrieren des Budgets hinzu.
 
-Die Datumsangaben richten sich nach dem laufenden Jahr, sodass das Budget immer aktuell wirkt. Projekte, Anfragen und ihre Aufgaben werden ab dem Tag des Ladens datiert. So hat die Roadmap immer etwas zu erzählen: Projekte im Verzug, Fristen, die nicht zu halten sind, und eine Anfrage, die ein anderes Projekt nach hinten schieben würde. Das Laden dauert etwa zwei Minuten.
+Die Datumsangaben richten sich nach dem laufenden Jahr, sodass das Budget immer aktuell wirkt. Projekte, Anfragen und ihre Aufgaben werden ab dem Tag des Ladens datiert. So hat die Roadmap immer etwas zu erzählen. Die Teams sind in den nächsten drei Monaten zu 80 bis 90 % ausgelastet. Drei Projekte sind im Verzug, und die Roadmap nennt die Person, auf die jedes wartet. Zwei Fristen sind nicht zu halten, und eine Anfrage würde zwei andere Projekte nach hinten schieben. Das Laden dauert etwa eine Minute.
 
 Der Datensatz wird in der Sprache des Arbeitsbereichs geladen: Englisch, Französisch, Deutsch oder Spanisch (Englisch für jede andere Sprache). Titel, Beschreibungen, Labels der Aufgaben, Vorfälle und Dokumente sind übersetzt. Asset-Typen, die der Datensatz hinzufügt, sind in dieser Sprache benannt. Die Namen von Unternehmen, Personen, Lieferanten und Anwendungen bleiben unverändert, und einige lokale Namen der französischen, niederländischen und italienischen Unternehmen behalten ihre eigene Sprache. Nach dem Löschen erfolgt ein neues Laden in derselben Sprache.
 
