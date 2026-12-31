@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { OutsideCallLimit } from '../common/rate-limit.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
+import { AI_MODEL_TIMEOUT_MS_BOUNDS } from './ai-limit-bounds';
 import { AiModelConfigService } from './ai-model-config.service';
 import { appliedModelTimeouts } from './ai-model-timeouts';
 import { AiPolicyService } from './ai-policy.service';
@@ -78,6 +79,8 @@ export class AiModelConfigsController {
           secret_writable: this.cipher.canEncrypt(),
           // What an empty model timeout falls back to (the model dialog shows it).
           applied_timeouts: appliedModelTimeouts(),
+          // The longest timeout a model takes: the page refuses the same before sending.
+          timeout_max_ms: AI_MODEL_TIMEOUT_MS_BOUNDS.max,
         };
       },
     );

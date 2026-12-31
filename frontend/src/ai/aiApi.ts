@@ -1536,7 +1536,7 @@ export type AiAppliedTimeouts = {
 };
 
 export const aiModelConfigsApi = {
-  async list(): Promise<{ model_configs: AiModelConfig[]; secret_writable: boolean; applied_timeouts?: AiAppliedTimeouts }> {
+  async list(): Promise<{ model_configs: AiModelConfig[]; secret_writable: boolean; applied_timeouts?: AiAppliedTimeouts; timeout_max_ms?: number }> {
     const res = await api.get('/ai/model-configs');
     return res.data;
   },

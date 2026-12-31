@@ -1,4 +1,5 @@
-import { IsBoolean, IsIn, IsInt, IsNumber, IsString, IsUrl, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNumber, IsString, IsUrl, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { AI_MODEL_TIMEOUT_MS_BOUNDS } from '../ai-limit-bounds';
 import { AI_REASONING_EFFORTS, AiReasoningEffort } from '../providers/ai-provider.types';
 
 export class CreateAiModelConfigDto {
@@ -49,7 +50,8 @@ export class CreateAiModelConfigDto {
 
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt()
-  @Min(1)
+  @Min(AI_MODEL_TIMEOUT_MS_BOUNDS.min)
+  @Max(AI_MODEL_TIMEOUT_MS_BOUNDS.max)
   llm_timeout_ms?: number | null;
 
   @ValidateIf((_, value) => value !== undefined)
@@ -108,7 +110,8 @@ export class UpdateAiModelConfigDto {
 
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsInt()
-  @Min(1)
+  @Min(AI_MODEL_TIMEOUT_MS_BOUNDS.min)
+  @Max(AI_MODEL_TIMEOUT_MS_BOUNDS.max)
   llm_timeout_ms?: number | null;
 
   @ValidateIf((_, value) => value !== undefined)
