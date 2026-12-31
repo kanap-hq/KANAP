@@ -213,7 +213,8 @@ function ambiguities() {
     { row_type: 'usage', instance: '#a', leg_type: 'load', source_deployment: 'APP-2 qa', target_deployment: 'APP-3 qa' });
   assert.deepEqual(outcomes(twins), ['ambiguous INTERFACE_FILE_AMBIGUOUS ref', 'ambiguous INTERFACE_FILE_AMBIGUOUS ref', 'error INTERFACE_FILE_REF_REFUSED instance']);
   assert.equal(twins[0].error!.params!.candidates, `${p2}, ${p3}`);
-  assert.equal(one(edit('p1', { companies: 'Armor' })), 'ambiguous INTERFACE_FILE_AMBIGUOUS companies');
+  assert.equal(one(edit('p1', { companies: 'ARMOR' })), 'ambiguous INTERFACE_FILE_AMBIGUOUS companies');
+  assert.equal(one(edit('p1', { companies: 'Armor' })), 'update', 'the company written exactly so');
   assert.equal(one(edit('p1', { companies: 'brest' })), 'update');
   // An interface with two legs of one type: its legs by their ids, its usages and links refused.
   assert.equal(one({ row_type: 'leg', ref: l3, interface: 'INT-2', leg_type: 'extract', trigger_type: 'schedule' }), 'unchanged');

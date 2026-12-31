@@ -226,7 +226,7 @@ function run() {
     return match ? { column: match[1], zone: match[2] } : null;
   }, readTimeZoneHeader);
   assertFast('readTimeZoneHeader', [' ', 'a ', '(', ' (', ')', ' )', '()'], (t) => [readTimeZoneHeader(`a${t}b`), readTimeZoneHeader(`a (${t})`)]);
-  sameAsPattern('nameKey', [' ', 'a', 'B', '\n', '\t'], (t) => t.replace(/^ +| +$/g, '').toLowerCase(), nameKey);
+  sameAsPattern('nameKey', [' ', 'a', 'B', '\n', '\t'], (t) => t.trim().replace(/\s+/g, ' ').toLowerCase(), nameKey);
   assertFast('nameKey', [' ', ' a'], (t) => nameKey(`a${t}b`));
 
   // DOCX.
