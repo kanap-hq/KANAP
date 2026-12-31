@@ -101,7 +101,17 @@ async function aSlowAnswerEndsAtTheTotalTime() {
   }
 }
 
+/** A request that cannot be built is a refusal, and nothing of it is left to run after. */
+async function aRequestThatCannotBeBuiltIsRefused() {
+  const connection: NetboxConnection = { baseUrl: BASE_URL, token: '\u2022'.repeat(8), insecureTls: false, requestTimeoutMs: 50 };
+  const error = await expectError(new NetboxClient().getVersion(connection));
+  assert.equal(error.errorCode, 'provider_unavailable');
+  // Past the total time of the call: a timer left behind would end the process here.
+  await new Promise((resolve) => setTimeout(resolve, 150));
+}
+
 async function main() {
+  await aRequestThatCannotBeBuiltIsRefused();
   await aSlowAnswerEndsAtTheTotalTime();
   // --- authorization header --------------------------------------------------
 

@@ -64,6 +64,12 @@ async function main() {
     assert.equal(result.ok, true, String(spelling));
     assert.equal(calls[0]?.token, 'stored-token', String(spelling));
   }
+  {
+    const { manager, sync, calls } = harness();
+    const result = await sync.testConnection(manager, 'tenant-1', { api_token: '\u2022'.repeat(8) });
+    assert.deepEqual([result.ok, result.code, calls.length], [false, 'netbox_token_invalid', 0]);
+    console.log('ok - the dots of a masked field are not sent as a token');
+  }
   console.log('ok - the stored address, however spelled, is tested with the stored token');
 }
 

@@ -150,10 +150,6 @@ const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve
     return;
   }
   const transport = parsed.protocol === 'http:' ? http : https;
-  const total = setTimeout(() => {
-    reject(Object.assign(new Error('total timeout'), { code: TOTAL_TIMEOUT_CODE }));
-    req.destroy();
-  }, request.totalMs);
   const req = transport.request(
     parsed,
     {
@@ -187,6 +183,11 @@ const nodeHttpTransport: NetboxHttpLike = (url, request) => new Promise((resolve
       res.on('error', reject);
     },
   );
+  // Set once the request exists: one that could not be built rejects above and leaves no timer.
+  const total = setTimeout(() => {
+    reject(Object.assign(new Error('total timeout'), { code: TOTAL_TIMEOUT_CODE }));
+    req.destroy();
+  }, request.totalMs);
   req.setTimeout(request.timeoutMs, () => {
     req.destroy(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' }));
   });

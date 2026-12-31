@@ -146,6 +146,15 @@ async function main() {
       assert.deepEqual(row.metadata_json.role_map, { server: 'physical_server' });
     });
 
+    await inTransaction('the dots of a masked field are not saved as a token', async (runner) => {
+      const { tenantId, configId } = await seed(runner);
+      await assert.rejects(
+        () => service().save(runner.manager, tenantId, { api_token: '\u2022'.repeat(8) }),
+        (error: any) => error.getStatus() === 400 && error.getResponse().code === 'netbox_token_invalid',
+      );
+      assert.deepEqual((await readRow(runner, configId)).credential_ref_json, STORED_TOKEN);
+    });
+
     await inTransaction('a token replaced at the same address says so in the audit entry, never the token', async (runner) => {
       const { tenantId, configId } = await seed(runner);
       await service().save(runner.manager, tenantId, { base_url: STORED_URL, api_token: 'nbt_rotated' }, { userId: null });
