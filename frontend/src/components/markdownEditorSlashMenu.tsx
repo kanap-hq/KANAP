@@ -15,7 +15,6 @@ import {
   useRealm,
 } from '@mdxeditor/editor';
 import {
-  $getNodeByKey,
   $getSelection,
   $isParagraphNode,
   $isRangeSelection,
@@ -31,6 +30,7 @@ import {
   type ParagraphNode,
   type TextNode,
 } from 'lexical';
+import { enterBlock } from './markdownEditorEnterBlock';
 
 class BlockOption extends MenuOption {
   /** `$put` gives the block its new kind, or puts another in its place, and the caret in it. */
@@ -82,14 +82,7 @@ function SlashMenu() {
     });
     const editorOf = (key: string, label: string, $create: () => LexicalNode & { select: () => unknown }) => (
       new BlockOption(key, name(label), (block) => {
-        const key = block.replace($create()).getKey();
-        // Its own editor takes the caret once it is ready, a few turns after it is drawn.
-        const enter = (tries: number) => {
-          if (!tries || editor.getElementByKey(key)?.contains(document.activeElement)) return;
-          editor.update(() => { ($getNodeByKey(key) as ReturnType<typeof $create> | null)?.select(); });
-          window.setTimeout(enter, 16, tries - 1);
-        };
-        window.setTimeout(enter, 0, 12);
+        enterBlock(editor, block.replace($create()).getKey());
       })
     );
     return [

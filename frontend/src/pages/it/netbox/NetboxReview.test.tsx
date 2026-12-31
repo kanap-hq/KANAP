@@ -589,6 +589,25 @@ describe('Netbox in the inventory import', () => {
       expect(previews()[2]).toEqual({});
     });
 
+    it('says which objects were settled meanwhile, in the language of the person', async () => {
+      await i18n.changeLanguage('fr');
+      plan = planning;
+      show();
+      await answer('par-esx-03', 'Nouvel actif');
+      fireEvent.click(await screen.findByRole('button', { name: 'Mettre à jour Kadratis (3)' }));
+      expect(await screen.findByText('Une synchronisation est en cours.', undefined, { timeout: 3000 })).toBeInTheDocument();
+      const settled = (name: string) => ({ code: 'object_settled_meanwhile' as const, params: { value: name }, text: 'SERVER ENGLISH, SHOULD NOT BE SHOWN' });
+      // Two objects may have the same name, and a whole review may have been settled: the first ones are named.
+      const names = ['par-esx-03', 'par-esx-03', ...Array.from({ length: 21 }, (_, index) => `par-app-${index}`)];
+      status = { ...STATUS, sync: { ...STATUS.sync, counts: { create: 0, update: 0, unchanged: 5, ambiguous: 0, skipped: 1, missing: 0, error: 0 }, warnings: names.map(settled) } };
+      await act(() => client.invalidateQueries({ queryKey: ['netbox-status'] }));
+      expect(await screen.findByText('par-esx-03 a été traité entre-temps et a été laissé tel quel.')).toBeInTheDocument();
+      expect(screen.getAllByText(/a été traité entre-temps/)).toHaveLength(20);
+      expect(screen.getByText('et 2 de plus')).toBeInTheDocument();
+      expect(screen.queryByText(/SERVER ENGLISH/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/pas pu être écrite/)).not.toBeInTheDocument();
+    });
+
     it('is absent when nothing is ready; the first synchronisation links what already matches', async () => {
       planned({ rows: [PREVIEW.rows[3]] });
       records = [LINKED()];

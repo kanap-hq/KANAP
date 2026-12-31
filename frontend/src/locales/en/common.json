@@ -1505,6 +1505,9 @@
     "blockStyle": "Block style",
     "outline": "Contents",
     "placeholder": "Start typing…",
+    "imagesRefusedTitle_one": "Image not added",
+    "imagesRefusedTitle_other": "{{count}} images not added",
+    "imageRefused": "The image could not be added.",
     "mdx": {
       "admonitions": {
         "caution": "Caution",

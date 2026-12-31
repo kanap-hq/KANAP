@@ -92,9 +92,12 @@ export const UPLOAD_IMAGE_TYPE = 'UPLOAD_IMAGE_TYPE';
 /** The code of a file with no content (`errors:UPLOAD_EMPTY`). */
 export const UPLOAD_EMPTY = 'UPLOAD_EMPTY';
 
-/** A 400 whose answer keeps Nest's fields (`statusCode`, `error`, `message`) and adds a `code`. */
-export function codedUploadRefusal(message: string, code: string): BadRequestException {
-  return new BadRequestException({ statusCode: 400, error: 'Bad Request', message, code });
+/**
+ * A 400 whose answer keeps Nest's fields (`statusCode`, `error`, `message`) and adds a `code`, with
+ * the values its sentence names (`params`) when it has some.
+ */
+export function codedUploadRefusal(message: string, code: string, params?: Record<string, unknown>): BadRequestException {
+  return new BadRequestException({ statusCode: 400, error: 'Bad Request', message, code, ...(params ? { params } : {}) });
 }
 
 /** The refusal of a file with no content: the message as before, with its code. */
