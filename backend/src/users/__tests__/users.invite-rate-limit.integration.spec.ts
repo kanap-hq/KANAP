@@ -42,6 +42,8 @@ import { UsersService } from '../users.service';
 //   it goes through again once the hour has passed;
 // - a refusal before the e-mail is queued takes nothing from the limit (an unknown person, e-mail
 //   turned off), an e-mail the mail service could not send does;
+// - people with limited data access, whose invitations are all refused, take nothing from the
+//   workspace's hour;
 // - on-premise the person's limit alone applies.
 
 const BULK = 200;
@@ -170,8 +172,29 @@ async function testWhatCounts() {
   const failed = await invite(guest);
   console.error = consoleError;
   mailFails = false;
-  assert.equal(failed.body.code, 'INVITATION_EMAIL_NOT_SENT', 'the refusals above left room for one');
+  assert.deepEqual([failed.status, failed.body.code], [503, 'INVITATION_EMAIL_NOT_SENT'], 'the refusals above left room for one');
   assert.equal((await invite(guest)).body.code, 'INVITATIONS_RATE_LIMITED', 'an e-mail that was queued counts');
+}
+
+async function testRefusedForDataAccessTakesNothing() {
+  anHourLater();
+  // An Administrator always reads all data: these two manage the users through another role.
+  await inTenant(a.tenantId, async (manager) => {
+    const [role] = await manager.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'User manager') RETURNING id`, [a.tenantId]);
+    await manager.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'users', 'admin')`, [a.tenantId, role.id]);
+  });
+  const limited = [await addPerson('limited-1', 'User manager', 'enabled'), await addPerson('limited-2', 'User manager', 'enabled')];
+  await inTenant(a.tenantId, (manager) => manager.query(
+    `UPDATE users SET data_access_mode = 'limited' WHERE tenant_id = $1 AND id = ANY($2)`, [a.tenantId, limited]));
+  // Three invitations are left to the workspace.
+  await use(INVITATIONS_PER_USER.limit, '00000000-0000-4000-8000-000000000003');
+  await use(INVITATIONS_PER_TENANT.limit - INVITATIONS_PER_USER.limit - 3, '00000000-0000-4000-8000-000000000004');
+  mails = [];
+  for (const person of limited) {
+    for (let i = 0; i < 5; i += 1) assert.equal((await invite(guest, person)).status, 403, 'refused for data access, never for the limit');
+  }
+  assert.equal(mails.length, 0);
+  assert.equal((await invite(guest)).status, 201, 'the administrator still invites');
 }
 
 async function main() {
@@ -215,7 +238,7 @@ async function main() {
     await cleanupTenants([a?.tenantId]);
   };
   await runSpecs('users.invite-rate-limit.integration.spec', [
-    setup, testLimitsLeaveRoomForAFirstDay, testTwoHundredAtOnce, testRefusedThenSentAgain, testWorkspaceLimit, testWhatCounts, teardown,
+    setup, testLimitsLeaveRoomForAFirstDay, testTwoHundredAtOnce, testRefusedThenSentAgain, testWorkspaceLimit, testWhatCounts, testRefusedForDataAccessTakesNothing, teardown,
   ]);
 }
 

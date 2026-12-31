@@ -35,7 +35,8 @@ const people = (count: number) => Array.from({ length: count }, (_, i) => ({
 /** The page with `count` people ticked, and their invitation confirmed. */
 async function inviteSelected(count: number) {
   const rows = people(count);
-  const nodes = rows.map((data) => ({ id: data.id, selected: true, isSelected() { return this.selected; }, setSelected(value: boolean) { this.selected = value; } }));
+  const node = (data: { id: string }) => ({ id: data.id, listed: true, selected: true, isSelected() { return this.selected; }, setSelected(value: boolean) { this.selected = value; } });
+  const nodes = rows.map(node);
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ThemeProvider theme={createAppTheme('light')}>
@@ -44,12 +45,19 @@ async function inviteSelected(count: number) {
     </QueryClientProvider>,
   );
   act(() => {
-    grid.props!.onGridApiReady({ forEachNode: (visit: (node: unknown) => void) => nodes.forEach(visit) });
+    grid.props!.onGridApiReady({
+      forEachNode: (visit: (node: unknown) => void) => nodes.filter((node) => node.listed).forEach(visit),
+      getSelectedNodes: () => nodes.filter((node) => node.selected),
+    });
     grid.props!.onSelectionChanged(rows);
   });
   fireEvent.click(screen.getByRole('button', { name: `users.actions.invite|${count}|0` }));
   fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'users.actions.sendInvite' }));
-  return { stillSelected: () => nodes.filter((node) => node.selected).map((node) => node.id) };
+  return {
+    filterOut: (id: string) => { nodes.find((one) => one.id === id)!.listed = false; },
+    tick: (id: string) => { nodes.push(node({ id })); },
+    stillSelected: () => nodes.filter((node) => node.selected).map((node) => node.id),
+  };
 }
 
 const refusal = (status: number, code: string) => Object.assign(new Error(code), { response: { status, data: { code, message: code } } });
@@ -90,6 +98,23 @@ describe('UsersPage, inviting the selected people', () => {
     expect(stillSelected()).toHaveLength(20);
     // The rest is not asked: at most the requests already on their way.
     expect(vi.mocked(api.post).mock.calls.length).toBeLessThanOrEqual(14);
+  });
+
+  it('unticks the people invited and nobody else, whatever the list shows once they are', async () => {
+    let end = () => {};
+    const sending = new Promise<void>((resolve) => { end = resolve; });
+    vi.mocked(api.post).mockImplementation(async (url) => {
+      await sending;
+      if (url === '/users/u-1/invite') throw refusal(400, 'SOME_REFUSAL');
+      return { data: {} };
+    });
+    const { filterOut, tick, stillSelected } = await inviteSelected(3);
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    filterOut('u-0');
+    tick('u-later');
+    end();
+    expect(await screen.findByText('users.messages.invitePartialFail|2|1')).toBeInTheDocument();
+    expect(stillSelected()).toEqual(['u-1', 'u-later']);
   });
 
   it('goes on after another failure, and names the person', async () => {

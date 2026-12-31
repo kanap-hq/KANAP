@@ -426,15 +426,17 @@ export default function UsersPage() {
       const { left, limit } = await postInvites(selectedRows, choice);
       const success = selectedRows.length - left.length;
       setRefreshKey((k) => k + 1);
+      // The people invited are no longer selected, in the list on screen or not: the next click sends
+      // to the others alone.
+      const notInvited = new Set(left);
+      const invitedIds = new Set(selectedRows.filter((row) => !notInvited.has(row)).map((row) => String(row.id)));
+      gridApiRef.current?.getSelectedNodes?.()?.forEach((node: IRowNode) => {
+        if (invitedIds.has(String(node.id))) node.setSelected(false);
+      });
       if (left.length === 0) {
         await dialogs.alert(t('users.messages.inviteSuccess', { count: success }));
         return;
       }
-      // Only the people still to invite stay selected: the next click sends to them alone.
-      const leftIds = new Set(left.map((row) => String(row.id)));
-      gridApiRef.current?.forEachNode((node: IRowNode) => {
-        if (node.isSelected() && !leftIds.has(String(node.id))) node.setSelected(false);
-      });
       await dialogs.alert({
         message: (
           <>
