@@ -54,6 +54,8 @@ Pulsar **Escape** en el título de una tarea nueva, hacer clic en **Cancelar** o
   - Necesita al menos `tasks:reader` para ver tareas
   - Necesita `tasks:member` para crear tareas y editar tareas en contextos independiente/OPEX/Contrato/CAPEX
   - Necesita `portfolio_projects:contributor` para guardar una tarea cuando el contexto destino es un proyecto
+  - La página de un proyecto, una línea presupuestaria, un contrato o un incidente muestra sus tareas solo con `tasks:reader`
+  - Necesita poder leer una línea presupuestaria, un contrato o un incidente para vincularle una tarea, y `contracts:member` para crear o modificar una tarea desde la página de un contrato
   - Necesita `tasks:admin` para eliminación masiva, importación y exportación
 
 Si no ve Tareas en el menú, solicite a su administrador que le otorgue los permisos apropiados.

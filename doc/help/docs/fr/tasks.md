@@ -54,6 +54,8 @@ Appuyer sur **Échap** dans le titre d'une nouvelle tâche, cliquer sur **Annule
   - Vous avez besoin d'au moins `tasks:reader` pour consulter les tâches
   - Vous avez besoin de `tasks:member` pour créer des tâches et modifier des tâches dans les contextes autonome/OPEX/Contrat/CAPEX
   - Vous avez besoin de `portfolio_projects:contributor` pour enregistrer une tâche lorsque le contexte cible est un projet
+  - La page d'un projet, d'une ligne budgétaire, d'un contrat ou d'un incident n'affiche ses tâches qu'avec `tasks:reader`
+  - Vous devez pouvoir lire une ligne budgétaire, un contrat ou un incident pour y rattacher une tâche, et avoir `contracts:member` pour créer ou modifier une tâche depuis la page d'un contrat
   - Vous avez besoin de `tasks:admin` pour la suppression en masse, l'import et l'export
 
 Si vous ne voyez pas Tâches dans le menu, demandez à votre administrateur de vous accorder les autorisations appropriées.
