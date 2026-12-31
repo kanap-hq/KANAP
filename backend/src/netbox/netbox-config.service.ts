@@ -259,6 +259,11 @@ function mappingAuditView(metadata: unknown) {
 /** Longest Netbox address accepted, in characters. */
 export const NETBOX_ADDRESS_MAX_LENGTH = 2048;
 
+/** A token travels in a request header: visible ASCII characters only, without a space. */
+function assertNetboxToken(token: string): void {
+  if (!/^[\x21-\x7e]+$/.test(token.trim())) throw netboxBadRequest('netbox_token_invalid');
+}
+
 export function normalizeNetboxAddress(raw: string): string {
   if (String(raw || '').trim().length > NETBOX_ADDRESS_MAX_LENGTH) {
     throw netboxBadRequest('netbox_address_too_long');
@@ -468,6 +473,7 @@ export class NetboxConfigService {
     const token = textOrNull(input.api_token);
     const destinationChanged = !!existing && !sameSecretDestination(existing.base_url, baseUrl);
     if (token) {
+      assertNetboxToken(token);
       credentialRef = this.encryptedCredentialRef(token);
     } else if (destinationChanged && credentialRef) {
       credentialRef = null;
@@ -740,6 +746,7 @@ export class NetboxConfigService {
       throw netboxBadRequest('netbox_token_needed_for_address');
     }
     const token = overrides?.token ?? this.revealToken(config);
+    assertNetboxToken(token);
     const timeoutSeconds = overrides?.timeoutSeconds ?? config?.timeout_seconds ?? null;
     return {
       baseUrl: normalizeNetboxAddress(baseUrl),

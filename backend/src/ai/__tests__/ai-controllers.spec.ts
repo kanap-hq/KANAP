@@ -421,8 +421,8 @@ async function testSettingsControllerDelegatesGlpiTest() {
     } as any,
     {} as any,
     {
-      testConnection: async (tenantId: string, body: any, manager: any) => {
-        captured = { tenantId, body, manager };
+      testConnection: async (tenantId: string, body: any, tenantRun: any) => {
+        captured = { tenantId, body, manager: await tenantRun(async (manager: any) => manager) };
         return {
           ok: true,
           message: 'GLPI connection succeeded.',

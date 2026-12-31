@@ -8,7 +8,10 @@ import {
   NetboxTestInput,
 } from './netbox-config.service';
 import { NetboxResolveInput, NetboxSyncInput, NetboxSyncService } from './netbox-sync.service';
-import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-timeouts';
+import { DataSource } from 'typeorm';
+import { createRequestReleaseConnection } from '../common/import-connection';
+import { RATE_LIMITS } from '../common/rate-limit';
+import { OutsideCallLimit } from '../common/rate-limit.guard';
 
 // Netbox inventory administration. Everything is infrastructure:admin except
 // the status endpoint, which the home tile reads.
@@ -16,15 +19,16 @@ import { LongRunningRequest, OUTSIDE_WORK_TIMEOUTS } from '../common/request-db-
 // These handlers run inside the request's tenant transaction like the rest of
 // the application: PermissionGuard resolves the caller's roles through that
 // same query runner, and row-level security would hide them without it. The
-// endpoints that call Netbox over HTTP therefore hold their transaction while
-// they wait; the manual run does not, because it answers immediately and does
-// its work in the background.
+// endpoints that call Netbox over HTTP give that connection back before the
+// call and take one again after it (`release`); the manual run answers
+// immediately and does its work in the background.
 @UseGuards(JwtAuthGuard)
 @Controller('netbox')
 export class NetboxController {
   constructor(
     private readonly config: NetboxConfigService,
     private readonly sync: NetboxSyncService,
+    private readonly dataSource: DataSource,
   ) {}
 
   private manager(req: any) {
@@ -33,6 +37,10 @@ export class NetboxController {
 
   private tenantId(req: any): string {
     return req?.tenant?.id ?? '';
+  }
+
+  private release(req: any) {
+    return createRequestReleaseConnection(req, this.dataSource, this.tenantId(req));
   }
 
   @UseGuards(PermissionGuard)
@@ -50,20 +58,20 @@ export class NetboxController {
     return this.config.save(this.manager(req), this.tenantId(req), body ?? {}, { userId: req?.user?.sub ?? null, sourceRef: req?.id ?? null });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
-  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
   @Post('integration/test')
   testIntegration(@Body() body: NetboxTestInput, @Req() req: any) {
-    return this.sync.testConnection(this.manager(req), this.tenantId(req), body ?? {});
+    return this.sync.testConnection(this.manager(req), this.tenantId(req), body ?? {}, this.release(req));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
-  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
   @Get('mapping-options')
   mappingOptions(@Req() req: any) {
-    return this.sync.mappingOptions(this.manager(req), this.tenantId(req));
+    return this.sync.mappingOptions(this.manager(req), this.tenantId(req), this.release(req));
   }
 
   @UseGuards(PermissionGuard)
@@ -82,12 +90,12 @@ export class NetboxController {
     return this.config.saveMapping(this.manager(req), this.tenantId(req), body ?? {}, { userId: req?.user?.sub ?? null, sourceRef: req?.id ?? null });
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
-  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
   @Post('sync/preview')
   preview(@Body() body: NetboxSyncInput, @Req() req: any) {
-    return this.sync.preview(this.manager(req), this.tenantId(req), body ?? {});
+    return this.sync.preview(this.manager(req), this.tenantId(req), body ?? {}, this.release(req));
   }
 
   @UseGuards(PermissionGuard)
@@ -111,11 +119,12 @@ export class NetboxController {
     return this.sync.listRecords(this.manager(req), this.tenantId(req), query ?? {});
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
   @Post('records/:id/resolve')
   resolveRecord(@Param('id') id: string, @Body() body: NetboxResolveInput, @Req() req: any) {
-    return this.sync.resolveRecord(this.manager(req), this.tenantId(req), id, body ?? {});
+    return this.sync.resolveRecord(this.manager(req), this.tenantId(req), id, body ?? {}, this.release(req));
   }
 
   @UseGuards(PermissionGuard)
@@ -125,12 +134,12 @@ export class NetboxController {
     return this.sync.unignoreRecord(this.manager(req), this.tenantId(req), id);
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerRead)
   @UseGuards(PermissionGuard)
   @RequireLevel('infrastructure', 'admin')
-  @LongRunningRequest(OUTSIDE_WORK_TIMEOUTS)
   @Post('objects/ignore')
   ignoreObject(@Body() body: { external_type?: unknown; external_id?: unknown }, @Req() req: any) {
-    return this.sync.ignoreObject(this.manager(req), this.tenantId(req), body ?? {});
+    return this.sync.ignoreObject(this.manager(req), this.tenantId(req), body ?? {}, this.release(req));
   }
 
   @UseGuards(PermissionGuard)

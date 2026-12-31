@@ -117,10 +117,10 @@ export class TaskAttachmentsService {
     taskId: string,
     sourceUrl: string,
     userId?: string | null,
-    opts?: { manager?: EntityManager; sourceField?: string | null },
+    opts?: ImportExecutionOptions & { sourceField?: string | null },
   ): Promise<TaskAttachment> {
-    const file = await this.remoteInlineImages.importFromUrl(sourceUrl);
-    return this.uploadAttachment(taskId, file, userId || undefined, opts);
+    const { file, manager } = await this.remoteInlineImages.importForRequest(sourceUrl, opts);
+    return this.uploadAttachment(taskId, file, userId || undefined, { manager, sourceField: opts?.sourceField });
   }
 
   async importDocument(

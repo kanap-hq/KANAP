@@ -364,6 +364,7 @@ export default function AdminAiModelsPage() {
   const tenantDefault = models.find((entry) => entry.is_default && entry.status === 'active') ?? null;
   const builtinIsDefault = builtinAvailable && !tenantDefault;
   const appliedTimeouts = modelsQuery.data?.applied_timeouts;
+  const timeoutMaxSeconds = (modelsQuery.data?.timeout_max_ms ?? 600_000) / 1000;
   const aiSettings = settingsQuery.data?.settings;
   // The included model as the workspace runs it: shown only once the settings are read.
   const builtinProvider = builtinAvailable ? aiSettings?.builtin_provider : undefined;
@@ -436,7 +437,7 @@ export default function AdminAiModelsPage() {
   const priceOutput = parsePriceInput(draft.price_output);
   const priceCacheRead = parsePriceInput(draft.price_cache_read);
   const timeoutSeconds = draft.timeout_seconds.trim() === '' ? null : Number.parseInt(draft.timeout_seconds, 10);
-  const timeoutInvalid = timeoutSeconds != null && (!Number.isInteger(timeoutSeconds) || timeoutSeconds <= 0);
+  const timeoutInvalid = timeoutSeconds != null && (!Number.isInteger(timeoutSeconds) || timeoutSeconds <= 0 || timeoutSeconds > timeoutMaxSeconds);
   // The saved key only goes to its saved destination: a new address or provider service
   // empties it on save.
   const keyEmptiedByDestination = Boolean(editingId && savedKey.present)
@@ -873,7 +874,7 @@ export default function AdminAiModelsPage() {
                 label={(
                   <LabelWithInfo
                     label={t('aiModels.dialog.timeout')}
-                    info={t('aiModels.dialog.timeoutHint')}
+                    info={t('aiModels.dialog.timeoutHint', { max: timeoutMaxSeconds })}
                   />
                 )}
                 sx={{ flex: 1 }}

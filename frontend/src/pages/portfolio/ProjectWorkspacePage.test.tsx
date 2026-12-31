@@ -24,7 +24,9 @@ vi.mock('./workspace/CostsTab', () => ({
   default: (props: { kind: string; id: string }) => <div data-testid="costs-tab">{`${props.kind}:${props.id}`}</div>,
 }));
 const patch = vi.hoisted(() => vi.fn());
-vi.mock('../../api', () => ({ default: { get, post: vi.fn(), patch, delete: vi.fn() } }));
+const post = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/viewerTimeZone', () => ({ viewerTimeZone: () => 'Pacific/Auckland' }));
+vi.mock('../../api', () => ({ default: { get, post, patch, delete: vi.fn() } }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../hooks/useProjectNav', () => ({
@@ -79,7 +81,15 @@ vi.mock('./workspace/project/ProjectSummaryTab', () => ({
 vi.mock('./editors/ProjectTasksPanel', () => ({
   default: (props: { disabled: boolean }) => <div data-testid="project-tasks" data-disabled={String(props.disabled)} />,
 }));
-vi.mock('./workspace/project/ProjectActivityTab', () => ({ default: () => <div data-testid="project-activity" /> }));
+// The Activity tab is a button that adds a decision carrying a new status.
+const DECISION = { content: 'Go', context: null, is_decision: true, decision_outcome: 'go', new_status: 'in_progress' };
+vi.mock('./workspace/project/ProjectActivityTab', () => ({
+  default: (props: { onAddComment: (data: typeof DECISION) => Promise<void> }) => (
+    <div data-testid="project-activity">
+      <button type="button" onClick={() => { void props.onAddComment(DECISION); }}>decide</button>
+    </div>
+  ),
+}));
 vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => null }));
 // A picker is a button that picks `u-2`: the header's IT lead change, for the effort reads below.
 vi.mock('../../components/workspace/MetadataUserPicker', () => ({
@@ -377,9 +387,34 @@ describe('ProjectWorkspacePage costs', () => {
     await screen.findByTestId('costs-tab');
     fireEvent.click(screen.getByRole('button', { name: 'start' }));
     fireEvent.click(await screen.findByRole('button', { name: 'confirm status' }));
-    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'in_progress' })));
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ status: 'in_progress' }), expect.anything()));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['portfolio-costs'] }), { timeout: 2_000 });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['record-history', 'portfolio_projects', 'proj-1'] });
+    // The actual start is the day of the person: the browser's zone goes with the status.
+    expect(patch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ status: 'in_progress' }),
+      { params: { tz: 'Pacific/Auckland' } },
+    );
+  });
+
+  it('sends the zone of the browser with a decision that carries a new status', async () => {
+    hasLevel.mockImplementation(() => true);
+    post.mockReset();
+    post.mockResolvedValue({ data: {} });
+    // Opened by its reference: the address does not change under the click.
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/PRJ-7') return { data: PROJECT };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+    renderPage('/portfolio/projects/PRJ-7/summary');
+    fireEvent.click(await screen.findByRole('button', { name: 'decide' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(
+      '/portfolio/projects/PRJ-7/comments',
+      DECISION,
+      { params: { tz: 'Pacific/Auckland' } },
+    ));
   });
 });
 

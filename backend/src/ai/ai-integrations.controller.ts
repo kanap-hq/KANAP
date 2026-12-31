@@ -1,6 +1,8 @@
 import { Body, Controller, Get, Post, Put, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { validate as isUuid } from 'uuid';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { RATE_LIMITS } from '../common/rate-limit';
+import { OutsideCallLimit } from '../common/rate-limit.guard';
 import { SkipTenantTransaction } from '../common/skip-tenant-transaction.decorator';
 import { AiPolicyService } from './ai-policy.service';
 import { AiExecutionContext } from './ai.types';
@@ -9,7 +11,7 @@ import {
   PrtgIntegrationSaveInput,
   PrtgIntegrationTestInput,
 } from './control-plane/providers/ai-monitoring-integrations.service';
-import { AiTenantExecutionService } from './execution/ai-tenant-execution.service';
+import { AiTenantExecutionService, withoutHeldConnection } from './execution/ai-tenant-execution.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
 
 type AiIntegrationsRequest = {
@@ -82,19 +84,18 @@ export class AiIntegrationsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('monitoring/prtg/test')
   async testPrtg(
     @Body() body: PrtgIntegrationTestInput,
     @Req() req: AiIntegrationsRequest,
   ) {
     const context = this.buildContext(req);
-    return this.tenantExecutor.run(
-      context.tenantId,
-      async (manager) => {
-        await this.policy.assertSettingsAccess(context, manager);
-        return this.monitoringIntegrations.testPrtgIntegration({ ...context, manager }, body ?? {});
-      },
-      { transaction: false },
+    return withoutHeldConnection(
+      this.tenantExecutor,
+      context,
+      (manager) => this.policy.assertSettingsAccess(context, manager),
+      (outside) => this.monitoringIntegrations.testPrtgIntegration(outside, body ?? {}),
     );
   }
 }
