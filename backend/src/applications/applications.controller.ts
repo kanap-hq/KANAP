@@ -26,7 +26,7 @@ import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { IntegratedDocumentsService } from '../knowledge/integrated-documents.service';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
@@ -547,6 +547,7 @@ export class ApplicationsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('applications', 'member')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -554,6 +555,7 @@ export class ApplicationsController {
     @Param('id') id: string,
     @Param('slotKey') slotKey: string,
     @Body() body: { source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     await this.svc.assertVisible(id, await this.readApplicationOpts(ctx));
@@ -563,7 +565,7 @@ export class ApplicationsController {
       slotKey,
       body?.source_url || '',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 

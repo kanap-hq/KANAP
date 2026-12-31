@@ -1536,7 +1536,7 @@ export type AiAppliedTimeouts = {
 };
 
 export const aiModelConfigsApi = {
-  async list(): Promise<{ model_configs: AiModelConfig[]; secret_writable: boolean; applied_timeouts?: AiAppliedTimeouts }> {
+  async list(): Promise<{ model_configs: AiModelConfig[]; secret_writable: boolean; applied_timeouts?: AiAppliedTimeouts; timeout_max_ms?: number }> {
     const res = await api.get('/ai/model-configs');
     return res.data;
   },
@@ -1607,7 +1607,8 @@ export const aiAgentControlApi = {
     return res.data;
   },
   async previewAgentTargeting(id: string, payload: { scope_policy_json?: Record<string, unknown> | null }): Promise<{ preview: AiAgentControlTargetingPreview }> {
-    const res = await api.post(`/ai/admin/control-plane/agents/${id}/targeting-preview`, payload);
+    // A little longer than the two minutes the server gives the connected tool: its sentence arrives.
+    const res = await api.post(`/ai/admin/control-plane/agents/${id}/targeting-preview`, payload, { timeout: 150_000 });
     return res.data;
   },
   // Kind-aware provider-sourced pickers (13.7 pattern): for helpdesk agents the

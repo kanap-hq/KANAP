@@ -23,7 +23,7 @@ import { csvCallerAccess, csvExportFormat, csvUnmatched } from '../common/csv';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { createRequestReleaseConnection } from '../common/import-connection';
 import { RATE_LIMITS } from '../common/rate-limit';
-import { RateLimitGuard } from '../common/rate-limit.guard';
+import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { StorageService } from '../common/storage/storage.service';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { canReadResource } from '../common/record-usages';
@@ -578,6 +578,7 @@ export class IncidentsController {
     );
   }
 
+  @OutsideCallLimit(RATE_LIMITS.remoteImageImport)
   @UseGuards(PermissionGuard)
   @RequireLevel('incidents', 'contributor')
   @Post(':id/integrated-documents/:slotKey/attachments/inline/import')
@@ -585,6 +586,7 @@ export class IncidentsController {
     @Param('id') idOrRef: string,
     @Param('slotKey') slotKey: string,
     @Body() body: { source_url?: string },
+    @Req() req: any,
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.editableId(idOrRef, ctx);
@@ -594,7 +596,7 @@ export class IncidentsController {
       slotKey,
       body?.source_url || '',
       ctx.userId || null,
-      { manager: ctx.manager },
+      { manager: ctx.manager, releaseConnection: createRequestReleaseConnection(req, this.dataSource, ctx.tenantId) },
     );
   }
 
