@@ -1,7 +1,7 @@
 // West of Greenwich, a day read at midnight UTC falls on the day before.
 (globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ = 'America/New_York';
 
-import { useEffect } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { createAppTheme } from '../../../config/ThemeContext';
 import { KanapDialogProvider } from '../../../components/design';
 
 type Task = { id: string; type: string; start: Date; end: Date };
-type GanttProps = { tasks: Task[]; end: Date; onUpdateTask: (ev: unknown) => Promise<void>; init: (chart: unknown) => void };
+type GanttProps = { tasks: Task[]; end: Date; onUpdateTask: (ev: unknown) => Promise<void>; init: (chart: unknown) => void; taskTemplate: (row: { data: unknown }) => ReactElement };
 type DragGuard = (ev: { id: string }) => boolean;
 const gantt = vi.hoisted(() => ({ props: undefined as unknown, mounts: 0, guards: {} as Record<string, DragGuard> }));
 const api = vi.hoisted(() => ({ patch: vi.fn() }));
@@ -21,6 +21,7 @@ vi.mock('./project-timeline-png', () => png);
 vi.mock('@svar-ui/react-gantt/style.css', () => ({}));
 vi.mock('@svar-ui/react-gantt', () => ({
   registerScaleUnit: () => undefined,
+  WillowDark: ({ children }: { children: ReactNode }) => <div data-testid="willow-dark">{children}</div>,
   Gantt: (props: GanttProps) => {
     gantt.props = props;
     useEffect(() => {
@@ -154,5 +155,49 @@ describe('Project timeline gestures', () => {
     expect(gantt.guards['drag-task']({ id: 'ph-1' })).toBe(true);
     await drop('milestone-ms-1', day(21), day(21));
     expect(api.patch).not.toHaveBeenCalled();
+  });
+});
+
+describe('Project timeline theme', () => {
+  beforeEach(async () => {
+    png.exportProjectTimelineGanttAsPng.mockReset();
+    await i18n.loadNamespaces(['portfolio', 'errors']);
+    await i18n.changeLanguage('en');
+  });
+
+  it.each([
+    { mode: 'dark', bar: '#60A5FA', text: 'rgba(0, 0, 0, 0.87)', milestone: '#F87171' },
+    { mode: 'light', bar: '#1D4ED8', text: '#fff', milestone: '#B91C1C' },
+  ] as const)('draws the chart in $mode mode, on the page and full screen, and exports it in light colours', ({ mode, bar, text, milestone }) => {
+    render(
+      <ThemeProvider theme={createAppTheme(mode)}>
+        <KanapDialogProvider>
+          <ProjectTimeline
+            projectId="prj-1"
+            phases={[{ id: 'ph-1', name: 'Launch', planned_start: '2026-12-14', planned_end: '2026-12-18', status: 'in_progress', sequence: 1 }]}
+            milestones={[{ id: 'ms-1', name: 'Opening', target_date: '2026-12-18', status: 'missed', phase_id: 'ph-1' }]}
+            onUpdate={() => undefined}
+            canManage
+            tableView={null}
+          />
+        </KanapDialogProvider>
+      </ThemeProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Gantt' }));
+    const darkCharts = () => screen.getAllByTestId('gantt').filter((chart) => chart.closest('[data-testid="willow-dark"]'));
+    expect(darkCharts()).toHaveLength(mode === 'dark' ? 1 : 0);
+
+    const [phaseTask, milestoneTask] = props().tasks;
+    expect(props().taskTemplate({ data: phaseTask }).props.style).toMatchObject({ backgroundColor: bar, color: text });
+    // The diamond stands inside its tooltip.
+    expect(props().taskTemplate({ data: milestoneTask }).props.children.props.style).toMatchObject({ backgroundColor: milestone });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export as image' }));
+    expect(png.exportProjectTimelineGanttAsPng.mock.calls[0][0].rows.map((row: { color: string }) => row.color))
+      .toEqual(['#1D4ED8', '#B91C1C']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fullscreen' }));
+    expect(screen.getAllByTestId('gantt')).toHaveLength(2);
+    expect(darkCharts()).toHaveLength(mode === 'dark' ? 2 : 0);
   });
 });
