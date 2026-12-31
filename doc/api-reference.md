@@ -2238,7 +2238,7 @@ The cost of the time of a project or a request, recomputed at each read (nothing
   - Same body/validation semantics as OPEX tasks (title required, description optional, unified statuses)
 
 ### Contracts CSV
-- Export `GET /contracts/export?scope=template|data`; Import `POST /contracts/import?dryRun=true|false` (a row that turns off `auto_renewal` on a contract already renewed is an error of that row; nothing is written). The headers are the titles of `language` (`CONTRACT_CSV_HEADERS`); the import also reads the other languages and the technical names
+- Export `GET /contracts/export?scope=template|data`; Import `POST /contracts/import?dryRun=true|false` (a row that turns off `auto_renewal` on a contract already renewed is an error of that row, as is a row that links a contract to a disabled company, supplier or cost center it does not already have; nothing is written). The headers are the titles of `language` (`CONTRACT_CSV_HEADERS`); the import also reads the other languages and the technical names
 - Headers: `name;company_name;supplier_name;start_date;duration_months;auto_renewal;notice_period_months;yearly_amount_at_signature;currency;billing_frequency;status;owner_email;notes`
 - Upsert key: composite `name + supplier_name`; references by name/email
 
