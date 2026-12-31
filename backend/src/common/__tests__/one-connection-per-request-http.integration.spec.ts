@@ -28,6 +28,10 @@ import { EntraAuthService } from '../../auth/entra-auth.service';
 import { EntraDirectorySyncService } from '../../auth/entra-directory-sync.service';
 import { EntraController } from '../../auth/entra.controller';
 import { loginAttemptLimitProvider } from '../../auth/login-attempt-limit';
+import { OidcProtocolService } from '../../auth/oidc/oidc-protocol.service';
+import { giveHandoff, signOidcLinkConfirmation } from '../../auth/oidc/oidc-round-trip';
+import { OidcSettingsService } from '../../auth/oidc/oidc-settings.service';
+import { OidcController } from '../../auth/oidc/oidc.controller';
 import { BillingController } from '../../billing/billing.controller';
 import { BillingService } from '../../billing/billing.service';
 import { StripeWebhookService } from '../../billing/stripe-webhook.service';
@@ -144,7 +148,7 @@ function moduleOf(services: Services) {
   const stripeConfig = new StripeConfigService();
   @Module({
     imports: [ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 10 }] })],
-    controllers: [AuthController, EntraController, PublicController, BillingController],
+    controllers: [AuthController, EntraController, OidcController, PublicController, BillingController],
     providers: [
       ListContextsService,
       loginAttemptLimitProvider,
@@ -166,6 +170,8 @@ function moduleOf(services: Services) {
         ),
       },
       { provide: EntraAuthService, useValue: entraStub },
+      { provide: OidcProtocolService, useValue: {} },
+      { provide: OidcSettingsService, useValue: {} },
       { provide: EntraDirectorySyncService, useValue: {} },
       { provide: NotificationsService, useValue: {} },
       { provide: EmailService, useValue: { sendPasswordResetEmail: async () => undefined } },
@@ -182,12 +188,12 @@ function moduleOf(services: Services) {
 
 type Answer = { status: number; body: any; location: string | null };
 
-async function call(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, token?: string): Promise<Answer> {
+async function call(method: 'GET' | 'POST', path: string, body?: Record<string, unknown>, token?: string, cookie?: string): Promise<Answer> {
   const { port } = app.getHttpServer().address() as AddressInfo;
   const res = await fetch(`http://127.0.0.1:${port}${path}`, {
     method,
     redirect: 'manual',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(cookie ? { cookie } : {}) },
     ...(body ? { body: JSON.stringify(body) } : {}),
     signal: AbortSignal.timeout(20_000),
   });
@@ -272,6 +278,43 @@ async function testMicrosoftRoutes() {
     await together('Microsoft link refused', 400, () => call('POST', '/auth/entra/link', { token: 'x' }));
   } finally {
     await dataSource.query(`UPDATE tenants SET sso_provider = 'none', entra_tenant_id = NULL, sso_enabled = false WHERE id = $1`, [a.tenantId]);
+  }
+}
+
+async function testMicrosoftConnection() {
+  // The sign-in page of Microsoft is asked once the workspace is read, with no connection held.
+  const held: number[] = [];
+  const build = entraStub.buildAuthorizationUrl;
+  entraStub.buildAuthorizationUrl = async () => {
+    await pause(100);
+    held.push((dataSource.driver as any).master.totalCount - (dataSource.driver as any).master.idleCount);
+    return build();
+  };
+  try {
+    const starts = await together('Microsoft connection', 201, () => call('POST', '/auth/entra/setup/start', {}, accessToken()));
+    assert.equal(starts[0].body.url, 'https://login.example.test/authorize');
+    assert.equal(held.length, AT_ONCE);
+    assert.equal(held[AT_ONCE - 1], 0, 'no connection held during the call to Microsoft');
+  } finally {
+    entraStub.buildAuthorizationUrl = build;
+  }
+}
+
+async function testOpenIdConnectRoutes() {
+  await dataSource.query(`UPDATE tenants SET sso_provider = 'oidc', sso_enabled = true WHERE id = $1`, [a.tenantId]);
+  try {
+    await together('OpenID Connect session', 201, () => {
+      let cookie = '';
+      const handoff = giveHandoff({ headers: {} }, { cookie: (name: string, value: string) => { cookie = `${name}=${value}`; } } as any,
+        { tenantId: a.tenantId, userId: a.ownerId, redirectTo: '/' });
+      return call('POST', '/auth/oidc/session', { handoff }, undefined, cookie);
+    });
+    assert.equal(await events('sso_login', null), AT_ONCE * 2, 'with those of Microsoft');
+    const { token } = signOidcLinkConfirmation(
+      { tenantId: a.tenantId, userId: a.ownerId, email: a.ownerEmail, issuer: 'https://another.example.test', subject: 's', provider: 'Probe' }, '1h');
+    await together('OpenID Connect link refused', 400, () => call('POST', '/auth/oidc/link', { token }));
+  } finally {
+    await dataSource.query(`UPDATE tenants SET sso_provider = 'none', sso_enabled = false WHERE id = $1`, [a.tenantId]);
   }
 }
 
@@ -394,6 +437,8 @@ async function testRateLimits() {
     [AuthController.prototype.logout, RATE_LIMITS.authLogout, 600],
     [PublicController.prototype.tenantInfo, RATE_LIMITS.publicTenantInfo, 1000],
     [PublicController.prototype.activateTrial, RATE_LIMITS.publicActivateTrial, 5],
+    [EntraController.prototype.startLogin, RATE_LIMITS.ssoSignIn, 60],
+    [OidcController.prototype.startLogin, RATE_LIMITS.ssoSignIn, 60],
   ] as const) {
     assert.deepEqual(guardsOf(handler), ['RateLimitGuard'], handler.name);
     assert.equal(limitOf(handler), budget.limit, handler.name);
@@ -433,7 +478,7 @@ async function main() {
     await cleanupTenants([a?.tenantId]);
   };
   await runSpecs('one-connection-per-request-http.integration.spec', [
-    setup, testRateLimits, testRoutesWithoutAnAccount, testMicrosoftRoutes, testSignedInRoutes, testBillingRoutes, testPlanChanges,
+    setup, testRateLimits, testRoutesWithoutAnAccount, testMicrosoftRoutes, testMicrosoftConnection, testOpenIdConnectRoutes, testSignedInRoutes, testBillingRoutes, testPlanChanges,
     testEventDuringAnAbandonedOrder, teardown,
   ]);
 }
