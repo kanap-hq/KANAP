@@ -33,6 +33,8 @@ export type RecordHistoryReference = {
   code?: string;
   /** What a leg of an interface links, source first. */
   ends?: Array<RecordHistoryReference | RecordHistoryHiddenReference>;
+  /** The type of a leg that names one application or none (extract, transform, load). */
+  leg?: string;
 };
 export type RecordHistoryHiddenReference = { hidden: true; kind: string; /** The row no longer exists (not merely withheld). */ deleted?: boolean };
 export type RecordHistoryChange = {
@@ -219,6 +221,10 @@ function shippedLabel(reference: RecordHistoryReference, t: Translate): string |
 }
 
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
+  if (reference.leg) {
+    const { leg, ...rest } = reference;
+    return `${legTypeLabel(asTFunction(t), leg)} · ${referenceText(rest, t, table)}`;
+  }
   if (reference.ends?.length) return reference.ends.map((end) => namedValue(end, 'application', t)).join(' → ');
   // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a flow.
   if (reference.kind === 'leg' && reference.label) {

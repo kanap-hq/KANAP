@@ -511,6 +511,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       throw applicationConflict('INTERFACE_ROUTE_CHANGE_PREVIEW_REQUIRED', 'Preview this route change before applying it.');
     }
     const before = { ...existing };
+    let oldLegs: Awaited<ReturnType<typeof readEffectiveLegs>> = [];
     if (has('name')) {
       existing.name = this.normalizeRequiredText(body.name, 'name');
     }
@@ -547,6 +548,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       if (nextRoute !== existing.integration_route_type) {
         // The preview guard has locked the old legs and ruled out any dependent flow or targeted rule.
         existing.integration_route_type = nextRoute;
+        oldLegs = await readEffectiveLegs(mg, tenantId, [existing.id], true);
         await this.createDefaultLegs(existing, tenantId, mg);
       }
     }
@@ -606,7 +608,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
     }
 
     const saved = await repo.save(existing);
-    if (before.integration_route_type !== saved.integration_route_type) await initializeInterfaceRoutes(mg, tenantId, [saved.id]);
+    // The legs replaced with the route, once the new ones name their applications.
+    let newLegs: typeof oldLegs | null = null;
+    if (before.integration_route_type !== saved.integration_route_type) {
+      await initializeInterfaceRoutes(mg, tenantId, [saved.id]);
+      newLegs = await readEffectiveLegs(mg, tenantId, [saved.id], true);
+    }
     if (middleware) await touchUpdatedAt(repo.manager, 'interfaces', saved.id);
     const titleFieldsChanged = before.name !== saved.name
       || before.interface_reference !== saved.interface_reference
@@ -619,6 +626,9 @@ export class InterfacesCrudService extends InterfacesBaseService {
         { manager: opts?.manager, audit: opts?.audit },
       );
     }
+    // One operation in the journal: the route, then its legs.
+    const source = opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null }
+      : newLegs ? { sourceRef: randomUUID() } : {};
     await this.audit.log(
       {
         // A change of the middleware applications alone is named, so that the row records it
@@ -626,11 +636,14 @@ export class InterfacesCrudService extends InterfacesBaseService {
         table: 'interfaces', recordId: saved.id, action: 'update',
         before: middleware ? { ...before, middleware_application_ids: middleware.before } : before,
         after: middleware ? { ...saved, middleware_application_ids: middleware.after } : saved,
-        userId,
-        ...(opts?.audit ? { source: opts.audit.source, sourceRef: opts.audit.sourceRef ?? null } : {}),
+        userId, ...source,
       },
       { manager: opts?.manager },
     );
+    if (newLegs) {
+      await writeAuditLogs(mg, [{ table: 'interface_legs', recordId: saved.id, action: 'update', before: oldLegs, after: newLegs, userId, ...source,
+        parent: { table: 'interfaces', id: saved.id } }]);
+    }
     return saved;
   }
 
