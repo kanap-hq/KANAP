@@ -34,9 +34,9 @@ vi.mock('../../auth/AuthContext', () => ({
 vi.mock('./tiles/DashboardTile', async () => {
   const { useReportEmpty } = await import('./tiles/emptyTiles');
   return {
-    default: function Tile({ title, subtitle, currency, action, isLoading, isEmpty, children }: { title: string; subtitle?: string; currency?: string; action?: React.ReactNode; isLoading?: boolean; isEmpty?: boolean; children?: React.ReactNode }) {
-      useReportEmpty(!!isEmpty && !isLoading);
-      return <section aria-label={title}>{(subtitle || currency) && <p data-testid="tile-subtitle">{[subtitle, currency].filter(Boolean).join(' · ')}</p>}{action}{children}</section>;
+    default: function Tile({ title, subtitle, currency, action, isLoading, isError, onRetry, isEmpty, children }: { title: string; subtitle?: string; currency?: string; action?: React.ReactNode; isLoading?: boolean; isError?: boolean; onRetry?: () => void; isEmpty?: boolean; children?: React.ReactNode }) {
+      useReportEmpty(!!isEmpty && !isLoading && !isError);
+      return <section aria-label={title}>{(subtitle || currency) && <p data-testid="tile-subtitle">{[subtitle, currency].filter(Boolean).join(' · ')}</p>}{action}{isError && !isLoading ? <p>dashboard.tiles.loadError<button type="button" onClick={() => onRetry?.()}>buttons.retry</button></p> : children}</section>;
     },
   };
 });
@@ -598,6 +598,37 @@ describe('BudgetSection budget tiles', () => {
 
     fireEvent.click(within(tile).getByRole('tab', { name: 'operations.scope.capex' }));
     expect(await within(tile).findByText('Capex grows')).toBeInTheDocument();
+  });
+
+  it('shows its error with a retry when the increases are refused, never "No increases"', async () => {
+    rankByIncrease();
+    const answer = post.getMockImplementation() as (path: string, body: any) => Promise<any>;
+    let refused = true;
+    post.mockImplementation(async (path: string, body: any) => {
+      if (refused && body.spec?.having?.[0]?.measure === 'delta') throw Object.assign(new Error('refused'), { response: { status: 409, data: { code: 'tenant_resetting' } } });
+      return answer(path, body);
+    });
+    renderPage();
+    const tile = await screen.findByRole('region', { name: TOP_INCREASES });
+    const retry = await within(tile).findByRole('button', { name: 'buttons.retry' });
+    expect(tile).toHaveTextContent('dashboard.tiles.loadError');
+    expect(within(tile).queryByText('dashboard.noIncreases')).not.toBeInTheDocument();
+
+    refused = false;
+    fireEvent.click(retry);
+    expect(await within(tile).findByText('Opex grows')).toBeInTheDocument();
+  });
+
+  it('says there is no increase when the answer is empty', async () => {
+    rankByIncrease();
+    const answer = post.getMockImplementation() as (path: string, body: any) => Promise<any>;
+    post.mockImplementation(async (path: string, body: any) => (body.spec?.having?.[0]?.measure === 'delta'
+      ? { data: { groups: [], others: null, total: { keys: [], count: 0, values: {}, unknown: {} }, groupCount: 0, reportingCurrency: null } }
+      : answer(path, body)));
+    renderPage();
+    const tile = await screen.findByRole('region', { name: TOP_INCREASES });
+    expect(await within(tile).findByText('dashboard.noIncreases')).toBeInTheDocument();
+    expect(within(tile).queryByRole('button', { name: 'buttons.retry' })).not.toBeInTheDocument();
   });
 
   it('formats the amounts in the interface language', async () => {

@@ -1391,7 +1391,7 @@
       "loadingData": "Chargement des données…",
       "run": "Exécuter",
       "noDataForYear": "Aucune donnée KPI disponible pour l'année sélectionnée.",
-      "warningsTitle": "Certaines ventilations ont été ignorées",
+      "warningsTitle": "Avertissements",
       "keyTable": "Tableau clé",
       "summaryTable": "Tableau récapitulatif",
       "chart": "Graphique",
@@ -1413,6 +1413,7 @@
         "driverSumZero": "La somme des valeurs de l'inducteur doit être positive.",
         "companiesUnavailable": "Certaines sociétés ne sont pas disponibles pour la ventilation manuelle.",
         "turnoverRate": "Pas de taux de change pour le chiffre d'affaires des sociétés sélectionnées.",
+        "turnoverRatioFxMissing": "{{company}} reçoit bien sa part des coûts. Seul son ratio Coûts IT vs chiffre d'affaires manque : pas de taux de change {{currency}} vers {{reportingCurrency}} pour {{year}}.",
         "provideDriver": "Fournissez {{driver}} pour les sociétés sélectionnées."
       },
       "unnamedAccount": "Compte sans nom",
