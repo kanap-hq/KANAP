@@ -162,7 +162,7 @@ View cost allocations across all companies with summary KPIs and intercompany fl
 | IT costs per user | Amount divided by headcount |
 | IT costs per IT user | Amount divided by IT users |
 
-A totals row is pinned at the bottom.
+A totals row is pinned at the bottom. Each ratio of the totals row sets the cost of the companies that have the figure (turnover, headcount or IT users) against that figure.
 
 ### Export
 
