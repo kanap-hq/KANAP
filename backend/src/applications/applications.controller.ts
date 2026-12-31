@@ -29,7 +29,7 @@ import { RATE_LIMITS } from '../common/rate-limit';
 import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
-import { RecordTasksRoute } from '../tasks/record-tasks-access';
+import { RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import {
   ParticipationAccessScope,
@@ -384,7 +384,7 @@ export class ApplicationsController {
     return this.tasks.listRelatedTasksForApplication(String((app as any).id), query, {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
-      accessScope: await this.readTaskScope(ctx),
+      accessScope: await recordTasksScope(ctx, 'read'),
       viewer: incidentViewerFromContext(ctx),
     });
   }
@@ -401,7 +401,7 @@ export class ApplicationsController {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
       userId: ctx.userId ?? null,
-      accessScope: await this.readTaskScope(ctx),
+      accessScope: await recordTasksScope(ctx, 'link'),
     });
   }
 
