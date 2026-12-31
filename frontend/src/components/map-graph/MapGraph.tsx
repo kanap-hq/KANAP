@@ -4,6 +4,7 @@ import { Box, useTheme } from '@mui/material';
 import type { Theme } from '@mui/material/styles';
 import { useTranslation } from 'react-i18next';
 import { formatDocumentDate } from '../../lib/dateFormat';
+import { downloadSvgAsPng } from '../../utils/svgToPng';
 import { resolveKanapPalette } from '../../pages/tasks/theme/taskDetailTokens';
 
 /** The outline of a node: a rectangle around its centre, or a square standing on a corner. */
@@ -75,7 +76,8 @@ export type GraphControlsApi = {
   zoomOut: () => void;
   snapToGrid: (gridSize?: number) => void;
   exportSvg: () => void;
-  exportPng: () => void;
+  /** Rejects when the browser cannot write the picture. */
+  exportPng: () => Promise<void>;
 };
 
 /** What the frame of a map gives its drawing. */
@@ -487,7 +489,7 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
           document.body.removeChild(link);
           URL.revokeObjectURL(url);
         },
-        exportPng: () => {
+        exportPng: async () => {
           if (!svgRef.current) return;
           const svgEl = svgRef.current;
           const gEl = svgEl.querySelector('g');
@@ -532,60 +534,10 @@ export default function MapGraph<N extends MapNode, L extends MapLink<N>>({
 
           const svgString = serialize(clonedSvg, minX, minY, worldWidth, worldHeight, scale);
 
-          const canvasScale = deviceScale;
-          const canvasWidth = exportWidth * canvasScale;
-          const canvasHeight = exportHeight * canvasScale;
-          const canvas = document.createElement('canvas');
-          canvas.width = canvasWidth;
-          canvas.height = canvasHeight;
-          const ctx = canvas.getContext('2d');
-
-          if (!ctx) return;
-          (ctx as any).imageSmoothingEnabled = false;
-          (ctx as any).imageSmoothingQuality = 'high';
-
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-          const dataUrl = URL.createObjectURL(svgBlob);
-
-          img.onload = () => {
-            ctx!.save();
-            ctx!.scale(canvasScale, canvasScale);
-            ctx!.fillStyle = paletteRef.current.background;
-            ctx!.fillRect(0, 0, exportWidth, exportHeight);
-            ctx!.drawImage(img, 0, 0);
-            ctx!.restore();
-
-            canvas.toBlob((blob) => {
-              if (blob) {
-                const url = URL.createObjectURL(blob);
-                const link = document.createElement('a');
-                link.href = url;
-                link.download = `${model.fileName}.png`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                URL.revokeObjectURL(url);
-              } else {
-                const pngUrl = canvas.toDataURL('image/png');
-                const link = document.createElement('a');
-                link.href = pngUrl;
-                link.download = `${model.fileName}.png`;
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-              }
-            }, 'image/png');
-            URL.revokeObjectURL(dataUrl);
-          };
-
-          img.onerror = (err) => {
-            console.error('PNG export - image load failed:', err);
-            URL.revokeObjectURL(dataUrl);
-          };
-
-          img.src = dataUrl;
+          await downloadSvgAsPng(
+            { svg: svgString, width: exportWidth, height: exportHeight, scale: deviceScale, background: paletteRef.current.background },
+            model.fileName,
+          );
         },
       });
     }

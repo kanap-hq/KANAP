@@ -116,20 +116,34 @@ describe('BudgetColumnsSettingsPage', () => {
     vi.useRealTimers();
   });
 
-  it('lists the five columns in the fixed order, with the standard names and the file names, and no Save or Reset', async () => {
+  it('lists the five columns in the fixed order, with the standard names, and no Save or Reset', async () => {
     renderPage();
     await waitForSetting();
 
     const placeholders = [1, 2, 3, 4, 5].map((p) => row(p).getByRole('textbox').getAttribute('placeholder'));
     expect(placeholders).toEqual(['Budget', 'Revision', 'Forecast', 'Actuals', 'Expected landing']);
-    expect(row(1).getByText('In files: planned')).toBeInTheDocument();
-    expect(row(5).getByText('In files: expected_landing')).toBeInTheDocument();
     // Forecast is hidden by default; every column follows the spread and the lines; Budget is the default.
     expect(row(3).getByRole('checkbox', { name: 'Show Forecast' })).not.toBeChecked();
     expect(row(4).getByRole('checkbox', { name: 'Actuals follows the spread and the lines' })).toBeChecked();
     expect(row(1).getByRole('radio')).toBeChecked();
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+  });
+
+  it('gives under each name the header of the column in the budget file, for the current year, whatever the column is called', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2031, 5, 15) });
+    stored = { ...DEFAULT_BUDGET_COLUMNS, labels: { ...DEFAULT_BUDGET_COLUMNS.labels, planned: 'Initial budget' } };
+    renderPage();
+    await waitForSetting();
+
+    expect(row(1).getByRole('textbox')).toHaveValue('Initial budget');
+    expect([1, 2, 3, 4, 5].map((p) => row(p).getByText(/^In files: /).textContent)).toEqual([
+      'In files: budget_2031',
+      'In files: revision_2031',
+      'In files: forecast_2031',
+      'In files: actual_2031',
+      'In files: landing_2031',
+    ]);
   });
 
   it('explains Default and Follows in info tooltips on their headers, not in lines under the table', async () => {

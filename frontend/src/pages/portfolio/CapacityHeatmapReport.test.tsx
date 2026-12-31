@@ -3,8 +3,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../i18n';
+import { KanapDialogProvider } from '../../components/design';
 import { ThemeModeProvider, createAppTheme } from '../../config/ThemeContext';
 import CapacityHeatmapReport from './CapacityHeatmapReport';
 
@@ -28,6 +29,9 @@ const get = vi.fn();
 vi.mock('../../api', () => ({ default: { get: (...args: any[]) => get(...args) } }));
 vi.mock('../../components/reports/ReportGrid', () => ({ default: () => <div data-testid="grid" /> }));
 
+const downloadSvgAsPng = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/svgToPng', () => ({ downloadSvgAsPng }));
+
 const TEAMS = [{ id: 'team-1', name: 'Cheese makers' }, { id: 'team-2', name: 'Infrastructure' }];
 
 function renderReport() {
@@ -40,9 +44,11 @@ function renderReport() {
     <QueryClientProvider client={client}>
       <ThemeModeProvider>
         <ThemeProvider theme={createAppTheme('light')}>
-          <MemoryRouter>
-            <CapacityHeatmapReport />
-          </MemoryRouter>
+          <KanapDialogProvider>
+            <MemoryRouter>
+              <CapacityHeatmapReport />
+            </MemoryRouter>
+          </KanapDialogProvider>
         </ThemeProvider>
       </ThemeModeProvider>
     </QueryClientProvider>,
@@ -92,5 +98,42 @@ describe('CapacityHeatmapReport filters', () => {
       fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: i18n.t(`portfolio:statuses.project.${value}`) }));
     }
     await waitFor(() => expect(lastParams().statuses).toBe(defaults));
+  });
+});
+
+describe('CapacityHeatmapReport picture', () => {
+  const exportPicture = async () => {
+    renderReport();
+    await waitFor(() => expect(lastParams()).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('ops:reports.shared.exportChartPng') }));
+    await waitFor(() => expect(downloadSvgAsPng).toHaveBeenCalled());
+  };
+
+  beforeEach(() => {
+    get.mockReset();
+    downloadSvgAsPng.mockReset();
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('gives a drawing that reads as XML when a style sheet holds a picture', async () => {
+    const sheet = document.createElement('style');
+    sheet.textContent = '.grid { --checked: url("data:image/svg+xml;utf8,<svg xmlns=\'x\'>&</svg>"); }';
+    document.head.appendChild(sheet);
+    try {
+      await exportPicture();
+      const { svg } = downloadSvgAsPng.mock.calls[0][0];
+      expect(svg).toContain('--checked');
+      expect(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelector('parsererror')?.textContent).toBeUndefined();
+    } finally {
+      sheet.remove();
+    }
+  });
+
+  it('says so when the picture cannot be written', async () => {
+    downloadSvgAsPng.mockRejectedValue(new Error('no picture'));
+    await exportPicture();
+    expect(await screen.findByText(i18n.t('common:messages.exportFailed'))).toBeInTheDocument();
   });
 });
