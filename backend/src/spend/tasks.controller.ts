@@ -76,6 +76,15 @@ async function linkedOfRequest(req: any): Promise<{ linkedReads: LinkedReads; li
   };
 }
 
+const RELATED_TYPES: RelatedType[] = ['spend_item', 'contract', 'project', 'incident', null];
+
+/** The type of record a body gives the task, null for none; 400 for any other value. */
+function relatedTypeOf(body: any): RelatedType {
+  const type = (body?.related_object_type ?? null) as RelatedType;
+  if (!RELATED_TYPES.includes(type)) throw new BadRequestException('Invalid related_object_type');
+  return type;
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('tasks')
 export class TasksController {
@@ -457,12 +466,8 @@ export class TasksController {
       throw new BadRequestException('related_object_type and related_object_id are required');
     }
 
-    const nextType = (body?.related_object_type ?? null) as RelatedType;
+    const nextType = relatedTypeOf(body);
     const nextId = (body?.related_object_id ?? null) as string | null;
-    const allowed: RelatedType[] = ['spend_item', 'contract', 'project', 'incident', null];
-    if (!allowed.includes(nextType)) {
-      throw new BadRequestException('Invalid related_object_type');
-    }
     if (nextType === null && nextId !== null) {
       throw new BadRequestException('related_object_id must be null when related_object_type is null');
     }
@@ -485,7 +490,8 @@ export class TasksController {
   @RequireLevel('tasks', 'member')
   @Patch(':id')
   async updateTask(@Param('id') idOrRef: string, @Body() body: any, @Req() req: any) {
-    if (Object.prototype.hasOwnProperty.call(body ?? {}, 'related_object_type') && body?.related_object_type === 'project') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('A task change is required');
+    if (relatedTypeOf(body) === 'project') {
       throw new BadRequestException('Use /portfolio/projects/:projectId/tasks/:taskId to target a project');
     }
     const id = await this.resolve(idOrRef, req);

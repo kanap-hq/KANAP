@@ -444,10 +444,29 @@ async function testMoveToARecord() {
   });
 }
 
+/** A body that gives no known type of record, or none at all, is refused as a bad request, whoever sends it. */
+async function testUnknownRecordType() {
+  await inRolledBackTransaction(async (runner) => {
+    const s = await seedSpace(runner, 'unknown-type');
+    const { tasksPage } = controllers();
+    await collect(async (check) => {
+      for (const person of ['tasksOnly', 'member'] as const) {
+        const patch = async (sent: unknown) => (await send(runner, s, person, tasksPage, 'updateTask', 'PATCH', (req) => tasksPage.updateTask(s.standalone, sent, req))).status;
+        for (const type of ['foo', 'request', '', { a: 1 }, ['contract']]) {
+          check(`${person}: type ${JSON.stringify(type)}`, await patch({ related_object_type: type, related_object_id: s.records.contract }), 400);
+        }
+        for (const sent of [undefined, null, [], 'text']) check(`${person}: body ${JSON.stringify(sent)}`, await patch(sent), 400);
+        check(`${person}: no record`, await patch({ related_object_type: null, related_object_id: null, title: 'Kept alone' }), 200);
+      }
+    });
+  });
+}
+
 void runSpecs('record-tasks-rights.integration.spec', [
   ['testRightsMatrix', testRightsMatrix],
   ['testBusinessContributor', testBusinessContributor],
   ['testTaskOfTheAddress', testTaskOfTheAddress],
   ['testLimitedDataAccess', testLimitedDataAccess],
   ['testMoveToARecord', testMoveToARecord],
+  ['testUnknownRecordType', testUnknownRecordType],
 ]);
