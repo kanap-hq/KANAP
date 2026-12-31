@@ -98,7 +98,7 @@ const content: SecurityContent = {
     bullets: [
       'Niveaux lecteur, contributeur, membre et administrateur par module',
       'Rôle d\'administrateur de l\'espace de travail, distinct des administrateurs de module',
-      'SSO via Microsoft Entra ID (OIDC) en cloud et auto-hébergé',
+      'SSO via Microsoft Entra ID ou votre serveur OpenID Connect, en cloud et auto-hébergé',
       'Authentification locale par mot de passe avec Argon2 + flux optionnel de réinitialisation',
       "Les tentatives de connexion sont limitées par adresse IP : 60 demandes de connexion par mot de passe et 60 demandes de connexion Microsoft par minute. Après 5 échecs de mot de passe sur un compte depuis une adresse IP en 15 minutes, cette adresse attend 15 minutes avant de pouvoir réessayer ce compte. Derrière un reverse proxy, les limites comptent l'adresse IP de chaque utilisateur",
       "Les jetons de session ne sont acceptés que dans l'unique algorithme de signature avec lequel Kadratis les émet",
@@ -153,7 +153,7 @@ const content: SecurityContent = {
     title: 'Auto-hébergement',
     body: 'Vous choisissez l’infrastructure et assurez l’exploitation. Le support standard et le support Entreprise sont tous deux disponibles sur site.',
     bullets: [
-      "Le code source complet est public, et vous le construisez et l'exécutez vous-même avec Docker Compose",
+      "Le code source complet est public, et vous l'exécutez vous-même avec Docker Compose ou Kubernetes, à partir des images publiées ou construites par vos soins",
       "Aucun appel sortant obligatoire pour les fonctions de base, Kadratis peut donc tourner sans accès internet",
       "Vous choisissez où il tourne et comment il est sauvegardé",
       "Les fonctions d'IA n'utilisent que le fournisseur de modèle configuré par votre administrateur",

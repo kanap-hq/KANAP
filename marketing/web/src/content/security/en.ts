@@ -98,7 +98,7 @@ const content: SecurityContent = {
     bullets: [
       'Reader, contributor, member and admin levels per module',
       'Workspace-level admin role separate from module admins',
-      'SSO via Microsoft Entra ID (OIDC) on both cloud and self-hosted',
+      'SSO via Microsoft Entra ID or your OpenID Connect server, on both cloud and self-hosted',
       'Local password authentication with Argon2 + optional password reset flows',
       'Sign-in attempts are limited per IP address: 60 password sign-in requests and 60 Microsoft sign-in requests per minute. After 5 failed password attempts on one account from one IP address within 15 minutes, that address waits 15 minutes before it can try that account again. Behind a reverse proxy, the limits count each user\'s own IP address',
       'Session tokens are accepted only in the one signing algorithm Kadratis issues them with',
@@ -153,7 +153,7 @@ const content: SecurityContent = {
     title: 'Self-hosting',
     body: 'You choose and run the infrastructure. Standard support and Enterprise support are both available for self-hosted installations.',
     bullets: [
-      'The full source is public, and you build and run it yourself with Docker Compose',
+      'The full source is public, and you run it yourself with Docker Compose or Kubernetes, from the published images or your own builds',
       'No mandatory outbound calls for core functions, so Kadratis can run without internet access',
       'You choose where it runs and how it is backed up',
       'AI features use only the model provider your administrator configures',

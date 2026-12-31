@@ -33,7 +33,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Air-Gap-freundlich',
-        body: 'Docker-Compose-Deployment läuft in eingeschränkten Netzen. Sie bauen die Images aus dem öffentlichen Quellcode, und nach dem Bau machen sie keine zwingenden ausgehenden Aufrufe für Kernfunktionen.',
+        body: 'Docker-Compose-Deployment läuft in eingeschränkten Netzen. Sie laden die veröffentlichten Images herunter oder bauen sie aus dem öffentlichen Quellcode. Nach der Installation machen sie keine zwingenden ausgehenden Aufrufe für Kernfunktionen.',
       },
       {
         title: 'Ihr Takt',
@@ -58,13 +58,13 @@ const content: OnPremContent = {
 
   deploy: {
     eyebrow: 'In Minuten installiert',
-    title: 'Ein Prompt.\nFünfzehn Minuten.',
+    title: 'Ein Prompt.\nUnter zwanzig Minuten.',
     intro:
-      "Ein KI-Coding-Agent liest unsere Dokumentation, installiert alle Abhängigkeiten und konfiguriert den gesamten Stack (Docker, PostgreSQL 16, MinIO, nginx, Let's Encrypt) auf einem frischen Ubuntu-Server. Sie fügen einen Prompt ein, bestätigen die Schritte und melden sich an.",
+      "Ein KI-Coding-Agent liest unsere Dokumentation, installiert alle Abhängigkeiten und konfiguriert den gesamten Stack (Docker, PostgreSQL, RustFS, nginx und TLS-Zertifikat) auf einem frischen Ubuntu-Server. Sie fügen einen Prompt ein, bestätigen die Schritte und melden sich an.",
     steps: [
       {
         title: 'Frischen Server vorbereiten',
-        body: "Ein frisch bereitgestellter Ubuntu 24.04 LTS Host mit sudo-Zugriff, ein DNS-A-Record, der Ihren Hostnamen darauf zeigt, und ausgehender Internetzugang für Pakete und Let's Encrypt. Installieren Sie Ihren KI-Coding-Agenten auf dem Server (Claude Code, Codex oder ähnliches).",
+        body: 'Ein frisch bereitgestellter Server mit Ubuntu 26.04 LTS (24.04 funktioniert ebenfalls), mindestens 4 GB RAM, sudo-Zugriff und ausgehendem Internetzugang während der Installation. Sie brauchen außerdem den Namen, unter dem Ihre Nutzer Kadratis öffnen, und das passende Zertifikat: Let’s Encrypt für einen öffentlichen Namen oder ein Zertifikat Ihrer internen Zertifizierungsstelle. Installieren Sie Ihren KI-Coding-Agenten auf dem Server (Claude Code, Codex oder ähnliches).',
       },
       {
         title: 'Temporär passwortloses sudo aktivieren',
@@ -73,7 +73,7 @@ const content: OnPremContent = {
       },
       {
         title: 'Den Install-Prompt einfügen',
-        body: 'Öffnen Sie Ihren Agenten und fügen Sie die Prompt-Vorlage aus der Doku ein, tragen Sie dann Hostname, Admin-E-Mail und (optional) Ihren E-Mail-Transport (Resend oder SMTP) ein. Der Agent liest die verlinkten Installationsseiten, installiert Docker, PostgreSQL 16 mit den nötigen Erweiterungen, MinIO, nginx und certbot, klont Kadratis nach /opt/kanap auf den Branch stable (immer die neueste veröffentlichte Version), generiert starke Zugangsdaten, baut die Images und startet die Container. Er richtet auch TLS und automatische Erneuerung ein. Vor jedem Befehl fragt der Agent zur Bestätigung.',
+        body: 'Öffnen Sie Ihren Agenten und fügen Sie die Prompt-Vorlage aus der Doku ein. Tragen Sie die Adresse von Kadratis, Ihre Admin-E-Mail, die Art des Zertifikats und optional Ihren E-Mail-Transport (Resend oder SMTP) ein. Der Agent folgt dem Installationsbeispiel des Handbuchs: Er installiert Docker, PostgreSQL und den Speicher RustFS, klont Kadratis nach /opt/kanap auf den Branch stable (immer die neueste veröffentlichte Version), generiert die Geheimnisse, lädt die Images herunter und startet die Container. Danach richtet er nginx und TLS ein und prüft das Ergebnis. Der Agent bittet um Bestätigung, bevor er Befehle ausführt.',
       },
       {
         title: 'Anmelden und absichern',
@@ -85,7 +85,7 @@ const content: OnPremContent = {
     manualOption: {
       label: 'Lieber die volle Kontrolle?',
       title: 'Manuelle Installation: Ihr Stack, Ihre Regeln.',
-      body: 'Bringen Sie Ihr eigenes PostgreSQL, Ihren S3-kompatiblen Speicher und Ihren Reverse-Proxy mit. Betreiben Sie es auf jedem Docker-fähigen Linux. Setzen Sie Kadratis in die Architektur, die Sie bereits betreiben, mit der Konfiguration, die zu Ihrer Umgebung passt. Gleiche Plattform, gleicher Code, jede Entscheidung in Ihrer Hand.',
+      body: 'Bringen Sie Ihr eigenes PostgreSQL, Ihren S3-kompatiblen Speicher und Ihren Reverse-Proxy mit. Betreiben Sie es auf jedem Docker-fähigen Linux oder mit unserem Helm-Chart auf Ihrem Kubernetes-Cluster. Setzen Sie Kadratis in die Architektur, die Sie bereits betreiben, mit der Konfiguration, die zu Ihrer Umgebung passt. Gleiche Plattform, gleicher Code, jede Entscheidung in Ihrer Hand.',
       ctaLabel: 'Anleitung zur manuellen Installation',
       ctaHref: 'https://doc.kadratis.com/on-premise/installation/',
     },
@@ -95,13 +95,13 @@ const content: OnPremContent = {
     title: 'Was Sie brauchen',
     intro: 'Bescheidene Anforderungen für eine Plattform, die die gesamte IT steuert.',
     items: [
-      { label: 'OS', value: 'Beliebiges Linux mit Docker (Ubuntu 22+, Debian 12+, RHEL 9+ empfohlen)' },
+      { label: 'OS', value: 'Beliebiges Linux mit Docker (Ubuntu 24.04+, Debian 12+, RHEL 9+ empfohlen)' },
       { label: 'CPU', value: '2 vCPU minimum · 4+ empfohlen für 50+ Nutzer' },
-      { label: 'RAM', value: '6 GB Minimum · 8 GB empfohlen' },
-      { label: 'Speicher', value: '20 GB für die Plattform + Datenzuwachs, plus S3-kompatibler Objektspeicher' },
-      { label: 'Datenbank', value: 'PostgreSQL 16+ mit citext, pgcrypto und uuid-ossp (von Ihnen bereitgestellt)' },
+      { label: 'RAM', value: '4 GB Minimum · 8 GB empfohlen, wenn PostgreSQL auf demselben Server läuft' },
+      { label: 'Speicher', value: 'Mindestens 10 GB für die Plattform + Datenzuwachs, plus S3-kompatibler Objektspeicher' },
+      { label: 'Datenbank', value: 'PostgreSQL 16+ mit citext, pgcrypto, uuid-ossp, pg_trgm und unaccent (von Ihnen bereitgestellt)' },
       { label: 'Netzwerk', value: 'HTTPS-Terminator Ihrer Wahl, nginx, Traefik, Cloud-LB' },
-      { label: 'Ausgehend (optional)', value: 'Wechselkurs-APIs (World Bank, exchangerate-api.com) · LLM-Provider für Kad und Agenten · Microsoft Entra für SSO · Resend oder Ihr SMTP-Relay für E-Mail · Websuche-Anbieter, falls aktiviert' },
+      { label: 'Ausgehend (optional)', value: 'Wechselkurs-APIs (World Bank, exchangerate-api.com) · LLM-Provider für Kad und Agenten · Microsoft Entra für SSO · Resend oder Ihr SMTP-Relay für E-Mail · Websuche-Anbieter · Quellen für Schwachstellen und Supportenden, falls aktiviert' },
     ],
   },
 
@@ -111,7 +111,7 @@ const content: OnPremContent = {
     items: [
       {
         title: 'Updates nach Plan',
-        body: 'Der Branch stable zeigt immer auf die neueste veröffentlichte Version. Für ein Update die neuen Changelog-Einträge lesen (zuerst die mit "Action required"), dann stable pullen und neu bauen. Eine bestimmte Version über ihren Tag pinnen und mit dem Backup vor dem Update auf den vorherigen Tag zurückgehen. Migrations laufen beim Boot, idempotent.',
+        body: 'Der Branch stable zeigt immer auf die neueste veröffentlichte Version. Für ein Update die neuen Changelog-Einträge lesen (zuerst die mit "Action required"), ein Backup erstellen, dann stable pullen und die neuen Images herunterladen. Eine bestimmte Version über ihren Tag pinnen und mit dem Backup vor dem Update auf den vorherigen Tag zurückgehen. Migrations laufen beim Boot, idempotent.',
       },
       {
         title: 'Backups mit Ihren eigenen Werkzeugen',
@@ -126,8 +126,8 @@ const content: OnPremContent = {
         body: 'Logo hochladen, Primärfarbe setzen. Die Admin-Branding-Seite funktioniert in Self-Hosting wie in Cloud.',
       },
       {
-        title: 'SSO über Entra ID',
-        body: 'Enterprise-SSO ist Teil der Plattform. Tragen Sie Ihre Entra-App-Registrierung in die Konfiguration ein und verbinden Sie sie dann in der Admin-Konsole.',
+        title: 'SSO über Entra ID oder OpenID Connect',
+        body: 'Enterprise-SSO ist Teil der Plattform. Verbinden Sie Microsoft Entra ID oder Ihren eigenen OpenID-Connect-Server, zum Beispiel Keycloak.',
       },
       {
         title: 'Kad und Agenten nach Ihren Regeln',
@@ -141,7 +141,7 @@ const content: OnPremContent = {
     body: 'Self-Hosting ist kostenlos. Sie können Support buchen und Ihre eigene Infrastruktur behalten.',
     bullets: [
       'Standardsupport für 2.490 € netto pro Jahr. Bevorzugter E-Mail-Support für den Produktivbetrieb, Antwort bei blockierenden Vorfällen innerhalb eines Arbeitstags und 90 Tage Support pro Version.',
-      'Enterprise-Support für 12.490 € netto pro Jahr. Wir betreuen Produktion und Abnahmeumgebung, beginnen bei blockierenden Vorfällen innerhalb von 4 Geschäftsstunden mit der Bearbeitung, unterstützen Versionen ein Jahr und verfassen individuelle Update-Hinweise für Ihre Installation.',
+      'Enterprise-Support für 12.490 € netto pro Jahr, Standardinstallation inklusive. Wir betreuen Produktion und Abnahmeumgebung, beginnen bei blockierenden Vorfällen innerhalb von 4 Geschäftsstunden mit der Bearbeitung, unterstützen Versionen ein Jahr und verfassen individuelle Update-Hinweise für Ihre Installation.',
     ],
     ctaLabel: 'Supportangebote vergleichen',
     ctaHref: '/offer',
@@ -149,7 +149,7 @@ const content: OnPremContent = {
 
   cta: {
     title: 'Bereit für Self-Hosting?',
-    body: 'Repo klonen, den Branch stable auschecken und den Stack in unter zehn Minuten starten. Kein Konto nötig, kein Countdown, nur Open Source.',
+    body: 'Repo klonen, den Branch stable auschecken und den Stack in unter zwanzig Minuten starten. Kein Konto nötig, kein Countdown, nur Open Source.',
     primary: 'Von GitHub bereitstellen',
     secondary: 'Sprechen Sie mit uns',
   },

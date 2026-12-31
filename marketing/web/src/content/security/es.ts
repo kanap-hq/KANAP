@@ -98,7 +98,7 @@ const content: SecurityContent = {
     bullets: [
       'Niveles lector, colaborador, miembro y administrador por módulo',
       'Rol de administrador a nivel del espacio de trabajo, separado de los administradores de módulo',
-      'SSO vía Microsoft Entra ID (OIDC) tanto en nube como en autoalojado',
+      'SSO vía Microsoft Entra ID o su servidor OpenID Connect, tanto en nube como en autoalojado',
       'Autenticación local con contraseña usando Argon2 + flujos opcionales de restablecimiento de contraseña',
       'Los intentos de inicio de sesión se limitan por dirección IP: 60 solicitudes de inicio de sesión con contraseña y 60 solicitudes de inicio de sesión con Microsoft por minuto. Tras 5 intentos fallidos de contraseña en una cuenta desde una dirección IP en 15 minutos, esa dirección espera 15 minutos antes de volver a intentarlo con esa cuenta. Detrás de un proxy inverso, los límites cuentan la dirección IP de cada usuario',
       'Los tokens de sesión solo se aceptan con el único algoritmo de firma con el que Kadratis los emite',
@@ -153,7 +153,7 @@ const content: SecurityContent = {
     title: 'Autoalojamiento',
     body: 'Usted elige y gestiona su infraestructura. Tanto el soporte estándar como el soporte Enterprise están disponibles para instalaciones en sus servidores.',
     bullets: [
-      'El código fuente completo es público, y usted lo construye y lo ejecuta con Docker Compose',
+      'El código fuente completo es público, y usted lo ejecuta con Docker Compose o Kubernetes, con las imágenes publicadas o las que usted construya',
       'Ninguna llamada saliente obligatoria para las funciones básicas, así que Kadratis puede funcionar sin acceso a internet',
       'Usted decide dónde se ejecuta y cómo se respalda',
       'Las funciones de IA usan solo el proveedor de modelos que configura su administrador',

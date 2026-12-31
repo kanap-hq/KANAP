@@ -240,6 +240,8 @@ function resolveHref(href: string): string {
   }
 
   .mk-deploy-step__body {
+    /* Lets the command scroll in its own block on a phone. */
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 8px;

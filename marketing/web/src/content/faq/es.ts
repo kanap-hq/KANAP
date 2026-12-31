@@ -67,7 +67,7 @@ const content: FaqContent = {
         },
         {
           q: '¿Qué añade el soporte Enterprise?',
-          a: 'Por 12 490 € al año sin IVA, el contrato cubre producción y pruebas de aceptación en sus servidores o en la nube dedicada. Cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación. Cada trimestre revisamos nuestros compromisos de soporte, las próximas versiones y sus prioridades. El alojamiento en una infraestructura cualificada SecNumCloud tiene un coste adicional y se presupuesta por separado.',
+          a: 'Por 12 490 € al año sin IVA, el contrato cubre producción y pruebas de aceptación en sus servidores o en la nube dedicada. La instalación estándar está incluida. En la nube dedicada, entregamos su instancia. En sus servidores, guiamos a su equipo hasta la puesta en marcha en una máquina virtual dedicada, según el <a href="https://doc.kadratis.com/es/on-premise/installation-example/">procedimiento recomendado</a>. Las demás arquitecturas, la importación de datos y la formación se presupuestan por separado. Cubrimos cada versión durante un año y redactamos una nota de actualización para su instalación. Cada trimestre revisamos nuestros compromisos de soporte, las próximas versiones y sus prioridades. Estudiamos y tramitamos sus solicitudes de mejora con prioridad. El alojamiento en una infraestructura cualificada SecNumCloud tiene un coste adicional y se presupuesta por separado.',
         },
         {
           q: '¿Cómo se atiende una incidencia bloqueante con el soporte Enterprise?',

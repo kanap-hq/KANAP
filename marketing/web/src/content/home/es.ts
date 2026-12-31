@@ -172,7 +172,7 @@ const content: HomeContent = {
         body: 'Cada cambio registrado, incluidos los hechos con Kad, con el antes y el después. Las acciones del agente tienen su propio historial.',
       },
       {
-        title: 'SSO con Microsoft Entra ID',
+        title: 'SSO con Entra ID u OpenID Connect',
         body: 'Inicio de sesión único para la empresa: una sola identidad para toda la organización.',
       },
     ],

@@ -172,7 +172,7 @@ const content: HomeContent = {
         body: "Chaque changement tracé, y compris ceux faits via Kad, avec l'avant et l'après. Les actions de l'agent ont leur propre historique.",
       },
       {
-        title: 'SSO via Microsoft Entra ID',
+        title: 'SSO via Entra ID ou OpenID Connect',
         body: "Authentification unique pour l'entreprise : un seul identifiant pour toute l'organisation.",
       },
     ],

@@ -172,7 +172,7 @@ const content: HomeContent = {
         body: 'Every change logged, including those made through Kad, with before and after. Agent actions have their own activity history.',
       },
       {
-        title: 'SSO with Microsoft Entra ID',
+        title: 'SSO with Entra ID or OpenID Connect',
         body: 'Enterprise single sign-on: one identity across the organization.',
       },
     ],

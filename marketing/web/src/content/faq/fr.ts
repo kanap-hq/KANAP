@@ -46,7 +46,7 @@ const content: FaqContent = {
         },
         {
           q: 'Quelle est la différence entre cloud et auto-hébergé ?',
-          a: 'En auto-hébergement, vous gérez l’infrastructure, les mises à jour et les sauvegardes. Avec Kadratis Cloud, nous nous en chargeons. Le cloud mutualisé inclut le support standard. Le support Entreprise inclut au choix une instance de production dédiée ou la prise en charge de votre installation sur site.',
+          a: 'En auto-hébergement, vous gérez l’infrastructure, les mises à jour et les sauvegardes. Avec Kadratis Cloud, nous nous en chargeons. Le cloud mutualisé inclut le support standard. Le support Entreprise couvre votre installation sur site ou inclut une instance de production dédiée.',
         },
         {
           q: 'Où sont hébergées mes données et mes sauvegardes ?',
@@ -67,7 +67,7 @@ const content: FaqContent = {
         },
         {
           q: 'Que change le support Entreprise ?',
-          a: 'Pour 12 490 € HT par an, votre contrat couvre la production et la recette, sur site ou en cloud dédié. Les versions sont couvertes un an. Une note de mise à jour est rédigée pour votre installation. Chaque trimestre, nous faisons le point sur les engagements de support, les prochaines versions et vos priorités d’évolution. L’hébergement sur une infrastructure qualifiée SecNumCloud est une option payante sur devis.',
+          a: 'Pour 12 490 € HT par an, votre contrat couvre la production et la recette, sur site ou en cloud dédié. L’installation standard est comprise. En cloud dédié, nous livrons votre instance. Sur site, nous guidons votre équipe jusqu’à la mise en service, sur une machine virtuelle dédiée, selon la <a href="https://doc.kadratis.com/fr/on-premise/installation-example/">procédure recommandée</a>. Les autres architectures, la reprise de données et la formation font l’objet d’une prestation à part. Les versions sont couvertes un an. Une note de mise à jour est rédigée pour votre installation. Chaque trimestre, nous faisons le point sur les engagements de support, les prochaines versions et vos priorités d’évolution. Vos demandes d’évolution sont étudiées et traitées en priorité. L’hébergement sur une infrastructure qualifiée SecNumCloud est une option payante sur devis.',
         },
         {
           q: 'Comment un incident bloquant est-il traité en Entreprise ?',

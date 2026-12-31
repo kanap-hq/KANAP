@@ -95,6 +95,7 @@ const content: OfferContent = {
         },
         {
           features: [
+            'Installation standard comprise, sans supplément',
             'Point trimestriel sur les engagements de support, les prochaines versions et vos priorités d’évolution',
             'Vos demandes d’évolution étudiées en priorité',
             { label: 'Une note de mise à jour rédigée spécifiquement pour votre installation', highlight: true },
@@ -109,7 +110,7 @@ const content: OfferContent = {
         question: 'Qui héberge Kadratis ?',
         selfHosted: {
           title: 'Vous, sur vos serveurs',
-          description: 'Nous adaptons nos engagements de service à votre installation.',
+          description: 'Nous accompagnons votre équipe jusqu’à la mise en service, selon la méthode d’installation recommandée.',
         },
         cloud: {
           title: 'Nous, sur Kadratis Cloud dédié',
@@ -152,7 +153,7 @@ const content: OfferContent = {
       subtitle: 'Payant · facturé à la journée',
       body: 'Assuré par un DSI expérimenté, qui connaît vos enjeux de l\'intérieur. Aide optionnelle pour tirer plus de valeur de Kadratis : audit du SI, CIO advisory, fonctionnalités développées pour vous. La journée de conseil coûte 1 190 € hors contrat et 950 € avec un contrat de support ou d’hébergement.',
       items: [
-        'Installation, configuration, onboarding, formation',
+        'Installation sur mesure, configuration, onboarding, formation',
         'Audit du SI',
         'CIO advisory sur votre modèle de gouvernance IT',
         'Développement de fonctionnalités spécifiques à vos besoins',

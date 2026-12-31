@@ -2,6 +2,8 @@
 
 Kadratis lässt sich On-Premise im **Single-Tenant-Modus** betreiben, mit Docker Compose auf einem Server oder mit Helm auf einem Kubernetes-Cluster. Sie stellen PostgreSQL, einen S3-kompatiblen Speicher und einen TLS-Reverse-Proxy bereit. Um den Rest kümmert sich Kadratis: Die Migrationen laufen automatisch, Mandant und Admin-Benutzer werden beim ersten Start angelegt. Es gibt keine Begrenzung der Benutzerzahl.
 
+**Empfohlene Installation.** Eine dedizierte virtuelle Linux-Maschine, auf der Kadratis mit Docker Compose, PostgreSQL, der Speicher und der Reverse-Proxy laufen, wie im [Installationsbeispiel](installation-example.md) beschrieben.
+
 ## Leitfäden
 
 - **[Installation](installation.md):** Voraussetzungen, Name und Zertifikat, Klonen, Konfigurieren, Images herunterladen und Starten

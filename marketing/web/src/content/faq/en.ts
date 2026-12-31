@@ -66,7 +66,7 @@ const content: FaqContent = {
         },
         {
           q: 'What does Enterprise support add?',
-          a: 'For €12,490 a year excluding VAT, your contract covers production and user acceptance testing on your premises or in a dedicated cloud. We support each version for one year and write release notes for your installation. We review our support commitments, upcoming releases and your priorities with you every quarter. Hosting on SecNumCloud-qualified infrastructure is a paid option quoted separately.',
+          a: 'For €12,490 a year excluding VAT, your contract covers production and user acceptance testing on your premises or in a dedicated cloud. Standard installation is included. In a dedicated cloud, we deliver your instance. On your own servers, we guide your team through to go-live on a dedicated virtual machine, following the <a href="https://doc.kadratis.com/on-premise/installation-example/">recommended procedure</a>. Other architectures, data import and training are quoted separately. We support each version for one year and write release notes for your installation. We review our support commitments, upcoming releases and your priorities with you every quarter. We review and handle your enhancement requests as a priority. Hosting on SecNumCloud-qualified infrastructure is a paid option quoted separately.',
         },
         {
           q: 'How do you handle blocking incidents under Enterprise support?',
