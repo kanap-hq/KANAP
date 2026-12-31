@@ -787,23 +787,23 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
       path: `/portfolio/projects/PRJ-5/costs/lines/${line.id}/effort/preview`,
     });
     assert.equal(preview.status, 201);
-    assert.equal(preview.body.funded_days, 9);
+    assert.equal(preview.body.funded_days, 48);
     assert.equal(line.years.find(row => row.year === year - 1)?.line_amount, name === 'Jan' ? 180000 : 152000);
     for (const row of preview.body.years) {
-      assert.equal(row.funded_days, row.year === year - 1 ? 3 : row.year === year ? 6 : 0);
+      assert.equal(row.funded_days, row.year === year - 1 ? 16 : row.year === year ? 32 : 0);
     }
-    assert.ok(Math.abs(person.years.reduce((sum, row) => sum + row.estimate_days, 0) - 9) < 0.02);
+    assert.ok(Math.abs(person.years.reduce((sum, row) => sum + row.estimate_days, 0) - 48) < 0.02);
     for (const row of line.years) {
-      const days = row.year === year - 1 ? 3 : row.year === year ? 6 : 0;
+      const days = row.year === year - 1 ? 16 : row.year === year ? 32 : 0;
       assert.deepEqual(row.share, days ? { amount: days * rate } : { pct: 0 });
     }
-    assert.equal(line.years.reduce((sum, row) => sum + row.amount, 0), 9 * rate);
+    assert.equal(line.years.reduce((sum, row) => sum + row.amount, 0), 48 * rate);
     for (const measure of ['estimate', 'at_completion'] as const) {
       const time: number = person.years.reduce((sum, row) => sum + row[measure], 0);
       const rest: number = line.years.reduce((sum, row) => sum + (row.counted?.[measure] ?? row.amount), 0);
       // The service rounds each year's time to whole euros before subtracting it from the line.
-      assert.ok(Math.abs(time - 9 * rate) <= 1, `${name}: nine days in ${measure}`);
-      assert.equal(time + rest, Math.max(time, 9 * rate), `${name}: no double counting in ${measure}`);
+      assert.ok(Math.abs(time - 48 * rate) <= 1, `${name}: forty-eight days in ${measure}`);
+      assert.equal(time + rest, Math.max(time, 48 * rate), `${name}: no double counting in ${measure}`);
     }
   }
   const shared = store.lines[0];
@@ -818,17 +818,18 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
 
   assert.equal(workday.budget.state, 'frozen');
   assert.equal(workday.budget.incomplete, null);
-  // HCM, shared staffing, 30 internal days and nine days per contractor. Up to one euro per person
+  // HCM, shared staffing, 82 internal days and 48 days per contractor. Up to one euro per person
   // from rounding their time over the project's two or three fiscal years.
-  const budget = 230000 + 72000 + 30 * 480 + 9 * (880 + 1050);
+  const budget = 230000 + 72000 + 82 * 480 + 48 * (880 + 1050);
   assert.ok(Math.abs(workday.budget.baseline.total - budget) <= 4);
   assert.ok(Math.abs(workday.totals.reduce((sum, row) => sum + row.at_completion, 0) - (budget + 12000)) <= 4);
   assert.deepEqual(workday.items.map((item) => item.label), [await datasetText(language, 'Workday payroll training')]);
   assert.ok(workday.items[0].category_id);
   assert.ok(workday.budget.variance?.causes.some((cause) => cause.kind === 'item' && cause.amount === 12000));
   const time = await get<Array<{ logged_at: string }>>('projects/PRJ-5/time-entries');
-  assert.equal(new Set(time.map((entry) => entry.logged_at.slice(0, 7))).size, 6);
-  assert.equal(workday.totals.reduce((sum, row) => sum + row.actual, 0), 3 * (880 + 1050) + 6 * 480);
+  // The month of the load has no time yet on its first days.
+  assert.ok(new Set(time.map((entry) => entry.logged_at.slice(0, 7))).size >= 5);
+  assert.equal(workday.totals.reduce((sum, row) => sum + row.actual, 0), 30 * (880 + 1050) + 42 * 480);
 
   const cave = await get<ProjectCosts>('projects/PRJ-16/costs');
   const demand = await get<RecordCosts>('requests/REQ-3/costs');
@@ -837,11 +838,11 @@ async function checkPortfolioCosts(port: number, host: string, token: string, la
   assert.equal(cave.budget.incomplete, null);
   assert.equal(cave.budget.baseline.lines[0].id, demand.lines[0].id);
   assert.ok(cave.budget.baseline.total > 65000, 'the frozen budget includes the line and estimated time');
-  assert.equal(cave.totals.reduce((sum, row) => sum + row.actual, 0), 8 * 480);
+  assert.equal(cave.totals.reduce((sum, row) => sum + row.actual, 0), 108 * 480);
 }
 
 /** Counts that a second load of the portfolio story must leave unchanged. */
-export async function portfolioFingerprint(tenantId: string): Promise<Record<string, number>> {
+export async function portfolioFingerprint(tenantId: string): Promise<Record<string, number | string>> {
   const [row] = await inTenant(tenantId, (m) => m.query(
     `SELECT
        (SELECT count(*)::int FROM portfolio_requests WHERE tenant_id = $1) AS requests,
@@ -865,7 +866,16 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
        (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1 AND priority_score IS NOT NULL) AS scored_projects,
        (SELECT count(*)::int FROM portfolio_project_dependencies WHERE tenant_id = $1) AS dependencies,
        (SELECT count(*)::int FROM portfolio_project_team WHERE tenant_id = $1) AS project_team,
-       (SELECT count(*)::int FROM portfolio_request_team WHERE tenant_id = $1) AS request_team`,
+       (SELECT count(*)::int FROM portfolio_request_team WHERE tenant_id = $1) AS request_team,
+       (SELECT count(*)::int FROM portfolio_projects WHERE tenant_id = $1) AS projects,
+       (SELECT count(*)::int FROM portfolio_project_time_entries WHERE tenant_id = $1)
+         + (SELECT count(*)::int FROM task_time_entries WHERE tenant_id = $1) AS time_entries,
+       (SELECT count(*)::int FROM portfolio_project_milestones WHERE tenant_id = $1) AS milestones,
+       (SELECT count(*)::int FROM portfolio_skills WHERE tenant_id = $1) AS skills,
+       (SELECT count(*)::int FROM portfolio_roadmap_versions WHERE tenant_id = $1) AS roadmap_versions,
+       (SELECT string_agg(item_number || ' ' || planned_start || ' ' || planned_end, ', ' ORDER BY item_number)
+          FROM portfolio_projects WHERE tenant_id = $1) AS project_dates,
+       (SELECT count(*)::int FROM department_metrics WHERE tenant_id = $1) AS department_headcounts`,
     [tenantId],
   ));
   return row;
@@ -874,11 +884,11 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
 /**
  * The portfolio first steps: every request scored and contrasted, the best one
  * converted into a full project, and a contributor profile behind every capacity line.
- * The roadmap's inputs: every open project scored and in the default mode (together), two
+ * The roadmap's inputs: every open project scored and in the default mode (together), four
  * dependencies, two deadlines and a "not before", people named on two requests, and one
  * contributor card left at the default availability, without a team.
  */
-export async function checkPortfolioStory(port: number, host: string, token: string, tenantId: string): Promise<Record<string, number>> {
+export async function checkPortfolioStory(port: number, host: string, token: string, tenantId: string): Promise<Record<string, number | string>> {
   const requests: Array<{ name: string; status: string; priority_score: string | null; criteria: number }> = await inTenant(tenantId, (m) => m.query(
     `SELECT name, status, priority_score::text AS priority_score,
             (SELECT count(*)::int FROM jsonb_object_keys(COALESCE(criteria_values, '{}'::jsonb))) AS criteria
@@ -932,8 +942,8 @@ export async function checkPortfolioStory(port: number, host: string, token: str
   assert.ok(project.estimated_it > 0 && project.estimated_business > 0, 'planned effort');
   assert.ok(project.actual_it > 0 && project.actual_business > 0, 'consumed effort');
   assert.ok(project.tasks >= 6, `${project.tasks} tasks`);
-  // The portfolio is dated from the week of the load: the earliest open task, 'Collect CaveGuard
-  // sensor history', is due months before it.
+  // The portfolio is dated from the week of the load: 'Model cave airflow and temperature' was due
+  // ten days before it.
   assert.ok(project.overdue >= 1, 'one task is overdue');
   assert.ok(project.phases >= 4, `${project.phases} phases`);
   assert.ok(project.it_team >= 1 && project.business_team >= 1, 'both teams');
@@ -954,7 +964,7 @@ export async function checkPortfolioStory(port: number, host: string, token: str
     [tenantId],
   ));
   assert.deepEqual(roadmap, {
-    unscored: 0, dependencies: 2, requests_with_people: 2, at_default: 1, without_team: 1, deadlines: 2, not_before: 1, not_together: 0,
+    unscored: 0, dependencies: 4, requests_with_people: 2, at_default: 1, without_team: 1, deadlines: 2, not_before: 1, not_together: 0,
   }, 'the roadmap inputs');
 
   const heatmap = await request(port, { method: 'GET', path: '/portfolio/reports/capacity-heatmap', host, token });

@@ -12,10 +12,11 @@ import { RoadmapResult, computeRoadmap } from '../services/portfolio-planning-ro
 // The sample portfolio (fixtures/fromage-co) tells the roadmap's story whatever the day it is
 // loaded: its dates move by whole weeks from the week of the load (scripts/lib/fixture-csv.mjs).
 // The input of the calculation is built here as the loader writes it and the roadmap reads it
-// (portfolio-story.mjs, the CSV files, the converted cave project), on three simulated days: a
-// Friday, a Thursday and a Monday. The loader sets no scheduling mode: every project takes the
-// default, "together" (collaborative); the settings are the default ones. AI Cheese Grading is simulated as the project it would become: effort from its
-// two time estimations by the rule of the conversion, its leads and named people, no progress.
+// (portfolio-story.mjs, the CSV files, the converted cave project), on three simulated days, in
+// January, June and December. The loader sets no scheduling mode: every project takes the default,
+// "together" (collaborative); the settings are the default ones. AI Cheese Grading is simulated as
+// the project it would become: effort from its two time estimations by the rule of the conversion,
+// its leads and named people, no progress.
 
 type Row = Record<string, string>;
 type Sides = { it: string[]; business: string[] };
@@ -56,17 +57,19 @@ type ScoresModule = {
 const importer = new Function('specifier', 'return import(specifier)') as <T>(specifier: string) => Promise<T>;
 const load = <T>(...parts: string[]) => importer<T>(pathToFileURL(backendPath(...parts)).href);
 const FIXTURES = backendPath('fixtures', 'fromage-co');
+const PROJECT_FILES = ['16-portfolio-projects.csv', '16b-portfolio-projects-next.csv'];
 const CAVE = 'Cave Climate Digital Twin';
 const GRADING = 'AI Cheese Grading';
 
-/** The days the spec loads the portfolio on: a Friday, a Thursday and a Monday. */
-const DAYS = ['2027-01-15', '2027-07-15', '2027-03-01'];
+/** The days the spec loads the portfolio on: a Friday in January, a Thursday in June, a Monday in December. */
+const DAYS = ['2027-01-15', '2027-06-10', '2027-12-06'];
 
-/** The order of the planning mock-up: started projects, then the others, each by score. */
-const MOCK_UP_ORDER = [
-  'PRJ-16', 'PRJ-4', 'PRJ-5', 'PRJ-3', 'PRJ-15', 'PRJ-12', 'PRJ-10', 'PRJ-14',
-  'PRJ-13', 'PRJ-9', 'PRJ-11', 'PRJ-6', 'PRJ-7', 'PRJ-8',
-];
+/** The starting order: the eight started projects, then the others, each by score. */
+const STARTED = ['PRJ-15', 'PRJ-4', 'PRJ-5', 'PRJ-16', 'PRJ-3', 'PRJ-14', 'PRJ-12', 'PRJ-10'];
+const NOT_STARTED = ['PRJ-9', 'PRJ-13', 'PRJ-18', 'PRJ-11', 'PRJ-6', 'PRJ-7', 'PRJ-8', 'PRJ-17', 'PRJ-19', 'PRJ-20', 'PRJ-21'];
+
+const SOPHIE = 'sophie.laurent@fromage-co.example';
+const MARC = 'marc.petit@fromage-co.example';
 
 interface Fixture {
   csv: CsvModule;
@@ -115,18 +118,23 @@ function scenario(f: Fixture, loadDay: string, withRequest = false, viewedOn = l
   const teams = (name: string): Sides => f.story.PROJECT_TEAMS[name] ?? { it: [], business: [] };
   const side = (lead: string, members: string[]): PlanningSide => ({ leadId: lead || null, memberIds: members });
 
-  const projectRows = rows('16-portfolio-projects.csv');
-  const idByName = new Map(projectRows.map((r, i) => [r.name, `PRJ-${i + 1}`]));
-  idByName.set(CAVE, `PRJ-${projectRows.length + 1}`);
+  // The references follow the loader: the first file, the converted cave demand, the second file.
+  const first = rows('16-portfolio-projects.csv');
+  const numbered = [
+    ...first.map((row, i) => ({ row, number: i + 1 })),
+    ...rows('16b-portfolio-projects-next.csv').map((row, i) => ({ row, number: first.length + 2 + i })),
+  ];
+  const idByName = new Map(numbered.map(({ row, number }) => [row.name, `PRJ-${number}`]));
+  idByName.set(CAVE, `PRJ-${first.length + 1}`);
   const blockers = (name: string) =>
     f.story.PROJECT_DEPENDENCIES.filter(([waiting]) => waiting === name).map(([, blocker]) => idByName.get(blocker) as string);
   const scored = (name: string) => f.story.PROJECT_SCORES.find((s) => s.name === name);
   const base = { mode: DEFAULT_PROJECT_SCHEDULING_MODE, notBefore: null, deadline: null };
 
-  const projects: PlanningProject[] = projectRows.map((r, i) => ({
+  const projects: PlanningProject[] = numbered.map(({ row: r, number }) => ({
     ...base,
-    id: `PRJ-${i + 1}`,
-    itemNumber: i + 1,
+    id: `PRJ-${number}`,
+    itemNumber: number,
     status: r.status as PlanningProject['status'],
     effortIt: Number(r.estimated_effort_it),
     effortBusiness: Number(r.estimated_effort_business),
@@ -154,7 +162,7 @@ function scenario(f: Fixture, loadDay: string, withRequest = false, viewedOn = l
   projects.push({
     ...base,
     id: idByName.get(CAVE) as string,
-    itemNumber: projectRows.length + 1,
+    itemNumber: first.length + 1,
     status: 'in_progress',
     effortIt: c.estimated_effort_it,
     effortBusiness: c.estimated_effort_business,
@@ -173,7 +181,7 @@ function scenario(f: Fixture, loadDay: string, withRequest = false, viewedOn = l
     projects.push({
       ...base,
       id: 'REQ-1',
-      itemNumber: projectRows.length + 2,
+      itemNumber: numbered.length + 2,
       status: 'planned',
       effortIt: parseEffortFromLabel(grading.scores['Time estimation IT']),
       effortBusiness: parseEffortFromLabel(grading.scores['Time estimation Business']),
@@ -221,69 +229,108 @@ const get = (r: RoadmapResult, id: string) => {
 /** The Monday after a Friday. */
 const mondayAfter = (friday: string) => new Date(Date.parse(`${friday}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
 
-async function theScoresGiveTheOrderOfTheMockUp(f: Fixture) {
+async function theScoresGiveTheOrder(f: Fixture) {
   for (const day of DAYS) {
     const input = scenario(f, day);
-    assert.equal(input.projects.length, 14, 'fourteen open projects');
+    assert.equal(input.projects.length, 19, 'nineteen open projects');
     const unscored = input.projects.filter((p) => p.score == null).map((p) => p.id);
     assert.deepEqual(unscored, [], `${day}: every open project has a score`);
-    assert.deepEqual(computeRoadmap(input, 'open').order, MOCK_UP_ORDER, day);
+    assert.deepEqual(computeRoadmap(input, 'open').order, [...STARTED, ...NOT_STARTED], day);
     // The simulated request enters above every project not started.
     const withRequest = computeRoadmap(scenario(f, day, true), 'open').order;
-    assert.deepEqual(withRequest, [...MOCK_UP_ORDER.slice(0, 8), 'REQ-1', ...MOCK_UP_ORDER.slice(8)], day);
+    assert.deepEqual(withRequest, [...STARTED, 'REQ-1', ...NOT_STARTED], day);
   }
-  const csvProjects = f.csv.parseCsv(readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8'));
+  const csvProjects = PROJECT_FILES.flatMap((name) => f.csv.parseCsv(readFileSync(path.join(FIXTURES, name), 'utf8')));
   const open = csvProjects.filter((r) => r.status !== 'done' && r.status !== 'cancelled').map((r) => r.name).sort();
-  assert.deepEqual(f.story.PROJECT_SCORES.map((s) => s.name).sort(), open, 'a score for every open project of the file');
+  assert.deepEqual(f.story.PROJECT_SCORES.map((s) => s.name).sort(), open, 'a score for every open project of the files');
+}
+
+/** The share of the capacity in use, in percent: everyone by four weeks, and each person over the first quarter. */
+function occupation(r: RoadmapResult) {
+  const capacity = Object.values(r.capacity).reduce((sum, days) => sum + days, 0);
+  const periods: number[] = [];
+  const quarter: Record<string, number> = Object.fromEntries(Object.keys(r.capacity).map((id) => [id, 0]));
+  r.weeks.forEach((week, i) => {
+    for (const [person, projects] of Object.entries(week.days)) {
+      const days = Object.values(projects).reduce((sum, d) => sum + d, 0);
+      const period = Math.floor(i / 4);
+      periods[period] = (periods[period] ?? 0) + (days / (capacity * 4)) * 100;
+      if (i < 13) quarter[person] += (days / (r.capacity[person] * 13)) * 100;
+    }
+  });
+  return { periods, quarter };
+}
+
+async function theLoadLooksLikeARealOne(f: Fixture) {
+  for (const day of DAYS) {
+    const { periods, quarter } = occupation(computeRoadmap(scenario(f, day), 'open'));
+    const shown = `${day}: ${periods.map((p) => Math.round(p)).join(' ')}`;
+    assert.ok(periods.slice(0, 3).every((p) => p >= 80 && p <= 90), `the first three months are full: ${shown}`);
+    assert.ok(periods.slice(3, 9).every((p) => p >= 65 && p <= 80), `then work is planned for most of the time: ${shown}`);
+    assert.ok(periods.slice(9).every((p, i) => p < periods[8 + i]), `then the load goes down: ${shown}`);
+    assert.ok(periods[14] > 0, `there is work fifteen months ahead: ${shown}`);
+    assert.equal(Object.keys(quarter).length, f.story.CONTRIBUTORS.length, 'every contributor is on the roadmap');
+    assert.ok(Object.values(quarter).every((p) => p >= 50), `${day}: nobody is idle ${JSON.stringify(quarter)}`);
+    assert.ok(quarter[SOPHIE] >= 95 && quarter[MARC] >= 90, `${day}: Sophie Laurent and Marc Petit are the critical resources`);
+  }
 }
 
 async function threeEndsDoNotHoldWhateverTheDay(f: Fixture) {
   for (const day of DAYS) {
-    assert.deepEqual(late(computeRoadmap(scenario(f, day), 'open')), [
-      { project: 'PRJ-15', weeks: 5, heldBy: 'sophie.laurent@fromage-co.example' },
-      { project: 'PRJ-10', weeks: 2, heldBy: 'isabelle.moreau@fromage-co.example' },
-      { project: 'PRJ-14', weeks: 7, heldBy: 'sophie.laurent@fromage-co.example' },
+    const r = computeRoadmap(scenario(f, day), 'open');
+    assert.deepEqual(late(r), [
+      { project: 'PRJ-15', weeks: 3, heldBy: SOPHIE },
+      { project: 'PRJ-14', weeks: 5, heldBy: 'lucas.bernard@fromage-co.example' },
+      { project: 'PRJ-10', weeks: 4, heldBy: 'isabelle.moreau@fromage-co.example' },
     ], day);
+    // The other planned ends are the calculated ones, up to four weeks later.
+    const planned = new Map(scenario(f, day).projects.map((p) => [p.id, p.plannedEnd as string]));
+    for (const p of r.projects.filter((x) => x.againstCurrent.code !== 'late')) {
+      const weeks = (Date.parse(planned.get(p.projectId) as string) - Date.parse(p.end as string)) / (7 * 86_400_000);
+      assert.ok(weeks >= 0 && weeks <= 4, `${day}: ${p.projectId} is planned ${weeks} weeks after its calculated end`);
+    }
   }
 }
 
-async function simulatingTheRequestPushesAProject(f: Fixture) {
+/** The page simulates with the starts of the projects freed: without the request, the same projects are late. */
+async function simulatingTheRequestPushesProjects(f: Fixture) {
   for (const day of DAYS) {
-    const before = computeRoadmap(scenario(f, day), 'open');
-    const after = computeRoadmap(scenario(f, day, true), 'open');
-    const pushed = before.projects
-      .filter((p) => (get(after, p.projectId).end as string) > (p.end as string))
-      .map((p) => p.projectId);
-    // Marc Petit leads both the cave twin and the request: the twin ends later and still holds,
-    // Digital Cheese Passport waits for a place and no longer holds.
-    assert.deepEqual(pushed, ['PRJ-16', 'PRJ-7'], day);
-    assert.equal(get(after, 'PRJ-16').againstCurrent.code, 'holds', day);
-    assert.equal(get(before, 'PRJ-7').againstCurrent.code, 'holds', day);
-    assert.deepEqual(get(after, 'PRJ-7').againstCurrent, { code: 'late', weeks: 6, personId: 'marc.petit@fromage-co.example' }, day);
-    assert.deepEqual(late(after).map((l) => l.project), ['PRJ-15', 'PRJ-10', 'PRJ-14', 'PRJ-7'], day);
+    const opened = late(computeRoadmap(scenario(f, day), 'open')).map((l) => [l.project, l.weeks]);
+    const before = late(computeRoadmap(scenario(f, day), 'propose')).map((l) => [l.project, l.weeks]);
+    assert.deepEqual(before, opened, `${day}: a simulation without the request moves no end past its planned one`);
+    // Marc Petit leads the request, PostgreSQL 13 Retirement and Digital Cheese Passport.
+    const after = late(computeRoadmap(scenario(f, day, true), 'propose')).map((l) => [l.project, l.weeks]);
+    assert.deepEqual(after, [...before, ['PRJ-18', 5], ['PRJ-7', 11]], day);
   }
 }
 
-async function twoProjectsWaitForTheirPredecessor(f: Fixture) {
+async function fourProjectsFollowTheirPredecessor(f: Fixture) {
   for (const day of DAYS) {
     const input = scenario(f, day);
     const r = computeRoadmap(input, 'open');
     const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, blockers: [] })) }, 'open');
     const waiting = input.projects.filter((p) => p.blockers.length > 0);
-    assert.deepEqual(waiting.map((p) => [p.id, p.blockers]), [['PRJ-8', ['PRJ-6']], ['PRJ-9', ['PRJ-12']]], day);
+    assert.deepEqual(waiting.map((p) => [p.id, p.blockers]), [
+      ['PRJ-8', ['PRJ-6']], ['PRJ-9', ['PRJ-12']], ['PRJ-19', ['PRJ-11']], ['PRJ-21', ['PRJ-6']],
+    ], day);
     for (const p of waiting) {
       const blockerEnd = get(r, p.blockers[0]).end as string;
       assert.equal(get(r, p.id).firstWork, mondayAfter(blockerEnd), `${day}: ${p.id} starts the week after ${p.blockers[0]} ends`);
-      assert.ok((get(free, p.id).firstWork as string) < (get(r, p.id).firstWork as string), `${day}: ${p.id} would start earlier`);
+    }
+    // The people of the two others are busy until then anyway.
+    for (const id of ['PRJ-8', 'PRJ-9']) {
+      assert.ok((get(free, id).firstWork as string) < (get(r, id).firstWork as string), `${day}: ${id} would start earlier`);
     }
   }
 }
 
 async function theLoaderLeavesTheModeToTheDefault() {
   assert.equal(DEFAULT_PROJECT_SCHEDULING_MODE, 'collaborative');
-  const header = readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8').split(/\r?\n/)[0].split(';');
-  assert.ok(!header.includes('scheduling_mode'), 'the projects file sets no mode');
-  assert.ok(header.includes('deadline') && header.includes('not_before'));
+  for (const name of PROJECT_FILES) {
+    const header = readFileSync(path.join(FIXTURES, name), 'utf8').split(/\r?\n/)[0].split(';');
+    assert.ok(!header.includes('scheduling_mode'), `${name} sets no mode`);
+    assert.ok(header.includes('deadline') && header.includes('not_before'), name);
+  }
 }
 
 async function theDeadlinesAndTheNotBefore(f: Fixture) {
@@ -293,21 +340,29 @@ async function theDeadlinesAndTheNotBefore(f: Fixture) {
     const anchorDay = (value: string) => f.csv.shiftIsoDateByWeeks(value, weeks);
     const dated = input.projects.filter((p) => p.deadline || p.notBefore).map((p) => [p.id, p.deadline, p.notBefore]);
     assert.deepEqual(dated, [
-      ['PRJ-5', anchorDay('2026-12-31'), null],
-      ['PRJ-13', null, anchorDay('2027-02-15')],
+      ['PRJ-5', anchorDay('2027-02-12'), null],
+      ['PRJ-13', null, anchorDay('2027-02-22')],
       ['PRJ-15', anchorDay('2026-12-31'), null],
     ], day);
     const r = computeRoadmap(input, 'open');
     // Both deadlines are served first and still do not hold: Sophie Laurent carries both.
     const missed = ['PRJ-5', 'PRJ-15'].map((id) => {
       const p = get(r, id);
-      return [id, p.servedFirst, p.deadlineGapWeeks, p.deadlineMissing.map((m) => m.personId).includes('sophie.laurent@fromage-co.example')];
+      return [id, p.servedFirst, p.deadlineGapWeeks, p.deadlineMissing.map((m) => m.personId).includes(SOPHIE)];
     });
-    assert.deepEqual(missed, [['PRJ-5', true, 1, true], ['PRJ-15', true, 5, true]], day);
+    assert.deepEqual(missed, [['PRJ-5', true, 5, true], ['PRJ-15', true, 2, true]], day);
     // Branch Network Segmentation starts the week of its "not before", later than it could.
     const free = computeRoadmap({ ...input, projects: input.projects.map((p) => ({ ...p, notBefore: null })) }, 'open');
-    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-02-15'), day);
+    assert.equal(get(r, 'PRJ-13').firstWork, anchorDay('2027-02-22'), day);
     assert.ok((get(free, 'PRJ-13').firstWork as string) < (get(r, 'PRJ-13').firstWork as string), `${day}: PRJ-13 would start earlier`);
+  }
+}
+
+/** One project has nobody but its lead: the roadmap says so, and says it of no other. */
+async function oneProjectRestsOnItsLeadAlone(f: Fixture) {
+  for (const day of DAYS) {
+    const signals = computeRoadmap(scenario(f, day), 'open').signals.filter((s) => s.code === 'lead_only');
+    assert.deepEqual(signals.map((s) => s.projectId), ['PRJ-9'], day);
   }
 }
 
@@ -326,7 +381,7 @@ async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
   assert.deepEqual(named, [], 'everyone named has a card');
   const enora = input.projects.find((p) => p.id === 'PRJ-4') as PlanningProject;
   assert.deepEqual(enora.business.memberIds, ['enora.lefloch@fromage-co.example'], 'Enora works on Zero Trust Fromage');
-  // She carries IT work on Project Fondue: with the default settings (business effort not
+  // She carries IT work on Cave Climate Digital Twin and Project Fondue: with the default settings (business effort not
   // counted), the roadmap names her availability as never entered, and her alone.
   for (const day of DAYS) {
     const signals = computeRoadmap(scenario(f, day), 'open').signals.filter((s) => s.code === 'default_availability');
@@ -336,7 +391,7 @@ async function oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f: Fixture) {
 
 /** The two time estimations of each project score are the ranges its effort falls in. */
 async function theTimeEstimationsFollowTheEffort(f: Fixture) {
-  const rows = f.csv.parseCsv(readFileSync(path.join(FIXTURES, '16-portfolio-projects.csv'), 'utf8'));
+  const rows = PROJECT_FILES.flatMap((name) => f.csv.parseCsv(readFileSync(path.join(FIXTURES, name), 'utf8')));
   const inRange = (days: number, label: string) => {
     const open = /^>(\d+)/.exec(label);
     if (open) return days > Number(open[1]);
@@ -355,20 +410,22 @@ async function aWeekAfterTheLoadEveryGapGrowsByAWeek(f: Fixture) {
   for (const day of DAYS) {
     const weekLater = new Date(Date.parse(`${day}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
     const r = computeRoadmap(scenario(f, day, false, weekLater), 'open');
-    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), [['PRJ-15', 6], ['PRJ-10', 3], ['PRJ-14', 8]], day);
-    assert.deepEqual(['PRJ-5', 'PRJ-15'].map((id) => get(r, id).deadlineGapWeeks), [2, 6], day);
+    assert.deepEqual(late(r).map((l) => [l.project, l.weeks]), [['PRJ-15', 4], ['PRJ-14', 6], ['PRJ-10', 5]], day);
+    assert.deepEqual(['PRJ-5', 'PRJ-15'].map((id) => get(r, id).deadlineGapWeeks), [6, 3], day);
   }
 }
 
 async function main() {
   const f = await fixture();
-  await theScoresGiveTheOrderOfTheMockUp(f);
+  await theScoresGiveTheOrder(f);
+  await theLoadLooksLikeARealOne(f);
   await threeEndsDoNotHoldWhateverTheDay(f);
-  await simulatingTheRequestPushesAProject(f);
-  await twoProjectsWaitForTheirPredecessor(f);
+  await simulatingTheRequestPushesProjects(f);
+  await fourProjectsFollowTheirPredecessor(f);
   await theLoaderLeavesTheModeToTheDefault();
   await theDeadlinesAndTheNotBefore(f);
   await theTimeEstimationsFollowTheEffort(f);
+  await oneProjectRestsOnItsLeadAlone(f);
   await aWeekAfterTheLoadEveryGapGrowsByAWeek(f);
   await oneAvailabilityNeverEnteredAndEveryoneElseInATeam(f);
   console.log('sample-roadmap-scenario.spec: ok');

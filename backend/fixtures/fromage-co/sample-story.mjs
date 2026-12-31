@@ -48,11 +48,11 @@ export const CONTRACT_APPLICATIONS = {
  */
 export const CAVE_PROJECT = {
   planned_start: '2026-02-01',
-  planned_end: '2027-09-30',
+  planned_end: '2027-06-25',
   actual_start: '2026-02-01',
-  estimated_effort_it: 35,
-  estimated_effort_business: 12,
-  execution_progress: 30,
+  estimated_effort_it: 160,
+  estimated_effort_business: 40,
+  execution_progress: 52,
 };
 
 /** The cave project's phases: name, planned start, planned end, status. */
@@ -60,7 +60,7 @@ export function caveProjectPhases(t) {
   return [
     [t('Sensor history baseline'), '2026-02-01', '2026-06-30', 'completed'],
     [t('Airflow and temperature model'), '2026-05-01', '2026-12-31', 'in_progress'],
-    [t('Cave master review'), '2026-10-01', '2027-03-31', 'pending'],
-    [t('Remote cave management'), '2027-01-15', '2027-09-30', 'pending'],
+    [t('Cave master review'), '2027-01-04', '2027-03-31', 'pending'],
+    [t('Remote cave management'), '2027-03-01', '2027-06-25', 'pending'],
   ];
 }

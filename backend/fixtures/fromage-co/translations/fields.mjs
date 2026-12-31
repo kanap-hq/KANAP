@@ -28,6 +28,7 @@ export const TRANSLATED_COLUMNS = {
   '06-accounts-us.csv': ['account_name', 'description'],
   '07-suppliers.csv': ['notes'],
   '08-departments.csv': ['name', 'description'],
+  '08b-department-headcounts.csv': ['department_name'],
   '09-contacts.csv': ['job_title', 'notes'],
   '10-users.csv': ['department_name'],
   '11-business-processes.csv': ['name', 'parent_name', 'description', 'notes'],
@@ -36,6 +37,7 @@ export const TRANSLATED_COLUMNS = {
   '14-spend-items.csv': ['product_name', 'description', 'notes'],
   '15-capex-items.csv': ['product_name', 'description', 'notes'],
   '16-portfolio-projects.csv': ['name', 'purpose', 'source_name', 'category_name', 'stream_name', 'department_name'],
+  '16b-portfolio-projects-next.csv': ['name', 'purpose', 'source_name', 'category_name', 'stream_name', 'department_name'],
   '17-portfolio-requests.csv': [
     'name', 'purpose', 'source_name', 'category_name', 'stream_name', 'department_name',
     'current_situation', 'expected_benefits', 'risks',
@@ -67,4 +69,7 @@ export const TRANSLATED_DOCS = [
 ];
 
 /** The runner, whose `t('…')` texts are translated too. */
-export const RUNNER_FILES = ['setup-tenant.mjs', 'demand-scores.mjs', 'sample-story.mjs', 'portfolio-story.mjs'];
+export const RUNNER_FILES = [
+  'setup-tenant.mjs', 'demand-scores.mjs', 'sample-story.mjs', 'portfolio-story.mjs',
+  'project-timeline.mjs', 'logged-time.mjs', 'people-story.mjs',
+];

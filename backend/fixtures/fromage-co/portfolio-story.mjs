@@ -22,37 +22,33 @@ export function portfolioTeams(t) {
  * 10-users.csv have no card.
  */
 export const CONTRIBUTORS = [
-  { email: 'sophie.laurent@fromage-co.example', team: 'Business Applications', availability: 10 },
+  { email: 'sophie.laurent@fromage-co.example', team: 'Business Applications', availability: 11 },
   { email: 'marc.petit@fromage-co.example', team: 'Development', availability: 10 },
-  { email: 'pierre.martin@fromage-co.example', team: 'Infrastructure', availability: 10 },
-  { email: 'lucas.bernard@fromage-co.example', team: 'Infrastructure', availability: 15 },
-  { email: 'clara.dupont@fromage-co.example', team: 'Business Applications', availability: 10 },
-  { email: 'amelie.rousseau@fromage-co.example', team: 'Development', availability: 15 },
-  { email: 'hugo.mercier@fromage-co.example', team: 'Development', availability: 15 },
-  { email: 'thomas.berger@fromage-co.example', team: 'Infrastructure', availability: 10 },
-  { email: 'jan.bakker@kaasmeester.example', team: 'Business Applications', availability: 20, contract: 'External', dailyRate: 880 },
-  { email: 'luca.ferrari@formaggio-supremo.example', team: 'Business Applications', availability: 10, contract: 'External', dailyRate: 1050 },
-  { email: 'maria.casanova@fromage-co.example', team: 'Business Applications', availability: 10 },
-  { email: 'isabelle.moreau@fromage-co.example', team: 'Business Applications', availability: 10 },
-  { email: 'jacques.dubois@fromage-co.example', team: 'Business Applications', availability: 10 },
-  { email: 'catherine.blanc@fromage-co.example', team: 'Business Applications', availability: 10 },
+  { email: 'pierre.martin@fromage-co.example', team: 'Infrastructure', availability: 11 },
+  { email: 'lucas.bernard@fromage-co.example', team: 'Infrastructure', availability: 10 },
+  { email: 'clara.dupont@fromage-co.example', team: 'Business Applications', availability: 14 },
+  { email: 'amelie.rousseau@fromage-co.example', team: 'Development', availability: 13 },
+  { email: 'hugo.mercier@fromage-co.example', team: 'Development', availability: 13 },
+  { email: 'thomas.berger@fromage-co.example', team: 'Infrastructure', availability: 3 },
+  { email: 'jan.bakker@kaasmeester.example', team: 'Business Applications', availability: 10, contract: 'External', dailyRate: 880 },
+  { email: 'luca.ferrari@formaggio-supremo.example', team: 'Business Applications', availability: 8, contract: 'External', dailyRate: 1050 },
+  { email: 'maria.casanova@fromage-co.example', team: 'Business Applications', availability: 6 },
+  { email: 'isabelle.moreau@fromage-co.example', team: 'Business Applications', availability: 6 },
+  { email: 'jacques.dubois@fromage-co.example', team: 'Business Applications', availability: 4 },
+  { email: 'catherine.blanc@fromage-co.example', team: 'Business Applications', availability: 4 },
   { email: 'enora.lefloch@fromage-co.example', team: null, availability: 5 },
 ];
 
 export const CONTRACT_RATES = { Internal: 480, External: 750, Apprentice: 180, Other: 400 };
 
-/** Workday's monthly reviews on the first Wednesday of the last six complete months. */
-export function workdayReviews(day, t) {
-  const [year, month] = day.split('-').map(Number);
-  return Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(Date.UTC(year, month - 1 - 6 + index, 1));
-    date.setUTCDate(1 + (3 - date.getUTCDay() + 7) % 7);
-    return {
-      day: date.toISOString().slice(0, 10),
-      notes: `${t('Workday payroll review')} (${index + 1}/6)`,
-    };
-  });
-}
+/**
+ * The two contractors of Workday Global Rollout. The budget line that pays each one covers the days
+ * planned for them (30 % each of the project's 160 IT days), split between two budget years.
+ */
+export const WORKDAY_CONTRACTORS = [
+  { email: 'jan.bakker@kaasmeester.example', line: 'Contractor · Workday project manager · TRV-500', previousYear: 16, currentYear: 32 },
+  { email: 'luca.ferrari@formaggio-supremo.example', line: 'Contractor · Workday payroll consultant · TRV-500', previousYear: 16, currentYear: 32 },
+];
 
 /** The people named on each project (besides its leads), per side. */
 export const PROJECT_TEAMS = {
@@ -68,12 +64,13 @@ export const PROJECT_TEAMS = {
     it: ['sophie.laurent@fromage-co.example', 'jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example'],
     business: ['maria.casanova@fromage-co.example'],
   },
+  // Nobody but the lead on the IT side: the roadmap names the project, whose whole load is on her.
   'Territory Planning Cockpit': {
     it: [],
     business: ['isabelle.moreau@fromage-co.example', 'maria.casanova@fromage-co.example'],
   },
   'Supplier contract workspace': {
-    it: [],
+    it: ['isabelle.moreau@fromage-co.example', 'maria.casanova@fromage-co.example'],
     business: ['maria.casanova@fromage-co.example', 'isabelle.moreau@fromage-co.example'],
   },
   'E-invoicing 2026': {
@@ -89,20 +86,56 @@ export const PROJECT_TEAMS = {
     business: [],
   },
   'Branch Network Segmentation': {
-    it: ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example', 'thomas.berger@fromage-co.example'],
+    it: ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example'],
     business: [],
   },
   'Endpoint Compliance Automation': {
-    it: ['sophie.laurent@fromage-co.example', 'pierre.martin@fromage-co.example', 'lucas.bernard@fromage-co.example'],
+    it: ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example'],
     business: [],
   },
   // Enora Le Floch carries IT work here, so the roadmap names her availability with its default settings.
   'Project Fondue': {
-    it: ['enora.lefloch@fromage-co.example'],
+    it: ['hugo.mercier@fromage-co.example', 'jan.bakker@kaasmeester.example', 'enora.lefloch@fromage-co.example'],
     business: [],
   },
+  'SAP Cheddar Migration': {
+    it: ['sophie.laurent@fromage-co.example', 'jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example', 'clara.dupont@fromage-co.example'],
+    business: ['maria.casanova@fromage-co.example'],
+  },
+  // Catherine Blanc and, on the cave twin, Jacques Dubois test for the IT side as key users.
+  'Digital Cheese Passport': {
+    it: ['marc.petit@fromage-co.example', 'hugo.mercier@fromage-co.example', 'catherine.blanc@fromage-co.example'],
+    business: ['jacques.dubois@fromage-co.example'],
+  },
+  'Virtualization Cluster Renewal': {
+    it: ['pierre.martin@fromage-co.example', 'lucas.bernard@fromage-co.example', 'thomas.berger@fromage-co.example'],
+    business: [],
+  },
+  'PostgreSQL 13 Retirement': {
+    it: ['marc.petit@fromage-co.example', 'hugo.mercier@fromage-co.example'],
+    business: [],
+  },
+  'Retailer Ordering Portal': {
+    it: ['amelie.rousseau@fromage-co.example', 'hugo.mercier@fromage-co.example', 'isabelle.moreau@fromage-co.example'],
+    business: ['isabelle.moreau@fromage-co.example'],
+  },
+  'SQL Server Consolidation': {
+    it: ['lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example'],
+    business: [],
+  },
+  'Sage to S/4HANA Convergence': {
+    it: ['jan.bakker@kaasmeester.example', 'luca.ferrari@formaggio-supremo.example', 'sophie.laurent@fromage-co.example', 'jacques.dubois@fromage-co.example'],
+    business: ['maria.casanova@fromage-co.example'],
+  },
+  'Shop Till Replacement': {
+    it: [
+      'hugo.mercier@fromage-co.example', 'amelie.rousseau@fromage-co.example', 'marc.petit@fromage-co.example', 'clara.dupont@fromage-co.example',
+      'lucas.bernard@fromage-co.example', 'pierre.martin@fromage-co.example', 'thomas.berger@fromage-co.example',
+    ],
+    business: ['isabelle.moreau@fromage-co.example'],
+  },
   'Cave Climate Digital Twin': {
-    it: ['marc.petit@fromage-co.example'],
+    it: ['marc.petit@fromage-co.example', 'jacques.dubois@fromage-co.example', 'enora.lefloch@fromage-co.example'],
     business: ['jacques.dubois@fromage-co.example', 'catherine.blanc@fromage-co.example'],
   },
 };
@@ -110,7 +143,7 @@ export const PROJECT_TEAMS = {
 /** The people named on two requests, per side: the simulated AI Cheese Grading takes them along. */
 export const REQUEST_TEAMS = {
   'AI Cheese Grading': {
-    it: ['marc.petit@fromage-co.example'],
+    it: ['marc.petit@fromage-co.example', 'clara.dupont@fromage-co.example', 'catherine.blanc@fromage-co.example'],
     business: ['jacques.dubois@fromage-co.example'],
   },
   'Smart Packaging Automation': {
@@ -123,29 +156,35 @@ export const REQUEST_TEAMS = {
  * The score of every project the roadmap computes, on the default criteria (labels as in
  * DEMAND_SCORES of demand-scores.mjs; the two time estimations follow the project's effort). The
  * converted project keeps the score of its demand. Started projects come first, then the others,
- * each by score, so the scores keep the order of the planning mock-up; AI Cheese Grading (about
- * 43.96) enters above every project not started.
+ * each by score; AI Cheese Grading (about 43.96) enters above every project not started.
  */
 export const PROJECT_SCORES = [
-  score('Zero Trust Fromage', ['50-200k€', 'Top', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '10-20 MD', '0-10 MD']),
-  score('Workday Global Rollout', ['200-500k€', 'High', '200-500k€', '2-5y', 'Medium', 'Critical', '20-50 MD', '10-20 MD']),
-  score('Fromage-as-a-Service', ['>500k€', 'High', '200-500k€', '1-2y', 'Medium', 'Medium', '20-50 MD', '10-20 MD']),
-  score('E-invoicing 2026', ['10-50k€', 'High', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '20-50 MD', '0-10 MD']),
-  score('Customer 360 Data Contracts', ['10-50k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '0-10 MD', '0-10 MD']),
-  score('Supplier contract workspace', ['10-50k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '10-20 MD', '0-10 MD']),
-  score('Endpoint Compliance Automation', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Medium', '10-20 MD', '0-10 MD']),
-  score('Branch Network Segmentation', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Low', 'Low', '10-20 MD', '0-10 MD']),
-  score('Territory Planning Cockpit', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Low', '10-20 MD', '0-10 MD']),
-  score('Pricing Rules API Refactor', ['10-50k€', 'Low', '50-200k€', 'Not quantifiable', 'Medium', 'Low', '10-20 MD', '0-10 MD']),
-  score('SAP Cheddar Migration', ['>500k€', 'High', '>500k€', '>10y', 'Top', 'Low', '20-50 MD', '10-20 MD']),
-  score('Digital Cheese Passport', ['10-50k€', 'Medium', '200-500k€', 'Not quantifiable', 'Top', 'Low', '10-20 MD', '0-10 MD']),
-  score('Project Fondue', ['50-200k€', 'Low', '>500k€', 'Not quantifiable', 'Top', 'Low', '10-20 MD', '0-10 MD']),
+  score('E-invoicing 2026', ['Mandatory', 'High', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '>50 MD', '0-10 MD']),
+  score('Zero Trust Fromage', ['50-200k€', 'Top', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '>50 MD', '0-10 MD']),
+  score('Workday Global Rollout', ['200-500k€', 'High', '200-500k€', '2-5y', 'Medium', 'Critical', '>50 MD', '10-20 MD']),
+  score('Fromage-as-a-Service', ['>500k€', 'High', '200-500k€', '1-2y', 'Medium', 'Medium', '>50 MD', '10-20 MD']),
+  score('Endpoint Compliance Automation', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Medium', '20-50 MD', '0-10 MD']),
+  score('Customer 360 Data Contracts', ['50-200k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '>50 MD', '0-10 MD']),
+  score('Supplier contract workspace', ['10-50k€', 'Medium', '50-200k€', '5-10y', 'Medium', 'Low', '>50 MD', '0-10 MD']),
+  score('Territory Planning Cockpit', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Medium', 'Low', '0-10 MD', '0-10 MD']),
+  score('Branch Network Segmentation', ['10-50k€', 'Medium', '50-200k€', 'Not quantifiable', 'Low', 'Low', '>50 MD', '0-10 MD']),
+  score('PostgreSQL 13 Retirement', ['10-50k€', 'Low', '10-50k€', 'Not quantifiable', 'Medium', 'Low', '20-50 MD', '0-10 MD']),
+  score('Pricing Rules API Refactor', ['10-50k€', 'Low', '50-200k€', 'Not quantifiable', 'Medium', 'Low', '20-50 MD', '0-10 MD']),
+  score('SAP Cheddar Migration', ['>500k€', 'High', '>500k€', '>10y', 'Top', 'Medium', '>50 MD', '20-50 MD']),
+  score('Digital Cheese Passport', ['Mandatory', 'Medium', '200-500k€', 'Not quantifiable', 'Top', 'Low', '>50 MD', '10-20 MD']),
+  score('Project Fondue', ['200-500k€', 'Medium', '200-500k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '10-20 MD']),
+  score('Virtualization Cluster Renewal', ['10-50k€', 'Medium', '200-500k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '0-10 MD']),
+  score('Retailer Ordering Portal', ['50-200k€', 'Medium', '200-500k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '10-20 MD']),
+  score('SQL Server Consolidation', ['10-50k€', 'Low', '50-200k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '0-10 MD']),
+  score('Sage to S/4HANA Convergence', ['50-200k€', 'Low', '200-500k€', 'Not quantifiable', 'High', 'Low', '>50 MD', '10-20 MD']),
 ];
 
 /** The dependencies between projects: [the project that waits, the project it waits for]. */
 export const PROJECT_DEPENDENCIES = [
   ['Territory Planning Cockpit', 'Customer 360 Data Contracts'],
   ['Project Fondue', 'SAP Cheddar Migration'],
+  ['Retailer Ordering Portal', 'Pricing Rules API Refactor'],
+  ['Sage to S/4HANA Convergence', 'SAP Cheddar Migration'],
 ];
 
 function score(name, labels) {

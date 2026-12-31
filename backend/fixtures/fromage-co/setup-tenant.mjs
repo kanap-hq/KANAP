@@ -59,8 +59,12 @@ import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
-import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams, workdayReviews } from './portfolio-story.mjs';
-import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
+import { ensureLoggedTime } from './logged-time.mjs';
+import { ensureDepartmentHeadcounts, ensureSkills } from './people-story.mjs';
+import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, WORKDAY_CONTRACTORS, portfolioTeams } from './portfolio-story.mjs';
+import { ensureProjectMilestones, projectPhases } from './project-timeline.mjs';
+import { ensureRoadmapVersions } from './roadmap-versions.mjs';
+import { CAVE_PROJECT, CONTRACT_APPLICATIONS, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -155,7 +159,7 @@ if (serverMode) {
     else if (arg === '--today') options.today = argv[++i] ?? '';
     else if (arg === '--skip-relations') options.skipRelations = true;
     else if (arg === '--skip-agents') options.skipAgents = true;
-    // Confirms the KANAP included model as the tenant administrator (see the header).
+    // Confirms the Kadratis included model as the tenant administrator (see the header).
     else if (arg === '--accept-included-model') options.acceptIncludedModel = true;
     // Dev only: adds the deliberately duplicated asset used by the Netbox sync tests.
     else if (arg === '--netbox-test-cases') options.netboxTestCases = true;
@@ -363,6 +367,9 @@ async function idByName(route, name, field = 'name') {
   return firstBy(await getAll(route), (item) => normalizeValue(item[field]) === needle);
 }
 
+/** What the modules beside this file need to write their part of the story. */
+const loader = { t, readCsv, portfolioDate, apiGet, apiPost, apiPatch, getAll, warn, ok };
+
 // ── API prefix detection + tenant bootstrap ─────────────────────────────────
 
 async function detectApiPrefix() {
@@ -467,7 +474,7 @@ async function appIdByName(name) {
 }
 
 async function projectIdByName(name) {
-  const list = await getAll('/portfolio/projects?limit=1000');
+  const list = await getAll('/portfolio/projects?limit=1000&status=all');
   const project = list.find((item) => item.name === name);
   return project?.id ?? project?.project_id ?? '';
 }
@@ -2055,6 +2062,7 @@ async function ensurePortfolioTeamsAndCapacity() {
     if (existingId) await apiPatch(`/portfolio/teams/${existingId}`, body);
     else await apiPost('/portfolio/teams', body);
   }
+  const skillsOf = await ensureSkills(loader);
   const types = await getAll('/portfolio/employment-types');
   // An otherwise empty workspace can already have contract rates of its own.
   const rates = await apiGet('/portfolio/cost-rates');
@@ -2080,6 +2088,7 @@ async function ensurePortfolioTeamsAndCapacity() {
     const card = await apiPost(`/portfolio/team-members/by-user/${userId}`, {
       team_id: teamId,
       project_availability: availability,
+      skills: skillsOf(email),
       employment_type_id: types.find((type) => type.name === contract)?.id,
     });
     if (dailyRate != null) await apiPut(`/portfolio/cost-rates/contributors/${card.id}`, { daily_rate: dailyRate });
@@ -2087,32 +2096,9 @@ async function ensurePortfolioTeamsAndCapacity() {
   ok('Portfolio teams and capacity ensured');
 }
 
-// Dates of the portfolio, moved by PORTFOLIO_WEEKS when they are sent.
-const PROJECT_PHASES = {
-  'Fromage-as-a-Service': [
-    [t('Discovery & UX Design'), '2025-06-01', '2025-09-30', 'completed'],
-    [t('MVP Development'), '2025-09-01', '2026-06-30', 'completed'],
-    [t('Beta Testing'), '2026-06-01', '2026-12-31', 'in_progress'],
-    [t('Launch & Scale'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Zero Trust Fromage': [
-    [t('Assessment & Architecture'), '2025-04-01', '2025-08-31', 'completed'],
-    [t('Network Segmentation'), '2025-09-01', '2026-06-30', 'completed'],
-    [t('Identity Hardening'), '2026-06-01', '2026-12-31', 'in_progress'],
-    [t('Validation & Audit'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Workday Global Rollout': [
-    [t('France Go-Live'), '2025-04-01', '2025-07-31', 'completed'],
-    [t('Netherlands Rollout'), '2025-09-01', '2026-03-31', 'completed'],
-    [t('Italy Rollout'), '2026-03-01', '2026-12-31', 'in_progress'],
-    [t('US Rollout'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Cave Climate Digital Twin': caveProjectPhases(t),
-};
-
 async function ensureProjectPhases() {
   info('Ensuring project phases');
-  for (const [projectName, phases] of Object.entries(PROJECT_PHASES)) {
+  for (const [projectName, phases] of Object.entries(projectPhases(t))) {
     const projectId = await projectIdByName(t(projectName));
     if (!projectId) {
       warn(`Project '${projectName}' not found; skipping phases`);
@@ -2188,39 +2174,6 @@ async function ensureProjectDependencies() {
   ok('Project dependencies ensured');
 }
 
-// Time booked on the converted project, after its tasks exist. The note is the
-// identity of a row: a re-run that finds it adds nothing. The project route
-// refuses a future day: see bookedDay.
-const CAVE_TASK_TIME = [
-  { title: 'Collect CaveGuard sensor history', email: 'marc.petit@fromage-co.example', category: 'it', hours: 16, day: '2026-06-12', notes: t('Sample data: CaveGuard history review') },
-  { title: 'Model cave airflow and temperature', email: 'marc.petit@fromage-co.example', category: 'it', hours: 24, day: '2026-09-18', notes: t('Sample data: airflow model') },
-  { title: 'Calibrate microbial activity with the cave masters', email: 'jacques.dubois@fromage-co.example', category: 'business', hours: 8, day: '2026-10-08', notes: t('Sample data: cave master calibration') },
-];
-
-const CAVE_PROJECT_TIME = [
-  { email: 'marc.petit@fromage-co.example', category: 'it', hours: 8, day: '2026-10-16', notes: t('Sample data: twin steering') },
-  { email: 'jacques.dubois@fromage-co.example', category: 'business', hours: 8, day: '2026-10-22', notes: t('Sample data: production workshop') },
-];
-
-const LAST_BOOKED_DAY = '2026-10-22';
-
-function utcDay(ymd) {
-  return Date.parse(`${ymd}T00:00:00.000Z`);
-}
-
-/**
- * The day a sample time entry is booked on: its day, moved like the portfolio. When the moved
- * LAST_BOOKED_DAY is not yet past (a --today in the future), every entry moves back by the same
- * number of days, so the last one lands on yesterday (local) and the gaps between entries stay
- * as written: the project route refuses a future day.
- */
-function bookedDay(day) {
-  const yesterday = utcDay(localDay(1));
-  const last = utcDay(portfolioDate(LAST_BOOKED_DAY));
-  const back = Math.max(0, last - yesterday);
-  return new Date(utcDay(portfolioDate(day)) - back).toISOString().slice(0, 10);
-}
-
 async function ensureCaveProjectStory() {
   const projectId = await caveProjectId();
   if (!projectId) {
@@ -2250,60 +2203,7 @@ async function ensureCaveProjectStory() {
   if (appId) await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: [appId] });
   else warn(`Application 'CaveGuard IoT' not found for '${CAVE_REQUEST_NAME}'`);
 
-  const tasks = items(await apiGet(`/portfolio/projects/${projectId}/tasks`));
-  const taskIdByTitle = new Map(tasks.map((task) => [task.title, task.id]));
-  const userIds = new Map();
-  const userOf = async (email) => {
-    if (!userIds.has(email)) userIds.set(email, await userIdByEmail(email));
-    return userIds.get(email);
-  };
-
-  let booked = 0;
-  for (const entry of CAVE_TASK_TIME) {
-    const taskId = taskIdByTitle.get(t(entry.title));
-    const userId = await userOf(entry.email);
-    if (!taskId || !userId) {
-      warn(`Time entry '${entry.notes}' was not booked`);
-      continue;
-    }
-    const existing = items(await apiGet(`/portfolio/projects/${projectId}/tasks/${taskId}/time-entries`));
-    if (existing.some((row) => row.notes === entry.notes)) continue;
-    await apiPost(`/portfolio/projects/${projectId}/tasks/${taskId}/time-entries`, {
-      user_id: userId,
-      hours: entry.hours,
-      category: entry.category,
-      notes: entry.notes,
-      logged_at: bookedDay(entry.day),
-    });
-    booked += 1;
-  }
-
-  booked += await ensureProjectTime(projectId, CAVE_PROJECT_TIME.map((entry) => ({ ...entry, day: bookedDay(entry.day) })));
-  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured (${booked} time entries added)`);
-}
-
-async function ensureProjectTime(projectId, entries) {
-  const route = `/portfolio/projects/${projectId}/time-entries`;
-  const existing = await getAll(route);
-  const users = await getAll('/users?limit=1000');
-  let booked = 0;
-  for (const entry of entries) {
-    const userId = firstBy(users, (user) => lower(user.email) === entry.email);
-    if (!userId) {
-      warn(`Time entry '${entry.notes}' was not booked`);
-      continue;
-    }
-    if (existing.some((row) => row.user_id === userId && row.notes === entry.notes)) continue;
-    await apiPost(route, {
-      user_id: userId,
-      hours: entry.hours,
-      category: entry.category,
-      notes: entry.notes,
-      logged_at: entry.day,
-    });
-    booked += 1;
-  }
-  return booked;
+  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured`);
 }
 
 async function ensurePortfolioCosts() {
@@ -2327,16 +2227,13 @@ async function ensurePortfolioCosts() {
   await apiPost(`${workday}/lines`, { id: licence });
   await apiPut(`${workday}/lines/${licence}/shares`, { year, pct: 100 });
   const costs = await apiGet(workday);
-  for (const [name, email] of [
-    [t('Contractor · Workday project manager · TRV-500'), 'jan.bakker@kaasmeester.example'],
-    [t('Contractor · Workday payroll consultant · TRV-500'), 'luca.ferrari@formaggio-supremo.example'],
-  ]) {
-    const id = await spendIdByName(name);
+  for (const { email, line, previousYear, currentYear } of WORKDAY_CONTRACTORS) {
+    const id = await spendIdByName(t(line));
     await apiPost(`${workday}/lines`, { id });
-    // Both contractors have nine days on Workday. Set even the other project years: blank means 100%.
+    // The line pays the days planned for its contractor. Set even the other project years: blank means 100%.
     const { dailyRate } = CONTRIBUTORS.find((person) => person.email === email);
     for (const fiscalYear of costs.years) {
-      const days = fiscalYear === year - 1 ? 3 : fiscalYear === year ? 6 : 0;
+      const days = fiscalYear === year - 1 ? previousYear : fiscalYear === year ? currentYear : 0;
       const share = days ? { amount: days * dailyRate } : { pct: 0 };
       await apiPut(`${workday}/lines/${id}/shares`, { year: fiscalYear, ...share });
     }
@@ -2353,15 +2250,18 @@ async function ensurePortfolioCosts() {
     const category_id = firstBy(costs.nature_dimension.values, (value) => value.name === services.name);
     await apiPost(`${workday}/items`, { label, category_id: category_id || null, amounts: { [year]: 12000 } });
   }
+  ok('Portfolio costs ensured');
+}
 
-  const today = localDay();
-  const reviews = workdayReviews(PORTFOLIO_DAY < today ? PORTFOLIO_DAY : today, t);
-  const booked = await ensureProjectTime(workdayId, reviews.flatMap((review, index) => [
-    { ...review, email: index % 2 ? 'jan.bakker@kaasmeester.example' : 'luca.ferrari@formaggio-supremo.example', category: 'it', hours: 8 },
-    { ...review, email: 'sophie.laurent@fromage-co.example', category: 'it', hours: 4 },
-    { ...review, email: 'maria.casanova@fromage-co.example', category: 'business', hours: 4 },
-  ]));
-  ok(`Portfolio costs ensured (${booked} Workday time entries added)`);
+/** Two saved versions of the roadmap. Validating them moved the planned dates: they come back to the story's. */
+async function ensurePortfolioVersions() {
+  if (!(await ensureRoadmapVersions(loader))) return;
+  await importCsv('16-portfolio-projects.csv', '/portfolio/projects/import');
+  await importCsv('16b-portfolio-projects-next.csv', '/portfolio/projects/import');
+  await apiPatch(`/portfolio/projects/${await caveProjectId()}`, {
+    planned_start: portfolioDate(CAVE_PROJECT.planned_start),
+    planned_end: portfolioDate(CAVE_PROJECT.planned_end),
+  });
 }
 
 const COMPANY_ALLOCATIONS = [
@@ -2562,7 +2462,7 @@ async function ensureDemoAgent(serviceDeskLibrary) {
 }
 
 /**
- * Turns the assistant on. When the tenant falls back on the KANAP included model, an
+ * Turns the assistant on. When the tenant falls back on the Kadratis included model, an
  * administrator confirms its provider first: with --accept-included-model, the key the
  * API shows (GET /ai/settings) goes in the same request. Returns false when the
  * assistant stays off.
@@ -2579,7 +2479,7 @@ async function turnAssistantOn() {
     const body = provider ? { chat_enabled: true, accept_builtin_provider_key: provider.key } : { chat_enabled: true };
     try {
       await apiPatch('/ai/settings', body);
-      if (provider) ok(`Confirmed the KANAP included model: ${provider.name}, processing location ${provider.location}`);
+      if (provider) ok(`Confirmed the Kadratis included model: ${provider.name}, processing location ${provider.location}`);
       return true;
     } catch (error) {
       const code = error.payload?.code;
@@ -2592,7 +2492,7 @@ async function turnAssistantOn() {
         const hint = !options.acceptIncludedModel
           ? ', or rerun with --accept-included-model'
           : code === 'BUILTIN_PROVIDER_CHANGED' ? ' (it changed again while the runner confirmed it)' : '';
-        warn(`The assistant stays off and the demo agent has no demo run: confirm the KANAP included model in Admin > Plaid${hint}`);
+        warn(`The assistant stays off and the demo agent has no demo run: confirm the Kadratis included model in Admin > Plaid${hint}`);
         return false;
       }
       throw error;
@@ -2654,6 +2554,7 @@ async function runImports(language) {
   step('master-data');
   await importCsv('07-suppliers.csv', '/suppliers/import');
   await importCsv('08-departments.csv', '/departments/import');
+  await ensureDepartmentHeadcounts(loader);
   await importCsv('09-contacts.csv', '/contacts/import');
   step('users');
   await ensureDemoUsers();
@@ -2676,6 +2577,8 @@ async function runImports(language) {
   await importCsv('17-portfolio-requests.csv', '/portfolio/requests/import');
   await scoreRequests();
   await ensureCaveRequestConverted();
+  // After the conversion, so the references of the projects before stay as they are.
+  await importCsv('16b-portfolio-projects-next.csv', '/portfolio/projects/import');
   await scoreProjects();
   step('assets');
   const locationIdByFixtureCode = await ensureLocations();
@@ -3206,11 +3109,14 @@ async function runRelations() {
   step('portfolio-teams');
   await ensurePortfolioTeamsAndCapacity();
   await ensureProjectPhases();
+  await ensureProjectMilestones(loader);
   await ensureProjectTeams();
   await ensureRequestTeams();
   await ensureProjectDependencies();
   await ensureCaveProjectStory();
   await ensurePortfolioCosts();
+  await ensureLoggedTime(loader, PORTFOLIO_DAY < localDay() ? PORTFOLIO_DAY : localDay());
+  await ensurePortfolioVersions();
   step('allocations');
   await ensureCompanyAllocations();
 }

@@ -40,8 +40,8 @@ export const DEFAULT_CRITERIA = criteriaForLanguage('en');
 
 /**
  * Every demand of 17-portfolio-requests.csv. The labels are positions on
- * DEFAULT_CRITERIA. The engine then stores about 63.75, 43.96, 26.46 and
- * 37.92, which the demand list rounds to 64, 44, 26 and 38. Cave Climate
+ * DEFAULT_CRITERIA. The engine then stores about 51.25, 43.96, 26.46 and
+ * 37.92, which the demand list rounds to 51, 44, 26 and 38. Cave Climate
  * Digital Twin is the highest, and the loader converts that one.
  */
 export const DEMAND_SCORES = [
@@ -54,8 +54,8 @@ export const DEMAND_SCORES = [
       ROI: '2-5y',
       'Risk level': 'Medium',
       Urgency: 'High',
-      'Time estimation IT': '20-50 MD',
-      'Time estimation Business': '0-10 MD',
+      'Time estimation IT': '>50 MD',
+      'Time estimation Business': '20-50 MD',
     },
   },
   {
