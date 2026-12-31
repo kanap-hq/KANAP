@@ -326,8 +326,8 @@ Disable (n), Move (n), Manage X, Edit, a "new" chip in a band, Send link, Conver
 
 **Disabled**: `action-primary` and `action` take the neutral pill, `kanap.pill.bg` /
 `kanap.pill.border`, text `kanap.text.tertiary`, no teal. A disabled `action-danger` keeps its red
-colours at 45 % opacity, so a delete always reads as a delete (maintainer, 2026-10-28). The
-count badge fades with the pill.
+at 70 % opacity and loses its fill, so a delete always reads as a delete (maintainer, 2026-10-28)
+and its label keeps 3:1 at least on every surface. The count badge fades with the pill.
 
 **Icons on pills**: 14px (`sx={{ fontSize: '14px !important' }}` on the icon) beside a label.
 Keep `+` on "new" actions. Import and export carry no icon. An icon-only Delete pill uses a
