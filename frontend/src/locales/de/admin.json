@@ -1874,7 +1874,7 @@
       "coveredRateCard": "Kosten des Mitwirkendenprofils",
       "coveredRateUnnamed": "Bepreiste Zeile ohne Beschreibung",
       "costAmountYear": "Betrag {{year}}",
-      "wholeLine": "Ganze Zeile",
+      "noShare": "Kein Anteil erfasst",
       "costItemCreated": "{{title}} hinzugefügt",
       "costItemDeleted": "{{title}} gelöscht",
       "endOfSupport": "Supportende",

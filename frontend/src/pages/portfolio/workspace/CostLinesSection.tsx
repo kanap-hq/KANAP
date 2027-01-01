@@ -21,7 +21,7 @@ import { parseAmount } from '../../contracts/contractForm';
 import { effortTabSx } from './project/effortTabSx';
 import { portfolioRelationsKey } from './portfolioRelations';
 import { yearsWithoutAmount } from './projectCostRows';
-import { COSTS_QUERY_KEY, personName, type CostDayRate, type CostLine, type RecordCosts } from './costsTypes';
+import { COSTS_QUERY_KEY, personName, type CostDayRate, type CostLine, type CostLineYear, type RecordCosts } from './costsTypes';
 
 /** A percentage as the tab shows it ("12.5%", "12,5 %"). */
 export function percentText(value: number, locale: string): string {
@@ -29,6 +29,9 @@ export function percentText(value: number, locale: string): string {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/** The share entered for the year itself; null when it has none, or takes an earlier year's. */
+const ownShare = (entry: CostLineYear) => (entry.share_from === undefined ? entry.share : null);
 
 /** The value of the rate list for the cost of the contributor profile. */
 const CARD_RATE = '';
@@ -268,9 +271,10 @@ type ShareDraft = { pct: string; amount: string; last: 'pct' | 'amount' | null }
 
 /**
  * The share of a linked line, year by year: a percentage or an amount, the two shown together, one
- * worked out from the other; the value typed last is the one saved (D2), an emptied one counts the
- * whole line again. On a project, the team members the line covers (D9, E3-10), with their contract
- * type. A request covers no one (P33).
+ * worked out from the other; the value typed last is the one saved (D2). A year without a share shows
+ * in its empty fields what it counts with: the last percentage of an earlier year, as the server
+ * carries it over, else the whole line. On a project, the team members the line covers (D9, E3-10),
+ * with their contract type. A request covers no one (P33).
  */
 function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClose, onSaved }: {
   kind: 'projects' | 'requests';
@@ -286,7 +290,9 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
   const locale = useLocale();
   const shown = (value: number | null) => (value == null ? '' : formatDecimal(value, locale, 2));
   const [drafts, setDrafts] = React.useState<Record<number, ShareDraft>>(() => Object.fromEntries(
-    line.years.map((entry) => [entry.year, { pct: shown(entry.pct), amount: shown(entry.amount), last: null }]),
+    line.years.map((entry) => [entry.year, ownShare(entry)
+      ? { pct: shown(entry.pct), amount: shown(entry.amount), last: null }
+      : { pct: '', amount: '', last: null }]),
   ));
   const team = kind === 'projects' ? data.team : undefined;
   const initialCovered = React.useMemo(() => [...(line.covered_user_ids ?? [])].sort(), [line]);
@@ -307,6 +313,20 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
       ? ''
       : shown(field === 'pct' ? round2((lineAmount * value) / 100) : round2((value / lineAmount) * 100));
     setDrafts((current) => ({ ...current, [year]: field === 'pct' ? { pct: text, amount: other, last: 'pct' } : { pct: other, amount: text, last: 'amount' } }));
+  };
+
+  /** What a year left empty counts with, as the fields stand: the percentage and the year it comes from. */
+  const carriedOver = (year: number): { pct: number; from?: number } => {
+    for (const entry of [...line.years].reverse()) {
+      if (entry.year >= year) continue;
+      const draft = drafts[entry.year];
+      const own = ownShare(entry);
+      const pct = draft.last
+        ? (draft.last === 'pct' ? parseAmount(draft.pct, locale) : null)
+        : own && 'pct' in own ? own.pct : null;
+      if (pct != null) return { pct, from: entry.year };
+    }
+    return { pct: 100 };
   };
 
   const save = async () => {
@@ -337,7 +357,8 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
     }
   };
 
-  const fieldSx = { width: 110, '& input': { textAlign: 'right' } } as const;
+  // The placeholder is the figure the year counts with: readable, in grey.
+  const fieldSx = { width: 110, '& input': { textAlign: 'right' }, '& input::placeholder': { color: 'kanap.text.secondary', opacity: 1 } } as const;
   /**
    * A row in the rate list: its label takes the room left and ends with an ellipsis, its price stays
    * whole on the right. Both stay in the text (the ellipsis is drawn only), in the language's order.
@@ -397,32 +418,44 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
             </tr>
           </thead>
           <tbody>
-            {line.years.map((entry) => (
-              <tr key={entry.year}>
-                <td>{entry.year}</td>
-                <td className="r">{entry.line_amount != null ? formatAmount(entry.line_amount, locale) : DASH}</td>
-                <td className="r">
-                  <TextField
-                    variant="standard"
-                    size="small"
-                    value={drafts[entry.year]?.pct ?? ''}
-                    onChange={(event) => type(entry.year, 'pct', event.target.value)}
-                    inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.pctOf', { year: entry.year }), inputMode: 'decimal' }}
-                    sx={fieldSx}
-                  />
-                </td>
-                <td className="r">
-                  <TextField
-                    variant="standard"
-                    size="small"
-                    value={drafts[entry.year]?.amount ?? ''}
-                    onChange={(event) => type(entry.year, 'amount', event.target.value)}
-                    inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.amountOf', { year: entry.year, currency: data.currency }), inputMode: 'decimal' }}
-                    sx={fieldSx}
-                  />
-                </td>
-              </tr>
-            ))}
+            {line.years.map((entry) => {
+              const draft = drafts[entry.year];
+              const empty = !draft.pct.trim() && !draft.amount.trim();
+              const carried = carriedOver(entry.year);
+              return (
+                <tr key={entry.year}>
+                  <td>
+                    {entry.year}
+                    {empty && carried.from !== undefined && (
+                      <>{' '}<InfoHint text={t('portfolio:workspace.costs.lineDialog.carriedOver', { year: carried.from })} placement="right" /></>
+                    )}
+                  </td>
+                  <td className="r">{entry.line_amount != null ? formatAmount(entry.line_amount, locale) : DASH}</td>
+                  <td className="r">
+                    <TextField
+                      variant="standard"
+                      size="small"
+                      value={draft.pct}
+                      placeholder={empty ? shown(carried.pct) : undefined}
+                      onChange={(event) => type(entry.year, 'pct', event.target.value)}
+                      inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.pctOf', { year: entry.year }), inputMode: 'decimal' }}
+                      sx={fieldSx}
+                    />
+                  </td>
+                  <td className="r">
+                    <TextField
+                      variant="standard"
+                      size="small"
+                      value={draft.amount}
+                      placeholder={empty ? shown(Math.round(((entry.line_amount ?? 0) * carried.pct) / 100)) : undefined}
+                      onChange={(event) => type(entry.year, 'amount', event.target.value)}
+                      inputProps={{ 'aria-label': t('portfolio:workspace.costs.lineDialog.amountOf', { year: entry.year, currency: data.currency }), inputMode: 'decimal' }}
+                      sx={fieldSx}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {team && team.length > 0 && (

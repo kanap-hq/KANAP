@@ -662,6 +662,39 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect(put).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the percentage a year takes from an earlier one in its empty fields, and follows what is typed', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    const [next, last] = [YEAR + 1, YEAR + 2];
+    renderTab('projects', { ...WITH_LINES, lines: [{ ...LINES[0], years: [
+      lineYear(10000, { pct: 5 }, 5, 500),
+      { ...lineYear(12000, { pct: 5 }, 5, 600), year: next, share_from: YEAR },
+      { ...lineYear(20000, { pct: 5 }, 5, 1000), year: last, share_from: YEAR },
+    ] }] });
+    fireEvent.click(await screen.findByRole('button', { name: /lines\.edit/ }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const pct = (year: number) => dialog.getByRole('textbox', { name: `portfolio:workspace.costs.lineDialog.pctOf {"year":${year}}` });
+    const amount = (year: number) => dialog.getByRole('textbox', { name: `portfolio:workspace.costs.lineDialog.amountOf {"year":${year},"currency":"EUR"}` });
+    const hints = (from: number) => dialog.queryAllByLabelText(`portfolio:workspace.costs.lineDialog.carriedOver {"year":${from}}`).length;
+    const taken = (year: number) => [pct(year).getAttribute('placeholder'), amount(year).getAttribute('placeholder')];
+    expect(pct(YEAR)).toHaveValue('5');
+    expect(pct(next)).toHaveValue('');
+    expect([taken(next), taken(last), hints(YEAR)]).toEqual([['5', '600'], ['5', '1,000'], 2]);
+    // An amount counts for its year only: the year after it keeps the percentage before it.
+    typeInto(amount(next), '3000');
+    expect([taken(last), hints(YEAR)]).toEqual([['5', '1,000'], 1]);
+    typeInto(pct(next), '100');
+    expect([taken(last), hints(next)]).toEqual([['100', '20,000'], 1]);
+    // Emptied, the year takes the percentage before it again.
+    typeInto(pct(next), '');
+    expect([taken(next), taken(last)]).toEqual([['5', '600'], ['5', '1,000']]);
+    // Nothing before it: the whole line.
+    typeInto(pct(YEAR), '');
+    expect([taken(YEAR), taken(next), hints(YEAR)]).toEqual([['100', '10,000'], ['100', '12,000'], 0]);
+    typeInto(pct(YEAR), '20');
+    fireEvent.click(dialog.getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put.mock.calls.map(([, body]) => body)).toEqual([{ year: YEAR, pct: 20 }, { year: next }]));
+  });
+
   it('marks a person covered by a line the reader reads with its reference, and one covered out of view without a name', async () => {
     rights.current = { portfolio_costs: 'contributor' };
     renderTab('projects', DETAILED_LINES);
