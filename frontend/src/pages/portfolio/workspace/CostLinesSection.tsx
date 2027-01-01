@@ -434,7 +434,7 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
                   <td>
                     {entry.year}
                     {empty && carried.from !== undefined && (
-                      <>{' '}<InfoHint text={t('portfolio:workspace.costs.lineDialog.carriedOver', { year: carried.from })} placement="right" /></>
+                      <>{' '}<InfoHint text={t('portfolio:workspace.costs.lineDialog.carriedOver', { year: carried.from })} placement="top" /></>
                     )}
                   </td>
                   <td className="r">{entry.line_amount != null ? formatAmount(entry.line_amount, locale) : DASH}</td>
