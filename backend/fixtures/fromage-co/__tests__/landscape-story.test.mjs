@@ -113,7 +113,8 @@ for (const day of ['2027-01-15', '2027-06-10', '2027-12-06']) {
     const shift = { years: Number(day.slice(0, 4)) - DATASET_YEAR, weeks: portfolioWeekShift(day) };
     const rows = (name) => parseCsv(shiftFixtureText(name, text(name), shift));
     const partners = new Set(partnerInterfaces(english).flatMap((spec) => [...spec.sources, ...spec.targets]));
-    for (const app of rows('12-applications.csv').filter((row) => partners.has(row.name))) assert.ok(app.go_live_date < day, `${app.name}: ${app.go_live_date}`);
+    const inService = new Set([...partners, 'La Boutique du Fromage']);
+    for (const app of rows('12-applications.csv').filter((row) => inService.has(row.name))) assert.ok(app.go_live_date && app.go_live_date < day, `${app.name}: ${app.go_live_date}`);
     const suppliers = new Set(rows('12-applications.csv').slice(-4).map((row) => row.supplier_name));
     for (const contract of rows('13-contracts.csv').filter((row) => suppliers.has(row.supplier_name))) assert.ok(contract.start_date < day, `${contract.name}: ${contract.start_date}`);
     const projects = new Map([...rows('16-portfolio-projects.csv'), ...rows('16b-portfolio-projects-next.csv')].map((row) => [row.name, row]));
