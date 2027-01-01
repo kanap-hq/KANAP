@@ -14,15 +14,18 @@ import { natureAnd } from '../../spend/budget-nature';
  * the answer, the search looks in the record's own words and in the names they read, computed here
  * from the record: title, references and the B-weighted words stay the entry's, the rest is the
  * C-weighted text of the refresh function without the unread names. That is the case when the name
- * holds a word of the query, when the query looks for words next to each other (the name may lie
- * between two of them), and when the record was changed since the entry was written, which may hold its former
- * name. Everywhere else the entry is searched as it is.
+ * holds a word of the query, when the query looks for words at a distance from each other (the name
+ * may lie between them), and when the record was changed since the entry was written, which may hold
+ * its former name. Everywhere else the entry is searched as it is: the words around an unread name
+ * are next to each other in neither text, `GAP` holds its place in the one computed here.
  *
  * A linked record of another module (`LINKED_MODULE_RESOURCES`) or read by participation is declared
  * here: `search-linked-names.integration.spec.ts` compares the deployed functions with this file.
  */
 
 const NOT_READ = 'FALSE';
+/** Stands for an unread name while the words take their positions, then leaves the text. */
+const GAP = `'zqxunread'`;
 const READ = 'TRUE';
 const TASK_LINKS = [
   { type: 'project', family: 'projects', table: 'portfolio_projects', name: 'rec.name' },
@@ -50,7 +53,7 @@ const INTERFACE_LINKS: Link[] = [{
 }];
 
 const ownVectorSql = (texts: string[]) =>
-  `ts_filter(search_index.search_vector, '{a,b}') || search_index_tsv('C', CONCAT_WS(' ', ${texts.join(', ')}))`;
+  `ts_filter(search_index.search_vector, '{a,b}') || ts_delete(search_index_tsv('C', CONCAT_WS(' ', ${texts.join(', ')})), ${GAP})`;
 
 const personNameSql = (alias: string, column: string) =>
   `(SELECT COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.email) FROM users u WHERE u.id = ${alias}.${column} AND u.tenant_id = ${alias}.tenant_id)`;
@@ -62,13 +65,14 @@ export function taskOwnVectorSql(alias: string): string {
     personNameSql(alias, 'assignee_user_id'),
     personNameSql(alias, 'creator_id'),
     `(SELECT co.name FROM companies co WHERE co.id = ${alias}.company_id AND co.tenant_id = ${alias}.tenant_id)`,
+    `CASE WHEN ${alias}.related_object_id IS NOT NULL THEN ${GAP} END`,
     `(SELECT string_agg(lbl, ' ') FROM jsonb_array_elements_text(COALESCE(${alias}.labels, '[]'::jsonb)) lbl)`,
   ]);
 }
 
-/** The names of the linked records among those `reads` lets through, link by link. */
+/** The names of the linked records `reads` lets through, link by link, and `GAP` for each of the others. */
 const readNamesSql = (links: Link[], alias: string, reads: string[]) => links.map((link, i) =>
-  `(SELECT string_agg(CONCAT_WS(' ', ${link.names}), ' ' ORDER BY rec.id) FROM ${link.from(alias)} AND ${reads[i] ?? NOT_READ})`);
+  `(SELECT string_agg(CASE WHEN ${reads[i] ?? NOT_READ} THEN CONCAT_WS(' ', ${link.names}) ELSE ${GAP} END, ' ' ORDER BY rec.id) FROM ${link.from(alias)})`);
 
 /** The words of an incident, its review document included, and the names of its links in `reads`. */
 export function incidentOwnVectorSql(alias: string, reads: string[] = []): string {
@@ -142,8 +146,11 @@ export async function readableSearch(
   // does not answer the query without them either, unless the query excludes words.
   const anywhere = `regexp_replace((${tsQuery})::text, '<(-|[0-9]+)>', '&', 'g')::tsquery`;
   const candidate = `((${tsQuery})::text LIKE '%!%' OR search_index.search_vector @@ ${anywhere})`;
+  // A change is dated at the start of its transaction, an entry written before its end may be later:
+  // hence the minute. `<N>`: a distance, which the quoted words of the query keep over a short word.
   const weighs = (names: string, followed = false) =>
-    `(((${tsQuery})::text LIKE '%<%' AND ${candidate}) OR search_index_tsv('C', CONCAT_WS(' ', ${names})) @@ ${anyWord}${followed ? '' : ' OR rec.updated_at >= search_index.indexed_at'})`;
+    `(((${tsQuery})::text ~ '<[0-9]+>' AND ${candidate}) OR search_index_tsv('C', CONCAT_WS(' ', ${names})) @@ ${anyWord}`
+    + `${followed ? '' : ` OR rec.updated_at >= search_index.indexed_at - interval '1 minute'`})`;
   /** What the person reads of a family, as a condition on the linked record `rec`. */
   const readOf = async (family: AiQueryEntityType): Promise<string> => {
     if (!(await canRead(family))) return NOT_READ;

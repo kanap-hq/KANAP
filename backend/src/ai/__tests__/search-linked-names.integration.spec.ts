@@ -286,6 +286,8 @@ async function testNoTraceOfTheName(h: Harness, runner: QueryRunner, s: Seed) {
     for (const query of [
       (word: string) => `${own} -${word} -zzyzx`, (word: string) => `${own} or ${word}`,
       (word: string) => `"${phrase}" or ${word}`, (word: string) => `"${phrase} ${word}"`, (word: string) => `${own} -"${phrase}" or ${word}`,
+      // The two words at a distance of three, as around a name of two words.
+      (word: string) => `"${phrase.replace(' ', ' of the ')}" or ${word}`,
     ]) {
       assert.deepEqual(
         await found(h, runner, s, profile, family, query(name)),
@@ -295,13 +297,19 @@ async function testNoTraceOfTheName(h: Harness, runner: QueryRunner, s: Seed) {
     }
   }
   assert.equal((await found(h, runner, s, 'full', 'tasks', 'quokka -Pelican -zzyzx')).includes(s.ids.tasks.outside), false, 'full: the word excludes the task');
+  // The words around "Pelican rollout" are three apart for who reads it, and not for the others.
+  for (const profile of TASK_READERS) {
+    const ids = await found(h, runner, s, profile, 'tasks', '"holding of the wombat" or unknownword');
+    assert.equal(ids.includes(s.ids.tasks.outside), ['projects', 'full'].includes(profile), `${profile}: the length of an unread name`);
+  }
 }
 
 /** A record renamed since the entry was written: its former name, still in the entry, is not a word for who does not read it. */
 async function testFormerName(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('SAVEPOINT former_name');
-  const rename = async (table: string, column: string, from: string) => {
-    await runner.query(`UPDATE search_index SET indexed_at = now() - interval '1 hour' WHERE tenant_id = $1`, [s.tenantId]);
+  // `written`: when the entry was, against the rename: long before it, or while its transaction was open.
+  const rename = async (table: string, column: string, from: string, written: string) => {
+    await runner.query(`UPDATE search_index SET indexed_at = now() + $2::interval WHERE tenant_id = $1`, [s.tenantId, written]);
     await runner.query(`UPDATE ${table} SET ${column} = 'Renamed' WHERE tenant_id = $1 AND ${column} LIKE $2`, [s.tenantId, `${from}%`]);
   };
   for (const [table, column, name, family, key, readers, expected] of [
@@ -311,12 +319,14 @@ async function testFormerName(h: Harness, runner: QueryRunner, s: Seed) {
     ['contracts', 'name', 'Flamingo', 'budget_lines', 'opex', LINE_READERS, ['contracts', 'full']],
     ['business_processes', 'name', 'Narwhal', 'interfaces', 'linked', INTERFACE_READERS, ['processes', 'full']],
   ] as Array<[string, string, string, Family, string, Profile[], Profile[]]>) {
-    await rename(table, column, name);
-    await assertFoundBy(h, runner, s, family, readers, s.ids[family][key], name, expected);
-    await runner.query('ROLLBACK TO SAVEPOINT former_name');
+    for (const written of ['-1 hour', '30 seconds']) {
+      await rename(table, column, name, written);
+      await assertFoundBy(h, runner, s, family, readers, s.ids[family][key], name, expected);
+      await runner.query('ROLLBACK TO SAVEPOINT former_name');
+    }
   }
   // The names an incident holds are written again at once, and those of a line whose contract leaves it.
-  await rename('technologies', 'name', 'Okapi');
+  await rename('technologies', 'name', 'Okapi', '-1 hour');
   await assertFoundBy(h, runner, s, 'incidents', INCIDENT_READERS, s.ids.incidents.linked, 'Okapi', []);
   await runner.query('ROLLBACK TO SAVEPOINT former_name');
   await runner.query('DELETE FROM contract_spend_items WHERE tenant_id = $1', [s.tenantId]);
@@ -324,7 +334,7 @@ async function testFormerName(h: Harness, runner: QueryRunner, s: Seed) {
   await runner.query('ROLLBACK TO SAVEPOINT former_name');
 }
 
-/** The words of the record alone, as the query computes them, are the ones the index holds. */
+/** The words of the record alone, as the query computes them, are the ones the index holds, and no other stands for an unread name. */
 async function testSameWordsAsTheIndex(runner: QueryRunner, s: Seed) {
   for (const [family, table, vectorSql, id] of [
     ['tasks', 'tasks', taskOwnVectorSql('src'), s.ids.tasks.alone],
@@ -341,6 +351,13 @@ async function testSameWordsAsTheIndex(runner: QueryRunner, s: Seed) {
     );
     assert.ok(row.stored.length > 0, `${family}: the entry has words`);
     assert.equal(row.computed, row.stored, `${family}: the words of a record without links`);
+    const [{ lexemes }] = await runner.query(
+      `SELECT array_agg(DISTINCT w.lexeme) FILTER (WHERE w.lexeme <> ALL (tsvector_to_array(search_index.search_vector))) AS lexemes
+         FROM search_index JOIN ${table} src ON src.id = search_index.entity_id AND src.tenant_id = search_index.tenant_id, unnest(${vectorSql}) w
+        WHERE search_index.tenant_id = $1 AND search_index.entity_type = $2`,
+      [s.tenantId, family],
+    );
+    assert.equal(lexemes, null, `${family}: a record with links has no word its entry does not hold`);
   }
 }
 
