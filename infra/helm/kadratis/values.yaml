@@ -94,8 +94,8 @@ ingress:
   className: ""
   # Empty: any host name.
   host: ""
-  # Set your controller's annotations for uploads of up to 80 MB and requests of up to 300 s, as
-  # the web container allows: infra/helm/values.example.yaml gives those of ingress-nginx.
+  # Your controller must accept request bodies of up to 80 MB (a budget file load) and requests of
+  # up to 300 s (exports and imports), as the web container does. Set its annotations here.
   annotations: {}
   # For example: [{ secretName: kadratis-tls, hosts: [kadratis.example.com] }]
   tls: []
