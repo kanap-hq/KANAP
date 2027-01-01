@@ -1,4 +1,4 @@
-// @throwaway-db-spec: commits a table of its own, dropped at the end.
+// @throwaway-db-spec: commits two tables of its own, dropped at the end.
 import 'dotenv/config';
 import * as assert from 'node:assert/strict';
 import { QueryRunner } from 'typeorm';
