@@ -421,7 +421,7 @@ export class ApplicationsRelationsService extends ApplicationsBaseService {
       const viaRules = () => via.length
         ? mg.query(
           `SELECT DISTINCT ON (i.id) i.id, i.item_number, i.product_name, v.kind, v.label
-           FROM (${via.join(' UNION ALL ')}) v
+           FROM (${via.join(' UNION ALL ')}) v(line_id, kind, label, sort)
            JOIN spend_items i ON i.id = v.line_id AND i.tenant_id = $1${naturesAnd('i', BUDGET_NATURES)}
            WHERE ${ACTIVE_LINE} AND ${notLinkedLine}
            ORDER BY i.id, v.kind, v.sort`,

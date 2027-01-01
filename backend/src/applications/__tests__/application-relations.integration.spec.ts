@@ -93,6 +93,16 @@ async function testHiddenWithoutReadAccess() {
     );
     assert.equal(budgetOnly.contracts, null);
     assert.deepEqual(budgetOnly.suggestions.map((s) => s.id), [seed.lines.sameSupplier]);
+
+    // Budget and project readers without contract access: A3 by project alone.
+    const withProjects = await relationsService().getRelations(
+      seed.appId,
+      context(runner.manager, seed, { access: { ...NO_ACCESS, budget_lines: true, projects: true } }),
+    );
+    assert.equal(withProjects.contracts, null);
+    const lines = new Map(withProjects.suggestions.filter((s) => s.type === 'budget_line').map((s) => [s.id, s.via]));
+    assert.deepEqual([...lines.keys()].sort(), [seed.lines.sameSupplier, seed.lines.viaProject].sort());
+    assert.deepEqual(lines.get(seed.lines.viaProject), { kind: 'project', label: 'PRJ-7' });
   });
 }
 
