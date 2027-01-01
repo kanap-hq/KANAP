@@ -201,7 +201,7 @@ async function testShares(h: Harness, runner: QueryRunner, w: World) {
   refused(await share('mia', randomUUID(), { year: 2026, pct: 5 }), 404, 'COST_LINE_NOT_LINKED', 'a line not linked');
   refused(await share('lena', w.lineD, { year: 2026, pct: 5 }), 404, 'COST_LINE_NOT_LINKED', 'Lena on D');
   assert.deepEqual((await link(runner, w, 'project_id', w.project, w.lineD)).shares, {}, 'nothing written on D');
-  // Clearing the year counts the whole line again.
+  // Clearing the only year of D leaves no share.
   assert.deepEqual((await share('mia', w.lineD, { year: 2026, pct: 50 })).value?.shares, { 2026: { pct: 50 } });
   assert.deepEqual((await share('mia', w.lineD, { year: 2026 })).value?.shares, {});
 }

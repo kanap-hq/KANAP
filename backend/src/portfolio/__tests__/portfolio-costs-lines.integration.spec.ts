@@ -356,6 +356,56 @@ async function testCoveredByAHiddenLine(runner: QueryRunner, w: World) {
   }
 }
 
+/**
+ * A year without a share takes the last percentage entered for an earlier year. Line A, over 2026 to
+ * 2029: 10 000, 12 000, 20 000, no version in 2029. Bob (4 000 estimated in 2026) is covered by A only.
+ */
+async function testTheShareCarriedOver(runner: QueryRunner, w: World) {
+  await runner.query('SAVEPOINT carried');
+  await runner.query(`UPDATE portfolio_projects SET planned_end = '2029-12-31' WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project]);
+  const version = await one(runner,
+    `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, as_of_date, budget_year) VALUES ($1, $2, 'Budget 2028', '2028-01-01', 2028) RETURNING id`, [w.tenantId, w.lines.A]);
+  await runner.query(`INSERT INTO spend_amounts (tenant_id, version_id, period, planned) VALUES ($1, $2, '2028-01-01', 20000)`, [w.tenantId, version]);
+  await runner.query(`UPDATE portfolio_project_opex SET covered_user_ids = '[]' WHERE tenant_id = $1`, [w.tenantId]);
+  const lineA = async (shares: object) => {
+    await runner.query(`UPDATE portfolio_project_opex SET shares = $3 WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.lines.A, JSON.stringify(shares)]);
+    const answer = await projectCosts(runner, w, 'detailed');
+    return answer.lines.find((line) => line.product_name === 'Line A')!.years;
+  };
+  const read = async (shares: object) => (await lineA(shares)).map((entry) => [entry.year, entry.amount, entry.pct, entry.share_from ?? null]);
+
+  assert.deepEqual(await read({ 2026: { pct: 5 } }), [[2026, 500, 5, null], [2027, 600, 5, 2026], [2028, 1000, 5, 2026], [2029, 0, 5, 2026]],
+    'the percentage of 2026 counts for the years after it; a year without a version counts 0');
+  assert.deepEqual(await read({ 2026: { pct: 5 }, 2027: { amount: 3000 } }), [[2026, 500, 5, null], [2027, 3000, 25, null], [2028, 1000, 5, 2026], [2029, 0, 5, 2026]],
+    'an amount counts for its year only: the year after it goes back to the percentage before it');
+  assert.deepEqual(await read({ 2026: { pct: 5 }, 2027: { pct: 100 } }), [[2026, 500, 5, null], [2027, 12000, 100, null], [2028, 20000, 100, 2027], [2029, 0, 100, 2027]],
+    '100 % counts the whole line again, from its year on');
+  assert.deepEqual(await read({ 2028: { pct: 25 } }), [[2026, 10000, 100, null], [2027, 12000, 100, null], [2028, 5000, 25, null], [2029, 0, 25, 2028]],
+    'the years before the first share count the whole line');
+  assert.deepEqual(await read({ 2026: { amount: 3000 } }), [[2026, 3000, 30, null], [2027, 12000, 100, null], [2028, 20000, 100, null], [2029, 0, 100, null]],
+    'an amount alone is carried nowhere');
+  assert.deepEqual((await lineA({ 2026: { pct: 5 } }))[1], { year: 2027, line_amount: 12000, share: { pct: 5 }, share_from: 2026, pct: 5, amount: 600 });
+  // A share of a year before the project counts for the project's years.
+  assert.deepEqual((await read({ 2024: { pct: 10 } })).slice(1, 3), [[2026, 1000, 10, 2024], [2027, 1200, 10, 2024]]);
+
+  // A covered member's time comes off the part carried over: 50 % of 12 000, less Bob's 2027 estimate.
+  await runner.query(`UPDATE portfolio_project_opex SET covered_user_ids = $3 WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.lines.A, JSON.stringify([w.people.bob])]);
+  const covered = await lineA({ 2026: { pct: 50 } });
+  const bob = (await projectCosts(runner, w, 'detailed')).blocks.flatMap((block) => block.people ?? []).find((person) => person.user_id === w.people.bob)!;
+  const estimate = bob.years.find((entry) => entry.year === 2027)!.estimate;
+  assert.ok(estimate > 0);
+  assert.equal(covered[1].amount, 6000);
+  assert.equal(covered[1].counted?.estimate, 6000 - estimate);
+  await runner.query('ROLLBACK TO SAVEPOINT carried');
+
+  // A request: the share of last year counts for the current one.
+  await runner.query('SAVEPOINT carried_request');
+  await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, '{"2025":{"pct":5}}')`, [w.tenantId, w.request, w.lines.A]);
+  const request = await service(runner).requestCosts(w.tenantId, w.request, 'detailed', { manager: runner.manager, today: TODAY });
+  assert.deepEqual(request.lines[0].years.map((entry) => [entry.year, entry.amount, entry.share_from ?? null]), [[2025, 0, null], [2026, 500, 2025]]);
+  await runner.query('ROLLBACK TO SAVEPOINT carried_request');
+}
+
 /** A request: its lines and entered costs on the current year and on the years entered by hand. */
 async function testTheRequest(runner: QueryRunner, w: World) {
   await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, '{"2027":{"pct":25}}')`, [w.tenantId, w.request, w.lines.A]);
@@ -383,6 +433,7 @@ async function run() {
     await testTheSupplier(runner, w);
     await testTheLimitedPerson(runner, w);
     await testCoveredByAHiddenLine(runner, w);
+    await testTheShareCarriedOver(runner, w);
     await testTheRequest(runner, w);
   } finally {
     await runner.rollbackTransaction();

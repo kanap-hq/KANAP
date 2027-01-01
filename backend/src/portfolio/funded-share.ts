@@ -13,7 +13,7 @@ const selection = z.object({
   amount: z.number().finite().nonnegative(),
 }).strict();
 
-/** Reserve the other projects' shares first. An implicit share takes the entire line.
+/** Reserve the other projects' shares first. No share takes the entire line.
  * Work in cents, rounding fractional reservations up. */
 export function shareOptions(lineAmount: number, bought: number, rate: number, reserved: (CostShare | null)[],
   planned: number, actual: number) {

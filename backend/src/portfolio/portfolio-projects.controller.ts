@@ -884,7 +884,7 @@ export class PortfolioProjectsController {
     return this.writeCostsLine(idOrRef, lineId, false, ctx);
   }
 
-  /** The share of a linked line for one fiscal year: `{ year, pct }`, `{ year, amount }`, or `{ year }` for the whole line. */
+  /** The share of a linked line for one fiscal year: `{ year, pct }`, `{ year, amount }`, or `{ year }` to clear it. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'member')
   @Put(':id/costs/lines/:lineId/shares')

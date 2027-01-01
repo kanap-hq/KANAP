@@ -31,6 +31,12 @@ export const COST_OWNERS: Readonly<Record<CostFamily, { table: string; links: st
 /** The share of a line entered for one fiscal year (D2): a percentage or an amount, the last value entered. */
 export type CostShare = { pct: number } | { amount: number };
 
+/**
+ * The share a year of a line counts with (`shareOfYear`): the one entered for it, else the percentage
+ * carried over from the earlier year `share_from`; null: the whole line.
+ */
+export type YearShare = { share: CostShare | null; share_from?: number };
+
 /** An amount of one fiscal year, in whole units of the reporting currency. */
 export type CostAmount = { year: number; amount: number };
 
@@ -38,8 +44,10 @@ export type CostLineYear = {
   year: number;
   /** The line's amount on the column the costs read, in the reporting currency; null without a version that year or without a rate. */
   line_amount: number | null;
-  /** What was entered for the year; null when the whole line counts. */
+  /** The share the year counts with, entered for it or carried over; null when the whole line counts. */
   share: CostShare | null;
+  /** The earlier year the percentage is carried over from; absent when the year has its own share, or none. */
+  share_from?: number;
   /** The percentage and the amount shown together (D2): the one entered, the other worked out. */
   pct: number | null;
   /** The part of the line in the costs, rounded once to whole units. */
@@ -137,13 +145,29 @@ type YearMap = Map<number, number>;
 const add = (map: YearMap, year: number, value: number) => map.set(year, (map.get(year) ?? 0) + value);
 const asAmounts = (map: YearMap, years: readonly number[]): CostAmount[] => years.map((year) => ({ year, amount: map.get(year) ?? 0 }));
 
-/** A stored share as the costs read it; anything else counts the whole line. */
+/** A stored share as the costs read it; null for anything else: nothing entered. */
 export function storedShare(value: unknown): CostShare | null {
   if (!value || typeof value !== 'object') return null;
   const share = value as Record<string, unknown>;
   if (typeof share.amount === 'number' && Number.isFinite(share.amount)) return { amount: share.amount };
   if (typeof share.pct === 'number' && Number.isFinite(share.pct)) return { pct: share.pct };
   return null;
+}
+
+/**
+ * The share of one year, from the shares entered per year: its own, else the last percentage entered
+ * for an earlier year (an amount counts for its year only and is skipped), else none, the whole line.
+ * Every reader of the shares goes through here.
+ */
+export function shareOfYear(shares: unknown, year: number): YearShare {
+  const entered = (shares && typeof shares === 'object' ? shares : {}) as Record<string, unknown>;
+  const own = storedShare(entered[String(year)]);
+  if (own) return { share: own };
+  for (const from of yearKeys(entered).filter((other) => other < year).sort((a, b) => b - a)) {
+    const share = storedShare(entered[String(from)]);
+    if (share && 'pct' in share) return { share, share_from: from };
+  }
+  return { share: null };
 }
 
 /**
@@ -154,8 +178,9 @@ export function storedShare(value: unknown): CostShare | null {
  * A year the line has no version counts 0, whatever the share: after a change of type from a later
  * year, the link stays on the old line and is copied to the new one, which holds the year.
  */
-export function costLineYear(year: number, lineAmount: number | null, share: CostShare | null, fxMissing: boolean): CostLineYear {
-  const base = { year, line_amount: lineAmount, share, ...(fxMissing ? { fx_missing: true as const } : {}) };
+export function costLineYear(year: number, lineAmount: number | null, yearShare: YearShare, fxMissing: boolean): CostLineYear {
+  const { share } = yearShare;
+  const base = { year, line_amount: lineAmount, ...yearShare, ...(fxMissing ? { fx_missing: true as const } : {}) };
   if (share && 'amount' in share) {
     const noVersion = lineAmount == null && !fxMissing;
     return { ...base, pct: lineAmount ? round2((share.amount / lineAmount) * 100) : null, amount: noVersion ? 0 : roundAmount(share.amount) };
@@ -670,14 +695,14 @@ export class PortfolioCostsService {
 
     const covered = new Set<string>();
     const lines = rows.map((row): CostLine => {
-      const shares = row.linked && row.shares && typeof row.shares === 'object' ? row.shares : {};
+      const shares = row.linked ? row.shares : {};
       const years = yearsOf(row).map((year) => {
         const version = totals.versionsByItemYear.get(row.id)?.get(year);
         const reporting = version ? totals.reporting.get(version.id) : undefined;
         // A version whose totals row is missing holds nothing: 0, as the Relations tab reads it.
         const lineAmount = !version ? null : reporting ? (reporting.cents ? Number(reporting.cents[key as keyof typeof reporting.cents]) / 100 : null) : 0;
         const fxMissing = !!version && !!reporting && !reporting.cents;
-        return costLineYear(year, lineAmount, storedShare(shares[String(year)]), fxMissing);
+        return costLineYear(year, lineAmount, shareOfYear(shares, year), fxMissing);
       });
       const coveredIds = row.linked && Array.isArray(row.covered_user_ids) ? row.covered_user_ids.map(String) : [];
       for (const userId of coveredIds) covered.add(userId);

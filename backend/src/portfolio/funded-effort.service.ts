@@ -14,7 +14,7 @@ import { BUDGET_NATURES, naturesAnd, BudgetNature } from '../spend/budget-nature
 import { listRoundInputs } from '../spend/round-inputs.util';
 import { allocateEffort, EffortType, FundedEffortPreview, fundingYear, FundingMember, FundingWarning } from './funded-effort';
 import { storedRateRows } from './portfolio-cost-rate-rows';
-import { storedShare } from './portfolio-costs.service';
+import { shareOfYear } from './portfolio-costs.service';
 import { replaceEffortAllocations } from './services/portfolio-effort-allocations';
 import { remainingFraction } from './services/portfolio-planning-prepare';
 import { todayIn } from './services/portfolio-flow-report.service';
@@ -95,7 +95,7 @@ async function otherProjects(ctx: FundingCaller, projectId: string, lineId: stri
         ORDER BY p.id`, [ctx.tenantId, lineId, projectId, ctx.userId, limited],
     );
   return rows.map(({ id, name, item_number, start, end, shares }) => ({
-    id, name, item_number, years: yearsOf(start, end, current, shares).map(year => ({ year, share: storedShare(shares[year]) })),
+    id, name, item_number, years: yearsOf(start, end, current, shares).map(year => ({ year, share: shareOfYear(shares, year).share })),
   }));
 }
 
@@ -161,7 +161,7 @@ async function loadFunding(ctx: FundingCaller, projectId: string, project: Proje
   let durable: string | null = storedRateRows(line.covered_rate_rows)[userId]?.row_key ?? null;
   const years = period.map(year => {
     const input = rounds.find(row => row.year === year)?.input;
-    const entry = fundingYear(year, storedShare(line.shares[year]), input, durable, (line.currency ?? 'EUR') === currency, shared);
+    const entry = fundingYear(year, shareOfYear(line.shares, year).share, input, durable, (line.currency ?? 'EUR') === currency, shared);
     if (entry.funded_days) durable ??= entry.row_key;
     return entry;
   });

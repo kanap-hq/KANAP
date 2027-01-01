@@ -144,6 +144,27 @@ async function raceAdjustment() {
       await r.query('UPDATE portfolio_project_opex SET shares = $4 WHERE tenant_id = $1 AND project_id = $2 AND opex_id = $3',
         [tenantId, project, line, JSON.stringify(shares)]);
     });
+    // A percentage counts for the years after it, on this project and on the others that hold the line.
+    await race.seedWith(async r => {
+      await r.query("UPDATE spend_round_inputs SET method = 'computed' WHERE tenant_id = $1", [tenantId]);
+      const [other] = await r.query(
+        `INSERT INTO portfolio_projects (tenant_id,item_number,name,status,planned_start,planned_end)
+         VALUES ($1,2,'Other','in_progress','2025-01-01','2026-12-31') RETURNING id`, [tenantId]);
+      await r.query(`INSERT INTO portfolio_project_opex (tenant_id,project_id,opex_id,shares) VALUES ($1,$2,$3,'{"2025":{"pct":20}}')`,
+        [tenantId, other.id, line]);
+    });
+    await changeShares({ 2025: { pct: 50 } });
+    const carried = await race.start(read, m => compareFunding(ctx(m), costs, project, line, { user_id: userId }));
+    assert.deepEqual(carried.years.map(y => [y.funded_days, y.share]), [[6, { pct: 50 }], [6, { pct: 50 }]]);
+    assert.ok(!carried.warnings.includes('default_share'));
+    assert.deepEqual(carried.other_projects[0].years.map(y => y.share), [{ pct: 20 }, { pct: 20 }]);
+    assert.equal(carried.annual.find(a => a.year === 2026)!.options!.available, 8448);
+    await race.seedWith(async r => {
+      await r.query('DELETE FROM portfolio_project_opex WHERE tenant_id = $1 AND project_id <> $2', [tenantId, project]);
+      await r.query(
+        `UPDATE spend_round_inputs r SET method = 'manual' FROM spend_versions v
+          WHERE r.tenant_id = $1 AND v.tenant_id = r.tenant_id AND r.version_id = v.id AND v.budget_year = 2026`, [tenantId]);
+    });
     await changeShares({ 2025: { amount: 2640 }, 2026: { pct: 0 } });
     const neutral = await race.start(read, m => fundedEffort(ctx(m), project, line, { user_id: userId }));
     assert.equal(neutral.target_days, 3);

@@ -62,7 +62,7 @@ function fiscalYear(value: unknown): number | null {
   return typeof year === 'number' && Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR ? year : null;
 }
 
-/** `{ year, pct }`, `{ year, amount }`, or `{ year }` with neither to count the whole line again. */
+/** `{ year, pct }`, `{ year, amount }`, or `{ year }` with neither to clear the share of the year. */
 export function parseShareBody(body: unknown): { year: number; share: CostShare | null } {
   const input = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const year = fiscalYear(input.year);
@@ -108,7 +108,10 @@ type WriteOpts = { manager: EntityManager; userId: string | null; audit?: AuditS
 
 @Injectable()
 export class PortfolioCostWritesService {
-  /** Sets or clears the share of a linked line for one fiscal year (D2): the value entered last wins. */
+  /**
+   * Sets or clears the share of a linked line for one fiscal year (D2): the value entered last wins.
+   * A cleared year takes the last percentage entered for an earlier year (`shareOfYear`).
+   */
   async setShare(family: CostFamily, tenantId: string, ownerId: string, lineId: string, body: unknown, opts: WriteOpts) {
     const { year, share } = parseShareBody(body);
     const { manager } = opts;
