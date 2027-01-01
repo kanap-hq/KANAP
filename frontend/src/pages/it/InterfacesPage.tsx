@@ -395,6 +395,7 @@ export default function InterfacesPage() {
       headerName: t('pages.connections.columns.criticality'),
       field: 'criticality',
       valueFormatter: (p) => `${businessLabel(p.value)}${p.data?.classification_incomplete ? ` (${classificationText('Incomplete inheritance')})` : ''}`,
+      tooltipValueGetter: (p) => p.valueFormatted,
       width: 140,
       ...setFilter([
         ...(classificationCatalog?.businessCriticalityLevels ?? []).map((level) => ({ value: level.code, label: level.label })),
