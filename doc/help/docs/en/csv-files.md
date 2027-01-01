@@ -4,7 +4,7 @@ Every master data page has **Export** and **Import** in its toolbar, and documen
 
 ## Export
 
-**Format.** The export dialog offers **CSV** or **Excel (.xlsx)**. The choice is remembered in your browser and applies to every export dialog and export menu. The file holds the rows the list shows, with its filters and search, unless you ask the dialog for the whole register.
+**Format.** The export dialog offers **CSV** or **Excel (.xlsx)**. The choice is remembered in your browser and applies to every export dialog and export menu. The file holds the rows the list shows, with its filters and search, unless you ask the dialog for the whole register. The [audit log](audit-log.md) offers its CSV in a ZIP archive.
 
 **Built by Kadratis.** Kadratis writes every export file, CSV or Excel, and records it in the [audit log](audit-log.md): who exported what, with which filters, in which format, and how many rows.
 

@@ -61,7 +61,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
   - Month amounts, allocations, owners and links of a record read as on the record's **History** tab: the record they belong to, then one line per change (for example **Budget**, 100.00 then 250.00, for a month of 2026). A linked record whose module you cannot read shows its kind without its name
   - **View raw data** shows the full JSON before and after
   - **Close** or `Escape` closes the details
-- Export the log to CSV or Excel (see below)
+- Export the log to a zipped CSV file or to Excel (see below)
 
 ## Columns
 
@@ -86,10 +86,11 @@ Sign-in and session events are deleted after **365 days** by default; the instal
 
 ## Export
 
-Click **Export** at the top of the page, then choose **CSV** or **Excel (.xlsx)**, to download the log as a file. Your browser remembers the choice for the next export.
+Click **Export** at the top of the page, then choose **CSV (zipped)** or **Excel (.xlsx)**, to download the log as a file. Your browser remembers the choice for the next export.
 
 - The file holds the entries that match the filters, the search and the sort currently shown on screen. Clear the filters to export the whole log.
-- A file holds at most **100,000 entries**, newest first by default. When the log is larger, Kadratis tells you that the file stops there. Narrow the filters (a date range, for example) and export again to get the rest.
+- **CSV (zipped)** holds every matching entry, whatever their number, newest first by default. The download is a ZIP archive with one CSV file. A large log takes longer: keep the page open until the file arrives.
+- **Excel** holds at most **100,000 entries**. When more match, Kadratis tells you that the file stops there. Export the zipped CSV to get them all.
 - You can start only a few exports per minute. If you click again too soon, Kadratis asks you to wait a minute.
 - The export is recorded in the log, like any other export.
 
@@ -101,7 +102,7 @@ The CSV file always has the same format, whatever your language, so that a log c
 - dates in ISO 8601, in UTC (for example `2026-10-09T14:32:05.000Z`);
 - the `before` and `after` columns as compact JSON.
 
-If Excel on your computer uses a semicolon as list separator (common with French or German regional settings), do not double-click the CSV file. Use **Data > From Text/CSV**, choose UTF-8 as the file origin and comma as the delimiter, or export in Excel instead.
+If Excel on your computer uses a semicolon as list separator (common with French or German regional settings), do not double-click the CSV file once extracted. Use **Data > From Text/CSV**, choose UTF-8 as the file origin and comma as the delimiter, or export in Excel instead.
 
 The Excel file holds the same columns and the same values on one sheet, all as text: the dates keep their ISO 8601 form, with the time.
 

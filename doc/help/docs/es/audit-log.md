@@ -61,7 +61,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
   - Los importes mensuales, los repartos, los responsables y los vínculos de un registro se leen como en la pestaña **Historial** del registro: el registro al que pertenecen y luego una línea por cambio (por ejemplo **Presupuesto**, 100,00 y luego 250,00, para un mes de 2026). Un registro vinculado cuyo módulo usted no puede leer muestra su tipo sin su nombre
   - **Ver datos sin formato** muestra el JSON completo antes y después
   - **Cerrar** o `Escape` cierra los detalles
-- Exportar el registro a CSV o Excel (véase más abajo)
+- Exportar el registro a un CSV comprimido en ZIP o a Excel (véase más abajo)
 
 ## Columnas
 
@@ -86,10 +86,11 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
 
 ## Exportar
 
-Haga clic en **Exportar** en la parte superior de la página y elija **CSV** o **Excel (.xlsx)** para descargar el registro como archivo. Su navegador recuerda la elección para la próxima exportación.
+Haga clic en **Exportar** en la parte superior de la página y elija **CSV (comprimido en ZIP)** o **Excel (.xlsx)** para descargar el registro como archivo. Su navegador recuerda la elección para la próxima exportación.
 
 - El archivo contiene las entradas que coinciden con los filtros, la búsqueda y el orden que se muestran en pantalla. Quite los filtros para exportar todo el registro.
-- Un archivo contiene como máximo **100 000 entradas**, las más recientes primero de forma predeterminada. Cuando el registro es mayor, Kadratis le avisa de que el archivo termina ahí. Acote los filtros (por ejemplo, un intervalo de fechas) y vuelva a exportar para obtener el resto.
+- **CSV (comprimido en ZIP)** contiene todas las entradas coincidentes, sea cual sea su número, las más recientes primero de forma predeterminada. La descarga es un archivo ZIP con un único archivo CSV. Un registro grande tarda más: mantenga la página abierta hasta que llegue el archivo.
+- **Excel** contiene como máximo **100 000 entradas**. Cuando hay más, Kadratis le avisa de que el archivo termina ahí. Exporte el CSV comprimido en ZIP para obtenerlas todas.
 - Solo puede iniciar unas pocas exportaciones por minuto. Si vuelve a hacer clic demasiado pronto, Kadratis le pide que espere un minuto.
 - La exportación queda registrada en el registro, como cualquier otra exportación.
 
@@ -101,7 +102,7 @@ El archivo CSV tiene siempre el mismo formato, sea cual sea su idioma, para que 
 - fechas en formato ISO 8601, en UTC (por ejemplo `2026-10-09T14:32:05.000Z`);
 - las columnas `before` y `after` como JSON compacto.
 
-Si Excel usa el punto y coma como separador de listas en su equipo (habitual con la configuración regional española o francesa), no haga doble clic sobre el archivo CSV. Use **Datos > Desde texto o CSV**, elija UTF-8 como origen del archivo y la coma como delimitador, o exporte en Excel.
+Si Excel usa el punto y coma como separador de listas en su equipo (habitual con la configuración regional española o francesa), no haga doble clic sobre el archivo CSV una vez extraído. Use **Datos > Desde texto o CSV**, elija UTF-8 como origen del archivo y la coma como delimitador, o exporte en Excel.
 
 El archivo Excel contiene las mismas columnas y los mismos valores en una hoja, todos como texto: las fechas conservan su forma ISO 8601, con la hora.
 
