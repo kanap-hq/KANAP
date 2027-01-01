@@ -77,6 +77,11 @@ async function viewers(runner: QueryRunner, taskId: string): Promise<string[]> {
   return row.viewer_ids;
 }
 
+/** The records a refusal names. They are listed in the order they are read (random ids): compared as a set. */
+function namedRecords(params: Record<string, unknown> | null | undefined): string[] {
+  return String(params?.names).split(', ').sort();
+}
+
 /** A limited person's file, read back by a person with access to all data: each task keeps its object. */
 async function testHiddenObjectsAreKept() {
   for (const language of ['en', 'fr', 'de', 'es'] as const) {
@@ -224,7 +229,7 @@ async function testUnseenTaskByName() {
     assert.deepEqual((await stored()).map(({ id, labels }) => [id, (labels ?? []).includes('found')]), [[unseen, false], [seen, true]]);
     await task('Rotate   keys', null, null, 903);
     const several = await load('title;labels\nROTATE KEYS;found', { dryRun: true });
-    assert.deepEqual(several.errors.map(({ code, params }) => [code, String(params?.names).split(', ').sort()]), [['CSV_UPDATE_TARGET_SHARED', ['T-902', 'T-903']]]);
+    assert.deepEqual(several.errors.map(({ code, params }) => [code, namedRecords(params)]), [['CSV_UPDATE_TARGET_SHARED', ['T-902', 'T-903']]]);
   });
 }
 
@@ -255,7 +260,7 @@ async function testObjectOfASharedName() {
     await runner.query(`UPDATE tasks SET phase_id = $2 WHERE id = $1`, [stored, phase.id]);
     const load = (csv: string) => importCsv(runner, tenantId, csv, { dryRun: true });
     const added = await load('title;related_object_type;related_object_name\nNew;project;Atlas');
-    assert.deepEqual(added.errors.map(({ column, code, params }) => [column, code, params?.names]), [['related_object_name', 'CSV_NAME_AMBIGUOUS_AMONG', 'PRJ-1, PRJ-2']]);
+    assert.deepEqual(added.errors.map(({ column, code, params }) => [column, code, namedRecords(params)]), [['related_object_name', 'CSV_NAME_AMBIGUOUS_AMONG', ['PRJ-1', 'PRJ-2']]]);
     const [kept, moved] = [`Known;project;${second.id};Atlas;Build`, `New;project;${second.id};Atlas;Build`];
     const header = 'title;related_object_type;related_object_id;related_object_name;phase_name';
     const same = await load(`${header}\n${kept}`);
@@ -294,7 +299,7 @@ async function testUnreadObjectsOfASharedName() {
       { manager: runner.manager, tenantId, userId: null, isAdmin: false, access: { isAdmin: false, permissions } as any },
     )).errors;
     const [read] = await refusal({ tasks: 'admin', portfolio_projects: 'reader' });
-    assert.deepEqual([read.code, read.params?.names], ['CSV_NAME_AMBIGUOUS_AMONG', 'PRJ-1, PRJ-2']);
+    assert.deepEqual([read.code, namedRecords(read.params)], ['CSV_NAME_AMBIGUOUS_AMONG', ['PRJ-1', 'PRJ-2']]);
     const unread = await refusal({ tasks: 'admin' });
     assert.equal(unread.length, 1);
     assert.ok(!JSON.stringify(unread).includes('PRJ-'), JSON.stringify(unread));
