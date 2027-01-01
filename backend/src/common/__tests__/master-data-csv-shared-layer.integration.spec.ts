@@ -1053,11 +1053,12 @@ async function testPreciseEndOfValidityRoundTrip() {
  */
 async function testYesNoFollowTheLanguage() {
   await withTenant('yes-no', async (runner, tenantId, seeds) => {
-    const cases: Array<[string, string]> = [['contacts', 'active'], ['contracts', 'auto_renewal']];
-    for (const [label, column] of cases) {
+    // A contract still in its first term: one already renewed refuses to lose its renewal.
+    const cases: Array<[string, string, Row]> = [['contacts', 'active', {}], ['contracts', 'auto_renewal', { start_date: '2098-01-15' }]];
+    for (const [label, column, values] of cases) {
       const [importer] = importers(runner.manager, tenantId, seeds).filter((entry) => entry.label === label);
       const key = importer.key(`${label} yes no`);
-      const seeded = await importer.importCsv(await fileFor(importer, [{ ...importer.base(key), [column]: 'yes' }], { language: 'en' }), { language: 'en' });
+      const seeded = await importer.importCsv(await fileFor(importer, [{ ...importer.base(key), ...values, [column]: 'yes' }], { language: 'en' }), { language: 'en' });
       assert.deepEqual([seeded.ok, seeded.errors], [true, []], `${label} seed: ${JSON.stringify(seeded.errors)}`);
       const cellIn = (content: string, language: CsvLanguage) => {
         const lines = content.replace(/^﻿/, '').split('\n');

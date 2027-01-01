@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import appDataSource from '../../data-source';
 import { applyDataAccess } from '../../data-access/data-access';
@@ -237,7 +238,10 @@ async function run(): Promise<void> {
       await runner.query(`UPDATE spend_items SET nature = 'capex' WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.lines.L5]);
       await testUnscoped(runner, s);
       await testLimited(runner, s);
+      // The export takes the years around today: it runs in the year of the lines.
+      mock.timers.enable({ apis: ['Date'], now: new Date(`${YEAR}-10-01T12:00:00Z`) });
       await testExport(runner, s);
+      mock.timers.reset();
     } finally {
       await runner.rollbackTransaction();
     }
