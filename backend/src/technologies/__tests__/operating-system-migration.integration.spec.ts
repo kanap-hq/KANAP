@@ -5,10 +5,12 @@ import {
   OS_PRODUCTS,
   OperatingSystemTechnology1854330000000 as Migration,
 } from '../../migrations/1854330000000-operating-system-technology';
+import { AssetClusterTextAuthIndexGrantLock1856940000000 } from '../../migrations/1856940000000-asset-cluster-text-auth-index-grant-lock';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { asset, installed, technology, version } from './technologies.fixtures';
 
-// Migration 1854330000000, against a real database, in a transaction rolled back at the end.
+// Migration 1854330000000, against a real database, in a transaction rolled back at the end. Its
+// functions name `assets.cluster`, gone with migration 1856940000000, undone first.
 // The suite has already applied it, so the dirty case calls down() first and puts the old column back.
 
 const migration = new Migration();
@@ -64,6 +66,7 @@ async function functionReadsOperatingSystem(runner: QueryRunner): Promise<boolea
 
 async function testMigratedAndRerun() {
   await inRolledBackTransaction(async (runner) => {
+    await new AssetClusterTextAuthIndexGrantLock1856940000000().down(runner);
     assert.equal(await column(runner, 'assets', 'operating_system'), null);
     const flag = await column(runner, 'asset_technologies', 'is_operating_system');
     assert.equal(flag?.is_nullable, 'NO');
@@ -79,6 +82,7 @@ async function testMigratedAndRerun() {
 
 async function testDirtyDatabase() {
   await inRolledBackTransaction(async (runner) => {
+    await new AssetClusterTextAuthIndexGrantLock1856940000000().down(runner);
     await migration.down(runner);
     assert.ok(await column(runner, 'assets', 'operating_system'));
     assert.equal(await column(runner, 'asset_technologies', 'is_operating_system'), null);

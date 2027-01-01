@@ -23,7 +23,9 @@ import { DemoDataService } from '../../demo-data/demo-data.service';
 // for an autovacuum that holds its table (PostgreSQL cancels it after `deadlock_timeout`), skips its
 // table while the data access policies are synchronised (the sync's advisory lock, which two ANALYZE
 // take shared: both run), and gives up on a
-// lock held past 5 s. The sync against an ANALYZE, replayed: no deadlock.
+// lock held past 5 s. The sync itself, against an ANALYZE that does not take that lock (autovacuum),
+// waits for it: no deadlock. A table without a policy, held by a VACUUM or an index build, does not
+// hold the sync.
 // @database-spec: run-ci-tests.js runs this file in its serial database lane.
 
 const written = (rows: number) => ({ ok: true, dryRun: false, inserted: rows - Math.floor(rows / 2), updated: Math.floor(rows / 2) });
@@ -223,62 +225,105 @@ async function testTwoAnalyzeAtOnce() {
   }
 }
 
+const SYNC_LOCK = /EXECUTE format\('LOCK TABLE public\.%I IN SHARE UPDATE EXCLUSIVE MODE', r\.relname\);/;
+
 /**
- * The reviewer's probe, replayed: a transaction does what `data_access_sync_policies()`
- * does to a table (a grant, which updates its `pg_class` row, then its policies, which take the
- * table's exclusive lock) while an ANALYZE of the table starts in between. Without the sync's lock
- * the two wait for each other and PostgreSQL cancels one (deadlock); with it, twenty times, none:
- * the ANALYZE skips its turn or the sync waits for it.
+ * `data_access_sync_policies()` itself against an ANALYZE that does not take its advisory lock, as an
+ * autovacuum's: the sync grants (it writes the table's `pg_class` row, which an ANALYZE writes last),
+ * then needs the table for a policy. Here the ANALYZE's transaction holds a table of the policies
+ * until the sync waits, then analyses `analysed`. Returns the error code of each.
  */
-async function testNoDeadlockWithTheSync() {
+async function syncAgainstAnAnalyze(analysed: string, former = false): Promise<{ sync: string | null; analyze: string | null }> {
+  const code = (error: any): string => error?.driverError?.code ?? error?.code ?? String(error);
+  const analyst = dataSource.createQueryRunner();
+  const lead = dataSource.createQueryRunner();
+  try {
+    await analyst.connect();
+    await lead.connect();
+    await lead.startTransaction();
+    if (former) {
+      // The function without its locks, in this transaction alone.
+      const [{ body }] = await lead.query(`SELECT pg_get_functiondef('public.data_access_sync_policies()'::regprocedure) AS body`);
+      const unlocked = String(body).replace(SYNC_LOCK, 'NULL;');
+      assert.notEqual(unlocked, body, 'the sync locks the tables of its policies');
+      await lead.query(unlocked);
+    }
+    await lead.query(`SET LOCAL lock_timeout = '30s'`);
+    const [{ pid }] = await lead.query(`SELECT pg_backend_pid() AS pid`);
+    await analyst.startTransaction();
+    await analyst.query('LOCK TABLE spend_items IN SHARE UPDATE EXCLUSIVE MODE');
+    const sync = lead.query('SELECT data_access_sync_policies()').then(() => null, code);
+    for (const started = Date.now(); ;) {
+      const [{ waits }] = await dataSource.query(
+        `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND relation = 'spend_items'::regclass AND NOT granted) AS waits`, [pid],
+      );
+      if (waits) break;
+      assert.ok(Date.now() - started < 30000, 'the sync reaches the table the ANALYZE holds');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const analyze = await analyst.query(`ANALYZE ${analysed}`).then(() => null, code);
+    await analyst.rollbackTransaction();
+    return { sync: await sync, analyze };
+  } finally {
+    for (const runner of [analyst, lead]) {
+      if (runner.isTransactionActive) await runner.rollbackTransaction().catch(() => undefined);
+      await runner.release();
+    }
+  }
+}
+
+/** `fn` with a policy of spend_items missing (committed: the sync has to need the table), put back after it. */
+async function withAMissingPolicy(fn: () => Promise<void>) {
   const [{ present }] = await dataSource.query(`SELECT to_regrole('kanap_data_limited') IS NOT NULL AS present`);
   if (!present) {
     if (process.env.CI) assert.fail('CI installs kanap_data_limited before the migrations');
     console.log('  skip - kanap_data_limited not installed');
     return;
   }
-  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-  const trial = async (withLock: boolean, analyzeAfterMs: number) => {
-    const sync = dataSource.createQueryRunner();
-    await sync.connect();
-    let syncError: string | null = null;
-    let report: Awaited<ReturnType<typeof analyzeTables>> | null = null;
-    try {
-      await sync.startTransaction();
-      const run = (async () => {
-        try {
-          await sync.query(`SET LOCAL lock_timeout = '5s'`);
-          if (withLock) await sync.query(`SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, [DATA_ACCESS_SYNC_LOCK]);
-          await sync.query(`GRANT SELECT ON spend_items TO kanap_data_limited`);
-          await sync.query(`SELECT pg_sleep(0.4)`);
-          await sync.query(`LOCK TABLE spend_items IN ACCESS EXCLUSIVE MODE`);
-        } catch (error) {
-          syncError = (error as any)?.driverError?.code ?? (error as any)?.code ?? String(error);
-        }
-      })();
-      await pause(analyzeAfterMs);
-      report = await analyzeTables(dataSource, ['spend_items']);
-      await run;
-    } finally {
-      await sync.rollbackTransaction().catch(() => undefined);
-      await sync.release();
-    }
-    return { syncError, report: report! };
+  const restored = async () => {
+    const [{ back }] = await dataSource.query(`SELECT count(*)::int AS back FROM pg_policies WHERE policyname = 'spend_items_data_access_select'`);
+    return back === 1;
   };
-
-  // PostgreSQL cancels one side of a deadlock with 40P01: the sync's error, or the ANALYZE's report.
-  const control = await trial(false, 150);
-  assert.ok(control.syncError === '40P01' || control.report.failed.some((f) => f.includes('40P01')),
-    `without the lock, the probe deadlocks (sync ${control.syncError}, ANALYZE ${JSON.stringify(control.report)})`);
-
-  const outcomes: string[] = [];
-  for (let n = 0; n < 20; n += 1) {
-    const { syncError, report } = await trial(true, 20 + (n % 10) * 35);
-    assert.equal(syncError, null, `trial ${n + 1}: the sync went through`);
-    assert.equal(report.failed.length, 0, `trial ${n + 1}: the ANALYZE did not fail (${report.failed.join(', ')})`);
-    outcomes.push(report.busy.length ? 'skipped' : 'analysed');
+  await dataSource.query('DROP POLICY IF EXISTS spend_items_data_access_select ON spend_items');
+  try {
+    await fn();
+  } finally {
+    await dataSource.query('SELECT data_access_sync_policies()');
   }
-  console.log(`  the sync against an ANALYZE: control deadlocked; with the lock, 20 trials: ${outcomes.filter((o) => o === 'skipped').length} skipped, ${outcomes.filter((o) => o === 'analysed').length} analysed, no deadlock`);
+  assert.ok(await restored(), 'the policy is back');
+}
+
+/**
+ * Whatever the ANALYZE's transaction analyses next, the table it holds or one without a policy, the
+ * sync has granted nothing yet. Control: without its locks, one of the two is cancelled.
+ */
+async function testNoDeadlockWithTheSync() {
+  await withAMissingPolicy(async () => {
+    for (const analysed of ['spend_items', 'audit_log']) {
+      const control = await syncAgainstAnAnalyze(analysed, true);
+      assert.ok([control.sync, control.analyze].includes('40P01'), `${analysed}: without its locks, one is cancelled (${JSON.stringify(control)})`);
+      assert.deepEqual(await syncAgainstAnAnalyze(analysed), { sync: null, analyze: null }, `${analysed}: the sync waits for the ANALYZE, neither is cancelled`);
+    }
+  });
+}
+
+/** A VACUUM or a CREATE INDEX CONCURRENTLY holds this lock as long as it runs: on a table without a policy, the sync goes on. */
+async function testATableWithoutPolicyDoesNotHoldTheSync() {
+  await withAMissingPolicy(async () => {
+    const release = await holdLock('LOCK TABLE audit_log, users IN SHARE UPDATE EXCLUSIVE MODE');
+    const lead = dataSource.createQueryRunner();
+    try {
+      await lead.connect();
+      await lead.startTransaction();
+      await lead.query(`SET LOCAL lock_timeout = '2s'`);
+      await lead.query('SELECT data_access_sync_policies()');
+      await lead.commitTransaction();
+    } finally {
+      if (lead.isTransactionActive) await lead.rollbackTransaction();
+      await lead.release();
+      await release();
+    }
+  });
 }
 
 void runSpecs('budget-import-statistics.integration.spec', [
@@ -291,5 +336,6 @@ void runSpecs('budget-import-statistics.integration.spec', [
   ['a lock held past 5 s: given up, reported', testGivesUpOnALongLock],
   ['the data access sync running: skipped at once, logged', testSkipsWhileTheSyncRuns],
   ['two ANALYZE at once: both analysed', testTwoAnalyzeAtOnce],
-  ['the sync against an ANALYZE, twenty times: no deadlock', testNoDeadlockWithTheSync],
+  ['the data access sync against an ANALYZE that does not take its lock: no deadlock', testNoDeadlockWithTheSync],
+  ['the data access sync while a table without a policy is in use: not held', testATableWithoutPolicyDoesNotHoldTheSync],
 ]);

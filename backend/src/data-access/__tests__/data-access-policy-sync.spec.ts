@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import {
   DataAccessSession,
   checkDataAccessAvailability,
+  dataAccessAvailability,
   runDataAccessStartup,
   synchroniseDataAccess,
 } from '../data-access-availability';
@@ -27,7 +28,8 @@ import {
  * - one expected policy missing: a limited person is refused with KDA01, an unscoped person is
  *   served; the availability reports `policies` and the startup routine creates it again;
  * - a policy drop committed on this spec's own database: the startup routine on the application
- *   pool recreates it;
+ *   pool recreates it, also when its table is in use at first, without another start. A session
+ *   that holds a table of the policies and asks for another one is never cancelled for the sync;
  * - EXECUTE missing on a function the policies call (a SECURITY DEFINER access function, and one
  *   PUBLIC holds by default): a limited person's statement fails, the availability reports
  *   `grants` and the startup routine grants it again.
@@ -133,8 +135,11 @@ async function testPolicyMissing(admin: PgClient): Promise<void> {
   console.log('  one policy missing: limited refused (KDA01), unscoped served, recreated at start: OK');
 }
 
-/** The production path: the drop is committed, then the startup routine runs on the application pool. */
-async function testCommittedDrop(admin: PgClient): Promise<void> {
+/**
+ * The production path: the drop is committed, then the startup routine runs on the application pool.
+ * `holder`: a connection that holds the table past the lock timeout, as a VACUUM does, then lets it go.
+ */
+async function testCommittedDrop(admin: PgClient, holder?: PgClient): Promise<void> {
   await admin.query(`DROP POLICY ${COMMITTED.policy} ON ${COMMITTED.table}`);
   try {
     assert.equal(await policyPresent(admin, COMMITTED.table, COMMITTED.policy), false, 'the drop is committed');
@@ -142,9 +147,23 @@ async function testCommittedDrop(admin: PgClient): Promise<void> {
     await dataSource.initialize();
     try {
       const lines: string[] = [];
-      const availability = await runDataAccessStartup(dataSource, { log: (l) => lines.push(l), warn: (l) => lines.push(l) });
-      assert.deepEqual(availability, { available: true, missing: [] });
-      assert.match(lines[0] ?? '', /synchronised$/, lines.join(' | '));
+      const logger = { log: (l: string) => lines.push(l), warn: (l: string) => lines.push(l) };
+      if (holder) {
+        await holder.query('BEGIN');
+        await holder.query(`LOCK TABLE ${COMMITTED.table} IN SHARE UPDATE EXCLUSIVE MODE`);
+        const refused = await runDataAccessStartup(dataSource, logger, [200, 200]);
+        await holder.query('ROLLBACK');
+        assert.deepEqual(refused, { available: false, missing: ['policies'] }, lines.join(' | '));
+        assert.match(lines[0] ?? '', /lock timeout/);
+        for (const started = Date.now(); !(await dataAccessAvailability(dataSource)).available;) {
+          assert.ok(Date.now() - started < 20000, `available without another start: ${lines.join(' | ')}`);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      } else {
+        const availability = await runDataAccessStartup(dataSource, logger);
+        assert.deepEqual(availability, { available: true, missing: [] });
+        assert.match(lines[0] ?? '', /synchronised$/, lines.join(' | '));
+      }
     } finally {
       await dataSource.destroy();
     }
@@ -156,7 +175,67 @@ async function testCommittedDrop(admin: PgClient): Promise<void> {
       await admin.query('RESET ROLE');
     }
   }
-  console.log('  policy drop committed: recreated by the startup routine on the application pool: OK');
+  console.log(`  policy drop committed${holder ? ', its table in use at first' : ''}: recreated by the startup routine on the application pool: OK`);
+}
+
+/**
+ * A session that holds one table of the policies, then asks for another one the sync has taken: it
+ * gets it. The sync gives up before PostgreSQL looks for a deadlock, and comes back.
+ */
+async function testOtherSessionGoesOn(admin: PgClient, other: PgClient): Promise<void> {
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const { rows: every } = await admin.query(
+    `SELECT p.polname AS policy, c.relname AS "table" FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid WHERE to_regrole($1) = ANY (p.polroles)`, [LIMITED_ROLE],
+  );
+  const code = (query: Promise<unknown>) => query.then(() => null, (error: { code?: string }) => error.code);
+  const dataSource = new DataSource({ type: 'postgres', url: APP_URL });
+  await dataSource.initialize();
+  try {
+    for (const [name, dropped, first, second] of [
+      ['ANALYZE of two tables', [COMMITTED], 'ANALYZE tasks', async () => {
+        await pause(1500);
+        return code(other.query('ANALYZE contracts'));
+      }],
+      // The policies are created table by table: `tasks`, `task_attachments`, then `contracts`. The
+      // reader asks for `tasks` while the sync waits for `task_attachments`, held by a third session
+      // that lets it go at once: the reader is then the one that has waited longest.
+      ['read of two tables while every policy is missing', every, 'SELECT count(*) FROM contracts', async () => {
+        for (const since = Date.now(); Date.now() - since < 5000; await pause(10)) {
+          const { rows } = await admin.query(`SELECT 1 FROM pg_locks WHERE relation = 'task_attachments'::regclass AND NOT granted`);
+          if (rows.length > 0) break;
+        }
+        const read = code(other.query('SELECT count(*) FROM tasks'));
+        await pause(50);
+        await admin.query('COMMIT');
+        return read;
+      }],
+    ] as Array<[string, Array<{ table: string; policy: string }>, string, () => Promise<string | null>]>) {
+      for (const { table, policy } of dropped) await admin.query(`DROP POLICY ${policy} ON ${table}`);
+      const lines: string[] = [];
+      await other.query('BEGIN');
+      await other.query(first);
+      if (dropped === every) {
+        await admin.query('BEGIN');
+        await admin.query('SELECT count(*) FROM task_attachments');
+      }
+      const started = runDataAccessStartup(dataSource, { log: (l) => lines.push(l), warn: (l) => lines.push(l) }, [200, 500, 1000, 2000]);
+      const refused = await second();
+      await other.query('ROLLBACK');
+      assert.equal(refused, null, `${name}: goes to its end`);
+      assert.equal((await started).available, false, `${name}: the first try gives up`);
+      for (const since = Date.now(); !(await dataAccessAvailability(dataSource)).available;) {
+        assert.ok(Date.now() - since < 20000, `${name}: available without another start: ${lines.join(' | ')}`);
+        await pause(100);
+      }
+    }
+  } finally {
+    await admin.query('ROLLBACK');
+    await dataSource.destroy();
+    await admin.query(`SET ROLE "${APP_ROLE}"`);
+    await admin.query(`SELECT data_access_sync_policies()`);
+    await admin.query('RESET ROLE');
+  }
+  console.log('  another session that needs two tables of the policies: never cancelled, the sync comes back: OK');
 }
 
 async function hasExecute(client: PgClient, signature: string): Promise<boolean> {
@@ -236,6 +315,13 @@ async function main(): Promise<void> {
 
     await testPolicyMissing(admin);
     await testCommittedDrop(admin);
+    const holder = await connect(adminUrl);
+    try {
+      await testCommittedDrop(admin, holder);
+      await testOtherSessionGoesOn(admin, holder);
+    } finally {
+      await holder.end();
+    }
     await testExecuteMissing(admin);
     assert.equal(await policyPresent(admin, DROPPED.table, DROPPED.policy), true, 'nothing left dropped');
     console.log('data-access-policy-sync.spec: all passed');

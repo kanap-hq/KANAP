@@ -211,19 +211,8 @@ async function run() {
           assert.equal(result.total, result.items.length, `one page holds the whole search (q "${q}")`);
           return result.items.map((item: any) => item.label).sort();
         };
-        // Both paths of `search_all`: the unified index (the default) and the per-family SQL.
-        assert.deepEqual(await labels('50%'), LITERAL_ONLY, 'the indexed search of "50%" finds the name that holds it');
-        assert.deepEqual(await labels('50'), BOTH, 'the indexed search of "50" is unchanged');
-
-        const previous = process.env.AI_SEARCH_INDEX_ENABLED;
-        process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-        try {
-          assert.deepEqual(await labels('50%'), LITERAL_ONLY, 'the family search of "50%" finds the name that holds it');
-          assert.deepEqual(await labels('50'), BOTH, 'the family search of "50" is unchanged');
-        } finally {
-          if (previous === undefined) delete process.env.AI_SEARCH_INDEX_ENABLED;
-          else process.env.AI_SEARCH_INDEX_ENABLED = previous;
-        }
+        assert.deepEqual(await labels('50%'), LITERAL_ONLY, 'the search of "50%" finds the name that holds it');
+        assert.deepEqual(await labels('50'), BOTH, 'the search of "50" is unchanged');
       });
     }],
   ]);

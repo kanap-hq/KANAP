@@ -50,9 +50,6 @@ export class Asset {
   @Column('jsonb', { nullable: true })
   ip_addresses!: Array<{ type: string; ip: string; subnet_cidr: string | null }> | null;
 
-  @Column('text', { nullable: true })
-  cluster!: string | null;
-
   @Column('boolean', { default: false })
   is_cluster!: boolean;
 

@@ -283,7 +283,6 @@ export class AssetsCrudService extends AssetsBaseService {
       fqdn,
       aliases,
       ip_addresses,
-      cluster: this.normalizeNullable(body.cluster),
       is_cluster,
       status,
       go_live_date: this.normalizeNullable((body as any).go_live_date),
@@ -395,9 +394,6 @@ export class AssetsCrudService extends AssetsBaseService {
         fieldName: 'notes',
         storedValue: existing.notes,
       });
-    }
-    if (has('cluster')) {
-      existing.cluster = this.normalizeNullable((body as any).cluster);
     }
     if (has('is_cluster')) {
       const isCluster = this.normalizeBooleanFlag((body as any).is_cluster, 'is_cluster');

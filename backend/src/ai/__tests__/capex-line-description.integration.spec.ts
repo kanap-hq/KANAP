@@ -53,6 +53,7 @@ runSpecs('capex-line-description.integration.spec', [['AI budget lines read the 
     // The search index keeps two nature types; the AI answer is the one family, with its nature.
     const search = new (AiEntityService as any)({}, {
       listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
+      canReadEntityType: async () => true,
     });
     const searched = await search.searchAll(context, { query: 'BL-7102', entity_types: ['budget_lines'], limit: 20 });
     assert.equal(searched.total, 1, `search: ${JSON.stringify(searched)}`);
