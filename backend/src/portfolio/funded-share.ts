@@ -76,5 +76,5 @@ export async function alignFunding(ctx: FundingCaller, costs: PortfolioCostsServ
   if (check.revision !== revision || entry?.options?.[basis] !== amount) {
     throw new ConflictException('Refresh the funding comparison.');
   }
-  return writes.setShare('project', tenantId, id, lineId, { year, amount }, { manager, userId: ctx.userId });
+  return writes.setShare('project', tenantId, id, lineId, { year, amount }, { manager, userId: ctx.userId, timeZone: ctx.timeZone });
 }

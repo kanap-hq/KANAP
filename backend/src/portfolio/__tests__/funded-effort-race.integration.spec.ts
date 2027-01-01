@@ -159,6 +159,15 @@ async function raceAdjustment() {
     assert.ok(!carried.warnings.includes('default_share'));
     assert.deepEqual(carried.other_projects[0].years.map(y => y.share), [{ pct: 20 }, { pct: 20 }]);
     assert.equal(carried.annual.find(a => a.year === 2026)!.options!.available, 8448);
+    // Adjusting the budget of 2025 writes an amount there: 2026 keeps the 50 % it took from it.
+    const first2025 = { projectCosts: async () => ({
+      blocks: [{ people: [{ user_id: userId, years: [{ year: 2025, estimate_days: 14, actual_days: 3 }] }] }],
+      lines: [{ id: line, years: [{ year: 2025, amount: 5280, line_amount: 10560 }] }],
+    }) } as unknown as PortfolioCostsService;
+    const offer = await race.start(read, m => compareFunding(ctx(m), first2025, project, line, { user_id: userId }));
+    const adjusted = await race.start(read, m => alignFunding(ctx(m), first2025, writes, project, line,
+      { user_id: userId, year: 2025, basis: 'actual', revision: offer.revision, amount: 2640 }));
+    assert.deepEqual(adjusted.shares, { 2025: { amount: 2640 }, 2026: { pct: 50 } });
     await race.seedWith(async r => {
       await r.query('DELETE FROM portfolio_project_opex WHERE tenant_id = $1 AND project_id <> $2', [tenantId, project]);
       await r.query(
@@ -253,4 +262,34 @@ async function raceAdjustment() {
   });
 }
 
-void runRaceSpecs('funded-effort-race', [['two approvals of the same funding preview apply once', raceAdjustment]]);
+/** Two amounts at once, on 2026 and on 2027: the second write reads the first, and 2028 keeps its 5 %. */
+async function raceShares() {
+  await withRace('cost-shares', async race => {
+    const tenantId = race.tenantId;
+    const { project, line } = await race.seedWith(async r => {
+      const [{ id: project }] = await r.query(
+        `INSERT INTO portfolio_projects (tenant_id,item_number,name,planned_start,planned_end) VALUES ($1,1,'P','2026-01-01','2028-12-31') RETURNING id`, [tenantId]);
+      const [{ id: line }] = await r.query(
+        `INSERT INTO spend_items (tenant_id,nature,product_name,currency,effective_start,item_number) VALUES ($1,'opex','L','EUR','2026-01-01',1) RETURNING id`, [tenantId]);
+      await r.query(`INSERT INTO portfolio_project_opex (tenant_id,project_id,opex_id,shares) VALUES ($1,$2,$3,'{"2026":{"pct":5}}')`, [tenantId, project, line]);
+      return { project, line };
+    });
+    const write = (year: number, amount: number) => (m: EntityManager) =>
+      new PortfolioCostWritesService().setShare('project', tenantId, project, line, { year, amount }, { manager: m, userId: null });
+    const first = await race.open('2026');
+    const second = await race.open('2027');
+    const gate = race.gate(first, { label: 'share of 2026', when: 'after', match: sql.update('portfolio_project_opex') });
+    const one = race.start(first, write(2026, 100));
+    assert.equal(await progress(one, { party: first, gate }), 'gated');
+    const two = race.start(second, write(2027, 200));
+    assert.equal(await progress(two, { party: second }), 'blocked');
+    gate.release();
+    assert.deepEqual((await one).shares, { 2026: { amount: 100 }, 2027: { pct: 5 } });
+    assert.deepEqual((await two).shares, { 2026: { amount: 100 }, 2027: { amount: 200 }, 2028: { pct: 5 } });
+  });
+}
+
+void runRaceSpecs('funded-effort-race', [
+  ['two approvals of the same funding preview apply once', raceAdjustment],
+  ['two amounts on two years of a line keep the later years', raceShares],
+]);

@@ -230,6 +230,25 @@ function yearKeys(value: unknown): number[] {
   return Object.keys(value).map(Number).filter((year) => Number.isInteger(year));
 }
 
+/**
+ * The years the record spans: a project's, from its planned start (else today) to its planned end
+ * (else its start, else today), as the time spreads (E3-9 is the case without any date: the
+ * current year); an end before the start, the start's year. A request: the current year.
+ */
+export async function readOwnerYears(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string, current: number): Promise<number[]> {
+  const owner = COST_OWNERS[family];
+  const [row] = await manager.query(
+    family === 'project'
+      ? `SELECT planned_start::text AS start, planned_end::text AS "end" FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`
+      : `SELECT NULL AS start, NULL AS "end" FROM ${owner.table} WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, ownerId],
+  );
+  if (!row) throw new NotFoundException(family === 'project' ? 'Project not found' : 'Request not found');
+  const start = row.start ? Number(String(row.start).slice(0, 4)) : current;
+  const end = Math.max(start, row.end ? Number(String(row.end).slice(0, 4)) : start);
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+
 /** Every line of the owner, before the reader's access splits them. */
 type OwnerLine = {
   id: string;
@@ -353,7 +372,7 @@ export class PortfolioCostsService {
     const { manager } = opts;
     const today = opts.today ?? todayIn(normalizeReportTimeZone(opts.timeZone));
     const currentYear = Number(today.slice(0, 4));
-    const ownerYears = await this.ownerYears(family, manager, tenantId, ownerId, currentYear);
+    const ownerYears = await readOwnerYears(family, manager, tenantId, ownerId, currentYear);
     const column = await readProjectBudgetColumn(manager, tenantId);
     const natureDimension = await this.natureDimension(manager, tenantId);
     const natureValues = new Set((natureDimension?.values ?? []).map((value) => value.id));
@@ -538,25 +557,6 @@ export class PortfolioCostsService {
       ...(detailed && family === 'project' ? { team } : {}),
     };
     return { costs, hiddenLineIds: computed.hiddenIds };
-  }
-
-  /**
-   * The years the record spans: a project's, from its planned start (else today) to its planned end
-   * (else its start, else today), as the time spreads (E3-9 is the case without any date: the
-   * current year); an end before the start, the start's year. A request: the current year.
-   */
-  private async ownerYears(family: CostFamily, manager: EntityManager, tenantId: string, ownerId: string, current: number): Promise<number[]> {
-    const owner = COST_OWNERS[family];
-    const [row] = await manager.query(
-      family === 'project'
-        ? `SELECT planned_start::text AS start, planned_end::text AS "end" FROM portfolio_projects WHERE tenant_id = $1 AND id = $2`
-        : `SELECT NULL AS start, NULL AS "end" FROM ${owner.table} WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, ownerId],
-    );
-    if (!row) throw new NotFoundException(family === 'project' ? 'Project not found' : 'Request not found');
-    const start = row.start ? Number(String(row.start).slice(0, 4)) : current;
-    const end = Math.max(start, row.end ? Number(String(row.end).slice(0, 4)) : start);
-    return Array.from({ length: end - start + 1 }, (_, index) => start + index);
   }
 
   private async natureDimension(manager: EntityManager, tenantId: string): Promise<RecordCosts['nature_dimension']> {

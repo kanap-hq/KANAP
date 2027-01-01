@@ -932,6 +932,10 @@ async function testTheShareCarriedOver(): Promise<void> {
     await approve(clear);
     assert.deepEqual(await stored(), { [Y]: { pct: 10 } });
 
+    // An amount on the first year: the next one keeps its 10 %, as by the window.
+    await approve(await card(ctx, 'set_cost_share', { ...change, year: Y, amount: 2500 }));
+    assert.deepEqual(await stored(), { [Y]: { amount: 2500 }, [next]: { pct: 10 } });
+
     // A request, on a year its tab does not show yet.
     await runner.query(`UPDATE portfolio_request_opex SET shares = $3 WHERE tenant_id = $1 AND opex_id = $2`, [s.tenantId, s.lines.A, JSON.stringify({ [Y]: { pct: 25 } })]);
     const request = await card(ctx, 'set_cost_share', { ...change, entity_type: 'requests', ref: 'REQ-1', whole_line: true });

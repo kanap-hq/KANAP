@@ -3,7 +3,9 @@ import { EntityManager } from 'typeorm';
 import { writeAuditLog, type AuditSourceOptions } from '../audit/audit.service';
 import { findRecommendedDimensions } from '../analytics/recommended-dimensions.seed';
 import { isDeepStrictEqual as deepEqual } from 'node:util';
-import { COST_OWNERS, storedShare, type CostFamily, type CostShare } from './portfolio-costs.service';
+import { COST_OWNERS, readOwnerYears, shareOfYear, storedShare, type CostFamily, type CostShare } from './portfolio-costs.service';
+import { normalizeReportTimeZone } from '../common/report-period';
+import { todayIn } from './services/portfolio-flow-report.service';
 import { lockProject } from './project-budget-links.util';
 import { BUDGET_NATURES, naturesAnd } from '../spend/budget-nature';
 import { readProjectBudgetColumn } from '../budget-columns/budget-columns.util';
@@ -103,14 +105,21 @@ export function parseLabel(value: unknown): string {
 }
 
 type ItemRow = { id: string; label: string; category_id: string | null; amounts: Record<string, number> };
-/** `audit`: the source of a write Kad makes under approval (`ai_chat`, the preview), else the person's. */
-type WriteOpts = { manager: EntityManager; userId: string | null; audit?: AuditSourceOptions };
+/**
+ * `audit`: the source of a write Kad makes under approval (`ai_chat`, the preview), else the person's.
+ * `timeZone`: the person's, which dates the current year of a record without dates, as the tab reads it.
+ */
+type WriteOpts = { manager: EntityManager; userId: string | null; audit?: AuditSourceOptions; timeZone?: string | null };
 
 @Injectable()
 export class PortfolioCostWritesService {
   /**
    * Sets or clears the share of a linked line for one fiscal year (D2): the value entered last wins.
    * A cleared year takes the last percentage entered for an earlier year (`shareOfYear`).
+   *
+   * An amount changes its year only: when it replaces a percentage, the first later year of the
+   * record that took it receives it as its own share, in the same write, and the years after take it
+   * from there. Nothing is written on a year the record does not span.
    */
   async setShare(family: CostFamily, tenantId: string, ownerId: string, lineId: string, body: unknown, opts: WriteOpts) {
     const { year, share } = parseShareBody(body);
@@ -125,6 +134,12 @@ export class PortfolioCostWritesService {
     const next = { ...shares };
     if (share) next[String(year)] = share;
     else delete next[String(year)];
+    const replaced = shares[String(year)];
+    if (share && 'amount' in share && replaced && 'pct' in replaced) {
+      const current = Number(todayIn(normalizeReportTimeZone(opts.timeZone)).slice(0, 4));
+      const heir = (await readOwnerYears(family, manager, tenantId, ownerId, current)).find((later) => shareOfYear(shares, later).share_from === year);
+      if (heir !== undefined) next[String(heir)] = replaced;
+    }
     const sorted = Object.fromEntries(Object.entries(next).sort(([a], [b]) => Number(a) - Number(b)));
     if (!deepEqual(sorted, shares)) {
       const links = COST_OWNERS[family].links;

@@ -210,6 +210,7 @@ export class SetCostShareAiMutationOperation implements AiMutationOperation<SetC
     await this.writes.setShare(owner.family === 'projects' ? 'project' : 'request', context.tenantId, owner.id, lineId, { year, ...share }, {
       manager: context.manager,
       userId: context.userId ?? null,
+      timeZone: context.timeZone,
       audit: buildAiMutationAudit(preview),
     });
   }
