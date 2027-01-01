@@ -19,7 +19,7 @@ import {
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiTaskMutationSupportService, toDisplayStatus } from '../ai-task-mutation-support.service';
 import { resolveAiIncidentViewer } from '../../query/ai-query-scope.util';
-import { BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
+import { BUDGET_LINE_PREFIX, BUDGET_NATURES, naturesAnd } from '../../../spend/budget-nature';
 import { linkedModuleNotReadable, linkedParticipationScope, loadLinkedReads } from '../../../common/relations/linked-reads';
 import { idsInScope } from '../../../portfolio/portfolio-linked-reads';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
@@ -28,6 +28,11 @@ import { shownTaskClassification } from '../../../tasks/task-shown-classificatio
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PRIORITIES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
+/** The task's object, written by both columns together (`TasksUnifiedService.updateById`). */
+const RELATION_FIELDS: readonly string[] = ['related_object_type', 'related_object_id'];
+/** The module that reads each kind of object. */
+const RELATION_MODULES = { project: 'projects', spend_item: 'budget', contract: 'contracts', incident: 'incidents' } as const;
+const OUTSIDE_ACCESS = 'Record outside your access';
 const RELATION_TYPES = ['standalone', 'project', 'budget_line', 'contract', 'incident'] as const;
 
 type UpdateTaskFieldsInput = {
@@ -313,7 +318,11 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     sourcePreviewId: string | null,
   ): Promise<AiPreparedMutationPreview> {
     const normalized = await this.normalizeFields(context, task, rawFields);
-    const changedFields = Object.keys(normalized.fields).filter((fieldName) => !sameValue(task[fieldName], normalized.fields[fieldName]));
+    const isChanged = (fieldName: string) => !sameValue(task[fieldName], normalized.fields[fieldName]);
+    // The task's object is its type and its id: the write takes both together, whichever changes.
+    const moved = RELATION_FIELDS.some((fieldName) => fieldName in normalized.fields && isChanged(fieldName));
+    const changedFields = Object.keys(normalized.fields)
+      .filter((fieldName) => (RELATION_FIELDS.includes(fieldName) ? moved : isChanged(fieldName)));
     if (changedFields.length === 0) throw new BadRequestException('Task already has the requested values.');
 
     // The write's rule, told at preview: a date sent alone is compared with the other one stored.
@@ -328,14 +337,14 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     for (const fieldName of changedFields) {
       fields[fieldName] = normalized.fields[fieldName];
       previousValues[fieldName] = task[fieldName] ?? null;
-      if (fieldName !== 'related_object_type' && fieldName !== 'related_object_id') {
+      if (!RELATION_FIELDS.includes(fieldName)) {
         reverseFields[fieldName] = this.reverseFieldValue(fieldName, task);
       }
       displayValues[fieldName] = normalized.displayValues[fieldName];
       previousDisplay[fieldName] = this.displayForField(fieldName, task);
       fieldLabels[fieldName] = normalized.fieldLabels[fieldName];
     }
-    if (fields.related_object_type !== undefined || fields.related_object_id !== undefined) {
+    if (moved) {
       previousDisplay.relation = await this.describeRelation(context, task.related_object_type, task.related_object_id);
       displayValues.relation = await this.describeRelation(context, fields.related_object_type as RelatedType, fields.related_object_id as string | null);
       reverseFields.relation_type = relationMode(task.related_object_type);
@@ -400,13 +409,12 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
       const mode = relationPatch.relation_type === undefined
         ? currentMode
         : normalizeRelationType(relationPatch.relation_type);
-      const relationRef = relationPatch.relation_ref === undefined ? task.related_object_id : textOrNull(relationPatch.relation_ref);
+      // No record named: the task's own, as long as the type stays.
+      const relationRef = relationPatch.relation_ref === undefined && mode === currentMode
+        ? task.related_object_id
+        : textOrNull(relationPatch.relation_ref);
       await assertTaskTargetRight(this.policy, context, mode, 'read');
-      const relation = mode === 'contract'
-        ? await this.resolveContractRelation(context, relationRef)
-        : mode === 'incident'
-          ? await this.resolveIncidentRelation(context, relationRef)
-          : await this.support.resolveCreateTarget(context, mode, relationRef);
+      const relation = await this.support.resolveCreateTarget(context, mode, relationRef);
       if (relation.mode === 'project') await this.assertProjectTarget(context, relation.id);
       fields.related_object_type = relation.type;
       fields.related_object_id = relation.id;
@@ -721,39 +729,19 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     return { ids, labels };
   }
 
-  private async resolveContractRelation(
-    context: AiExecutionContextWithManager,
-    ref: string | null,
-  ): Promise<{ mode: 'contract'; type: 'contract'; id: string; label: string }> {
-    const normalized = textOrNull(ref);
-    if (!normalized) throw new BadRequestException('relation_ref is required when relation_type is contract.');
-    const uuid = isUuid(normalized);
-    const rows = await context.manager.query(
-      `SELECT id, name FROM contracts WHERE tenant_id = $1 AND (${uuid ? 'id = $2 OR ' : ''}LOWER(name) = LOWER($2::text)) ORDER BY name LIMIT 6`,
-      [context.tenantId, normalized],
-    );
-    if (rows.length === 0) throw new NotFoundException(`Contract "${normalized}" not found.`);
-    if (rows.length > 1) throw new BadRequestException(`Multiple contracts matched "${normalized}". Use a UUID.`);
-    return { mode: 'contract', type: 'contract', id: String(rows[0].id), label: `Contract - ${rows[0].name || rows[0].id}` };
-  }
-
-  private async resolveIncidentRelation(
-    context: AiExecutionContextWithManager,
-    ref: string | null,
-  ): Promise<{ mode: 'incident'; type: 'incident'; id: string; label: string }> {
-    // The task support keeps the incident visibility and the closure lock, as the sub-route does.
-    const target = await this.support.resolveIncidentTarget(context, ref);
-    if (!target.id) throw new NotFoundException(`Incident "${textOrNull(ref) ?? ''}" not found.`);
-    return { mode: 'incident', type: 'incident', id: target.id, label: target.label };
-  }
-
   private async describeRelation(context: AiExecutionContextWithManager, type: RelatedType, id: string | null): Promise<string | null> {
     if (!type || !id) return 'Standalone';
+    // A record of a module the person does not read, or hidden from them, is not named.
+    const reads = await loadLinkedReads(context.manager, context.userId, context.tenantId);
+    if (!reads[RELATION_MODULES[type]]) return OUTSIDE_ACCESS;
     const table = type === 'project' ? 'portfolio_projects' : type === 'spend_item' ? 'spend_items' : type === 'incident' ? 'incidents' : 'contracts';
-    const labelColumn = type === 'project' ? "CONCAT('PRJ-', item_number::text, ' - ', name)" : type === 'spend_item' ? 'product_name' : type === 'incident' ? "CASE WHEN confidential THEN CONCAT('INC-', item_number::text) ELSE CONCAT('INC-', item_number::text, ' - ', title) END" : 'name';
+    const labelColumn = type === 'project' ? "CONCAT('PRJ-', item_number::text, ' - ', name)"
+      : type === 'spend_item' ? `CONCAT('${BUDGET_LINE_PREFIX}-', item_number::text, ' - ', product_name)`
+        : type === 'incident' ? "CASE WHEN confidential THEN CONCAT('INC-', item_number::text) ELSE CONCAT('INC-', item_number::text, ' - ', title) END"
+          : "CONCAT('CTR-', item_number::text, ' - ', name)";
     // A `spend_item` is a budget line of either nature (`spend/budget-nature.ts`).
     const nature = table === 'spend_items' ? naturesAnd(null, BUDGET_NATURES) : '';
     const rows = await context.manager.query(`SELECT ${labelColumn} AS label FROM ${table} WHERE tenant_id = $1 AND id = $2${nature} LIMIT 1`, [context.tenantId, id]);
-    return textOrNull(rows[0]?.label) || id;
+    return textOrNull(rows[0]?.label) ?? OUTSIDE_ACCESS;
   }
 }
