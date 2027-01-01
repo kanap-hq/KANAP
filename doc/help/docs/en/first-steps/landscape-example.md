@@ -19,17 +19,17 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Filter, sort and search the list, for example on criticality.
 
-**What you see.** Every application of the example with its business criticality, its lifecycle and its publisher. It is the inventory the rest of the map hangs on.
+**What you see.** Every application of the example with its category, its environments, its lifecycle and its business criticality. It is the inventory the rest of the map hangs on.
 
 ## 2. An application record
 
-**The most critical application**, opened by the step
+**A critical application**, opened by the step
 
 ![An application record](images/landscape-example-2.webp)
 
 **What to do.** Read the properties panel, then open the tabs: **Deployments**, **Interfaces**, **Operations**, **Relations**.
 
-**What you see.** The properties panel gives the publisher, the dates of its lifecycle and its owners. **Deployments** shows one block per deployment with the servers that run it. **Interfaces** lists the data flows in and out. **Operations** lists the technologies the application depends on, with their end of support. **Relations** links it to budget lines, contracts and projects.
+**What you see.** The properties panel gives the publisher and the dates of its lifecycle, with its owners further down. **Deployments** shows one block per deployment with the servers that run it. **Interfaces** lists the data flows in and out. **Operations** lists the technologies the application depends on, with their end of support. **Relations** links it to budget lines, contracts and projects.
 
 ## 3. The assets
 

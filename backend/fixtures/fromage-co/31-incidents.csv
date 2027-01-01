@@ -98,13 +98,13 @@ The archive target changed during the SAN migration and nobody watched the job. 
 ## Lessons learned
 
 Backup and archive jobs are production services: their success and the disk space they consume need a monitor. An infrastructure change that moves a target must include the jobs that write to it. The phone fallback worked, but three hours of manual orders is a cost the portal roadmap must remove.";;false;false;;
-;Order confirmations sent to the wrong customers;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;A caching bug in the online shop release sent 214 order confirmation emails with another customer name, address and order content.;"## Detailed description
+;Order confirmations sent to the wrong customers;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;A caching bug in a B2B portal release sent 214 order confirmation emails with the contact name, address and order of another distributor.;"## Detailed description
 
-A caching bug in the online shop release deployed on 9 July 2026 at 13:40 caused 214 order confirmation emails to be sent with another customer's name, address and order content. The first reports reached Customer Service at 15:30. The release was rolled back at 15:45 and the email queue was stopped at 16:10. The affected customers were informed by email on 10 July and the CNIL was notified on 11 July at 10:00. The incident was closed on 24 July after the fix and the notification were reviewed.
+A caching bug in the B2B portal release deployed on 9 July 2026 at 13:40 caused 214 order confirmation emails to be sent with another distributor's contact name, address and order content. The first reports reached Customer Service at 15:30. The release was rolled back at 15:45 and the email queue was stopped at 16:10. The affected customers were informed by email on 10 July and the CNIL was notified on 11 July at 10:00. The incident was closed on 24 July after the fix and the notification were reviewed.
 
 ## Impact
 
-- 214 customers received a confirmation email with personal data of another customer: name, address and order content.
+- 214 distributors received a confirmation email with personal data of another distributor: contact name, address and order content.
 - No payment data, password or bank detail was exposed.
 - Customer Service handled calls and emails from affected customers. No misuse of the data has been identified.
 

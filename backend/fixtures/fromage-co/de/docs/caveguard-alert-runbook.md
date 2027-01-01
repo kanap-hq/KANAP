@@ -12,9 +12,9 @@ CaveGuard IoT überwacht Temperatur und Feuchtigkeit in den Reifekellern (Paris:
 
 ## Referenzprofile
 
-- **Comté / Hartkäse**: 8–12 °C, 85–92% RH. Eine Feuchtigkeit bis 92% ist normal — ein oranger Alarm bei 91% RH bedeutet lediglich, dass der Wert vom *konfigurierten* Profil abweicht; er erlischt von selbst, wenn die Kellertür kürzlich geöffnet wurde.
-- **Weichkäse (Brie, Camembert)**: 10–12 °C, 90–95% RH. Das sind die empfindlichen.
-- **Blauschimmelkäse**: 9–11 °C, 92–95% RH.
+- **Comté / Hartkäse**: 8–12 °C, 85–92 % RH. Eine Feuchtigkeit bis 92 % ist normal — ein oranger Alarm bei 91 % RH bedeutet lediglich, dass der Wert vom *konfigurierten* Profil abweicht; er erlischt von selbst, wenn die Kellertür kürzlich geöffnet wurde.
+- **Weichkäse (Brie, Camembert)**: 10–12 °C, 90–95 % RH. Das sind die empfindlichen.
+- **Blauschimmelkäse**: 9–11 °C, 92–95 % RH.
 
 ## Umgang mit einem orangen Feuchtigkeitsalarm
 

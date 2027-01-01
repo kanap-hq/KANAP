@@ -553,7 +553,7 @@ const capexRows = [CAPEX_HEADER];
 // end of validity, notes, company, domain, cost centre, kind, reference, landing ratio, budget Y-1, landing Y-1, budget]
 const EXISTING_CAPEX = [
   ['SAP Cheddar Migration — S/4HANA upgrade', 'Software', 'Replacement', 'Mandatory', 'EUR', '2025-07-01', '2027-12-31',
-    'Migration from SAP ECC to S/4HANA with cheese industry customizations — 2.5 year program', FR, 'ERP', 'FR-DIS-200', 'cdc', 'sap', 1.09, 50000, 45000, 350000],
+    'Move to the latest S/4HANA release with cheese industry customizations — 2.5 year program', FR, 'ERP', 'FR-DIS-200', 'cdc', 'sap', 1.09, 50000, 45000, 350000],
   ['Data Center Refresh — Paris DC', 'Hardware', 'Replacement', 'Mandatory', 'EUR', '2026-01-01', '2026-12-31',
     'Server and storage refresh for Paris data center — replace aging ESXi hosts and SAN', FR, 'Infrastructure', 'FR-TRV-400', 'hardware', '', 1.04, 0, 0, 250000],
   ['D2C E-commerce Platform — La Boutique', 'Software', 'Business growth', 'High', 'EUR', '2025-06-01', '2026-09-30',

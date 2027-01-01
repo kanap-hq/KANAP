@@ -49,11 +49,15 @@ test('the runner texts of the story module are read by the translation generator
 test('five contracts and applications are linked, by names the data set holds in every language', () => {
   const pairs = Object.entries(CONTRACT_APPLICATIONS).flatMap(([contract, apps]) => apps.map((app) => `${contract} > ${app}`));
   assert.deepEqual(pairs.sort(), [
+    'Banque Montclar: payment services > Montclar Connect',
     'Broadcom VMware ELA > VMware vSphere',
+    'Factuvallon: electronic invoices > Factuvallon',
+    'Frigolane: refrigerated transport > Frigolane Tracking',
     'Nearshore Digital — development > Cornerstone OnDemand',
     'SAP Maintenance & Support > SAP BW/4HANA',
     'SAP Maintenance & Support > SAP Concur',
     'SAP Maintenance & Support > SAP S/4HANA',
+    'Salariane: payroll services > Salariane Payroll',
   ]);
   for (const language of DATASET_LANGUAGES) {
     const t = datasetTranslator(language);

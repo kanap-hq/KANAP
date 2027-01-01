@@ -63,7 +63,7 @@ test('an empty selection on the default criteria scores 50', () => {
   assert.equal(demandScore(criteriaFromDefaults(), {}), 50);
 });
 
-test('the four demands score about 64, 44, 26 and 38, and a second plan is the same', () => {
+test('the four demands score about 51, 44, 26 and 38, and a second plan is the same', () => {
   const criteria = criteriaFromDefaults({ weight: '1.00' });
   const first = planDemandScores(criteria, REQUESTS);
   const second = planDemandScores(criteria, REQUESTS);
@@ -74,8 +74,8 @@ test('the four demands score about 64, 44, 26 and 38, and a second plan is the s
   assert.equal(first.assignments.some((assignment) => assignment.requestId === 'r-warehouse'), true);
 
   const scores = first.assignments.map((assignment) => demandScore(criteria, assignment.criteria_values));
-  assert.deepEqual(scores, [63.75, 43.96, 26.46, 37.92]);
-  assert.deepEqual(scores.map((score) => Math.round(score)), [64, 44, 26, 38]);
+  assert.deepEqual(scores, [51.25, 43.96, 26.46, 37.92]);
+  assert.deepEqual(scores.map((score) => Math.round(score)), [51, 44, 26, 38]);
   assert.equal(new Set(scores).size, scores.length, 'the scores are contrasted');
 
   const cave = first.assignments[0];
@@ -127,7 +127,7 @@ test('a non-English data set resolves the same scores', () => {
     assert.equal(plan.skipped, false, language);
     assert.deepEqual(plan.missing, [], language);
     const scores = plan.assignments.map((assignment) => demandScore(criteria, assignment.criteria_values));
-    assert.deepEqual(scores, [63.75, 43.96, 26.46, 37.92], language);
+    assert.deepEqual(scores, [51.25, 43.96, 26.46, 37.92], language);
     assert.equal(plan.assignments[0].criteria_values['c-0'], 'c-0-v-3', `${language} business value 200-500k€`);
     assert.equal(plan.assignments[0].criteria_values['c-1'], 'c-1-v-3', `${language} strategy top`);
   }

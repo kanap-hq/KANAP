@@ -1,11 +1,11 @@
 # Fromage & Co Demo Tenant — Setup Guide
 
-Fromage & Co is the KANAP demo tenant: a European cheese group with four legal
+Fromage & Co is the Kadratis demo tenant: a European cheese group with four legal
 entities, ~50 applications, spend/CAPEX budgets, a project portfolio, an IT
 landscape with interfaces and connections, a Service Desk knowledge library,
 and a demo AI agent working mock helpdesk tickets.
 
-On a KANAP cloud workspace you do not need the runner: an Administrator loads the same
+On a Kadratis cloud workspace you do not need the runner: an Administrator loads the same
 set from **Admin** → **Sample data** and erases it from the same page.
 
 Everything is created through the public API by a single idempotent runner:
@@ -71,6 +71,13 @@ its own: load the current dataset on a new tenant instead.
    departments, contacts, users, cost centres, analytics dimension values,
    working-day calendars, business processes, applications, contracts,
    spend, CAPEX, portfolio projects and requests, locations, assets, tasks.
+   **Department headcounts**: the departments import has no headcount column.
+   The runner writes those of `08b-department-headcounts.csv` for three years,
+   whose sum is the headcount of the company.
+   **Projects to come**: `16b-portfolio-projects-next.csv` holds six more
+   projects. The runner imports it after the conversion of Cave Climate Digital
+   Twin, so that project stays `PRJ-16` and these are `PRJ-17` to `PRJ-22`.
+   Add a new project at the end of this file.
    The companies import is pinned to `--year` (default 2026) because year
    columns are relative to the import year.
    **Charts of accounts**: one local chart per company (France PCG,
@@ -107,17 +114,17 @@ its own: load the current dataset on a new tenant instead.
    runner.
    **Demand scores**: after the requests import, the runner fills the default
    criteria of the four demands, in the workspace language. On the demand list, Cave Climate
-   Digital Twin scores 64, AI Cheese Grading scores 44, Automated Warehouse
+   Digital Twin scores 51, AI Cheese Grading scores 44, Automated Warehouse
    Inventory scores 38 and Smart Packaging Automation scores 26. A
    re-run writes the same choices and leaves the scores as they are. When
    the tenant's criteria differ from that default set, the runner
    leaves the scores as they are and continues.
    **Project scores**: every open project gets its choices on the same
    criteria (`PROJECT_SCORES` in `portfolio-story.mjs`), so the roadmap's
-   starting order is the planning mock-up's: started projects first, then
+   starting order is always the same: started projects first, then
    the others, each by score. A project that holds them already is left as
    it is. The project converted from Cave Climate Digital Twin keeps its
-   demand's score. The two done projects stay unscored: the API refuses to
+   demand's score. The three done projects stay unscored: the API refuses to
    score a done or cancelled project.
 5. **Demo user passwords**: all 19 imported users get the required
    `--demo-password` so you can log in as e.g.
@@ -126,15 +133,29 @@ its own: load the current dataset on a new tenant instead.
 6. **Relations**: Microsoft 365 suite members, application↔department links,
    app instances, interfaces + bindings, connections + equipment hops,
    interface↔connection links, contract↔spend links, spend↔application links,
-   contract↔application links, portfolio teams and capacity, project phases
-   (the project converted from Cave Climate Digital Twin starts with its first
-   phase) and team members, the people named on two requests, two dependencies
-   between projects, project costs and company allocations on selected
+   contract↔application links, portfolio teams and capacity, the skills of the
+   contributors (`people-story.mjs`: twelve skills, three to five each), project
+   phases and milestones (`project-timeline.mjs`) and team members, the people
+   named on two requests, four dependencies between projects, project costs,
+   the applications each project changes (`PROJECT_APPLICATIONS`),
+   logged time (`logged-time.mjs`), two saved versions of the roadmap
+   (`roadmap-versions.mjs`) and company allocations on selected
    spend/CAPEX versions. In the interface **Shop prices** (`IF-FROMAGE-014`),
    the Retail and Trade instances share one SAP extract into Talend. Each
    instance delivers prices to its own production deployment of La Boutique
-   du Fromage. The runner imports this example through the interface file
-   after loading the bindings and connection links from files 22 and 25.
+   du Fromage, and a QA instance to the test shop. The runner imports this
+   example through the interface file after loading the bindings of file 22.
+   `interface-story.mjs` adds the five interfaces with partners
+   (`IF-FROMAGE-015` to `019`), so each of the eight interface types has one:
+   outgoing payments (two sources, SAP and SAP Concur), customer invoices,
+   shipping notices (two destinations, the carrier and CheeseTrack),
+   distributor orders and pay elements. Each has its environments, its jobs,
+   its network connections and a message with a few rules; `IF-FROMAGE-001`,
+   `004` and `014` have a message too. The connection links of file 25 follow
+   a path the data can take: a flow between two cloud services has none.
+   `network-plan.mjs` holds the network: one block of private addresses per
+   site, eleven subnets, and the addresses of 46 assets, the same as those of
+   the Netbox test inventory (`netbox/README.md`).
    The IT landscape also includes the
    `PAR-VSPHERE-CL01` and `PAR-SQL-CL01` clusters and their members. The
    Paris vSphere landscape has the `PAR-SAN-01` storage array, its three ESXi
@@ -164,6 +185,15 @@ its own: load the current dataset on a new tenant instead.
    firewalls, and removes the VMware vSphere installations older versions put
    on the cluster hosts: the vCenter carries that technology, the hosts keep
    ESXi.
+   Last, `lifecycle-story.mjs` imports the software of three servers through
+   the inventory file (`PAR-DB-01`, `PAR-WEB-01`, `PAR-BKP-01`: 20
+   installations of 15 programs), answers four of the programs the rules leave
+   open (PuTTY becomes a utility), leaves four to decide so the review page
+   has some, and writes the rest on the records. The versions of Veeam,
+   PostgreSQL, NGINX and .NET have known vulnerabilities: they show once the
+   installation reads the vulnerability feed. It then ties a project to five
+   ends of support: PostgreSQL 13, SQL Server 2017, `PAR-ESX-03`, `PAR-ESX-04`
+   and Legacy HR System.
 7. **Service Desk Docs**: a knowledge library with five published guides
    (VPN, SAP access, CaveGuard alerts, guest Wi-Fi, label printers). The
    documents are in `docs/*.md`.
@@ -173,7 +203,7 @@ its own: load the current dataset on a new tenant instead.
    fromage tickets whose answers live in the Service Desk Docs — the agent's
    knowledge search finds them during triage. The runner turns the assistant
    on and triggers one ingestion poll and one mock triage so the Activity and
-   Approvals pages have content immediately (on the KANAP included model, once
+   Approvals pages have content immediately (on the Kadratis included model, once
    it is confirmed: see "AI prerequisites").
 
 Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
@@ -265,36 +295,76 @@ moved to a common year becomes the 28th. Years written inside a text (a note
 saying "2026 actuals") do not move. The files on disk never change.
 
 The portfolio is dated from the day of the load instead: the projects
-(`16-portfolio-projects.csv`), the requests (`17-portfolio-requests.csv`),
-the tasks of a project in `19-tasks.csv`, the project phases and the project
-converted from Cave Climate Digital Twin move by whole weeks, from the week of
-Monday 7 December 2026 to the week of the load. The days of the week stay as
-written, so the roadmap tells the same story whatever the day: Workday Global
-Rollout and E-invoicing 2026 are due on 31 December and miss it by
-one and five weeks, even served first; three projects end later than planned
-(E-invoicing 2026, Supplier contract workspace, Endpoint
-Compliance Automation); simulating AI Cheese Grading pushes Digital Cheese
-Passport past its planned end; two projects wait for another one; Branch
-Network Segmentation starts no earlier than 15 February (the `deadline` and
-`not_before` columns; dates of the anchor week). The loader sets no
-scheduling mode: every project takes the default, together
+(`16-portfolio-projects.csv`, `16b-portfolio-projects-next.csv`), the requests
+(`17-portfolio-requests.csv`), every task of `19-tasks.csv`, the project phases
+and milestones, and the project converted from Cave Climate Digital Twin move
+by whole weeks, from the week of Monday 7 December 2026 to the week of the
+load. The days of the week stay as written, so the roadmap tells the same story
+whatever the day (dates of the anchor week):
+
+- the contributors are busy at 80 to 90 % over the first three months, at 65 to
+  80 % up to the ninth, then less from one quarter to the next until the
+  sixteenth. Sophie Laurent and Marc Petit are the busiest; Catherine Blanc has
+  no IT work before Digital Cheese Passport starts, in the fourth month;
+- the planned dates are those of the version in force, so the board, that version
+  and a simulation nobody changed say the same. Two ends were promised earlier and
+  do not hold: E-invoicing 2026 (PRJ-15, three weeks, held by Sophie Laurent) and
+  Endpoint Compliance Automation (PRJ-14, five weeks, held by Lucas Bernard);
+- E-invoicing 2026 is due on 31 December and Workday Global Rollout on
+  12 February. They miss it by two and five weeks, even served first;
+- simulating AI Cheese Grading pushes PostgreSQL 13 Retirement nineteen weeks,
+  Digital Cheese Passport fifteen weeks and three other projects two weeks past
+  their planned ends;
+- four projects start the week after the one they depend on. Branch Network
+  Segmentation starts no earlier than 22 February (the `deadline` and `not_before` columns);
+- Territory Planning Cockpit has its lead only, and Enora Le Floch the default
+  availability: the roadmap signals both;
+- two open tasks are late, the others are due over the coming year.
+
+The loader sets no scheduling mode: every project takes the default, together
 (`portfolio-story.mjs` holds the teams, contributor cards, scores and
 dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
-checks the story). `--today YYYY-MM-DD` (command line only) loads the
-portfolio as on that day; without it, the day of the run, on the server's
-clock (UTC in the API container): near midnight on a Sunday or Monday, a
-person in another time zone sees the roadmap a week before or after the
-load. The story is drawn for the days right after the load: progress does not
-move by itself, so each week later every gap grows by a week, and after four
-weeks other projects start to run late.
+checks the story in January, June and December). `--today YYYY-MM-DD` (command
+line only) loads the portfolio as on that day; without it, the day of the run,
+on the server's clock (UTC in the API container): near midnight on a Sunday or
+Monday, a person in another time zone sees the roadmap a week before or after
+the load. The story is drawn for the days right after the load: progress does
+not move by itself, and the dates of the version in force leave no margin: a week
+later every gap has grown by a week, and seventeen of the nineteen open projects
+end a week or more after their planned end.
 
 Past events stay in the past whatever the day of the load. The incidents
 (`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move
 one year less while their last day, 19 October, moved, is not yet past. The
-time booked on the Cave Climate Digital Twin project moves with the portfolio;
-when its last day, 22 October moved, is not yet past (a `--today` in the
-future), its five entries move back together so the last one falls on the
-day before the run.
+logged time stops on the day before the load, or before the run when
+`--today` is in the future.
+
+## Logged time
+
+`logged-time.mjs` gives the days each person spent on each project. They make
+the progress of the project of its effort, and nobody goes over their part of
+it: the days of a person never exceed the share the roadmap gives them. The
+runner spreads them over the six months the capacity report reads (the month of
+the load and the five before it): one entry of eight hours per day worked, none
+on a weekend, a public holiday or a day of leave (two weeks a year in turns
+outside the summer, three in summer, one between Christmas and New Year). A
+month comes close to the availability of the person, so the **Historical**
+capacity stays close to the **Theoretical** one. A re-run counts the entries a
+person already has on a project and adds only what is missing.
+The two projects that ended in 2025 (Legacy CRM Decommission and Connected cheese
+maturation monitoring) have one entry a week inside their own dates (`pastWork`).
+`__tests__/logged-time.test.mjs` checks these rules.
+
+## Roadmap versions
+
+The runner validates two versions of the roadmap when the workspace has none:
+the first with three projects at a time for a person, the second, in force, with
+two. The planned dates of the files are those the second version gives: after a
+change of an effort, a team, a score or a dependency, take the new ones from
+`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`, which compares them.
+Validating a version writes its dates on the projects, so the runner then writes
+the dates of the files again: that puts back the two promised ends, and nothing
+else.
 
 Without `--shift-years`, the runner behaves as before outside the portfolio:
 the dates as written, and the `y_*` budget columns read against the current
@@ -304,9 +374,10 @@ year.
 
 The runner fills missing daily rates in EUR for the four standard
 contract types. On Workday Global Rollout (PRJ-5), Jan Bakker and Luca
-Ferrari have their own daily rates of 880 and 1,050. Workday takes nine
-days from each contract, three in the previous budget year and six in the
-current year. The shares total 7,920 on BL-111 and 9,450 on BL-112. Other
+Ferrari have their own daily rates of 880 and 1,050. Workday takes their part
+of the project from each contract: 48 days, 16 in the previous budget year and
+32 in the current year (`WORKDAY_CONTRACTORS` in `portfolio-story.mjs`). The
+shares total 42,240 on BL-111 and 50,400 on BL-112. Other
 project years have a 0% share. The cost of each person's time reduces the
 amount counted on their line, so each day counts once. Workday also includes
 its HCM licence and a share of IT Staff Augmentation. Fromage-as-a-Service
@@ -314,10 +385,7 @@ its HCM licence and a share of IT Staff Augmentation. Fromage-as-a-Service
 that line in its estimate.
 
 Workday arrives in progress. The runner freezes its budget once, then adds
-12,000 for payroll training. The monthly payroll reviews fall on the first
-Wednesday of the six complete months before the portfolio date, capped at
-the day of the run. The review number and the person identify each time
-entry on a repeat load.
+12,000 for payroll training. The logged time comes after the freeze.
 
 Cave Climate Digital Twin (REQ-3) carries the CaveGuard line into PRJ-16
 on conversion. Starting the project freezes the line and estimated time
@@ -432,7 +500,7 @@ To wipe and rebuild (e.g. on QA):
 
 ## AI prerequisites
 
-Cloud installs (dev/QA/prod) use the platform's built-in LLM, the KANAP
+Cloud installs (dev/QA/prod) use the platform's built-in LLM, the Kadratis
 included model. A tenant administrator confirms its provider and processing
 location before the tenant's data reaches it. Pass `--accept-included-model`
 to confirm it as the account of `--email`: the runner reads the provider the
@@ -449,7 +517,7 @@ without AI.
 
 ## Known traps
 
-- **The tenant AI surface is off by default.** Agent triage fails with "AI chat is disabled for this tenant" until `PATCH /ai/settings` receives `{ "chat_enabled": true }`. The runner does this when it sets up the demo agent, once the KANAP included model is confirmed (`--accept-included-model`, see "AI prerequisites"). If you skip the agent step (`--skip-agents`) or build the agent by hand, enable it yourself.
+- **The tenant AI surface is off by default.** Agent triage fails with "AI chat is disabled for this tenant" until `PATCH /ai/settings` receives `{ "chat_enabled": true }`. The runner does this when it sets up the demo agent, once the Kadratis included model is confirmed (`--accept-included-model`, see "AI prerequisites"). If you skip the agent step (`--skip-agents`) or build the agent by hand, enable it yourself.
 - **Users get a password only at creation.** `POST /users` is the one endpoint that accepts an initial password. `PATCH /users/:id` refuses a password (`PASSWORD_UPDATE_NOT_ALLOWED`), so a re-run cannot reset the password of a user that already exists. Use the password reset flow, or delete the user and run the runner again.
 - **The seeded admin password is never updated.** With `SEED_ADMIN=true`, the backend creates the admin user from `ADMIN_EMAIL` and `ADMIN_PASSWORD` only when that user does not exist. Changing `ADMIN_PASSWORD` later has no effect on the existing account. If a platform-admin login stops working after an environment change, the stored password is the one from the first boot.
 
@@ -483,6 +551,10 @@ first run.
   script, not the files). The IT division has three divisions and twelve cost
   centres over the four legal entities; about 40 % of the OPEX is external
   staffing priced per working day.
+- `portfolio-story.mjs`, `people-story.mjs`, `project-timeline.mjs`,
+  `logged-time.mjs`, `roadmap-versions.mjs`, `sample-story.mjs`,
+  `demand-scores.mjs`: what the files cannot hold of the portfolio, written by
+  the runner through the API.
 - `docs/*.md` — the Service Desk Docs contents.
 - `translations/` — what each language translates (`fields.mjs`), the
   translation memories (`fr.json`, `de.json`, `es.json`) and the translation

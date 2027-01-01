@@ -29,3 +29,11 @@ PRTG Network Monitor;prod;;;active;enabled;;;EU-Paris;Serveur PRTG de production
 Veeam Backup & Replication;prod;;;active;enabled;;;EU-Paris;Sauvegarde Veeam de production
 VMware vSphere;prod;;;active;enabled;;;EU-Paris;Plateforme de production vSphere de Paris
 QuickBooks Online;prod;;;active;enabled;;;US-East;Dossier QuickBooks de l'entité de distribution américaine
+Montclar Connect;prod;;;active;enabled;https://connect.banque-montclar.example;;EU-West;Canal bancaire de production
+Factuvallon;prod;;;active;enabled;https://api.factuvallon.example;;EU-Paris;Plateforme de production des factures électroniques
+Factuvallon;qa;;;active;enabled;https://test.factuvallon.example;;EU-Paris;Espace de test pour les clients pilotes
+Frigolane Tracking;prod;;;active;enabled;https://tracking.frigolane.example;;EU-Paris;Service de production du transporteur
+Salariane Payroll;prod;;;active;enabled;https://payroll.salariane.example;;EU-Paris;Service de paie de production
+La Boutique du Fromage;qa;;;active;enabled;https://test.boutique.fromage-co.example;eu-west-1;;Instance de test de la boutique en ligne
+SAP Concur;prod;;;active;enabled;;;EU-West;SAP Concur production
+Legacy HR System;prod;;;deprecated;enabled;;;EU-Paris;Production PeopleSoft, partagée par les filiales italienne et américaine

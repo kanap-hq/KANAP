@@ -7,3 +7,8 @@ CONN-FROMAGE-003;1;vpn_endpoint;PAR-FW-01;ipsec;;VPN-Konzentrator Paris (FortiGa
 CONN-FROMAGE-003;2;vpn_endpoint;NYC-FW-01;ipsec;;VPN-Endpunkt Büro NYC
 CONN-FROMAGE-004;1;vpn_endpoint;PAR-FW-01;ipsec;;VPN-Konzentrator Paris (FortiGate)
 CONN-FROMAGE-004;2;vpn_endpoint;;ipsec;;AWS Virtual Private Gateway (verwaltet)
+CONN-FROMAGE-006;1;firewall;PAR-FW-01;https,sftp;;Perimeter-Firewall Paris, ausgehender Verkehr nach Ziel
+CONN-FROMAGE-014;1;firewall;GOU-FW-01;mssql;1433;Firewall Standort Gouda
+CONN-FROMAGE-014;2;firewall;PAR-FW-01;mssql;1433;Perimeter-Firewall Paris
+CONN-FROMAGE-015;1;firewall;PRM-FW-01;mssql;1433;Firewall Standort Parma
+CONN-FROMAGE-015;2;firewall;PAR-FW-01;mssql;1433;Perimeter-Firewall Paris

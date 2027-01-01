@@ -68,6 +68,12 @@ const PAIRS = [
   ['Branch Network Segmentation', 'Security & Compliance', 'Cyber Resilience'],
   ['Endpoint Compliance Automation', 'Security & Compliance', 'Cyber Resilience'],
   ['E-invoicing 2026', 'Business Applications', 'Core Business Systems'],
+  ['Virtualization Cluster Renewal', 'Infrastructure', 'IT Foundation'],
+  ['PostgreSQL 13 Retirement', 'Infrastructure', 'IT Foundation'],
+  ['Retailer Ordering Portal', 'Digital Transformation', 'Digital Commerce'],
+  ['SQL Server Consolidation', 'Infrastructure', 'IT Foundation'],
+  ['Sage to S/4HANA Convergence', 'Business Applications', 'Core Business Systems'],
+  ['Shop Till Replacement', 'Business Applications', 'Customer Experience'],
 ];
 
 const NEW_STREAMS = ['Digital Commerce', 'Core Business Systems', 'Cyber Resilience', 'Data Platform'];
@@ -109,7 +115,8 @@ test('every sample project names a stream of its category, in the four languages
         assert.notEqual(t(DESCRIPTIONS[name]), DESCRIPTIONS[name], `${language}: description of "${name}" is translated`);
       }
     }
-    const rows = parseCsv(readFileSync(path.join(DIR, language === 'en' ? '' : language, '16-portfolio-projects.csv'), 'utf8'));
+    const rows = ['16-portfolio-projects.csv', '16b-portfolio-projects-next.csv']
+      .flatMap((name) => parseCsv(readFileSync(path.join(DIR, language === 'en' ? '' : language, name), 'utf8')));
     assert.equal(rows.length, PAIRS.length, `${language}: ${rows.length} projects`);
     const byName = new Map(rows.map((row) => [row.name, row]));
     for (const [project, category, stream] of PAIRS) {

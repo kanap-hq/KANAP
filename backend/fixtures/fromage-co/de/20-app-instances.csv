@@ -29,3 +29,11 @@ PRTG Network Monitor;prod;;;active;enabled;;;EU-Paris;PRTG-Produktionsserver
 Veeam Backup & Replication;prod;;;active;enabled;;;EU-Paris;Veeam-Produktionsbackup
 VMware vSphere;prod;;;active;enabled;;;EU-Paris;vSphere-Produktionsplattform Paris
 QuickBooks Online;prod;;;active;enabled;;;US-East;QuickBooks-Unternehmensdatei der US-Vertriebsgesellschaft
+Montclar Connect;prod;;;active;enabled;https://connect.banque-montclar.example;;EU-West;Produktiver Bankkanal
+Factuvallon;prod;;;active;enabled;https://api.factuvallon.example;;EU-Paris;Produktive Plattform für elektronische Rechnungen
+Factuvallon;qa;;;active;enabled;https://test.factuvallon.example;;EU-Paris;Testbereich für die Pilotkunden
+Frigolane Tracking;prod;;;active;enabled;https://tracking.frigolane.example;;EU-Paris;Produktiver Dienst des Spediteurs
+Salariane Payroll;prod;;;active;enabled;https://payroll.salariane.example;;EU-Paris;Produktiver Lohnabrechnungsdienst
+La Boutique du Fromage;qa;;;active;enabled;https://test.boutique.fromage-co.example;eu-west-1;;Testinstanz des Onlineshops
+SAP Concur;prod;;;active;enabled;;;EU-West;SAP Concur Produktion
+Legacy HR System;prod;;;deprecated;enabled;;;EU-Paris;PeopleSoft-Produktion, gemeinsam genutzt von der italienischen und der US-Tochter

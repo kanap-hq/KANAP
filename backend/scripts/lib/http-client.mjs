@@ -13,6 +13,7 @@
 // server had closed while idle from a server that read the write and dropped
 // it (the spec shows the second case), and a duplicated write would go
 // unnoticed where a failed load is visible. The calls run one after the other,
+// or a few side by side (four sockets, one of them kept once they are idle),
 // so a socket is never idle long enough to meet the server's keep-alive limit.
 //
 // With `followRedirect` (CLI mode: a public URL, where a proxy may send http to
@@ -66,7 +67,7 @@ function endpoint(rootUrl) {
     throw new Error(`Unsupported protocol in ${base.origin}`);
   }
   const lib = base.protocol === 'https:' ? https : http;
-  return { base, lib, agent: new lib.Agent({ keepAlive: true, maxSockets: 1 }), prefix: base.pathname.replace(/\/$/, '') };
+  return { base, lib, agent: new lib.Agent({ keepAlive: true, maxSockets: 4, maxFreeSockets: 1 }), prefix: base.pathname.replace(/\/$/, '') };
 }
 
 /**

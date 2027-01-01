@@ -27,16 +27,15 @@ const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const CSV_FILES = readdirSync(FIXTURE_DIR).filter((name) => name.endsWith('.csv')).sort();
 const read = (name) => readFileSync(path.join(FIXTURE_DIR, name), 'utf8');
 const rowsOf = (name, years, weeks = 0) => parseCsv(shiftFixtureText(name, read(name), { years, weeks }));
-/** The rows dated from the day of the load: projects, requests and the tasks of a project. */
-const PORTFOLIO_FILES = ['16-portfolio-projects.csv', '17-portfolio-requests.csv'];
-const inPortfolio = (name, row) => PORTFOLIO_FILES.includes(name) || (name === '19-tasks.csv' && row.related_object_type === 'project');
+/** The files dated from the day of the load: projects, requests and tasks. */
+const PORTFOLIO_FILES = ['16-portfolio-projects.csv', '16b-portfolio-projects-next.csv', '17-portfolio-requests.csv', '19-tasks.csv'];
 
 const FULL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_IN_TEXT = /\d{4}-\d{2}-\d{2}/;
 
 test('the dataset is the one the loader expects', () => {
   assert.equal(DATASET_YEAR, 2026);
-  assert.equal(CSV_FILES.length, 33, `fixture files found in ${FIXTURE_DIR}`);
+  assert.equal(CSV_FILES.length, 35, `fixture files found in ${FIXTURE_DIR}`);
 });
 
 test('a shift of zero gives every fixture file byte for byte', () => {
@@ -81,7 +80,7 @@ test('the portfolio moves by whole weeks, from the week of the anchor to the wee
 });
 
 /** Every cell of every file, compared one by one with a shift of one year. */
-test('a shift of one year moves the dates, the year values and the company metric columns, nothing else', () => {
+test('a shift of one year moves the dates, the year values and the metric columns, nothing else', () => {
   const datedFiles = [];
   for (const name of CSV_FILES) {
     const before = parseCsv(read(name));
@@ -91,7 +90,7 @@ test('a shift of one year moves the dates, the year values and the company metri
     before.forEach((row, index) => {
       const shiftedRow = after[index];
       for (const [column, value] of Object.entries(row)) {
-        if (inPortfolio(name, row)) {
+        if (PORTFOLIO_FILES.includes(name)) {
           assert.equal(shiftedRow[column], value, `${name} line ${index + 2} ${column}: the portfolio moves by weeks only`);
           continue;
         }
@@ -117,8 +116,8 @@ test('a shift of one year moves the dates, the year values and the company metri
     if (moved > 0) datedFiles.push(name);
   }
   assert.deepEqual(datedFiles, [
-    '01-companies.csv', '12-applications.csv', '13-contracts.csv', '14-spend-items.csv', '15-capex-items.csv',
-    '18-assets.csv', '19-tasks.csv', '19b-incident-tasks.csv',
+    '01-companies.csv', '08b-department-headcounts.csv', '12-applications.csv', '13-contracts.csv', '14-spend-items.csv', '15-capex-items.csv',
+    '18-assets.csv', '19b-incident-tasks.csv',
     '28-working-day-calendars.csv', '29-budget-rows.csv', '30-costed-lines.csv', '31-incidents.csv', '32-incident-journal.csv',
   ], 'the files that carry dates');
 });
@@ -151,9 +150,6 @@ test('a shift of one year, file by file', () => {
   const esx = find('18-assets.csv', (row) => row.name === 'PAR-ESX-01');
   assert.equal(esx.go_live_date, '2024-06-01');
 
-  const trueUp = find('19-tasks.csv', (row) => row.title === 'Microsoft EA true-up review');
-  assert.deepEqual([trueUp.start_date, trueUp.due_date], ['2027-09-01', '2027-11-30'], 'a task of a contract moves by years');
-
   const calendars = rowsOf('28-working-day-calendars.csv', 1).filter((row) => row.year);
   assert.ok(calendars.length > 0 && calendars.every((row) => Number(row.year) >= 2026), 'calendar years moved');
 
@@ -166,11 +162,10 @@ test('a shift of one year, file by file', () => {
 
 /** The portfolio of a load five weeks after the anchor, a year later for the rest. */
 test('a load five weeks later moves the portfolio by five weeks, and the rest by its years', () => {
-  for (const name of CSV_FILES) {
+  for (const name of PORTFOLIO_FILES) {
     const before = parseCsv(read(name));
     const after = rowsOf(name, 1, 5);
     before.forEach((row, index) => {
-      if (!inPortfolio(name, row)) return;
       for (const [column, value] of Object.entries(row)) {
         const expected = value.replace(/\d{4}-\d{2}-\d{2}/g, (date) => shiftIsoDateByWeeks(date, 5) ?? date);
         assert.equal(after[index][column], expected, `${name} line ${index + 2} ${column}`);
@@ -178,5 +173,7 @@ test('a load five weeks later moves the portfolio by five weeks, and the rest by
     });
   }
   const trueUp = rowsOf('19-tasks.csv', 1, 5).find((row) => row.title === 'Microsoft EA true-up review');
-  assert.equal(trueUp.start_date, '2027-09-01', 'the task of a contract follows the years');
+  assert.deepEqual([trueUp.start_date, trueUp.due_date], ['2027-01-11', '2027-03-05'], 'the task of a contract moves with the portfolio');
+  const microsoft365 = rowsOf('12-applications.csv', 1, 5).find((row) => row.name === 'Microsoft 365');
+  assert.equal(microsoft365.go_live_date, '2020-01-15', 'an application follows the years');
 });

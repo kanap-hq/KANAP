@@ -19,7 +19,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Le geste.** Filtrez la liste par **Type** (OPEX ou CAPEX) ou par **Société payeuse**, ou tapez un nom dans **Filtre rapide**.
 
-**Ce que vous lisez.** Toutes les lignes budgétaires de l'exemple, triées par leur budget de l'année en cours. Chaque ligne a une société payeuse, un compte, un fournisseur et des montants pour chaque année.
+**Ce que vous lisez.** Toutes les lignes budgétaires de l'exemple, triées par leur budget de l'année en cours. Chaque ligne a une société payeuse, un compte et des montants pour chaque année. Certaines nomment aussi un fournisseur.
 
 ## 2. Une ligne budgétaire
 
@@ -39,7 +39,7 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Le geste.** Passez de l'OPEX au CAPEX, changez l'**Année**, la **Métrique** ou le **Nombre de lignes affichées**. Cliquez sur une ligne des résultats pour l'ouvrir.
 
-**Ce que vous lisez.** Les plus grosses lignes de l'année avec leur part du total, en graphique et en tableau. Exportez le tableau, enregistrez le graphique en PNG ou imprimez le rapport.
+**Ce que vous lisez.** Les dix plus grosses lignes de l'année en graphique, chacune avec sa part de ces dix lignes. Le tableau suit plus bas dans la page. Exportez le tableau, enregistrez le graphique en PNG ou imprimez le rapport.
 
 ## 4. Une question à Kad
 
@@ -47,11 +47,11 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 ![Une question à Kad](images/budget-example-4.webp)
 
-**Le geste.** Sous **Pour démarrer**, cliquez sur **Quelles sont les principales opportunités d'économies dans les OPEX IT ?** La deuxième question du parcours, **Quelles lignes n'ont pas de responsable ?**, vient ensuite.
+**Le geste.** Un administrateur coche d'abord l'accord sous les questions. Ensuite, sous **Pour démarrer**, cliquez sur **Quelles sont les principales opportunités d'économies dans les OPEX IT ?** La deuxième question du parcours, **Quelles lignes n'ont pas de responsable ?**, vient ensuite.
 
-**Ce que vous lisez.** Une réponse construite sur les lignes budgétaires de l'exemple. Kad les lit avec vos droits. Vérifiez une ligne qu'il cite dans la liste de l'étape 1.
+**Ce que vous lisez.** La page avant l'accord : les questions restent grisées tant que la case n'est pas cochée. La réponse vient ensuite, construite sur les lignes budgétaires de l'exemple. Kad les lit avec vos droits. Vérifiez une ligne qu'il cite dans la liste de l'étape 1.
 
-Pendant l'essai, Kad démarre désactivé. Un administrateur l'active en cochant la case qui tient la place du champ de message. Les autres lisent que Kad attend un administrateur. Voir [Avant l'acceptation du modèle inclus](../ai-assistant.md#included-model-acceptance).
+Pendant l'essai, Kad démarre désactivé et la case tient la place du champ de message. Tant qu'elle n'est pas cochée, ceux qui ne sont pas administrateurs lisent que Kad attend un administrateur. Voir [Avant l'acceptation du modèle inclus](../ai-assistant.md#included-model-acceptance).
 
 ## 5. Vos données
 
