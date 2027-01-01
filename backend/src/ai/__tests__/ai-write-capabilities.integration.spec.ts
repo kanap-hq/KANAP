@@ -1687,7 +1687,7 @@ async function testAnalyticsValueInANamedDimension(harness: Harness) {
     // No dimension at all: a normal state, said as such.
     assert.equal(
       await refusal({ name: `Lonely ${seed.tag}` }),
-      'Name the value\'s dimension (dimension). This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (Master data › Analytics dimensions). Tell the person so.',
+      'Name the value\'s dimension (dimension). This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (en: Master data › Analytics dimensions; fr: Référentiel › Dimensions analytiques; de: Stammdaten › Analysedimensionen; es: Datos maestros › Dimensiones analíticas). Tell the person so.',
     );
     const poolAxisId = await insertDimension(runner, seed.tenantId, 'cost_pool', 'Cost pool');
     const [nature] = await runner.query(

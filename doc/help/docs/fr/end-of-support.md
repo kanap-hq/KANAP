@@ -1,42 +1,47 @@
 # Fins de support
 
-Le rapport Fins de support liste ce qui a atteint, ou atteint bientôt, la fin de son support, et ce que chaque élément touche : les serveurs qui le font tourner et les applications qui en dépendent. Il nomme aussi les projets, les demandes et les tâches qui traitent chaque échéance, et permet d'en rattacher ou d'en créer. Une seconde vue liste les données manquantes qui empêchent le rapport de répondre.
+Le rapport Fins de support liste ce qui a atteint, ou atteint bientôt, la fin de son support, et ce que chaque élément touche : les serveurs qui le font tourner et les applications qui en dépendent. Il nomme aussi les projets, les demandes et les tâches qui traitent chaque échéance, et permet d'en rattacher ou d'en créer. Une seconde liste montre les données manquantes qui empêchent le rapport de répondre.
 
-Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader`. Les colonnes et les lignes d'applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
+Ouvrez-le depuis **Cartographie > Fins de support**, dans le groupe **Sécurité et risques**. Il faut `infrastructure:reader`. Les colonnes, les lignes et les choix de filtre qui concernent les applications n'apparaissent que si vous pouvez aussi lire les applications. Ce qui traite chaque échéance a ses propres droits (voir [Traité par](#traite-par)).
 
 ## Échéances
 
-La vue **Échéances** montre une ligne par élément dont le support est fini, ou finit dans l'horizon.
+La liste **Échéances** montre une ligne par élément dont le support est fini, ou finit dans l'horizon.
 
 Ce que le rapport surveille :
 
 | Type | Ce qui finit | D'où vient la date |
 |---|---|---|
 | **Technologie** | Une version en service sur un serveur en service, ou déclarée par une application en service | La fin du support standard et étendu de la version, sur la [technologie](technologies.md#apercu) |
-| **OS** | Une version d'un système d'exploitation en service sur un serveur en service | La fin du support standard et étendu de la version, sur la technologie de la famille **Système d'exploitation** |
+| **Système d'exploitation** | Une version d'un système d'exploitation en service sur un serveur en service | La fin du support standard et étendu de la version, sur la technologie de la famille **Système d'exploitation** |
 | **Application** | Une application en service | Sa date de fin de support. Sans date, la fin de support la plus proche de son [logiciel suivi](applications.md#tracked-software), avec cette version dans la colonne **Version** |
 | **Matériel** | Un actif physique en service | Sa fin de vie ou la fin de son contrat de support, indiquée dans la colonne **Version** |
 
 Les actifs retirés, les applications désactivées et les versions que personne n'utilise sont exclus. Les [utilitaires](utilities.md) le sont aussi : leurs fins de support s'affichent sur leurs fiches.
 
-**Filtres** :
+**Horizon**, au-dessus de la liste : 6, 12, 24 ou 36 mois. 12 mois par défaut.
 
-- **Type** : cochez un ou plusieurs des quatre types. **Tous les types** retire le filtre.
-- **Horizon** : 6, 12, 24 ou 36 mois. 12 mois par défaut.
-- **Traité par** : cochez une ou plusieurs des valeurs **Rien de prévu**, **Demande en cours**, **Finit trop tard** et **Serveurs non couverts**. **Tous** retire le filtre.
+**Colonnes** : **Type**, **Élément** (sa référence et son nom), **Version**, **Date de fin**, **État**, **Traité par**, **Serveurs** et **Applications** (combien chaque élément en touche). **Choisir les colonnes** ajoute **Support étendu jusqu'au**, **Noms des serveurs**, **Noms des applications**, **Dernière fin prévue** (la date la plus tardive parmi ce qui traite l'échéance) et **Serveurs non couverts** (leurs noms).
 
-**Colonnes** : **Type**, **Élément** (ouvre la fiche), **Version**, **Date de fin**, **État**, **Traité par**, **Serveurs** et **Applications** (combien chaque élément en touche).
+**Trier, filtrer et rechercher** se font comme dans toutes les listes : cliquez sur un en-tête pour trier, utilisez le champ placé dessous pour filtrer, et la zone de recherche pour trouver un élément par son nom, sa version ou sa référence.
+
+- **Type** et **État** : cochez une ou plusieurs valeurs.
+- **Traité par** : cochez une ou plusieurs des valeurs **Rien de prévu**, **Demande en cours**, **Finit trop tard**, **Prévu**, **Non visible pour vous** et **Serveurs non couverts**.
+- **Date de fin** trie et filtre sur la date affichée dans la colonne.
+- **Noms des serveurs**, **Noms des applications** et **Serveurs non couverts** se filtrent. Ces colonnes n'ont pas de tri.
+
+L'adresse de la page garde l'horizon, la recherche, les filtres et le tri. Copiez-la pour partager la liste.
 
 **État** :
 
 - **Hors support** : toutes les dates de fin sont passées.
-- **Support étendu** : le support standard est fini, le support étendu court encore. **Date de fin** donne la fin du support standard, et l'état dit jusqu'à quand court le support étendu.
+- **Support étendu** : le support standard est fini, le support étendu court encore. **Date de fin** donne la fin du support standard. Survolez l'état, ou ouvrez la ligne, pour voir jusqu'à quand court le support étendu.
 - **Fin proche** : le support finit dans l'horizon.
 
-**Ce que touche un élément** : cliquez sur une ligne pour déplier les serveurs et les applications derrière ses compteurs, ainsi que les projets, les demandes et les tâches qui la traitent. Chaque nom ouvre sa fiche.
+**Ce que touche un élément** : cliquez sur une ligne pour ouvrir un panneau à droite, avec les serveurs et les applications derrière ses compteurs, ainsi que les projets, les demandes et les tâches qui la traitent. Chaque nom ouvre sa fiche. Le nom en haut du panneau ouvre celle de l'élément. Fermez le panneau pour retrouver la liste là où vous l'aviez laissée.
 
 - Une version de technologie touche les serveurs sur lesquels elle est installée, et les applications qui la déclarent ou sont hébergées sur un serveur qui la porte (y compris les machines virtuelles d'un tel serveur).
-- Un système d'exploitation touche les serveurs qui utilisent cette version, les applications déployées sur eux et sur ce qu'ils contiennent, et les applications qui le déclarent dans leur onglet **Exploitation**. Sa ligne ouvre la technologie.
+- Un système d'exploitation touche les serveurs qui utilisent cette version, les applications déployées sur eux et sur ce qu'ils contiennent, et les applications qui le déclarent dans leur onglet **Exploitation**. Le lien en haut de son panneau ouvre la technologie.
 - Un matériel touche ses serveurs, ce qu'ils contiennent, et les applications déployées sur l'ensemble. Le matériel lui-même n'est pas l'un de ses serveurs.
 - Une application touche les serveurs sur lesquels elle est déployée. Sur un cluster, ce sont le cluster et ses membres en service.
 
@@ -52,7 +57,7 @@ Que choisir :
 - **Une demande** : quand le travail doit passer par l'approbation et la feuille de route.
 - **Un projet** : quand le travail est déjà décidé.
 
-**Rattacher** : cliquez sur **+** dans la colonne, puis au choix :
+**Rattacher** : cliquez sur **+** dans la colonne ou dans le panneau, puis au choix :
 
 - cherchez parmi les projets, demandes et tâches ouverts, par nom ou par référence, et choisissez-en un ;
 - ou choisissez **Nouvelle tâche**, **Nouvelle demande** ou **Nouveau projet** sous la liste. Le nom est par exemple « Fin de support : PostgreSQL 14 », ou le texte que vous avez saisi.
@@ -70,6 +75,8 @@ Rattachez-en autant que nécessaire, de tout type : par exemple un projet pour l
 
 **Les conversions sont suivies pour vous** : quand une demande rattachée est approuvée puis [convertie en projet](portfolio-requests.md#convertir-une-demande-en-projet), le projet la remplace dans le rapport, avec la mention « Issu de REQ-12 ». Si la demande est liée à plusieurs projets, ils apparaissent tous. Une tâche [convertie en demande](tasks.md#convertir-une-tache-en-demande) est suivie de la même façon. Vous n'avez rien à rattacher de nouveau.
 
+La colonne nomme la fiche qui traite l'échéance, ou les compte par type quand il y en a plusieurs. Survolez-la pour voir leurs noms et leurs dates.
+
 **Ce que dit la colonne** :
 
 - **Rien de prévu** : rien d'ouvert ne traite l'échéance.
@@ -81,12 +88,12 @@ Un projet ou une tâche au statut **Terminé** ou **Annulé** ne compte plus, pa
 
 **Serveurs non couverts** : pour une technologie ou un système d'exploitation, Kadratis compare les serveurs de la ligne avec ceux qui sont liés aux projets, demandes et tâches qui la traitent. Quand des serveurs ne sont liés à aucun d'eux, la colonne dit combien, par exemple « 2 serveurs non couverts ». Pour les couvrir :
 
-- liez-les à l'un des projets, demandes ou tâches déjà rattachés : dépliez la ligne et cliquez sur l'icône de lien au bout de sa ligne. Les serveurs et les applications qui manquent encore sont cochés dans la fenêtre, ceux déjà liés restent tels quels ;
+- liez-les à l'un des projets, demandes ou tâches déjà rattachés : ouvrez la ligne et cliquez sur l'icône de lien au bout de sa ligne. Les serveurs et les applications qui manquent encore sont cochés dans la fenêtre, ceux déjà liés restent tels quels ;
 - ou rattachez ou créez pour eux un autre projet, une autre demande ou une autre tâche.
 
 Les liens ajoutés ou retirés sur la page du projet, de la demande ou de la tâche comptent aussi. Ce que vous ne pouvez pas lire compte également. Une application et un matériel se traitent d'un seul tenant : aucun serveur n'est compté pour eux.
 
-**Dépliez la ligne** pour voir :
+**Ouvrez la ligne** pour voir :
 
 - **Traité par** : chaque projet, demande ou tâche avec son statut, sa date et, pour une technologie ou un système d'exploitation, à combien des serveurs il est lié, par exemple « 3 sur 8 serveurs ». L'icône de lien lui lie d'autres serveurs et applications. La croix au bout de la ligne le détache. Pour un projet issu d'une demande, la croix détache la demande.
 - **Autres projets et demandes liés** : ceux qui sont liés à l'élément, ou aux serveurs comptés sur la ligne, pour une autre raison. Pour les serveurs, la ligne dit à combien. Ils ne comptent pas dans la colonne. Si l'un d'eux traite l'échéance, cliquez sur **Rattacher** sur sa ligne.
@@ -105,7 +112,7 @@ Rattacher et détacher apparaissent dans l'historique de l'élément et dans cel
 
 ## Données manquantes
 
-La vue **Données manquantes** liste les fiches à compléter pour que les échéances soient justes. Cliquez sur une ligne pour ouvrir la fiche.
+La liste **Données manquantes** montre les fiches à compléter pour que les échéances soient justes. Elle se trie et se filtre par **Donnée manquante**, **Fiche**, **Lié à** et **Version** ; **Choisir les colonnes** ajoute **Type de fiche**. Cliquez sur une ligne pour ouvrir la fiche.
 
 | Donnée manquante | Ce que cela signifie |
 |---|---|
@@ -120,13 +127,13 @@ La vue **Données manquantes** liste les fiches à compléter pour que les éch�
 
 Les lignes qui concernent des applications demandent le droit de lire les applications.
 
-## Export et impression
+## Export
 
-**Exporter le tableau** télécharge la liste à l'écran dans un fichier CSV ou Excel : les échéances avec l'horizon et les filtres **Type** et **Traité par** en cours, ou les données manquantes. Les en-têtes suivent la langue de votre écran, et les dates sont de vraies dates dans le fichier Excel, qui ajoute une feuille **Paramètres**. Si vous voyez la colonne **Traité par**, les échéances se terminent par six colonnes de plus : **Traité par : références**, **Traité par : noms**, **Non visible pour vous** (combien d'autres vous ne pouvez pas lire), **Dernière fin prévue** (la date la plus tardive), **Prise en charge** (l'état) et **Serveurs non couverts** (leurs noms). Voir [Rapports](reports.md#export-options). **Imprimer / Enregistrer en PDF** imprime le rapport.
+**Exporter** télécharge la liste à l'écran dans un fichier CSV ou Excel : les lignes que gardent son horizon, ses filtres et sa recherche, dans l'ordre de la liste, avec les colonnes que vous voyez. Les en-têtes suivent la langue de votre écran, et les dates sont de vraies dates dans le fichier Excel, qui ajoute une feuille **Paramètres** avec les filtres. **Élément** et **Fiche** donnent deux colonnes chacun : la référence et le nom. **Traité par** donne quatre colonnes : **Traité par : références**, **Traité par : noms**, **Non visible pour vous** (combien d'autres vous ne pouvez pas lire) et **Prise en charge** (l'état). Le bouton est grisé tant que la liste à l'écran n'est pas chargée. Voir [Fichiers CSV et Excel](csv-files.md).
 
 ## Demander à l'assistant
 
-[Kad](ai-assistant.md) lit les deux vues, **Échéances** et **Données manquantes**, avec les mêmes droits que le rapport. Il nomme chaque élément par sa référence (`APP-4`, `AST-12`, `TEC-3`) et lit un horizon à la fois : 6, 12, 24 ou 36 mois. Kad liste les échéances 30 à la fois et peut lire les pages suivantes ; ses décomptes et ses totaux couvrent toutes les échéances. Quand vous ne pouvez pas lire les applications, Kad dit qu'il a laissé de côté les lignes des applications.
+[Kad](ai-assistant.md) lit les deux listes, **Échéances** et **Données manquantes**, avec les mêmes droits que le rapport. Il nomme chaque élément par sa référence (`APP-4`, `AST-12`, `TEC-3`) et lit un horizon à la fois : 6, 12, 24 ou 36 mois. Kad liste les échéances 30 à la fois et peut lire les pages suivantes ; ses décomptes et ses totaux couvrent toutes les échéances. Quand vous ne pouvez pas lire les applications, Kad dit qu'il a laissé de côté les lignes des applications.
 
 Kad lit aussi ce qui traite chaque échéance : les projets, les demandes et les tâches, leurs références et leurs noms, l'état de l'échéance et les serveurs non couverts. Il nomme à part les autres projets et demandes liés. Il peut filtrer et compter les échéances sur ce critère. Il signale ceux que vos droits ne couvrent pas.
 

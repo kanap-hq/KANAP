@@ -1851,7 +1851,7 @@ export class AiRelationMutationSupportService {
   private async assertReadsCompanies(context: AiExecutionContextWithManager): Promise<void> {
     if (this.policy && !(await this.policy.canReadEntityType(context, 'companies', context.manager))) {
       throw moduleRightRequired('companies', 'reader',
-        'The companies a deployment serves are read with the right on companies (Master data, reader level), which this person does not have: nothing was prepared.');
+        'The companies a deployment serves are read with the right on companies at reader level, which this person does not have: nothing was prepared.');
     }
   }
 

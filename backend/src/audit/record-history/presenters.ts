@@ -8,7 +8,7 @@ import {
   type RecordHistoryChildKind,
   type RecordHistoryRecord,
 } from '../record-history.inventory';
-import { taskRelatedFamily } from './records/tasks';
+import { taskRelatedFamily, taskRelatedRecord } from './records/tasks';
 import { PROJECT_NUMERIC_FIELDS } from './records/portfolio_projects';
 import { REQUEST_NUMERIC_FIELDS, requestAuditPayload } from './records/portfolio_requests';
 import { deepEqual, isPlainObject, isUuid, linkSetIds, setStates } from './values';
@@ -93,6 +93,9 @@ export type RecordHistoryChange = {
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
   /** The inventory that filled it on the link of somebody else (`file`, `glpi`). */
   filled_by?: string;
+  /** The record a task added here came from, or the one a task removed from here went to; absent when there is none. */
+  movedFrom?: RecordHistoryReference | RecordHistoryHiddenReference;
+  movedTo?: RecordHistoryReference | RecordHistoryHiddenReference;
 };
 
 /** A node of a person's data access as its audit entry stores it: names, never ids. */
@@ -403,10 +406,7 @@ function yearOfMonth(month: string | null): number | null {
   return Number.isFinite(year) ? year : null;
 }
 
-/**
- * The before and after values of one measure, by year and month. A write only carries the months it
- * touched, so the sums below are the touched months' totals, never an annual total.
- */
+/** The before and after values of one measure, by year and month. Their sums are the totals of the year written. */
 function amountGroups(before: unknown[], after: unknown[], measure: string, fallbackYear: number | null): Map<string, AmountGroup> {
   const groups = new Map<string, AmountGroup>();
   const add = (rows: unknown[], side: 'before' | 'after') => {
@@ -432,16 +432,11 @@ function sumGroup(months: Map<string, bigint>): bigint {
   return total;
 }
 
-function groupMonths(group: AmountGroup): string[] {
+/** The months whose amount changed ('' for a row without a month): a write may carry the whole year for one of them. */
+function changedMonths(group: AmountGroup): string[] {
   return Array.from(new Set([...group.before.keys(), ...group.after.keys()]))
-    .filter((month) => month !== '')
+    .filter((month) => (group.before.get(month) ?? 0n) !== (group.after.get(month) ?? 0n))
     .sort();
-}
-
-function groupMonthsDiffer(group: AmountGroup): boolean {
-  const months = new Set([...group.before.keys(), ...group.after.keys()]);
-  for (const month of months) if ((group.before.get(month) ?? 0n) !== (group.after.get(month) ?? 0n)) return true;
-  return false;
 }
 
 /** The yearly totals the budget file writes in one flat spread (`after.totals`, `before.totals`). */
@@ -484,11 +479,12 @@ function amountChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const changes: RecordHistoryChange[] = [];
   for (const measure of AMOUNT_MEASURES) {
     for (const group of amountGroups(before, after, measure, fallbackYear).values()) {
+      const changed = changedMonths(group);
+      if (changed.length === 0) continue;
       const b = sumGroup(group.before);
       const a = sumGroup(group.after);
-      const monthlyOnly = b === a && groupMonthsDiffer(group);
-      if (b === a && !monthlyOnly) continue;
-      const months = groupMonths(group);
+      const monthlyOnly = b === a;
+      const months = changed.filter((month) => month !== '');
       changes.push({
         field: measure,
         before: formatCentsFixed(b),
@@ -1350,6 +1346,10 @@ function linkedRecordChanges(kind: 'contract' | 'project' | 'request', row: Audi
   return changes;
 }
 
+/**
+ * A task on the page of a record that holds tasks: created or deleted there, attached, detached, or
+ * moved from or to another record, which is named with the reader's rights.
+ */
 function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
   const task = referenceValue(ctx, 'task', row.record_id);
   if (row.action === 'delete' || (row.after_json === null || row.after_json === undefined)) {
@@ -1359,7 +1359,16 @@ function taskChanges(row: AuditRow, ctx: PageContext): RecordHistoryChange[] {
     return [{ field: 'task', event: 'added', after: task }];
   }
   // A legacy update writes `before: null`: a modification whose detail is not known.
-  return [];
+  if (!isPlainObject(row.before_json) || !isPlainObject(row.after_json)) return [];
+  const was = taskRelatedRecord(row.before_json);
+  const now = taskRelatedRecord(row.after_json);
+  const here = (record: typeof was) => record?.family === ctx.entry.family && record.id === ctx.recordId.toLowerCase();
+  if (here(was) === here(now)) return [];
+  const other = here(now) ? was : now;
+  const record = other ? referenceValue(ctx, other.family, other.id) : null;
+  return here(now)
+    ? [{ field: 'task', event: 'added', after: task, ...(record ? { movedFrom: record } : {}) }]
+    : [{ field: 'task', event: 'removed', before: task, ...(record ? { movedTo: record } : {}) }];
 }
 
 /** The image of a container and its tag, `registry.example/app/postgres:15`, as they are after the change. */

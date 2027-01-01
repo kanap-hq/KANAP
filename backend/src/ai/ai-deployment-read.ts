@@ -17,7 +17,7 @@ export const AI_SHARED_DEPLOYMENT = 'all companies of the application';
 
 export const AI_DEPLOYMENT_COMPANIES_WITHHELD = {
   field: 'deployments.companies',
-  reason: 'The companies a deployment serves are read with the right on companies (Master data, reader level), and this person does not have it. '
+  reason: 'The companies a deployment serves are read with the right on companies at reader level, and this person does not have it. '
     + 'Tell them the companies of the deployments are not available to them, and never report a deployment as shared or as serving no company.',
 };
 

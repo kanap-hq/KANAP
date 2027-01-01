@@ -1,12 +1,12 @@
 # Fin de soporte
 
-El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos, las solicitudes y las tareas que se ocupan de cada vencimiento, y permite asignarlos o crearlos. Una segunda vista lista los datos que faltan y que impiden al informe responder.
+El informe Fin de soporte lista lo que ha llegado, o llega pronto, al fin de su soporte, y lo que afecta cada elemento: los servidores que lo ejecutan y las aplicaciones que dependen de él. También nombra los proyectos, las solicitudes y las tareas que se ocupan de cada vencimiento, y permite asignarlos o crearlos. Una segunda lista muestra los datos que faltan y que impiden al informe responder.
 
-Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader`. Las columnas y las filas de aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
+Ábralo desde **Panorama IT > Fin de soporte**, en el grupo **Seguridad y riesgos**. Necesita `infrastructure:reader`. Las columnas, las filas y las opciones de filtro relativas a las aplicaciones solo aparecen si también puede leer las aplicaciones. Lo que se ocupa de cada vencimiento tiene sus propios derechos (consulte [Gestionado por](#gestionado-por)).
 
 ## Vencimientos
 
-La vista **Vencimientos** muestra una fila por elemento cuyo soporte ha terminado, o termina dentro del horizonte.
+La lista **Vencimientos** muestra una fila por elemento cuyo soporte ha terminado, o termina dentro del horizonte.
 
 Lo que vigila el informe:
 
@@ -19,24 +19,29 @@ Lo que vigila el informe:
 
 Quedan fuera los activos retirados, las aplicaciones desactivadas y las versiones que nadie usa. También las [utilidades](utilities.md): sus fines de soporte aparecen en sus propias fichas.
 
-**Filtros**:
+**Horizonte**, encima de la lista: 6, 12, 24 o 36 meses. 12 meses por defecto.
 
-- **Tipo**: marque uno o varios de los cuatro tipos. **Todos los tipos** quita el filtro.
-- **Horizonte**: 6, 12, 24 o 36 meses. 12 meses por defecto.
-- **Gestionado por**: marque uno o varios de los valores **Nada previsto**, **Solicitud en curso**, **Termina demasiado tarde** y **Servidores no cubiertos**. **Todos** quita el filtro.
+**Columnas**: **Tipo**, **Elemento** (su referencia y su nombre), **Versión**, **Fecha de fin**, **Estado**, **Gestionado por**, **Servidores** y **Aplicaciones** (cuántos afecta cada elemento). **Elegir columnas** añade **Soporte extendido hasta**, **Nombres de servidores**, **Nombres de aplicaciones**, **Último fin planificado** (la fecha más tardía entre lo que se ocupa del vencimiento) y **Servidores no cubiertos** (sus nombres).
 
-**Columnas**: **Tipo**, **Elemento** (abre la ficha), **Versión**, **Fecha de fin**, **Estado**, **Gestionado por**, **Servidores** y **Aplicaciones** (cuántos afecta cada elemento).
+**Ordenar, filtrar y buscar** funcionan como en todas las listas: haga clic en un encabezado para ordenar, use el campo situado debajo para filtrar y el cuadro de búsqueda para encontrar un elemento por su nombre, su versión o su referencia.
+
+- **Tipo** y **Estado**: marque uno o varios valores.
+- **Gestionado por**: marque uno o varios de los valores **Nada previsto**, **Solicitud en curso**, **Termina demasiado tarde**, **Previsto**, **No visible para usted** y **Servidores no cubiertos**.
+- **Fecha de fin** ordena y filtra según la fecha que muestra la columna.
+- **Nombres de servidores**, **Nombres de aplicaciones** y **Servidores no cubiertos** se pueden filtrar. Estas columnas no se ordenan.
+
+La dirección de la página conserva el horizonte, la búsqueda, los filtros y el orden. Cópiela para compartir la lista.
 
 **Estado**:
 
 - **Sin soporte**: todas las fechas de fin han pasado.
-- **Soporte extendido**: el soporte estándar ha terminado, el soporte extendido sigue vigente. **Fecha de fin** indica el fin del soporte estándar, y el estado dice hasta cuándo sigue el soporte extendido.
+- **Soporte extendido**: el soporte estándar ha terminado, el soporte extendido sigue vigente. **Fecha de fin** indica el fin del soporte estándar. Pase el ratón sobre el estado, o abra la fila, para ver hasta cuándo sigue el soporte extendido.
 - **Termina pronto**: el soporte termina dentro del horizonte.
 
-**Lo que afecta un elemento**: haga clic en una fila para desplegar los servidores y las aplicaciones que hay detrás de sus contadores, así como los proyectos, las solicitudes y las tareas que se ocupan de ella. Cada nombre abre su ficha.
+**Lo que afecta un elemento**: haga clic en una fila para abrir un panel a la derecha, con los servidores y las aplicaciones que hay detrás de sus contadores, así como los proyectos, las solicitudes y las tareas que se ocupan de ella. Cada nombre abre su ficha. El nombre de la parte superior abre la del elemento. Cierre el panel para volver a la lista donde la dejó.
 
 - Una versión de tecnología afecta a los servidores en los que está instalada, y a las aplicaciones que la declaran o están alojadas en un servidor que la lleva (incluidas las máquinas virtuales de dicho servidor).
-- Un sistema operativo afecta a los servidores que usan esa versión, a las aplicaciones desplegadas en ellos y en lo que contienen, y a las aplicaciones que lo declaran en su pestaña **Operaciones**. Su fila abre la tecnología.
+- Un sistema operativo afecta a los servidores que usan esa versión, a las aplicaciones desplegadas en ellos y en lo que contienen, y a las aplicaciones que lo declaran en su pestaña **Operaciones**. El enlace de la parte superior de su panel abre la tecnología.
 - Un hardware afecta a sus servidores, a lo que contienen y a las aplicaciones desplegadas en todos ellos. El propio hardware no es uno de sus servidores.
 - Una aplicación afecta a los servidores en los que está desplegada. En un clúster, son el clúster y sus miembros en servicio.
 
@@ -52,7 +57,7 @@ Qué elegir:
 - **Una solicitud**: cuando el trabajo debe pasar por la aprobación y la hoja de ruta.
 - **Un proyecto**: cuando el trabajo ya está decidido.
 
-**Asignar**: haga clic en **+** en la columna y, después, haga una de estas dos cosas:
+**Asignar**: haga clic en **+** en la columna o en el panel y, después, haga una de estas dos cosas:
 
 - busque entre los proyectos, las solicitudes y las tareas abiertos, por nombre o referencia, y elija uno;
 - o elija **Nueva tarea**, **Nueva solicitud** o **Nuevo proyecto** debajo de la lista. El nombre es, por ejemplo, «Fin de soporte: PostgreSQL 14», o el texto que haya escrito.
@@ -70,6 +75,8 @@ Asigne tantos como necesite, de cualquier tipo: por ejemplo, un proyecto para lo
 
 **Las conversiones se siguen por usted**: cuando una solicitud asignada se aprueba y se [convierte en proyecto](portfolio-requests.md#convertir-una-solicitud-en-proyecto), el proyecto la sustituye en el informe, con la mención «Procede de REQ-12». Si la solicitud está vinculada a varios proyectos, aparecen todos. Una tarea [convertida en solicitud](tasks.md#convertir-una-tarea-en-solicitud) se sigue de la misma manera. No tiene que asignar nada de nuevo.
 
+La columna nombra la ficha que se ocupa del vencimiento, o las cuenta por tipo cuando hay varias. Pase el ratón sobre ella para ver sus nombres y sus fechas.
+
 **Lo que dice la columna**:
 
 - **Nada previsto**: nada abierto se ocupa del vencimiento.
@@ -81,12 +88,12 @@ Un proyecto o una tarea que se ha completado o cancelado ya no cuenta, ni tampoc
 
 **Servidores no cubiertos**: para una tecnología o un sistema operativo, Kadratis compara los servidores de la fila con los vinculados a los proyectos, las solicitudes y las tareas que se ocupan de ella. Cuando algún servidor no está vinculado a ninguno, la columna dice cuántos, por ejemplo «2 servidores no cubiertos». Para cubrirlos:
 
-- vincúlelos a uno de los proyectos, solicitudes o tareas ya asignados: despliegue la fila y haga clic en el icono de vínculo al final de su línea. Los servidores y las aplicaciones que aún faltan aparecen marcados en la ventana; los ya vinculados se quedan como están;
+- vincúlelos a uno de los proyectos, solicitudes o tareas ya asignados: abra la fila y haga clic en el icono de vínculo al final de su línea. Los servidores y las aplicaciones que aún faltan aparecen marcados en la ventana; los ya vinculados se quedan como están;
 - o asigne o cree para ellos otro proyecto, otra solicitud u otra tarea.
 
 Los vínculos añadidos o quitados en la página del proyecto, la solicitud o la tarea también cuentan. Lo que no puede leer cuenta igualmente. Una aplicación y un hardware se tratan como un todo: no se cuenta ningún servidor para ellos.
 
-**Despliegue la fila** para ver:
+**Abra la fila** para ver:
 
 - **Gestionado por**: cada proyecto, solicitud o tarea con su estado, su fecha y, para una tecnología o un sistema operativo, a cuántos de los servidores está vinculado, por ejemplo «3 de 8 servidores». El icono de vínculo le vincula más servidores y aplicaciones. La cruz al final de la línea lo quita. Para un proyecto que procede de una solicitud, la cruz quita la solicitud.
 - **Otros proyectos y solicitudes vinculados**: los vinculados al elemento, o a los servidores contados en la fila, por otra razón. En el caso de los servidores, la línea dice a cuántos. No cuentan en la columna. Si uno de ellos se ocupa del vencimiento, haga clic en **Asignar** en su línea.
@@ -105,7 +112,7 @@ Asignar y quitar aparecen en el historial del elemento y en el del proyecto, la 
 
 ## Datos que faltan
 
-La vista **Datos que faltan** lista las fichas que hay que completar para que los vencimientos sean correctos. Haga clic en una fila para abrir la ficha.
+La lista **Datos que faltan** muestra las fichas que hay que completar para que los vencimientos sean correctos. Se ordena y se filtra por **Dato que falta**, **Ficha**, **Vinculado a** y **Versión**; **Elegir columnas** añade **Tipo de ficha**. Haga clic en una fila para abrir la ficha.
 
 | Dato que falta | Qué significa |
 |---|---|
@@ -120,13 +127,13 @@ La vista **Datos que faltan** lista las fichas que hay que completar para que lo
 
 Las filas sobre aplicaciones requieren el derecho de leer las aplicaciones.
 
-## Exportación e impresión
+## Exportación
 
-**Exportar la tabla** descarga la lista en pantalla como archivo CSV o Excel: los vencimientos con el horizonte y los filtros **Tipo** y **Gestionado por** actuales, o los datos que faltan. Los encabezados siguen el idioma de su pantalla, y en el archivo Excel las fechas son fechas reales y se añade una hoja **Parámetros**. Si ve la columna **Gestionado por**, los vencimientos terminan con seis columnas más: **Gestionado por: referencias**, **Gestionado por: nombres**, **No visible para usted** (cuántos más no puede leer), **Último fin planificado** (la fecha más tardía), **Gestión** (el estado) y **Servidores no cubiertos** (sus nombres). Consulte [Informes](reports.md#export-options). **Imprimir / Guardar como PDF** imprime el informe.
+**Exportar** descarga la lista en pantalla como archivo CSV o Excel: las filas que dejan su horizonte, sus filtros y su búsqueda, en el orden de la lista y con las columnas que usted ve. Los encabezados siguen el idioma de su pantalla, y en el archivo Excel las fechas son fechas reales y se añade una hoja **Parámetros** con los filtros. **Elemento** y **Ficha** dan dos columnas cada uno: la referencia y el nombre. **Gestionado por** da cuatro columnas: **Gestionado por: referencias**, **Gestionado por: nombres**, **No visible para usted** (cuántos más no puede leer) y **Gestión** (el estado). El botón aparece atenuado hasta que la lista en pantalla se ha cargado. Consulte [Archivos CSV y Excel](csv-files.md).
 
 ## Preguntar al asistente
 
-[Kad](ai-assistant.md) lee las dos vistas, **Vencimientos** y **Datos que faltan**, con los mismos derechos que el informe. Nombra cada elemento por su referencia (`APP-4`, `AST-12`, `TEC-3`) y lee un horizonte a la vez: 6, 12, 24 o 36 meses. Kad lista los vencimientos 30 a la vez y puede leer las páginas siguientes; sus recuentos y totales cubren todos los vencimientos. Cuando usted no puede leer las aplicaciones, Kad dice que dejó fuera las filas de las aplicaciones.
+[Kad](ai-assistant.md) lee las dos listas, **Vencimientos** y **Datos que faltan**, con los mismos derechos que el informe. Nombra cada elemento por su referencia (`APP-4`, `AST-12`, `TEC-3`) y lee un horizonte a la vez: 6, 12, 24 o 36 meses. Kad lista los vencimientos 30 a la vez y puede leer las páginas siguientes; sus recuentos y totales cubren todos los vencimientos. Cuando usted no puede leer las aplicaciones, Kad dice que dejó fuera las filas de las aplicaciones.
 
 Kad también lee lo que se ocupa de cada vencimiento: los proyectos, las solicitudes y las tareas, sus referencias y sus nombres, el estado del vencimiento y los servidores no cubiertos. Nombra aparte los otros proyectos y solicitudes vinculados. Puede filtrar y contar los vencimientos según ese criterio. Avisa cuando algunos quedan fuera de sus derechos.
 

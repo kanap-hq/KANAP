@@ -54,7 +54,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
   - Acción
   - Origen (`user`, `system`, `webhook`)
 - Abrir cualquier fila para ver los detalles completos:
-  - Chips de metadatos (fecha, tabla, acción, origen, motivo o referencia de origen, registro, usuario)
+  - Chips de metadatos (fecha, tabla, acción, origen, motivo de un evento de acceso, registro, usuario). En una exportación o una importación, la lista sustituye a la tabla. El origen nombra también un inventario, el catálogo de tecnologías o el directorio cuando el cambio procede de ellos.
   - El registro en el encabezado: su referencia de negocio y su nombre (por ejemplo `SUP-25 Adobe` o `APP-12 Atlas`), o el que se conozca de los dos (para una conexión de integración, el sistema al que se conecta). Una fila que pertenece a otro registro, como los roles de una persona o la fase de un proyecto, nombra ese registro. Cuando no se conoce nada, el encabezado no tiene línea de registro
   - Una tabla de los campos: **Campo**, **Antes** y **Después** para una modificación, **Campo** y **Valor** para cualquier otra entrada. Los nombres de los campos aparecen en su idioma cuando se conocen. Las fechas, los valores sí/no y las personas se muestran de forma legible. Un registro vinculado (un proveedor, un origen, una empresa) muestra su referencia y su nombre cuando usted puede leer su módulo, **Registro eliminado** cuando ya no existe, y **Identificador** en los demás casos, con el valor en una información emergente. Los campos técnicos como `id`, `tenant_id` y `updated_at` se omiten
   - Los parámetros se leen en una línea por valor, con las partes del nombre unidas por `›` (por ejemplo **Etiquetas › Presupuesto** para una columna del presupuesto). Una modificación muestra solo los valores que cambiaron. En una lista como la configuración de IT, un valor añadido o eliminado muestra un guion en el otro lado. Un campo que contiene una lista de entradas (los nombres de CVE de una tecnología, las líneas valoradas de una columna) muestra una entrada por línea
@@ -76,7 +76,7 @@ Los eventos de acceso y de sesión se eliminan después de **365 días** por def
 - **ID de registro**: Identificador del registro afectado
 - **ID de usuario**: UUID del usuario que actuó
 - **Nombre de usuario**: Nombre visible del usuario que actuó
-- **Ref. de origen**: Referencia externa para cambios originados por webhook, o motivo de un acceso rechazado
+- **Ref. de origen**: De dónde viene el cambio, cuando lo hizo una sincronización o un inventario (por ejemplo, el directorio de Microsoft Entra), o motivo de un acceso rechazado. La referencia técnica figura en la exportación
 - **ID de espacio de trabajo**: El espacio de trabajo al que pertenece esta entrada
 
 ## Paginación
@@ -112,7 +112,7 @@ Los valores **Antes** y **Después** contienen el registro completo tal como se 
 ## Comprender el origen y el actor
 
 - **Origen = user**: cambio iniciado por una acción de usuario autenticado. Los eventos de acceso, de sesión y de exportación también usan este origen.
-- **Origen = webhook**: cambio iniciado por un webhook externo (por ejemplo, eventos de sincronización de facturación). Utilice **Ref. de origen** para correlacionar los IDs del evento de origen.
+- **Origen = webhook**: cambio iniciado por un webhook externo (por ejemplo, eventos de sincronización de facturación). La columna `source_ref` de la exportación contiene la referencia del evento de origen.
 - **Origen = system**: proceso interno de la plataforma sin un actor de usuario directo.
 
 Si una cuenta de usuario ya no es resoluble en el contexto actual, la columna de Usuario puede mostrar un UUID alternativo (`Desconocido (xxxx...)`) en lugar de un nombre.

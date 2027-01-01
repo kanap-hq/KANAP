@@ -205,7 +205,13 @@ describe('AuditLogsPage', () => {
     expect(column('action').filterParams.labelFormatter('login_failed')).toBe('Failed sign-in');
     expect(column('source_ref').valueFormatter({ data: { table_name: 'auth', source_ref: 'bad_password' } })).toBe('Wrong password');
     expect(auditReasonLabel({ table_name: 'auth', source_ref: 'unknown_user' }, t)).toBe('No account with this address');
-    expect(auditReasonLabel({ table_name: 'suppliers', source_ref: 'import-7' }, t)).toBe('import-7');
+    // Another row: where its change came from, in the words of its detail; a technical reference is not shown.
+    for (const [source_ref, text] of [
+      ['netbox', 'Netbox'], ['entra-sync:deleted', 'Microsoft Entra directory'],
+      ['99999999-9999-4999-8999-999999999999', ''], ['import-7', ''], [null, ''],
+    ]) {
+      expect(column('source_ref').valueFormatter({ data: { table_name: 'suppliers', source_ref } }), String(source_ref)).toBe(text);
+    }
     expect(auditTableLabel({ table_name: 'export', after_json: { resource: 'something-new' } }, t)).toBe('Export');
     // An import Plaid ran: the list it filled, as its export names it.
     expect(column('table_name').valueFormatter({ data: { table_name: 'import', after_json: { list: 'technology_asset_links' } } })).toBe('Servers and technologies');
@@ -254,6 +260,37 @@ describe('AuditLogsPage', () => {
     });
     expect(await screen.findByText('Source : Import du fichier budgétaire')).toBeTruthy();
     expect(screen.getByText(`Date : ${listDate}`)).toBeTruthy();
+  });
+
+  it('says where a change came from in words, and never shows its technical reference', async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    for (const [source_ref, text] of [
+      ['netbox', 'Source: System (Netbox)'],
+      ['glpi-inventory', 'Source: System (GLPI inventory)'],
+      ['technology-catalog', 'Source: System (technology catalog)'],
+      ['entra-sync:deleted', 'Source: System (Microsoft Entra directory)'],
+      [id, 'Source: System'],
+      [`roadmap-version:${id}`, 'Source: System'],
+      ['preview-7', 'Source: System'],
+    ]) {
+      const dialog = await openDetail(auditRow({ source: 'system', source_ref, before_json: { notes: 'a' }, after_json: { notes: 'b' } }));
+      expect(within(dialog).getByText(text), source_ref).toBeTruthy();
+      expect(dialog.textContent, source_ref).not.toContain(source_ref);
+      cleanup();
+    }
+  });
+
+  it('names the list an import filled in place of a table called Import', async () => {
+    const entry = (list: string) => auditRow({ table_name: 'import', action: 'import', source: 'user', source_ref: '99999999-9999-4999-8999-999999999999', after_json: { list, rows: 12 } });
+    const dialog = await openDetail(entry('technology_asset_links'));
+    expect(within(dialog).getByText('Imported: Servers and technologies')).toBeTruthy();
+    expect(dialog.textContent).not.toContain('Table:');
+    expect(dialog.textContent).not.toContain('99999999');
+    cleanup();
+    // A list without a name: the action says it is an import.
+    const unknown = await openDetail(entry('something-new'));
+    expect(unknown.textContent).not.toMatch(/Table:|Imported:/);
+    expect(within(unknown).getByText('Action: Import')).toBeTruthy();
   });
 
   it('shows the changed fields in a table and the raw JSON only on demand', async () => {
@@ -715,7 +752,7 @@ describe('AuditLogsPage', () => {
 
     const rows = within(within(dialog).getByRole('table')).getAllByRole('row').slice(1);
     expect(rows.map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))).toEqual([
-      ['Amount 2026, Budget', '100', '250 (months Mar 2026)'],
+      ['Amount 2026, Budget', '100', '250 (changed month: March 2026)'],
     ]);
   });
 
@@ -1007,7 +1044,7 @@ describe('AuditLogsPage', () => {
       ...Object.values(IMPORT_LIST_KEYS).map((key) => `exportResources.${key}`),
       'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import', 'tableNames.share',
       'export.failed', 'export.tooMany', 'export.truncated',
-      'details.reason', 'details.exported',
+      'details.reason', 'details.exported', 'details.imported', 'details.sourceOrigin',
     ];
     for (const key of required) expect(english[key], key).toBeTruthy();
     const variables = (text: string) => (text.match(/\{\{\w+\}\}/g) ?? []).sort();

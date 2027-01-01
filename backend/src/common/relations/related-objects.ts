@@ -407,9 +407,17 @@ export type RelatedProcessPortfolioItem = RelatedPortfolioItem & {
   via: { id: string; name: string; path: string } | null;
 };
 
+/** The links of the requests and of the projects a business process carries, read from the process. */
+export const PROCESS_REQUEST_LINKS: RelationLinkTable & { target: string } = {
+  links: 'portfolio_request_business_processes', owner: 'request_id', target: 'business_process_id',
+};
+export const PROCESS_PROJECT_LINKS: RelationLinkTable & { target: string } = {
+  links: 'portfolio_project_business_processes', owner: 'project_id', target: 'business_process_id',
+};
+
 /**
- * The requests or the projects a business process carries (`t` is `portfolio_request_business_processes`
- * or `portfolio_project_business_processes`): those linked to the process and to its sub-processes,
+ * The requests or the projects a business process carries (`t` is `PROCESS_REQUEST_LINKS` or
+ * `PROCESS_PROJECT_LINKS`): those linked to the process and to its sub-processes,
  * at every level. A row linked twice comes out once, `via` null when the process holds the link
  * itself, and otherwise the sub-process that comes first in the tree. Ordered by business reference.
  */

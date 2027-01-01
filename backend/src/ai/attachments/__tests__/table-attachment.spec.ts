@@ -103,6 +103,18 @@ async function mixedAndLongCells() {
   assert.equal(text.match(/<\/attached_table>/g)?.length, 1);
 }
 
+/** Columns of the same name, which only their position tells apart: the summary says which they are. */
+async function columnsOfTheSameName() {
+  const textOf = async (csv: string) => tableSummaryText({ attachmentId: 'att', filename: 'issues.csv', summary: await summarizeTableAttachment(Buffer.from(csv, 'utf8')) });
+  assert.match(await textOf('Key,Labels,Sprint,labels,Sprint,Labels,,\nA-1,a,1,b,2,c,,x\n'), /^Columns of the same name: "Labels" \(2, 4, 6\); "Sprint" \(3, 5\)\.$/m);
+  assert.doesNotMatch(await textOf('Key,Labels\nA-1,a\n'), /same name/);
+  // Bounded, however many there are.
+  const header = Array.from({ length: TABLE_SUMMARY_MAX_COLUMNS }, (_, index) => `${'h'.repeat(50)}${index % 30}`).join(',');
+  const wide = await textOf(`${header}\n${header}\n`);
+  assert.ok(wide.length <= TABLE_SUMMARY_MAX_LENGTH);
+  assert.ok(wide.split('\n').find((line) => line.startsWith('Columns of the same name'))!.length <= 400);
+}
+
 async function wideFile() {
   const width = TABLE_SUMMARY_MAX_COLUMNS + 5;
   const header = Array.from({ length: width }, (_, index) => `C${index + 1}`).join(',');
@@ -281,6 +293,7 @@ async function run() {
   await linesOfThePersonsFile();
   await semicolonCsvInWindows1252();
   await mixedAndLongCells();
+  await columnsOfTheSameName();
   await wideFile();
   await titleAboveTheHeader();
   await percentCells();

@@ -1284,6 +1284,39 @@ describe('PreviewCard in French', () => {
     expect(screen.getByText('0 sur 2')).toBeInTheDocument();
   });
 
+  it('says once that a column of e-mails holds names, with the names not read', () => {
+    renderCard(preview({
+      tool_name: 'prepare_import_mapping',
+      target: { entity_type: 'imports', entity_id: null, ref: null, title: 'Tâches · taches.csv' },
+      import_mapping: {
+        import_key: 'tasks',
+        filename: 'taches.csv',
+        row_count: 2,
+        columns: [
+          { column: 'assignee_email', title: 'Responsable', required: false, kind: 'email', source: { position: 2, header: 'Responsable' }, value: null, confidence: 'high', filled: 2, unread: 2, read_as: null, note: null },
+        ],
+        unread_values: { assignee_email: ['Jean Dupont', 'Eva Müller'] },
+        read_errors: { assignee_email: 'names-not-emails' },
+        missing_required: [],
+        unplaced: [],
+        assumptions: [],
+        sample: { columns: ['assignee_email'], rows: [['Jean Dupont'], ['Eva Müller']], unread: [[true], [true]] },
+        rows_missing_required: 0,
+        validation: {
+          ok: false, dry_run: true, total: 2, inserted: 0, updated: 0, unchanged: 0, skipped: 0, error_count: 1, warning_count: 0,
+          report: {
+            kind: 'rows',
+            errors: [{ row: 0, column: 'assignee_email', code: 'CSV_NAMES_NOT_EMAILS', params: { lines: '2, 3' }, message: 'Names instead of addresses. Lines: 2, 3.' }],
+            warnings: [],
+          },
+        },
+      },
+    }));
+    expect(screen.getByText(/^Cette colonne contient des noms\s: l'import attend des adresses$/)).toBeInTheDocument();
+    expect(screen.getByText(/Jean Dupont, Eva Müller/)).toBeInTheDocument();
+    expect(screen.getByText(/^Des noms au lieu d'adresses\. Lignes\s: 2, 3\.$/)).toHaveTextContent('(Responsable)');
+  });
+
   it('shows a date and time of the mapping as the file writes it', () => {
     renderCard(preview({
       tool_name: 'prepare_import_mapping',

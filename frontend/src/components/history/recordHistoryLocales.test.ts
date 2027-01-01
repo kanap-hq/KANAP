@@ -322,15 +322,15 @@ describe('record history locales', () => {
     ];
     const enCost = { ...context('en'), table: 'cost_centers' };
     const costEn = historyLines(item({ changes: costChanges }), enCost);
-    expect(lineText(costEn[0], enCost)).toBe('Type: Cost center → Group');
+    expect(lineText(costEn[0], enCost)).toBe('Company: a company');
     expect(lineText(costEn[1], enCost)).toBe('Parent group: CC-B · Centre B');
-    expect(lineText(costEn[2], enCost)).toBe('Company: a company');
+    expect(lineText(costEn[2], enCost)).toBe('Type: Cost center → Group');
 
     const frCost = { ...context('fr'), table: 'cost_centers' };
     const costFr = historyLines(item({ changes: costChanges }), frCost);
-    expect(lineText(costFr[0], frCost)).toBe('Type\u00a0: Centre de coûts → Groupe');
-    expect(lineText(costFr[1], frCost)).toBe('Groupe parent\u00a0: CC-B · Centre B');
-    expect(lineText(costFr[2], frCost)).toBe('Société\u00a0: une société');
+    expect(lineText(costFr[0], frCost)).toBe('Groupe parent\u00a0: CC-B · Centre B');
+    expect(lineText(costFr[1], frCost)).toBe('Société\u00a0: une société');
+    expect(lineText(costFr[2], frCost)).toBe('Type\u00a0: Centre de coûts → Groupe');
   });
 
   it('reads a document entry: a content word, a version and its status in French and English', () => {
@@ -343,24 +343,24 @@ describe('record history locales', () => {
     const docEn = { ...context('en'), table: 'documents' };
     const enLines = historyLines(item({ changes: docChanges }), docEn);
     expect(lineText(enLines[0], docEn)).toBe('Content changed');
-    expect(lineText(enLines[1], docEn)).toBe('Version 3 → 4');
+    expect(lineText(enLines[1], docEn)).toBe('Status: Published');
     expect(lineText(enLines[2], docEn)).toBe('Version 1');
-    expect(lineText(enLines[3], docEn)).toBe('Status: Published');
+    expect(lineText(enLines[3], docEn)).toBe('Version 3 → 4');
 
     const docFr = { ...context('fr'), table: 'documents' };
     const frLines = historyLines(item({ changes: docChanges }), docFr);
     expect(lineText(frLines[0], docFr)).toBe('Contenu modifié');
-    expect(lineText(frLines[1], docFr)).toBe('Version 3 → 4');
+    expect(lineText(frLines[1], docFr)).toBe('Statut\u00a0: Publié');
     expect(lineText(frLines[2], docFr)).toBe('Version 1');
-    expect(lineText(frLines[3], docFr)).toBe('Statut\u00a0: Publié');
+    expect(lineText(frLines[3], docFr)).toBe('Version 3 → 4');
   });
 
   it('names a budget year and a month range in each language', () => {
     const expected = {
-      en: { subject: 'Budget 2027', created: 'Budget 2027 added', deleted: 'Budget 2027 deleted', months: 'months March to May 2027' },
-      fr: { subject: 'Budget 2027', created: 'Budget 2027 ajouté', deleted: 'Budget 2027 supprimé', months: 'mois de mars à mai 2027' },
-      de: { subject: 'Budget 2027', created: 'Budget 2027 hinzugefügt', deleted: 'Budget 2027 gelöscht', months: 'Monate März bis Mai 2027' },
-      es: { subject: 'Presupuesto 2027', created: 'Presupuesto 2027 añadido', deleted: 'Presupuesto 2027 eliminado', months: 'meses de marzo a mayo de 2027' },
+      en: { subject: 'Budget 2027', created: 'Budget 2027 added', deleted: 'Budget 2027 deleted', months: 'changed months: March to May 2027', month: 'changed month: March 2027' },
+      fr: { subject: 'Budget 2027', created: 'Budget 2027 ajouté', deleted: 'Budget 2027 supprimé', months: 'mois modifiés\u00a0: mars à mai 2027', month: 'mois modifié\u00a0: mars 2027' },
+      de: { subject: 'Budget 2027', created: 'Budget 2027 hinzugefügt', deleted: 'Budget 2027 gelöscht', months: 'geänderte Monate: März bis Mai 2027', month: 'geänderter Monat: März 2027' },
+      es: { subject: 'Presupuesto 2027', created: 'Presupuesto 2027 añadido', deleted: 'Presupuesto 2027 eliminado', months: 'meses modificados: marzo a mayo de 2027', month: 'mes modificado: marzo de 2027' },
     };
     for (const language of LANGUAGE_NAMES) {
       const ctx = context(language);
@@ -368,11 +368,12 @@ describe('record history locales', () => {
       expect(historySubjectText({ kind: 'version', label: '2027' }, ctx.t)).toBe(expected[language].subject);
       expect(historyChildTitle(created, ctx.t)).toBe(expected[language].created);
       expect(historyChildTitle({ ...created, action: 'delete' }, ctx.t)).toBe(expected[language].deleted);
-      const lines = historyLines(item({
+      const suffix = (months: string[]) => historyLines(item({
         subject: { kind: 'amounts' },
-        changes: [{ field: 'planned', before: '1.00', after: '2.00', year: 2027, column: 'planned', months: ['2027-03', '2027-04', '2027-05'] }],
-      }), ctx);
-      expect(lines[0].suffix).toEqual([expected[language].months]);
+        changes: [{ field: 'planned', before: '1.00', after: '2.00', year: 2027, column: 'planned', months }],
+      }), ctx)[0].suffix;
+      expect(suffix(['2027-03', '2027-04', '2027-05'])).toEqual([expected[language].months]);
+      expect(suffix(['2027-03'])).toEqual([expected[language].month]);
     }
   });
 
@@ -399,12 +400,12 @@ describe('record history locales', () => {
       subject: { kind: 'amounts' },
       changes: [{ field: 'planned', before: '100.00', after: '150.00', year: 2027, column: 'planned', months: frYear }],
     }), frCtx);
-    expect(frMonths[0].suffix).toEqual(['mois de janvier à décembre 2027']);
+    expect(frMonths[0].suffix).toEqual(['mois modifiés\u00a0: janvier à décembre 2027']);
     const frSpring = historyLines(item({
       subject: { kind: 'amounts' },
       changes: [{ field: 'planned', before: '100.00', after: '150.00', year: 2027, column: 'planned', months: ['2027-04', '2027-05', '2027-06'] }],
     }), frCtx);
-    expect(frSpring[0].suffix).toEqual(["mois d'avril à juin 2027"]);
+    expect(frSpring[0].suffix).toEqual(['mois modifiés\u00a0: avril à juin 2027']);
 
     expect(historyLines(item({
       subject: { kind: 'link', label: 'Spec link' },
@@ -433,8 +434,8 @@ describe('record history locales', () => {
         { field: 'is_primary', before: false, after: true },
       ],
     }), frCtx)).toEqual([
-      { label: 'Rôle', before: 'Commercial', after: 'Technique' },
       { label: 'Principal', before: 'Non', after: 'Oui' },
+      { label: 'Rôle', before: 'Commercial', after: 'Technique' },
     ]);
 
     const frHidden = historyLines(item({
@@ -478,8 +479,8 @@ describe('record history locales', () => {
         { field: 'is_primary', before: false, after: true },
       ],
     }), enCtx)).toEqual([
-      { label: 'Role', before: 'Commercial', after: 'Technical' },
       { label: 'Primary', before: 'No', after: 'Yes' },
+      { label: 'Role', before: 'Commercial', after: 'Technical' },
     ]);
   });
 });

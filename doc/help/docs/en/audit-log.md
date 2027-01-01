@@ -54,7 +54,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
   - Action
   - Source (`user`, `system`, `webhook`)
 - Open any row to view full details:
-  - Metadata chips (date, table, action, source, reason or source reference, record, user)
+  - Metadata chips (date, table, action, source, reason of a sign-in event, record, user). For an export or an import, the list replaces the table. The source also names an inventory, the technology catalog or the directory when the change came from one.
   - The record in the header: its business reference and its name (for example `SUP-25 Adobe` or `APP-12 Atlas`), or whichever of the two is known (for an integration connection, the system it connects to). A row that belongs to another record, such as a person's roles or a project's phase, names that record. When nothing is known, the header has no record line
   - A table of the fields: **Field**, **Before** and **After** for an update, **Field** and **Value** for any other entry. Field names appear in your language when known. Dates, yes/no values and people are shown in readable form. A linked record (a supplier, a source, a company) shows its reference and name when you can read its module, **Deleted record** when it no longer exists, and **Identifier** otherwise, with the value in a tooltip. Technical fields such as `id`, `tenant_id` and `updated_at` are left out
   - Settings read one line per value, the parts of the name joined by `›` (for example **Labels › Budget** for a budget column). An update shows only the values that changed. In a list such as the IT settings, an added or removed value shows a dash on the other side. A field that holds a list of entries (the CVE names of a technology, the costed lines of a column) shows one entry per line
@@ -76,7 +76,7 @@ Sign-in and session events are deleted after **365 days** by default; the instal
 - **Record ID**: Identifier of the affected record
 - **User ID**: UUID of the acting user
 - **User Name**: Display name of the acting user
-- **Source Ref**: External reference for webhook-originated changes, or the reason for a refused sign-in
+- **Source Ref**: Where the change came from, when a synchronization or an inventory made it (for example the Microsoft Entra directory), or the reason for a refused sign-in. The technical reference itself is in the export
 - **Tenant ID**: The tenant this entry belongs to
 
 ## Pagination
@@ -112,7 +112,7 @@ The **Before** and **After** values hold the complete record as it was saved, in
 ## Understanding Source and Actor
 
 - **Source = user**: change initiated by an authenticated user action. Sign-in, session and export events also use this source.
-- **Source = webhook**: change initiated by an external webhook (for example billing sync events). Use **Source Ref** to correlate upstream event IDs.
+- **Source = webhook**: change initiated by an external webhook (for example billing sync events). The `source_ref` column of the export holds the reference of the upstream event.
 - **Source = system**: internal platform process without a direct user actor.
 
 If a user account is no longer resolvable in the current context, the User column may show a UUID fallback (`Unknown (xxxx...)`) instead of a name.

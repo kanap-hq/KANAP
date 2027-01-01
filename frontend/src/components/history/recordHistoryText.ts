@@ -1,7 +1,7 @@
 import { DASH } from '../workspace/relations/helpers';
 import { formatAmount } from '../../i18n/formatters';
 import type { Translate } from '../../lib/audit/auditLogLabels';
-import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, type AuditValueContext } from '../../lib/audit/auditLogValues';
+import { auditFieldLabel, formatAuditValue, isFlag, isPlainObject, sortByFieldLabel, type AuditValueContext } from '../../lib/audit/auditLogValues';
 import type { TFunction } from 'i18next';
 import { roleLabel } from '../../utils/roleLabel';
 import { RESOURCE_LABELS, moduleRightLabel, rightLevelLabel } from '../../utils/permissionLabels';
@@ -72,6 +72,9 @@ export type RecordHistoryChange = {
   on?: RecordHistoryReference | RecordHistoryHiddenReference | null;
   /** The inventory that filled that number on a link it did not write. */
   filled_by?: string;
+  /** The record a task added here came from, or the one a task removed from here went to. */
+  movedFrom?: RecordHistoryReference | RecordHistoryHiddenReference;
+  movedTo?: RecordHistoryReference | RecordHistoryHiddenReference;
 };
 export type RecordHistoryAccessNode = { type: 'all' | 'company' | 'cost_center'; name: string | null; code?: string | null };
 export type RecordHistorySubject = {
@@ -481,12 +484,6 @@ function countText(value: unknown): string {
   return Number.isFinite(number) ? String(number) : String(value);
 }
 
-function monthText(month: string, locale: string): string {
-  const date = new Date(`${month}-01T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return month;
-  return new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
-}
-
 type MonthPart = { year: number; month: number; index: number };
 
 function parseMonth(month: string): MonthPart | null {
@@ -498,18 +495,13 @@ function parseMonth(month: string): MonthPart | null {
   return { year, month: monthNumber, index: year * 12 + (monthNumber - 1) };
 }
 
-function longMonth(part: MonthPart, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
+function longMonth(part: MonthPart, locale: string, withYear = false): string {
+  return new Intl.DateTimeFormat(locale, { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' })
     .format(new Date(Date.UTC(part.year, part.month - 1, 1)));
 }
 
-/** French elides "de" before a vowel: « d'avril », « d'août », « d'octobre ». */
-const STARTS_WITH_VOWEL = /^[aeiouàâäéèêëîïôöùûü]/i;
-
 function monthRunText(from: MonthPart, to: MonthPart, locale: string, t: Translate): string {
-  if (from.index === to.index) {
-    return monthText(`${from.year}-${String(from.month).padStart(2, '0')}`, locale);
-  }
+  if (from.index === to.index) return longMonth(from, locale, true);
   const fromName = longMonth(from, locale);
   const toName = longMonth(to, locale);
   if (from.year !== to.year) {
@@ -520,18 +512,12 @@ function monthRunText(from: MonthPart, to: MonthPart, locale: string, t: Transla
       toYear: to.year,
     });
   }
-  const vowel = locale.toLowerCase().startsWith('fr') && STARTS_WITH_VOWEL.test(fromName);
-  return t('auditLogs.history.monthRange', {
-    from: fromName,
-    to: toName,
-    year: from.year,
-    ...(vowel ? { context: 'vowel' } : {}),
-  });
+  return t('auditLogs.history.monthRange', { from: fromName, to: toName, year: from.year });
 }
 
 /**
  * Consecutive months as one range ("January to December 2027", "March to May 2027").
- * A month on its own keeps the short name it already had ("Jan 2027").
+ * A month on its own is named with its year ("January 2027").
  */
 function formatMonths(months: string[], locale: string, t: Translate): string {
   const parsed: MonthPart[] = [];
@@ -555,11 +541,12 @@ function formatMonths(months: string[], locale: string, t: Translate): string {
   return [...runs, ...raw].join(', ');
 }
 
-/** The months a write touched, or the whole year, as the amount line's parenthesised detail. */
+/** The months a write changed, or the whole year, as the amount line's parenthesised detail: the amounts beside it are the totals of the year. */
 function amountScope(change: RecordHistoryChange, context: HistoryTextContext): string | null {
   const months = (change.months ?? []).filter((month) => typeof month === 'string' && month.trim() !== '');
   if (months.length > 0) {
     return context.t('auditLogs.history.amountMonths', {
+      count: months.length,
       months: formatMonths(months, context.locale, context.t),
     });
   }
@@ -651,6 +638,11 @@ function eventLine(change: RecordHistoryChange, context: Pick<HistoryTextContext
     : change.field === 'country' && typeof value === 'string' && value.trim()
       ? formatAuditValue(value.trim(), 'country_iso', { locale: context.locale, t }).text
       : namedValue(value, change.field, t));
+  // A task moved from or to another record names it: "Task removed: Audit (T-12), moved to Portal (PRJ-3)".
+  const moved = change.event === 'added' ? change.movedFrom : change.movedTo;
+  if (moved) {
+    return { text: t(`auditLogs.history.taskMoved.${change.event === 'added' ? 'from' : 'to'}`, { label, record: namedValue(moved, 'record', t) }) };
+  }
   return {
     text: t(`auditLogs.history.events.${change.field}.${change.event}`, { label }),
   };
@@ -748,11 +740,11 @@ function amountLine(change: RecordHistoryChange, context: HistoryTextContext): H
   const label = typeof change.year === 'number'
     ? context.t('auditLogs.history.amountYear', { year: change.year, column })
     : context.t('auditLogs.history.amount', { column });
+  const scope = amountScope(change, context);
   if (change.monthlyOnly) {
-    return { text: context.t('auditLogs.history.amountMonthly', { label }) };
+    return { text: context.t('auditLogs.history.amountMonthly', { label }), ...(scope ? { suffix: [scope] } : {}) };
   }
   const suffix: string[] = [];
-  const scope = amountScope(change, context);
   if (scope) suffix.push(scope);
   if (change.sourceColumn || change.sourceYear) {
     const source = [columnText(change.sourceColumn, context.t), change.sourceYear]
@@ -1133,6 +1125,27 @@ const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'interfaces.set': 'interface_legs',
 };
 
+/** What is no field of a list keeps its place: an event, an amount, a renewal decision and its reason, a costed line, a right of a role and the role it was copied from, a node of a person's data access. */
+function keepsItsPlace(change: RecordHistoryChange): boolean {
+  return Boolean(change.event || change.column || change.resource || MEASURE_LABEL_KEYS[change.field]
+    || CALC_LINE_FIELDS[change.field] || COPY_CALENDAR_FIELDS[change.field] || change.field.startsWith('renewal_'))
+    || ['calendar_days', 'duplicated_from', 'data_access_node'].includes(change.field);
+}
+
+/**
+ * The lines of an entry, its fields in the order of the audit log: alphabetical, in the reader's
+ * language. Not those of a set, where one entry holds the fields of several elements (the flows of
+ * an interface), each under its own.
+ */
+function orderedLines(changes: RecordHistoryChange[], context: HistoryTextContext): Array<HistoryLine | null> {
+  const entries = changes.map((change) => ({ change, line: fieldLine(change, context) }));
+  const isField = ({ change, line }: (typeof entries)[number]) => line !== null && !keepsItsPlace(change);
+  const fields = sortByFieldLabel(entries.filter(isField), context.locale, ({ change, line }) => (
+    { label: line?.label ?? line?.text ?? '', key: change.field }
+  ));
+  return entries.map((entry) => (isField(entry) ? fields.shift()!.line : entry.line));
+}
+
 /** Every line an entry shows, newest entry first as the service returns it. */
 export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextContext): HistoryLine[] {
   const sheetTable = CHILD_SHEET_TABLES[`${entryContext.table ?? ''}.${item.subject.kind}`];
@@ -1153,7 +1166,9 @@ export function historyLines(item: RecordHistoryItem, entryContext: HistoryTextC
           ? changes.map((change) => costLine(change, context))
           : item.subject.kind === 'cost_baseline'
             ? changes.map((change) => costBaselineLine(change, context))
-            : changes.map((change) => fieldLine(change, context));
+            : item.subject.kind === 'set'
+              ? changes.map((change) => fieldLine(change, context))
+              : orderedLines(changes, context);
   // One change made to several interfaces: how many others it reached.
   const others = item.scope?.interfaces ?? 0;
   if (others > 0) {

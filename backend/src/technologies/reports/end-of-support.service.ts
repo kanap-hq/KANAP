@@ -2,17 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { effectiveAssignmentsSql } from '../../app-asset-assignments/effective-assignments';
 import { applicationParticipantCondition } from '../../auth/business-contributor-scope';
-import type { CsvLanguage } from '../../common/csv-sheet/types';
-import { fillLabel, type ReportCell, type ReportExport } from '../../common/report-export';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { shippedKeysWithoutPlannedEnd } from '../catalog/technology-catalog.service';
 import type { ApplicationsReach } from '../technology-links.service';
 import { assetInServiceSql, inServiceSql, TechnologyReachService } from '../technology-reach.service';
 import { onPremHostingTypes } from '../hosting-type';
 import { technologyReference } from '../technology-rows';
-import { ACTION_TYPES, actionFiltersOf, actionStateOf, deadlineActionsOf, matchesActionFilters, readsSomeAction, type ActionReach, type ActionState, type DeadlineAction, type OtherAction, type ServerRef } from './deadline-actions';
+import { ACTION_TYPES, actionStateOf, deadlineActionsOf, readsSomeAction, type ActionReach, type ActionState, type DeadlineAction, type OtherAction, type ServerRef } from './deadline-actions';
 import { versionInUseSql, versionSupportSql } from './version-support';
-import { END_OF_SUPPORT_EXPORT_LABELS, type EndOfSupportExportLabels } from './end-of-support-export-labels';
 import { everyKind, kindAnd } from '../software-kind';
 import { applicationLinksSql } from '../../vulnerabilities/vulnerability-reach-counts';
 
@@ -42,6 +39,7 @@ import { applicationLinksSql } from '../../vulnerabilities/vulnerability-reach-c
 export const HORIZONS = [6, 12, 24, 36] as const;
 export const DEFAULT_HORIZON = 12;
 export const DEADLINE_TYPES = ['technology', 'operating_system', 'application', 'hardware'] as const;
+export const DEADLINE_STATES = ['out_of_support', 'extended_support', 'upcoming'] as const;
 export const GAP_KINDS = [
   'application_without_server',
   'vm_without_host',
@@ -54,7 +52,7 @@ export const GAP_KINDS = [
 ] as const;
 
 export type DeadlineType = (typeof DEADLINE_TYPES)[number];
-export type DeadlineState = 'out_of_support' | 'extended_support' | 'upcoming';
+export type DeadlineState = (typeof DEADLINE_STATES)[number];
 export type GapKind = (typeof GAP_KINDS)[number];
 export type ReportOpts = { manager: EntityManager; tenantId: string; userId?: string | null };
 
@@ -104,6 +102,7 @@ export type GapRow = {
   related_type: 'asset' | 'application' | null;
   related_id: string | null;
   related_name: string | null;
+  related_reference: string | null;
   version: string | null;
 };
 
@@ -141,17 +140,8 @@ export function horizonOf(value: unknown): number {
   return n;
 }
 
-/** `type`: one deadline type, or several comma separated; nothing: every type. */
-export function typesOf(value: unknown): DeadlineType[] {
-  if (value === undefined || value === null || value === '') return [];
-  if (typeof value !== 'string') throw new BadRequestException('type must be given once.');
-  const types = value.split(',').map((part) => part.trim());
-  if (types.some((type) => !(DEADLINE_TYPES as readonly string[]).includes(type))) {
-    throw new BadRequestException(`type must be one of ${DEADLINE_TYPES.join(', ')}.`);
-  }
-  if (new Set(types).size !== types.length) throw new BadRequestException('type names a value twice.');
-  return types as DeadlineType[];
-}
+/** Names in order, whatever the case. One collator: `localeCompare` with options builds one per comparison. */
+const { compare: compareNames } = new Intl.Collator('en', { sensitivity: 'base' });
 
 @Injectable()
 export class EndOfSupportService {
@@ -169,30 +159,19 @@ export class EndOfSupportService {
   }
 
   /**
-   * The deadlines within `horizon_months` (6, 12, 24 or 36; 12 by default), optionally of the types of
-   * `type` and those `handling` names (`ACTION_FILTER_STATES`). `reach`: the families of actions the caller reads.
+   * Every deadline within `horizon_months` (6, 12, 24 or 36; 12 by default), the first to end first: the
+   * lists filter, sort and page these rows (`end-of-support-rows.ts`). `reach`: the families of actions the caller reads.
    */
-  async deadlines(query: { horizon_months?: unknown; type?: unknown; handling?: unknown }, opts: ReportOpts, applications: ApplicationsReach, reach: ActionReach | null = null) {
+  async deadlines(query: { horizon_months?: unknown }, opts: ReportOpts, applications: ApplicationsReach, reach: ActionReach | null = null) {
     const horizon = horizonOf(query.horizon_months);
-    const types = typesOf(query.type);
-    const actionsVisible = readsSomeAction(reach);
-    const filters = actionFiltersOf(query.handling, actionsVisible);
     const { manager: mg, tenantId } = opts;
     const window = await this.window(mg, horizon);
-    const wants = (t: DeadlineType) => types.length === 0 || types.includes(t);
 
-    const candidates: Candidate[] = [];
-    // An operating system is a technology version whose family is `operating_system`. One query
-    // covers both types; the filter keeps the view the caller asked for.
-    if (wants('technology') || wants('operating_system')) {
-      candidates.push(...(await this.technologyDeadlines(mg, tenantId, window)).filter((row) => wants(row.type)));
-    }
-    const settings = wants('hardware') ? await this.itOps.getSettings(tenantId, { manager: mg }) : null;
-    if (wants('application') && applications) candidates.push(...await this.applicationDeadlines(mg, tenantId, window, applications));
-    if (settings && wants('hardware')) {
-      const physical = (settings.serverKinds ?? []).filter((kind) => kind.is_physical === true).map((kind) => kind.code);
-      candidates.push(...await this.hardwareDeadlines(mg, tenantId, window, physical));
-    }
+    const candidates = await this.technologyDeadlines(mg, tenantId, window);
+    if (applications) candidates.push(...await this.applicationDeadlines(mg, tenantId, window, applications));
+    const { serverKinds } = await this.itOps.getSettings(tenantId, { manager: mg });
+    const physical = (serverKinds ?? []).filter((kind) => kind.is_physical === true).map((kind) => kind.code);
+    candidates.push(...await this.hardwareDeadlines(mg, tenantId, window, physical));
 
     // An operating system or a piece of hardware touches its assets and what they carry (the VMs of
     // a host), then the applications assigned to all of them. An operating system keeps the
@@ -223,7 +202,7 @@ export class EndOfSupportService {
     // (K2-7). An application keeps the servers it is assigned to.
     const servers = await this.assetNames(mg, tenantId, candidates.flatMap((c) => c.serverIds));
     const apps = applications ? await this.visibleApplications(mg, tenantId, candidates.flatMap((c) => c.applicationIds), applications) : null;
-    const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+    const byName = (a: { name: string }, b: { name: string }) => compareNames(a.name, b.name);
     const touching = candidates.map(({ serverIds, applicationIds, touchedIds: _touched, ...row }) => {
       const counts = (id: string) => row.type === 'application' || (!servers.get(id)!.is_cluster && id !== row.item_id);
       const serverRefs = Array.from(new Set(serverIds)).flatMap((id) => (servers.has(id) && counts(id) ? [{ id, name: servers.get(id)!.name, reference: servers.get(id)!.reference }] : [])).sort(byName);
@@ -231,22 +210,20 @@ export class EndOfSupportService {
       return { ...row, server_count: serverRefs.length, servers: serverRefs, application_count: appRefs ? appRefs.length : null, applications: appRefs };
     });
     const linked = readsSomeAction(reach) ? await deadlineActionsOf(mg, tenantId, touching, reach) : null;
-    const items: DeadlineRow[] = touching
-      .map((row) => {
-        const own = linked?.get(row.key) ?? null;
-        return {
-          ...row,
-          actions: own?.actions ?? null,
-          hidden_actions: own?.hidden_actions ?? null,
-          other_actions: own?.other_actions ?? null,
-          action_state: own ? actionStateOf(row, own.actions, own.hidden_actions) : null,
-          uncovered_servers: own?.uncovered_servers ?? null,
-        };
-      })
-      .filter((row) => matchesActionFilters(row, filters));
+    const items: DeadlineRow[] = touching.map((row) => {
+      const own = linked?.get(row.key) ?? null;
+      return {
+        ...row,
+        actions: own?.actions ?? null,
+        hidden_actions: own?.hidden_actions ?? null,
+        other_actions: own?.other_actions ?? null,
+        action_state: own ? actionStateOf(row, own.actions, own.hidden_actions) : null,
+        uncovered_servers: own?.uncovered_servers ?? null,
+      };
+    });
     items.sort((a, b) => shownEndDate(a).localeCompare(shownEndDate(b))
       || DEADLINE_TYPES.indexOf(a.type) - DEADLINE_TYPES.indexOf(b.type)
-      || a.item_name.localeCompare(b.item_name, 'en', { sensitivity: 'base' })
+      || compareNames(a.item_name, b.item_name)
       || String(a.version ?? '').localeCompare(String(b.version ?? '')));
     return { horizon_months: horizon, today: window.today, until: window.until, applications_visible: !!applications, action_types: ACTION_TYPES.filter((type) => reach?.reads[type]), items };
   }
@@ -265,6 +242,7 @@ export class EndOfSupportService {
       related_type: null,
       related_id: null,
       related_name: null,
+      related_reference: null,
       version: null,
       ...extra,
     });
@@ -361,15 +339,15 @@ export class EndOfSupportService {
       const params: unknown[] = [tenantId, onPrem];
       const appLinks = applications
         ? `UNION ALL
-           SELECT 'application' AS side, t.id, t.name, t.item_number, ap.id AS related_id, ap.name AS related_name
+           SELECT 'application' AS side, t.id, t.name, t.item_number, ap.id AS related_id, ap.name AS related_name, ap.sequential_id AS related_reference
              FROM application_technologies d
              JOIN technologies t ON t.tenant_id = $1 AND t.id = d.technology_id${kindAnd('t', ['technology'])}
              JOIN applications ap ON ap.tenant_id = $1 AND ap.id = d.application_id AND ${inServiceSql('ap')} ${this.scopeSql('ap', params, applications)}
             WHERE d.tenant_id = $1 AND d.technology_version_id IS NULL
               AND (t.hosting_type = ANY($2::text[]) OR EXISTS (SELECT 1 FROM technology_versions v WHERE v.tenant_id = $1 AND v.technology_id = t.id))`
         : '';
-      const rows: Array<{ side: 'asset' | 'application'; id: string; name: string; item_number: number; related_id: string; related_name: string }> = await mg.query(
-        `SELECT 'asset' AS side, t.id, t.name, t.item_number, a.id AS related_id, a.name AS related_name
+      const rows: Array<{ side: 'asset' | 'application'; id: string; name: string; item_number: number; related_id: string; related_name: string; related_reference: string | null }> = await mg.query(
+        `SELECT 'asset' AS side, t.id, t.name, t.item_number, a.id AS related_id, a.name AS related_name, a.asset_reference AS related_reference
            FROM asset_technologies at
            JOIN technologies t ON t.tenant_id = $1 AND t.id = at.technology_id${kindAnd('t', ['technology'])}
            JOIN assets a ON a.tenant_id = $1 AND a.id = at.asset_id AND ${assetInServiceSql('a')}
@@ -379,7 +357,7 @@ export class EndOfSupportService {
         params,
       );
       items.push(...rows.map((r) => subject('link_without_version', 'technology', r.id, r.name, technologyReference(r.item_number), {
-        related_type: r.side, related_id: r.related_id, related_name: r.related_name,
+        related_type: r.side, related_id: r.related_id, related_name: r.related_name, related_reference: r.related_reference,
       })));
     }
 
@@ -397,124 +375,9 @@ export class EndOfSupportService {
     items.push(...undated.map((r) => subject('version_without_end_date', 'technology', r.id, r.name, technologyReference(r.item_number), { version: r.label })));
 
     items.sort((a, b) => GAP_KINDS.indexOf(a.gap) - GAP_KINDS.indexOf(b.gap)
-      || a.subject_name.localeCompare(b.subject_name, 'en', { sensitivity: 'base' })
-      || String(a.related_name ?? a.version ?? '').localeCompare(String(b.related_name ?? b.version ?? ''), 'en', { sensitivity: 'base' }));
+      || compareNames(a.subject_name, b.subject_name)
+      || compareNames(String(a.related_name ?? a.version ?? ''), String(b.related_name ?? b.version ?? '')));
     return { applications_visible: !!applications, items };
-  }
-
-  /**
-   * One of the two lists as a report table export (`list`: deadlines or gaps; common/report-export), in
-   * the screen's words and order: the columns the CSV always had, the end date a date, the counts numbers,
-   * and the application columns only for a caller who reads applications, the columns of what deals
-   * with a deadline and the `handling` parameter for one who reads some of it (`reach`).
-   * `horizon_months`, `type` and `handling` belong to the deadlines.
-   */
-  async exportTable(
-    query: { list?: unknown; horizon_months?: unknown; type?: unknown; handling?: unknown },
-    language: CsvLanguage,
-    opts: ReportOpts,
-    applications: ApplicationsReach,
-    reach: ActionReach | null = null,
-  ): Promise<ReportExport> {
-    const labels = END_OF_SUPPORT_EXPORT_LABELS[language];
-    const list = query.list === undefined || query.list === '' ? 'deadlines' : String(query.list);
-    if (list === 'gaps') {
-      if ((query.horizon_months ?? '') !== '' || (query.type ?? '') !== '' || (query.handling ?? '') !== '') {
-        throw new BadRequestException('horizon_months, type and handling apply to the deadlines list only.');
-      }
-      const { items } = await this.gaps(opts, applications);
-      const record = { application: labels.type_application, asset: labels.record_asset, technology: labels.type_technology };
-      return {
-        fileBase: 'end-of-support-gaps',
-        limited: false,
-        parameters: [[labels.view, labels.gapsSheet]],
-        tables: [{
-          key: 'gaps',
-          sheet: labels.gapsSheet,
-          columns: [
-            { header: labels.missing, kind: 'text' },
-            { header: labels.recordType, kind: 'text' },
-            { header: labels.reference, kind: 'text' },
-            { header: labels.record, kind: 'text' },
-            { header: labels.linkedTo, kind: 'text' },
-            { header: labels.version, kind: 'text' },
-          ],
-          rows: items.map((r): ReportCell[] => [
-            labels[`gap_${r.gap}`], record[r.subject_type], r.subject_reference, r.subject_name, r.related_name, r.version,
-          ]),
-        }],
-      };
-    }
-    if (list !== 'deadlines') throw new BadRequestException('list must be deadlines or gaps.');
-    const report = await this.deadlines(query, opts, applications, reach);
-    const actionsVisible = readsSomeAction(reach);
-    const types = typesOf(query.type);
-    const filters = actionFiltersOf(query.handling, actionsVisible);
-    const months = fillLabel(report.horizon_months === 1 ? labels.monthsOne : labels.monthsOther, 'count', String(report.horizon_months));
-    const count = (value: number | null): ReportCell => ({ kind: 'number', value: value ?? 0 });
-    return {
-      fileBase: `end-of-support-${report.horizon_months}-months`,
-      limited: false,
-      parameters: [
-        [labels.view, labels.deadlinesSheet],
-        [labels.horizon, months],
-        [labels.typeFilter, types.length > 0 ? types.map((type) => labels[`type_${type}`]).join(', ') : labels.allTypes],
-        ...(actionsVisible ? [[labels.actionFilter, filters.length > 0 ? filters.map((filter) => labels[`action_${filter}`]).join(', ') : labels.allActions] as [string, string]] : []),
-      ],
-      tables: [{
-        key: 'deadlines',
-        sheet: labels.deadlinesSheet,
-        columns: [
-          { header: labels.type, kind: 'text' },
-          { header: labels.reference, kind: 'text' },
-          { header: labels.item, kind: 'text' },
-          { header: labels.version, kind: 'text' },
-          { header: labels.date, kind: 'date' },
-          { header: labels.state, kind: 'text' },
-          { header: labels.servers, kind: 'number' },
-          ...(applications ? [{ header: labels.applications, kind: 'number' as const }] : []),
-          { header: labels.serverNames, kind: 'text' },
-          ...(applications ? [{ header: labels.applicationNames, kind: 'text' as const }] : []),
-          { header: labels.extendedEnd, kind: 'date' },
-          ...(actionsVisible ? [
-            { header: labels.actionReferences, kind: 'text' as const },
-            { header: labels.actionNames, kind: 'text' as const },
-            { header: labels.action_hidden, kind: 'number' as const },
-            { header: labels.latestEnd, kind: 'date' as const },
-            { header: labels.actionState, kind: 'text' as const },
-            { header: labels.action_uncovered, kind: 'text' as const },
-          ] : []),
-        ],
-        rows: report.items.map((r): ReportCell[] => [
-          labels[`type_${r.type}`],
-          r.item_reference,
-          r.item_name,
-          r.version ?? (r.milestone ? labels[`milestone_${r.milestone}`] : null),
-          { kind: 'date', iso: shownEndDate(r) },
-          labels[`state_${r.state}`],
-          count(r.server_count),
-          ...(applications ? [count(r.application_count)] : []),
-          r.servers.map((s) => s.name).join(', '),
-          ...(applications ? [(r.applications ?? []).map((a) => a.name).join(', ')] : []),
-          r.state === 'extended_support' && r.extended_support_end ? { kind: 'date', iso: r.extended_support_end } : null,
-          ...(actionsVisible ? this.actionCells(r, labels) : []),
-        ]),
-      }],
-    };
-  }
-
-  /** The cells of what deals with an exported deadline: references, names, how many more the reader may not read, the last of their ends, the state, the servers left out. */
-  private actionCells(row: DeadlineRow, labels: EndOfSupportExportLabels): ReportCell[] {
-    const actions = row.actions ?? [];
-    const latest = actions.reduce<string | null>((max, { end }) => (end && (!max || end > max) ? end : max), null);
-    return [
-      actions.map((action) => action.reference).join(', '),
-      actions.map((action) => action.name).join(', '),
-      row.hidden_actions ? { kind: 'number', value: row.hidden_actions } : null,
-      latest ? { kind: 'date', iso: latest } : null,
-      row.action_state ? labels[`action_${row.action_state}`] : null,
-      (row.uncovered_servers ?? []).map((server) => server.name).join(', '),
-    ];
   }
 
   /**
@@ -606,6 +469,8 @@ export class EndOfSupportService {
         WHERE i.tenant_id = $1 AND i.application_id = ANY($2::uuid[]) AND ${inServiceSql('i')}`,
       [tenantId, [...rows, ...tracked].map((r) => r.id)],
     );
+    const serversOf = new Map<string, string[]>();
+    for (const { application_id: id, asset_id } of servers) serversOf.set(id, serversOf.get(id) ?? []).get(id)!.push(asset_id);
     const typed = rows.map((row) => ({ ...row, version: null, date: row.day, standard: row.day, extended: null, state: row.day < window.today ? 'out_of_support' as const : 'upcoming' as const }));
     return [...typed, ...tracked].map((row) => ({
       key: `application:${row.id}`,
@@ -620,7 +485,7 @@ export class EndOfSupportService {
       standard_support_end: row.standard,
       extended_support_end: row.extended,
       state: row.state,
-      serverIds: servers.filter((s) => s.application_id === row.id).map((s) => s.asset_id),
+      serverIds: serversOf.get(row.id) ?? [],
       applicationIds: [row.id],
     }));
   }

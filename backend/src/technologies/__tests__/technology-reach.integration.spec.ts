@@ -1,6 +1,7 @@
 // @database-spec
 import 'dotenv/config';
-import { assert, inRolledBackTransaction, runSpecs, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
+import type { EntityManager } from 'typeorm';
+import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { MAX_DEPTH } from '../technology-reach.service';
 import { application, asset, assign, contains, installed, member, seedGraph, services, technology, version, type AuditEntry } from './technologies.fixtures';
 
@@ -436,7 +437,48 @@ async function testTenantIsolation() {
   });
 }
 
+/** An application on every server: what the query writes to disk follows the servers, never their square. */
+async function testLargeInstance() {
+  await inRolledBackTransaction(async (runner) => {
+    const t = await seedTenant(runner, 'reach-large');
+    const run = (sql: string) => runner.query(sql, [t]);
+    await run(`INSERT INTO assets (tenant_id, name, kind, environment, is_cluster)
+               SELECT $1, CASE WHEN g <= 3000 THEN 'SRV-' ELSE 'HOST-' END || g, 'vm', 'prod', false FROM generate_series(1, 3100) g`);
+    await run(`INSERT INTO asset_relations (tenant_id, asset_id, related_asset_id, relation_type)
+               SELECT $1, h.id, s.id, 'contains' FROM assets s JOIN assets h ON h.tenant_id = $1 AND h.name = 'HOST-' || (3001 + split_part(s.name, '-', 2)::int % 100)
+                WHERE s.tenant_id = $1 AND s.name LIKE 'SRV-%'`);
+    await run(`INSERT INTO technologies (tenant_id, item_number, name, family) VALUES ($1, 1, 'Linux', 'operating_system'), ($1, 2, 'ESXi', 'other')`);
+    await run(`INSERT INTO asset_technologies (tenant_id, asset_id, technology_id, source)
+               SELECT $1, a.id, x.id, 'manual' FROM assets a JOIN technologies x ON x.tenant_id = $1 AND x.name = CASE WHEN a.name LIKE 'SRV-%' THEN 'Linux' ELSE 'ESXi' END
+                WHERE a.tenant_id = $1`);
+    await run(`INSERT INTO applications (tenant_id, name) VALUES ($1, 'Monitoring')`);
+    await run(`INSERT INTO app_instances (tenant_id, application_id, environment) SELECT $1, id, 'prod' FROM applications WHERE tenant_id = $1`);
+    // On every server and on half of the hosts: a server of such a host brings nothing the host does not.
+    await run(`INSERT INTO app_asset_assignments (tenant_id, app_instance_id, asset_id, role)
+               SELECT $1, i.id, a.id, 'app' FROM assets a JOIN app_instances i ON i.tenant_id = $1
+                WHERE a.tenant_id = $1 AND split_part(a.name, '-', 2)::int <= 3050`);
+    for (const name of ['assets', 'asset_relations', 'asset_technologies', 'app_asset_assignments', 'app_instances']) await runner.query(`ANALYZE ${name}`);
+    const ids = (await run(`SELECT id FROM technologies WHERE tenant_id = $1`)).map((row: { id: string }) => row.id);
+
+    let written = -1;
+    const measured = {
+      query: async (sql: string, params?: unknown[]) => {
+        if (/WITH RECURSIVE/.test(sql)) {
+          const [plan] = await runner.query(`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON) ${sql}`, params as any[]);
+          written = plan['QUERY PLAN'][0].Plan['Temp Written Blocks'];
+        }
+        return runner.query(sql, params as any[]);
+      },
+    } as unknown as EntityManager;
+    const rows = await services().reach.applicationsOfTechnologies(measured, t, ids);
+    // Linux on 3,000 servers, ESXi on 50 hosts, and carried to the 1,500 servers of the 50 others.
+    assert.equal(rows.length, 3000 + 50 + 1500);
+    assert.ok(written >= 0 && written < 4000, `${written} blocks of 8 kB written to disk`);
+  });
+}
+
 runSpecs('technology-reach.integration.spec', [
+  ['an application on every server', testLargeInstance],
   ['forward traversal', testForwardTraversal],
   ['depth and cycle', testDepthAndCycle],
   ['applications both ways', testApplications],

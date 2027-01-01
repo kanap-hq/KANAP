@@ -13,7 +13,7 @@ import {
   type RecordHistoryItem,
 } from './recordHistoryText';
 import { AGENT_NAME } from '../../config/product';
-import { auditFieldLabel } from '../../lib/audit/auditLogValues';
+import { auditFieldLabel, auditFields, auditRowLabel, sortAuditFields } from '../../lib/audit/auditLogValues';
 
 const t = i18n.getFixedT('en', ['admin', 'ops', 'common']) as unknown as Translate;
 const context: HistoryTextContext = { t, locale: 'en' };
@@ -89,7 +89,7 @@ describe('history lines', () => {
       label: 'Amount 2026, Budget',
       before: '100',
       after: '150',
-      suffix: ['months Jan 2026, Mar 2026'],
+      suffix: ['changed months: January 2026, March 2026'],
     }]);
 
     const wholeYear = historyLines(item({ kind: 'amounts' }, [
@@ -117,6 +117,10 @@ describe('history lines', () => {
       { field: 'planned', before: '200.00', after: '200.00', year: 2026, column: 'planned', monthlyOnly: true },
     ]), context);
     expect(monthly).toEqual([{ text: 'Amount 2026, Budget: monthly distribution changed' }]);
+    const moved = historyLines(item({ kind: 'amounts' }, [
+      { field: 'planned', before: '200.00', after: '200.00', year: 2026, column: 'planned', months: ['2026-01', '2026-02'], monthlyOnly: true },
+    ]), context);
+    expect(moved).toEqual([{ text: 'Amount 2026, Budget: monthly distribution changed', suffix: ['changed months: January to February 2026'] }]);
 
     const copied = historyLines(item({ kind: 'amounts' }, [
       { field: 'forecast', before: '100.00', after: '150.00', year: 2027, column: 'forecast', sourceColumn: 'committed', sourceYear: 2026 },
@@ -185,8 +189,8 @@ describe('history lines', () => {
       { field: 'is_primary', after: true },
     ]), context)).toEqual([
       { text: 'Supplier added: Acme Supplies' },
-      { label: 'Role', after: 'Commercial' },
       { label: 'Primary', after: 'Yes' },
+      { label: 'Role', after: 'Commercial' },
     ]);
     // A contact's budget-line link: the line named with its business reference.
     expect(historyLines(item({ kind: 'budget_line', label: 'Main line' }, [
@@ -208,9 +212,9 @@ describe('history lines', () => {
       { field: 'contract_id', after: { hidden: true, kind: 'contract' } },
     ]), context);
     expect(lines).toEqual([
+      { label: 'Contract', after: 'a contract' },
       { label: 'Dimension Budget reference', before: 'REF-12', after: 'REF-13' },
       { label: 'Product name', before: 'Old', after: 'New' },
-      { label: 'Contract', after: 'a contract' },
     ]);
   });
 
@@ -227,8 +231,8 @@ describe('history lines', () => {
       { field: 'dimension', dimension: { hidden: true, kind: 'analytics_axis', deleted: true }, before: null, after: { hidden: true, kind: 'analytics_category', deleted: true } },
     ]), context);
     expect(lines).toEqual([
-      { label: 'Dimension Activity', before: 'a deleted analytics value' },
       { label: 'A deleted analytics dimension', before: '—', after: 'a deleted analytics value' },
+      { label: 'Dimension Activity', before: 'a deleted analytics value' },
     ]);
   });
 
@@ -238,10 +242,23 @@ describe('history lines', () => {
     ]), context);
 
     const year = Array.from({ length: 12 }, (_, index) => `2027-${String(index + 1).padStart(2, '0')}`);
-    expect(amount(year, true)[0].suffix).toEqual(['months January to December 2027']);
-    expect(amount(['2027-05', '2027-03', '2027-04'])[0].suffix).toEqual(['months March to May 2027']);
-    expect(amount(['2027-03', '2027-01'])[0].suffix).toEqual(['months Jan 2027, Mar 2027']);
-    expect(amount(['2026-12', '2027-01', '2027-02'])[0].suffix).toEqual(['months December 2026 to February 2027']);
+    expect(amount(year, true)[0].suffix).toEqual(['changed months: January to December 2027']);
+    expect(amount(['2027-05', '2027-03', '2027-04'])[0].suffix).toEqual(['changed months: March to May 2027']);
+    expect(amount(['2027-03', '2027-01'])[0].suffix).toEqual(['changed months: January 2027, March 2027']);
+    expect(amount(['2026-12', '2027-01', '2027-02'])[0].suffix).toEqual(['changed months: December 2026 to February 2027']);
+  });
+
+  it('keeps the fields of each element of a set under it, two flows created at once', () => {
+    const flow = (label: string) => ({ kind: 'leg', id: ID, label });
+    const added = (label: string) => [
+      { field: 'interface_leg', event: 'added', after: flow(label) },
+      { field: 'trigger_type', after: `trigger ${label}` },
+      { field: 'format', after: `format ${label}` },
+    ];
+    const lines = historyLines(item({ kind: 'set' }, [...added('1'), ...added('2')] as RecordHistoryChange[]), context);
+    expect(lines.map((line) => line.text ?? line.after)).toEqual([
+      'Flow added: Flow 1', 'trigger 1', 'format 1', 'Flow added: Flow 2', 'trigger 2', 'format 2',
+    ]);
   });
 
   it('names the version in the header and the budget column of a round input', () => {
@@ -286,8 +303,8 @@ describe('history lines', () => {
       { field: 'vulnerability_state', before: 'handled', after: 'to_review' },
       { field: 'newly_concerned_versions', after: ['13.2.3', '13.2.4'] },
     ]), context)).toEqual([
-      { label: 'State', before: 'Handled', after: 'To review' },
       { label: 'Newly concerned versions', after: '13.2.3, 13.2.4' },
+      { label: 'State', before: 'Handled', after: 'To review' },
     ]);
     expect(historyLines(item({ kind: 'technology_version', label: '2.1' }, [
       { field: 'standard_support_end', before: '2027-06-30', after: '2028-06-30' },
@@ -363,9 +380,9 @@ describe('contact and mapping history lines', () => {
       { field: 'notes', text: 'notesChanged' },
     ]), context)).toEqual([
       { text: 'Email changed' },
-      { text: 'Phone changed' },
       { text: 'Mobile changed' },
       { text: 'Notes changed' },
+      { text: 'Phone changed' },
     ]);
     expect(historyLines(item({ kind: 'set' }, [
       { field: 'mapping_group', event: 'added', after: 'Header' },
@@ -423,8 +440,8 @@ describe('contract history lines', () => {
       { field: 'compliance_state', before: null, after: 'not_applicable' },
       { field: 'compliance_reference', before: 'Clause 4', after: 'Clause 5' },
     ]), context)).toEqual([
-      { label: 'State', before: '—', after: 'Not applicable' },
       { label: 'Reference', before: 'Clause 4', after: 'Clause 5' },
+      { label: 'State', before: '—', after: 'Not applicable' },
     ]);
     expect(historyLines(item({ kind: 'record' }, [{ field: 'billing_frequency', before: 'annual', after: 'monthly' }]), context))
       .toEqual([{ label: 'Billing', before: 'Annual', after: 'Monthly' }]);
@@ -441,9 +458,9 @@ describe('incident history lines', () => {
       { field: 'notified_parties', before: null, after: 'Regulator' },
     ]), incident)).toEqual([
       { label: 'Category', before: 'Security', after: 'Data' },
-      { label: 'Severity', before: 'Low', after: 'Critical' },
       { text: 'Description changed' },
       { label: 'Parties informed', before: '—', after: 'Regulator' },
+      { label: 'Severity', before: 'Low', after: 'Critical' },
     ]);
   });
 });
@@ -523,7 +540,7 @@ describe('application history entries', () => {
     expect(historyLines(changed, interfaces(en, 'en'))).toEqual([
       { label: 'Job name', before: 'EXPORT', after: 'EXPORT_STOCK' }, { label: 'Role', before: '—', after: 'Extract, Load' },
       { label: 'Runs on', before: '—', after: 'Scheduler · Prod' }, { label: 'Source addresses', before: '/in/a', after: '/in/a\n/in/b' }]);
-    expect(historyLines(changed, interfaces(fr, 'fr')).map((line) => line.label)).toEqual(['Nom du job', 'Rôle', 'Exécuté sur', 'Adresses source']);
+    expect(historyLines(changed, interfaces(fr, 'fr')).map((line) => line.label)).toEqual(['Adresses source', 'Exécuté sur', 'Nom du job', 'Rôle']);
     expect(historyLines(item(subject, [{ field: 'job_message', event: 'added', after: 'Stocks' }]), interfaces(fr, 'fr'))).toEqual([{ text: 'Message lié\u00a0: Stocks' }]);
     expect(historyLines(item(subject, [{ field: 'job_message', event: 'removed', before: 'Stocks' }]), interfaces(en, 'en'))).toEqual([{ text: 'Message unlinked: Stocks' }]);
   });
@@ -557,7 +574,7 @@ describe('application history entries', () => {
       { field: 'job_runner_asset_id', before: null, after: { hidden: true, kind: 'asset' } },
     ]);
     expect(historyLines(moved, { t: en, locale: 'en' })).toEqual([
-      { label: 'Runs on', before: 'Scheduler · Prod · Night', after: '—' }, { label: 'Runs on', before: '—', after: 'an asset' }]);
+      { label: 'Runs on', before: '—', after: 'an asset' }, { label: 'Runs on', before: 'Scheduler · Prod · Night', after: '—' }]);
     expect(historyLines(moved, { t: fr, locale: 'fr' })[0].label).toBe('Exécuté sur');
   });
 
@@ -720,8 +737,8 @@ describe('project history entries', () => {
       { field: 'criterion', dimension: null, before: 'High', after: { hidden: true, kind: 'criterion_value', deleted: true } },
     ]), { t: en, locale: 'en' });
     expect(lines).toEqual([
-      { label: 'Criterion Strategic fit', before: 'Low', after: 'High' },
       { label: 'A criterion', before: 'High', after: 'a deleted option' },
+      { label: 'Criterion Strategic fit', before: 'Low', after: 'High' },
     ]);
     expect(JSON.stringify(lines)).not.toContain(ID);
   });
@@ -745,8 +762,8 @@ describe('project history entries', () => {
       { field: 'effort_allocation_business', dimension: null, before: null, after: 25 },
     ];
     expect(historyLines(item({ kind: 'team' }, changes), { t: en, locale: 'en' })).toEqual([
-      { label: 'IT effort share, Jane Doe', before: '40%', after: '60%' },
       { label: 'Business effort share, a user', before: '—', after: '25%' },
+      { label: 'IT effort share, Jane Doe', before: '40%', after: '60%' },
     ]);
     const frLine = historyLines(item({ kind: 'team' }, changes.slice(0, 1)), { t: fr, locale: 'fr' })[0];
     expect(frLine.after).toBe('60\u00a0%');
@@ -779,13 +796,13 @@ describe('request history entries', () => {
     expect(read(en, 'en')).toEqual([
       { label: 'Created from task', after: 'Follow up (T-4)' },
       { label: 'Created from task', before: 'a deleted task', after: '—' },
-      { label: 'Status', before: 'Pending review', after: 'Candidate' },
       { text: 'Current situation changed' },
       { text: 'Feasibility review changed' },
+      { label: 'Status', before: 'Pending review', after: 'Candidate' },
     ]);
     const frLines = read(fr, 'fr');
     expect(frLines[0]).toEqual({ label: 'Créée depuis la tâche', after: 'Follow up (T-4)' });
-    expect(frLines[2]).toEqual({ label: 'Statut', before: 'En attente de revue', after: 'Candidat' });
+    expect(frLines[4]).toEqual({ label: 'Statut', before: 'En attente de revue', after: 'Candidat' });
     expect(frLines[3]).toEqual({ text: 'Situation actuelle modifiée' });
   });
 
@@ -952,9 +969,9 @@ describe('history of a person and of a role', () => {
       { field: 'external_auth_provider', before: null, after: 'entra' },
       { field: 'job_title', before: 'CFO', after: 'CEO' },
     ]), people)).toEqual([
-      { label: 'Status', before: 'Invited', after: 'Enabled' },
       { label: 'Account type', before: 'Local', after: 'Microsoft Entra' },
       { label: 'Job title', before: 'CFO', after: 'CEO' },
+      { label: 'Status', before: 'Invited', after: 'Enabled' },
     ]);
   });
 
@@ -1041,5 +1058,83 @@ describe('a link moved to another version', () => {
     expect(historyLines(item({ kind: 'application' }, [
       { field: 'link_version', dimension: { hidden: true, kind: 'application' }, before: '8', after: '8.0' },
     ]), context)).toEqual([{ label: 'an application', before: '8', after: '8.0' }]);
+  });
+});
+
+describe('a task moved from one record to another', () => {
+  const task = { kind: 'task', id: ID, label: 'Audit', reference: 'T-12' };
+  const portal = { kind: 'project', id: ID, label: 'Portal', reference: 'PRJ-3' };
+  const lines = (language: string, change: RecordHistoryChange) => historyLines(item({ kind: 'task' }, [change]), {
+    t: i18n.getFixedT(language, ['admin', 'ops', 'common']) as unknown as Translate, locale: language, table: 'portfolio_projects',
+  });
+
+  it('names the other record on both sides, in the four languages', () => {
+    const sides = (language: string) => [
+      lines(language, { field: 'task', event: 'removed', before: task, movedTo: portal }),
+      lines(language, { field: 'task', event: 'added', after: task, movedFrom: portal }),
+    ].map((side) => side[0]?.text);
+    expect(sides('en')).toEqual(['Task removed: Audit (T-12), moved to Portal (PRJ-3)', 'Task added: Audit (T-12), moved from Portal (PRJ-3)']);
+    expect(sides('fr')).toEqual(['Tâche retirée\u00a0: Audit (T-12), déplacée vers Portal (PRJ-3)', 'Tâche ajoutée\u00a0: Audit (T-12), déplacée depuis Portal (PRJ-3)']);
+    expect(sides('de')).toEqual(['Aufgabe entfernt: Audit (T-12), neue Zuordnung: Portal (PRJ-3)', 'Aufgabe hinzugefügt: Audit (T-12), bisherige Zuordnung: Portal (PRJ-3)']);
+    expect(sides('es')).toEqual(['Tarea retirada: Audit (T-12), movida a Portal (PRJ-3)', 'Tarea añadida: Audit (T-12), movida desde Portal (PRJ-3)']);
+  });
+
+  it('says the kind of a record the reader may not open, or one deleted since', () => {
+    expect(lines('en', { field: 'task', event: 'removed', before: task, movedTo: { hidden: true, kind: 'contract' } }))
+      .toEqual([{ text: 'Task removed: Audit (T-12), moved to a contract' }]);
+    expect(lines('fr', { field: 'task', event: 'added', after: task, movedFrom: { hidden: true, kind: 'project', deleted: true } }))
+      .toEqual([{ text: 'Tâche ajoutée\u00a0: Audit (T-12), déplacée depuis un projet supprimé' }]);
+  });
+
+  it('keeps the short sentence for a task attached or detached', () => {
+    expect(lines('en', { field: 'task', event: 'removed', before: task })).toEqual([{ text: 'Task removed: Audit (T-12)' }]);
+    expect(lines('en', { field: 'task', event: 'added', after: task })).toEqual([{ text: 'Task added: Audit (T-12)' }]);
+  });
+});
+
+describe('the order of the fields of an entry', () => {
+  // A supplier with five fields changed, in the order the server sends them.
+  const fields = ['name', 'erp_supplier_id', 'commercial_contact_id', 'notes', 'active'];
+  const before = Object.fromEntries(fields.map((field) => [field, 'a']));
+  const after = Object.fromEntries(fields.map((field) => [field, 'b']));
+
+  it('is the one of the audit log, in every language', () => {
+    for (const locale of ['en', 'fr', 'de', 'es']) {
+      const translate = i18n.getFixedT(locale, ['admin', 'ops', 'common']) as unknown as Translate;
+      const log = sortAuditFields(auditFields({ action: 'update', table_name: 'suppliers', before_json: before, after_json: after }), translate, locale, 'suppliers')
+        .rows.map((row) => auditRowLabel(row, translate, undefined, 'suppliers'));
+      const history = historyLines(item({ kind: 'record' }, fields.map((field) => ({ field, before: 'a', after: 'b' }))), { t: translate, locale, table: 'suppliers' })
+        .map((line) => line.label);
+      expect(log, locale).toHaveLength(5);
+      expect(history, locale).toEqual(log);
+    }
+  });
+
+  it('sorts a value that only says it changed by its field, and leaves the events in their place', () => {
+    const lines = historyLines(item({ kind: 'record' }, [
+      { field: 'status', before: 'enabled', after: 'disabled' },
+      { field: 'contact', event: 'added', after: { kind: 'contact', id: ID, label: 'Cora' } },
+      { field: 'description', text: 'descriptionChanged' },
+    ]), context);
+    expect(lines.map((line) => line.text ?? line.label)).toEqual(['Description changed', 'Contact added: Cora', 'Status']);
+  });
+});
+
+describe('the codes of an asset', () => {
+  it('reads each coded field with the word its page shows', () => {
+    const words: Record<string, string> = {
+      'domains.corp': 'Head office network', 'serverKinds.vm': 'Virtual machine', 'serverProviders.aws': 'Amazon Web Services',
+      'adminZones.t0': 'Tier 0',
+    };
+    const catalogLabel = ((list: string, code: string) => words[`${list}.${code}`] ?? null) as HistoryTextContext['catalogLabel'];
+    const value = (field: string, after: string) => historyLines(item({ kind: 'record' }, [{ field, before: null, after }]), { ...context, table: 'assets', catalogLabel })[0]?.after;
+    expect(value('domain', 'corp')).toBe('Head office network');
+    expect(value('kind', 'vm')).toBe('Virtual machine');
+    expect(value('provider', 'aws')).toBe('Amazon Web Services');
+    expect(value('admin_zone', 't0')).toBe('Tier 0');
+    expect(value('environment', 'prod')).toBe('Prod');
+    // Free texts of the page.
+    expect(value('zone', 'eu-west-3a')).toBe('eu-west-3a');
+    expect(value('region', 'eu-west-3')).toBe('eu-west-3');
   });
 });

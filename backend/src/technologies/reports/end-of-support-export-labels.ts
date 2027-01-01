@@ -3,7 +3,7 @@ import type { CsvLanguage } from '../../common/csv-sheet/types';
 /**
  * The words of the end of support export (`GET technologies/reports/end-of-support/export`): the screen's
  * words, copied from `frontend/src/locales/<lang>/it.json` at the keys below (a spec checks them), plus the
- * headers only the file has (`extendedEnd`, `serverNames`, `applicationNames`, `recordType` and those of what deals with a deadline).
+ * words only the file has (`FileOnlyLabel`).
  */
 
 /** Where each screen label comes from in `it.json`. */
@@ -22,10 +22,12 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   record: 'pages.endOfSupport.columns.record',
   linkedTo: 'pages.endOfSupport.columns.linkedTo',
   reference: 'pages.technologies.columns.reference',
-  typeFilter: 'pages.endOfSupport.filters.type',
-  allTypes: 'pages.endOfSupport.filters.allTypes',
-  actionFilter: 'pages.endOfSupport.filters.handling',
-  allActions: 'pages.endOfSupport.filters.allHandling',
+  actionFilter: 'pages.endOfSupport.columns.handling',
+  extendedEnd: 'pages.endOfSupport.columns.extendedEnd',
+  serverNames: 'pages.endOfSupport.columns.serverNames',
+  applicationNames: 'pages.endOfSupport.columns.applicationNames',
+  latestEnd: 'pages.endOfSupport.columns.latestEnd',
+  recordType: 'pages.endOfSupport.columns.recordType',
   horizon: 'pages.endOfSupport.filters.horizon',
   monthsOne: 'pages.endOfSupport.filters.months_one',
   monthsOther: 'pages.endOfSupport.filters.months_other',
@@ -41,7 +43,7 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   action_late: 'pages.endOfSupport.actionStates.late',
   action_planned: 'pages.endOfSupport.actionStates.planned',
   action_hidden: 'pages.endOfSupport.actionStates.hidden',
-  action_uncovered: 'pages.endOfSupport.uncovered',
+  action_uncovered: 'pages.endOfSupport.actionStates.uncovered',
   milestone_end_of_life: 'pages.endOfSupport.milestones.end_of_life',
   milestone_support_contract: 'pages.endOfSupport.milestones.support_contract',
   gap_application_without_server: 'pages.endOfSupport.gaps.application_without_server',
@@ -55,8 +57,7 @@ export const END_OF_SUPPORT_EXPORT_KEYS = {
   record_asset: 'workspace.application.relations.types.asset',
 } as const;
 
-type FileOnlyLabel = 'extendedEnd' | 'serverNames' | 'applicationNames' | 'recordType'
-  | 'actionReferences' | 'actionNames' | 'latestEnd' | 'actionState';
+type FileOnlyLabel = 'actionReferences' | 'actionNames' | 'actionState' | 'otherFilters' | 'search';
 
 export type EndOfSupportExportLabels = Record<keyof typeof END_OF_SUPPORT_EXPORT_KEYS | FileOnlyLabel, string>;
 
@@ -76,10 +77,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     record: 'Record',
     linkedTo: 'Linked to',
     reference: 'Reference',
-    typeFilter: 'Type',
-    allTypes: 'All types',
     actionFilter: 'Handled by',
-    allActions: 'All',
     horizon: 'Horizon',
     monthsOne: '{{count}} month',
     monthsOther: '{{count}} months',
@@ -115,6 +113,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     actionNames: 'Handled by: names',
     latestEnd: 'Latest planned end',
     actionState: 'Handling',
+    otherFilters: 'Other filtered columns',
+    search: 'Search',
   },
   fr: {
     deadlinesSheet: 'Échéances',
@@ -131,10 +131,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     record: 'Fiche',
     linkedTo: 'Lié à',
     reference: 'Référence',
-    typeFilter: 'Type',
-    allTypes: 'Tous les types',
     actionFilter: 'Traité par',
-    allActions: 'Tous',
     horizon: 'Horizon',
     monthsOne: '{{count}} mois',
     monthsOther: '{{count}} mois',
@@ -170,6 +167,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     actionNames: 'Traité par : noms',
     latestEnd: 'Dernière fin prévue',
     actionState: 'Prise en charge',
+    otherFilters: 'Autres colonnes filtrées',
+    search: 'Recherche',
   },
   de: {
     deadlinesSheet: 'Fristen',
@@ -186,10 +185,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     record: 'Datensatz',
     linkedTo: 'Verknüpft mit',
     reference: 'Referenz',
-    typeFilter: 'Typ',
-    allTypes: 'Alle Typen',
     actionFilter: 'Bearbeitet durch',
-    allActions: 'Alle',
     horizon: 'Zeitraum',
     monthsOne: '{{count}} Monat',
     monthsOther: '{{count}} Monate',
@@ -225,6 +221,8 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     actionNames: 'Bearbeitet durch: Namen',
     latestEnd: 'Spätestes geplantes Ende',
     actionState: 'Bearbeitung',
+    otherFilters: 'Weitere gefilterte Spalten',
+    search: 'Suche',
   },
   es: {
     deadlinesSheet: 'Vencimientos',
@@ -241,10 +239,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     record: 'Ficha',
     linkedTo: 'Vinculado a',
     reference: 'Referencia',
-    typeFilter: 'Tipo',
-    allTypes: 'Todos los tipos',
     actionFilter: 'Gestionado por',
-    allActions: 'Todos',
     horizon: 'Horizonte',
     monthsOne: '{{count}} mes',
     monthsOther: '{{count}} meses',
@@ -280,5 +275,7 @@ export const END_OF_SUPPORT_EXPORT_LABELS: Record<CsvLanguage, EndOfSupportExpor
     actionNames: 'Gestionado por: nombres',
     latestEnd: 'Último fin planificado',
     actionState: 'Gestión',
+    otherFilters: 'Otras columnas filtradas',
+    search: 'Búsqueda',
   },
 };

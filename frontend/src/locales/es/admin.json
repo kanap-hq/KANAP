@@ -362,12 +362,13 @@
       "field": "Campo",
       "fields": "Campos",
       "hideRawData": "Ocultar datos sin formato",
+      "imported": "Importado: {{value}}",
       "noFieldChanges": "Ningún campo modificado",
       "rawData": "Ver datos sin formato",
       "reason": "Motivo: {{value}}",
       "record": "Registro: {{value}}",
       "source": "Origen: {{value}}",
-      "sourceRef": "Ref. de origen: {{value}}",
+      "sourceOrigin": "Origen: {{value}} ({{origin}})",
       "table": "Tabla: {{value}}",
       "title": "Detalles de la entrada de auditoría",
       "user": "Usuario: {{value}}",
@@ -1388,10 +1389,10 @@
       "amount": "Importe {{column}}",
       "amountYear": "Importe {{year}}, {{column}}",
       "amountMonthly": "{{label}}: distribución mensual modificada",
-      "amountMonths": "meses {{months}}",
-      "monthRange": "de {{from}} a {{to}} de {{year}}",
-      "monthRange_vowel": "de {{from}} a {{to}} de {{year}}",
-      "monthRangeAcrossYears": "de {{from}} de {{fromYear}} a {{to}} de {{toYear}}",
+      "amountMonths_one": "mes modificado: {{months}}",
+      "amountMonths_other": "meses modificados: {{months}}",
+      "monthRange": "{{from}} a {{to}} de {{year}}",
+      "monthRangeAcrossYears": "{{from}} de {{fromYear}} a {{to}} de {{toYear}}",
       "amountWholeYear": "año completo",
       "allocations": "Asignaciones",
       "allocationsYear": "Asignaciones {{year}}",
@@ -1494,7 +1495,7 @@
         },
         "task": {
           "added": "Tarea añadida: {{label}}",
-          "removed": "Tarea eliminada: {{label}}"
+          "removed": "Tarea retirada: {{label}}"
         },
         "line": {
           "added": "Línea valorada añadida: {{label}}",
@@ -1672,6 +1673,10 @@
           "added": "Mensaje vinculado: {{label}}",
           "removed": "Mensaje desvinculado: {{label}}"
         }
+      },
+      "taskMoved": {
+        "from": "Tarea añadida: {{label}}, movida desde {{record}}",
+        "to": "Tarea retirada: {{label}}, movida a {{record}}"
       },
       "unnamed": {
         "record": "un registro",
@@ -1889,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "No se pudieron cargar los detalles de la entrada de auditoría."
+    },
+    "origins": {
+      "directory": "directorio de Microsoft Entra",
+      "glpi": "inventario de GLPI",
+      "netbox": "Netbox",
+      "softwareType": "cambio de tipo",
+      "technologyCatalog": "catálogo de tecnologías"
     },
     "reasons": {
       "bad_password": "Contraseña incorrecta",

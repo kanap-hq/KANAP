@@ -672,6 +672,53 @@
       "match_basis"
     ]
   },
+  "/technologies/reports/end-of-support": {
+    "params": {
+      "horizon_months": "12"
+    },
+    "filters": {
+      "subject_type": "set",
+      "subject_name": "text",
+      "version": "text",
+      "date": "date",
+      "state": "set",
+      "action_state": "set",
+      "server_count": "number",
+      "application_count": "number",
+      "extended_support_end": "date",
+      "servers": "text",
+      "applications": "text",
+      "action_end": "date",
+      "uncovered_servers": "text"
+    },
+    "fields": [
+      "type",
+      "item_name",
+      "version",
+      "state",
+      "action_state",
+      "server_count",
+      "application_count",
+      "extended_support_end"
+    ]
+  },
+  "/technologies/reports/end-of-support/gaps": {
+    "params": {},
+    "filters": {
+      "gap": "set",
+      "subject_name": "text",
+      "related": "text",
+      "version": "text",
+      "subject_type": "set"
+    },
+    "fields": [
+      "gap",
+      "subject_name",
+      "related_name",
+      "version",
+      "subject_type"
+    ]
+  },
   "/technologies/reports/administration/assets": {
     "params": {},
     "filters": {

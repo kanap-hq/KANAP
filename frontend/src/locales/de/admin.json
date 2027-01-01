@@ -362,12 +362,13 @@
       "field": "Feld",
       "fields": "Felder",
       "hideRawData": "Rohdaten ausblenden",
+      "imported": "Importiert: {{value}}",
       "noFieldChanges": "Keine Felder geändert",
       "rawData": "Rohdaten anzeigen",
       "reason": "Grund: {{value}}",
       "record": "Datensatz: {{value}}",
       "source": "Quelle: {{value}}",
-      "sourceRef": "Quellreferenz: {{value}}",
+      "sourceOrigin": "Quelle: {{value}} ({{origin}})",
       "table": "Tabelle: {{value}}",
       "title": "Details des Audit-Eintrags",
       "user": "Benutzer: {{value}}",
@@ -1388,9 +1389,9 @@
       "amount": "Betrag {{column}}",
       "amountYear": "Betrag {{year}}, {{column}}",
       "amountMonthly": "{{label}}: monatliche Verteilung geändert",
-      "amountMonths": "Monate {{months}}",
+      "amountMonths_one": "geänderter Monat: {{months}}",
+      "amountMonths_other": "geänderte Monate: {{months}}",
       "monthRange": "{{from}} bis {{to}} {{year}}",
-      "monthRange_vowel": "{{from}} bis {{to}} {{year}}",
       "monthRangeAcrossYears": "{{from}} {{fromYear}} bis {{to}} {{toYear}}",
       "amountWholeYear": "ganzes Jahr",
       "allocations": "Zuordnungen",
@@ -1673,6 +1674,10 @@
           "removed": "Verknüpfung entfernt: {{label}}"
         }
       },
+      "taskMoved": {
+        "from": "Aufgabe hinzugefügt: {{label}}, bisherige Zuordnung: {{record}}",
+        "to": "Aufgabe entfernt: {{label}}, neue Zuordnung: {{record}}"
+      },
       "unnamed": {
         "record": "ein Datensatz",
         "version": "eine Version",
@@ -1889,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "Details des Audit-Eintrags konnten nicht geladen werden."
+    },
+    "origins": {
+      "directory": "Microsoft Entra-Verzeichnis",
+      "glpi": "GLPI-Inventar",
+      "netbox": "Netbox",
+      "softwareType": "Typwechsel",
+      "technologyCatalog": "Technologiekatalog"
     },
     "reasons": {
       "bad_password": "Falsches Passwort",

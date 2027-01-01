@@ -527,7 +527,7 @@ async function testReportingRight(): Promise<void> {
     ]) {
       const refused = await rejection(run);
       assert.equal(refused?.getStatus?.(), 403);
-      assert.match(String(refused?.message), /You need the right to read the reports \(the right the Reporting › (Global|Company) chargeback screen asks for\)/, String(refused?.message));
+      assert.match(String(refused?.message), /You need the right to read the reports \(the right the Budget › Reporting › (Global|Company) chargeback screen asks for\)/, String(refused?.message));
     }
     const { AiPolicyService } = require('../ai-policy.service');
     const policy = app.get(AiPolicyService);

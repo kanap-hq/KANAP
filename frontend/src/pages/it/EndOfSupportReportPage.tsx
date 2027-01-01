@@ -1,42 +1,50 @@
-import TextTooltip from '../../components/workspace/TextTooltip';
-import React, { useMemo, useState } from 'react';
-import { Box, Button, IconButton, Link as MLink, MenuItem, Tab, Tabs, TextField, Tooltip, Typography, useTheme } from '@mui/material';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Box, Button, Drawer, IconButton, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography, useTheme } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import AddLinkIcon from '@mui/icons-material/AddLink';
 import CloseIcon from '@mui/icons-material/Close';
-import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ICellRendererParams } from 'ag-grid-community';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
+import CheckboxSetFilter from '../../components/CheckboxSetFilter';
+import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
+import ExportFormatButton from '../../components/csv/ExportFormatButton';
+import type { ExportFormat } from '../../components/csv/exportFormat';
+import { downloadServerExport } from '../../components/csv/serverExport';
 import { StatusDot } from '../../components/design';
-import MultiChoiceField from '../../components/fields/MultiChoiceField';
-import ReportDataStatus from '../../components/reports/ReportDataStatus';
-import ReportLayout, { ReportFilter, reportFilterMenuProps, reportFilterSelectSx } from '../../components/reports/ReportLayout';
+import PageHeader from '../../components/PageHeader';
+import { reportFilterMenuProps } from '../../components/reports/ReportLayout';
+import ServerDataGrid, { DATE_COLUMN_FILTER, type EnhancedColDef, type ListRequest } from '../../components/ServerDataGrid';
 import RelationAddPicker, { type RelationOption } from '../../components/workspace/RelationAddPicker';
 import { RelationRef } from '../../components/workspace/RelationsTable';
+import TextTooltip from '../../components/workspace/TextTooltip';
 import { fetchClassificationDefaults } from '../../hooks/useClassificationDefaults';
 import type { TaskTypeRecord } from '../../hooks/useLocalizedTaskTypes';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortDate } from '../../lib/dateFormat';
-import { drawerMenuItemSx, textTabSx, textTabsSx } from '../../theme/formSx';
+import { parseListFilters } from '../../lib/listContext';
+import { drawerMenuItemSx, inlineControlSx, viewTabsSx } from '../../theme/formSx';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { buildItemPath, formatItemRef } from '../../utils/item-ref';
 import { getDotColor, PROJECT_STATUS_COLORS, REQUEST_STATUS_COLORS, TASK_STATUS_COLORS } from '../../utils/statusColors';
 import { type SupportState, supportStateColor } from '../../utils/supportState';
 import ForbiddenPage from '../ForbiddenPage';
 import DeadlineRecordDialog, { type DeadlineLinks } from './components/DeadlineRecordDialog';
+import {
+  DetailBlock, RecordLink, detailCloseButtonSx, detailDrawerBodySx, detailDrawerHeaderSx, detailDrawerPaperSx, detailDrawerShellSx, listSx, quietSx,
+} from './vulnerabilities/detailParts';
 
-export const HORIZONS = [6, 12, 24, 36] as const;
+const HORIZONS = [6, 12, 24, 36] as const;
 
 /**
  * The horizon in the address. `horizon` (what the page writes) wins when it is one of
  * {@link HORIZONS}. Otherwise `horizon_months` (the API's name) is used the same way.
  * Anything else is 12.
  */
-export function horizonFromSearch(params: URLSearchParams): number {
+function horizonFromSearch(params: URLSearchParams): number {
   const known = (key: string): number | null => {
     const value = Number(params.get(key));
     return (HORIZONS as readonly number[]).includes(value) ? value : null;
@@ -44,30 +52,51 @@ export function horizonFromSearch(params: URLSearchParams): number {
   return known('horizon') ?? known('horizon_months') ?? 12;
 }
 
-export const DEADLINE_TYPES = ['technology', 'operating_system', 'application', 'hardware'] as const;
+const DEADLINE_TYPES = ['technology', 'operating_system', 'application', 'hardware'] as const;
 type DeadlineType = (typeof DEADLINE_TYPES)[number];
+const DEADLINE_STATES = ['out_of_support', 'extended_support', 'upcoming'] as const;
 
-/** The types of `?type=` (one, or several comma separated), each once, in the order of the list. */
-export function typesFromSearch(params: URLSearchParams): DeadlineType[] {
-  const named = new Set((params.get('type') ?? '').split(',').map((part) => part.trim()));
-  return DEADLINE_TYPES.filter((option) => named.has(option));
-}
-
-/** What deals with a deadline, and what of it calls for something (the filter): its states, and the servers left out. */
 const ACTION_TYPES = ['task', 'request', 'project'] as const;
 type ActionType = (typeof ACTION_TYPES)[number];
-export const HANDLING_STATES = ['none', 'requested', 'late', 'uncovered'] as const;
-type HandlingFilter = (typeof HANDLING_STATES)[number];
+/** What deals with a deadline: its states, and, in the filter alone, the servers left out. */
+const ACTION_STATES = ['none', 'requested', 'late', 'planned', 'hidden'] as const;
+const HANDLING_FILTER = [...ACTION_STATES, 'uncovered'] as const;
 
-/** The states of `?handling=` (one, or several comma separated), in the order of the list. */
-export function handlingFromSearch(params: URLSearchParams): HandlingFilter[] {
-  const named = new Set((params.get('handling') ?? '').split(',').map((part) => part.trim()));
-  return HANDLING_STATES.filter((option) => named.has(option));
+const GAP_KINDS_OF_APPLICATIONS: readonly string[] = ['application_without_server', 'sso_application_without_identity'];
+const GAP_KINDS = [
+  'application_without_server', 'vm_without_host', 'technology_not_installed', 'technology_without_hosting_type',
+  'database_server_without_dbms', 'sso_application_without_identity', 'link_without_version', 'version_without_end_date',
+] as const;
+
+/**
+ * The address the page writes for this one, or null when it is already so: the choices of before the list
+ * (`?type=hardware,application`, `?handling=none,late`, `?horizon_months=24`) as column filters, and of the filters
+ * only what this person can choose. The server ignores the rest: a filter shown must be one the list follows.
+ */
+function listAddress(params: URLSearchParams, columns: EnhancedColDef<any>[]): string | null {
+  const next = new URLSearchParams(params);
+  const asked: Record<string, any> = { ...parseListFilters(params.get('filters')) };
+  for (const [key, column] of [['type', 'subject_type'], ['handling', 'action_state']]) {
+    const values = (params.get(key) ?? '').split(',').map((part) => part.trim());
+    if (params.has(key) && params.get('view') !== 'gaps') asked[column] = { filterType: 'set', values };
+    next.delete(key);
+  }
+  next.delete('horizon_months');
+  const filters = Object.entries(asked).flatMap(([id, model]) => {
+    const column = columns.find(({ colId, field }) => (colId ?? field) === id);
+    const choices: readonly string[] | undefined = column?.filterParams?.choices;
+    if (!column || !choices || !Array.isArray(model?.values)) return column ? [[id, model]] : [];
+    const values = model.values.filter((value: string) => choices.includes(value));
+    if (values.length === model.values.length) return [[id, model]];
+    return values.length > 0 ? [[id, { ...model, values }]] : [];
+  });
+  const known = ['type', 'handling', 'horizon_months'].every((key) => !params.has(key));
+  if (known && JSON.stringify(filters) === JSON.stringify(Object.entries(asked))) return null;
+  if (filters.length > 0) next.set('filters', JSON.stringify(Object.fromEntries(filters))); else next.delete('filters');
+  next.delete('horizon');
+  if (horizonFromSearch(params) !== 12) next.set('horizon', String(horizonFromSearch(params)));
+  return `?${next}`;
 }
-
-const NO_TYPES: readonly ActionType[] = [];
-
-type View = 'deadlines' | 'gaps';
 
 type ServerRef = { id: string; name: string; reference: string | null };
 type ApplicationRef = { id: string; name: string; reference: string | null };
@@ -84,9 +113,6 @@ export type ActionRef = {
   /** How many of the row's servers it is linked to; null for an application or a piece of hardware. */
   server_count: number | null;
 };
-/** An open project or request linked to the item or its servers, not attached to the deadline. */
-export type OtherActionRef = Omit<ActionRef, 'source'>;
-
 export type DeadlineRow = {
   key: string;
   type: DeadlineType;
@@ -98,7 +124,7 @@ export type DeadlineRow = {
   date: string;
   standard_support_end: string | null;
   extended_support_end: string | null;
-  state: 'out_of_support' | 'extended_support' | 'upcoming';
+  state: (typeof DEADLINE_STATES)[number];
   server_count: number;
   servers: ServerRef[];
   application_count: number | null;
@@ -108,14 +134,17 @@ export type DeadlineRow = {
   /** How many more deal with it, which the person may not read. */
   hidden_actions: number | null;
   /** The other open projects and requests linked to the item or its servers: they do not count. */
-  other_actions: OtherActionRef[] | null;
-  action_state: Exclude<HandlingFilter, 'uncovered'> | 'planned' | 'hidden' | null;
+  other_actions: Array<Omit<ActionRef, 'source'>> | null;
+  action_state: (typeof ACTION_STATES)[number] | null;
   /** The servers of a version that nothing attached is linked to; null for an application or a piece of hardware, or when it cannot be known. */
   uncovered_servers: ServerRef[] | null;
 };
 
 /** The servers left out of what is planned: with nothing planned, the row says so already. */
 const leftOut = (row: DeadlineRow) => (row.action_state === 'none' ? [] : row.uncovered_servers ?? []);
+
+/** The date a deadline is shown at: in extended support, the standard end that passed. */
+const shownEnd = (row: DeadlineRow) => (row.state === 'extended_support' ? row.standard_support_end ?? row.date : row.date);
 
 export type GapRow = {
   key: string;
@@ -127,10 +156,12 @@ export type GapRow = {
   related_type: 'asset' | 'application' | null;
   related_id: string | null;
   related_name: string | null;
+  related_reference: string | null;
   version: string | null;
 };
 
 const ENDPOINT = '/technologies/reports/end-of-support';
+const OPEN_ROW = ['technologies', 'end-of-support', 'open-row'];
 
 /** Report types that share a record page: an operating system is a technology, hardware is an asset. */
 const RECORD_ITEM = {
@@ -148,39 +179,6 @@ function recordPath(type: string, id: string | null, reference?: string | null):
   return itemType && key ? buildItemPath(itemType, key) : null;
 }
 
-/** Dense table chrome, as `RelationsTable`: 12/500 tertiary headers, 13px cells, horizontal borders only. */
-function useTableSx() {
-  const theme = useTheme();
-  return {
-    width: '100%',
-    borderCollapse: 'collapse',
-    tableLayout: 'fixed',
-    '& th': {
-      fontSize: 12,
-      fontWeight: 500,
-      color: 'kanap.text.tertiary',
-      textAlign: 'left',
-      p: '0 8px 6px 0',
-      borderBottom: `1px solid ${theme.palette.kanap.border.default}`,
-    },
-    '& td': {
-      fontSize: 13,
-      color: 'kanap.text.primary',
-      p: '7px 8px 7px 0',
-      borderBottom: `1px solid ${theme.palette.kanap.border.soft}`,
-      whiteSpace: 'nowrap',
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      verticalAlign: 'top',
-    },
-    '& .r': { textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
-    '& tbody tr.row:hover td': { backgroundColor: theme.palette.kanap.bg.hover },
-    '& tbody tr.row': { cursor: 'pointer' },
-    '& tbody tr.row:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
-    '& tbody tr.detail td': { whiteSpace: 'normal', backgroundColor: theme.palette.kanap.bg.drawer, p: '10px 12px 12px 28px' },
-  } as const;
-}
-
 /** The report's states in the shared table of support states (`utils/supportState.ts`). */
 const SUPPORT_STATE_OF: Record<DeadlineRow['state'], SupportState> = {
   out_of_support: 'ended',
@@ -188,25 +186,18 @@ const SUPPORT_STATE_OF: Record<DeadlineRow['state'], SupportState> = {
   upcoming: 'ending_soon',
 };
 
-/** The state of a deadline. The extended support says until when it runs: the date column holds the standard end. */
-function StateCell({ state, extendedEnd }: { state: DeadlineRow['state']; extendedEnd: string | null }) {
+/** A business reference and a name in one line. */
+const named = (reference: string | null, name: string | null) => <>{reference && <RelationRef>{reference}</RelationRef>}{reference && name && ' '}{name}</>;
+
+/** The state of a deadline. The extended support says until when it runs, on hover in the list, in full in the panel: the date shown is the standard end. */
+function StateMark({ row, inFull = false }: { row: DeadlineRow; inFull?: boolean }) {
   const { t } = useTranslation('it');
   const locale = useLocale();
   const theme = useTheme();
-  const color = supportStateColor(SUPPORT_STATE_OF[state], theme);
-  return (
-    <Box component="span" sx={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '6px', fontWeight: 500, color }}>
-      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-        <StatusDot color={color} />
-        {t(`pages.endOfSupport.states.${state}`)}
-      </Box>
-      {state === 'extended_support' && extendedEnd && (
-        <Box component="span" sx={{ fontWeight: 400, color: 'kanap.text.tertiary' }}>
-          {t('pages.endOfSupport.extendedUntil', { date: formatShortDate(extendedEnd, locale) })}
-        </Box>
-      )}
-    </Box>
-  );
+  const until = row.state === 'extended_support' && row.extended_support_end
+    ? t('pages.endOfSupport.extendedUntil', { date: formatShortDate(row.extended_support_end, locale) }) : null;
+  const mark = <Mark color={supportStateColor(SUPPORT_STATE_OF[row.state], theme)}>{t(`pages.endOfSupport.states.${row.state}`)}</Mark>;
+  return inFull ? <>{mark}{' '}{until}</> : <TextTooltip title={until}>{mark}</TextTooltip>;
 }
 
 const STATUS_COLORS: Record<ActionType, Record<string, string>> = { project: PROJECT_STATUS_COLORS, request: REQUEST_STATUS_COLORS, task: TASK_STATUS_COLORS };
@@ -219,14 +210,6 @@ function useEndText() {
   return ({ type, end }: Pick<ActionRef, 'type' | 'end'>) => (end
     ? t(`pages.endOfSupport.detail.${keys[type][0]}`, { date: formatShortDate(end, locale) })
     : t(`pages.endOfSupport.detail.${keys[type][1]}`));
-}
-
-function ActionLink({ action }: { action: Pick<ActionRef, 'type' | 'reference' | 'name'> }) {
-  return (
-    <RecordLink to={buildItemPath(action.type, action.reference)}>
-      <RelationRef>{action.reference}</RelationRef>{' '}{action.name}
-    </RecordLink>
-  );
 }
 
 /** What is attached to the deadline for this line: itself, or the request or the task it came out of. */
@@ -254,115 +237,93 @@ function Mark({ color, children }: { color: string; children: React.ReactNode })
   );
 }
 
-/**
- * What deals with a deadline: the one record, or how many of each kind (the open row lists them),
- * then what the state adds: a request still to be converted, an end too late, servers left out, what
- * the person may not read. The "+" attaches one more.
- */
-function HandlingCell({ row, rowActions }: { row: DeadlineRow; rowActions: RowActions }) {
+/** What the page may do with each row, for the cells of the grid. */
+const RowActionsContext = createContext<(row: DeadlineRow) => RowActions>(() => null);
+
+function AttachButton({ rowActions }: { rowActions: NonNullable<RowActions> }) {
   const { t } = useTranslation('it');
-  const { palette } = useTheme();
+  return (
+    <Tooltip title={t('pages.endOfSupport.actions.attach')}>
+      {/* A disabled button fires no events: the wrapper keeps the tooltip, and the click from opening the row. */}
+      <span data-row-action="">
+        <IconButton
+          size="small"
+          aria-label={t('pages.endOfSupport.actions.attach')}
+          disabled={rowActions.busy}
+          onClick={(event) => rowActions.pick(event.currentTarget)}
+          sx={{ p: '2px', color: 'kanap.text.tertiary', '&:hover': { color: 'primary.main' } }}
+        >
+          <AddIcon sx={{ fontSize: 16 }} />
+        </IconButton>
+      </span>
+    </Tooltip>
+  );
+}
+
+/** What the state of a deadline adds to what deals with it: a request still to be converted, an end too late, servers left out, what the person may not read. */
+function ActionMarks({ row }: { row: DeadlineRow }) {
+  const { t } = useTranslation('it');
   const theme = useTheme();
-  const endText = useEndText();
-  const actions = row.actions ?? [];
-  const hidden = row.hidden_actions ?? 0;
+  const warning = supportStateColor('ending_soon', theme);
   const uncovered = leftOut(row).length;
-  const [first] = actions;
+  return (
+    <>
+      {row.action_state === 'none' && <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.actionStates.none')}</Box>}
+      {(row.action_state === 'late' || row.action_state === 'requested') && (
+        <Mark color={row.action_state === 'late' ? warning : getDotColor('info', theme.palette.mode)}>{t(`pages.endOfSupport.actionStates.${row.action_state}`)}</Mark>
+      )}
+      {uncovered > 0 && <Mark color={warning}>{t('pages.endOfSupport.uncoveredCount', { count: uncovered })}</Mark>}
+      {!!row.hidden_actions && <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.hiddenCount', { count: row.hidden_actions })}</Box>}
+    </>
+  );
+}
+
+/**
+ * What deals with a deadline: the one record (its reference alone before the marks of its state), or how
+ * many of each kind. The panel lists them. The "+" attaches one more.
+ */
+function HandlingCell({ data }: ICellRendererParams<DeadlineRow>) {
+  const row = data!;
+  const { t } = useTranslation('it');
+  const endText = useEndText();
+  const rowActions = useContext(RowActionsContext)(row);
+  const actions = row.actions ?? [];
+  const uncovered = leftOut(row).length;
+  const marked = row.action_state === 'late' || row.action_state === 'requested' || uncovered > 0 || !!row.hidden_actions;
   const counts = ACTION_TYPES.flatMap((type) => {
     const count = actions.filter((action) => action.type === type).length;
     return count > 0 ? [t(`pages.endOfSupport.actionCount.${type}`, { count })] : [];
   }).reverse();
-  const mark = row.action_state === 'late' ? supportStateColor('ending_soon', theme)
-    : row.action_state === 'requested' ? getDotColor('info', palette.mode) : null;
   return (
-    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1, minWidth: 0 }}>
-        {row.action_state === 'none' && <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.actionStates.none')}</Box>}
-        {actions.length === 1 && (
-          <TextTooltip cutOnly title={`${first.reference} ${first.name}`} sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            <ActionLink action={first} />
-          </TextTooltip>
-        )}
-        {actions.length > 1 && <span>{counts.join(', ')}</span>}
-        {mark && (
-          <TextTooltip
-            title={actions.map((action) => (actions.length === 1 ? endText(action) : `${action.reference} ${endText(action)}`)).join('\n')}
-            sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, color: mark }}
-          >
-            <StatusDot color={mark} />
-            {t(`pages.endOfSupport.actionStates.${row.action_state}`)}
-          </TextTooltip>
-        )}
-        {uncovered > 0 && <Mark color={supportStateColor('ending_soon', theme)}>{t('pages.endOfSupport.uncoveredCount', { count: uncovered })}</Mark>}
-        {hidden > 0 && <Box component="span" sx={{ whiteSpace: 'normal', color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.hiddenCount', { count: hidden })}</Box>}
-      </Box>
-      {rowActions && (
-        <Tooltip title={t('pages.endOfSupport.actions.attach')}>
-          {/* A disabled button fires no events: the wrapper keeps the tooltip, and the row closed. */}
-          <Box component="span" onClick={(event) => event.stopPropagation()} sx={{ display: 'inline-flex', '@media print': { display: 'none' } }}>
-            <IconButton
-              size="small"
-              aria-label={t('pages.endOfSupport.actions.attach')}
-              disabled={rowActions.busy}
-              onClick={(event) => rowActions.pick(event.currentTarget)}
-              sx={{ p: '2px', my: '-1px', color: 'kanap.text.tertiary', '&:hover': { color: 'primary.main' } }}
-            >
-              <AddIcon sx={{ fontSize: 16 }} />
-            </IconButton>
-          </Box>
-        </Tooltip>
-      )}
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+      <TextTooltip
+        title={[
+          ...actions.map((action) => `${action.reference} ${action.name}: ${endText(action)}`),
+          ...(row.action_state === 'late' || row.action_state === 'requested' ? [t(`pages.endOfSupport.actionStates.${row.action_state}`)] : []),
+          ...(uncovered > 0 ? [t('pages.endOfSupport.uncoveredCount', { count: uncovered })] : []),
+        ].join('\n')}
+        sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', '& > :not(:last-child)': { mr: 1 } }}
+      >
+        {actions.length > 0 && <span>{actions.length === 1 ? named(actions[0].reference, marked ? null : actions[0].name) : counts.join(', ')}</span>}
+        <ActionMarks row={row} />
+      </TextTooltip>
+      {rowActions && <AttachButton rowActions={rowActions} />}
     </Box>
-  );
-}
-
-/** A neutral link (an item, a server, an application): underline and teal on hover only. */
-function RecordLink({ to, children }: { to: string; children: React.ReactNode }) {
-  return (
-    <MLink
-      component={RouterLink}
-      to={to}
-      underline="hover"
-      onClick={(event: React.MouseEvent) => event.stopPropagation()}
-      sx={{ color: 'kanap.text.primary', fontSize: 13, '&:hover': { color: 'primary.main' } }}
-    >
-      {children}
-    </MLink>
   );
 }
 
 function LineButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <TextTooltip asChild title={label}>
-      <IconButton size="small" disabled={disabled} aria-label={label} onClick={onClick} sx={{ p: '2px', my: '-2px', color: 'kanap.text.tertiary' }}>
+      <IconButton size="small" disabled={disabled} aria-label={label} onClick={onClick} sx={{ p: '2px', color: 'kanap.text.tertiary' }}>
         {children}
       </IconButton>
     </TextTooltip>
   );
 }
 
-function DetailTitle({ children }: { children: string }) {
-  return <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 0.5 }}>{children}</Typography>;
-}
-
-function DetailList({ title, children }: { title: string; children: React.ReactNode[] }) {
-  return (
-    <Box sx={{ minWidth: 0 }}>
-      <DetailTitle>{title}</DetailTitle>
-      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-        {children.map((child, index) => <li key={index}>{child}</li>)}
-      </Box>
-    </Box>
-  );
-}
-
-/** Projects, requests and tasks of an open row, one per line: name, status, end, where it comes from, and its action. */
-function ActionList({ title, actions, serverCount, control }: {
-  title: string;
-  actions: ActionRef[];
-  serverCount: number;
-  control?: (action: ActionRef) => React.ReactNode;
-}) {
+/** Projects, requests and tasks of the open deadline: name and action, then status, end, servers linked and where it comes from. */
+function ActionList({ actions, serverCount, control }: { actions: ActionRef[]; serverCount: number; control?: (action: ActionRef) => React.ReactNode }) {
   const { t } = useTranslation(['it', 'portfolio']);
   const { palette } = useTheme();
   const endText = useEndText();
@@ -372,28 +333,23 @@ function ActionList({ title, actions, serverCount, control }: {
     return null;
   };
   return (
-    <Box sx={{ minWidth: 0, gridColumn: '1 / -1' }}>
-      <DetailTitle>{title}</DetailTitle>
-      <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: 'fit-content(420px) repeat(4, max-content) 1fr', columnGap: 3, rowGap: '2px' }}>
-        {actions.map((action) => {
-          const color = getDotColor(STATUS_COLORS[action.type][action.status], palette.mode);
-          return (
-            <Box component="li" key={action.id} sx={{ display: 'grid', gridColumn: '1 / -1', gridTemplateColumns: 'subgrid', alignItems: 'baseline' }}>
-              <span><ActionLink action={action} /></span>
-              <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 500, color }}>
-                <StatusDot color={color} />
+    <Box component="ul" sx={{ ...listSx, gap: 1 }}>
+      {actions.map((action) => (
+        <Box component="li" key={action.id} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <RecordLink to={buildItemPath(action.type, action.reference)}>{named(action.reference, action.name)}</RecordLink>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, color: 'kanap.text.secondary' }}>
+              <Mark color={getDotColor(STATUS_COLORS[action.type][action.status], palette.mode)}>
                 {t(`portfolio:statuses.${action.type}.${action.status}`, { defaultValue: action.status })}
-              </Box>
-              <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{endText(action)}</Box>
-              <Box component="span" sx={{ color: 'kanap.text.secondary' }}>
-                {action.server_count != null && serverCount > 0 && t('pages.endOfSupport.detail.linkedServers', { linked: action.server_count, count: serverCount })}
-              </Box>
-              <Box component="span" sx={{ color: 'kanap.text.secondary' }}>{origin(action)}</Box>
-              <Box component="span" sx={{ '@media print': { display: 'none' } }}>{control?.(action)}</Box>
+              </Mark>
+              <span>{endText(action)}</span>
+              {action.server_count != null && serverCount > 0 && <span>{t('pages.endOfSupport.detail.linkedServers', { linked: action.server_count, count: serverCount })}</span>}
+              {origin(action) && <span>{origin(action)}</span>}
             </Box>
-          );
-        })}
-      </Box>
+          </Box>
+          {control?.(action)}
+        </Box>
+      ))}
     </Box>
   );
 }
@@ -410,94 +366,106 @@ function touchedBy(row: DeadlineRow): { servers: ServerRef[]; applications: Appl
   };
 }
 
-function DeadlineDetail({ servers, applications, uncovered, actions, otherActions, serverCount, rowActions }: ReturnType<typeof touchedBy> & {
-  uncovered: ServerRef[];
-  actions: ActionRef[];
-  otherActions: OtherActionRef[];
-  serverCount: number;
-  rowActions: RowActions;
-}) {
-  const { t } = useTranslation('it');
+/** One deadline in the side panel: what deals with it, what is only linked, the servers and the applications it touches. */
+function DeadlineDetail({ row, rowActions, error, onClose }: { row: DeadlineRow; rowActions: RowActions; error: string | null; onClose: () => void }) {
+  const { t } = useTranslation(['it', 'common']);
   const theme = useTheme();
+  const locale = useLocale();
   const { hasLevel } = useAuth();
-  const left = new Set(uncovered.map((server) => server.id));
+  const { servers, applications } = touchedBy(row);
+  const left = new Set(leftOut(row).map((server) => server.id));
+  const own = recordPath(row.type, row.item_id, row.item_reference);
+  const name = named(row.item_reference, row.item_name);
+  const canLink = (action: ActionRef) => action.server_count !== null && action.server_count < row.server_count && hasLevel(FAMILIES[action.type].resource, FAMILIES[action.type].edit);
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 3 }}>
-      {actions.length > 0 && (
-        <ActionList
-          title={t('pages.endOfSupport.detail.actions')}
-          actions={actions}
-          serverCount={serverCount}
-          control={rowActions ? (action) => {
-            const { type, id, reference } = attachedOf(action);
-            const short = action.server_count !== null && action.server_count < serverCount && hasLevel(FAMILIES[action.type].resource, FAMILIES[action.type].edit);
-            return (
-              <Box component="span" sx={{ display: 'inline-flex', gap: '4px' }}>
-                {short && (
-                  <LineButton label={t('pages.endOfSupport.dialog.linkTitle', { name: action.reference })} disabled={rowActions.busy} onClick={() => rowActions.link(action)}>
-                    <AddLinkIcon sx={{ fontSize: 16 }} />
-                  </LineButton>
-                )}
-                {/* Came out of a request or a task the person may not read: not theirs to detach. */}
-                {id && (
-                  <LineButton label={t('pages.endOfSupport.actions.detach', { name: reference })} disabled={rowActions.busy} onClick={() => rowActions.detach({ type, id })}>
-                    <CloseIcon sx={{ fontSize: 16 }} />
-                  </LineButton>
-                )}
-              </Box>
-            );
-          } : undefined}
-        />
-      )}
-      {otherActions.length > 0 && (
-        <ActionList
-          title={t('pages.endOfSupport.detail.otherActions')}
-          actions={otherActions}
-          serverCount={serverCount}
-          control={rowActions ? (action) => (
-            <Button
-              variant="action"
-              size="small"
-              disabled={rowActions.busy}
-              aria-label={t('pages.endOfSupport.actions.attachNamed', { name: action.reference })}
-              onClick={() => rowActions.attach(action)}
-            >
-              {t('pages.endOfSupport.actions.attachThis')}
-            </Button>
-          ) : undefined}
-        />
-      )}
-      {servers.length > 0 && (
-        <DetailList title={t('pages.endOfSupport.detail.servers')}>
-          {servers.map((server) => (
-            <Box component="span" key={server.id} sx={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1.5 }}>
-              <RecordLink to={recordPath('asset', server.id, server.reference)!}>{server.name}</RecordLink>
-              {left.has(server.id) && <Mark color={supportStateColor('ending_soon', theme)}>{t('pages.endOfSupport.detail.uncovered')}</Mark>}
+    <Box sx={detailDrawerShellSx} role="region" aria-label={row.item_name}>
+      <Stack direction="row" alignItems="flex-start" justifyContent="space-between" sx={detailDrawerHeaderSx}>
+        <Box sx={{ minWidth: 0, pt: '2px', fontSize: 13 }}>
+          <Typography component="h2" sx={{ fontSize: 14, fontWeight: 500, lineHeight: 1.3 }}>
+            {own ? <RecordLink to={own}>{name}</RecordLink> : name}{' '}{row.version ?? (row.milestone && t(`pages.endOfSupport.milestones.${row.milestone}`))}
+          </Typography>
+          <Box sx={{ mt: 0.5 }}>{formatShortDate(shownEnd(row), locale)}{' '}<StateMark row={row} inFull /></Box>
+        </Box>
+        <IconButton aria-label={t('common:buttons.close')} onClick={onClose} sx={detailCloseButtonSx}><CloseIcon fontSize="small" /></IconButton>
+      </Stack>
+      <Box sx={{ ...detailDrawerBodySx, display: 'flex', flexDirection: 'column', gap: 3 }}>
+        {error && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger' }}>{error}</Typography>}
+        {row.actions && (
+          <DetailBlock title={t('pages.endOfSupport.detail.actions')}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.5, mb: 0.5, fontSize: 13 }}>
+              <ActionMarks row={row} />
+              {rowActions && <AttachButton rowActions={rowActions} />}
             </Box>
-          ))}
-        </DetailList>
-      )}
-      {applications.length > 0 && (
-        <DetailList title={t('pages.endOfSupport.detail.applications')}>
-          {applications.map((app) => (
-            <RecordLink key={app.id} to={recordPath('application', app.id, app.reference)!}>
-              {app.reference && <><RelationRef>{app.reference}</RelationRef>{' '}</>}
-              {app.name}
-            </RecordLink>
-          ))}
-        </DetailList>
-      )}
+            <ActionList
+              actions={row.actions}
+              serverCount={row.server_count}
+              control={rowActions ? (action) => {
+                const { type, id, reference } = attachedOf(action);
+                return (
+                  <Box component="span" sx={{ display: 'inline-flex', gap: '4px' }}>
+                    {canLink(action) && (
+                      <LineButton label={t('pages.endOfSupport.dialog.linkTitle', { name: action.reference })} disabled={rowActions.busy} onClick={() => rowActions.link(action)}>
+                        <AddLinkIcon sx={{ fontSize: 16 }} />
+                      </LineButton>
+                    )}
+                    {/* Came out of a request or a task the person may not read: not theirs to detach. */}
+                    {id && (
+                      <LineButton label={t('pages.endOfSupport.actions.detach', { name: reference })} disabled={rowActions.busy} onClick={() => rowActions.detach({ type, id })}>
+                        <CloseIcon sx={{ fontSize: 16 }} />
+                      </LineButton>
+                    )}
+                  </Box>
+                );
+              } : undefined}
+            />
+          </DetailBlock>
+        )}
+        {!!row.other_actions?.length && (
+          <DetailBlock title={t('pages.endOfSupport.detail.otherActions')}>
+            <ActionList
+              actions={row.other_actions}
+              serverCount={row.server_count}
+              control={rowActions ? (action) => (
+                <Button
+                  variant="action"
+                  size="small"
+                  disabled={rowActions.busy}
+                  aria-label={t('pages.endOfSupport.actions.attachNamed', { name: action.reference })}
+                  onClick={() => rowActions.attach(action)}
+                >
+                  {t('pages.endOfSupport.actions.attachThis')}
+                </Button>
+              ) : undefined}
+            />
+          </DetailBlock>
+        )}
+        {servers.length > 0 && (
+          <DetailBlock title={t('pages.endOfSupport.detail.servers')}>
+            <Box component="ul" sx={listSx}>
+              {servers.map((server) => (
+                <li key={server.id}>
+                  <RecordLink to={recordPath('asset', server.id, server.reference)!}>{server.name}</RecordLink>{' '}
+                  {left.has(server.id) && <Mark color={supportStateColor('ending_soon', theme)}>{t('pages.endOfSupport.detail.uncovered')}</Mark>}
+                </li>
+              ))}
+            </Box>
+          </DetailBlock>
+        )}
+        {applications.length > 0 && (
+          <DetailBlock title={t('pages.endOfSupport.detail.applications')}>
+            <Box component="ul" sx={listSx}>
+              {applications.map((app) => (
+                <li key={app.id}>
+                  <RecordLink to={recordPath('application', app.id, app.reference)!}>{named(app.reference, app.name)}</RecordLink>
+                </li>
+              ))}
+            </Box>
+          </DetailBlock>
+        )}
+      </Box>
     </Box>
   );
 }
-
-/**
- * The widths of the columns before "Handled by" and after it; the item takes what is left, shared
- * with it. With that column the others tighten so that a 1,280 px screen holds
- * them all: the state then grows with the window, the end of extended support going under it first.
- */
-const WIDTHS = { type: 140, version: 140, date: 110, state: 260, servers: 80, applications: 100 } as const;
-const WIDTHS_WITH_HANDLING = { type: 100, version: 120, date: 84, state: 'clamp(150px, 34vw - 285px, 260px)', servers: 72, applications: 88 } as const;
 
 /** How each family is searched, created and linked from the report. `dated`: the field that takes the date of the deadline; `edit`: the level its links ask for. */
 const FAMILIES = {
@@ -566,7 +534,7 @@ async function addLinks({ type, id }: RecordIds, links: DeadlineLinks, held: Dea
  * Attaching a project, a request or a task to a row, or detaching it: one of the list, or a new one
  * with the servers and the applications of the row it deals with. Each change is saved at once.
  */
-function useDeadlineActions() {
+function useDeadlineActions(onChanged: () => void) {
   const { t } = useTranslation(['it', 'errors']);
   const { profile } = useAuth();
   const queryClient = useQueryClient();
@@ -585,7 +553,8 @@ function useDeadlineActions() {
     }
     // The next search leaves out what was attached and offers what was created, and the lists and records opened next show it.
     void queryClient.invalidateQueries({ refetchType: 'none' });
-    await queryClient.invalidateQueries({ queryKey: ['technologies', 'end-of-support'] });
+    onChanged();
+    await queryClient.invalidateQueries({ queryKey: OPEN_ROW });
     setBusy(false);
     return done;
   };
@@ -594,6 +563,7 @@ function useDeadlineActions() {
   return {
     busy,
     error,
+    forgetError: () => setError(null),
     attach: (row: DeadlineRow, action: RecordIds) => run(() => post(row, action), 'pages.endOfSupport.actions.attachFailed'),
     detach: (row: DeadlineRow, { type, id }: RecordIds) => run(() => api.delete(`${address(row)}/${type}/${id}`), 'pages.endOfSupport.actions.detachFailed'),
     /** Refused before the record exists, the window keeps what was typed; after, the page says what is missing. */
@@ -632,16 +602,146 @@ function useDeadlineActions() {
   };
 }
 
-function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
-  rows: DeadlineRow[];
-  applicationsVisible: boolean;
-  /** The families the person reads: none, no column. */
-  actionTypes: readonly ActionType[];
-  links: ReturnType<typeof useDeadlineActions>;
-}) {
-  const { t } = useTranslation(['it', 'common']);
+/** A column of choices, several at once, each in the words of the cells. */
+const choiceColumn = <T extends string>(options: readonly T[], label: (option: T) => string) => ({
+  filter: CheckboxSetFilter,
+  floatingFilterComponent: CheckboxSetFloatingFilter,
+  filterParams: { choices: options, getValues: async () => options.map((value) => ({ value, label: label(value) })), searchable: false },
+});
+/** The choices of a reader of the applications, or those that say nothing of them: a choice that finds nothing would read as "none". */
+const readChoices = <T extends string>(options: readonly T[], applicationsVisible: boolean) =>
+  options.filter((option) => applicationsVisible || (option !== 'application' && !GAP_KINDS_OF_APPLICATIONS.includes(option)));
+const namesOf = (records: Array<{ name: string }> | null) => (records ?? []).map(({ name }) => name).join(', ');
+
+function useDeadlineColumns(applicationsVisible: boolean, handlingVisible: boolean): EnhancedColDef<DeadlineRow>[] {
+  const { t } = useTranslation('it');
   const locale = useLocale();
+  return useMemo(() => {
+    const type = (option: DeadlineType) => t(`pages.endOfSupport.types.${option}`);
+    const state = (option: DeadlineRow['state']) => t(`pages.endOfSupport.states.${option}`);
+    const header = (key: string) => t(`pages.endOfSupport.columns.${key}`);
+    const date = { ...DATE_COLUMN_FILTER, valueFormatter: ({ value }: { value?: string | null }) => (value ? formatShortDate(value, locale) : '') };
+    const number = { filter: 'agNumberColumnFilter', type: 'rightAligned', width: 82 };
+    const names = { sortable: false, defaultHidden: true, width: 260 };
+    const lastEnd = (row?: DeadlineRow) => (row?.actions ?? []).reduce<string | null>((last, { end }) => (end && (!last || end > last) ? end : last), null);
+    // The columns shown by default fit a window of 1,280 px (1,027 px of list), headers, types, states and dates whole
+    // in the four languages: the item and what handles it share the rest.
+    return [
+      { colId: 'subject_type', field: 'type', headerName: header('type'), width: 164, ...choiceColumn(readChoices(DEADLINE_TYPES, applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => type(data!.type) },
+      { colId: 'subject_name', field: 'item_name', headerName: header('item'), flex: 3, minWidth: 134, required: true, cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => named(data!.item_reference, data!.item_name) },
+      {
+        field: 'version', headerName: header('version'), width: 92,
+        cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => (data!.version ?? (data!.milestone && <Box component="span" sx={quietSx}>{t(`pages.endOfSupport.milestones.${data!.milestone}`)}</Box>)),
+      },
+      { field: 'date', headerName: header('date'), width: 160, ...date, valueGetter: ({ data }) => data && shownEnd(data) },
+      { field: 'state', headerName: header('state'), width: 159, ...choiceColumn(DEADLINE_STATES, state), cellRenderer: ({ data }: ICellRendererParams<DeadlineRow>) => <StateMark row={data!} /> },
+      ...(handlingVisible ? [{
+        field: 'action_state' as const, headerName: header('handling'), flex: 5, minWidth: 134, cellRenderer: HandlingCell,
+        ...choiceColumn(HANDLING_FILTER, (option) => t(`pages.endOfSupport.actionStates.${option}`)),
+      }] : []),
+      { field: 'server_count', headerName: header('servers'), ...number },
+      ...(applicationsVisible ? [{ field: 'application_count' as const, headerName: header('applications'), ...number, width: 102 }] : []),
+      { field: 'extended_support_end', headerName: header('extendedEnd'), width: 180, defaultHidden: true, ...date },
+      { colId: 'servers', headerName: header('serverNames'), ...names, valueGetter: ({ data }) => data && namesOf(data.servers) },
+      ...(applicationsVisible ? [{ colId: 'applications', headerName: header('applicationNames'), ...names, valueGetter: ({ data }: { data?: DeadlineRow }) => data && namesOf(data.applications) }] : []),
+      ...(handlingVisible ? [
+        { colId: 'action_end', headerName: header('latestEnd'), width: 170, defaultHidden: true, ...date, valueGetter: ({ data }: { data?: DeadlineRow }) => lastEnd(data) },
+        { colId: 'uncovered_servers', headerName: t('pages.endOfSupport.actionStates.uncovered'), ...names, valueGetter: ({ data }: { data?: DeadlineRow }) => data && namesOf(data.uncovered_servers) },
+      ] : []),
+    ];
+  }, [applicationsVisible, handlingVisible, locale, t]);
+}
+
+function useGapColumns(applicationsVisible: boolean): EnhancedColDef<GapRow>[] {
+  const { t } = useTranslation('it');
+  return useMemo(() => {
+    const gap = (option: string) => t(`pages.endOfSupport.gaps.${option}`);
+    const type = (option: string) => t(option === 'asset' ? 'workspace.application.relations.types.asset' : `pages.endOfSupport.types.${option}`);
+    const header = (key: string) => t(`pages.endOfSupport.columns.${key}`);
+    return [
+      { field: 'gap', headerName: header('missing'), width: 380, ...choiceColumn(readChoices(GAP_KINDS, applicationsVisible), gap), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => gap(data!.gap) },
+      { field: 'subject_name', headerName: header('record'), flex: 4, minWidth: 250, required: true, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.subject_reference, data!.subject_name) },
+      { colId: 'related', field: 'related_name', headerName: header('linkedTo'), flex: 3, minWidth: 200, cellRenderer: ({ data }: ICellRendererParams<GapRow>) => named(data!.related_reference, data!.related_name) },
+      { field: 'version', headerName: header('version'), width: 140 },
+      {
+        field: 'subject_type', headerName: header('recordType'), width: 150, defaultHidden: true,
+        ...choiceColumn(readChoices(['application', 'asset', 'technology'], applicationsVisible), type), cellRenderer: ({ data }: ICellRendererParams<GapRow>) => type(data!.subject_type),
+      },
+    ];
+  }, [applicationsVisible, t]);
+}
+
+/** What the grid asks for, to compare a state of it with a request it sent. */
+const askedKey = (sort: unknown, q: unknown, filters: Record<string, unknown> | null | undefined) =>
+  JSON.stringify([sort, q || '', Object.entries(filters ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
+
+/** The error line of the grid, which tells the page that the rows asked for are not on screen. */
+function LoadError({ error, onShown }: { error: Error; onShown: () => void }) {
+  const { t } = useTranslation(['common', 'errors']);
+  useEffect(onShown, [error, onShown]);
+  return <Alert severity="error">{getApiErrorMessage(error, t, t('common:messages.loadFailed'))}</Alert>;
+}
+
+const DEADLINE_SORT = { field: 'date', direction: 'ASC' } as const;
+const GAP_SORT = { field: 'gap', direction: 'ASC' } as const;
+const rowKey = (row: { key: string }) => row.key;
+/** The controls of a cell, a disabled one included. */
+const ROW_ACTION = 'button, [data-row-action]';
+/** Opens a row on a click, or on Enter in one of its cells; a button of the cell keeps its own. */
+const opening = <T,>(open: (row: T) => void) => ({
+  onCellClicked: ({ data, event }: { data?: T; event?: Event | null }) => { if (data && !(event?.target as HTMLElement | null)?.closest?.(ROW_ACTION)) open(data); },
+  onGridApiReady: (grid: any) => grid.addEventListener('cellKeyDown', ({ data, event }: { data?: T; event?: KeyboardEvent }) => {
+    if (data && event?.key === 'Enter' && !(event.target as HTMLElement).closest(ROW_ACTION)) open(data);
+  }),
+});
+
+/**
+ * The "End of support" report: what reaches or has reached its end of support within a horizon and
+ * what it touches, and the missing data that keeps it from answering, each a list filtered, sorted
+ * and exported by the server.
+ */
+export default function EndOfSupportReportPage() {
+  const { t, i18n } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const allowed = hasLevel('infrastructure', 'reader');
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'gaps' ? 'gaps' : 'deadlines';
+  const horizon = horizonFromSearch(params);
+  const horizonParams = useMemo(() => ({ horizon_months: horizon }), [horizon]);
+  // What the person reads, as the last answer says it: a Business Contributor reads less than their level.
+  const [reads, setReads] = useState<{ applications_visible: boolean; action_types?: ActionType[] } | null>(null);
+  const applicationsVisible = reads?.applications_visible ?? hasLevel('applications', 'reader');
+  const actionTypes = reads?.action_types ?? ACTION_TYPES.filter((type) => hasLevel(FAMILIES[type].resource, 'reader'));
+  const handlingVisible = actionTypes.length > 0;
+  const columns = useDeadlineColumns(applicationsVisible, handlingVisible);
+  const gapColumns = useGapColumns(applicationsVisible);
+
+  // Its rows open records (a request approved, a server corrected) that change it: read again on the return from another tab.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return;
+      refresh();
+      void queryClient.invalidateQueries({ queryKey: OPEN_ROW });
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    return () => document.removeEventListener('visibilitychange', onReturn);
+  }, [queryClient, refresh]);
+
+  const links = useDeadlineActions(refresh);
+  const [opened, setOpened] = useState<DeadlineRow | null>(null);
+  // The open row as the list gave it, read alone after a change: it may have left the filters or the page of the list.
+  const { data: openRow = opened } = useQuery({
+    queryKey: [...OPEN_ROW, opened?.key, horizon],
+    queryFn: async () => (await api.get<{ items: DeadlineRow[] }>(ENDPOINT, { params: { ...horizonParams, key: opened!.key } })).data.items[0] ?? opened,
+    enabled: !!opened,
+    initialData: opened ?? undefined,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
   const [picking, setPicking] = useState<{ row: DeadlineRow; anchor: HTMLElement } | null>(null);
   // The window: a record to create, or servers and applications to link to one already attached.
   const [asked, setAsked] = useState<{ row: DeadlineRow } & ({ create: ActionType; name: string } | { link: ActionRef; held: ReadonlySet<string> }) | null>(null);
@@ -651,7 +751,6 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
     const held = await links.held(action);
     if (held) ask({ row, link: action, held });
   };
-  const handlingVisible = actionTypes.length > 0;
   const actionsOf = (row: DeadlineRow): RowActions => (
     handlingVisible && hasLevel(row.type === 'application' ? 'applications' : 'infrastructure', 'member')
       ? {
@@ -664,338 +763,162 @@ function DeadlinesTable({ rows, applicationsVisible, actionTypes, links }: {
       : null
   );
   const newName = (row: DeadlineRow) => t('pages.endOfSupport.actions.newName', { name: [row.item_name, row.version].filter(Boolean).join(' ') });
-  const sx = useTableSx();
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const toggle = (key: string) => setOpen((prev) => {
-    const next = new Set(prev);
-    if (next.has(key)) next.delete(key); else next.add(key);
-    return next;
-  });
-  const columns = 7 + (applicationsVisible ? 1 : 0) + (handlingVisible ? 1 : 0);
-  const widths = handlingVisible ? WIDTHS_WITH_HANDLING : WIDTHS;
-  return (
-    <>
-    <Box component="table" sx={sx} aria-label={t('pages.endOfSupport.tabs.deadlines')}>
-      <colgroup>
-        <col style={{ width: 24 }} />
-        <col style={{ width: widths.type }} />
-        <col />
-        <col style={{ width: widths.version }} />
-        <col style={{ width: widths.date }} />
-        <col style={{ width: widths.state }} />
-        {handlingVisible && <col />}
-        <col style={{ width: widths.servers }} />
-        {applicationsVisible && <col style={{ width: widths.applications }} />}
-      </colgroup>
-      <thead>
-        <tr>
-          <th aria-hidden />
-          <th>{t('pages.endOfSupport.columns.type')}</th>
-          <th>{t('pages.endOfSupport.columns.item')}</th>
-          <th>{t('pages.endOfSupport.columns.version')}</th>
-          <th>{t('pages.endOfSupport.columns.date')}</th>
-          <th>{t('pages.endOfSupport.columns.state')}</th>
-          {handlingVisible && <th>{t('pages.endOfSupport.columns.handling')}</th>}
-          <th className="r">{t('pages.endOfSupport.columns.servers')}</th>
-          {applicationsVisible && <th className="r">{t('pages.endOfSupport.columns.applications')}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const touched = touchedBy(row);
-          const actions = row.actions ?? [];
-          const otherActions = row.other_actions ?? [];
-          const rowActions = actionsOf(row);
-          const expandable = touched.servers.length > 0 || touched.applications.length > 0 || actions.length > 0 || otherActions.length > 0;
-          const expanded = expandable && open.has(row.key);
-          const own = recordPath(row.type, row.item_id, row.item_reference);
-          const item = <>{row.item_reference && <><RelationRef>{row.item_reference}</RelationRef>{' '}</>}{row.item_name}</>;
-          return (
-            <React.Fragment key={row.key}>
-              <tr
-                className={expandable ? 'row' : undefined}
-                {...(expandable ? {
-                  tabIndex: 0,
-                  'aria-expanded': expanded,
-                  onClick: () => toggle(row.key),
-                  onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => {
-                    if (event.target !== event.currentTarget) return;
-                    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(row.key); }
-                  },
-                } : {})}
-              >
-                <td>
-                  {expandable && (expanded
-                    ? <KeyboardArrowDownIcon sx={{ fontSize: 16, color: 'kanap.text.tertiary', verticalAlign: 'middle' }} />
-                    : <KeyboardArrowRightIcon sx={{ fontSize: 16, color: 'kanap.text.tertiary', verticalAlign: 'middle' }} />)}
-                </td>
-                <TextTooltip asChild title={t(`pages.endOfSupport.types.${row.type}`)}><td>{t(`pages.endOfSupport.typesShort.${row.type}`)}</td></TextTooltip>
-                <td>{own ? <RecordLink to={own}>{item}</RecordLink> : item}</td>
-                <td>{row.version ?? (row.milestone ? t(`pages.endOfSupport.milestones.${row.milestone}`) : '')}</td>
-                <td>{formatShortDate(row.state === 'extended_support' ? row.standard_support_end ?? row.date : row.date, locale)}</td>
-                <td><StateCell state={row.state} extendedEnd={row.extended_support_end} /></td>
-                {handlingVisible && <td><HandlingCell row={row} rowActions={rowActions} /></td>}
-                <td className="r">{row.server_count}</td>
-                {applicationsVisible && <td className="r">{row.application_count ?? ''}</td>}
-              </tr>
-              {expanded && (
-                <tr className="detail">
-                  <td colSpan={columns}><DeadlineDetail {...touched} uncovered={leftOut(row)} actions={actions} otherActions={otherActions} serverCount={row.server_count} rowActions={rowActions} /></td>
-                </tr>
-              )}
-            </React.Fragment>
-          );
-        })}
-      </tbody>
-    </Box>
-    {picking && (
-      <RelationAddPicker
-        anchorEl={picking.anchor}
-        searchKey={`${PICKER_KEY}:${picking.row.key}`}
-        search={searchOpenActions(actionTypes, attachedIds(picking.row))}
-        excludeIds={attachedIds(picking.row)}
-        placeholder={t('pages.endOfSupport.actions.search')}
-        ariaLabel={t('pages.endOfSupport.actions.attach')}
-        onPick={(option) => { setPicking(null); void links.attach(picking.row, pickedOption(option)); }}
-        onClose={() => setPicking(null)}
-        creations={{
-          title: (text) => t('pages.endOfSupport.actions.createTitle', { name: text || newName(picking.row) }),
-          items: ACTION_TYPES.filter((type) => actionTypes.includes(type) && hasLevel(FAMILIES[type].resource, 'member')).map((type) => ({
-            key: type,
-            label: t(`pages.endOfSupport.actions.create.${type}`),
-            onChoose: (text) => { setPicking(null); ask({ row: picking.row, create: type, name: text || newName(picking.row) }); },
-          })),
-        }}
-      />
-    )}
-    {asked && ('create' in asked ? (
-      <DeadlineRecordDialog
-        title={t(`pages.endOfSupport.actions.create.${asked.create}`)}
-        saveLabel={t('common:buttons.create')}
-        dateLabel={t(`pages.endOfSupport.dialog.dates.${asked.create}`)}
-        draft={{ name: asked.name, date: asked.row.state === 'out_of_support' ? '' : asked.row.date }}
-        {...touchedBy(asked.row)}
-        busy={links.busy}
-        error={refusal}
-        onSave={async (record) => { if (await links.create(asked.row, asked.create, record, setRefusal)) setAsked(null); }}
-        onClose={() => setAsked(null)}
-      />
-    ) : (
-      <DeadlineRecordDialog
-        title={t('pages.endOfSupport.dialog.linkTitle', { name: asked.link.reference })}
-        saveLabel={t('common:buttons.link')}
-        {...touchedBy(asked.row)}
-        linked={asked.held}
-        busy={links.busy}
-        error={refusal}
-        onSave={async (record) => { if (await links.link(asked.link, record, setRefusal)) setAsked(null); }}
-        onClose={() => setAsked(null)}
-      />
-    ))}
-    </>
-  );
-}
 
-function GapsTable({ rows }: { rows: GapRow[] }) {
-  const { t } = useTranslation('it');
-  const navigate = useNavigate();
-  const sx = useTableSx();
-  return (
-    <Box component="table" sx={sx} aria-label={t('pages.endOfSupport.tabs.gaps')}>
-      <colgroup>
-        <col style={{ width: '38%' }} />
-        <col />
-        <col style={{ width: '24%' }} />
-        <col style={{ width: 110 }} />
-      </colgroup>
-      <thead>
-        <tr>
-          <th>{t('pages.endOfSupport.columns.missing')}</th>
-          <th>{t('pages.endOfSupport.columns.record')}</th>
-          <th>{t('pages.endOfSupport.columns.linkedTo')}</th>
-          <th>{t('pages.endOfSupport.columns.version')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => {
-          const href = recordPath(row.subject_type, row.subject_id, row.subject_reference)!;
-          return (
-            <tr
-              key={row.key}
-              className="row"
-              tabIndex={0}
-              data-href={href}
-              onClick={() => navigate(href)}
-              onKeyDown={(event) => { if (event.key === 'Enter') navigate(href); }}
-            >
-              <td>{t(`pages.endOfSupport.gaps.${row.gap}`)}</td>
-              <td>
-                {row.subject_reference && <><RelationRef>{row.subject_reference}</RelationRef>{' '}</>}
-                {row.subject_name}
-              </td>
-              <td>{row.related_name ?? ''}</td>
-              <td>{row.version ?? ''}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </Box>
-  );
-}
-
-/**
- * The "End of support" report (lot T4): what reaches or has reached its end of support within a
- * horizon and what it touches, and the missing data that keeps it from answering. Built on
- * `ReportLayout`, as the FTE reports (`pages/reports/CostPerFteReport.tsx`).
- */
-/** Its rows open records (a request approved, a server corrected) that change it: read again on every return, from a page or another tab. */
-const READ_AGAIN = { refetchOnMount: 'always', refetchOnWindowFocus: 'always' } as const;
-
-export default function EndOfSupportReportPage() {
-  const { t } = useTranslation('it');
-  const { hasLevel } = useAuth();
-  const allowed = hasLevel('infrastructure', 'reader');
-  const [params, setParams] = useSearchParams();
-  const view: View = params.get('view') === 'gaps' ? 'gaps' : 'deadlines';
-  const horizon = horizonFromSearch(params);
-  // `?type=hardware,application`: the types ticked, in the order of the list; none: every type.
-  const types = useMemo(() => typesFromSearch(params), [params]);
-  // `?handling=none,requested,late,uncovered`: those ticked; none: every deadline.
-  const askedStates = useMemo(() => handlingFromSearch(params), [params]);
-
-  const setParam = (key: string, value: string | null) => {
-    setParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (value) next.set(key, value); else next.delete(key);
-      // Drop the API alias once the page writes its own parameter, so returning to 12 months
-      // (which omits `horizon`) does not reopen the horizon the address arrived with.
-      if (key === 'horizon') next.delete('horizon_months');
-      return next;
-    }, { replace: true });
+  // The request the rows on screen answer: none while the grid waits for another one, or after it failed.
+  // The file is built from it, so it never differs from the screen.
+  const [answered, setAnswered] = useState<ListRequest['params'] | null>(null);
+  const forgetAnswer = useCallback(() => setAnswered(null), []);
+  const exportable = !!answered && (view === 'gaps' || answered.horizon_months === horizon);
+  const gridRef = useRef<any>(null);
+  const [exportFailed, setExportFailed] = useState(false);
+  const exportFile = async (format: ExportFormat) => {
+    if (!exportable) return;
+    setExportFailed(false);
+    try {
+      await downloadServerExport({
+        url: `${ENDPOINT}/export`,
+        format,
+        language: i18n.resolvedLanguage,
+        params: { list: view, ...(answered as Record<string, string>), fields: gridRef.current?.getAllDisplayedColumns().map((column: any) => column.getColId()).join(',') },
+        fileBase: `end-of-support-${view}`,
+      });
+    } catch {
+      setExportFailed(true);
+    }
   };
 
-  const deadlines = useQuery({
-    queryKey: ['technologies', 'end-of-support', horizon],
-    queryFn: async () => (await api.get<{ until: string; applications_visible: boolean; action_types: ActionType[]; items: DeadlineRow[] }>(ENDPOINT, { params: { horizon_months: horizon } })).data,
-    enabled: allowed && view === 'deadlines',
-    placeholderData: (previous) => previous,
-    ...READ_AGAIN,
-  });
-  const gaps = useQuery({
-    queryKey: ['technologies', 'end-of-support', 'gaps'],
-    queryFn: async () => (await api.get<{ applications_visible: boolean; items: GapRow[] }>(`${ENDPOINT}/gaps`)).data,
-    enabled: allowed && view === 'gaps',
-    ...READ_AGAIN,
-  });
-
-  const links = useDeadlineActions();
-
-  // The column, the filter and the export columns exist for a reader of one family at least.
-  const actionTypes = deadlines.data?.action_types ?? NO_TYPES;
-  const handlingVisible = actionTypes.length > 0;
-  const ofTypes = useMemo(
-    () => (deadlines.data?.items ?? []).filter((row) => types.length === 0 || types.includes(row.type)),
-    [deadlines.data, types],
-  );
-  const rows = useMemo(
-    () => (handlingVisible && askedStates.length > 0
-      ? ofTypes.filter((row) => askedStates.some((state) => (state === 'uncovered' ? leftOut(row).length > 0 : row.action_state === state)))
-      : ofTypes),
-    [ofTypes, handlingVisible, askedStates],
-  );
-
   if (!allowed) return <ForbiddenPage resource="infrastructure" level="reader" />;
+  // Read again after each answer: what a Business Contributor does not read is known from the first one only.
+  const current = listAddress(params, view === 'gaps' ? gapColumns : columns);
+  if (current) return <Navigate to={{ search: current }} replace />;
 
-  const active = view === 'deadlines' ? deadlines : gaps;
+  /** The other list has its own columns: its search, sort and filters start anew. */
+  const openView = (next: typeof view) => {
+    forgetAnswer();
+    setParams({ ...(next === 'gaps' ? { view: next } : {}), ...(horizon === 12 ? {} : { horizon: String(horizon) }) }, { replace: true });
+  };
+  const list = <T,>(open: (row: T) => void) => {
+    const { onCellClicked, onGridApiReady } = opening(open);
+    return {
+      getRowId: rowKey as any,
+      onCellClicked,
+      onGridApiReady: (grid: any) => { gridRef.current = grid; onGridApiReady(grid); },
+      onListRequestChange: ({ params: asked }: ListRequest) => setAnswered(asked),
+      onQueryStateChange: ({ sort, q, filterModel }: { sort: string; q: string; filterModel: any }) => setAnswered((last) => (
+        last && askedKey(last.sort, last.q, JSON.parse(String(last.filters ?? '{}'))) === askedKey(sort, q, filterModel) ? last : null)),
+      onListAnswer: (answer: Record<string, unknown>) => {
+        const { applications_visible, action_types } = answer as NonNullable<typeof reads>;
+        setReads((last) => ({ applications_visible, action_types: action_types ?? last?.action_types }));
+      },
+      renderLoadError: (error: Error) => <LoadError error={error} onShown={forgetAnswer} />,
+      showFilteredColumns: true,
+      filteredColumnsAfter: 'subject_name',
+      refreshKey,
+      showRowCount: true,
+      emptyState: <Typography sx={quietSx}>{t(`pages.endOfSupport.empty.${view}`)}</Typography>,
+    };
+  };
 
   return (
-    <ReportLayout
-      title={t('pages.endOfSupport.title')}
-      tableMinWidth={view === 'gaps' ? 640 : 1080}
-      busy={active.isFetching}
-      tableExport={{
-        url: `${ENDPOINT}/export`,
-        params: view === 'gaps' ? { list: 'gaps' } : {
-          list: 'deadlines',
-          horizon_months: horizon,
-          type: types.join(','),
-          ...(handlingVisible ? { handling: askedStates.join(',') } : {}),
-        },
-        fileBase: `end-of-support-${view}`,
-      }}
-      filters={(
-        <>
-          <Tabs
-            value={view}
-            onChange={(_, next: View) => setParam('view', next === 'gaps' ? 'gaps' : null)}
-            aria-label={t('pages.endOfSupport.tabs.label')}
-            sx={[textTabsSx, { alignSelf: 'center' }]}
-          >
-            <Tab value="deadlines" label={t('pages.endOfSupport.tabs.deadlines')} sx={textTabSx(view === 'deadlines')} />
-            <Tab value="gaps" label={t('pages.endOfSupport.tabs.gaps')} sx={textTabSx(view === 'gaps')} />
-          </Tabs>
-          {view === 'deadlines' && (
-            <>
-              <ReportFilter label={t('pages.endOfSupport.filters.type')} width={180} fixedWidth>
-                <MultiChoiceField<DeadlineType>
-                  size="small"
-                  options={DEADLINE_TYPES}
-                  value={types}
-                  onChange={(next) => setParam('type', next.length > 0 ? DEADLINE_TYPES.filter((option) => next.includes(option)).join(',') : null)}
-                  getOptionLabel={(option) => t(`pages.endOfSupport.types.${option}`)}
-                  allLabel={t('pages.endOfSupport.filters.allTypes')}
-                  allChosenLabel={t('pages.endOfSupport.filters.allTypes')}
-                  ariaLabel={t('pages.endOfSupport.filters.type')}
-                  sx={reportFilterSelectSx}
-                />
-              </ReportFilter>
-              <ReportFilter label={t('pages.endOfSupport.filters.horizon')} width={140}>
-                <TextField
-                  select
-                  size="small"
-                  value={String(horizon)}
-                  onChange={(event) => setParam('horizon', event.target.value === '12' ? null : event.target.value)}
-                  SelectProps={{ MenuProps: reportFilterMenuProps, inputProps: { 'aria-label': t('pages.endOfSupport.filters.horizon') } }}
-                  sx={reportFilterSelectSx}
-                >
-                  {HORIZONS.map((option) => (
-                    <MenuItem key={option} value={String(option)} sx={drawerMenuItemSx}>{t('pages.endOfSupport.filters.months', { count: option })}</MenuItem>
-                  ))}
-                </TextField>
-              </ReportFilter>
-              {handlingVisible && (
-                <ReportFilter label={t('pages.endOfSupport.filters.handling')} width={180} fixedWidth>
-                  <MultiChoiceField<HandlingFilter>
-                    size="small"
-                    options={HANDLING_STATES}
-                    value={askedStates}
-                    onChange={(next) => setParam('handling', next.length > 0 ? HANDLING_STATES.filter((option) => next.includes(option)).join(',') : null)}
-                    getOptionLabel={(option) => t(option === 'uncovered' ? 'pages.endOfSupport.uncovered' : `pages.endOfSupport.actionStates.${option}`)}
-                    allLabel={t('pages.endOfSupport.filters.allHandling')}
-                    ariaLabel={t('pages.endOfSupport.filters.handling')}
-                    sx={reportFilterSelectSx}
-                  />
-                </ReportFilter>
-              )}
-            </>
+    <RowActionsContext.Provider value={actionsOf}>
+      <PageHeader title={t('pages.endOfSupport.title')} actions={<ExportFormatButton label={t('common:export.button')} onExport={exportFile} disabled={!exportable} />} />
+      {(exportFailed || (links.error && !openRow)) && (
+        <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mb: 1 }}>{exportFailed ? t('pages.vulnerabilities.exportFailed') : links.error}</Typography>
+      )}
+      <Tabs value={view} onChange={(_, next) => openView(next)} aria-label={t('pages.endOfSupport.tabs.label')} sx={{ ...viewTabsSx, width: 'fit-content', mb: 1.5 }}>
+        <Tab value="deadlines" label={t('pages.endOfSupport.tabs.deadlines')} />
+        <Tab value="gaps" label={t('pages.endOfSupport.tabs.gaps')} />
+      </Tabs>
+      {view === 'gaps' ? (
+        <ServerDataGrid<GapRow & { id?: string }>
+          key="gaps"
+          {...list<GapRow>((row) => navigate(recordPath(row.subject_type, row.subject_id, row.subject_reference)!))}
+          columns={gapColumns}
+          endpoint={`${ENDPOINT}/gaps`}
+          queryKey="end-of-support-gaps"
+          columnPreferencesKey="it-end-of-support-gaps"
+          defaultSort={GAP_SORT}
+        />
+      ) : (
+        <ServerDataGrid<DeadlineRow & { id?: string }>
+          key="deadlines"
+          {...list<DeadlineRow>((row) => { links.forgetError(); setOpened(row); })}
+          columns={columns}
+          endpoint={ENDPOINT}
+          queryKey="end-of-support"
+          columnPreferencesKey="it-end-of-support"
+          defaultSort={DEADLINE_SORT}
+          extraParams={horizonParams}
+          toolbarExtras={(
+            <Stack direction="row" spacing={0.75} alignItems="center">
+              <Typography sx={{ fontSize: 13, color: 'kanap.text.secondary' }}>{t('pages.endOfSupport.filters.horizon')}</Typography>
+              <TextField
+                select
+                variant="standard"
+                value={String(horizon)}
+                onChange={(event) => setParams((prev) => {
+                  const next = new URLSearchParams(prev);
+                  if (event.target.value === '12') next.delete('horizon'); else next.set('horizon', event.target.value);
+                  return next;
+                }, { replace: true })}
+                sx={inlineControlSx}
+                SelectProps={{ MenuProps: reportFilterMenuProps, inputProps: { 'aria-label': t('pages.endOfSupport.filters.horizon') } }}
+              >
+                {HORIZONS.map((option) => (
+                  <MenuItem key={option} value={String(option)} sx={drawerMenuItemSx}>{t('pages.endOfSupport.filters.months', { count: option })}</MenuItem>
+                ))}
+              </TextField>
+            </Stack>
           )}
-        </>
+        />
       )}
-    >
-      {view === 'deadlines' && links.error && <Typography role="alert" sx={{ fontSize: 13, color: 'kanap.danger', mb: 1 }}>{links.error}</Typography>}
-      {view === 'deadlines' && deadlines.data && (
-        rows.length === 0
-          ? <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t(ofTypes.length > 0 ? 'pages.endOfSupport.empty.filtered' : 'pages.endOfSupport.empty.deadlines')}</Typography>
-          : <DeadlinesTable rows={rows} applicationsVisible={deadlines.data.applications_visible} actionTypes={actionTypes} links={links} />
+      <Drawer anchor="right" open={!!openRow} onClose={() => setOpened(null)} PaperProps={{ sx: detailDrawerPaperSx }}>
+        {openRow && <DeadlineDetail row={openRow} rowActions={actionsOf(openRow)} error={links.error} onClose={() => setOpened(null)} />}
+      </Drawer>
+      {picking && (
+        <RelationAddPicker
+          anchorEl={picking.anchor}
+          searchKey={`${PICKER_KEY}:${picking.row.key}`}
+          search={searchOpenActions(actionTypes, attachedIds(picking.row))}
+          excludeIds={attachedIds(picking.row)}
+          placeholder={t('pages.endOfSupport.actions.search')}
+          ariaLabel={t('pages.endOfSupport.actions.attach')}
+          onPick={(option) => { setPicking(null); void links.attach(picking.row, pickedOption(option)); }}
+          onClose={() => setPicking(null)}
+          creations={{
+            title: (text) => t('pages.endOfSupport.actions.createTitle', { name: text || newName(picking.row) }),
+            items: ACTION_TYPES.filter((type) => actionTypes.includes(type) && hasLevel(FAMILIES[type].resource, 'member')).map((type) => ({
+              key: type,
+              label: t(`pages.endOfSupport.actions.create.${type}`),
+              onChoose: (text) => { setPicking(null); ask({ row: picking.row, create: type, name: text || newName(picking.row) }); },
+            })),
+          }}
+        />
       )}
-      {view === 'gaps' && gaps.data && (
-        gaps.data.items.length === 0
-          ? <Typography sx={{ fontSize: 13, color: 'kanap.text.tertiary' }}>{t('pages.endOfSupport.empty.gaps')}</Typography>
-          : <GapsTable rows={gaps.data.items} />
-      )}
-      {(!active.data || active.isError) && (
-        <ReportDataStatus loading={active.isLoading} error={active.isError} onRetry={() => void active.refetch()} />
-      )}
-    </ReportLayout>
+      {asked && ('create' in asked ? (
+        <DeadlineRecordDialog
+          title={t(`pages.endOfSupport.actions.create.${asked.create}`)}
+          saveLabel={t('common:buttons.create')}
+          dateLabel={t(`pages.endOfSupport.dialog.dates.${asked.create}`)}
+          draft={{ name: asked.name, date: asked.row.state === 'out_of_support' ? '' : asked.row.date }}
+          {...touchedBy(asked.row)}
+          busy={links.busy}
+          error={refusal}
+          onSave={async (record) => { if (await links.create(asked.row, asked.create, record, setRefusal)) setAsked(null); }}
+          onClose={() => setAsked(null)}
+        />
+      ) : (
+        <DeadlineRecordDialog
+          title={t('pages.endOfSupport.dialog.linkTitle', { name: asked.link.reference })}
+          saveLabel={t('common:buttons.link')}
+          {...touchedBy(asked.row)}
+          linked={asked.held}
+          busy={links.busy}
+          error={refusal}
+          onSave={async (record) => { if (await links.link(asked.link, record, setRefusal)) setAsked(null); }}
+          onClose={() => setAsked(null)}
+        />
+      ))}
+    </RowActionsContext.Provider>
   );
 }

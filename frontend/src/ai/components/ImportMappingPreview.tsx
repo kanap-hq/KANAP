@@ -119,8 +119,13 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
 
   const sourceLabel = (column: AiImportMapping['columns'][number]) => {
     if (column.source) {
-      return column.source.header
-        ?? t('ai:previewCard.importMapping.columnAt', { position: column.source.position });
+      // Several columns of one name are written once, with their number (`Labels × 3`).
+      const counts = new Map<string, number>();
+      for (const { header, position } of [column.source, ...(column.source.more ?? [])]) {
+        const label = header ?? t('ai:previewCard.importMapping.columnAt', { position });
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+      }
+      return [...counts].map(([label, count]) => (count > 1 ? `${label} × ${count}` : label)).join(', ');
     }
     return t('ai:previewCard.importMapping.everyRow', { value: column.value ?? '' });
   };
@@ -200,7 +205,7 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
                         {readError && (
                           <Box sx={{ color: 'kanap.orangeText' }}>{t(`ai:previewCard.importMapping.readErrors.${readError}`)}</Box>
                         )}
-                        {!readError && column.unread > 0 && (
+                        {(!readError || readError === 'names-not-emails') && column.unread > 0 && (
                           <Box sx={{ color: 'kanap.orangeText' }}>
                             {t('ai:previewCard.importMapping.unread', { count: column.unread })}
                             {unreadValues.length > 0 && (

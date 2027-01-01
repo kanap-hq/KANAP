@@ -77,7 +77,6 @@ const SINGLE_IN_FILTER_BARS: Record<string, { count: number; reason: string }> =
   'pages/admin/McpJournalSection.tsx': { count: 1, reason: 'the period: one time span' },
   'pages/admin/master-data/MasterDataCopyPage.tsx': { count: 2, reason: 'a source year and a destination year: one operation' },
   'pages/admin/master-data/MasterDataFreezePage.tsx': { count: 1, reason: 'the year to freeze: one year per operation' },
-  'pages/it/EndOfSupportReportPage.tsx': { count: 1, reason: 'the horizon: one length of time' },
   'pages/operations/BudgetColumnResetPage.tsx': { count: 2, reason: 'the year and the column to empty: one operation' },
   'pages/operations/CopyBudgetPage.tsx': { count: 2, reason: 'the source and destination of a copy: one operation' },
   'pages/portfolio/ByAssigneeReport.tsx': { count: 1, reason: 'the inactivity window: one length of time' },

@@ -234,8 +234,14 @@ export async function hasHiddenIncidents(
  * audits a link change under the incident), an entry or an attachment is joined
  * through its `incident_id`, the review through its integrated binding, and a
  * task through its `related_object_id` (its application and asset link rows
- * store the task id in `record_id`). The incident is read on its current
- * row, so a line about a deleted incident stays visible, as today.
+ * store the task id in `record_id`). A task moved between an incident and
+ * another record names the incident only in the row's payload: a task row that
+ * names it before or after the write is left out too, wherever the task is now.
+ * The incident is read on its current row, so a line about a deleted incident
+ * stays visible, as today.
+ *
+ * The audit log and the history of a record (`record-history/query.ts`) both
+ * read it.
  *
  * Every branch is an uncorrelated `record_id IN (subquery)` keyed by the
  * tenant, so PostgreSQL evaluates each subquery once and hashes it, instead of
@@ -328,12 +334,18 @@ export function auditLogIncidentVisibilitySql(
         WHERE di_audit.tenant_id = ${tenantRef}
           AND (${hidden})`;
 
+  // COALESCE: a creation has no payload before, and an unknown value here would drop its row.
+  const namedInPayload = ['before_json', 'after_json']
+    .map((column) => `COALESCE(lower(${auditAlias}.${column} ->> 'related_object_id'), '') IN (SELECT hidden_audit.id::text FROM (${incidentIds}) hidden_audit)`)
+    .join(' OR ');
+
   return ` AND NOT (
       (${auditAlias}.table_name IN ('incidents', 'incident_assets', 'incident_applications', 'incident_technologies') AND ${recordId} IN (${incidentIds}))
       OR (${auditAlias}.table_name = 'incident_entries' AND ${recordId} IN (${entryIds}))
       OR (${auditAlias}.table_name = 'incident_attachments' AND ${recordId} IN (${attachmentIds}))
       OR (${auditAlias}.table_name = 'documents' AND ${recordId} IN (${reviewDocumentIds}))
       OR (${auditAlias}.table_name IN ('tasks', 'task_applications', 'task_assets') AND ${recordId} IN (${taskIds}))
+      OR (${auditAlias}.table_name = 'tasks' AND (${namedInPayload}))
       OR (${auditAlias}.table_name = 'task_attachments' AND ${recordId} IN (${taskChildIds('task_attachments')}))
       OR (${auditAlias}.table_name = 'task_time_entries' AND ${recordId} IN (${taskChildIds('task_time_entries')}))
       OR (${auditAlias}.table_name = 'document_attachments' AND ${recordId} IN (${documentAttachmentIds}))

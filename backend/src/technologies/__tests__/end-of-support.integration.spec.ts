@@ -6,7 +6,9 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from
 import { DEFAULT_HOSTING_TYPES } from '../../it-ops-settings/it-ops-settings.service';
 import { writeReportExport } from '../../common/report-export';
 import { EndOfSupportService, shownEndDate, type ReportOpts } from '../reports/end-of-support.service';
+import { deadlinesExport, gapsExport } from '../reports/end-of-support-export';
 import { END_OF_SUPPORT_EXPORT_LABELS } from '../reports/end-of-support-export-labels';
+import type { CsvLanguage } from '../../common/csv-sheet/types';
 import type { ApplicationsReach } from '../technology-links.service';
 import { versionSupportSql } from '../reports/version-support';
 import { TechnologyReachService } from '../technology-reach.service';
@@ -167,9 +169,18 @@ function service() {
 
 const ALL = { scope: undefined };
 
-/** The export's CSV in English, as the route writes it (common/report-export). */
+const setOf = (...values: string[]) => ({ filterType: 'set', values });
+
+/** The export the route builds from the same rows as the screen. */
+async function exportOf({ list, horizon_months, ...query }: Record<string, any>, language: CsvLanguage, opts: ReportOpts, applications: ApplicationsReach) {
+  return list === 'gaps'
+    ? gapsExport((await service().gaps(opts, applications)).items, query, language)
+    : deadlinesExport(await service().deadlines({ horizon_months }, opts, applications), query, language);
+}
+
+/** Its CSV in English, as the route writes it (common/report-export). */
 async function csvFile(query: Record<string, unknown>, opts: ReportOpts, applications: ApplicationsReach) {
-  const exp = await service().exportTable(query, 'en', opts, applications);
+  const exp = await exportOf(query, 'en', opts, applications);
   const file = writeReportExport(exp, { format: 'csv', language: 'en', timeZone: 'UTC', generatedAt: new Date('2026-10-27T10:00:00Z'), generatedBy: 'Probe' });
   return { filename: file.filename, content: file.body.toString('utf8') };
 }
@@ -301,7 +312,7 @@ async function testClusterServers() {
   });
 }
 
-async function testHorizonAndType() {
+async function testHorizon() {
   await inRolledBackTransaction(async (runner) => {
     const g: Ctx = await seed(runner, 'eos-horizon');
     const opts = { manager: runner.manager, tenantId: g.tenantId };
@@ -312,28 +323,7 @@ async function testHorizonAndType() {
     const narrow = await service().deadlines({ horizon_months: 6 }, opts, ALL);
     assert.ok(narrow.items.some((r) => r.key === `application:${g.apps.crm}`), 'three months away is within six');
     assert.ok(!narrow.items.some((r) => r.key === `technology:${g.versions.sql2022}`));
-    const hardware = await service().deadlines({ type: 'hardware' }, opts, ALL);
-    assert.ok(hardware.items.length === 2 && hardware.items.every((r) => r.type === 'hardware'));
-    const onlyOs = await service().deadlines({ type: 'operating_system' }, opts, ALL);
-    assert.deepEqual(onlyOs.items.map((r) => r.key), [`operating_system:${g.versions.oldOs}`]);
-    const onlyTech = await service().deadlines({ type: 'technology' }, opts, ALL);
-    assert.ok(onlyTech.items.every((r) => r.type === 'technology'));
-    assert.ok(!onlyTech.items.some((r) => r.key.startsWith('operating_system:')));
     await assert.rejects(service().deadlines({ horizon_months: 5 }, opts, ALL), /horizon_months/);
-    await assert.rejects(service().deadlines({ type: 'printer' }, opts, ALL), /type must be/);
-
-    // Several types, comma separated: the deadlines of any of them.
-    const several = await service().deadlines({ type: 'hardware,operating_system' }, opts, ALL);
-    assert.deepEqual(
-      several.items.map((r) => r.key).sort(),
-      [...hardware.items, ...onlyOs.items].map((r) => r.key).sort(),
-      'hardware and operating systems together',
-    );
-    const every = await service().deadlines({ type: 'technology,operating_system,application,hardware' }, opts, ALL);
-    assert.deepEqual(every.items.map((r) => r.key), (await service().deadlines({}, opts, ALL)).items.map((r) => r.key), 'the four types: every deadline');
-    await assert.rejects(service().deadlines({ type: 'hardware,printer' }, opts, ALL), /type must be one of/);
-    await assert.rejects(service().deadlines({ type: 'hardware,hardware' }, opts, ALL), /type names a value twice/);
-    await assert.rejects(service().deadlines({ type: ['hardware', 'technology'] }, opts, ALL), /type must be given once/);
   });
 }
 
@@ -391,16 +381,17 @@ async function testWithoutApplications() {
     const gapsFile = await csvFile({ list: 'gaps' }, opts, ALL);
     assert.ok(gapsFile.content.includes('Virtual machine without a host'));
     assert.equal(gapsFile.filename, 'end-of-support-gaps-2026-10-27.csv');
-    await assert.rejects(csvFile({ list: 'other' }, opts, ALL), /list must be/);
-    await assert.rejects(csvFile({ list: 'gaps', horizon_months: '6' }, opts, ALL), /deadlines list only/);
-    // With applications: the columns the file always had, in the screen's words, then the end of extended support; the end date a date cell.
+    await assert.rejects(csvFile({ fields: 'subject_name,item_id' }, opts, ALL), /Unknown column: item_id/);
+    // With applications: every column but those of what deals with a deadline, which this caller does not read; the end date a date cell.
     const all = await csvFile({ list: 'deadlines', horizon_months: '36' }, opts, ALL);
     assert.equal(
       all.content.replace(/^\uFEFF/, '').split('\n')[0],
-      'Type,Reference,Item,Version,End date,State,Servers,Applications,Server names,Application names,Extended support until',
+      'Type,Reference,Item,Version,End date,State,Extended support until,Servers,Applications,Server names,Application names',
     );
+    const shown = await csvFile({ fields: 'date,subject_name,action_state', sort: 'date:DESC' }, opts, ALL);
+    assert.equal(shown.content.replace(/^\uFEFF/, '').split('\n')[0], 'End date,Reference,Item', 'the columns shown, in their order');
     assert.equal(all.filename, 'end-of-support-36-months-2026-10-27.csv');
-    const exp = await service().exportTable({ list: 'deadlines', horizon_months: '36', type: 'technology' }, 'fr', opts, ALL);
+    const exp = await exportOf({ horizon_months: '36', filters: { subject_type: setOf('technology') } }, 'fr', opts, ALL);
     const xlsx = writeReportExport(exp, { format: 'xlsx', language: 'fr', timeZone: 'UTC', generatedAt: new Date('2026-10-27T10:00:00Z'), generatedBy: 'Probe' });
     const zip = new AdmZip(xlsx.body);
     const sheet = zip.readAsText('xl/worksheets/sheet1.xml');
@@ -410,9 +401,10 @@ async function testWithoutApplications() {
     assert.ok(exp.tables[0].rows.length > 0 && exp.tables[0].rows.every((row) => row[0] === 'Technologie'), 'the type filter applies');
     assert.deepEqual(exp.parameters, [['Vue du rapport', 'Échéances'], ['Horizon', '36 mois'], ['Type', 'Technologie']]);
     // Several types: the rows of any of them, the Parameters sheet names each.
-    const two = await service().exportTable({ list: 'deadlines', horizon_months: '36', type: 'technology,hardware' }, 'fr', opts, ALL);
+    const two = await exportOf({ horizon_months: '36', q: ' s ', filters: { subject_type: setOf('technology', 'hardware'), server_count: { filterType: 'number', type: 'greaterThanOrEqual', filter: 0 } } }, 'fr', opts, ALL);
     assert.ok(two.tables[0].rows.some((row) => row[0] === 'Technologie') && two.tables[0].rows.every((row) => row[0] !== "Système d'exploitation"));
     assert.deepEqual(two.parameters[2], ['Type', `Technologie, ${END_OF_SUPPORT_EXPORT_LABELS.fr.type_hardware}`]);
+    assert.deepEqual(two.parameters.slice(3), [['Autres colonnes filtrées', 'Serveurs'], ['Recherche', 's']], 'the other filters are named too');
     assert.ok(two.tables[0].rows.some((row) => row[0] === END_OF_SUPPORT_EXPORT_LABELS.fr.type_hardware), 'the hardware rows too');
   });
 }
@@ -464,7 +456,7 @@ async function testDeclaredOperatingSystem() {
     const hosted = await application(runner, tenantId, `Hosted ${tag}`);
     await assign(runner, tenantId, hosted, server);
 
-    const report = await service().deadlines({ type: 'operating_system' }, { manager: runner.manager, tenantId }, ALL);
+    const report = await service().deadlines({}, { manager: runner.manager, tenantId }, ALL);
     const row = report.items.find((item) => item.key === `operating_system:${v2019}`);
     assert.ok(row, 'the declared version is a deadline');
     assert.deepEqual(row.applications!.map((a) => a.id).sort(), [declaring, hosted].sort(), 'declared and hosted');
@@ -492,7 +484,7 @@ runSpecs('end-of-support.integration.spec', [
   ['support state', testSupportState],
   ['deadlines', testDeadlines],
   ['servers on a cluster', testClusterServers],
-  ['horizon and type', testHorizonAndType],
+  ['horizon', testHorizon],
   ['gaps', testGaps],
   ['without the applications right', testWithoutApplications],
   ['Business Contributor scope', testBusinessContributorScope],

@@ -362,12 +362,13 @@
       "field": "Field",
       "fields": "Fields",
       "hideRawData": "Hide raw data",
+      "imported": "Imported: {{value}}",
       "noFieldChanges": "No fields changed",
       "rawData": "View raw data",
       "reason": "Reason: {{value}}",
       "record": "Record: {{value}}",
       "source": "Source: {{value}}",
-      "sourceRef": "Source ref: {{value}}",
+      "sourceOrigin": "Source: {{value}} ({{origin}})",
       "table": "Table: {{value}}",
       "title": "Audit entry details",
       "user": "User: {{value}}",
@@ -1388,9 +1389,9 @@
       "amount": "Amount {{column}}",
       "amountYear": "Amount {{year}}, {{column}}",
       "amountMonthly": "{{label}}: monthly distribution changed",
-      "amountMonths": "months {{months}}",
+      "amountMonths_one": "changed month: {{months}}",
+      "amountMonths_other": "changed months: {{months}}",
       "monthRange": "{{from}} to {{to}} {{year}}",
-      "monthRange_vowel": "{{from}} to {{to}} {{year}}",
       "monthRangeAcrossYears": "{{from}} {{fromYear}} to {{to}} {{toYear}}",
       "amountWholeYear": "whole year",
       "allocations": "Allocations",
@@ -1673,6 +1674,10 @@
           "removed": "Message unlinked: {{label}}"
         }
       },
+      "taskMoved": {
+        "from": "Task added: {{label}}, moved from {{record}}",
+        "to": "Task removed: {{label}}, moved to {{record}}"
+      },
       "unnamed": {
         "record": "a record",
         "version": "a version",
@@ -1889,6 +1894,13 @@
     },
     "messages": {
       "loadDetailsFailed": "Failed to load audit entry details."
+    },
+    "origins": {
+      "directory": "Microsoft Entra directory",
+      "glpi": "GLPI inventory",
+      "netbox": "Netbox",
+      "softwareType": "type change",
+      "technologyCatalog": "technology catalog"
     },
     "reasons": {
       "bad_password": "Wrong password",

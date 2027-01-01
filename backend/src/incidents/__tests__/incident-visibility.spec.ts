@@ -150,6 +150,9 @@ function testAuditLogIncidentVisibilitySql(): void {
   assert.match(sql, /integrated_document_bindings b_audit/);
   assert.match(sql, /a\.table_name IN \('tasks', 'task_applications', 'task_assets'\)/);
   assert.match(sql, /tasks t_audit/);
+  // A task that left the incident, or came from it: the row's payload names it.
+  assert.match(sql, /COALESCE\(lower\(a\.before_json ->> 'related_object_id'\), ''\) IN \(/);
+  assert.match(sql, /COALESCE\(lower\(a\.after_json ->> 'related_object_id'\), ''\) IN \(/);
   assert.match(sql, /a\.table_name = 'task_attachments'/);
   assert.match(sql, /task_attachments c_audit/);
   assert.match(sql, /a\.table_name = 'task_time_entries'/);

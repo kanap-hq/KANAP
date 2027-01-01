@@ -36,7 +36,8 @@ import { STANDARD_DEFAULT, buildDefaultByYear } from '../../spend/allocation-rul
 import type { SpendVersion } from '../../spend/spend-version.entity';
 import { SuppliersService } from '../../suppliers/suppliers.service';
 import { TechnologiesService } from '../../technologies/technologies.service';
-import { EndOfSupportService, type DeadlineRow } from '../../technologies/reports/end-of-support.service';
+import { lastActionEnd } from '../../technologies/reports/end-of-support-rows';
+import { EndOfSupportService, shownEndDate, type DeadlineRow, type GapRow } from '../../technologies/reports/end-of-support.service';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { RolesService } from '../../roles/roles.service';
 import { DataAccessAdminService } from '../../data-access/data-access-admin.service';
@@ -128,7 +129,7 @@ import { KnownProductsService } from '../../technologies/known-products.service'
 import { TechnologyLinksService } from '../../technologies/technology-links.service';
 import { VulnerabilitiesService } from '../../vulnerabilities/vulnerabilities.service';
 import { publishedNamingCount, VulnerabilitySearchState, vulnerabilitySearchStates } from '../../vulnerabilities/vulnerability-search-state';
-import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, type AiSupportGapRow } from './ai-support.query';
+import { actionsVisibility, APPLICATIONS_UNREAD_NOTE, listAiSupportDeadlines, listAiSupportGaps, supportFilters } from './ai-support.query';
 import {
   findAiRole,
   listAiRolePermissions,
@@ -1541,7 +1542,7 @@ export class AiQueryExecutor {
    * where the record has one, its name otherwise) and the other end of a link. No identifier: the
    * subject is read through its own family, by `subject`.
    */
-  private mapSupportGap(row: AiSupportGapRow): AiEntitySummaryDto {
+  private mapSupportGap(row: GapRow): AiEntitySummaryDto {
     return toEntitySummary('support_gaps', {
       id: row.key,
       reference: row.subject_reference ?? null,
@@ -2107,7 +2108,7 @@ export class AiQueryExecutor {
         subject: row.item_reference ?? row.item_name,
         subject_name: row.item_name,
         version: scalar(row.version),
-        date: row.date,
+        date: shownEndDate(row),
         state: row.state,
         milestone: scalar(row.milestone),
         standard_support_end: scalar(row.standard_support_end),
@@ -2118,6 +2119,7 @@ export class AiQueryExecutor {
         applications: this.namesText(row.applications, 'application'),
         action_state: scalar(row.action_state),
         action_count: row.actions ? row.actions.length : null,
+        action_end: lastActionEnd(row),
         hidden_action_count: numericScalar(row.hidden_actions),
         actions: this.deadlineActions(row.actions),
         other_actions: this.namesText(row.other_actions?.map((action) => ({ name: `${action.reference} ${action.name}` })), 'action'),
@@ -3085,7 +3087,7 @@ export class AiQueryExecutor {
         ...(result.applications_visible ? {} : { applications_visible_note: APPLICATIONS_UNREAD_NOTE }),
         ...actionsVisibility(result),
         items: result.items.map((row) => (input.entity_type === 'support_gaps'
-          ? this.mapSupportGap(row as AiSupportGapRow)
+          ? this.mapSupportGap(row as GapRow)
           : this.mapSupportDeadline(row as DeadlineRow))),
         total: result.total,
         page: result.page,
@@ -3093,8 +3095,7 @@ export class AiQueryExecutor {
         returned,
         truncated,
         complete: isCompleteQueryResult(result.page, truncated),
-        filters_applied: filtersApplied,
-        filters_ignored: filtersIgnored,
+        ...supportFilters(filtersApplied, filtersIgnored, result),
         scope: null,
       };
     }
@@ -4180,7 +4181,7 @@ export class AiQueryExecutor {
     }
     if (entityType === 'roles') return this.roleDetail(context, input.entity_id);
     if (entityType === 'data_access') {
-      throw new BadRequestException('A row of Administration › Data access has no detail of its own: read the person with get_entity_detail on users (by name or email), which gives their data access.');
+      throw new BadRequestException('A row of `data_access` has no detail of its own: read the person with get_entity_detail on users (by name or email), which gives their data access.');
     }
     const entityId = await this.resolveDetailEntityId(context, entityType, input.entity_id);
     if (entityType === 'cost_centers') {
@@ -4471,7 +4472,14 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'business_processes') {
-      const row = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const process = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const people: Array<{ id: string; name: string }> = await context.manager.query(
+        `SELECT id, COALESCE(NULLIF(btrim(concat_ws(' ', first_name, last_name)), ''), email) AS name
+           FROM users WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+        [context.tenantId, [process.owner_user_id, process.it_owner_user_id].filter(Boolean)],
+      );
+      const nameOf = (id: string | null) => people.find((person) => person.id === id)?.name ?? null;
+      const row = { ...process, owner_name: nameOf(process.owner_user_id), it_owner_name: nameOf(process.it_owner_user_id) };
       return this.toDetailResult(this.mapBusinessProcess(row), row);
     }
 

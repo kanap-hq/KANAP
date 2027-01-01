@@ -169,7 +169,7 @@ export const assetsRegistry: AiEntityFilterRegistry = {
       grid: 'served_companies',
       type: 'set',
       description: 'The companies the asset serves, by name: the companies of the deployments it runs (a member of a cluster runs what its cluster carries), '
-        + 'a shared deployment bringing every company of its application. Computed, read only. Read with the right on companies (Master data). '
+        + 'a shared deployment bringing every company of its application. Computed, read only. Read with the right on companies. '
         + '[null] matches the assets that serve no company. Values come from get_filter_values.',
       dynamic: true,
       discoverable: true,

@@ -156,7 +156,7 @@ async function testWithoutTheRight(h: Harness, runner: QueryRunner, s: Seed) {
   }
   const filtered = await h.executor.execute(c, { entity_type: 'applications', filters: { companies: [null] } });
   assert.equal(filtered.status, 'invalid_filter', 'no filter on what the person does not read');
-  assert.ok(JSON.stringify(filtered).includes('Master data'), 'and the reason is said');
+  assert.ok(JSON.stringify(filtered).includes('with the right on companies'), 'and the reason is said');
   const detail = await h.executor.executeDetail(c, { entity_type: 'applications', entity_id: 'APP-1' });
   assert.deepEqual([detail.data.companies, detail.data.departments, detail.data.all_companies], [null, null, null]);
   assert.deepEqual((detail.fields_withheld ?? []).map((entry: any) => entry.field).sort(), ['all_companies', 'companies', 'departments'], 'the detail says why');

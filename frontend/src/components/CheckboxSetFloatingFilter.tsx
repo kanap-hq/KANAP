@@ -87,7 +87,8 @@ const CheckboxSetFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilt
   }, [props.api, colId, syncFromModel]);
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', overflow: 'hidden' }}>
+    // The text gives way in a narrow column: a flex row grew to its width and pushed the buttons out.
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 4, width: '100%' }}>
       <Button
         size="small"
         variant="text"
@@ -96,8 +97,8 @@ const CheckboxSetFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilt
           textTransform: 'none',
           minWidth: 0,
           px: 0.5,
-          justifyContent: 'flex-start',
-          flex: '1 1 auto',
+          display: 'block',
+          textAlign: 'left',
           overflow: 'hidden',
           whiteSpace: 'nowrap',
           textOverflow: 'ellipsis',
@@ -110,7 +111,7 @@ const CheckboxSetFloatingFilter = React.forwardRef<IFloatingFilter, FloatingFilt
           size="small"
           onClick={handleClear}
           aria-label={t('filters.clearFilter')}
-          sx={{ p: 0.25, flex: '0 0 auto' }}
+          sx={{ p: 0.25 }}
         >
           <CloseIcon fontSize="inherit" />
         </IconButton>

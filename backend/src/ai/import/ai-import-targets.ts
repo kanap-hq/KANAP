@@ -61,7 +61,10 @@ export interface AiImportColumnSpec {
   required?: boolean;
   codes?: readonly string[];
   catalog?: AiImportCatalog;
+  /** A list: several values in a cell, or over several columns of the file. */
   multi?: boolean;
+  /** What separates the values, when the import takes one separator only (`AiImportColumnRule.separator`). */
+  separator?: ',' | ';';
   /** A number that is a percentage, 0 to 100. */
   percent?: boolean;
   /** A `reference` column read only with its prefix (`COMP-n` of the family's own references, a link's `AST-n`): the prefix. */
@@ -199,9 +202,9 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       rto_minutes: { kind: 'number', hint: 'minutes' },
       rpo_minutes: { kind: 'number', hint: 'minutes' },
       data_residency: { kind: 'country', multi: true },
-      companies: { hint: 'the companies by name or reference (COMP-n), separated by ";"; __ALL__ for the whole group (every company, those created later too); a new application without companies is of the whole group' },
-      departments: { hint: 'departments of those companies by name or reference (DEPT-n), separated by ";"; "Department · Company" when two companies have one of that name' },
-      deployments: { hint: 'deployments separated by ";", each environment[/name][:Company 1|Company 2]: the environment code (prod, pre_prod, qa, test, dev, sandbox), "/" then its name when it has one, ":" then companies of the application separated by "|"; without companies the deployment is shared (every company of the application). Creates the deployments missing, deletes none' },
+      companies: { multi: true, separator: ';', hint: 'the companies by name or reference (COMP-n), separated by ";"; __ALL__ for the whole group (every company, those created later too); a new application without companies is of the whole group' },
+      departments: { multi: true, separator: ';', hint: 'departments of those companies by name or reference (DEPT-n), separated by ";"; "Department · Company" when two companies have one of that name' },
+      deployments: { multi: true, separator: ';', hint: 'deployments separated by ";", each environment[/name][:Company 1|Company 2]: the environment code (prod, pre_prod, qa, test, dev, sandbox), "/" then its name when it has one, ":" then companies of the application separated by "|"; without companies the deployment is shared (every company of the application). Creates the deployments missing, deletes none' },
       ...owners('business_owner_email'),
       ...owners('it_owner_email'),
     }),
@@ -232,8 +235,8 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
       location_reference: { hint: 'the reference of a location of the workspace, such as LOC-1; the server is hosted as its location is (on site, in a cloud)' },
       operating_system: { kind: 'reference', hint: 'the operating system, its name then its version (Ubuntu 22.04, Windows Server 2022)' },
       operating_system_installed_version: { hint: 'the exact number installed (10.0.20348.2700, 22.04.3), when the file gives it apart from the operating system' },
-      cluster: { kind: 'reference', hint: 'the names of the clusters the asset belongs to, separated by commas' },
-      aliases: { hint: 'other names, separated by commas' },
+      cluster: { kind: 'reference', multi: true, hint: 'the names of the clusters the asset belongs to, separated by commas' },
+      aliases: { multi: true, hint: 'other names, separated by commas' },
       ...Object.fromEntries([1, 2, 3, 4].map((index) => [`ip_${index}_type`, catalog('ipAddressTypes')])),
     }),
   },
@@ -267,7 +270,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
     columns: () => withTitles(fromCsvConfig(taskCsvConfig, {
       ...owners('viewer_email'),
       ...owners('owner_email'),
-      labels: { hint: 'labels separated by commas' },
+      labels: { multi: true, hint: 'labels separated by commas' },
       related_object_id: { hint: 'the id of the record the task belongs to' },
       related_object_name: { kind: 'reference', hint: 'the record the task belongs to, of the type related_object_type names, by name (a contract also by CTR-n)' },
     }), TASK_COLUMN_TITLES),

@@ -749,8 +749,8 @@ describe('AnalyticsWorkspacePage linked values', () => {
       ],
     }, { t, locale: 'en', table: 'analytics_categories' });
     expect(lines).toEqual([
-      { label: 'Run or build', before: '—', after: 'Build' },
       { label: 'Dimension Activity', before: 'Run support', after: 'Build software' },
+      { label: 'Run or build', before: '—', after: 'Build' },
     ]);
     // The dimension: one entry per linked field, the dimension it fills named as a reference.
     const fields = historyLines({

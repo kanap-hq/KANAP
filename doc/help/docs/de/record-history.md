@@ -30,7 +30,7 @@ Der Verlauf listet einen Eintrag pro Änderung, den neuesten oben. Jeder Eintrag
 - für den Datensatz selbst das Ereignis: **Erstellt**, **Aktualisiert** oder **Gelöscht**; für seine Teile der Titel oder das Ereignis des Teils;
 - jedes geänderte Feld mit seinem Wert vorher und nachher (`vorher → nachher`).
 
-Eine Betragsänderung nennt das Jahr, die Spalte und die Werte vorher und nachher.
+Eine Betragsänderung nennt das Jahr, die Spalte, die Jahressumme vorher und nachher sowie die geänderten Monate. Die Felder eines Eintrags folgen der alphabetischen Reihenfolge ihrer Namen, wie im [Audit-Protokoll](audit-log.md).
 
 Eine Änderung durch Kad hinterlässt dieselben Einträge wie dieselbe Änderung auf dem Bildschirm, markiert mit **Kad für** die Person, die sie genehmigt hat. Wenn Sie Kad bitten, eine Änderung rückgängig zu machen, hinterlässt das Rückgängigmachen seine Einträge auf dieselbe Weise.
 
@@ -61,6 +61,8 @@ Eine wiederhergestellte Spalte listet sie auf dieselbe Weise. Ältere Einträge 
 Bei den anderen Datensätzen listet der Verlauf ebenso ihre Verknüpfungen und Bestandteile: Budgetzeilen, Anwendungen, Assets, Verträge, Teammitglieder, Kontakte, Abhängigkeiten, Weblinks, eingebettete Dokumente, Anhänge, Aufgaben, Bereitstellungen und Bewertungen nach Kriterien.
 
 Eine Verknüpfung zwischen einem Projekt oder einer Anfrage und einer Anwendung, einem Asset oder einer Budgetzeile oder zwischen einer Anwendung und einer Budgetzeile erscheint im Verlauf beider Datensätze, unabhängig davon, bei welchem der beiden sie hinzugefügt oder entfernt wurde. Ändern Sie mehrere Verknüpfungen auf einmal, erhält jeder verknüpfte Datensatz einen eigenen Eintrag.
+
+Eine Aufgabe, die von einem Projekt, einem Vertrag, einer Budgetzeile oder einem Vorfall zu einem anderen verschoben wurde, erscheint im Verlauf beider Datensätze: beim ersten als entfernt, mit ihrer neuen Zuordnung, beim zweiten als hinzugefügt, mit ihrer bisherigen Zuordnung. Wenn einer der beiden ein eingeschränkter Vorfall ist, den Sie nicht sehen dürfen, zeigt der Verlauf des anderen nichts von der Verschiebung.
 
 Eine Änderung an einem [Schnittstellenjob](interfaces.md#jobs) erscheint im Verlauf jeder Schnittstelle, die ihn verwendet. Wird eine Nachricht mit einem Job verknüpft oder die Verknüpfung aufgehoben, erscheint dies im Verlauf ihrer Schnittstelle.
 

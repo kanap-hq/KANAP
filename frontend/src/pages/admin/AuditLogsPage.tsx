@@ -27,6 +27,9 @@ import type { ExportFormat } from '../../components/csv/exportFormat';
 import {
   AUTH_EVENT_TABLE,
   EXPORT_EVENT_TABLE,
+  IMPORT_EVENT_TABLE,
+  auditDataListLabel,
+  auditOriginLabel,
   auditReasonLabel,
   auditSearchParams,
   auditTableFilterLabel,
@@ -189,6 +192,10 @@ export default function AuditLogsPage() {
   const rawPayload = React.useMemo(() => !history && auditHasNonObjectPayload(detail), [detail, history]);
   const rawVisible = rawPayload || showRaw;
   const recordLabel = detail ? auditRecordLabel(detail, t) : null;
+  // An export or an import names its list in place of a table.
+  const dataEvent = detail?.table_name === EXPORT_EVENT_TABLE || detail?.table_name === IMPORT_EVENT_TABLE;
+  const dataList = auditDataListLabel(detail, t);
+  const origin = auditOriginLabel(detail, t);
 
   // The people the detail names come with it (`referenced_records`): no lookup a reader of the log
   // may be refused, and no id ever reaches the cells.
@@ -328,11 +335,8 @@ export default function AuditLogsPage() {
         headerName: t('auditLogs.columns.sourceRef'),
         width: 220,
         defaultHidden: true,
-        // A sign-in or session reason reads as text; other references stay technical.
         valueFormatter: (p: any) => auditReasonLabel(p.data, t),
-        cellStyle: (p: any): Record<string, string> => (p.data?.table_name === AUTH_EVENT_TABLE
-          ? { color: 'var(--kanap-text-secondary)' }
-          : { fontFamily: "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace", fontSize: '12px', color: 'var(--kanap-text-secondary)', fontVariantNumeric: 'tabular-nums' }),
+        cellStyle: SECONDARY_CELL_STYLE,
       },
       {
         field: 'tenant_id',
@@ -419,12 +423,11 @@ export default function AuditLogsPage() {
           <Stack spacing={2}>
             <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
               <Typography variant="body2" color="text.secondary">{t('auditLogs.details.date', { value: formatShortDateTime(detail.created_at, locale) })}</Typography>
-              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.table', { value: auditTableFilterLabel(detail.table_name, t) })}</Typography>
-              {detail.table_name === EXPORT_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.exported', { value: auditTableLabel(detail, t) })}</Typography>}
+              {!dataEvent && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.table', { value: auditTableFilterLabel(detail.table_name, t) })}</Typography>}
+              {dataEvent && dataList && <Typography variant="body2" color="text.secondary">{t(`auditLogs.details.${detail.table_name === EXPORT_EVENT_TABLE ? 'exported' : 'imported'}`, { value: dataList })}</Typography>}
               <Typography variant="body2" color="text.secondary">{t('auditLogs.details.action', { value: t(`auditLogs.actions.${detail.action}`, { defaultValue: detail.action }) })}</Typography>
-              <Typography variant="body2" color="text.secondary">{t('auditLogs.details.source', { value: t(`auditLogs.sources.${detail.source || 'system'}`, { defaultValue: detail.source || 'system' }) })}</Typography>
+              <Typography variant="body2" color="text.secondary">{t(origin ? 'auditLogs.details.sourceOrigin' : 'auditLogs.details.source', { value: t(`auditLogs.sources.${detail.source || 'system'}`, { defaultValue: detail.source || 'system' }), origin })}</Typography>
               {detail.source_ref && detail.table_name === AUTH_EVENT_TABLE && <Typography variant="body2" color="text.secondary">{t('auditLogs.details.reason', { value: auditReasonLabel(detail, t) })}</Typography>}
-              {detail.source_ref && detail.table_name !== AUTH_EVENT_TABLE && <Typography component="span" variant="body2" sx={{ fontFamily: "'JetBrains Mono Variable', ui-monospace, monospace", fontSize: '12px', color: 'text.secondary' }}>{t('auditLogs.details.sourceRef', { value: detail.source_ref })}</Typography>}
               {recordLabel && <Typography component="span" variant="body2" color="text.secondary">{t('auditLogs.details.record', { value: recordLabel.text })}</Typography>}
               <Typography variant="body2" color="text.secondary">{t('auditLogs.details.user', { value: auditUserLabel(detail, t) })}</Typography>
             </Stack>

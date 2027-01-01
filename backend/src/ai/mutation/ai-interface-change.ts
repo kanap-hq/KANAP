@@ -269,7 +269,7 @@ export function pickAttachmentInstance(rows: AttachmentInstance[], name: string 
 
 /** The refusal of a company named by a person who does not read the companies, as the deployments of the Relations tab (whether it exists or not). */
 const companiesRightRequired = () => moduleRightRequired('companies', 'reader',
-  'The companies a deployment serves are read with the right on companies (Master data, reader level), which this person does not have: nothing was prepared.');
+  'The companies a deployment serves are read with the right on companies at reader level, which this person does not have: nothing was prepared.');
 
 /**
  * An end of a binding as the model names it: an application; its deployment by its name or label, or

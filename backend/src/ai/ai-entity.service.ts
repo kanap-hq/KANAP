@@ -42,6 +42,9 @@ import { readRenewalDecisions, renewalDecisionOf } from '../contracts/contract-r
 import { listContractBudgetLines } from '../contracts/contract-relations';
 import { contractMismatchNote } from '../contracts/contract-line-match';
 import { deriveStatusFromDisabledAt } from '../common/status';
+import { textSortKey } from '../common/list-sort';
+import { businessProcessDescendantsSql, businessProcessPathSql } from '../business-processes/business-process-tree';
+import { listProcessPortfolioItems, PROCESS_PROJECT_LINKS, PROCESS_REQUEST_LINKS } from '../common/relations/related-objects';
 import { utcDateYmd } from '../notifications/expiry-reminder-schedule';
 import { loadContractCoverage, type ContractCoveredFamily } from './query/ai-contract-coverage';
 import { operatingSystemLabelSql, operatingSystemNumberSql } from '../technologies/operating-system-codes';
@@ -2973,6 +2976,97 @@ export class AiEntityService {
     };
   }
 
+  /**
+   * A business process as its page shows it: its owners, its path, its parent and sub-processes, and
+   * the applications, requests and projects it carries, its own and those of its sub-processes
+   * (`via_sub_process`, the path of the one a record comes from), by the queries of the page's
+   * Relations tab. A family is read with the right on its module and inside a Business Contributor's
+   * participation; `fields_withheld` and `fields_partial` say so whatever the process holds. A group
+   * present and empty is "none". No knowledge section: documents are not linked to processes.
+   */
+  private async buildBusinessProcessContext(context: AiExecutionContextWithManager, processId: string, manager: AiExecutionContextWithManager['manager']): Promise<AiEntityContextPayloadDto> {
+    const { tenantId } = context;
+    const [process] = await manager.query<any[]>(
+      `SELECT bp.id, bp.name AS label, COALESCE(NULLIF(bp.description, ''), NULLIF(bp.notes, '')) AS summary, bp.disabled_at, bp.updated_at,
+              bp.process_type, ${businessProcessPathSql('bp')} AS path,
+              ${buildUserNameSql('owner')} AS owner_name, ${buildUserNameSql('it_owner')} AS it_owner_name,
+              par.id AS parent_id, par.name AS parent_name, par.disabled_at AS parent_disabled_at, par.updated_at AS parent_updated_at,
+              ${businessProcessPathSql('par')} AS parent_path
+       FROM business_processes bp
+       LEFT JOIN business_processes par ON par.id = bp.parent_id AND par.tenant_id = bp.tenant_id
+       LEFT JOIN users owner ON owner.id = bp.owner_user_id AND owner.tenant_id = bp.tenant_id
+       LEFT JOIN users it_owner ON it_owner.id = bp.it_owner_user_id AND it_owner.tenant_id = bp.tenant_id
+       WHERE bp.id = $1
+         AND bp.tenant_id = $2`,
+      [processId, tenantId],
+    );
+    if (!process) throw new NotFoundException('Business process not found.');
+    const subProcesses = await manager.query<any[]>(
+      `SELECT sub.id, sub.name AS label, sub.path, bp.disabled_at, bp.updated_at
+       FROM ${businessProcessDescendantsSql('$2', '$1', await textSortKey(manager))} sub
+       JOIN business_processes bp ON bp.id = sub.id AND bp.tenant_id = $2
+       ORDER BY sub.tree, sub.id`,
+      [processId, tenantId],
+    );
+    const processSummary = (row: any) => toSummary('business_processes', {
+      ...row, summary: null, status: deriveStatusFromDisabledAt(row.disabled_at), metadata: { path: row.path },
+    });
+    const parents = process.parent_id ? [{
+      id: process.parent_id, label: process.parent_name, path: process.parent_path, disabled_at: process.parent_disabled_at, updated_at: process.parent_updated_at,
+    }] : [];
+
+    const related = [
+      boundedGroup('parent_process', 'Parent Process', parents.map(processSummary)),
+      boundedGroup('sub_processes', 'Sub-processes', subProcesses.map(processSummary)),
+    ];
+    const withheld: Array<{ field: string; reason: string }> = [];
+    const partial: Array<{ field: string; reason: string }> = [];
+    const carried = async <T extends { id: string; name: string; via: { path: string | null } | null }>(
+      family: 'applications' | 'requests' | 'projects',
+      label: string,
+      load: (scope: { userId: string } | undefined) => Promise<T[]>,
+      row: (item: T) => Partial<SearchRow>,
+    ) => {
+      const field = `linked_${family}`;
+      if (!(await this.canReadType(context, family))) {
+        withheld.push({ field, reason: `This person does not read ${family}: whether the process has some is not read here, which is not "none".` });
+        return;
+      }
+      const scope = await resolveAiParticipationAccessScope(context, family);
+      if (scope) {
+        partial.push({ field, reason: `This person reads only the ${family} they take part in (Business Contributor): the process may have others.` });
+      }
+      related.push(boundedGroup(field, label, (await load(scope)).map((item) => {
+        const { metadata, ...columns } = row(item);
+        return toSummary(family, {
+          id: item.id, label: item.name, summary: null, status: null, updated_at: null, ...columns,
+          metadata: { ...metadata, via_sub_process: item.via?.path ?? null },
+        });
+      })));
+    };
+    await carried('applications', 'Linked Applications', async (scope) => {
+      if (!this.technologyLinks) throw new BadRequestException('The applications of a business process are unavailable.');
+      return (await this.technologyLinks.applicationsOfProcess(processId, { manager, tenantId, userId: context.userId }, { scope })).items ?? [];
+    }, (item) => ({ ref: item.reference, metadata: { criticality: item.criticality, lifecycle: item.lifecycle } }));
+    await carried('requests', 'Linked Requests',
+      (scope) => listProcessPortfolioItems(manager, PROCESS_REQUEST_LINKS, 'portfolio_requests', tenantId, processId, scope),
+      (item) => ({ item_number: item.item_number, status: item.status }));
+    await carried('projects', 'Linked Projects',
+      (scope) => listProcessPortfolioItems(manager, PROCESS_PROJECT_LINKS, 'portfolio_projects', tenantId, processId, scope),
+      (item) => ({ item_number: item.item_number, status: item.status }));
+
+    return {
+      entity: {
+        ...toContextEntityBase('business_processes', { ...process, status: deriveStatusFromDisabledAt(process.disabled_at) }),
+        metadata: { path: process.path, process_type: process.process_type, owner: process.owner_name, it_owner: process.it_owner_name },
+      },
+      related,
+      knowledge: null,
+      ...(withheld.length ? { fields_withheld: withheld } : {}),
+      ...(partial.length ? { fields_partial: partial } : {}),
+    };
+  }
+
   async getEntityContext(
     context: AiExecutionContextWithManager,
     input: {
@@ -3002,6 +3096,8 @@ export class AiEntityService {
       result = await this.buildTechnologyContext(context, entityId, context.manager, 'utility');
     } else if (input.entity_type === 'contracts') {
       result = await this.buildContractContext(context, entityId, context.manager);
+    } else if (input.entity_type === 'business_processes') {
+      result = await this.buildBusinessProcessContext(context, entityId, context.manager);
     } else {
       throw new BadRequestException('Unsupported entity type.');
     }

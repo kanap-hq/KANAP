@@ -5,6 +5,7 @@ import { BulkDeleteResult } from '../common/delete.types';
 import { checkIds, type DeleteRefusal } from '../common/record-in-use';
 import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { FxRateService } from '../currency/fx-rate.service';
+import type { IncidentViewer } from '../incidents/incident-visibility';
 import { AllocationCalculatorService } from './allocation-calculator.service';
 import { SUMMARY_SCOPES, summaryTenantId } from './spend-summary.builder';
 import { BudgetListAccess } from './budget-list/budget-list.runtime';
@@ -103,7 +104,7 @@ export class BudgetLinesService {
    * written); 403 `CREATION_CANCEL_EXPIRED` when "Cancel" would be refused: another person wrote on
    * it, or a line continues it.
    */
-  async creationChanges(id: string, userId: string, opts: { manager: EntityManager }): Promise<{ changes: CreationChanges }> {
+  async creationChanges(id: string, userId: string, opts: { manager: EntityManager; viewer?: IncidentViewer }): Promise<{ changes: CreationChanges }> {
     const tenantId = await summaryTenantId(opts.manager);
     const found = await opts.manager.query(
       `SELECT 1 FROM spend_items WHERE tenant_id = $1 AND id = $2 AND nature IN ('opex', 'capex')`,
@@ -112,7 +113,7 @@ export class BudgetLinesService {
     if (!found.length) throw new NotFoundException('Budget line not found');
     await assertCreatorAloneSinceCreation(opts.manager, tenantId, 'spend_items', id, userId);
     if (await hasSuccessorLine(opts.manager, tenantId, id)) throw creationCancelExpired();
-    const changes = await countChangesSinceCreation(opts.manager, tenantId, 'spend_items', id);
+    const changes = await countChangesSinceCreation(opts.manager, tenantId, 'spend_items', id, { viewer: opts.viewer });
     const [{ total }] = await opts.manager.query(
       'SELECT count(*)::int AS total FROM spend_attachments WHERE tenant_id = $1 AND spend_item_id = $2',
       [tenantId, id],

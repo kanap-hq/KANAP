@@ -198,11 +198,11 @@ const UNSCOPED_ADMIN_FIELDS: Partial<Record<AiQueryEntityType, string[]>> = {
  * accounts, as the Consolidation accounts report: without it the list engine reads every line as
  * "unassigned", a figure the tools never give.
  */
-const COMPANIES_OF_APPLICATIONS_WITHHELD = 'The companies of applications are read with the right on companies (Master data, reader level), and this person does not have it. '
+const COMPANIES_OF_APPLICATIONS_WITHHELD = 'The companies of applications are read with the right on companies at reader level, and this person does not have it. '
   + 'Tell them the companies of the applications are not available to them, and never report an application as of the whole group or not.';
-const COMPANIES_OF_INTERFACES_WITHHELD = 'The companies of interfaces are read with the right on companies (Master data, reader level), and this person does not have it. '
+const COMPANIES_OF_INTERFACES_WITHHELD = 'The companies of interfaces are read with the right on companies at reader level, and this person does not have it. '
   + 'Tell them the companies of the interfaces are not available to them, and never report an interface as without a company, restricted or not.';
-const COMPANIES_OF_ASSETS_WITHHELD = 'The companies an asset serves are read with the right on companies (Master data, reader level), and this person does not have it. '
+const COMPANIES_OF_ASSETS_WITHHELD = 'The companies an asset serves are read with the right on companies at reader level, and this person does not have it. '
   + 'Tell them the companies the servers serve are not available to them, and never report a server as serving no company.';
 const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { family: AiQueryEntityType; reason: string }>>> = {
   assets: {
@@ -219,7 +219,7 @@ const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { fam
     all_companies: { family: 'companies', reason: COMPANIES_OF_APPLICATIONS_WITHHELD },
     departments: {
       family: 'departments',
-      reason: 'The departments of applications are read with the right on departments (Master data, reader level), and this person does not have it. '
+      reason: 'The departments of applications are read with the right on departments at reader level, and this person does not have it. '
         + 'Tell them the departments of the applications are not available to them, and never report an application as without a department.',
     },
   },

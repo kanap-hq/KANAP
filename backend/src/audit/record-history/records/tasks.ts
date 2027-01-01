@@ -3,6 +3,7 @@ import type { RecordHistoryRecord } from '../../record-history.inventory';
 import type { FamilyKey } from '../families';
 import type { HistoryFields } from '../field-rules';
 import { hidden, hiddenChanged, shown } from '../field-rules';
+import { isUuid } from '../values';
 
 /**
  * The task (lot 2, linked records): its page (a History tab, last in its tab row),
@@ -69,6 +70,12 @@ export function taskRelatedFamily(type: unknown): FamilyKey | null {
   return typeof type === 'string' && Object.prototype.hasOwnProperty.call(TASK_RELATED_FAMILIES, type)
     ? TASK_RELATED_FAMILIES[type]
     : null;
+}
+
+/** The record a task's payload names (family and id), or null for a standalone task. */
+export function taskRelatedRecord(payload: Record<string, unknown>): { family: FamilyKey; id: string } | null {
+  const family = taskRelatedFamily(payload.related_object_type);
+  return family && isUuid(payload.related_object_id) ? { family, id: payload.related_object_id.toLowerCase() } : null;
 }
 
 /** A task, as its own audit rows record it (the saved row, every column). */

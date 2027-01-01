@@ -273,6 +273,7 @@ async function routeGaps(runner: QueryRunner, seedData: Seed, items: any[]) {
 }
 
 async function routeDeadlines(runner: QueryRunner, seedData: Seed, items: any[]) {
+  const { shownEndDate } = require('../../technologies/reports/end-of-support.service');
   const refs = await references(
     runner,
     seedData.tenantId,
@@ -282,6 +283,8 @@ async function routeDeadlines(runner: QueryRunner, seedData: Seed, items: any[])
   return items.map((row) => ({
     ...row,
     item_reference: row.item_reference ?? (row.type === 'hardware' ? refs.assets.get(row.item_id) ?? null : null),
+    // The date the screen shows, filters and sorts on.
+    date: shownEndDate(row),
   }));
 }
 
@@ -524,9 +527,10 @@ async function testDeadlineActions(harness: Harness, runner: QueryRunner, s: See
     assert.match(hidden.action_types_note, /not "none"/);
     assert.ok(hidden.items.length > 0 && hidden.items.every((item: any) => item.metadata.action_state === null && item.metadata.actions === null
       && item.metadata.action_count === null && item.metadata.hidden_action_count === null && item.metadata.other_actions === null && item.metadata.uncovered_server_count === null), `${user}: null, never "none"`);
-    const filtered = await list(user, { action_state: ['none'] });
-    assert.deepEqual([filtered.total, filtered.action_types_read], [0, []]);
-    assert.match(filtered.action_types_note, /tells nothing/);
+    // As on the screen, a filter on them is left out and said so: an empty list would read as "none".
+    const filtered = await list(user, { action_state: ['none'], actions: 'PRJ-1' });
+    assert.deepEqual([filtered.total, filtered.action_types_read, [...filtered.filters_ignored].sort(), filtered.filters_applied], [hidden.total, [], ['action_state', 'actions'], []]);
+    assert.match(filtered.action_types_note, /A filter on them is left out/);
     const groups = await harness.aggregates.execute(ctx(runner, s, user), { entity_type: 'support_deadlines', group_by: 'action_state' });
     assert.match(groups.action_types_note, /not "none"/);
     assert.deepEqual(groups.groups.map((group: any) => group.key), [null], `${user}: no group "none"`);

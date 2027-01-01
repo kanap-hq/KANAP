@@ -135,11 +135,35 @@ async function testSupplierKeptWithoutLinkUnchanged() {
   });
 }
 
+/** The import takes the addresses the contact's page takes; a stored one the file repeats stays importable. */
+async function testMalformedAddressRefused() {
+  await withTenant(async (runner, tenantId) => {
+    await runner.query(
+      `INSERT INTO contacts (tenant_id, last_name, email, item_number) VALUES ($1, 'Stored', 'old address', 1), ($1, 'Ada', 'ada@example.test', 2)`,
+      [tenantId],
+    );
+    const contacts = contactsService(runner.manager);
+    const check = (content: string) => contacts.importCsv(
+      { file: { buffer: Buffer.from(content, 'utf8'), originalname: 'c.csv' } as Express.Multer.File, dryRun: true }, { manager: runner.manager, tenantId });
+    const stored = await check('reference;last_name;email\nCTCT-1;By reference;old address\n');
+    assert.equal(stored.ok, true, JSON.stringify(stored.errors));
+    const byEmail = await check('last_name;email\nBy email;Old Address\n');
+    assert.equal(byEmail.ok, true, JSON.stringify(byEmail.errors));
+    const refused = await check('reference;last_name;email\n;New;Jean Dupont\nCTCT-2;Ada;ada@example\n;Good;good@example.test\n');
+    assert.equal(refused.ok, false);
+    assert.deepEqual(refused.errors.map((error: any) => [error.row, error.column, error.code, error.params]), [
+      [2, 'email', 'CSV_EMAIL_INVALID', { value: 'Jean Dupont' }],
+      [3, 'email', 'CSV_EMAIL_INVALID', { value: 'ada@example' }],
+    ]);
+  });
+}
+
 async function main() {
   await dataSource.initialize();
   const tests: Array<[string, () => Promise<void>]> = [
     ['testIdenticalRowsUnchanged', testIdenticalRowsUnchanged],
     ['testSupplierKeptWithoutLinkUnchanged', testSupplierKeptWithoutLinkUnchanged],
+    ['testMalformedAddressRefused', testMalformedAddressRefused],
   ];
   let failed = 0;
   try {

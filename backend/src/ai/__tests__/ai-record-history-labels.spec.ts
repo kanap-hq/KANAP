@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { RECORD_HISTORY } from '../../audit/record-history.inventory';
 import { assertCodeListIsTheScreens } from './code-list-locale';
 import { AiCodeNamer } from '../ai-code-names';
-import { RECORD_HISTORY_LISTS, aiHistoryEntry, withStateLabels, withSubjectName } from '../ai-record-history.service';
+import { AI_RECORD_HISTORY_NOTE, RECORD_HISTORY_LISTS, aiHistoryEntry, withStateLabels, withSubjectName } from '../ai-record-history.service';
 
 /**
  * The values of a fixed list in a record's history, as Kad and the MCP server read them: each with
@@ -66,6 +66,7 @@ function testSecondPassListsInThePersonsWords() {
   const namer = new AiCodeNamer('es', {
     serverProviders: [{ code: 'k2d_cloud', label: 'Nube K2d' }],
     hostingTypes: [{ code: 'k2d_hosting', label: 'Alojamiento K2d' }],
+    domains: [{ code: 'corp-lan', label: 'Red de la sede' }],
   } as any);
   const label = (table: string, field: string, after: string, subject: any = record) => (withStateLabels({ field, before: null, after }, table, subject, namer) as any).after_label;
   assert.equal(label('companies', 'country_iso', 'DE'), 'Alemania');
@@ -73,6 +74,7 @@ function testSecondPassListsInThePersonsWords() {
   assert.equal(label('locations', 'country_iso', 'XX'), undefined);
   assert.equal(label('locations', 'provider', 'k2d_cloud'), 'Nube K2d');
   assert.equal(label('assets', 'provider', 'k2d_hosting'), 'Alojamiento K2d');
+  assert.equal(label('assets', 'domain', 'corp-lan'), 'Red de la sede');
   assert.equal(label('applications', 'users_mode', 'it_users'), 'Derivado');
   assert.equal(label('applications', 'country_iso', 'NL', { kind: 'set' }), 'Países Bajos');
   assert.equal(label('interfaces', 'integration_route_type', 'via_middleware'), 'Vía middleware');
@@ -194,6 +196,24 @@ function testInterfaceModelEntries() {
   console.log('  an interface instance and a binding, as Kad reads them: OK');
 }
 
+/** A record that no longer exists reads as deleted alone; hidden is said of one the person may not read. */
+function testDeletedIsNotHidden() {
+  const change = (value: object) => aiHistoryEntry({
+    id: 'h-2', at: '2026-12-31T08:00:00Z', action: 'update', actor: { kind: 'user', name: null }, subject: { kind: 'task', ...value },
+    changes: [{ field: 'task', event: 'removed', before: value, movedTo: value }, { field: 'items', before: [value], after: [] }],
+  } as any, 'portfolio_projects', new AiCodeNamer('en'));
+  const deleted = change({ hidden: true, kind: 'contract', deleted: true });
+  assert.deepEqual(deleted.changes, [
+    { field: 'task', event: 'removed', before: { kind: 'contract', deleted: true }, movedTo: { kind: 'contract', deleted: true } },
+    { field: 'items', before: [{ kind: 'contract', deleted: true }], after: [] },
+  ]);
+  assert.ok(!('hidden' in deleted.subject));
+  // Unreadable, or deleted in a module the person does not read (the History tab says no more): hidden alone.
+  assert.deepEqual((change({ hidden: true, kind: 'contract' }).changes[0] as any).movedTo, { hidden: true, kind: 'contract' });
+  assert.match(AI_RECORD_HISTORY_NOTE, /deleted: true no longer exists: say it was deleted/);
+  console.log('  a deleted record is said deleted, never unreadable: OK');
+}
+
 function run() {
   console.log('ai-record-history-labels.spec');
   testPriorityInThePersonsWords();
@@ -205,6 +225,7 @@ function run() {
   testNoCodeLeftInPeopleAndRoles();
   testListsAreTheHistoryTabs();
   testInterfaceModelEntries();
+  testDeletedIsNotHidden();
   console.log('ai-record-history-labels.spec: ok');
 }
 

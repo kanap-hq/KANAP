@@ -30,8 +30,13 @@ export interface AiImportColumnRule {
   codeLabels?: Readonly<Record<string, readonly string[]>>;
   /** The entries of a `catalog` column: the workspace's catalog, with the labels shipped in every language. */
   options?: readonly CatalogOptionLike[];
-  /** Several values in one cell, separated by commas or semicolons. */
+  /**
+   * Several values in one cell, separated by commas or semicolons (`separator` when the import takes
+   * one only). The file may also spread them over several columns (`joinCells`).
+   */
   multi?: boolean;
+  /** What separates the values of a `multi` column the import splits itself (`;` for the companies of an application). */
+  separator?: ',' | ';';
   /** A number column that holds a percentage, 0 to 100: a cell shown as a percentage (0.45 as 45%) reads as 45. */
   percent?: boolean;
   /** A `reference` column read only with its prefix (`COMP`, a link's `AST`): it reads only values written with it. */
@@ -67,9 +72,10 @@ export type AiImportCellResult =
 
 /**
  * Why a whole column reads no cell: its dates use both orders, its numbers both decimal marks, or a
- * column of references holds a value without the family's prefix.
+ * column of references holds a value without the family's prefix. `names-not-emails`: a column of
+ * e-mails holds people's names, which the import never looks up (`holdNames`); its addresses are read.
  */
-export type AiImportColumnReadError = 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix';
+export type AiImportColumnReadError = 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix' | 'names-not-emails';
 
 /** How a column's cells convert, settled once on the whole column (the date order, the decimal mark). */
 export interface AiImportColumnReader {
@@ -81,6 +87,18 @@ export interface AiImportColumnReader {
 }
 
 const LIST_SEPARATOR = /[,;]/;
+/** A person's name: two to six words of letters, a comma or a last mention in brackets allowed (`Müller, Eva (IT)`). */
+const PERSON_NAME = /^[\p{L}\p{M}'’.-]+(?:,?\s+[\p{L}\p{M}'’.-]+){1,5}(?:\s*\([^)]*\))?$/u;
+
+export function isPersonName(value: string): boolean {
+  return PERSON_NAME.test(value.trim());
+}
+
+/** Whether an e-mail column holds people's names: more than half of its filled cells, the addresses read included. */
+export function holdNames(cells: readonly AiImportCellResult[]): boolean {
+  const names = cells.filter((cell) => cell.status === 'unread' && isPersonName(cell.raw)).length;
+  return names * 2 > cells.filter((cell) => cell.status !== 'blank').length;
+}
 
 function cellText(cell: SheetCell | undefined): string {
   return cell ? sheetCellText(cell).trim() : '';
@@ -272,6 +290,27 @@ function prefixedReferenceReader(prefix: string, cells: ReadonlyArray<SheetCell 
       return number === null ? { status: 'unread', raw: cellText(cell) } : { status: 'converted', value: `${prefix}-${number}` };
     },
   };
+}
+
+/**
+ * One cell from those of a list the file spreads over several columns (`Labels`, once per value), in
+ * the file's order: their values, each once, case aside. One value not read and the row's cell is not.
+ */
+export function joinCells(rule: AiImportColumnRule, results: readonly AiImportCellResult[]): AiImportCellResult {
+  const held = results.filter((result) => result.status !== 'blank');
+  if (held.length === 0) return { status: 'blank' };
+  const separator = rule.separator ?? ',';
+  const unread = held.some((result) => result.status === 'unread');
+  const texts = held.map((result) => (result.status === 'unread' ? result.raw : result.status === 'converted' ? result.value : ''));
+  // The clearing mark clears the list only when no other column gives a value.
+  const given = texts.some((text) => text !== CLEAR_MARK) ? texts.filter((text) => text !== CLEAR_MARK) : [CLEAR_MARK];
+  const values = new Map<string, string>();
+  for (const item of given.flatMap((text) => text.split(separator === ';' ? /(?<!\\);/ : ','))) {
+    const value = item.trim();
+    if (value !== '' && !values.has(foldKey(value))) values.set(foldKey(value), value);
+  }
+  const joined = [...values.values()].join(`${separator} `);
+  return unread ? { status: 'unread', raw: joined } : { status: 'converted', value: joined };
 }
 
 function unreadable(error: AiImportColumnReadError): AiImportColumnReader {

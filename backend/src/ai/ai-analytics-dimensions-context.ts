@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { BudgetNature } from '../spend/budget-nature';
 import type { AiPolicyService } from './ai-policy.service';
 import type { AiExecutionContextWithManager } from './ai.types';
+import { aiScreenName } from './ai-unread-families';
 import { ANALYTICS_CSV_PREFIX, ANALYTICS_VALUE_ORDER_SQL, AnalyticsAxisInfo, axisAppliesTo, isAxisActive } from '../analytics/analytics-axes.util';
 
 /** One analytics dimension a budget line can be given a value on, as the prompt lists it. */
@@ -83,7 +84,7 @@ export function analyticsDimensionByReference(
 export function analyticsDimensionChoiceText(axes: ReadonlyArray<Pick<AnalyticsAxisInfo, 'name' | 'code' | 'status' | 'disabled_at'>>): string {
   const enabled = axes.filter((axis) => isAxisActive(axis));
   if (enabled.length === 0) {
-    return 'This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (Master data › Analytics dimensions). Tell the person so.';
+    return `This workspace has no enabled analytics dimension: a value can be given only once an administrator adds one (${aiScreenName(['masterData', 'analyticsDimensions'], null)}). Tell the person so.`;
   }
   return `Ask the person which dimension: ${enabled.map((axis) => `${axis.name} (${ANALYTICS_CSV_PREFIX}${axis.code})`).join(', ')}.`;
 }
