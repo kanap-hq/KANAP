@@ -391,9 +391,9 @@ La columna leída se elige en [Columnas presupuestarias](budget-operations.md#co
 Una línea cuenta entera mientras no se introduzca una parte, y los años anteriores a la primera parte siguen enteros. La parte se introduce por año, en porcentaje o en importe, y ambos se muestran juntos: escribir uno calcula el otro. Se conserva el último valor que usted escribió:
 
 - **Un porcentaje** sigue a la línea: revise la línea y el coste del proyecto cambia con ella. También cuenta para los años siguientes que no tienen su propia parte
-- **Un importe** queda fijo, pase lo que pase con la línea. Solo cuenta para su año
+- **Un importe** queda fijo, pase lo que pase con la línea. Solo cambia su año: los años siguientes conservan el porcentaje que tenían
 
-Un año sin parte toma el último porcentaje introducido para un año anterior. Por ejemplo, con un 5 % para 2026 y nada para 2027, el proyecto cuenta también el 5 % de la línea en 2027. La ventana de la parte muestra este porcentaje en gris, y el icono de información junto al año indica de qué año viene. Si 2027 tiene un importe, 2028 vuelve al 5 % de 2026.
+Un año sin parte toma el último porcentaje introducido para un año anterior. Por ejemplo, con un 5 % para 2026 y nada para 2027, el proyecto cuenta también el 5 % de la línea en 2027. La ventana de la parte muestra este porcentaje en gris, y el icono de información junto al año indica de qué año viene. Si después introduce un importe para 2026 o para 2027, los demás años conservan su 5 %.
 
 Vacíe el campo para tomar de nuevo ese porcentaje anterior. Para contar la línea entera a partir de un año, introduzca 100 %. Un año en el que la línea no tiene importe cuenta cero, incluso con una parte en importe.
 

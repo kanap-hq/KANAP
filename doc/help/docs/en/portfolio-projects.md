@@ -390,9 +390,9 @@ The column read is chosen in [Budget columns](budget-operations.md#budget-column
 A line counts whole until a share is entered, and the years before the first share stay whole. The share is entered per year, in percent or in amount, and the two show together: typing one works out the other. The value you typed last is the one kept:
 
 - **A percentage** follows the line: revise the line, and the project's cost changes with it. It also counts for the later years that have no share of their own
-- **An amount** stays fixed, whatever happens to the line. It counts for its year only
+- **An amount** stays fixed, whatever happens to the line. It changes its year only: the later years keep the percentage they had
 
-A year without a share takes the last percentage entered for an earlier year. For example, with 5% for 2026 and nothing for 2027, the project counts 5% of the line in 2027 too. The share window shows this percentage in grey, and the info icon beside the year tells which year it comes from. If 2027 holds an amount, 2028 goes back to the 5% of 2026.
+A year without a share takes the last percentage entered for an earlier year. For example, with 5% for 2026 and nothing for 2027, the project counts 5% of the line in 2027 too. The share window shows this percentage in grey, and the info icon beside the year tells which year it comes from. If you then enter an amount for 2026 or for 2027, the other years keep their 5%.
 
 Empty the field to take that earlier percentage again. To count the whole line from a year on, enter 100%. A year in which the line has no amount counts zero, even with a share in amount.
 
