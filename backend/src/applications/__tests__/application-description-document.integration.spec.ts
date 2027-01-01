@@ -380,17 +380,6 @@ async function testSearchReadsTheDocument(harness: Harness) {
     assert.deepEqual(await search('zebrafish'), [], 'the seed left behind finds nothing');
     assert.deepEqual(await search('narwhal'), [], 'without the Knowledge, the document is not searched');
     assert.deepEqual(await search('Ledger'), [['applications', 'Ledger', 'Keeps the narwhal accounts']], 'the summary is the document\'s text');
-    // The search without the index (`AI_SEARCH_INDEX_ENABLED=false`) follows the same rule.
-    process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-    try {
-      const legacy = async (query: string) => (await harness.entities.searchAll(ctx, { query, entity_types: ['applications'] })).items
-        .map((item: any) => [item.type, item.label, item.summary ?? null]);
-      assert.deepEqual(await legacy('zebrafish'), [], 'without the index: the seed left behind finds nothing');
-      assert.deepEqual(await legacy('narwhal'), [], 'without the index: the description is no search field');
-      assert.deepEqual(await legacy('Ledger'), [['applications', 'Ledger', 'Keeps the narwhal accounts']], 'without the index: the document\'s text');
-    } finally {
-      delete process.env.AI_SEARCH_INDEX_ENABLED;
-    }
 
     // With the Knowledge read: the document is found by its words.
     await runner.query(

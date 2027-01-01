@@ -7,7 +7,7 @@ import { assert, inRolledBackTransaction, runSpecs, seedTenant } from '../../spe
 import { asset, member } from '../../technologies/__tests__/technologies.fixtures';
 
 // The Cluster column of the asset list (lot A2 of the clusters pass), against a real database:
-// - only real clusters show, by name then id, and never the legacy `assets.cluster` text;
+// - only real clusters show, by name then id;
 // - the sort by cluster gives one row per asset (the page holds the total);
 // - the filter: cluster names, the clusters themselves (`__cluster__`), the plain assets of no
 //   cluster (`null`), joined by OR; its values list them in that order.
@@ -21,15 +21,13 @@ async function seed(runner: QueryRunner) {
   const twice = await asset(runner, tenantId, 'node-twice');
   const once = await asset(runner, tenantId, 'node-once');
   const orphan = await asset(runner, tenantId, 'node-orphan');
-  const lonely = await asset(runner, tenantId, 'node-lonely');
+  await asset(runner, tenantId, 'node-lonely');
   await member(runner, tenantId, beta, twice);
   await member(runner, tenantId, alpha, twice);
   await member(runner, tenantId, beta, once);
   await member(runner, tenantId, former, orphan);
   // A cluster turned back into a plain asset, its membership left behind (orphan row).
   await runner.query(`UPDATE assets SET is_cluster = false WHERE tenant_id = $1 AND id = $2`, [tenantId, former]);
-  // The legacy text is never shown.
-  await runner.query(`UPDATE assets SET cluster = 'LEGACY' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, [lonely, twice]]);
   void empty;
   return tenantId;
 }

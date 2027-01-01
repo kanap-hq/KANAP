@@ -523,7 +523,6 @@ export const ENV_REGISTRY: readonly EnvVariable[] = [
   entry('AI_AGENT_REPLY_SYNTHESIS', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'tuning', default: 'on', example: commented('ai-tuning', '') }),
   entry('KANAP_TENANT_*', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'root-of-trust', secret: true }),
   entry('KANAP_SECRET_REF_*', { domain: 'ai', modes: BOTH, kind: 'operator', reason: 'root-of-trust', secret: true }),
-  entry('AI_SEARCH_INDEX_ENABLED', { domain: 'ai', modes: BOTH, kind: 'tooling', reason: 'tooling', default: 'true' }),
   entry('AI_CHAT_DEBUG_TRACE', { domain: 'ai', modes: BOTH, kind: 'tooling', reason: 'tooling' }),
   entry('KANAP_LIVE_*', { domain: 'ai', modes: BOTH, kind: 'tooling', reason: 'tooling' }),
   entry('KANAP_*_LIVE_*', { domain: 'ai', modes: BOTH, kind: 'tooling', reason: 'tooling' }),

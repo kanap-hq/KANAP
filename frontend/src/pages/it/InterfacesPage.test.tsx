@@ -109,6 +109,20 @@ describe('InterfacesPage', () => {
     expect(api.get).toHaveBeenLastCalledWith('/interfaces/filter-values/middleware');
   });
 
+  it('gives the whole criticality text in the tooltip of its cell', () => {
+    render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+    const column = lastProps().columns.find((c) => c.field === 'criticality') as any;
+    for (const [value, incomplete, text] of [
+      ['low', false, 'Low'],
+      ['business_critical', true, 'Critical (it:classification.incomplete_inheritance)'],
+      [null, false, 'it:classification.not_set'],
+    ] as const) {
+      const valueFormatted = column.valueFormatter({ value, data: { classification_incomplete: incomplete } });
+      expect(valueFormatted).toBe(text);
+      expect(column.tooltipValueGetter({ value, valueFormatted })).toBe(text);
+    }
+  });
+
   it('filters on each flow code and shows the same labels in the cells and tooltips', async () => {
     render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
     const pattern = lastProps().columns.find((c) => c.field === 'integration_pattern') as any;

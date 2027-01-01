@@ -23,17 +23,6 @@ function createRequest() {
   return { tenant: { id: TENANT_ID }, user: { sub: 'user-1' }, id: 'req-1', isPlatformHost: false };
 }
 
-async function withEnv<T>(name: string, value: string, run: () => Promise<T>): Promise<T> {
-  const previous = process.env[name];
-  process.env[name] = value;
-  try {
-    return await run();
-  } finally {
-    if (previous === undefined) delete process.env[name];
-    else process.env[name] = previous;
-  }
-}
-
 /** Controller with a stub entity service that records the types it receives. */
 function createControllerWithRecorder() {
   const received: string[][] = [];
@@ -136,31 +125,25 @@ function createEntityService(policy: unknown) {
 
 /**
  * End to end with an administrator (who passes every permission check): an
- * unknown type appears in no SQL statement and no parameter, on the indexed
- * and the per-type search paths.
+ * unknown type appears in no SQL statement and no parameter.
  */
 async function testUnknownTypeNeverReachesTheQueryLayer() {
   const originalChat = Features.AI_CHAT_ENABLED;
   Features.AI_CHAT_ENABLED = true;
   try {
-    for (const indexed of ['true', 'false']) {
-      await withEnv('AI_SEARCH_INDEX_ENABLED', indexed, async () => {
-        const statements: Statement[] = [];
-        const manager = createManager(statements);
-        const policy = createAdministratorPolicy();
-        const controller = new AiSearchController(
-          { runWithContext: async (context: any, fn: Function) => fn({ ...context, manager }) } as any,
-          policy,
-          createEntityService(policy),
-        );
+    const statements: Statement[] = [];
+    const manager = createManager(statements);
+    const searchPolicy = createAdministratorPolicy();
+    const controller = new AiSearchController(
+      { runWithContext: async (context: any, fn: Function) => fn({ ...context, manager }) } as any,
+      searchPolicy,
+      createEntityService(searchPolicy),
+    );
 
-        await controller.searchEntities(createRequest(), 'billing', undefined, `tasks,${UNKNOWN_TYPE}`);
+    await controller.searchEntities(createRequest(), 'billing', undefined, `tasks,${UNKNOWN_TYPE}`);
 
-        assert.ok(statements.length > 0, `index=${indexed}: the known type is searched`);
-        const recorded = JSON.stringify(statements);
-        assert.equal(recorded.includes(UNKNOWN_TYPE), false, `index=${indexed}: the unknown type reaches no statement`);
-      });
-    }
+    assert.ok(statements.length > 0, 'the known type is searched');
+    assert.equal(JSON.stringify(statements).includes(UNKNOWN_TYPE), false, 'the unknown type reaches no statement');
 
     const policy = createAdministratorPolicy();
     const context = {
@@ -193,34 +176,35 @@ function savepointNames(statements: Statement[]): string[] {
  */
 async function testSavepointNamesUseFixedPrefixAndCounter() {
   const odd = ['tasks', 'Type With Spaces', 'type-with-dashes', 'unknown.type', 'ÉTYPE'];
-  for (const indexed of ['true', 'false']) {
-    await withEnv('AI_SEARCH_INDEX_ENABLED', indexed, async () => {
-      const statements: Statement[] = [];
-      const service = createEntityService({
-        listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
-        adminFamiliesGap: async () => 'right',
-        canReadEntityType: async () => false,
-      });
-      const context = {
-        tenantId: randomUUID(),
-        userId: randomUUID(),
-        isPlatformHost: false,
-        surface: 'chat' as const,
-        authMethod: 'jwt' as const,
-        manager: { query: async (sql: string, params?: unknown[]) => { statements.push({ sql, params: params ?? [] }); return []; } },
-      };
+  const statements: Statement[] = [];
+  const service = createEntityService({
+    listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
+    adminFamiliesGap: async () => 'right',
+    canReadEntityType: async () => false,
+  });
+  const context = {
+    tenantId: randomUUID(),
+    userId: randomUUID(),
+    isPlatformHost: false,
+    surface: 'chat' as const,
+    authMethod: 'jwt' as const,
+    manager: {
+      query: async (sql: string, params?: unknown[]) => {
+        statements.push({ sql, params: params ?? [] });
+        return sql.includes(`current_setting('jit')`) ? [{ jit: 'off' }] : [];
+      },
+    },
+  };
 
-      await service.searchMentionCandidates(context as any, { query: 'billing', entity_types: odd as any, limit: 10 });
-      await service.searchByEntityTypes(context as any, { query: 'billing', entity_types: odd as any, limitPerType: 3 });
-      await service.searchAll(context as any, { query: 'billing', entity_types: odd as any, limit: 10 });
+  await service.searchMentionCandidates(context as any, { query: 'billing', entity_types: odd as any, limit: 10 });
+  await service.searchByEntityTypes(context as any, { query: 'billing', entity_types: odd as any, limitPerType: 3 });
+  await service.searchAll(context as any, { query: 'billing', entity_types: odd as any, limit: 10 });
 
-      const names = savepointNames(statements);
-      assert.ok(names.length >= odd.length * 2, `index=${indexed}: savepoints were opened (${names.length})`);
-      for (const name of names) {
-        assert.match(name, SAFE_IDENTIFIER, `index=${indexed}: savepoint name "${name}"`);
-        assert.match(name, /^(mention|pick|search)_sp_\d+$/, `index=${indexed}: fixed prefix and counter ("${name}")`);
-      }
-    });
+  const names = savepointNames(statements);
+  assert.ok(names.length >= odd.length * 2, `savepoints were opened (${names.length})`);
+  for (const name of names) {
+    assert.match(name, SAFE_IDENTIFIER, `savepoint name "${name}"`);
+    assert.match(name, /^(mention|pick)_sp_\d+$/, `fixed prefix and counter ("${name}")`);
   }
 }
 

@@ -319,6 +319,11 @@ async function testPrtgFailuresCarryACode() {
     ['a forbidden account', true, {}, () => new Response('forbidden', { status: 403 }), 'prtg_forbidden'],
     ['an answer that is not PRTG', true, {}, () => json({ nothing: true }), 'prtg_invalid_response'],
     ['a server down', true, {}, () => new Response('down', { status: 503 }), 'prtg_unreachable'],
+    ['a time-out during the answer', true, {}, () => new Response(new ReadableStream({
+      pull(controller) {
+        controller.error(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' }));
+      },
+    })), 'prtg_timeout'],
   ];
   for (const [name, saved, input, respond, code] of cases) {
     const harness = prtgHarness(respond);
