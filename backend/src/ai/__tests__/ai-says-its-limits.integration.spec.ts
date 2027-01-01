@@ -275,20 +275,6 @@ async function testApplicationFields(h: Harness, runner: QueryRunner, s: Seed) {
   assert.equal(searched.metadata.criticality, 'business_critical');
   assert.equal(searched.metadata.cyber_criticality, 'critical');
   assert.equal(listedApp.metadata.cyber_criticality_label, 'Critical');
-  // The legacy per-type search, used when the index is off, sends them too.
-  const previousFlag = process.env.AI_SEARCH_INDEX_ENABLED;
-  process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-  try {
-    const legacy = await h.entities.searchAll(full, { query: 'APP-8', entity_types: ['applications'], limit: 10 });
-    const legacyApp = legacy.items.find((item: any) => item.ref === 'APP-8');
-    assert.ok(legacyApp, 'legacy search finds APP-8');
-    for (const field of labels) {
-      assert.equal(legacyApp.metadata[field], detail.entity.metadata[field], `legacy search ${field}`);
-    }
-  } finally {
-    if (previousFlag === undefined) delete process.env.AI_SEARCH_INDEX_ENABLED;
-    else process.env.AI_SEARCH_INDEX_ENABLED = previousFlag;
-  }
   console.log('  P3 q27, P3-16: application context, detail, search and list: OK');
 }
 

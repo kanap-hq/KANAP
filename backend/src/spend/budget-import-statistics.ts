@@ -36,15 +36,13 @@ import { DATA_ACCESS_SYNC_LOCK } from '../data-access/data-access-availability';
  * A sample data load ends with it too, once its loader is done (`DemoDataService.analyzeAfterLoad`).
  *
  * `data_access_sync_policies()` grants and rewrites the policies of these tables in one
- * transaction: it updates a table's `pg_class` row, then waits for the table's lock, which an
- * ANALYZE holds while it samples before it updates that same row; the two would wait for each
- * other (deadlock, one of them cancelled). The lead's sync holds the advisory lock
- * `DATA_ACCESS_SYNC_LOCK` for its transaction, taken before it touches a table; each ANALYZE here
- * tries it first, shared, in its own transaction, and skips its table while the sync holds it
- * (logged, left to autovacuum), and the sync waits for an ANALYZE that holds it. Shared: two
- * ANALYZE at once (two loads) both run. The migrations that run
- * the sync do not take the lock: they run before the API starts, when no ANALYZE of this process
- * runs.
+ * transaction, and locks each table as ANALYZE does before it writes its `pg_class` row (migration
+ * 1856940000000): one waits for the other. So that neither waits long, the lead's sync holds the
+ * advisory lock `DATA_ACCESS_SYNC_LOCK` for its transaction, taken before it touches a table; each
+ * ANALYZE here tries it first, shared, in its own transaction, and skips its table while the sync
+ * holds it (logged, left to autovacuum), and the sync waits for an ANALYZE that holds it. Shared: two
+ * ANALYZE at once (two loads) both run. The migrations that run the sync do not take the lock: they
+ * run before the API starts, when no ANALYZE of this process runs.
  */
 export const ANALYZE_AFTER_IMPORT_ROWS = 1000;
 

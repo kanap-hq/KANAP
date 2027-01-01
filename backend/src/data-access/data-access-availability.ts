@@ -1,4 +1,5 @@
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
+import { trackBackgroundWork } from '../common/background-work';
 
 /**
  * Data-scoped access: startup synchronisation and availability (planning/data-scoped-access/spec.md
@@ -11,10 +12,10 @@ import { DataSource, EntityManager, QueryRunner } from 'typeorm';
  *   context, spec §10.6).
  * - The lead process (the single process, or worker 1), once per start, after the migrations: when
  *   the limited role exists and a grant or an expected policy is missing or different, or the
- *   application role inherits it, it runs `data_access_sync_policies()` under a 5 s lock timeout
- *   (under inheritance
- *   the sync drops every policy on the role and creates none); a failure is logged and retried at
- *   the next start. It then checks the availability, keeps it and logs one line.
+ *   application role inherits it, it runs `data_access_sync_policies()` (under inheritance the sync
+ *   drops every policy on the role and creates none). It then checks the availability, keeps it and
+ *   logs one line. A sync that failed, most often on a table in use, is logged and tried again in
+ *   the background, a few times (`SYNC_RETRY_DELAYS_MS`), then at the next start.
  * - Every process reads the availability through `dataAccessAvailability()`: kept in memory for a
  *   minute, then checked again (read-only, no sync). A cluster worker therefore never depends on
  *   the order in which the processes start: a check made before the lead's sync is replaced within
@@ -41,13 +42,17 @@ export type DataAccessLogger = { log(line: string): void; warn(line: string): vo
 
 const LOG_PREFIX = '[DATA-ACCESS]';
 const AVAILABILITY_TTL_MS = 60_000;
-const SYNC_LOCK_TIMEOUT = '5s';
+/** The wait for `DATA_ACCESS_SYNC_LOCK`, while the sync holds nothing yet. */
+const SYNC_TURN_TIMEOUT = '5s';
+/** The wait before each new try of a sync that failed; past the last one, the next start. */
+const SYNC_RETRY_DELAYS_MS: readonly number[] = [10_000, 30_000, 120_000, 600_000];
 
 /**
  * The advisory lock (`hashtext` key) the lead's sync holds, exclusive, for its transaction, and that
- * an ANALYZE of the application only tries, shared (`analyzeTables`): the two would otherwise wait for each other on a
- * table's lock and its `pg_class` row (deadlock). Taken before the sync touches any table, so the
- * sync waits for the ANALYZE (5 s at most) or the ANALYZE skips its turn.
+ * an ANALYZE of the application only tries, shared (`analyzeTables`), so that it does not wait for the
+ * tables the sync locks. Taken before the sync touches any table: the sync waits for the ANALYZE (5 s
+ * at most) or the ANALYZE skips its turn. An autovacuum does not know it: the sync locks the tables
+ * of the policies before any grant (migration 1856940000000).
  */
 export const DATA_ACCESS_SYNC_LOCK = 'data-access:policy-sync';
 
@@ -220,16 +225,19 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * `data_access_sync_policies()` in a transaction of its own, under the 5 s lock timeout and
- * `DATA_ACCESS_SYNC_LOCK`, then
- * EXECUTE on the functions the application calls directly (DIRECT_CALL_FUNCTIONS, those that
- * exist): the sync of migration 1854500000000 grants only the functions it knows, and a later one
- * (`data_access_can_read`, lot 4) would stay missing on a database where the role came after it.
+ * `data_access_sync_policies()` in a transaction of its own, under `DATA_ACCESS_SYNC_LOCK` and a
+ * short lock timeout, then EXECUTE on the functions the application calls directly
+ * (DIRECT_CALL_FUNCTIONS, those that exist): the sync of migration 1854500000000 grants only the
+ * functions it knows, and a later one (`data_access_can_read`, lot 4) would stay missing on a
+ * database where the role came after it.
  */
 async function runSync(session: DataAccessSession): Promise<void> {
   await session.inTransaction(async () => {
-    await session.query(`SET LOCAL lock_timeout = '${SYNC_LOCK_TIMEOUT}'`);
+    await session.query(`SET LOCAL lock_timeout = '${SYNC_TURN_TIMEOUT}'`);
     await session.query(`SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, [DATA_ACCESS_SYNC_LOCK]);
+    // Of two sessions that wait for each other, PostgreSQL cancels the first one that has waited
+    // `deadlock_timeout`. The sync never waits that long for a table: it gives up, and comes back.
+    await session.query(`SELECT set_config('lock_timeout', greatest(setting::int / 4, 1)::text, true) FROM pg_settings WHERE name = 'deadlock_timeout'`);
     await session.query(`SELECT public.data_access_sync_policies()`);
     await session.query(`
       DO $$
@@ -293,7 +301,7 @@ export async function runDataAccessBeforeMigrations(
 /**
  * The startup routine of the lead process: sync when the role exists and a grant or a policy is
  * missing or different, or the application role inherits it, then check. Never throws: a failed sync or check is logged, and the function stays
- * unavailable until the next start.
+ * unavailable until the next try (`runDataAccessStartup`) or the next start.
  */
 export async function synchroniseDataAccess(
   session: DataAccessSession,
@@ -313,15 +321,13 @@ export async function synchroniseDataAccess(
             : `${LOG_PREFIX} grants and policies of ${DATA_ACCESS_LIMITED_ROLE} synchronised`);
         } catch (error) {
           sync = 'failed';
-          logger.warn(
-            `${LOG_PREFIX} synchronisation of the grants and policies of ${DATA_ACCESS_LIMITED_ROLE} failed `
-            + `(${errorMessage(error)}): retried at next start`,
-          );
+          logger.warn(`${LOG_PREFIX} synchronisation of the grants and policies of ${DATA_ACCESS_LIMITED_ROLE} failed (${errorMessage(error)})`);
         }
       }
     }
   } catch (error) {
-    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)}): retried at next start`);
+    sync = 'failed';
+    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)})`);
   }
 
   let availability: DataAccessAvailability;
@@ -420,14 +426,34 @@ function entryOf(dataSource: DataSource): CacheEntry {
   return entry;
 }
 
-/** Lead process, once per start, after the migrations (main.ts). Never throws. */
-export async function runDataAccessStartup(dataSource: DataSource, logger: DataAccessLogger = console): Promise<DataAccessAvailability> {
-  let availability: DataAccessAvailability;
+/**
+ * Lead process, once per start, after the migrations (main.ts). Never throws. The start does not
+ * wait for the new tries of a sync that failed: they follow in the background, one after the other,
+ * until one passes or `retryDelays` is used up, and never reject. Each one logs its error.
+ */
+export async function runDataAccessStartup(
+  dataSource: DataSource,
+  logger: DataAccessLogger = console,
+  retryDelays: readonly number[] = SYNC_RETRY_DELAYS_MS,
+): Promise<DataAccessAvailability> {
+  let availability: DataAccessAvailability = { available: false, missing: [] };
+  let failed = true;
   try {
-    availability = (await withDedicatedSession(dataSource, (session) => synchroniseDataAccess(session, logger))).availability;
+    const outcome = await withDedicatedSession(dataSource, (session) => synchroniseDataAccess(session, logger));
+    availability = outcome.availability;
+    failed = outcome.sync === 'failed';
   } catch (error) {
-    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)}): retried at next start`);
-    availability = { available: false, missing: [] };
+    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)})`);
+  }
+  if (failed) {
+    const [delay, ...others] = retryDelays;
+    logger.warn(`${LOG_PREFIX} synchronisation retried ${delay === undefined ? 'at next start' : `in ${Math.round(delay / 1000)} s`}`);
+    // A stop closes the pool: nothing is tried after it, and the timer does not hold the process.
+    if (delay !== undefined) {
+      setTimeout(() => {
+        if (dataSource.isInitialized) void trackBackgroundWork(runDataAccessStartup(dataSource, logger, others));
+      }, delay).unref();
+    }
   }
   // A check that could not run (it reports nothing missing) is not kept: the next read checks again.
   if (availability.available || availability.missing.length > 0) {
