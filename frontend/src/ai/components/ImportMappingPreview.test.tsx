@@ -107,6 +107,17 @@ describe('ImportMappingPreview, a budget file in French', () => {
     expect(cells).toEqual(['opex', 'Hébergement', '52 000']);
   });
 
+  it('says apart the required values that are blank and those it could not read, quoted', () => {
+    const required = { ...column('severity', 'codes'), title: 'Gravité', required: true, filled: 3, unread: 2 };
+    const over = { columns: [required], unread_values: { severity: ['Très grave', 'Inconnue'] }, rows_missing_required: 1, rows_unread_required: 2 };
+    const { unmount } = renderPreview(mapping([], [], over));
+    expect(screen.getByText("1 ligne n'a pas de valeur obligatoire.")).toBeInTheDocument();
+    expect(screen.getByText(/^2 lignes ont une valeur obligatoire illisible\s: Gravité \(Très grave, Inconnue\)$/)).toBeInTheDocument();
+    unmount();
+    renderPreview(mapping([], [], { ...over, rows_missing_required: 0, rows_unread_required: 0 }));
+    expect(screen.queryByText(/valeur obligatoire/)).not.toBeInTheDocument();
+  });
+
   it('marks the side of the columns a scroll hides', () => {
     const sizes = { scrollWidth: 2983, clientWidth: 425 };
     const width = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(() => sizes.scrollWidth);

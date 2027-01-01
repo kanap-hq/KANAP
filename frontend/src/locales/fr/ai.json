@@ -391,6 +391,8 @@
       "missingRequired": "Obligatoires et absentes du fichier : {{columns}}",
       "rowsMissingRequired_one": "{{count}} ligne n'a pas de valeur obligatoire.",
       "rowsMissingRequired_other": "{{count}} lignes n'ont pas de valeur obligatoire.",
+      "rowsUnreadRequired_one": "{{count}} ligne a une valeur obligatoire illisible : {{values}}",
+      "rowsUnreadRequired_other": "{{count}} lignes ont une valeur obligatoire illisible : {{values}}",
       "unplaced": "Non utilisées : {{columns}}",
       "assumptions": "Suppositions",
       "firstRows": "Premières lignes",

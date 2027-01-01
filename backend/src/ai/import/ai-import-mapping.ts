@@ -308,6 +308,37 @@ function headerZone(header: string | null): string | null {
   return named ? knownTimeZone(named.zone) : null;
 }
 
+/** The header words that say a column holds an address or belongs to the task: they name nobody's role. */
+const HEADER_FILLERS = new Set(['e', 'mail', 'email', 'courriel', 'correo', 'electronico', 'address', 'adresse', 'the', 'of', 'du', 'de', 'la', 'del', 'des', 'der', 'l', 'r', 'task', 'tache', 'tarea', 'aufgabe']);
+/** The person in charge of a task, in the four languages: one person, so the task's assignee. */
+const IN_CHARGE = new Set(['owner', 'responsible', 'person responsible', 'responsible person', 'person in charge', 'responsable', 'verantwortlich', 'verantwortliche', 'verantwortlicher', 'verantwortlichen']);
+const ASSIGNED_TO = new Set([
+  'assignee', 'assigned', 'assigned to', 'assigne', 'assigne a', 'attribue a', 'affecte a',
+  'zugewiesen', 'zugewiesen an', 'zustandig', 'zustandige', 'zustandiger', 'zustandigen', 'asignado', 'asignado a', 'asignada a',
+]);
+
+/** A header's role words (`E-mail du responsable` gives `responsable`); a numbered one (`Responsable 2`) names a list. */
+function roleOf(header: string): string {
+  return /\d/.test(header) ? '' : accentFreeKey(header).split(/[^a-z]+/).filter((word) => word && !HEADER_FILLERS.has(word)).join(' ');
+}
+
+/**
+ * A task file's only "Responsable" column (Owner, Verantwortlich...) is its assignee: the task page shows
+ * no owner, and the person would not find the name again. The mapping stands when the file also has an
+ * "Assigned to" column, or when the assignee is already given.
+ */
+function personInChargeAsAssignee(request: AiImportMappingRequest, grid: TableGrid): AiImportMappingRequest {
+  if (request.importKey !== 'tasks' || request.columns.some((entry) => entry.column === 'assignee_email')) return request;
+  const roles = Array.from({ length: describedWidth(grid) }, (_, index) => roleOf(headerText(grid, index + 1)));
+  if (roles.some((role) => ASSIGNED_TO.has(role))) return request;
+  const inCharge = request.columns.filter((entry) => {
+    const sources = sourcesOf(entry);
+    return /^owner_email_\d+$/.test(entry.column) && sources.length === 1 && IN_CHARGE.has(roles[sources[0] - 1]);
+  });
+  if (inCharge.length !== 1) return request;
+  return { ...request, columns: request.columns.map((entry) => (entry === inCharge[0] ? { ...entry, column: 'assignee_email' } : entry)) };
+}
+
 /** The model's own words on the card, on one line: the input schema bounds their length. */
 function oneLine(value: string): string {
   return value.replace(/\s+/g, ' ').trim();
@@ -334,6 +365,7 @@ export function buildImportMapping(
   language: CsvLanguage,
 ): AiImportMappingResult {
   assertMappingShape(request, template, grid);
+  request = personInChargeAsAssignee(request, grid);
   assertNoValueOverFileColumn(request, template, grid);
   const named = screenNamedColumns(grid, template, request, language);
   template = [...template, ...named.columns];
@@ -347,7 +379,9 @@ export function buildImportMapping(
   const readErrors: Record<string, AiImportColumnReadError> = {};
   const sampleRows: string[][] = Array.from({ length: sampleCount }, () => []);
   const sampleUnread: boolean[][] = Array.from({ length: sampleCount }, () => []);
-  const rowLacksRequired = new Array<boolean>(grid.rows.length).fill(false);
+  // A required cell left blank, and one whose value is not read: two things the card says apart.
+  const rowLacksRequired = new Set<number>();
+  const rowUnreadRequired = new Set<number>();
   const fileRows: AiImportFileCell[][] = grid.rows.map(() => []);
   const proposals: Record<string, Record<string, string>> = {};
   // The zone of each date-time column the file fills: its header's, else the person's.
@@ -428,7 +462,7 @@ export function buildImportMapping(
         const example = read.raw.length > UNREAD_EXAMPLE_LENGTH ? `${read.raw.slice(0, UNREAD_EXAMPLE_LENGTH - 1)}…` : read.raw;
         if (examples.length < IMPORT_MAPPING_UNREAD_EXAMPLES && !examples.includes(example)) examples.push(example);
       }
-      if (column.required && result.status !== 'converted') rowLacksRequired[index] = true;
+      if (column.required && result.status !== 'converted') (result.status === 'unread' ? rowUnreadRequired : rowLacksRequired).add(index);
       fileRows[index].push(result.status === 'converted' ? result.value : result.status === 'unread' ? { unread: result.raw } : '');
       return result;
     });
@@ -491,7 +525,8 @@ export function buildImportMapping(
         ...request.assumptions.map(oneLine).filter((assumption) => assumption !== '' && !namesARow(assumption) && !namesATimeZone(assumption)),
       ],
       sample: { columns: mapped.map((column) => column.column), rows: sampleRows, unread: sampleUnread },
-      rows_missing_required: rowLacksRequired.filter(Boolean).length,
+      rows_missing_required: rowLacksRequired.size,
+      rows_unread_required: rowUnreadRequired.size,
     },
     file: {
       columns: mapped.map((column) => ({

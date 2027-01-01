@@ -391,6 +391,8 @@
       "missingRequired": "Pflichtspalten, die in der Datei fehlen: {{columns}}",
       "rowsMissingRequired_one": "{{count}} Zeile ohne Pflichtwert.",
       "rowsMissingRequired_other": "{{count}} Zeilen ohne Pflichtwert.",
+      "rowsUnreadRequired_one": "{{count}} Zeile mit einem nicht lesbaren Pflichtwert: {{values}}",
+      "rowsUnreadRequired_other": "{{count}} Zeilen mit einem nicht lesbaren Pflichtwert: {{values}}",
       "unplaced": "Nicht verwendet: {{columns}}",
       "assumptions": "Annahmen",
       "firstRows": "Erste Zeilen",

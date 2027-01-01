@@ -391,6 +391,8 @@
       "missingRequired": "Required and not found in the file: {{columns}}",
       "rowsMissingRequired_one": "{{count}} row lacks a required value.",
       "rowsMissingRequired_other": "{{count}} rows lack a required value.",
+      "rowsUnreadRequired_one": "{{count}} row has a required value that could not be read: {{values}}",
+      "rowsUnreadRequired_other": "{{count}} rows have a required value that could not be read: {{values}}",
       "unplaced": "Not used: {{columns}}",
       "assumptions": "Assumptions",
       "firstRows": "First rows",
