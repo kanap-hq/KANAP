@@ -121,8 +121,10 @@ async function testLargeResponseIsNotCut() {
 async function testGraceAfterLastResponseThenDeadline() {
   const server = await startServer(100);
   const port = (server.address() as AddressInfo).port;
+  let answeredAt = 0;
   let closeAt = 0;
   let deadline = 0;
+  server.on('request', (_req, res) => res.on('finish', () => { answeredAt = Date.now(); }));
   const { shutdown } = installGracefulShutdown({
     server, signals: [], drainTimeoutMs: 10_000, graceMs: 400, log: () => undefined,
     exit: () => undefined,
@@ -135,7 +137,10 @@ async function testGraceAfterLastResponseThenDeadline() {
   const t0After = Date.now();
   await stopping;
   await inFlight;
-  assert.ok(closeAt - t0 >= 450, `close waits the grace after the last response (${closeAt - t0} ms)`);
+  // Counted from the answer, as the grace is: a loaded machine can only lengthen it. The 5 ms cover
+  // the rounding of the clock.
+  assert.ok(answeredAt > 0, 'the request in flight got its answer');
+  assert.ok(closeAt - answeredAt >= 395, `close waits the grace after the last response (${closeAt - answeredAt} ms)`);
   assert.ok(deadline >= t0 + 8_000 && deadline <= t0After + 8_000, 'close gets the drain time minus 2 s as its deadline');
 
   const idle = await startServer(0);

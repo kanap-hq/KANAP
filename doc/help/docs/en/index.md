@@ -31,16 +31,6 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 
 - [Dashboard](my-dashboard.md): Personal overview with configurable tiles and the Budget section (click the Kadratis logo)
 
-### Portfolio Management
-
-- [Tasks](tasks.md): Track action items and follow-ups
-- [Requests](portfolio-requests.md): Capture and evaluate incoming initiatives
-- [Projects](portfolio-projects.md): Manage approved projects end-to-end
-- [Planning](portfolio-planning.md): Compare project dates and workload
-- [Contributors](portfolio-team-members.md): Track skills, teams, and capacity
-- [Reporting](portfolio-reporting.md): Capacity and workload reporting
-- [Settings](portfolio-settings.md): Configure criteria, teams, and scoring
-
 ### IT Landscape
 
 **Applications**
@@ -70,6 +60,16 @@ Ten minutes per path, with the Fromage & Co example or with your own data:
 - [Inventory import](inventory-import.md): Bring in the software of your servers with its exact version, answer a few questions, then update Kadratis
 - [IT Landscape Settings](it-ops-settings.md): Configure dropdown values and catalogs
 - [Netbox synchronisation](netbox.md): Keep your assets in step with your Netbox inventory, reviewed on **Inventory import**
+
+### Portfolio Management
+
+- [Tasks](tasks.md): Track action items and follow-ups
+- [Requests](portfolio-requests.md): Capture and evaluate incoming initiatives
+- [Projects](portfolio-projects.md): Manage approved projects end-to-end
+- [Planning](portfolio-planning.md): Compare project dates and workload
+- [Contributors](portfolio-team-members.md): Track skills, teams, and capacity
+- [Reporting](portfolio-reporting.md): Capacity and workload reporting
+- [Settings](portfolio-settings.md): Configure criteria, teams, and scoring
 
 ### Knowledge
 

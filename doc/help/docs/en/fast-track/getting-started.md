@@ -23,8 +23,8 @@ Kadratis is organized around a simple structure. The top bar shows the sections 
 | Area | What it contains |
 |------|-----------------|
 | **Dashboard** | Your personal hub. Click the Kadratis logo or navigate to `/` |
-| **Portfolio** | Tasks, Requests, Projects, Planning, Reporting, Contributors |
 | **IT Landscape** | Applications, Utilities, Interfaces, Interface Map, Locations, Assets, Technologies, Connections, Connection Map, Vulnerabilities, End of support, Administration zones, Incidents, Inventory import, Settings (lists and Netbox) |
+| **Portfolio** | Tasks, Requests, Projects, Planning, Reporting, Contributors |
 | **Knowledge** | Documents and templates with review workflows |
 | **Budget** | OPEX, CAPEX, Contracts, Reporting, Administration (currencies, budget columns, freeze and copy operations) |
 | **Master Data** | Companies, Departments, Cost centers, Suppliers, Contacts, Charts of Accounts, Working-day calendars, Analytics Dimensions, Business Processes |
