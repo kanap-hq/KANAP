@@ -96,7 +96,9 @@ export function IncidentWorkspacePage() {
   const routeId = String(params.id || '');
   const isCreate = routeId === 'new';
   const rawTab = params.tab as TabKey | undefined;
-  const validTab: TabKey = rawTab && TAB_KEYS.includes(rawTab) ? rawTab : 'overview';
+  // Each section of the Relations tab is on its own module: a person who reads none has no tab.
+  const canReadRelations = ['infrastructure', 'applications', 'tasks'].some((resource) => hasLevel(resource, 'reader'));
+  const validTab: TabKey = rawTab && TAB_KEYS.includes(rawTab) && (rawTab !== 'relations' || canReadRelations) ? rawTab : 'overview';
 
   const canView = hasLevel('incidents', 'reader');
   const canEdit = hasLevel('incidents', 'contributor');
@@ -565,14 +567,14 @@ export function IncidentWorkspacePage() {
   const tabs: PortfolioDetailWorkspaceTab[] = [
     { key: 'overview', label: t('workspace.incident.tabs.overview') },
     { key: 'journal', label: t('workspace.incident.tabs.journal'), badge: counts?.entries || undefined, disabled: isCreate },
-    {
+    ...(canReadRelations ? [{
       key: 'relations',
       label: t('workspace.incident.tabs.relations'),
       badge: counts
         ? ((counts.assets ?? 0) + (counts.applications ?? 0) + (counts.technologies ?? 0) + (counts.tasks ?? 0)) || undefined
         : undefined,
       disabled: isCreate,
-    },
+    }] : []),
     { key: 'documents', label: t('workspace.incident.tabs.documents'), badge: counts?.documents || undefined, disabled: isCreate },
     { key: RECORD_HISTORY_TAB_KEY, label: t('workspace.incident.tabs.history'), disabled: isCreate },
   ];

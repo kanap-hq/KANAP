@@ -46,11 +46,13 @@ vi.mock('react-router-dom', async (importOriginal) => ({
 }));
 
 // The incident level the user holds (every other resource: admin).
-const authLevel = vi.hoisted(() => ({ incidents: 'admin' }));
+const authLevel = vi.hoisted(() => ({ incidents: 'admin', only: null as string[] | null }));
 const RANK: Record<string, number> = { reader: 1, contributor: 2, member: 3, admin: 4 };
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (resource: string, level: string) => resource !== 'incidents' || RANK[authLevel.incidents] >= RANK[level],
+    hasLevel: (resource: string, level: string) => (resource === 'incidents'
+      ? RANK[authLevel.incidents] >= RANK[level]
+      : !authLevel.only || authLevel.only.includes(resource)),
     profile: { id: 'user-1' },
   }),
 }));
@@ -671,6 +673,31 @@ describe('IncidentWorkspacePage — Relations badge', () => {
     });
     renderPage();
     await waitFor(() => expect(screen.getByTestId('tab-relations')).toHaveTextContent('2'));
+  });
+});
+
+describe('IncidentWorkspacePage — Relations tab and rights', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authLevel.incidents = 'reader';
+    vi.mocked(incidentsApi.get).mockResolvedValue(incident);
+    vi.mocked(api.get).mockResolvedValue({ data: { id: 'doc-1', item_number: 12, item_ref: 'DOC-12', content_markdown: '', revision: 1, edit_lock: null } } as any);
+  });
+  afterEach(() => { authLevel.only = null; });
+
+  it('has no Relations tab for a person who reads none of its sections, and opens the overview in its place', async () => {
+    authLevel.only = [];
+    renderPage('relations');
+    await screen.findByText('workspace.incident.actions.exportPdf');
+    expect(screen.queryByTestId('tab-relations')).toBeNull();
+    expect(shellProps.current?.activeTab).toBe('overview');
+  });
+
+  it.each(['tasks', 'applications', 'infrastructure'])('keeps the tab for a person who reads %s', async (resource) => {
+    authLevel.only = [resource];
+    renderPage('relations');
+    expect(await screen.findByTestId('tab-relations')).toBeTruthy();
+    expect(shellProps.current?.activeTab).toBe('relations');
   });
 });
 
