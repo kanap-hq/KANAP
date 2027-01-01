@@ -17,6 +17,7 @@ const BudgetLineRoute = React.lazy(() => import('./pages/budget/BudgetLineRoute'
 import LegacyBudgetLineRedirect from './pages/budget/LegacyBudgetLineRedirect';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
+import RecordAddress from './components/workspace/RecordAddress';
 import { legacyBudgetRedirectRoutes } from './legacyBudgetRedirects';
 const CompaniesPage = React.lazy(() => import('./pages/CompaniesPage'));
 const CompanyWorkspacePage = React.lazy(() => import('./pages/companies/CompanyWorkspacePage'));
@@ -259,6 +260,7 @@ function AppRoutes() {
         {legacyBudgetRedirectRoutes()}
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
+          <Route element={<RecordAddress />}>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/ops" element={<ModuleLanding landings={OPS_LANDINGS} />} />
           <Route path="/ops/budget" element={<BudgetListPage />} />
@@ -397,6 +399,8 @@ function AppRoutes() {
           <Route path="/it/interfaces" element={<InterfacesPage />} />
           <Route path="/it/interfaces/:id" element={<InterfaceWorkspacePage />} />
           <Route path="/it/interfaces/:id/:tab" element={<InterfaceWorkspacePage />} />
+          <Route path="/it/interfaces/map" element={<Navigate to="/it/interface-map" replace />} />
+          <Route path="/it/connections/map" element={<Navigate to="/it/connection-map" replace />} />
           <Route path="/it/interface-map" element={<InterfaceMapPage />} />
           <Route path="/it/connection-map" element={<ConnectionMapPage />} />
           <Route path="/it/netbox" element={<ItNetboxRedirect />} />
@@ -454,6 +458,7 @@ function AppRoutes() {
           <Route path="/settings/:tab" element={<SettingsPage />} />
           {/* Refusals show in the app frame: menu and bar stay visible. */}
           <Route path="/403" element={<ForbiddenPage />} />
+          </Route>
         </Route>
       </Route>
       {/* Unknown paths go home, where ProtectedRoute waits for the session restore of a full

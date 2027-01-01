@@ -21,6 +21,7 @@ import ConnectionOverviewTab, { type ConnectionProtocol } from './workspace/Conn
 import ConnectionPathTab from './workspace/ConnectionPathTab';
 import useClusterConnectionQuestion from './components/useClusterConnectionQuestion';
 import { useConnectionItemNav } from '../../hooks/useModuleItemNav';
+import { useUnloadGuard } from '../../hooks/useUnloadGuard';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -210,6 +211,7 @@ export default function ConnectionWorkspacePage() {
   // The HTTP status of the last failed read (0 without a response), null once a read starts.
   const [loadFailure, setLoadFailure] = React.useState<number | null>(null);
   const [saving, setSaving] = React.useState(false);
+  useUnloadGuard(() => saving);
   const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
   const [pendingTopology, setPendingTopology] = React.useState<'server_to_server' | 'multi_server' | null>(null);
@@ -454,7 +456,8 @@ export default function ConnectionWorkspacePage() {
     confirmLabel: t('common:buttons.discard'),
     intent: 'danger',
   }), [dialogs, t]);
-  useLeaveGuard(() => isCreate && createDirty, confirmDiscard);
+  // While it is being written there is no draft to drop: the record is kept, with what was typed.
+  useLeaveGuard(() => isCreate && createDirty && !creation.writing, confirmDiscard);
 
   const handleClose = React.useCallback(async () => {
     if (isCreate) {

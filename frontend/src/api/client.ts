@@ -43,6 +43,8 @@ export class ApiClient {
     this.instance = axios.create({
       baseURL,
       withCredentials: true,
+      // As in `api.ts`: a save sent as the page reloads leaves at once.
+      withXSRFToken: false,
     });
     this.setupInterceptors();
   }

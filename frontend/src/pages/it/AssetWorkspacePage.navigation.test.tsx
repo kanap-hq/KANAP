@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import AssetWorkspacePage from './AssetWorkspacePage';
+import { reloadAsks } from '../../test/reloadPage';
 
 const get = vi.hoisted(() => vi.fn());
 const patch = vi.hoisted(() => vi.fn());
@@ -162,5 +163,17 @@ describe('Asset workspace: next just after a description', () => {
     expect(patch.mock.calls.filter(([url]) => url === '/assets/asset-1')).toEqual([
       ['/assets/asset-1', { notes: 'typed before next' }],
     ]);
+  });
+
+  it('asks before a reload, and saves the description at once, while it waits for its delay', async () => {
+    patch.mockImplementation(async (_url: string, body?: Partial<typeof FIRST>) => ({ data: { ...FIRST, ...body } }));
+    renderAt('/it/assets/AST-1/overview');
+    await waitFor(() => expect(screen.getByText('QA-C4 Serveur')).toBeInTheDocument());
+    const description = await screen.findByRole('textbox', { name: 'workspace.asset.overview.descriptionPlaceholder' });
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(description, { target: { value: 'typed before a reload' } });
+    expect(reloadAsks()).toBe(true);
+    await waitFor(() => expect(patch).toHaveBeenCalledWith('/assets/asset-1', { notes: 'typed before a reload' }));
+    await waitFor(() => expect(reloadAsks()).toBe(false));
   });
 });

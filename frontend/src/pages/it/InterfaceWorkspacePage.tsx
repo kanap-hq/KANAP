@@ -49,7 +49,9 @@ import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { CreationActions, focusWhenMounted, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import { CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import { noteCreationWrite } from '../../components/workspace/creation/creationFieldFocus';
+import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
@@ -162,6 +164,24 @@ function buildCreatePayload(current: Partial<InterfaceDetail>) {
   };
 }
 
+type CreatePayload = ReturnType<typeof buildCreatePayload>;
+/** What a draft can change while it is written: the fields sent with it, and the lists written after it. */
+const DRAFT_LISTS = ['owners', 'companies', 'dependencies', 'key_identifiers', 'data_residency', 'links'] as const;
+const DRAFT_FIELDS = [...Object.keys(buildCreatePayload({})) as Array<keyof CreatePayload>, ...DRAFT_LISTS];
+
+/** The specification of an interface already written: its document takes the text, under its edit lock. */
+async function writeSpecification(interfaceId: string, text: string) {
+  const endpoint = `/interfaces/${interfaceId}/integrated-documents/specification`;
+  const lock = await api.post<{ lock_token: string }>(`${endpoint}/locks`);
+  const headers = { 'X-Lock-Token': lock.data.lock_token };
+  try {
+    const document = await api.get<{ revision: number }>(endpoint);
+    await api.patch(endpoint, { content_markdown: text, revision: document.data.revision, save_mode: 'autosave' }, { headers });
+  } finally {
+    await api.delete(`${endpoint}/locks`, { headers }).catch(() => undefined);
+  }
+}
+
 export default function InterfaceWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const dialogs = useKanapDialogs();
@@ -182,6 +202,9 @@ export default function InterfaceWorkspacePage() {
   const routeTab: WorkspaceTabKey = WORKSPACE_TABS.has(rawRouteTab as WorkspaceTabKey)
     ? rawRouteTab as WorkspaceTabKey
     : LEGACY_ROUTE_MAP[rawRouteTab as LegacyTabKey] || 'overview';
+  // Read once the draft is written: the person may have opened another tab meanwhile.
+  const routeTabRef = React.useRef(routeTab);
+  routeTabRef.current = routeTab;
 
   const [createForm, setCreateForm] = React.useState<Partial<InterfaceDetail>>(createInitialForm);
   // The draft as last written, read by Create and the creation in the same event as a title commit.
@@ -499,7 +522,12 @@ export default function InterfaceWorkspacePage() {
     }
   }, [applyLocalPatch, canManage, getCurrentState, interfaceApiId, isCreate, replaceCurrent, t]);
 
-  const persistAdditionalState = React.useCallback(async (interfaceId: string, current: Partial<InterfaceDetail>) => {
+  /** `edits`: on an interface already written, the lists among them go whole, emptied ones included. */
+  const persistAdditionalState = React.useCallback(async (
+    interfaceId: string,
+    current: Partial<InterfaceDetail>,
+    edits?: Partial<InterfaceDetail>,
+  ) => {
     const companies = Array.from(new Set(
       ((current.companies || []) as InterfaceCompany[])
         .map((item) => item.company_id)
@@ -544,16 +572,17 @@ export default function InterfaceWorkspacePage() {
       .map((owner) => ({ user_id: owner.user_id, owner_type: owner.owner_type }));
 
     // A new interface has none of these: only the lists the draft filled are written.
+    const goes = (list: typeof DRAFT_LISTS[number], filled: boolean) => (edits ? list in edits : filled);
     await Promise.all([
-      owners.length > 0 && api.post(`/interfaces/${interfaceId}/owners/bulk-replace`, { owners }),
-      companies.length > 0 && api.post(`/interfaces/${interfaceId}/companies/bulk-replace`, { company_ids: companies }),
-      (upstreamIds.length > 0 || downstreamIds.length > 0) && api.post(`/interfaces/${interfaceId}/dependencies/bulk-replace`, {
+      goes('owners', owners.length > 0) && api.post(`/interfaces/${interfaceId}/owners/bulk-replace`, { owners }),
+      goes('companies', companies.length > 0) && api.post(`/interfaces/${interfaceId}/companies/bulk-replace`, { company_ids: companies }),
+      goes('dependencies', upstreamIds.length > 0 || downstreamIds.length > 0) && api.post(`/interfaces/${interfaceId}/dependencies/bulk-replace`, {
         upstream_ids: upstreamIds,
         downstream_ids: downstreamIds,
       }),
-      keyIdentifiers.length > 0 && api.post(`/interfaces/${interfaceId}/key-identifiers/bulk-replace`, { items: keyIdentifiers }),
-      countries.length > 0 && api.post(`/interfaces/${interfaceId}/data-residency/bulk-replace`, { countries }),
-      links.length > 0 && api.post(`/interfaces/${interfaceId}/links/bulk-replace`, { links }),
+      goes('key_identifiers', keyIdentifiers.length > 0) && api.post(`/interfaces/${interfaceId}/key-identifiers/bulk-replace`, { items: keyIdentifiers }),
+      goes('data_residency', countries.length > 0) && api.post(`/interfaces/${interfaceId}/data-residency/bulk-replace`, { countries }),
+      goes('links', links.length > 0) && api.post(`/interfaces/${interfaceId}/links/bulk-replace`, { links }),
     ]);
   }, []);
 
@@ -573,6 +602,7 @@ export default function InterfaceWorkspacePage() {
   // The draft creates the interface once it has its title and both applications:
   // the page moves to it, every tab open, with Done and Cancel. Create on a complete draft creates it
   // the same way.
+  const onDraft = useCreationPresence(isCreate);
   const creation = useDraftCreation({
     isCreate,
     family: 'interfaces',
@@ -594,11 +624,43 @@ export default function InterfaceWorkspacePage() {
           setError(t('workspace.interface.create.noIdentifier'));
           return null;
         }
-        await persistAdditionalState(created.id, draft);
+        // From here the interface exists: whatever is refused, the page moves to it and says why.
+        // It moves with its data in hand; without it, the page loads it. A person who has left for
+        // another interface keeps that one on screen.
+        const read = async () => {
+          const response = await api.get<InterfaceDetail>(`/interfaces/${created.id}`, { params: { include: 'relations,legs' } }).catch(() => null);
+          if (!onDraft()) return;
+          dataRef.current = response?.data ?? null;
+          setData(dataRef.current);
+        };
+        let refusal: unknown = null;
+        const keepRefusal = (error: unknown) => { refusal ??= error; };
+        await persistAdditionalState(created.id, draft).catch(keepRefusal);
+        await read();
+        // What was typed since the draft was sent (the next field, while the interface was written)
+        // is saved on the interface.
+        await saveEditsSince({
+          sent: draft,
+          now: () => createFormRef.current,
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const state = { ...draft, ...edits };
+            const { specification_markdown: specification, ...payload } = buildCreatePayload(state);
+            const patch = Object.fromEntries(Object.entries(payload).filter(([field]) => field in edits));
+            // The text first: a field refused after it does not lose it.
+            if ('specification_markdown' in edits) await writeSpecification(created.id, specification ?? '');
+            if (Object.keys(patch).length > 0) await api.patch(`/interfaces/${created.id}`, patch);
+            await persistAdditionalState(created.id, state, edits);
+            await read();
+          },
+        }).catch(keepRefusal);
+        if (refusal) setError(getApiErrorMessage(refusal, t, t('messages.saveInterfaceFailed')));
+        // The specification being typed goes on in the interface's own editor: the cursor waits for it
+        // where the keys are kept.
+        if (onDraft() && document.activeElement?.closest('[data-creation-description]')) noteCreationWrite();
         setCreateDirty(false);
-        replaceCurrent(createInitialForm());
         const qs = searchParams.toString();
-        return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTab}${qs ? `?${qs}` : ''}` };
+        return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
       } catch (saveError: any) {
         setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
         return null;
@@ -617,7 +679,8 @@ export default function InterfaceWorkspacePage() {
     title: t('workspace.interface.exchange.discard'), message: t('workspace.interface.exchange.discardText'),
     confirmLabel: t('common:buttons.discard'), intent: 'danger',
   }), [mappingDirty, dialogs, t]);
-  useLeaveGuard(() => isCreate && createDirty, confirmDiscard);
+  // While it is being written there is no draft to drop: the record is kept, with what was typed.
+  useLeaveGuard(() => isCreate && createDirty && !creation.writing, confirmDiscard);
 
   const closeWorkspace = React.useCallback(async () => {
     if (isCreate) {
@@ -692,6 +755,14 @@ export default function InterfaceWorkspacePage() {
     creation.attempt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, createForm, isCreate]);
+  // The draft written, the page has moved to an interface: the next new interface starts empty. While
+  // it is being written, the draft stays as it is: what changed in it since is read from it.
+  React.useEffect(() => {
+    if (isCreate || creation.writing || !triedFormRef.current) return;
+    triedFormRef.current = null;
+    createFormRef.current = createInitialForm();
+    setCreateForm(createFormRef.current);
+  }, [creation.writing, isCreate]);
 
   // Create marks what is missing and focuses the title or the first field; on a complete draft it
   // creates the interface and opens it. Done on an interface being created marks what the screen sees

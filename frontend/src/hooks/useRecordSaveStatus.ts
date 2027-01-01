@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AutosaveStatus } from './useAutosave';
+import { useUnloadGuard } from './useUnloadGuard';
 
 const SAVED_LINGER_MS = 1500;
 
@@ -33,6 +34,9 @@ export function useRecordSaveStatus(record: string) {
     void work.then((value) => settle(value !== false), () => settle(false));
     return work;
   }, [batch]);
+
+  // A save already sent is lost if the page goes before it lands.
+  useUnloadGuard(() => batch.pending > 0);
 
   return { status, track };
 }

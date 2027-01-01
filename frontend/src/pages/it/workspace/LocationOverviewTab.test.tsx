@@ -20,6 +20,7 @@ vi.mock('./LocationSubItemsTable', () => ({ default: () => null }));
 
 import api from '../../../api';
 import LocationOverviewTab from './LocationOverviewTab';
+import { reloadAsks } from '../../../test/reloadPage';
 import { findCreatedRecordField } from '../../../components/workspace/creation/creationFieldFocus';
 
 const patch = (api as unknown as { patch: ReturnType<typeof vi.fn> }).patch;
@@ -55,6 +56,18 @@ describe('LocationOverviewTab notes waiting to be saved', () => {
     await pause(1100);
     expect(patch).toHaveBeenCalledTimes(1);
     expect(onNotesSaved).toHaveBeenCalledWith('Rack 4', 'loc-1');
+  });
+
+  it('asks before a reload, and sends the notes at once, while they wait for their delay', async () => {
+    render(wrap({}));
+    const editor = await screen.findByLabelText('markdown-editor');
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(editor, { target: { value: 'Rack 4' } });
+    expect(reloadAsks()).toBe(true);
+    expect(patch).toHaveBeenCalledWith('/locations/loc-1', { additional_info: 'Rack 4' });
+    await pause(1100);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(reloadAsks()).toBe(false);
   });
 
   it('writes nothing when the notes are back to the saved text', async () => {

@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import HardwareInfoPanel, { clearHardwareInfoDrafts } from './HardwareInfoPanel';
+import { reloadAsks } from '../../../test/reloadPage';
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -48,6 +49,20 @@ describe('HardwareInfoPanel', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/hardware-info', expect.objectContaining({ serial_number: 'SN-42' })));
     await wait(800);
     expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before a reload, and saves at once, while a change waits for its delay', async () => {
+    renderPanel();
+    const field = await screen.findByPlaceholderText('workspace.asset.hardware.serialNumberPlaceholder');
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(field, { target: { value: 'SN-42' } });
+    expect(reloadAsks()).toBe(true);
+    await wait(800);
+    expect(post.mock.calls.filter(([url]) => url === '/assets/asset-1/hardware-info')).toEqual([
+      ['/assets/asset-1/hardware-info', expect.objectContaining({ serial_number: 'SN-42' })],
+    ]);
+    expect(reloadAsks()).toBe(false);
   });
 
   it('saves a pending change to the previous asset when the page moves to another asset', async () => {

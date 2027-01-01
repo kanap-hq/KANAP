@@ -8,8 +8,9 @@ import { createAppTheme } from '../../config/ThemeContext';
 import { KanapDialogProvider } from '../../components/design';
 import { enabledCriterionIdsQueryKey } from './useEnabledCriterionIds';
 import RequestWorkspacePage from './RequestWorkspacePage';
+import { reloadAsks } from '../../test/reloadPage';
 
-const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+const { get, post, patch } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 
 const stableT = (key: string) => key;
 vi.mock('react-i18next', () => ({
@@ -19,7 +20,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ hasLevel: () => true, profile: { id: 'u-1' } }),
 }));
-vi.mock('../../api', () => ({ default: { get, post, patch: vi.fn(), delete: vi.fn() } }));
+vi.mock('../../api', () => ({ default: { get, post, patch, delete: vi.fn() } }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../hooks/useRequestNav', () => ({
@@ -97,7 +98,7 @@ function renderPage(tab = 'summary') {
         <ThemeProvider theme={createAppTheme('light')}>
           <KanapDialogProvider>
             <MemoryRouter initialEntries={[`/portfolio/requests/req-1/${tab}`]}>
-              <Link to="/portfolio/requests/REQ-5/scoring">Next</Link>
+              <Link to={`/portfolio/requests/REQ-5/${tab}`}>Next</Link>
               <Routes>
                 <Route path="/portfolio/requests/:id/:tab" element={<RequestWorkspacePage />} />
               </Routes>
@@ -144,6 +145,25 @@ describe('RequestWorkspacePage priority', () => {
     vi.useFakeTimers();
     return first;
   }
+
+  it('saves the feasibility comment typed just before leaving, on its own request, and asks before a reload', async () => {
+    patch.mockReset();
+    patch.mockResolvedValue({ data: {} });
+    await renderPage('analysis');
+    await waitForSettledHeader();
+    const comment = (await screen.findAllByRole('textbox'))[0];
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(comment, { target: { value: 'Needs a second site' } });
+    fireEvent.click(screen.getByRole('link', { name: 'Next' }));
+    await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+    expect(patch).toHaveBeenCalledWith('/portfolio/requests/REQ-4', {
+      feasibility_review: expect.objectContaining({ technical_feasibility: { status: 'not_assessed', comment: 'Needs a second site' } }),
+    });
+    patch.mockImplementation(() => new Promise(() => undefined));
+    fireEvent.change((await screen.findAllByRole('textbox'))[0], { target: { value: 'Later' } });
+    expect(reloadAsks()).toBe(true);
+    expect(patch).toHaveBeenCalledTimes(2);
+  });
 
   it('saves the latest choices after a slow response without posting in parallel', async () => {
     let finish!: () => void;
