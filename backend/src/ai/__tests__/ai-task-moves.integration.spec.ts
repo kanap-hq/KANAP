@@ -8,6 +8,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - from a record to another of the same type (project, budget line, contract, incident), then back
 //   by the undo: the type and the id are written together, the card names both records by reference;
 // - to another type, and to no record, without a reference given;
+// - the undo gives back the phase, when its project still has it, and the classification the task had;
+//   the card of the move says that the phase goes, and a phase given with a move is one of the new project;
 // - the card never names a record of a module the person does not read.
 // The AI surface checks are not under test: stubbed open.
 
@@ -124,6 +126,57 @@ async function run() {
     await approve(await previews.createReversePreview(ctx(mover), alone.preview_id));
     assert.deepEqual(await stored(other.id), ['contract', contracts.ids[0]], 'back on its contract');
     console.log('  another type, no record, and a record the person does not read: OK');
+
+    // The phase and the classification of a moved task.
+    const [from, to] = projects.ids;
+    const named = (table: string, name: string) => insertId(runner, `INSERT INTO ${table} (tenant_id, name) VALUES ($1, $2)`, [tenantId, name]);
+    const phase = (projectId: string, name: string) => insertId(runner, `INSERT INTO portfolio_project_phases (tenant_id, project_id, name) VALUES ($1, $2, $3)`, [tenantId, projectId, name]);
+    const build = await phase(from, 'Build');
+    const rollout = await phase(to, 'Rollout');
+    const source = await named('portfolio_sources', 'Audit');
+    const category = await named('portfolio_categories', 'Run');
+    // Both projects have a classification: the task shows its project's, and has none of its own.
+    await runner.query(`UPDATE portfolio_projects SET source_id = $3, category_id = $4, company_id = $5 WHERE tenant_id = $1 AND id = ANY($2)`, [tenantId, [from, to], source, category, companyId]);
+    const place = async (id: string) => (await runner.query(
+      `SELECT related_object_id AS object, phase_id AS phase, source_id AS source, category_id AS category, company_id AS company FROM tasks WHERE tenant_id = $1 AND id = $2`, [tenantId, id]))[0];
+    const undoOf = (preview: any) => previews.createReversePreview(ctx(mover), preview.preview_id);
+    const own = { object: from, phase: build, source: null, category, company: null };
+    const phased = async () => {
+      const made = await task('project', from);
+      await runner.query(`UPDATE tasks SET phase_id = $3, category_id = $4 WHERE tenant_id = $1 AND id = $2`, [tenantId, made.id, build, category]);
+      return made;
+    };
+    for (const fields of [{ relation_ref: 'PRJ-2' }, { relation_type: 'contract', relation_ref: 'CTR-1' }, { relation_type: 'standalone' }]) {
+      const moved = await phased();
+      const preview = await move(moved.ref, fields);
+      assert.deepEqual([preview.changes.phase_id?.from, preview.changes.phase_id?.to], ['Build', null], 'the card says that the phase goes');
+      await approve(preview);
+      assert.equal((await place(moved.id)).phase, null);
+      const undo = await undoOf(preview);
+      assert.deepEqual([undo.changes.phase_id.from, undo.changes.phase_id.to], [null, 'Build']);
+      assert.ok(Object.values(undo.changes as Record<string, any>).every((change) => change.from !== change.to), 'the undo shows changes only');
+      await approve(undo);
+      assert.deepEqual(await place(moved.id), own, `undone: ${JSON.stringify(fields)}`);
+    }
+    const given = await phased();
+    const withPhase = await move(given.ref, { phase: 'Rollout', relation_ref: 'PRJ-2' });
+    await approve(withPhase);
+    assert.equal((await place(given.id)).phase, rollout, 'a phase of the project the task goes to');
+    await runner.query(`DELETE FROM portfolio_project_phases WHERE tenant_id = $1 AND id = $2`, [tenantId, build]);
+    await approve(await undoOf(withPhase));
+    assert.deepEqual(await place(given.id), { ...own, phase: null }, 'undone, its phase deleted meanwhile');
+    console.log('  the phase and the classification of a moved task: OK');
+
+    // The undo of a phase, an assignee and a task type, without a move.
+    const typeId = await named('portfolio_task_types', 'Check');
+    const edited = await task('project', to);
+    await runner.query(`UPDATE tasks SET phase_id = $3, assignee_user_id = $4, task_type_id = $5 WHERE tenant_id = $1 AND id = $2`, [tenantId, edited.id, rollout, mover, typeId]);
+    const emptied = await move(edited.ref, { phase: null, assignee: null, task_type: null });
+    await approve(emptied);
+    await approve(await undoOf(emptied));
+    const [back] = await runner.query(`SELECT phase_id, assignee_user_id, task_type_id FROM tasks WHERE tenant_id = $1 AND id = $2`, [tenantId, edited.id]);
+    assert.deepEqual(back, { phase_id: rollout, assignee_user_id: mover, task_type_id: typeId });
+    console.log('  the undo of a phase, an assignee and a type: OK');
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

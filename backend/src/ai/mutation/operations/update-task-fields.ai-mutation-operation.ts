@@ -30,6 +30,8 @@ const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PRIORITIES = ['blocker', 'high', 'normal', 'low', 'optional'] as const;
 /** The task's object, written by both columns together (`TasksUnifiedService.updateById`). */
 const RELATION_FIELDS: readonly string[] = ['related_object_type', 'related_object_id'];
+/** What the move of a task changes with its object (`TasksUnifiedService.updateById`), so what its undo gives back. */
+const PLACE_FIELDS = ['phase_id', 'source_id', 'category_id', 'stream_id', 'company_id'] as const;
 /** The module that reads each kind of object. */
 const RELATION_MODULES = { project: 'projects', spend_item: 'budget', contract: 'contracts', incident: 'incidents' } as const;
 const OUTSIDE_ACCESS = 'Record outside your access';
@@ -81,6 +83,10 @@ const FIELD_CONFIG: Record<string, FieldConfig> = {
   task_type: { label: 'Task Type', kind: 'task_type', nullable: true, targetField: 'task_type_id' },
   type: { label: 'Task Type', kind: 'task_type', nullable: true, targetField: 'task_type_id' },
   phase: { label: 'Phase', kind: 'phase', nullable: true, targetField: 'phase_id' },
+  // The stored names, as an undo gives them back.
+  assignee_user_id: { label: 'Assignee', kind: 'assignee', nullable: true },
+  task_type_id: { label: 'Task Type', kind: 'task_type', nullable: true },
+  phase_id: { label: 'Phase', kind: 'phase', nullable: true },
   labels: { label: 'Labels', kind: 'json_text_array' },
   applications: { label: 'Linked Applications', kind: 'entity_array', targetField: 'application_ids', entityTarget: 'applications' },
   application_ids: { label: 'Linked Applications', kind: 'entity_array', entityTarget: 'applications' },
@@ -215,9 +221,12 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     const ref = textOrNull(current.target_ref) || 'task';
     const title = textOrNull(current.target_title) || ref;
 
+    const stored = (current.values && typeof current.values === 'object' ? current.values : {}) as Record<string, unknown>;
     const changes: Record<string, any> = {};
     for (const fieldName of Object.keys(fields)) {
       if (fieldName === 'related_object_type' || fieldName === 'related_object_id') continue;
+      // A value written as it is, so that the move does not replace it, is no change.
+      if (fieldName in stored && sameValue(stored[fieldName], fields[fieldName])) continue;
       changes[fieldName] = {
         label: String(fieldLabels[fieldName] || fieldName),
         from: formatValue(previousDisplay[fieldName]),
@@ -308,7 +317,21 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     const reverseFields = preview.current_values?.reverse_fields && typeof preview.current_values.reverse_fields === 'object'
       ? preview.current_values.reverse_fields as Record<string, unknown>
       : preview.current_values?.values as Record<string, unknown>;
-    return this.preparePreviewForTask(context, live, reverseFields, preview.id);
+    return this.preparePreviewForTask(context, live, await this.stillStanding(context, reverseFields), preview.id);
+  }
+
+  /** The values the undo of a move gives back: none for a phase its project no longer has, or a deleted classification. */
+  private async stillStanding(context: AiExecutionContextWithManager, reverseFields: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!('relation_type' in reverseFields) || !('phase_id' in reverseFields)) return reverseFields;
+    const [standing] = await context.manager.query(
+      `SELECT (SELECT id FROM portfolio_project_phases WHERE tenant_id = $1 AND id = $2 AND project_id = $3) AS phase_id,
+              (SELECT id FROM portfolio_sources WHERE tenant_id = $1 AND id = $4) AS source_id,
+              (SELECT id FROM portfolio_categories WHERE tenant_id = $1 AND id = $5) AS category_id,
+              (SELECT id FROM portfolio_streams WHERE tenant_id = $1 AND id = $6) AS stream_id,
+              (SELECT id FROM companies WHERE tenant_id = $1 AND id = $7) AS company_id`,
+      [context.tenantId, reverseFields.phase_id, reverseFields.relation_ref, ...PLACE_FIELDS.slice(1).map((fieldName) => reverseFields[fieldName])],
+    );
+    return { ...reverseFields, ...standing };
   }
 
   private async preparePreviewForTask(
@@ -321,8 +344,15 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     const isChanged = (fieldName: string) => !sameValue(task[fieldName], normalized.fields[fieldName]);
     // The task's object is its type and its id: the write takes both together, whichever changes.
     const moved = RELATION_FIELDS.some((fieldName) => fieldName in normalized.fields && isChanged(fieldName));
-    const changedFields = Object.keys(normalized.fields)
-      .filter((fieldName) => (RELATION_FIELDS.includes(fieldName) ? moved : isChanged(fieldName)));
+    // A phase belongs to its project: the move clears it, and the card says so.
+    if (moved && task.phase_id && !('phase_id' in normalized.fields)) {
+      normalized.fields.phase_id = null;
+      normalized.displayValues.phase_id = null;
+      normalized.fieldLabels.phase_id = FIELD_CONFIG.phase_id.label;
+    }
+    // A move fills the classification the task has not: one given with it is written, changed or not.
+    const placed: readonly string[] = moved ? [...RELATION_FIELDS, ...PLACE_FIELDS] : [];
+    const changedFields = Object.keys(normalized.fields).filter((fieldName) => placed.includes(fieldName) || isChanged(fieldName));
     if (changedFields.length === 0) throw new BadRequestException('Task already has the requested values.');
 
     // The write's rule, told at preview: a date sent alone is compared with the other one stored.
@@ -349,6 +379,7 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
       displayValues.relation = await this.describeRelation(context, fields.related_object_type as RelatedType, fields.related_object_id as string | null);
       reverseFields.relation_type = relationMode(task.related_object_type);
       reverseFields.relation_ref = task.related_object_id;
+      for (const fieldName of PLACE_FIELDS) reverseFields[fieldName] = task[fieldName] ?? null;
       fieldLabels.related_object_type = 'Relation';
       fieldLabels.related_object_id = 'Relation';
     }
@@ -386,24 +417,10 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     // The category before the stream, which is looked up in it (lot I7a of 26.12.1).
     const isStream = ([rawName]: [string, unknown]) => FIELD_CONFIG[normalizeKey(rawName)]?.relationTarget === 'portfolio_streams';
     const entries = Object.entries(rawFields);
-    for (const [rawName, rawValue] of [...entries.filter((entry) => !isStream(entry)), ...entries.filter(isStream)]) {
+    for (const [rawName, rawValue] of entries) {
       const inputName = normalizeKey(rawName);
-      const config = FIELD_CONFIG[inputName];
-      if (!config) throw new BadRequestException(`${rawName} is not writable for tasks.`);
-      if (config.kind === 'relation') {
-        (relationPatch as any)[inputName] = rawValue;
-        continue;
-      }
-      const fieldName = config.targetField ?? inputName;
-      if (fields[fieldName] !== undefined) throw new BadRequestException(`Field ${fieldName} was provided more than once.`);
-      const normalized = fieldName === 'stream_id'
-        ? await this.normalizeTaskStream(context, task, rawValue, fields)
-        : await this.normalizeFieldValue(context, task, fieldName, config, rawValue);
-      fields[fieldName] = normalized.value;
-      displayValues[fieldName] = normalized.display;
-      fieldLabels[fieldName] = config.label;
+      if (FIELD_CONFIG[inputName]?.kind === 'relation') (relationPatch as any)[inputName] = rawValue;
     }
-
     if (relationPatch.relation_type !== undefined || relationPatch.relation_ref !== undefined) {
       const currentMode = relationMode(task.related_object_type);
       const mode = relationPatch.relation_type === undefined
@@ -421,6 +438,22 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
       displayValues.relation = relation.label;
       fieldLabels.related_object_type = 'Relation';
       fieldLabels.related_object_id = 'Relation';
+    }
+    // A phase is one of the project the task goes to.
+    const destination = { ...task, ...fields } as TaskSnapshot;
+    for (const [rawName, rawValue] of [...entries.filter((entry) => !isStream(entry)), ...entries.filter(isStream)]) {
+      const inputName = normalizeKey(rawName);
+      const config = FIELD_CONFIG[inputName];
+      if (!config) throw new BadRequestException(`${rawName} is not writable for tasks.`);
+      if (config.kind === 'relation') continue;
+      const fieldName = config.targetField ?? inputName;
+      if (fields[fieldName] !== undefined) throw new BadRequestException(`Field ${fieldName} was provided more than once.`);
+      const normalized = fieldName === 'stream_id'
+        ? await this.normalizeTaskStream(context, task, rawValue, fields)
+        : await this.normalizeFieldValue(context, destination, fieldName, config, rawValue);
+      fields[fieldName] = normalized.value;
+      displayValues[fieldName] = normalized.display;
+      fieldLabels[fieldName] = config.label;
     }
 
     if (Object.keys(fields).length === 0) throw new BadRequestException('At least one task field is required.');
