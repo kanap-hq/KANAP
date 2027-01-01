@@ -118,14 +118,15 @@ async function testPageAndWrites(runner: QueryRunner, f: Fixture) {
     assert.equal((await http.get(f.rates, query, person(runner, f, 'none')) as any).business_process_hidden, undefined);
   }
 
-  // The stored process is kept, whatever the page sends back of the empty field it shows.
-  for (const body of [{ overview_notes: 'One' }, { overview_notes: 'Two', business_process_id: null }]) {
-    const saved = await http.update(f.invoices, body as any, person(runner, f, 'none')) as any;
-    assert.deepEqual([saved.overview_notes, saved.business_process_id, saved.business_process_hidden], [body.overview_notes, null, true]);
-    assert.equal(await stored(f.invoices), f.payroll);
-  }
+  // A write that leaves the process out keeps it.
+  const saved = await http.update(f.invoices, { overview_notes: 'One' } as any, person(runner, f, 'none')) as any;
+  assert.deepEqual([saved.overview_notes, saved.business_process_id, saved.business_process_hidden], ['One', null, true]);
+  // One that names it is refused with the same answer, be it the stored process, another, an unknown one or none.
   const refused = (error: any) => error.getStatus?.() === 403 && error.getResponse().code === 'LINKED_MODULE_NOT_READABLE';
-  await assert.rejects(async () => http.update(f.invoices, { business_process_id: f.billing } as any, person(runner, f, 'none')), refused);
+  for (const next of [f.payroll, f.billing, randomUUID(), null]) {
+    await assert.rejects(async () => http.update(f.invoices, { overview_notes: 'Two', business_process_id: next } as any, person(runner, f, 'none')), refused, String(next));
+  }
+  assert.equal(await stored(f.invoices), f.payroll);
   const draft = { name: 'New', business_purpose: 'New', source_application_id: f.apps.source, target_application_id: f.apps.target };
   await assert.rejects(http.create({ ...draft, business_process_id: f.billing } as any, person(runner, f, 'none')), refused);
   assert.equal((await http.create({ ...draft, business_process_id: null } as any, person(runner, f, 'none')) as any).business_process_id, null);

@@ -161,13 +161,12 @@ export class InterfacesCrudService extends InterfacesBaseService {
   }
 
   /**
-   * Whether a write changes the business process. A person who does not read the business processes
-   * neither sees nor changes it: no process, or the stored one, changes nothing; another is refused.
+   * A write that names the business process, for a person who does not read the business processes:
+   * refused with the same answer whatever the process (the stored one included), none included on an
+   * existing interface. A new interface may say it has none.
    */
-  private changesProcess(next: unknown, stored: string | null, opts?: InterfaceDetailOptions): boolean {
-    if (readsBusinessProcesses(opts)) return true;
-    if (next && String(next).toLowerCase() !== stored) throw linkedModuleNotReadable('business_processes');
-    return false;
+  private assertProcessWritable(opts?: InterfaceDetailOptions): void {
+    if (!readsBusinessProcesses(opts)) throw linkedModuleNotReadable('business_processes');
   }
 
   /**
@@ -413,7 +412,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const name = this.normalizeRequiredText(body.name, 'name');
     const interfaceId = this.normalizeNullable(body.interface_id);
     const businessPurpose = this.normalizeRequiredText(body.business_purpose, 'business_purpose');
-    this.changesProcess(body.business_process_id, null, opts);
+    if (body.business_process_id) this.assertProcessWritable(opts);
 
     if (!body.source_application_id) throw new BadRequestException('source_application_id is required');
     if (!body.target_application_id) throw new BadRequestException('target_application_id is required');
@@ -533,8 +532,8 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (has('interface_id')) {
       existing.interface_id = this.normalizeNullable(body.interface_id);
     }
-    // A person who does not see the process keeps the stored one.
-    if (has('business_process_id') && this.changesProcess(body.business_process_id, existing.business_process_id, opts)) {
+    if (has('business_process_id')) {
+      this.assertProcessWritable(opts);
       existing.business_process_id = body.business_process_id ? String(body.business_process_id) : null;
     }
     if (has('business_purpose')) {
