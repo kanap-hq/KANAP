@@ -271,6 +271,13 @@
     "evidenceCount_other": "{{count}} sources cited",
     "steps": "Steps",
     "tools": "Tool calls",
+    "skipReasons": {
+      "not_linked": "Not read: this file is not attached to the ticket.",
+      "right_missing": "Not read: the connected account may not read this file.",
+      "gone": "Not read: this file no longer exists.",
+      "format": "Not read: this file format is not supported.",
+      "too_large": "Not read: this file is too large."
+    },
     "evidence": "Evidence",
     "showRaw": "Show raw trace",
     "hideRaw": "Hide raw trace",

@@ -54,7 +54,7 @@ function isKnownSurface(value: unknown): value is CapabilitySurface {
 
 function toOutputStatus(output: unknown): string {
   if (isAdapterFailure(output)) {
-    return 'provider_error';
+    return output.skipReason ? 'skipped' : 'provider_error';
   }
   if (!output || typeof output !== 'object') {
     return 'completed';
@@ -70,6 +70,7 @@ function isAdapterFailure(value: unknown): value is {
   errorCode: string;
   message: string;
   retryable: boolean;
+  skipReason?: string;
   providerRequestId?: string | null;
   evidence?: AdapterEvidenceSeed[];
 } {
@@ -115,7 +116,7 @@ function actionRequestIdsFromProviderOutput(value: unknown): string[] {
 }
 
 function providerErrorMetadata(output: unknown): Record<string, unknown> | null {
-  if (!isAdapterFailure(output)) {
+  if (!isAdapterFailure(output) || output.skipReason) {
     return null;
   }
   return {
@@ -133,7 +134,8 @@ function aggregateRunStatus(current: string, next: string): string {
   if (current === 'provider_error' || next === 'provider_error') {
     return 'provider_error';
   }
-  return next;
+  // An item left aside says nothing of the run: what was done before stands.
+  return next === 'skipped' ? 'completed' : next;
 }
 
 function asMetadata(value: unknown): Record<string, unknown> {
@@ -501,9 +503,11 @@ export class AiCapabilityDispatcherService {
       const outputSummary = this.evidence.summarize(output);
       const status = toOutputStatus(output);
       const providerError = providerErrorMetadata(output);
+      const skipReason = isAdapterFailure(output) ? output.skipReason : undefined;
       const outputActionRequestIds = actionRequestIdsFromProviderOutput(output);
       const evidenceIds: string[] = [];
-      if (contract.evidence.persist_output) {
+      // A skipped item brought nothing: the call says why, and no evidence is kept.
+      if (contract.evidence.persist_output && !skipReason) {
         const adapterSeeds = adapterEvidenceSeeds(rawOutput);
         if (adapterSeeds.length > 0) {
           const evidenceRows = await this.evidence.recordAdapterEvidenceSeeds(context, adapterSeeds, {
@@ -558,6 +562,7 @@ export class AiCapabilityDispatcherService {
         ...asMetadata(toolExecution.metadata_json),
         evidence_ids: evidenceIds,
         ...(providerError ? { provider_error: providerError } : {}),
+        ...(skipReason ? { skipped: { reason: skipReason } } : {}),
       };
       toolExecution.duration_ms = Math.max(0, Date.now() - startedAt);
       toolExecution.completed_at = new Date();
@@ -570,7 +575,7 @@ export class AiCapabilityDispatcherService {
       await stepRepo.save(step);
 
       run.status = aggregateRunStatus(run.status, status);
-      run.output_summary = outputSummary;
+      if (!skipReason) run.output_summary = outputSummary;
       run.completed_at = new Date();
       run.updated_at = new Date();
       await this.runRepository(context).save(run);

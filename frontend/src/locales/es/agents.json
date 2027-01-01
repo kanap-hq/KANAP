@@ -271,6 +271,13 @@
     "evidenceCount_other": "{{count}} fuentes citadas",
     "steps": "Pasos",
     "tools": "Llamadas a herramientas",
+    "skipReasons": {
+      "not_linked": "No leído: este archivo no está adjunto al ticket.",
+      "right_missing": "No leído: la cuenta conectada no tiene permiso para leer este archivo.",
+      "gone": "No leído: este archivo ya no existe.",
+      "format": "No leído: este formato de archivo no es compatible.",
+      "too_large": "No leído: este archivo es demasiado grande."
+    },
     "evidence": "Fuentes",
     "showRaw": "Mostrar traza sin procesar",
     "hideRaw": "Ocultar traza sin procesar",

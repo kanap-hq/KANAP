@@ -36,6 +36,15 @@ function formatDuration(ms: number | null | undefined): string | null {
   return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`;
 }
 
+// Why a tool left an item aside (`AdapterSkipReason` in the API).
+const SKIP_REASONS = ['not_linked', 'right_missing', 'gone', 'format', 'too_large'] as const;
+
+function skipReasonKey(metadata: Record<string, unknown> | null) {
+  const skipped = metadata?.skipped as { reason?: unknown } | undefined;
+  const reason = SKIP_REASONS.find((known) => known === skipped?.reason);
+  return reason ? (`activity.skipReasons.${reason}` as const) : null;
+}
+
 /**
  * Readable technical trace (when it ran → steps → tool calls → evidence), with
  * the raw JSON kept one layer down per the IA spec — never the default view.
@@ -90,11 +99,15 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
           <Stack spacing={0.5}>
             {tools.map((tool) => {
               const toolDuration = formatDuration(tool.duration_ms ?? durationMs(tool.started_at, tool.completed_at));
+              const skipReason = skipReasonKey(tool.metadata_json);
               return (
-                <Stack key={tool.id} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-                  <Typography variant="caption">{capabilityLabelFromName(tool.capability_name)}{toolDuration ? ` · ${toolDuration}` : ''}</Typography>
-                  <StatusText status={tool.status} />
-                </Stack>
+                <Box key={tool.id}>
+                  <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                    <Typography variant="caption">{capabilityLabelFromName(tool.capability_name)}{toolDuration ? ` · ${toolDuration}` : ''}</Typography>
+                    <StatusText status={tool.status} />
+                  </Stack>
+                  {skipReason && <Typography variant="caption" color="text.secondary" component="div">{t(skipReason)}</Typography>}
+                </Box>
               );
             })}
           </Stack>

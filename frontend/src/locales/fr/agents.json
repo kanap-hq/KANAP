@@ -271,6 +271,13 @@
     "evidenceCount_other": "{{count}} sources citées",
     "steps": "Étapes",
     "tools": "Appels d'outils",
+    "skipReasons": {
+      "not_linked": "Non lu : ce fichier n'est pas joint au ticket.",
+      "right_missing": "Non lu : le compte connecté n'a pas le droit de lire ce fichier.",
+      "gone": "Non lu : ce fichier n'existe plus.",
+      "format": "Non lu : ce format de fichier n'est pas pris en charge.",
+      "too_large": "Non lu : ce fichier est trop volumineux."
+    },
     "evidence": "Sources",
     "showRaw": "Afficher la trace brute",
     "hideRaw": "Masquer la trace brute",

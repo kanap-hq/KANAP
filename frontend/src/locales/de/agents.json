@@ -271,6 +271,13 @@
     "evidenceCount_other": "{{count}} Quellen zitiert",
     "steps": "Schritte",
     "tools": "Tool-Aufrufe",
+    "skipReasons": {
+      "not_linked": "Nicht gelesen: Diese Datei ist nicht an das Ticket angehängt.",
+      "right_missing": "Nicht gelesen: Das verbundene Konto darf diese Datei nicht lesen.",
+      "gone": "Nicht gelesen: Diese Datei ist nicht mehr vorhanden.",
+      "format": "Nicht gelesen: Dieses Dateiformat wird nicht unterstützt.",
+      "too_large": "Nicht gelesen: Diese Datei ist zu groß."
+    },
     "evidence": "Quellen",
     "showRaw": "Rohdaten-Trace anzeigen",
     "hideRaw": "Rohdaten-Trace ausblenden",

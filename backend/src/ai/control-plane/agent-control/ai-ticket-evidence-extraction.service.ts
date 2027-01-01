@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { LlmTokenPrices, llmCostEur } from '../../ai-llm-cost.util';
 import { TicketAttachmentReadResult, TicketAttachmentRef } from '../providers/provider.types';
+import { isSupportedImageType, normalizeMimeType } from '../providers/skipped-item';
 import {
   compileSystemPrompt,
   CompiledGuidance,
@@ -14,6 +15,9 @@ import { isRecord } from '../../../common/object-guards';
 import { estimateJsonTokens } from './json-token-estimate';
 import { HTML_TAGS } from '../../../common/text-scan';
 import { aiTicketMaxImageBytes, aiTicketMaxImages } from '../../../installation/ai-installation-settings';
+
+/** Thrown by `readAttachment` for an image left aside for a reason of its own. */
+export class TicketImageSkippedError extends Error {}
 
 export type TicketEvidenceExtractionResult = {
   attachmentRefs: TicketAttachmentRef[];
@@ -33,7 +37,6 @@ export type TicketEvidenceExtractionResult = {
 // AI_AGENT_VISION_EXTRACTION_TIMEOUT_MS.
 const DEFAULT_VISION_TIMEOUT_MS = 120_000;
 const MAX_VISION_EXTRACTION_OUTPUT_TOKENS = 12000;
-const SUPPORTED_IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
 function schemaText(value: unknown, maxLength: number): string | null {
   let raw: string | null = null;
@@ -123,10 +126,6 @@ const VisionEvidenceSchema = z.preprocess(
 );
 
 type ParsedVisionEvidence = z.infer<typeof VisionEvidenceSchema>;
-
-function normalizeMimeType(value: string | null | undefined): string {
-  return String(value || 'application/octet-stream').split(';')[0].trim().toLowerCase();
-}
 
 function attachmentKey(ref: TicketAttachmentRef): string {
   return [
@@ -225,7 +224,7 @@ export function estimateTicketEvidenceExtractionUsage(input: {
 } {
   const attachmentRefs = collectAttachmentRefs(input);
   const selectedRefs = attachmentRefs
-    .filter((ref) => ref.kind === 'image' || !ref.mimeType || SUPPORTED_IMAGE_MIME_TYPES.has(normalizeMimeType(ref.mimeType)))
+    .filter((ref) => ref.kind === 'image' || !ref.mimeType || isSupportedImageType(ref.mimeType))
     .slice(0, input.maxImages);
   const estimatedInputTokens = selectedRefs.reduce((sum, ref) => sum + estimateJsonTokens({
     systemPrompt: input.systemPrompt,
@@ -371,7 +370,7 @@ export class AiTicketEvidenceExtractionService {
         read = await input.readAttachment(ref);
       } catch (error) {
         // A read/transport failure is an error preventing evidence, not a validation skip.
-        callErrored = true;
+        if (!(error instanceof TicketImageSkippedError)) callErrored = true;
         const message = error instanceof Error ? error.message : String(error || 'attachment read failed');
         warnings.push(`Image ${ref.id ?? ref.target} skipped: ${message.slice(0, 180)}`);
         continue;
@@ -382,7 +381,7 @@ export class AiTicketEvidenceExtractionService {
         continue;
       }
       const mimeType = normalizeMimeType(read.mimeType);
-      if (!SUPPORTED_IMAGE_MIME_TYPES.has(mimeType)) {
+      if (!isSupportedImageType(mimeType)) {
         warnings.push(`Image ${ref.id ?? ref.target} skipped: unsupported MIME type ${mimeType}.`);
         continue;
       }

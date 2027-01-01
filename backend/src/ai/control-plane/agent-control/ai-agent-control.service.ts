@@ -189,6 +189,7 @@ import {
   AiTicketEvidenceExtractionService,
   estimateTicketEvidenceExtractionUsage,
   TicketEvidenceExtractionResult,
+  TicketImageSkippedError,
 } from './ai-ticket-evidence-extraction.service';
 import {
   AiTicketNeedRepresentationService,
@@ -5655,8 +5656,9 @@ export class AiAgentControlService {
               allEvidenceIds.push(...await this.evidenceIdsForTool(context, result.tool_execution_id));
               const failure = adapterFailureMessage(result.output);
               if (failure) {
-                imageReads.refused ||= (result.output as { errorCode?: unknown }).errorCode === 'forbidden';
-                throw new Error(failure);
+                const { errorCode, skipReason } = result.output as { errorCode?: unknown; skipReason?: unknown };
+                imageReads.refused ||= errorCode === 'forbidden';
+                throw skipReason ? new TicketImageSkippedError(failure) : new Error(failure);
               }
               imageReads.read = true;
               return adapterData<TicketAttachmentReadResult>(result.output);

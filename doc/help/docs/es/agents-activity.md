@@ -99,7 +99,7 @@ Reconstruye cómo se desarrolló una única comprobación:
 
 - Cuándo **se inició** y **finalizó** la ejecución, y cuánto **duró** en total.
 - Los **Pasos** numerados que siguió el agente, cada uno con su propio estado y su duración.
-- Las **Llamadas a herramientas** que realizó, con sus duraciones: útil cuando una comprobación fue lenta o superó el tiempo de espera.
+- Las **Llamadas a herramientas** que realizó, con sus duraciones: útil cuando una comprobación fue lenta o superó el tiempo de espera. Una llamada marcada como **Omitido** dejó un archivo sin leer, por ejemplo una captura de pantalla que la cuenta conectada no tiene permiso para leer: la línea de debajo indica el motivo, y la comprobación conserva su resultado.
 - Las **Fuentes** que recopiló, mostradas como un breve resumen más el tipo de origen del que proceden.
 
 Esos tiempos son el sentido del diálogo: una comprobación que tardó cuatro minutos tiene un paso lento dentro, y aquí es donde lo encuentra.

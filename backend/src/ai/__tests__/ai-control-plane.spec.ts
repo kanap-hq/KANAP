@@ -60,7 +60,7 @@ import { AiAgentLlmClient } from '../control-plane/agent-control/ai-agent-llm-cl
 import { AiAgentBuiltinQuotaService } from '../control-plane/agent/ai-agent-builtin-quota.service';
 import { AiKnowledgeSearchPlannerService } from '../control-plane/agent-control/ai-knowledge-search-planner.service';
 import { AiReplySynthesisService } from '../control-plane/agent-control/ai-reply-synthesis.service';
-import { AiTicketEvidenceExtractionService } from '../control-plane/agent-control/ai-ticket-evidence-extraction.service';
+import { AiTicketEvidenceExtractionService, TicketImageSkippedError } from '../control-plane/agent-control/ai-ticket-evidence-extraction.service';
 import { AiTicketNeedRepresentationService } from '../control-plane/agent-control/ai-ticket-need-representation.service';
 import { Tenant } from '../../tenants/tenant.entity';
 import { unreadImagesSentence, withdrawnReplySentence } from '../control-plane/agent-control/agent-control-timeline-synthesis.util';
@@ -6903,24 +6903,29 @@ async function testTicketImageExtractionSkipsUnsupportedAndOversizedImages() {
   const refs = [
     { id: 'pdf', kind: 'file' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=10' },
     { id: 'huge', kind: 'image' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=11' },
+    { id: 'elsewhere', kind: 'image' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=12' },
   ];
   const result = await extractor.extractImageEvidence(context, {
     ticket: { id: '52', attachments: refs },
     notes: [],
-    readAttachment: async (ref) => ({
-      attachment: ref,
-      filename: ref.id === 'pdf' ? 'file.pdf' : 'huge.png',
-      mimeType: ref.id === 'pdf' ? 'application/pdf' : 'image/png',
-      sizeBytes: ref.id === 'pdf' ? 100 : 99_000_000,
-      base64Data: Buffer.from('x').toString('base64'),
-    }),
+    readAttachment: async (ref) => {
+      if (ref.id === 'elsewhere') throw new TicketImageSkippedError('This image is not attached to the ticket.');
+      return {
+        attachment: ref,
+        filename: ref.id === 'pdf' ? 'file.pdf' : 'huge.png',
+        mimeType: ref.id === 'pdf' ? 'application/pdf' : 'image/png',
+        sizeBytes: ref.id === 'pdf' ? 100 : 99_000_000,
+        base64Data: Buffer.from('x').toString('base64'),
+      };
+    },
   });
   assert.equal(visionCalls, 0);
   assert.equal(result.evidence.length, 0);
-  // Images were readable but validation-filtered (MIME/size) — distinct from a call/read error.
+  // Left aside for a reason of their own (MIME, size, another ticket): distinct from a call/read error.
   assert.equal(result.skippedReason, 'image_evidence_unavailable');
   assert.match(result.warnings.join('\n'), /unsupported MIME type application\/pdf/);
   assert.match(result.warnings.join('\n'), /exceeds/);
+  assert.match(result.warnings.join('\n'), /not attached to the ticket/);
 }
 
 async function testStaleClosureWithdrawalOnReactivation() {

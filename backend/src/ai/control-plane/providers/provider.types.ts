@@ -57,6 +57,12 @@ export type AdapterEvidenceSeed = {
   rawPayloadRetention?: 'none' | 'redacted' | 'encrypted_debug';
 };
 
+/**
+ * Why a tool left one item aside while its provider works. The activity trace words each of them
+ * (`activity.skipReasons` in the screens' locales).
+ */
+export type AdapterSkipReason = 'not_linked' | 'right_missing' | 'gone' | 'format' | 'too_large';
+
 export type AdapterResult<T> =
   | {
       ok: true;
@@ -70,6 +76,8 @@ export type AdapterResult<T> =
       errorCode: AdapterErrorCode;
       message: string;
       retryable: boolean;
+      /** Set when only the requested item is refused: a skipped call, never a provider failure. */
+      skipReason?: AdapterSkipReason;
       providerRequestId?: string | null;
       evidence?: AdapterEvidenceSeed[];
     };

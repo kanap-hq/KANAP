@@ -11,7 +11,7 @@ import { AiSecretCipherService } from '../ai-secret-cipher.service';
 import { AiSettings } from '../ai-settings.entity';
 import { AiSettingsService } from '../ai-settings.service';
 import { normalizeGlpiPathname } from './glpi-url';
-import { glpiApiErrorCode, glpiBadRequest, glpiTestFailureCode, type GlpiErrorCode } from './glpi-errors';
+import { GLPI_DOCUMENT_EMPTY, GLPI_DOCUMENT_TOO_LARGE, glpiApiErrorCode, glpiBadRequest, glpiItemRefusal, glpiTestFailureCode, type GlpiErrorCode } from './glpi-errors';
 import {
   GlpiConnectionOverrides,
   GlpiDocument,
@@ -34,7 +34,6 @@ import { findImgSourceValues, hasHtmlTag } from '../../common/text-scan';
 
 const GLPI_TIMEOUT_MS = 10_000;
 const GLPI_MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
-const GLPI_DOCUMENT_TOO_LARGE = 'GLPI image exceeds the 20 MB inline image limit.';
 // A JSON answer is one page of at most GLPI_TREE_PAGE_SIZE records: a page of 200
 // tickets or followups of 20 KB each is 4 MB. Same bound as the Netbox client.
 const GLPI_MAX_JSON_BYTES = 16 * 1024 * 1024;
@@ -1547,7 +1546,13 @@ export class GlpiService {
     ticketId: number,
     citedByFollowup: number | null = null,
   ): Promise<boolean> {
-    const documentId = this.documentIdFromUrl(this.resolveSameOriginUrl(session.baseUrl, sourceUrl));
+    let address: URL;
+    try {
+      address = this.resolveSameOriginUrl(session.baseUrl, sourceUrl);
+    } catch {
+      return false; // not an address of this GLPI
+    }
+    const documentId = this.documentIdFromUrl(address);
     if (!documentId) return false;
     const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/Document/${documentId}/Document_Item`));
     url.searchParams.set('range', `0-${GLPI_PAGE_SIZE - 1}`);
@@ -1564,6 +1569,7 @@ export class GlpiService {
     });
     if (items.some((item) => item.type === 'Ticket' && item.id === ticketId)) return true;
     if (citedByFollowup && items.some((item) => item.type === 'ITILFollowup' && item.id === citedByFollowup)) return true;
+    let failure: unknown = null;
     for (const { type, id } of items) {
       if (!id || !GLPI_TICKET_CHILD_TYPES.has(type)) continue;
       let child: Record<string, unknown>;
@@ -1572,8 +1578,9 @@ export class GlpiService {
           this.buildUrl(session.baseUrl, `apirest.php/${type}/${id}`),
           { headers: this.buildSessionHeaders(session) },
         ), `GLPI ${type}`);
-      } catch {
+      } catch (error) {
         // The account cannot read this item: it gives no access to the document.
+        if (!glpiItemRefusal(error)) failure ??= error;
         continue;
       }
       const parentId = type === 'TicketTask'
@@ -1582,6 +1589,8 @@ export class GlpiService {
       // A solution has no private mark.
       if (parentId === ticketId && (type === 'ITILSolution' || !parseGlpiPrivateFlag(child.is_private))) return true;
     }
+    // Without an answer of GLPI, nothing says that the document belongs elsewhere.
+    if (failure) throw failure;
     return false;
   }
 
@@ -1645,7 +1654,7 @@ export class GlpiService {
 
     const buffer = await this.readResponseBuffer(response, GLPI_MAX_DOCUMENT_BYTES, GLPI_DOCUMENT_TOO_LARGE);
     if (buffer.length === 0) {
-      throw new BadRequestException('GLPI image is empty.');
+      throw new BadRequestException(GLPI_DOCUMENT_EMPTY);
     }
 
     const mimeType = textOrNull(response.headers.get('content-type'))?.split(';')[0]?.trim().toLowerCase()

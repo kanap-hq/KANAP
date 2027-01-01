@@ -1,4 +1,4 @@
-import { BadRequestException, HttpException } from '@nestjs/common';
+import { BadRequestException, HttpException, NotFoundException } from '@nestjs/common';
 
 /**
  * Stable codes for the causes of a failed GLPI connection, which the integration card translates
@@ -56,6 +56,19 @@ export function glpiApiErrorCode(apiCode: string | null, status?: number): GlpiE
     default:
       return status === 401 ? 'glpi_user_token_invalid' : null;
   }
+}
+
+export const GLPI_DOCUMENT_TOO_LARGE = 'GLPI image exceeds the 20 MB inline image limit.';
+export const GLPI_DOCUMENT_EMPTY = 'GLPI image is empty.';
+
+/** Why GLPI refuses one item while the connection works, or null for any other failure. */
+export function glpiItemRefusal(error: unknown): 'right_missing' | 'gone' | 'too_large' | 'format' | null {
+  if (!(error instanceof HttpException)) return null;
+  // GLPI words its refusals in the language of the account: its codes do not change.
+  if (error.message.includes('ERROR_RIGHT_MISSING')) return 'right_missing';
+  if (error instanceof NotFoundException || /ERROR_ITEM_NOT_FOUND|GLPI resource was not found/.test(error.message)) return 'gone';
+  if (error.message === GLPI_DOCUMENT_TOO_LARGE) return 'too_large';
+  return error.message === GLPI_DOCUMENT_EMPTY ? 'format' : null;
 }
 
 /** The code a failed connection test returns: the one its refusal carries, else the generic one. */
