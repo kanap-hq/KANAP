@@ -151,7 +151,6 @@ const TOOLING_SCRIPTS = [
   'scripts/rls-self-test.ts',
   'scripts/run-ci-tests.js',
   'scripts/run-race-specs.js',
-  'scripts/search-index-parity.ts',
   'scripts/tenant-isolation-audit.ts',
   'scripts/verify-inline-base64-images.ts',
   'scripts/verify-rich-text-markdown.ts',

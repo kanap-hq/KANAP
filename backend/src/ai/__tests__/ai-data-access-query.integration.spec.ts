@@ -453,7 +453,7 @@ async function testTheAdministrationFieldsNeedAccessToAllData(h: Harness, runner
  * A word of an administration field finds a person only for the readers of those fields (Plaid L7,
  * lot E): a reader of users, or an administrator of users in limited access, who searches a role,
  * a company or a job finds nobody by it, in every search of people (the list, the aggregate, the
- * search of every family on the index and on the legacy path, the @ mentions); the name and the
+ * search of every family, the @ mentions); the name and the
  * email still find them. The full administrator finds them by those words.
  */
 async function testTheSearchesOfPeopleFollowTheFields(h: Harness, runner: QueryRunner, s: Seed) {
@@ -469,15 +469,7 @@ async function testTheSearchesOfPeopleFollowTheFields(h: Harness, runner: QueryR
   const mentioned = async (user: PersonKey, query: string) =>
     (await h.entities.searchMentionCandidates(ctx(runner, s, user), { query, entity_types: ['users'] })).items
       .filter((item: any) => item.type === 'users').map((item: any) => item.id) as string[];
-  const legacy = async (user: PersonKey, query: string) => {
-    process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-    try {
-      return await searched(user, query);
-    } finally {
-      delete process.env.AI_SEARCH_INDEX_ENABLED;
-    }
-  };
-  const searches = { listed, searched, mentioned, legacy };
+  const searches = { listed, searched, mentioned };
 
   for (const user of ['rob', 'rita'] as const) {
     for (const [word, value] of Object.entries(words)) {

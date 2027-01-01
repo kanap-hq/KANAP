@@ -78,6 +78,7 @@ function renderPage(path = '/ops/operations/freeze') {
 
 const row = (label: string) => within(screen.getByRole('rowheader', { name: label }).closest('tr')!);
 const cell = (label: string, nature: string, rowName = label) => row(rowName).getByRole('button', { name: `${label}, ${nature}` });
+const Y = new Date().getFullYear();
 const FORECAST = 'ops:operations.budgetColumns.forecast';
 const HIDDEN_FORECAST = `${FORECAST}operations.freeze.hidden`;
 
@@ -108,10 +109,10 @@ describe('BudgetFreezePage', () => {
 
   it('freezes one open cell with one request and one entry', async () => {
     renderPage();
-    fireEvent.click(screen.getByRole('tab', { name: '2027' }));
+    fireEvent.click(screen.getByRole('tab', { name: String(Y + 1) }));
     fireEvent.click(cell('A0', 'budget.capex'));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
-    expect(post).toHaveBeenCalledWith('/freeze-states/freeze', { year: 2027, scopes: [{ scope: 'capex', columns: ['budget'] }] });
+    expect(post).toHaveBeenCalledWith('/freeze-states/freeze', { year: Y + 1, scopes: [{ scope: 'capex', columns: ['budget'] }] });
   });
 
   it('unfreezes one frozen cell with one request and one entry', async () => {
@@ -225,7 +226,7 @@ describe('BudgetFreezePage', () => {
 
   it('no longer says Not saved once another year is shown', async () => {
     await refuseOne();
-    fireEvent.click(screen.getByRole('tab', { name: '2027' }));
+    fireEvent.click(screen.getByRole('tab', { name: String(Y + 1) }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(notSaved()).toBe(false);
   });
@@ -238,7 +239,7 @@ describe('BudgetFreezePage', () => {
     const heading = screen.getByRole('heading', { level: 1 });
     expect(await within(heading.parentElement!).findByText('common:status.saving', {}, { timeout: 2000 })).toHaveAttribute('role', 'status');
     // The year waits for the save: the states on screen are those of the year saved.
-    expect(screen.getByRole('tab', { name: '2027' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: String(Y + 1) })).toBeDisabled();
     resolve({ data: { year: 2026, entries: [], summary: { year: 2026, scopes: {} } } });
     expect(await within(heading.parentElement!).findByText('common:status.saved', {}, { timeout: 2000 })).toBeInTheDocument();
   });

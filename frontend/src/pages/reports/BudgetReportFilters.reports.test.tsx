@@ -216,6 +216,42 @@ describe('Top increase / decrease with a cost center group', () => {
   });
 });
 
+describe('The count in the chart title', () => {
+  it('Top items: the number of lines shown, and the number asked without any line', async () => {
+    const { unmount } = renderReport(<TopOpexReport />, '/report');
+    await waitFor(() => expect(gridRows()).toHaveLength(5));
+    expect(chart.options.title.text).toContain('"count":5,');
+    unmount();
+
+    serverRows = [];
+    renderReport(<TopOpexReport />, '/report');
+    await waitFor(() => expect(gridRows()).toHaveLength(0));
+    expect(chart.options.title.text).toContain('"count":10,');
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'reports.filters.chartType' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'reports.filters.pieChart' }));
+    await waitFor(() => expect(chart.options.subtitle.text).toContain('reports.topOpex.pieShareSubtitle'));
+    expect(chart.options.subtitle.text).toContain('"count":10,');
+  });
+
+  // Without a line on the server, no year is offered; under the filter, the years are and no line is kept.
+  it.each([
+    ['no line on the server', [], '/report', 'reports.opexDelta.sourceColumn'],
+    ['a filter that keeps no line', ROWS, '/report?costCenter=sub&runBuild=run', String(Y - 1)],
+  ])('Top increase / decrease, %s: the number asked, in one direction and in both', async (_name, rows, path, source) => {
+    serverRows = rows;
+    renderReport(<OpexDeltaReport />, path);
+    await waitFor(() => expect(chart.options.title.text).toContain(source));
+    await waitFor(() => expect(screen.getByTestId('layout').dataset.busy).toBe('false'));
+    expect(gridRows()).toHaveLength(0);
+    expect(chart.options.title.text).toContain('"n":"10"');
+    fireEvent.click(screen.getByRole('tab', { name: 'reports.opexDelta.both' }));
+    await waitFor(() => expect(chart.options.title.text).toContain('reports.opexDelta.chartTitleChanges'));
+    await waitFor(() => expect(screen.getByTestId('layout').dataset.busy).toBe('false'));
+    expect(gridRows()).toHaveLength(0);
+    expect(chart.options.title.text).toContain('"n":"10"');
+  });
+});
+
 describe.each([
   ['OPEX trend', ComparisonReport],
 ])('%s with run only', (_name, Report) => {
@@ -487,7 +523,7 @@ describe('Analytics report dimensions', () => {
     expect(reference.cellRendererParams.getHref({ id: 'd', itemNumber: 4 })).toBe('/ops/budget/BL-4');
     const share = grid.columns.find((column) => String(column.headerName).startsWith('reports.columns.shareOfTotal')) as any;
     expect(share.valueFormatter({ value: 1000 / 1100 })).toBe('90.9%');
-    expect(rows.find((row) => row.group === 'Line a')!.share_2026).toBeCloseTo(100 / 1100, 10);
+    expect(rows.find((row) => row.group === 'Line a')![`share_${Y}`]).toBeCloseTo(100 / 1100, 10);
     expect(grid.defaultColDef?.sortable).toBe(false);
   });
 

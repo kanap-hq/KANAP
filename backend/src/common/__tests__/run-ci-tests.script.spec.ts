@@ -108,6 +108,7 @@ function testThrowawayOnly() {
     'src/inventory/__tests__/inventory-http.integration.spec.ts',
     'src/vulnerabilities/__tests__/vulnerability-mail-delivery.integration.spec.ts',
     'src/common/__tests__/outside-calls-http.integration.spec.ts',
+    'src/common/__tests__/migration-rls.integration.spec.ts',
   ];
   for (const file of expectedMarked) {
     assert.equal(runner.throwawayOnly(file), true, `marked: ${file}`);

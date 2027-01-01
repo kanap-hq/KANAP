@@ -21,7 +21,7 @@ const BASE_URL = 'https://prtg.example.test';
 // dedicated guard test below).
 process.env.SSRF_ALLOWED_HOSTS = 'prtg.example.test';
 
-type FakeResponse = { status?: number; json?: unknown; text?: string; contentType?: string };
+type FakeResponse = { status?: number; json?: unknown; text?: string; body?: ReadableStream<Uint8Array>; contentType?: string };
 type FakeRoute = (url: URL) => FakeResponse | Promise<FakeResponse> | never;
 
 function createProvider(route: FakeRoute) {
@@ -30,7 +30,7 @@ function createProvider(route: FakeRoute) {
     const url = new URL(input);
     requests.push(url);
     const result = await route(url);
-    const body = result.text ?? JSON.stringify(result.json ?? {});
+    const body = result.body ?? result.text ?? JSON.stringify(result.json ?? {});
     return new Response(body, {
       status: result.status ?? 200,
       headers: { 'content-type': result.contentType ?? 'application/json' },
@@ -38,6 +38,21 @@ function createProvider(route: FakeRoute) {
   };
   const provider = new PrtgMonitoringProvider(new PrtgService(fetchImpl as any));
   return { provider, requests };
+}
+
+/** An answer that starts, then fails before its end. */
+function bodyFailingWith(error: Error): ReadableStream<Uint8Array> {
+  let started = false;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (started) {
+        controller.error(error);
+      } else {
+        started = true;
+        controller.enqueue(new TextEncoder().encode('{"sens'));
+      }
+    },
+  });
 }
 
 function createContext(overrides: {
@@ -174,6 +189,23 @@ async function testHttpAndTransportErrorMapping() {
   assert.equal(timedOut.ok, false);
   assert.equal(timedOut.ok ? '' : timedOut.errorCode, 'timeout');
   assert.equal(timedOut.ok ? null : timedOut.retryable, true);
+
+  // The time limit covers the whole exchange: the same error when it falls during the answer.
+  const stalled = createProvider(() => ({
+    body: bodyFailingWith(Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })),
+  }));
+  const timedOutInBody = await stalled.provider.getAlert(createContext(), { alertId: '4711' });
+  assert.equal(timedOutInBody.ok, false);
+  assert.equal(timedOutInBody.ok ? '' : timedOutInBody.errorCode, 'timeout');
+  assert.equal(timedOutInBody.ok ? null : timedOutInBody.retryable, true);
+  assert.equal(timedOutInBody.ok ? '' : timedOutInBody.message, timedOut.ok ? null : timedOut.message);
+
+  const cut = createProvider(() => ({ body: bodyFailingWith(new TypeError('terminated')) }));
+  const cutInBody = await cut.provider.getAlert(createContext(), { alertId: '4711' });
+  assert.equal(cutInBody.ok, false);
+  assert.equal(cutInBody.ok ? '' : cutInBody.errorCode, 'provider_unavailable');
+  assert.equal(cutInBody.ok ? null : cutInBody.retryable, true);
+  assert.match(cutInBody.ok ? '' : cutInBody.message, /^PRTG/);
 
   const network = createProvider(() => {
     throw new TypeError(`fetch failed for ${BASE_URL}/api/table.json?apitoken=${SECRET_TOKEN}&content=sensors`);

@@ -438,7 +438,7 @@ export class AssetsListService extends AssetsBaseService {
       (item as any).sub_location_name = loc?.sub_location_name ?? null;
     }
 
-    // The names of the asset's real clusters, by name; never the legacy `assets.cluster` text.
+    // The names of the asset's clusters, by name.
     const memberships = await clusterMembershipsOf(mg, tenantId, ids);
     for (const item of items) {
       (item as any).cluster = clusterNamesText(memberships.get(item.id));
