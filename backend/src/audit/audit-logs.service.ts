@@ -620,6 +620,8 @@ export class AuditLogsService {
     const total = await qb.clone().getCount();
     const items = await qb
       .orderBy(`a.${sortField}`, sort.direction)
+      // Ties by id, as the export: pages neither repeat nor skip a row, and the file keeps the order of the list.
+      .addOrderBy('a.id', sort.direction)
       .skip(skip)
       .take(limit)
       .getMany();

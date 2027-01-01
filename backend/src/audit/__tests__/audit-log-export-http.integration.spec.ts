@@ -610,6 +610,19 @@ async function main() {
     assert.equal(rowsOf(await get({ filters: twoDays }, a.admin)).length, 6);
     console.log('ok - the date filter of the grid applies to the list and the export');
 
+    // 13b. Rows tied on the sort: the list, page after page, gives each one once, in the order of the file.
+    const tiedFilter = JSON.stringify({ table_name: { filterType: 'set', values: ['tie', 'auth', 'suppliers'] } });
+    for (const sort of ['created_at:DESC', 'created_at:ASC', 'table_name:ASC', 'table_name:DESC', 'action:ASC', 'action:DESC']) {
+      const inFile = rowsOf(await get({ sort, filters: tiedFilter }, a.admin)).map((row) => `${row.date} ${row.table} ${row.record_id}`);
+      const inList: string[] = [];
+      for (let page = 1; page <= Math.ceil(inFile.length / 3); page += 1) {
+        const { body } = await list({ sort, filters: tiedFilter, limit: '3', page: String(page) });
+        inList.push(...body.items.map((item: any) => `${item.created_at} ${item.table_name} ${item.record_id ?? ''}`));
+      }
+      assert.deepEqual(inList, inFile, `${sort}: the order of the file`);
+    }
+    console.log('ok - rows tied on the sort come in the same order in the list and in the file');
+
     // 14. Parameters that are not a date or a user id: 400 on the list and the export, not a 500.
     const exportsBeforeRefusals = (await exportRows(tenantA)).length;
     const refusedQueries: Record<string, string>[] = [
