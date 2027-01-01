@@ -166,7 +166,8 @@ async function main() {
       [3, 'supplier_name', 'CSV_NAME_AMBIGUOUS_AMONG'],
       [4, 'supplier_name', 'CSV_REFERENCE_NOT_FOUND'],
     ]);
-    assert.equal(refused.errors[1].params?.names, 'SUP-3, SUP-4');
+    // Listed in the order they are read, which the query leaves open: compared as a set.
+    assert.deepEqual(String(refused.errors[1].params?.names).split(', ').sort(), ['SUP-3', 'SUP-4']);
     assert.equal(Number((await runner.query(`SELECT count(*)::int AS n FROM suppliers WHERE tenant_id = $1`, [tenantId]))[0].n), 4);
     console.log('  an undone match, an unknown name, an ambiguous name and an unknown reference are refused: OK');
 
