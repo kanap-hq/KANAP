@@ -18,7 +18,8 @@ import { DESCRIBED_CATALOG_ENTRIES, enabledDimensionValues } from './ai-import-d
 import { buildImportFile } from './ai-import-file';
 import { hostingWords, serverHosting } from './ai-import-hosting';
 import { AiImportColumnMappingInput, AiImportMappingResult, AiImportTemplateColumn, buildImportMapping } from './ai-import-mapping';
-import { AiImportRunnerService, rowsApprovalFacts } from './ai-import-runner.service';
+import { isPersonName } from './ai-import-convert';
+import { AiImportRunnerService, rowsApprovalFacts, type NamesInEmailColumns } from './ai-import-runner.service';
 import { AI_IMPORT_TARGETS, AiImportColumnSpec, AiImportTarget, importColumnTitle, type ImportCardChoice } from './ai-import-targets';
 import { cellKey } from '../../spend/budget-file/matching';
 import type { BudgetFileMatch } from '../../spend/budget-file/types';
@@ -73,6 +74,7 @@ function templateColumn(spec: AiImportColumnSpec, settings: ItOpsSettings | null
     required: spec.required === true,
     kind: spec.kind,
     multi: spec.multi === true,
+    ...(spec.separator ? { separator: spec.separator } : {}),
     percent: spec.percent === true,
     ...(spec.prefix ? { prefix: spec.prefix } : {}),
   };
@@ -206,7 +208,7 @@ export class AiImportMappingService {
     const target = aiImportTarget(input.entity_type);
     const { converted, lines, timeZone } = await this.convert(context, target, input, language);
     const validation = await this.withHosting(context, target, converted, language, await this.runner.run(target.key, buildImportFile(converted.file, language), {
-      dryRun: true, language, lines, matching: { choices: input.choices ?? [], proposals: converted.file.proposals },
+      dryRun: true, language, lines, matching: { choices: input.choices ?? [], proposals: converted.file.proposals }, names: namesInEmailColumns(converted),
     }, context));
     // The facts of the approval lead the card the model reads: the budget file's, or the counts of a row import.
     const { on_approval: budgetFacts, ...checked } = validation;
@@ -379,6 +381,17 @@ function withoutUndoneNotes(
 export const AI_IMPORT_MATCH_SOURCE_COLUMNS: Readonly<Partial<Record<AiImportKey, Readonly<Record<string, readonly string[]>>>>> = {
   applications: { supplier_name: ['editor'] },
 };
+
+/** The names in the e-mail columns the card says hold names, by row of the built file (its header is row 1). */
+function namesInEmailColumns({ preview, file }: AiImportMappingResult): NamesInEmailColumns {
+  return new Map(file.columns.flatMap(({ column }, index) => (preview.read_errors[column] !== 'names-not-emails' ? [] : [[
+    column,
+    new Map(file.rows.flatMap((row, at): Array<[number, string]> => {
+      const cell = row[index];
+      return typeof cell !== 'string' && isPersonName(cell.unread) ? [[at + 2, cell.unread]] : [];
+    })),
+  ] as const])));
+}
 
 /** The columns whose cell holds several names, separated by commas, each one matched on its own. */
 const NAME_LIST_COLUMNS: Partial<Record<AiImportKey, readonly string[]>> = { assets: ['cluster'] };

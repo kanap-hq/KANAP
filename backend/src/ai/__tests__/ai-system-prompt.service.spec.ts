@@ -11,6 +11,19 @@ import { SetIncidentConfidentialityAiMutationOperation } from '../mutation/opera
 import { UpdateBusinessRecordAiMutationOperation } from '../mutation/operations/update-business-record.ai-mutation-operation';
 import { AGENT_NAME, PRODUCT_NAME } from '../../config/product';
 
+/** A how-to outside the application looks in the manual and in the documents, each cited with its own address. */
+function testHowToLooksInTheDocumentsOffered() {
+  const prompt = new AiSystemPromptService().build({
+    tenantName: 'Test Tenant',
+    availableTools: ['list_help_topics', 'read_help_section', 'search_knowledge', 'get_document'].map((name) => ({
+      name, category: 'discovery', description: name, input_summary: {}, read_only: true, surfaces: ['chat'],
+    })) as AiToolListItemDto[],
+    readableEntityTypes: ['documents'],
+    currentUser: { displayName: 'Alex Operator', email: 'alex@example.com', roleNames: [], teamName: null },
+  });
+  assert.match(prompt, /How to do something in [^\n]*does not clearly aim at a [^\n]*call search_knowledge too, cite the document that answers by its reference, linked only to its own `page_url`, never to the manual, and when nothing does, say you looked in the manual and in the documents\.\n/);
+}
+
 async function testStructuredReadGuidancePrefersQueryLayerTools() {
   const service = new AiSystemPromptService();
 
@@ -76,6 +89,9 @@ async function testStructuredReadGuidancePrefersQueryLayerTools() {
   assert.doesNotMatch(prompt, /closest page/);
   assert.match(prompt, /when `you_can_open` is true, its `page_url` as the link of the page, with `doc_url` only in addition/);
   assert.match(prompt, /otherwise name the page, `right_needed` and `granted_by`, without a link to the page/);
+  // Without the documents' search, a how-to is the manual's alone: nothing says the documents were read.
+  assert.match(prompt, /How to do something in [^\n]*link the `url` of the section you read\.\n/);
+  assert.doesNotMatch(prompt, /search_knowledge|in the documents/);
   assert.match(prompt, /\baggregate_entities\b/);
   assert.match(prompt, /\bget_filter_values\b/);
   assert.match(prompt, /\bget_entity_comments\b/);
@@ -846,6 +862,7 @@ async function run() {
   await testPromptRefusesUnsupportedWritesWithoutSubstitutePreview();
   await testAdminWriteBusinessPromptNamesTheIncidentAdministratorTools();
   await testStructuredReadGuidancePrefersQueryLayerTools();
+  testHowToLooksInTheDocumentsOffered();
   await testRoadmapApprovalGuidance();
   await testWebSearchGuidanceIncludedWhenToolAvailable();
   await testWebSearchGuidanceAbsentWhenToolNotAvailable();

@@ -161,6 +161,7 @@ export const AI_CONTEXT_ENTITY_TYPES = [
   'technologies',
   'utilities',
   'contracts',
+  'business_processes',
 ] as const;
 
 /**
@@ -391,6 +392,8 @@ export type AiEntityDetailDto = {
 export type AiKnowledgeSearchResultDto = {
   id: string;
   ref: string;
+  /** The address of its page: a path in the chat, absolute over MCP. An agent's own reads carry none. */
+  page_url?: string | null;
   title: string;
   summary: string | null;
   status: string;
@@ -408,6 +411,8 @@ export type AiKnowledgeSearchResultDto = {
 export type AiDocumentDto = {
   id: string;
   ref: string;
+  /** The address of its page: a path in the chat, absolute over MCP. An agent's own reads carry none. */
+  page_url?: string | null;
   title: string;
   summary: string | null;
   status: string;
@@ -560,8 +565,11 @@ export type AiImportMappingPreviewDto = {
     title: string;
     required: boolean;
     kind: string;
-    /** The column of the file it is read from (1-based), or null for a value given for every row. */
-    source: { position: number; header: string | null } | null;
+    /**
+     * The column of the file it is read from (1-based), or null for a value given for every row. `more`:
+     * the other columns of a list the file spreads over several.
+     */
+    source: { position: number; header: string | null; more?: Array<{ position: number; header: string | null }> } | null;
     /** The value written in every row, when the column comes from no column of the file. */
     value: string | null;
     confidence: 'high' | 'medium' | 'low';
@@ -577,9 +585,10 @@ export type AiImportMappingPreviewDto = {
   unread_values: Record<string, string[]>;
   /**
    * Why a column reads no cell at all, by column: its dates use both orders, its numbers both decimal
-   * marks, or a column of references holds a value without the family's prefix.
+   * marks, or a column of references holds a value without the family's prefix. `names-not-emails`: a
+   * column of e-mails holds people's names; `unread` counts them and its addresses are read.
    */
-  read_errors: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix'>;
+  read_errors: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix' | 'names-not-emails'>;
   /**
    * The titles of the columns the import matches that the mapping does not fill (an application's
    * supplier found by its publisher), by column: the card names every column by its title. Absent when none.

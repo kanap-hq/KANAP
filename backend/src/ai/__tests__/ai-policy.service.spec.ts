@@ -19,6 +19,8 @@ function createManager(options?: {
   subscription?: any;
   /** The person's data access (`dataAccessModeOf`): limited, or all when left out. */
   limited?: boolean;
+  /** The language of the person's profile: English when left out, none when null. */
+  locale?: string | null;
 }) {
   const tenant = {
     id: 'tenant-1',
@@ -29,8 +31,8 @@ function createManager(options?: {
 
   const limited = options?.limited === true;
   return {
-    // `app.da_mode`, then the person's mode and roles: both answer `limited`.
-    query: async () => [{ limited }],
+    // `app.da_mode`, then the person's mode and roles: both answer `limited`; the profile, its language.
+    query: async () => [{ limited, locale: options?.locale === undefined ? 'en' : options.locale }],
     getRepository(entity: unknown) {
       if (entity === UserRole) {
         return {
@@ -884,6 +886,37 @@ async function testRolesOpenToTheOrganizationReader() {
   }
 }
 
+/** A refusal names the screen as the person's menus do, for each family refused with its screen. */
+async function testRefusalNamesTheScreenInThePersonsLanguage() {
+  const originalFeature = Features.AI_CHAT_ENABLED;
+  Features.AI_CHAT_ENABLED = true;
+  const policy = createPolicy({ permissions: new Map([['ai_chat', 'reader'], ['ai_mcp', 'reader']]) });
+  const refusal = (family: any, locale: string | null, surface: 'chat' | 'mcp' = 'chat') => policy.assertEntityTypeReadRight(
+    { tenantId: 'tenant-1', userId: 'user-1', isPlatformHost: false, surface, authMethod: surface === 'mcp' ? 'api_key' : 'jwt' },
+    family, createManager({ locale }),
+  ).then(() => assert.fail(`${family}: refused`), (error: any) => String(error.message));
+  try {
+    for (const [family, locale, screen] of [
+      ['contributors', 'fr', 'Portefeuille › Contributeurs'],
+      ['contributors', 'de-CH', 'Portfolio › Mitwirkende'],
+      ['cost_centers', 'es', 'Datos maestros › Centros de coste'],
+      ['business_processes', 'fr', 'Référentiel › Processus métier'],
+      ['chargeback', 'fr', 'Budget › Rapports › Refacturation globale'],
+      ['chargeback_lines', 'fr', 'Budget › Rapports › Refacturation par société'],
+      ['roles', 'fr', 'Administration › Rôles'],
+      ['data_access', 'fr', 'Administration › Accès aux données'],
+    ] as const) {
+      for (const surface of ['chat', 'mcp'] as const) {
+        assert.ok((await refusal(family, locale, surface)).includes(`the ${screen} screen asks for`), `${family} ${locale} ${surface}`);
+      }
+    }
+    assert.match(await refusal('contributors', null, 'mcp'), /\(the right the Portfolio › Contributors screen asks for\)/, 'an MCP client without a language: English');
+    assert.match(await refusal('contributors', null), /en: Portfolio › Contributors; fr: Portefeuille › Contributeurs;/, 'the chat without one: the four, as the other screen names');
+  } finally {
+    Features.AI_CHAT_ENABLED = originalFeature;
+  }
+}
+
 /** Plaid L9, lot A: the cost centers need the right of their page, limited access included, refused in words. */
 async function testCostCentersNeedTheirPageRight() {
   const originalFeature = Features.AI_CHAT_ENABLED;
@@ -927,6 +960,7 @@ async function testCostCentersNeedTheirPageRight() {
 async function run() {
   await testRolesNeedUsersAdminAndUnlimitedAccess();
   await testRolesOpenToTheOrganizationReader();
+  await testRefusalNamesTheScreenInThePersonsLanguage();
   await testCostCentersNeedTheirPageRight();
   await testExchangeRatesNeedBudgetReader();
   await testContributorWritesAtTheScreenLevel();

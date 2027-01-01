@@ -23,8 +23,9 @@ import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationP
 const ColumnMappingSchema = z.object({
   column: z.string().trim().min(1).max(80)
     .describe('A column of the import template, as describe_import_template names it (`go_live_date`).'),
-  source: z.number().int().min(1).nullable().optional()
-    .describe('The file column it reads: its position, as the summary numbers the columns.'),
+  source: z.union([z.number().int().min(1), z.array(z.number().int().min(1)).min(1).max(60), z.null()]).optional()
+    .describe('The file column it reads: its position, as the summary numbers the columns. A list of positions for a `multi` column '
+      + 'the file spreads over several columns (`Labels`, `Labels`).'),
   value: z.string().trim().max(200).nullable().optional()
     .describe('Instead of a source: one value for every row, when the file holds none (the nature of every budget line).'),
   confidence: z.enum(['high', 'medium', 'low'])
@@ -60,6 +61,15 @@ const PrepareImportMappingInputSchema = z.object({
       + 'an empty column, or a column whose effect the message does not mention.'),
 });
 
+/** What Kad offers when e-mail columns of the file hold people's names: the import finds people by address only. */
+function namesInEmailColumnsNote(mapping: AiImportMappingPreviewDto): string | undefined {
+  const titles = mapping.columns.filter((column) => mapping.read_errors?.[column.column] === 'names-not-emails').map((column) => `"${column.title}"`);
+  if (titles.length === 0) return undefined;
+  return `The file column read for ${titles.join(', ')} holds people's names, and the import expects the e-mail address of each person. `
+    + 'Say it in one sentence, not name by name, and offer two ways: the person gives the addresses (map each name to its address in `values`), '
+    + 'or the column stays empty (leave it out of `columns` and name it in `left_aside`). Never look for the people by their names, nor guess an address.';
+}
+
 function stringOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -92,7 +102,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
   readonly inputSummary = {
     attachment_id: 'The id of the attached spreadsheet, from its `<attached_table id="...">` summary.',
     entity_type: `The import the file fills: ${AI_IMPORT_KEYS.join(', ')}.`,
-    columns: 'One entry per template column the file fills: column, source (file column position) or value (for every row), confidence, and optionally date_order, decimal_mark, values (file value to the value it stands for) and note.',
+    columns: 'One entry per template column the file fills: column, source (file column position, or a list of them for a `multi` column) or value (for every row), confidence, and optionally date_order, decimal_mark, values (file value to the value it stands for) and note.',
     assumptions: 'What the mapping supposes about the whole file, never about one row, in the person\'s language, the one `describe_import_template` names in `write_in`.',
     left_aside: 'Optional: the file columns, by header, that the person\'s message asks to leave out.',
   };
@@ -291,6 +301,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
     const refused = preview.status === 'failed' && mapping?.result && !mapping.result.ok
       ? importRefusalText(language, mapping.result, new Map(mapping.columns.map((column) => [column.column, column.title])))
       : '';
+    const assistantNote = mapping && preview.status === 'pending' ? namesInEmailColumnsNote(mapping) : undefined;
 
     let summary: string;
     if (language === 'en') {
@@ -322,6 +333,7 @@ export class PrepareImportMappingAiMutationOperation implements AiMutationOperat
       changes: {},
       summary,
       ...(mapping ? { importMapping: mapping } : {}),
+      ...(assistantNote ? { assistantNote } : {}),
     };
   }
 

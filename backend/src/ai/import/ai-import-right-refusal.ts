@@ -2,7 +2,7 @@ import type { PermissionLevel, Resource } from '../../permissions/permissions.se
 import { moduleRightRequired } from '../../auth/module-right-required';
 import { ForbiddenException } from '@nestjs/common';
 import { aiPermissionLevelLabel, aiResourceLabel } from '../ai-role-labels';
-import type { AiScreenLanguage } from '../ai-unread-families';
+import { aiScreenName, type AiScreenLanguage } from '../ai-unread-families';
 
 /**
  * One refusal for every import the person may not run. The code stays
@@ -21,7 +21,7 @@ export function importRightRefusal(
     throw new Error(`Import right has no name on Administration › Roles: ${resource}`);
   }
   const levelName = aiPermissionLevelLabel(level, language, resource);
-  const message = `Import refused: the missing right is "${levelName}" on "${moduleName}", as Administration › Roles names it. `
+  const message = `Import refused: the missing right is "${levelName}" on "${moduleName}", as ${aiScreenName(['admin', 'roles'], language)} names it. `
     + 'Tell the person that right in those words. Suggest they ask a person who has it, or import the file on the screen if they have the right there, and stop. '
     + 'Create no row of the file, and do not offer to create its rows one by one.';
   return moduleRightRequired(resource, level, message);

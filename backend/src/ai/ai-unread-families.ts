@@ -13,8 +13,8 @@ export type AiScreenLanguage = 'en' | 'fr' | 'de' | 'es';
 export const AI_SCREEN_LANGUAGES: readonly AiScreenLanguage[] = ['en', 'fr', 'de', 'es'];
 
 export type AiScreenPart =
-  | 'masterData' | 'costCenters' | 'workingDayCalendars' | 'analyticsDimensions'
-  | 'budgetManagement' | 'budgetAdministration' | 'currencies' | 'budgetReporting' | 'globalChargeback'
+  | 'masterData' | 'costCenters' | 'workingDayCalendars' | 'businessProcesses' | 'analyticsDimensions'
+  | 'budgetManagement' | 'budgetAdministration' | 'currencies' | 'budgetReporting' | 'globalChargeback' | 'companyChargeback'
   | 'admin' | 'dataAccess' | 'roles' | 'users' | 'auditLog' | 'aiAgents'
   | 'portfolio' | 'contributors';
 
@@ -23,12 +23,14 @@ export const AI_SCREEN_LABEL_KEYS: Record<AiScreenPart, { namespace: 'nav' | 'op
   masterData: { namespace: 'nav', key: 'workspaces.masterData' },
   costCenters: { namespace: 'nav', key: 'sidebar.masterData.costCenters' },
   workingDayCalendars: { namespace: 'nav', key: 'sidebar.masterData.workingDayCalendars' },
+  businessProcesses: { namespace: 'nav', key: 'sidebar.masterData.businessProcesses' },
   analyticsDimensions: { namespace: 'nav', key: 'sidebar.masterData.analyticsDimensions' },
   budgetManagement: { namespace: 'nav', key: 'workspaces.budgetManagement' },
   budgetAdministration: { namespace: 'nav', key: 'sidebar.ops.administration' },
   currencies: { namespace: 'ops', key: 'operations.cards.currencyTitle' },
   budgetReporting: { namespace: 'nav', key: 'sidebar.ops.reporting' },
   globalChargeback: { namespace: 'ops', key: 'reports.landing.cards.globalChargeback.title' },
+  companyChargeback: { namespace: 'ops', key: 'reports.landing.cards.companyChargeback.title' },
   admin: { namespace: 'nav', key: 'workspaces.admin' },
   dataAccess: { namespace: 'nav', key: 'sidebar.admin.dataAccess' },
   roles: { namespace: 'nav', key: 'sidebar.admin.roles' },
@@ -42,30 +44,30 @@ export const AI_SCREEN_LABEL_KEYS: Record<AiScreenPart, { namespace: 'nav' | 'op
 /** The menu words of the screens, copied from the locale files of the frontend. */
 export const AI_SCREEN_LABELS: Record<AiScreenLanguage, Record<AiScreenPart, string>> = {
   en: {
-    masterData: 'Master data', costCenters: 'Cost centers', workingDayCalendars: 'Working-day calendars',
+    masterData: 'Master data', costCenters: 'Cost centers', workingDayCalendars: 'Working-day calendars', businessProcesses: 'Business processes',
     analyticsDimensions: 'Analytics dimensions', budgetManagement: 'Budget', budgetAdministration: 'Settings',
-    currencies: 'Currencies', budgetReporting: 'Reporting', globalChargeback: 'Global chargeback',
+    currencies: 'Currencies', budgetReporting: 'Reporting', globalChargeback: 'Global chargeback', companyChargeback: 'Company chargeback',
     admin: 'Administration', dataAccess: 'Data access', roles: 'Roles', users: 'Users', auditLog: 'Audit log', aiAgents: 'AI agents',
     portfolio: 'Portfolio', contributors: 'Contributors',
   },
   fr: {
-    masterData: 'Référentiel', costCenters: 'Centres de coûts', workingDayCalendars: 'Calendriers de jours ouvrés',
+    masterData: 'Référentiel', costCenters: 'Centres de coûts', workingDayCalendars: 'Calendriers de jours ouvrés', businessProcesses: 'Processus métier',
     analyticsDimensions: 'Dimensions analytiques', budgetManagement: 'Budget', budgetAdministration: 'Paramètres',
-    currencies: 'Devises', budgetReporting: 'Rapports', globalChargeback: 'Refacturation globale',
+    currencies: 'Devises', budgetReporting: 'Rapports', globalChargeback: 'Refacturation globale', companyChargeback: 'Refacturation par société',
     admin: 'Administration', dataAccess: 'Accès aux données', roles: 'Rôles', users: 'Utilisateurs', auditLog: 'Journal d\'audit',
     aiAgents: 'Agents IA', portfolio: 'Portefeuille', contributors: 'Contributeurs',
   },
   de: {
-    masterData: 'Stammdaten', costCenters: 'Kostenstellen', workingDayCalendars: 'Arbeitstagekalender',
+    masterData: 'Stammdaten', costCenters: 'Kostenstellen', workingDayCalendars: 'Arbeitstagekalender', businessProcesses: 'Geschäftsprozesse',
     analyticsDimensions: 'Analysedimensionen', budgetManagement: 'Budget', budgetAdministration: 'Einstellungen',
-    currencies: 'Währungen', budgetReporting: 'Berichte', globalChargeback: 'Globale Leistungsverrechnung',
+    currencies: 'Währungen', budgetReporting: 'Berichte', globalChargeback: 'Globale Leistungsverrechnung', companyChargeback: 'Leistungsverrechnung pro Unternehmen',
     admin: 'Administration', dataAccess: 'Datenzugriff', roles: 'Rollen', users: 'Benutzer', auditLog: 'Audit-Protokoll',
     aiAgents: 'KI-Agenten', portfolio: 'Portfolio', contributors: 'Mitwirkende',
   },
   es: {
-    masterData: 'Datos maestros', costCenters: 'Centros de coste', workingDayCalendars: 'Calendarios laborales',
+    masterData: 'Datos maestros', costCenters: 'Centros de coste', workingDayCalendars: 'Calendarios laborales', businessProcesses: 'Procesos de negocio',
     analyticsDimensions: 'Dimensiones analíticas', budgetManagement: 'Presupuesto', budgetAdministration: 'Configuración',
-    currencies: 'Monedas', budgetReporting: 'Informes', globalChargeback: 'Contracargo global',
+    currencies: 'Monedas', budgetReporting: 'Informes', globalChargeback: 'Contracargo global', companyChargeback: 'Contracargo por empresa',
     admin: 'Administración', dataAccess: 'Acceso a los datos', roles: 'Roles', users: 'Usuarios', auditLog: 'Registro de auditoría',
     aiAgents: 'Agentes IA', portfolio: 'Portafolio', contributors: 'Colaboradores',
   },

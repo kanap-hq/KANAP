@@ -30,7 +30,7 @@ import type {
 import type { ImportLookalikeChoice, ImportLookalikes } from '../../common/csv/csv-lookalikes';
 import type { ImportUpdate } from '../../common/csv-sheet/master-data';
 import type { BudgetNature } from '../../spend/budget-nature';
-import type { ImportNameMatch, ImportRefusedProposal } from '../../common/name-matching';
+import { foldKey, type ImportNameMatch, type ImportRefusedProposal } from '../../common/name-matching';
 import { CapexItemsService, SpendItemsService } from '../../spend/spend-items.service';
 import { SuppliersService } from '../../suppliers/suppliers.service';
 import { TasksCsvService } from '../../tasks/tasks-csv.service';
@@ -165,7 +165,7 @@ export class AiImportRunnerService {
   async run(
     key: AiImportKey,
     content: Buffer,
-    options: { dryRun: boolean; language: CsvLanguage; lines: readonly number[]; matching?: CardMatching; audit?: AuditSourceOptions },
+    options: { dryRun: boolean; language: CsvLanguage; lines: readonly number[]; matching?: CardMatching; audit?: AuditSourceOptions; names?: NamesInEmailColumns },
     context: AiExecutionContextWithManager,
   ): Promise<AiImportRunDto> {
     const file = {
@@ -187,9 +187,9 @@ export class AiImportRunnerService {
       // A dimension value the check would create comes with its dimension's values, for the model to read.
       const createsValues = answer.matching?.candidates.some((entry) => entry.outcome === 'create' && entry.column.startsWith('analytics:'));
       const values = options.dryRun && createsValues ? await enabledDimensionValues(context) : undefined;
-      return budgetBilan(answer, options.dryRun, options.lines, values, options.language);
+      return budgetBilan(namesSaidOnce(answer, options.names, options.lines), options.dryRun, options.lines, values, options.language);
     }
-    return rowsCard(key, rowsBilan(await this.runRows(key, call), options.dryRun, options.lines, options.language), options.matching?.choices ?? []);
+    return rowsCard(key, rowsBilan(namesSaidOnce(await this.runRows(key, call), options.names, options.lines), options.dryRun, options.lines, options.language), options.matching?.choices ?? []);
   }
 
   private async runRows(key: Exclude<AiImportKey, 'budget_lines'>, { file, dryRun, language, context, matching, audit }: ImportCall): Promise<RowsReport> {
@@ -349,6 +349,77 @@ function rekeyed<T>(byLine: Readonly<Record<string, T>>, to: (line: number) => n
 
 /** The lines an issue names for the model: the first ones, as the card lists its messages. */
 const KEPT_ISSUE_LINES = 20;
+
+/** The names the file holds in its e-mail columns: per template column, the name by row of the built file. */
+export type NamesInEmailColumns = ReadonlyMap<string, ReadonlyMap<number, string>>;
+
+/** The one error of an e-mail column that holds names, which names its lines (`params.lines`). */
+export const NAMES_NOT_EMAILS = 'CSV_NAMES_NOT_EMAILS';
+const KEPT_NAME_LINES = 10;
+
+type ReportError = { row?: number; line?: number; column?: string | null; message: string; code?: string; params?: Record<string, unknown> };
+
+type NamedReport = {
+  ok: boolean;
+  errors?: ReadonlyArray<object>;
+  warnings?: unknown;
+  errorCount?: number;
+  /** The rows that look like a stored record, by line: the import reads no person of a row it leaves out. */
+  lookalikes?: { targets: Readonly<Record<string, unknown>> };
+};
+
+/**
+ * An import's report with the messages on an e-mail column's names said once for the column, on its lines:
+ * the import reads each name as an unknown address, row by row (an error, or a warning for a task's
+ * people), which says nothing of what the file holds. A message on an address, or on another column of
+ * the row, stays as the import wrote it. A column of names the import said nothing of (another error
+ * stopped its check first) is an error: the card never offers to import names as addresses.
+ */
+export function namesSaidOnce<T extends NamedReport>(report: T, names: NamesInEmailColumns | undefined, lines: readonly number[]): T {
+  if (!names?.size) return report;
+  const said = new Set<string>();
+  const errors = columnNamesOnce((report.errors ?? []) as readonly ReportError[], names, lines, said);
+  // The budget file's warnings are lists by subject, none on a cell's e-mail.
+  const warnings = Array.isArray(report.warnings) ? columnNamesOnce(report.warnings as ReportError[], names, lines, said) : undefined;
+  const leftOut = report.lookalikes?.targets ?? {};
+  for (const [column, cells] of names) {
+    if (!said.has(column) && [...cells.keys()].some((row) => !(row in leftOut))) errors.push(namesError(column, cells, lines));
+  }
+  return {
+    ...report,
+    ok: report.ok && !errors.some((error) => error.code === NAMES_NOT_EMAILS),
+    errors,
+    ...(warnings ? { warnings } : {}),
+    ...(report.errorCount !== undefined ? { errorCount: report.errorCount - (report.errors?.length ?? 0) + errors.length } : {}),
+  };
+}
+
+/** The message of an e-mail column that holds names: the lines of the person's file that hold one. */
+function namesError(column: string, cells: ReadonlyMap<number, string>, lines: readonly number[]): ReportError & { row: number; line: number } {
+  const found = [...cells.keys()].map((row) => personLine(row, lines));
+  const listed = `${found.slice(0, KEPT_NAME_LINES).join(', ')}${found.length > KEPT_NAME_LINES ? '…' : ''}`;
+  // `row` for a row import, `line` for the budget file: the file itself.
+  return { row: 0, line: 0, column, code: NAMES_NOT_EMAILS, params: { lines: listed }, message: `Names instead of addresses. Lines: ${listed}.` };
+}
+
+/** `messages` with those on a name of an e-mail column replaced by the column's one message; `said` gets each such column. */
+function columnNamesOnce(messages: readonly ReportError[], names: NamesInEmailColumns, lines: readonly number[], said: Set<string>): ReportError[] {
+  return messages.flatMap((error): ReportError[] => {
+    const row = error.row ?? error.line ?? 0;
+    // A message that names its column is about that column alone; without one, its value names the cells.
+    const columns = [...names].filter(([key, cells]) => {
+      const name = cells.get(row);
+      if (name === undefined) return false;
+      return error.column ? error.column === key : Object.values(error.params ?? {}).some((value) => foldKey(String(value)) === foldKey(name));
+    });
+    if (columns.length === 0) return [error];
+    return columns.flatMap(([column, cells]) => {
+      if (said.has(column)) return [];
+      said.add(column);
+      return [namesError(column, cells, lines)];
+    });
+  });
+}
 
 /** Counts a message under its code and column, with its line of the person's file (0: the file itself). */
 function tally(

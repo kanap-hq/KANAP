@@ -72,7 +72,7 @@ export const AI_INTERFACE_DETAIL_NOTE = 'A binding is one flow set up in one ins
 export const AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD: AiWithheldField = {
   field: 'interface_instances.companies',
   reason: 'The companies an interface instance runs for, its restriction and whether they are settled or out of rule are read with the right on '
-    + 'companies (Master data, reader level), and this person does not have it. Tell them the companies of the instances are not available to them, '
+    + 'companies at reader level, and this person does not have it. Tell them the companies of the instances are not available to them, '
     + 'and never report an instance as running for no company or as unrestricted.',
 };
 

@@ -98,7 +98,8 @@ export type AiImportMapping = {
     title: string;
     required: boolean;
     kind: string;
-    source: { position: number; header: string | null } | null;
+    /** `more`: the other columns of a list the file spreads over several. */
+    source: { position: number; header: string | null; more?: Array<{ position: number; header: string | null }> } | null;
     value: string | null;
     confidence: 'high' | 'medium' | 'low';
     filled: number;
@@ -109,7 +110,7 @@ export type AiImportMapping = {
   }>;
   /** Some values the import will not read, by column; shown here only. */
   unread_values?: Record<string, string[]>;
-  read_errors?: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix'>;
+  read_errors?: Record<string, 'mixed-date-orders' | 'mixed-decimal-marks' | 'reference-without-prefix' | 'names-not-emails'>;
   /** The titles of the columns the import matches that the mapping does not fill (an application's supplier found by its publisher). */
   matched_titles?: Record<string, string>;
   missing_required: Array<{ column: string; title: string }>;

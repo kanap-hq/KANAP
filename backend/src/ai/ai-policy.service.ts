@@ -9,7 +9,7 @@ import { Subscription } from '../billing/subscription.entity';
 import { evaluateSubscriptionAccess } from '../billing/subscription-freeze.util';
 import { Features } from '../config/features';
 import { DataAccessReservedException, dataAccessModeOf } from '../data-access/reserved-operations';
-import type { AiAdminFamiliesGap } from './ai-unread-families';
+import { aiScreenName, readAiScreenLanguage, type AiAdminFamiliesGap, type AiScreenPart } from './ai-unread-families';
 import { PermissionLevel, PermissionsService } from '../permissions/permissions.service';
 import { Tenant, TenantStatus } from '../tenants/tenant.entity';
 import { UsersService } from '../users/users.service';
@@ -133,17 +133,18 @@ const ENTITY_SECOND_RIGHT: Partial<Record<AiQueryEntityType | AiContextEntityTyp
   role_permissions: { resource: 'organization', level: 'reader', words: 'to administer users or to read the organization' },
 };
 
-/** The screen whose right a family's refusal names, for the families read as their screen. */
-const ENTITY_SCREEN: Partial<Record<AiQueryEntityType | AiContextEntityType, string>> = {
-  roles: 'Administration › Roles',
-  role_permissions: 'Administration › Roles',
-  data_access: 'Administration › Data access',
-  chargeback: 'Reporting › Global chargeback',
-  chargeback_lines: 'Reporting › Company chargeback',
-  cost_centers: 'Master data › Cost centers',
-  working_day_calendars: 'Master data › Working-day calendars',
-  analytics_axes: 'Master data › Analytics dimensions',
-  contributors: 'Portfolio › Contributors',
+/** The screen whose right a family's refusal names, by its menu path, for the families read as their screen. */
+const ENTITY_SCREEN: Partial<Record<AiQueryEntityType | AiContextEntityType, readonly AiScreenPart[]>> = {
+  roles: ['admin', 'roles'],
+  role_permissions: ['admin', 'roles'],
+  data_access: ['admin', 'dataAccess'],
+  chargeback: ['budgetManagement', 'budgetReporting', 'globalChargeback'],
+  chargeback_lines: ['budgetManagement', 'budgetReporting', 'companyChargeback'],
+  cost_centers: ['masterData', 'costCenters'],
+  working_day_calendars: ['masterData', 'workingDayCalendars'],
+  analytics_axes: ['masterData', 'analyticsDimensions'],
+  business_processes: ['masterData', 'businessProcesses'],
+  contributors: ['portfolio', 'contributors'],
 };
 
 /**
@@ -413,8 +414,6 @@ export class AiPolicyService {
     resource: string,
     minimumLevel: PermissionLevel,
     manager: EntityManager,
-    screen?: string,
-    subject?: string,
   ): Promise<void> {
     const state = await this.getEffectivePermissionState(userId, manager);
     if (state.isAdmin) {
@@ -423,7 +422,7 @@ export class AiPolicyService {
 
     const current = state.permissions.get(resource);
     if (!current || (LEVEL_RANK[current] ?? 0) < (LEVEL_RANK[minimumLevel] ?? 0)) {
-      throw moduleRightRequired(resource, minimumLevel, missingRightMessage(resource, minimumLevel, screen, subject));
+      throw moduleRightRequired(resource, minimumLevel, missingRightMessage(resource, minimumLevel));
     }
   }
 
@@ -442,30 +441,30 @@ export class AiPolicyService {
 
   /**
    * The right of a family: its own right at `level` (the family's level when none is given), or,
-   * at the family's own level, its second right. Refused in words with the screen it opens.
+   * at the family's own level, its second right. Refused in words with the screen it opens
+   * (`nameScreen`), as the person's menus name it: in the four languages in the chat when their
+   * profile sets none, in English for an MCP client.
    */
   private async assertFamilyRight(
     context: AiExecutionContext,
     entityType: AiQueryEntityType | AiContextEntityType,
     manager: EntityManager,
-    level?: PermissionLevel,
+    { level, nameScreen = false }: { level?: PermissionLevel; nameScreen?: boolean } = {},
   ): Promise<void> {
-    const { userId } = context;
     if (entityType === 'interfaces' && await this.interfacesRestricted(context, manager)) {
       throw businessContributorNoAccess('interfaces', 'Business Contributor cannot access interfaces');
     }
     const resource = ENTITY_RESOURCE[entityType];
     const asked = entityReadLevel(entityType, level);
     const second = level === undefined ? ENTITY_SECOND_RIGHT[entityType] : undefined;
-    if (!second) {
-      await this.assertUserPermission(userId, resource, asked, manager, ENTITY_SCREEN[entityType], ENTITY_READ_SUBJECT[entityType]);
-      return;
-    }
-    const state = await this.getEffectivePermissionState(userId, manager);
-    if (this.hasPermission(state, resource, asked) || this.holdsSecondRight(state, entityType)) return;
-    const screen = ENTITY_SCREEN[entityType];
-    throw moduleRightRequired(resource, asked,
-      `You need the right ${second.words}${screen ? ` (the rights the ${screen} screen asks for)` : ''}, which your role does not give. An administrator can add it to your role.`);
+    const state = await this.getEffectivePermissionState(context.userId, manager);
+    if (this.hasPermission(state, resource, asked) || (second && this.holdsSecondRight(state, entityType))) return;
+    const path = nameScreen ? ENTITY_SCREEN[entityType] : undefined;
+    const language = path && await readAiScreenLanguage(manager, context.tenantId, context.userId);
+    const screen = path && aiScreenName(path, language || (context.surface === 'mcp' ? 'en' : null));
+    throw moduleRightRequired(resource, asked, !second
+      ? missingRightMessage(resource, asked, screen, ENTITY_READ_SUBJECT[entityType])
+      : `You need the right ${second.words}${screen ? ` (the rights the ${screen} screen asks for)` : ''}, which your role does not give. An administrator can add it to your role.`);
   }
 
   /**
@@ -529,7 +528,7 @@ export class AiPolicyService {
   ): Promise<boolean> {
     if (!KNOWN_ENTITY_TYPES.has(entityType) || entityTypeFeature(entityType)) return false;
     try {
-      await this.assertFamilyRight(context, entityType, manager, level);
+      await this.assertFamilyRight(context, entityType, manager, { level });
       if (await this.isReservedFamilyClosed(context, entityType, manager)) return false;
       return true;
     } catch (error) {
@@ -891,7 +890,7 @@ export class AiPolicyService {
     manager: EntityManager,
   ): Promise<void> {
     const feature = entityTypeFeature(entityType);
-    await this.assertFamilyRight(context, entityType, manager);
+    await this.assertFamilyRight(context, entityType, manager, { nameScreen: true });
     if (feature) throwFeatureDisabled(feature);
     if (await this.isReservedFamilyClosed(context, entityType, manager)) throw new DataAccessReservedException();
   }

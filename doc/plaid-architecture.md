@@ -167,7 +167,13 @@ match. Each family runs in its own savepoint: one that fails is named in
 marked incomplete.
 
 `get_entity_context` takes `applications`, `assets`, `projects`, `requests`,
-`tasks` and `technologies` (`AI_CONTEXT_ENTITY_TYPES` in `ai.types.ts`).
+`tasks`, `technologies`, `utilities`, `contracts` and `business_processes`
+(`AI_CONTEXT_ENTITY_TYPES` in `ai.types.ts`). A business process comes with its
+owners, parent and sub-processes, and the applications, requests and projects its
+page lists, read by the page's own queries: those of a sub-process name it in
+`via_sub_process`. A family the person does not read is in `fields_withheld`, one
+narrowed to a Business Contributor's participation in `fields_partial`, and a
+group present with a `total` of 0 is empty.
 
 The core read tools are:
 
@@ -184,7 +190,8 @@ The core read tools are:
 - `get_record_history` (the History tab of one record, for the families that have one;
   the other families are refused in words)
 - `search_knowledge`
-- `get_document`
+- `get_document` (both give the document's page, `page_url`: a path in the chat,
+  absolute on MCP)
 - `list_help_topics` and `read_help_section` (the user manual, for every person who
   may use the assistant)
 - `find_setting` (where a setting is set, from the settings page registry, for every
@@ -1446,7 +1453,10 @@ summary and one entry per template column (file column or one value for every
 row, confidence, date order, decimal mark, file values mapped to the values
 they stand for, note); the server reads the whole file again by its attachment
 id, converts every row with the CSV readers of the imports and returns, per
-column, the values read and not read. It reads dates (also with the month's
+column, the values read and not read. The entry of a `multi` column may name
+several file columns (`source` as a list of positions): the row's values are joined
+in the file's order, each once (`joinCells`); the `<attached_table>` summary names the
+columns that share a header. It reads dates (also with the month's
 name, `28/Oct/26`, `3 janvier 2027`), dates and times (`YYYY-MM-DD HH:MM`, for
 the incident import's date-time columns), numbers, percentages (a workbook
 cell shown as 45% holds 0.45 and reads as 45), yes/no, codes and catalog
@@ -1456,7 +1466,10 @@ value map applies to every kind of column, and `""` leaves a cell blank, except
 on a budget file's supplier and dimension columns: there the file keeps the
 person's value and the map goes to the check as proposals (below). Names of
 other records (a company, a server, a person) are copied as written: the import
-checks them when it runs. The `<attached_table>` summary gives the model the
+checks them when it runs. A column of e-mail addresses whose filled cells are
+mostly people's names has the read error `names-not-emails`: the card says it once,
+and the card's `assistant_note` tells the model to ask for the addresses or leave the
+column empty (nobody is found by name). The `<attached_table>` summary gives the model the
 headers, the column types, the first ten rows with their lines of the file and,
 for a file longer than that, the distinct values of each text column whose
 values repeat (half of them distinct at most), with their number of rows: 40 per

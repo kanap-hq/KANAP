@@ -4180,7 +4180,7 @@ export class AiQueryExecutor {
     }
     if (entityType === 'roles') return this.roleDetail(context, input.entity_id);
     if (entityType === 'data_access') {
-      throw new BadRequestException('A row of Administration › Data access has no detail of its own: read the person with get_entity_detail on users (by name or email), which gives their data access.');
+      throw new BadRequestException('A row of `data_access` has no detail of its own: read the person with get_entity_detail on users (by name or email), which gives their data access.');
     }
     const entityId = await this.resolveDetailEntityId(context, entityType, input.entity_id);
     if (entityType === 'cost_centers') {
@@ -4471,7 +4471,14 @@ export class AiQueryExecutor {
     }
 
     if (entityType === 'business_processes') {
-      const row = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const process = await this.businessProcesses.get(entityId, { manager: context.manager });
+      const people: Array<{ id: string; name: string }> = await context.manager.query(
+        `SELECT id, COALESCE(NULLIF(btrim(concat_ws(' ', first_name, last_name)), ''), email) AS name
+           FROM users WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
+        [context.tenantId, [process.owner_user_id, process.it_owner_user_id].filter(Boolean)],
+      );
+      const nameOf = (id: string | null) => people.find((person) => person.id === id)?.name ?? null;
+      const row = { ...process, owner_name: nameOf(process.owner_user_id), it_owner_name: nameOf(process.it_owner_user_id) };
       return this.toDetailResult(this.mapBusinessProcess(row), row);
     }
 

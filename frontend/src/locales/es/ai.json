@@ -399,7 +399,8 @@
       "readErrors": {
         "mixed-date-orders": "Fechas escritas con el día primero y con el mes primero",
         "mixed-decimal-marks": "Números escritos con coma decimal y con punto decimal",
-        "reference-without-prefix": "Valores sin el prefijo de referencia: no leídos"
+        "reference-without-prefix": "Valores sin el prefijo de referencia: no leídos",
+        "names-not-emails": "Esta columna contiene nombres: la importación espera direcciones"
       }
     },
     "importRun": {

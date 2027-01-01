@@ -36,7 +36,7 @@ const LANGUAGES: readonly AiScreenLanguage[] = ['en', 'fr', 'de', 'es'];
 const EN_BUDGET = 'Import refused: the missing right is "Admin" on "Budget", as Administration › Roles names it. '
   + 'Tell the person that right in those words. Suggest they ask a person who has it, or import the file on the screen if they have the right there, and stop. '
   + 'Create no row of the file, and do not offer to create its rows one by one.';
-const FR_BUDGET = 'Import refused: the missing right is "Administrateur" on "Budget", as Administration › Roles names it. '
+const FR_BUDGET = 'Import refused: the missing right is "Administrateur" on "Budget", as Administration › Rôles names it. '
   + 'Tell the person that right in those words. Suggest they ask a person who has it, or import the file on the screen if they have the right there, and stop. '
   + 'Create no row of the file, and do not offer to create its rows one by one.';
 

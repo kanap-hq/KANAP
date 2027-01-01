@@ -106,6 +106,15 @@ export function entityPageUrl(entityType: string, id: string, ref: unknown): str
   return builder ? builder(pageAddress(entityType, id, ref)) : null;
 }
 
+/**
+ * The page of a document a knowledge read gives (`search_knowledge`, `get_document`), whose person reads
+ * the documents: without it, an answer that cites both links the document to the manual's site.
+ */
+export function documentPageUrl(origin: string | null, id: string, ref: string): string | null {
+  const path = entityPageUrl('documents', id, ref);
+  return path && absolute(origin, path);
+}
+
 /** The sentence the read tools give about `page_url` (chat and MCP share the descriptions). */
 export const AI_PAGE_URL_NOTE = 'A record whose page does not open by its `ref` (business process, account, analytics value, role, data access row, chargeback row, which opens its report), and a cost center, working-day calendar or analytics dimension, whose `ref` is its code, carries `page_url`, the address of its page, when the user can open that page, as does a site or a connection, whose page opens by its `ref` (LOC-2, CONN-4): an absolute address over MCP when the workspace address is configured on the server, otherwise a path from the workspace address.';
 
