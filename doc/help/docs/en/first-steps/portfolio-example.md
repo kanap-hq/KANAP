@@ -29,7 +29,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Read the properties panel, then open the **Timeline**, **Effort** and **Relations** tabs.
 
-**What you see.** The properties panel gives the owners and the project team. **Timeline** places the phases. **Effort** sets the progress against the effort planned and consumed. **Relations** shows the request the project comes from, its applications and its budget lines.
+**What you see.** The properties panel gives the owners, with the project team further down. **Timeline** places the phases. **Effort** sets the progress against the effort planned and consumed. **Relations** shows the request the project comes from, its applications and its budget lines.
 
 ## 3. Tasks
 

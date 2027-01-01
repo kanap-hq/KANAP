@@ -19,7 +19,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Filter the list by **Type** (OPEX or CAPEX) or by **Paying company**, or type a name in **Quick filter**.
 
-**What you see.** Every budget line of the example, sorted by its budget for the current year. Each line has a paying company, an account, a supplier and amounts for each year.
+**What you see.** Every budget line of the example, sorted by its budget for the current year. Each line has a paying company, an account and amounts for each year. Some also name a supplier.
 
 ## 2. A budget line
 
@@ -39,7 +39,7 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 **What to do.** Switch between OPEX and CAPEX, change the **Year**, the **Metric** or the **Lines shown**. Click a line in the results to open it.
 
-**What you see.** The largest lines of the year with their share of the total, as a chart and a table. Export the table, save the chart as a PNG or print the report.
+**What you see.** The ten largest lines of the year as a chart, each with its share of these ten. The table follows further down the page. Export the table, save the chart as a PNG or print the report.
 
 ## 4. A question for Kad
 
@@ -47,11 +47,11 @@ These are the five steps of the **Your first five steps** tile on the home page,
 
 ![A question for Kad](images/budget-example-4.webp)
 
-**What to do.** Under **Try asking**, click **What are the main savings opportunities in IT OPEX?** The path's second question, **Which budget lines have no owner?**, comes next.
+**What to do.** An administrator first ticks the agreement below the questions. Then, under **Try asking**, click **What are the main savings opportunities in IT OPEX?** The path's second question, **Which budget lines have no owner?**, comes next.
 
-**What you see.** An answer built on the budget lines of the example. Kad reads them with your access rights. Check a line it names against the list of step 1.
+**What you see.** The page before the agreement: the questions stay greyed out until the box is ticked. The answer comes next, built on the budget lines of the example. Kad reads them with your access rights. Check a line it names against the list of step 1.
 
-During the trial, Kad starts turned off. An administrator turns it on by ticking the box that takes the place of the message field. Anyone else reads that Kad is waiting for an administrator. See [Before the included model is accepted](../ai-assistant.md#included-model-acceptance).
+During the trial, Kad starts turned off, and the box takes the place of the message field. Until it is ticked, anyone who is not an administrator reads that Kad is waiting for an administrator. See [Before the included model is accepted](../ai-assistant.md#included-model-acceptance).
 
 ## 5. Your data
 

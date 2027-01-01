@@ -19,7 +19,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Filtre la lista por **Tipo** (OPEX o CAPEX) o por **Empresa pagadora**, o escriba un nombre en **Filtro rápido**.
 
-**Qué ve.** Todas las líneas presupuestarias del ejemplo, ordenadas por su presupuesto del año en curso. Cada línea tiene una empresa pagadora, una cuenta, un proveedor e importes para cada año.
+**Qué ve.** Todas las líneas presupuestarias del ejemplo, ordenadas por su presupuesto del año en curso. Cada línea tiene una empresa pagadora, una cuenta e importes para cada año. Algunas indican también un proveedor.
 
 ## 2. Una línea presupuestaria
 
@@ -39,7 +39,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Cambie entre OPEX y CAPEX, modifique el **Año**, la **Métrica** o la **Líneas mostradas**. Haga clic en una línea de los resultados para abrirla.
 
-**Qué ve.** Las mayores líneas del año con su parte del total, en gráfico y en tabla. Exporte la tabla, guarde el gráfico en PNG o imprima el informe.
+**Qué ve.** Las diez mayores líneas del año en gráfico, cada una con su parte de esas diez. La tabla sigue más abajo en la página. Exporte la tabla, guarde el gráfico en PNG o imprima el informe.
 
 ## 4. Una pregunta a Kad
 
@@ -47,11 +47,11 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 ![Una pregunta a Kad](images/budget-example-4.webp)
 
-**Qué hacer.** En **Para comenzar**, haga clic en **¿Cuáles son las principales oportunidades de ahorro en el OPEX de TI?** La segunda pregunta del recorrido, **¿Qué líneas presupuestarias no tienen responsable?**, viene a continuación.
+**Qué hacer.** Un administrador marca primero la casilla de acuerdo situada bajo las preguntas. Después, en **Para comenzar**, haga clic en **¿Cuáles son las principales oportunidades de ahorro en el OPEX de TI?** La segunda pregunta del recorrido, **¿Qué líneas presupuestarias no tienen responsable?**, viene a continuación.
 
-**Qué ve.** Una respuesta basada en las líneas presupuestarias del ejemplo. Kad las lee con sus permisos. Compruebe una línea que cite en la lista del paso 1.
+**Qué ve.** La página antes del acuerdo: las preguntas permanecen atenuadas hasta que se marca la casilla. Después llega la respuesta, basada en las líneas presupuestarias del ejemplo. Kad las lee con sus permisos. Compruebe una línea que cite en la lista del paso 1.
 
-Durante la prueba, Kad empieza desactivado. Un administrador lo activa marcando la casilla que ocupa el lugar del campo de mensaje. Los demás leen que Kad espera a un administrador. Consulte [Antes de aceptar el modelo incluido](../ai-assistant.md#included-model-acceptance).
+Durante la prueba, Kad empieza desactivado y la casilla ocupa el lugar del campo de mensaje. Mientras no esté marcada, quienes no son administradores leen que Kad espera a un administrador. Consulte [Antes de aceptar el modelo incluido](../ai-assistant.md#included-model-acceptance).
 
 ## 5. Sus datos
 

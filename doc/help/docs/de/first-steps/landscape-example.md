@@ -19,17 +19,17 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Was Sie tun.** Filtern, sortieren und durchsuchen Sie die Liste, zum Beispiel nach Kritikalität.
 
-**Was Sie sehen.** Alle Anwendungen des Beispiels mit ihrer Geschäftskritikalität, ihrem Lebenszyklus und ihrem Herausgeber. Das ist das Inventar, an dem der Rest der Landkarte hängt.
+**Was Sie sehen.** Alle Anwendungen des Beispiels mit ihrer Kategorie, ihren Umgebungen, ihrem Lebenszyklus und ihrer Geschäftskritikalität. Das ist das Inventar, an dem der Rest der Landkarte hängt.
 
 ## 2. Ein Anwendungsdatensatz
 
-**Die kritischste Anwendung**, vom Schritt geöffnet
+**Eine kritische Anwendung**, vom Schritt geöffnet
 
 ![Ein Anwendungsdatensatz](images/landscape-example-2.webp)
 
 **Was Sie tun.** Lesen Sie den Eigenschaftenbereich und öffnen Sie dann die Reiter **Bereitstellungen**, **Schnittstellen**, **Betrieb** und **Beziehungen**.
 
-**Was Sie sehen.** Der Eigenschaftenbereich nennt den Hersteller, die Daten ihres Lebenszyklus und die Verantwortlichen. **Bereitstellungen** zeigt einen Block je Bereitstellung mit den Servern, auf denen sie läuft. **Schnittstellen** listet die eingehenden und ausgehenden Datenflüsse. **Betrieb** listet die Technologien, von denen die Anwendung abhängt, mit ihrem Supportende. **Beziehungen** verbindet sie mit Budgetzeilen, Verträgen und Projekten.
+**Was Sie sehen.** Der Eigenschaftenbereich nennt den Hersteller und die Daten ihres Lebenszyklus, weiter unten auch die Verantwortlichen. **Bereitstellungen** zeigt einen Block je Bereitstellung mit den Servern, auf denen sie läuft. **Schnittstellen** listet die eingehenden und ausgehenden Datenflüsse. **Betrieb** listet die Technologien, von denen die Anwendung abhängt, mit ihrem Supportende. **Beziehungen** verbindet sie mit Budgetzeilen, Verträgen und Projekten.
 
 ## 3. Die Assets
 

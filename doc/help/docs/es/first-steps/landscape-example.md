@@ -19,17 +19,17 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Filtre, ordene y busque en la lista, por ejemplo por criticidad.
 
-**Qué ve.** Todas las aplicaciones del ejemplo con su criticidad de negocio, su ciclo de vida y su editor. Es el inventario del que cuelga el resto del mapa.
+**Qué ve.** Todas las aplicaciones del ejemplo con su categoría, sus entornos, su ciclo de vida y su criticidad de negocio. Es el inventario del que cuelga el resto del mapa.
 
 ## 2. Una ficha de aplicación
 
-**La aplicación más crítica**, abierta por el paso
+**Una aplicación crítica**, abierta por el paso
 
 ![Una ficha de aplicación](images/landscape-example-2.webp)
 
 **Qué hacer.** Lea el panel de propiedades y abra luego las pestañas **Despliegues**, **Interfaces**, **Operaciones** y **Relaciones**.
 
-**Qué ve.** El panel de propiedades da el editor, las fechas de su ciclo de vida y sus responsables. **Despliegues** muestra un bloque por despliegue con los servidores donde se ejecuta. **Interfaces** lista los flujos de datos entrantes y salientes. **Operaciones** lista las tecnologías de las que depende la aplicación, con su fin de soporte. **Relaciones** la vincula con líneas presupuestarias, contratos y proyectos.
+**Qué ve.** El panel de propiedades da el editor y las fechas de su ciclo de vida y, más abajo, sus responsables. **Despliegues** muestra un bloque por despliegue con los servidores donde se ejecuta. **Interfaces** lista los flujos de datos entrantes y salientes. **Operaciones** lista las tecnologías de las que depende la aplicación, con su fin de soporte. **Relaciones** la vincula con líneas presupuestarias, contratos y proyectos.
 
 ## 3. Los activos
 
