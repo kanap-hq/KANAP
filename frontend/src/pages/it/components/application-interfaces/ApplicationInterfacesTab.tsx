@@ -153,7 +153,8 @@ function Rows({ appId, rows, interfaceHref, applicationHref }: {
     >
       <TableHead>
         <TableRow>
-          <TableCell>{header('interfaceName')}</TableCell>
+          {/* On a narrow page the other columns give up their free room before the name is cut into pieces. */}
+          <TableCell sx={{ minWidth: 280 }}>{header('interfaceName')}</TableCell>
           <TableCell sx={{ width: 200 }}>{header('instances.instance')}</TableCell>
           <TableCell sx={{ width: 130 }}>{header('instances.role')}</TableCell>
           <TableCell sx={{ width: routesByPeer ? '36%' : 220 }}>{header('instances.counterpart')}</TableCell>

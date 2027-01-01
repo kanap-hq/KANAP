@@ -25,14 +25,23 @@ export const TASK_SCOPE: FilterModel = {
   related_object_type: { filterType: 'set', values: [null, 'project'] },
 };
 
+/** `day` shifted by a whole number of calendar days, both sides `YYYY-MM-DD`. */
+export const shiftDay = (day: string, offset: number): string => {
+  const shifted = new Date(`${day}T00:00:00Z`);
+  shifted.setUTCDate(shifted.getUTCDate() + offset);
+  return shifted.toISOString().slice(0, 10);
+};
+
 /**
  * A `created_at` filter for one age bracket. `from` is inclusive, `to` is inclusive as well,
  * and a bracket open on the left reads as "created before that day", the day itself excluded.
+ * One open on the right reads as "after the day before": the lists' date filter offers no "from
+ * that day on", and turned it into that day alone.
  * Both sides are plain days, the format the list restores from the URL.
  */
 export const createdBetween = (from: string | null, to: string | null): DateFilter => {
   if (from && to) return { filterType: 'date', type: 'inRange', dateFrom: from, dateTo: to };
-  if (from) return { filterType: 'date', type: 'greaterThanOrEqual', dateFrom: from };
+  if (from) return { filterType: 'date', type: 'greaterThan', dateFrom: shiftDay(from, -1) };
   return { filterType: 'date', type: 'lessThan', dateFrom: String(to) };
 };
 

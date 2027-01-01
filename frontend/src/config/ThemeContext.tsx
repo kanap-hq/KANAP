@@ -517,8 +517,8 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
       // Compact pills for page-level action bars (list and admin page headers, chip bands,
       // workspace title rows): one `action-primary` at most, `action` for the rest,
       // `action-danger` for a destructive action. Disabled, `action-primary` and `action` read as
-      // the same neutral pill; a disabled `action-danger` stays red, paler, so a delete always
-      // reads as a delete.
+      // the same neutral pill; a disabled `action-danger` stays red, paler and without a fill, so a
+      // delete always reads as a delete: 3:1 at least on every surface, in both modes.
       variants: [
         {
           props: { variant: 'action-primary' },
@@ -562,10 +562,10 @@ function getComponentOverrides(mode: PaletteMode): ThemeOptions['components'] {
               boxShadow: 'none',
             },
             '&.Mui-disabled': {
-              backgroundColor: kanap.pillDanger.bg,
+              backgroundColor: 'transparent',
               borderColor: kanap.pillDanger.border,
               color: kanap.danger,
-              opacity: 0.45,
+              opacity: 0.7,
             },
           },
         },

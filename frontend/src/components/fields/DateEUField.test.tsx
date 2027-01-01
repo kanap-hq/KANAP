@@ -380,3 +380,33 @@ describe('DateEUField typing follows the language', () => {
     }
   });
 });
+
+describe('DateEUField value that arrives after the focus', () => {
+  const field = (valueYmd: string, onChangeYmd: () => void) => (
+    <ThemeProvider theme={createAppTheme('light')}>
+      <DateEUField label="Go-live" valueYmd={valueYmd} onChangeYmd={onChangeYmd} />
+    </ThemeProvider>
+  );
+
+  it('shows it in a field nobody typed in, and leaving the field keeps it', () => {
+    const onChangeYmd = vi.fn();
+    const view = render(field('', onChangeYmd));
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    view.rerender(field('2026-10-14', onChangeYmd));
+    expect(input.value).toBe('14/10/2026');
+    fireEvent.blur(input);
+    expect(onChangeYmd).not.toHaveBeenCalled();
+  });
+
+  it('leaves the typed text alone', () => {
+    const onChangeYmd = vi.fn();
+    const view = render(field('', onChangeYmd));
+    const input = screen.getByRole('textbox') as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '2010' } });
+    const typed = input.value;
+    view.rerender(field('2026-10-14', onChangeYmd));
+    expect(input.value).toBe(typed);
+  });
+});

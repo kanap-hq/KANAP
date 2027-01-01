@@ -18,7 +18,7 @@ export type HeldChoiceProps<TOption> = {
 /**
  * The choice of a field whose identifiers may come from a link, with the state of its options.
  * What the page sends is what the field shows: an identifier the options do not hold stays chosen
- * and reads "Value no longer available", and unticking it takes it out. While the options load,
+ * and reads "Value you cannot view", and unticking it takes it out. While the options load,
  * one row "Loading…" stands for the identifiers not yet named, so the field never reads "All"
  * while a filter applies; once they are there, that row leaves the open list. When they cannot be
  * read (`failed`), the field says so once, and each chosen identifier keeps a row "Name not loaded"

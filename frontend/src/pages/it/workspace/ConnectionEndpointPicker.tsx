@@ -7,7 +7,8 @@ import ClusterMark from '../../../components/workspace/ClusterMark';
 import { FieldLabel } from '../../../components/design';
 import { renderServerOption, type ServerOption } from '../../../components/fields/serverOptionRender';
 import { drawerMenuItemSx, drawerSelectSx } from '../../../theme/formSx';
-import useAssetPickerOptions from './useAssetPickerOptions';
+import { useSearchText } from '../../../hooks/useHeldOption';
+import useAssetPickerOptions, { assetLabel } from './useAssetPickerOptions';
 
 export type EndpointValue = {
   asset_id: string | null;
@@ -63,6 +64,7 @@ export default function ConnectionEndpointPicker({
     assetId: value.asset_id,
     initialAsset,
   });
+  const searchText = useSearchText(assetLabel(selected), setSearch);
 
   const handleAssetPick = (next: ServerOption | null) => {
     if (next) {
@@ -131,13 +133,11 @@ export default function ConnectionEndpointPicker({
           disabled={disabled}
           options={options}
           loading={loading}
-          getOptionLabel={(opt) => (opt ? `${opt.asset_reference ? `${opt.asset_reference} · ` : ''}${opt.name}` : '')}
+          getOptionLabel={assetLabel}
           isOptionEqualToValue={(opt, val) => opt.id === val.id}
           value={selected}
           onChange={(_, val) => handleAssetPick(val)}
-          onInputChange={(_, val, reason) => {
-            if (reason !== 'reset') setSearch(val);
-          }}
+          {...searchText}
           renderOption={(props, option) => renderServerOption(props, option, {
             showReference: true,
             noMembers: t('common:selects.noMembers'),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDateInWords, formatDocumentDate, formatShortDate, formatShortDateTime } from './dateFormat';
+import { formatDateInWords, formatDocumentDate, formatNumericDate, formatShortDate, formatShortDateTime } from './dateFormat';
 
 describe('formatShortDate', () => {
   const thisYear = new Date().getFullYear();
@@ -54,5 +54,14 @@ describe('the first day of a month in French', () => {
     expect(formatShortDate('2001-09-01', 'en')).toBe('1 Sep 01');
     expect(formatShortDate('2001-09-01', 'de')).toBe('1. Sept. 01');
     expect(formatShortDate('2001-09-01', 'es')).toBe('1 sept 01');
+  });
+});
+
+describe('formatNumericDate', () => {
+  it('writes day, month and two-digit year, with periods in German', () => {
+    expect(formatNumericDate('2026-01-05', 'fr')).toBe('05/01/26');
+    expect(formatNumericDate('2026-01-05T23:30:00.000Z', 'en')).toBe('05/01/26');
+    expect(formatNumericDate('2026-12-31', 'de')).toBe('31.12.26');
+    expect(formatNumericDate(null, 'en')).toBe('');
   });
 });

@@ -323,7 +323,7 @@ describe('BudgetReportFilters', () => {
 
   it('shows no line and says why for a node the tree does not hold, and clears it', async () => {
     await renderBar('/report?costCenter=sub,gone&scope=capex');
-    expect(costCenterInput()?.textContent).toBe('SUB · Node sub, Value no longer available');
+    expect(costCenterInput()?.textContent).toBe('SUB · Node sub, Value you cannot view');
     expect(seen.kept).toEqual([]);
     expect(screen.getByRole('status').textContent).toContain('This cost center no longer exists or could not be loaded.');
 
@@ -338,7 +338,7 @@ describe('BudgetReportFilters', () => {
   it('unticks a node the tree does not hold in the field and keeps the others', async () => {
     await renderBar('/report?costCenter=sub,gone');
     fireEvent.mouseDown(costCenterInput() as HTMLElement);
-    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Value no longer available' }));
+    fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Value you cannot view' }));
     expect(costCenterParam()).toBe('sub');
     expect(seen.kept).toEqual(['c']);
     expect(screen.queryByRole('status')).toBeNull();
@@ -608,7 +608,7 @@ describe('BudgetReportFilters dimensions', () => {
     await renderBar('/report?analytics=ax-nat:n-hw,ax-nat:n-gone,ax-nat:n-deleted');
     expect(seen.kept).toEqual(['a', 'e']);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(dimensionSelect('Nature').textContent).toBe('Hardware, Travel, Value no longer available');
+    expect(dimensionSelect('Nature').textContent).toBe('Hardware, Travel, Value you cannot view');
     expect(get).toHaveBeenCalledWith('/analytics-categories/n-gone');
   });
 });

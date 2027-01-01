@@ -491,10 +491,10 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     );
     const newest = linkHref(
       '2',
-      (href) => href.includes('"values":["pending_review"]') && href.includes('greaterThanOrEqual'),
+      (href) => href.includes('"values":["pending_review"]') && href.includes('greaterThan'),
     );
     expect(newest).toContain(
-      '"created_at":{"filterType":"date","type":"greaterThanOrEqual","dateFrom":"2026-06-20"}',
+      '"created_at":{"filterType":"date","type":"greaterThan","dateFrom":"2026-06-19"}',
     );
 
     // A column total keeps the whole open scope and only carries the date.

@@ -165,6 +165,14 @@ async function run() {
         assert.deepEqual(await names(`${field}:ASC`, opts), ['FirstEn', 'FirstFr'], `${field} stored`);
         assert.deepEqual(await names(`${field}:ASC`, fr), ['FirstFr', 'FirstEn'], `${field} fr`);
       }
+      // The provider too: "aws" before "other" by code, "Autre" before "AWS" by name.
+      const providers = { serverProviders: [{ code: 'aws', label: 'AWS' }, { code: 'other', label: 'Other' }] };
+      const byProvider = new AssetsListService(runner.manager.getRepository(Asset), { getSettings: async () => providers } as any);
+      await runner.query(`UPDATE assets SET provider = 'aws' WHERE tenant_id = $1 AND id = $2`, [tenantId, frenchFirst]);
+      const providerNames = async (callOpts: typeof opts | typeof fr) => (await byProvider.list({ sort: 'provider:ASC', limit: 10 }, callOpts))
+        .items.map((row: { name: string }) => row.name);
+      assert.deepEqual(await providerNames(opts), ['FirstFr', 'FirstEn'], 'provider stored');
+      assert.deepEqual(await providerNames(fr), ['FirstEn', 'FirstFr'], 'provider fr');
       const ids = await list.listIds({ sort: 'kind:ASC', limit: 10 }, fr);
       assert.deepEqual(ids.ids, [frenchFirst, englishFirst]);
 

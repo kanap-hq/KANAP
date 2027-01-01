@@ -23,9 +23,9 @@ vi.mock('../../i18n/countries', () => ({
 }));
 vi.mock('../../hooks/useItOpsEnumOptions', () => ({
   default: () => ({
-    labelFor: (field: string, code?: string | null) => (field === 'serverProvider' && code === 'aws' ? 'Amazon Web Services' : code || ''),
+    labelFor: (field: string, code?: string | null) => (field === 'hostingType' && code === 'on_prem' ? 'On-premises' : field === 'serverProvider' && code === 'aws' ? 'Amazon Web Services' : code || ''),
     settings: null,
-    byField: { hostingType: [], serverProvider: [{ code: 'aws', label: 'Amazon Web Services' }] },
+    byField: { hostingType: [{ code: 'on_prem', label: 'On-premises' }, { code: 'saas', label: 'SaaS' }], serverProvider: [{ code: 'aws', label: 'Amazon Web Services' }] },
   }),
 }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(async () => ({ data: {} })) } }));
@@ -90,5 +90,17 @@ describe('Locations list filters', () => {
     expect(provider.filterParams.labelFormatter('aws')).toBe('Amazon Web Services');
     expect(provider.filterParams.labelFormatter('Acme')).toBe('Acme');
     expect(provider.filterParams.labelFormatter(null)).toBe('common:filters.blank');
+  });
+
+  it('offers the hosting types the other filters leave, and hands the server the language the countries sort in', async () => {
+    const hosting = column('hosting_type');
+    expect((grid.props as any).extraParams).toEqual({ lang: 'fr' });
+    vi.mocked(api.get).mockImplementationOnce(async () => ({ data: { hosting_type: ['on_prem'] } }) as any);
+    const filters = { country_iso: { filterType: 'set', values: ['FR'] }, hosting_type: { filterType: 'set', values: ['saas'] } };
+    const options = await hosting.filterParams.getValues({ context: { getQueryState: () => ({ filters }) } });
+    expect(vi.mocked(api.get)).toHaveBeenLastCalledWith('/locations/filter-values', expect.objectContaining({
+      params: { fields: 'hosting_type', filters: JSON.stringify({ country_iso: filters.country_iso }) },
+    }));
+    expect(options).toEqual([{ value: 'on_prem', label: 'On-premises' }]);
   });
 });

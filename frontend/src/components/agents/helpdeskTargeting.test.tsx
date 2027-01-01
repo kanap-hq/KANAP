@@ -78,10 +78,10 @@ describe('service desk targeting: the categories saved', () => {
       </ThemeProvider>,
     );
     const field = screen.getByRole('combobox', { name: /^Category/ });
-    await waitFor(() => expect(field.textContent).toBe('Hardware, Value no longer available, Network'));
+    await waitFor(() => expect(field.textContent).toBe('Hardware, Value you cannot view, Network'));
     // The one no longer known can be unticked.
     fireEvent.mouseDown(field);
-    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Value no longer available' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'Value you cannot view' }));
     expect(onChange).toHaveBeenLastCalledWith([expect.objectContaining({ field: 'category', value: ['34', '36'] })]);
     options.mockRestore();
   });

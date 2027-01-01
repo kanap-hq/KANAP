@@ -326,8 +326,8 @@ Disable (n), Move (n), Manage X, Edit, a "new" chip in a band, Send link, Conver
 
 **Disabled**: `action-primary` and `action` take the neutral pill, `kanap.pill.bg` /
 `kanap.pill.border`, text `kanap.text.tertiary`, no teal. A disabled `action-danger` keeps its red
-colours at 45 % opacity, so a delete always reads as a delete (maintainer, 2026-10-28). The
-count badge fades with the pill.
+at 70 % opacity and loses its fill, so a delete always reads as a delete (maintainer, 2026-10-28)
+and its label keeps 3:1 at least on every surface. The count badge fades with the pill.
 
 **Icons on pills**: 14px (`sx={{ fontSize: '14px !important' }}` on the icon) beside a label.
 Keep `+` on "new" actions. Import and export carry no icon. An icon-only Delete pill uses a
@@ -450,7 +450,7 @@ Every field that takes several values goes through `MultiChoiceField` (`frontend
 - Read-only, the field shows the text alone, with no arrow and no list.
 - The closed field shows the short name; the list row may show more (a reference, a path, a sub-line). A field that takes new values (labels, aliases, addresses) offers an "Add “x”" row once the typed text is acceptable.
 - This is the one picker that holds a search inside an anchored popover: it opens in one click and ticks in the list, so the two-click rule above does not apply to it.
-- Filter bars (reports, planning, maps) use the same field, inside `ReportFilter` with `fixedWidth`: the filter keeps its width whatever it holds. Where nothing ticked means every value, pass `allLabel`: closed it reads that label, open it lists an "All" row first that clears the choice. Where every box ticked means every value, pass `allChosenLabel`: closed it reads that label only while the choice is exactly the options. A value from a link or a saved view that the options do not hold stays chosen and reads "Value no longer available"; while the options load it reads "Loading…", never "All".
+- Filter bars (reports, planning, maps) use the same field, inside `ReportFilter` with `fixedWidth`: the filter keeps its width whatever it holds. Where nothing ticked means every value, pass `allLabel`: closed it reads that label, open it lists an "All" row first that clears the choice. Where every box ticked means every value, pass `allChosenLabel`: closed it reads that label only while the choice is exactly the options. A value from a link or a saved view that the options do not hold stays chosen and reads "Value you cannot view"; while the options load it reads "Loading…", never "All".
 - A list of a few hundred rows or more takes `windowed` (one-line rows only): it draws the rows in view and keeps Home, End and the page keys.
 - `src/components/fields/multiChoiceInventory.test.ts` fails on an `Autocomplete`, a `Select` or a `TextField select` that carries `multiple` outside this field.
 
@@ -660,7 +660,7 @@ The formatters live in `lib/dateFormat.ts`: never define a local copy, never cal
 
 Printed and generated documents, emails, CSV and Excel files keep their own formats. Chart and planning axes that show months, and month labels, are not dates.
 
-**Date inputs:** date fields render the display value (`31 Mar 27`) at rest and switch to numeric `dd/mm/yyyy` (`dd.mm.yyyy` in German) only while focused for editing (see `DateEUField`).
+**Date inputs:** date fields render the display value (`31 Mar 27`) at rest and switch to numeric `dd/mm/yyyy` (`dd.mm.yyyy` in German) only while focused for editing (see `DateEUField`). One other numeric date: the two ends of a period filter under a grid header (`01/01/26 – 30/06/27`, `formatNumericDate`), whose words are in the tooltip.
 
 ### Metadata date interaction
 

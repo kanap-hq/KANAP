@@ -100,7 +100,7 @@ describe('CostCenterMultiSelect', () => {
     const { field } = renderField(['eu', 'gone']);
     // A value to name loads the tree without opening.
     expect(treeState.requested).toContain(true);
-    expect(field().textContent).toBe('EU · Europe, Value no longer available');
+    expect(field().textContent).toBe('EU · Europe, Value you cannot view');
   });
 
   it('reads "Loading…" while the tree that names the chosen nodes loads, never "All"', () => {

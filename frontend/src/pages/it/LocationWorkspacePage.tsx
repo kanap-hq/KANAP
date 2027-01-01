@@ -513,6 +513,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
     sort: navSort,
     q: navQ,
     filters: navFilters,
+    // The list sorts the country column by its names in this language.
+    extraParams: { lang: locale },
   });
   const { total, index, hasPrev, hasNext, prevId, nextId } = isCreate || !locationId
     ? { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null as string | null, nextId: null as string | null }

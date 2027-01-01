@@ -47,13 +47,6 @@ export function baseCurrencyForCountry(countryIso: string | null | undefined): s
 }
 
 /**
- * Stored city of a starting company. The column is NOT NULL and company creation refuses a blank
- * city, so this placeholder stays. The company record and the companies list do not show it
- * (`displayedCompanyCity` in the frontend).
- */
-export const STARTING_COMPANY_CITY = 'Unknown';
-
-/**
  * Catalog keys of the technologies a workspace starts with: almost every IT estate runs them, and
  * an empty technology list reads as a broken screen. The catalog gives them their CPE
  * identifiers (end of support and vulnerability feeds) and leaves their vulnerability alerts off,
@@ -174,16 +167,15 @@ export class TenantBaselineService {
 
   /**
    * The starting company: it takes the default chart of accounts and creates its standard calendar.
-   * The base currency follows the country. The city stays the placeholder `STARTING_COMPANY_CITY`.
+   * The base currency follows the country. Nobody gave its city: it stays empty until someone does.
    */
   async createStartingCompany(manager: EntityManager, company: StartingCompany) {
     await this.companies.create({
       name: company.companyName,
       country_iso: company.countryIso,
-      city: STARTING_COMPANY_CITY,
       base_currency: baseCurrencyForCountry(company.countryIso),
       status: StatusState.ENABLED,
-    }, company.actorId ?? undefined, { manager });
+    }, company.actorId ?? undefined, { manager, startingCompany: true });
   }
 
   /**
