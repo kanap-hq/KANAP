@@ -35,10 +35,10 @@ const LINE_REFRESHES = ['OLD', 'NEW'].map((row) => ({
 
 /**
  * - `assets.cluster`, the former text of the clusters of an asset, goes: 1855000000000 turned it into
- *   memberships (`asset_cluster_members`), the only thing read since. That migration left the text of
- *   an asset with a name it could not match: such a text goes to the end of the asset's notes, a line
- *   "Cluster: ...", where a person reads it and the search still finds it. The dates of the assets
- *   do not move. A text that could not be kept stops the migration.
+ *   memberships (`asset_cluster_members`), the only thing read since. A text may remain: a name that
+ *   migration could not match, or one the API or the assistant wrote later. It goes to the end of the
+ *   asset's notes, a line "Cluster: ...", where a person reads it and the search still finds it. The
+ *   dates of the assets do not move. A text that could not be kept stops the migration.
  * - The purge of the sign-in events (`cleanup/auth-event-retention.service.ts`) gets its index. Plain
  *   CREATE INDEX, as the pending migrations share one transaction: the audit log takes no write
  *   meanwhile (it is read once, whatever the number of sign-in events).
@@ -116,7 +116,7 @@ async function keepTextsInNotes(queryRunner: QueryRunner): Promise<void> {
     if (kept !== tenant.texts) {
       throw new Error(`${LOG} tenant ${tenant.slug} (${tenant.id}): ${tenant.texts} cluster text(s) to keep, ${kept} written in the notes: nothing was removed`);
     }
-    console.log(`${LOG} tenant ${tenant.slug} (${tenant.id}): ${kept} cluster text(s) without a matching cluster moved to the notes of their asset`);
+    console.log(`${LOG} tenant ${tenant.slug} (${tenant.id}): ${kept} cluster text(s) moved to the notes of their asset`);
   }
   await queryRunner.query(`SELECT set_config('app.current_tenant', $1, true)`, [previous ?? '']);
 }
