@@ -1589,8 +1589,15 @@ export class CsvImportService {
       const nameOf = (entity: any) => config.upsertKey.map((property) => String(entity[property] ?? '')).join('|');
       const targets = new ImportTargets(stored, nameOf);
       const scoped = config.keyWithin ? new ImportTargets(stored, nameOf, config.keyWithin.ofRecord) : targets;
-      for (const [lookup, { key, scope }] of keys) {
-        const target = scope === null ? targets.find(key) : scoped.find(key, scope);
+      // A blank scope comes last: the record without one, else the key alone, but for a record another row of the file names.
+      const ordered = [...keys].sort(([, a], [, b]) => Number(a.scope === '') - Number(b.scope === ''));
+      const claimed = new Set([...ids].map((id) => id.toLowerCase()));
+      for (const [lookup, { key, scope }] of ordered) {
+        let target = scope === null ? targets.find(key) : scoped.find(key, scope);
+        if (scope === '' && target.kind === 'none') {
+          target = targets.find(key);
+          if (target.kind === 'one' && claimed.has(String(target.row.id))) continue;
+        } else if (target.kind === 'one') claimed.add(String(target.row.id));
         if (target.kind === 'one') named.set(lookup, { rows: [target.row], several: false });
         else if (target.kind === 'many') named.set(lookup, { rows: target.rows, several: true });
       }

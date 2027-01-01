@@ -10,8 +10,8 @@ import { TasksCsvService } from '../tasks-csv.service';
 import { inRolledBackTransaction, runSpecs, seedTenant } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Two projects may each have a task of one title. A row without an id names its task by the title and the
-// object it is linked to, a standalone task among the standalone ones; a file without any object column
-// names it by the title alone, and a title of several tasks is refused. With the id, a row may move the
+// object it is linked to. Without an object column, the title alone names it, and a title of several tasks is
+// refused; with blank object cells too, once no standalone task has the title. With the id, a row may move the
 // task. Each test runs in a transaction rolled back.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
@@ -84,15 +84,36 @@ async function testSameTitleInOneFile() {
   });
 }
 
-/** A blank object names a standalone task: never the task of a project, which a row without an object does not find. */
-async function testStandalone() {
+/** A blank object says nothing of it: the standalone task of the title, else the only task that has it, which keeps its object. */
+async function testBlankObject() {
+  await inRolledBackTransaction(async (runner) => {
+    const { task, load, stored } = await seed(runner);
+    for (const [title, project] of [['Kickoff', 'Alpha'], ['Kickoff', null], ['Review', 'Alpha'], ['Closing', 'Alpha'], ['Closing', 'Beta']] as const) await task(title, project);
+    const file = [HEADER, 'Kickoff;;;found', 'Review;;;kept', 'New;;;added'];
+    for (const dryRun of [true, false]) {
+      const result = await load(file, { dryRun });
+      assert.deepEqual([problems(result), counts(result)], [[], [true, 1, 2, 0]]);
+      const several = await load([HEADER, 'Closing;;;x'], { dryRun });
+      assert.deepEqual(problems(several), [[2, 'title', 'CSV_UPDATE_TARGET_SHARED']]);
+      assert.deepEqual(String(several.errors[0].params?.names).split(', ').sort(), ['T-904', 'T-905']);
+    }
+    assert.deepEqual(await stored(), ['Closing / Alpha', 'Closing / Beta', 'Kickoff / Alpha', 'Kickoff / standalone / found', 'New / standalone / added', 'Review / Alpha / kept']);
+  });
+}
+
+/** A file that names the task of the project on another row, by its object or its id: the blank one is a standalone task of its own. */
+async function testBlankBesideTheProjectsTask() {
   await inRolledBackTransaction(async (runner) => {
     const { task, load, stored } = await seed(runner);
     await task('Kickoff', 'Alpha');
-    await task('Kickoff', null);
-    const result = await load([HEADER, 'Kickoff;;;found']);
-    assert.deepEqual([problems(result), counts(result)], [[], [true, 0, 1, 0]]);
-    assert.deepEqual(await stored(), ['Kickoff / Alpha', 'Kickoff / standalone / found']);
+    const id = await task('Review', 'Beta');
+    const file = [`id;${HEADER}`, ';Kickoff;;;own', ';Kickoff;project;Alpha;one', `${id};Review;project;Beta;two`, ';Review;;;own'];
+    for (const dryRun of [true, false]) {
+      const result = await load(file, { dryRun });
+      assert.deepEqual([problems(result), counts(result)], [[], [true, 2, 2, 0]]);
+    }
+    assert.deepEqual(await stored(), ['Kickoff / Alpha / one', 'Kickoff / standalone / own', 'Review / Beta / two', 'Review / standalone / own']);
+    assert.deepEqual(counts(await load(file)), [true, 0, 0, 4]);
   });
 }
 
@@ -142,7 +163,8 @@ async function testDashByTitle() {
 void runSpecs('task-csv-same-title.integration.spec', [
   ['the title of a task of another project', testTitleOfAnotherProject],
   ['one title in several projects of one file', testSameTitleInOneFile],
-  ['a standalone task among the standalone ones', testStandalone],
+  ['a blank object', testBlankObject],
+  ['a blank object beside the task of a project', testBlankBesideTheProjectsTask],
   ['the title alone without an object column', testTitleAlone],
   ['a row with the id moves its task', testIdMoves],
   ['a dash detaches the only task of the title', testDashByTitle],

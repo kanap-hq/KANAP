@@ -617,8 +617,9 @@ Le système normalise les valeurs automatiquement lors de l'import. Un statut ou
 Les tâches sont identifiées par **titre + objet lié**, sans tenir compte des majuscules ni des espaces en trop. Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
 
 - Une ligne retrouve la tâche de ce titre liée à la fiche qu'elle nomme : deux projets peuvent avoir chacun un « Kickoff », dans l'espace comme dans le fichier. Un titre porté seulement par des tâches d'autres fiches crée une nouvelle tâche.
-- Une ligne dont les cellules de l'objet lié sont vides retrouve une tâche autonome de ce titre, ou en crée une.
-- Quand le fichier n'a aucune colonne d'objet lié, le titre seul retrouve la tâche. Si plusieurs tâches ont ce titre, la ligne est refusée et les nomme : ajoutez les colonnes de l'objet lié, ou la colonne `id`.
+- Une ligne dont les cellules de l'objet lié sont vides retrouve la tâche autonome de ce titre. S'il n'y en a pas, le titre seul retrouve la tâche, qui garde son objet lié, sauf si une autre ligne du fichier désigne cette tâche. Si aucune tâche n'est retrouvée, la ligne crée une tâche autonome.
+- Quand le fichier n'a aucune colonne d'objet lié, le titre seul retrouve la tâche.
+- Quand le titre seul compte et que plusieurs tâches le portent, la ligne est refusée et les nomme : indiquez l'objet lié, ou l'`id`.
 - Pour déplacer une tâche vers une autre fiche, donnez son `id`.
 - `-` efface la phase, la source, la catégorie, le stream, la société, le responsable (`assignee_email`) et les étiquettes.
 - `-` dans les colonnes de l'objet lié détache la tâche, comme le fait **Autonome** dans **Lié à** à l'écran. Sans `id`, une seule tâche doit porter ce titre.

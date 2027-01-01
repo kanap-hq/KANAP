@@ -506,7 +506,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
 }
 
 /**
- * The object each row names, by its id ('' for a standalone task), found before the row's task as the check
+ * The object each row names, by its id ('' when its cells are blank), found before the row's task as the check
  * finds it after (`resolveRelatedObjects`, the matches and refusals noted there alone). Null when the title
  * alone names the task: no object column in the file, a `-` (it detaches the task), or an object the row
  * does not name (a type alone, a name nothing finds, the label of a hidden contract).
@@ -871,7 +871,7 @@ export const taskCsvConfig: CsvEntityConfig = {
   sheetNames: { en: 'Tasks', fr: 'Tâches', de: 'Aufgaben', es: 'Tareas' },
   tableName: 'tasks',
   displayName: 'Tasks',
-  // The title and the object the task is linked to, a standalone task among the standalone ones.
+  // The title and the object the task is linked to; blank object cells: the standalone task, else the title alone.
   upsertKey: ['title'],
   keyWithin: { columns: ['related_object_id'], ofRows: objectsOfRows, ofRecord: (task) => String(task.related_object_id ?? '').toLowerCase() },
   // How the check names a record a row updates (Q1 of 26.11.9).

@@ -136,7 +136,8 @@ export interface CsvEntityConfig {
   /**
    * What tells apart two records of one key, as a text (the object a task is linked to): `ofRows`, for each row
    * of the file, null when its key alone names its record; `ofRecord`, for a stored record, read from `columns`.
-   * A row then finds, and repeats, only what shares it. Without it, the key alone.
+   * A row then finds, and repeats, only what shares it. A blank one ('') finds the record that has none, else,
+   * as with null, the key's only record, unless another row of the file names it. Without it, the key alone.
    */
   keyWithin?: {
     columns: readonly string[];

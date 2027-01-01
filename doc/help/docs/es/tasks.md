@@ -617,8 +617,9 @@ El sistema normaliza automáticamente los valores durante la importación. Un es
 Las tareas se emparejan por **título + objeto relacionado**, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más. Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
 
 - Una fila encuentra la tarea de ese título vinculada al registro que nombra: dos proyectos pueden tener cada uno un «Kickoff», en el espacio como en el archivo. Un título que solo tienen tareas de otros registros crea una tarea nueva.
-- Una fila con las celdas del objeto relacionado vacías encuentra una tarea independiente de ese título, o la crea.
-- Cuando el archivo no tiene ninguna columna del objeto relacionado, el título solo encuentra la tarea. Si varias tareas tienen ese título, la fila se rechaza y las nombra: añada las columnas del objeto relacionado, o la columna `id`.
+- Una fila con las celdas del objeto relacionado vacías encuentra la tarea independiente de ese título. Si no hay ninguna, el título solo encuentra la tarea, que conserva su objeto relacionado, salvo que otra fila del archivo designe esa tarea. Si no se encuentra ninguna tarea, la fila crea una independiente.
+- Cuando el archivo no tiene ninguna columna del objeto relacionado, el título solo encuentra la tarea.
+- Cuando solo cuenta el título y varias tareas lo tienen, la fila se rechaza y las nombra: indique el objeto relacionado, o el `id`.
 - Para mover una tarea a otro registro, indique su `id`.
 - `-` borra la fase, el origen, la categoría, el flujo, la empresa, el asignado y las etiquetas.
 - `-` en las columnas del objeto relacionado desvincula la tarea, como al elegir **Independiente** en **Relacionado con** en la pantalla. Sin `id`, solo una tarea debe tener ese título.

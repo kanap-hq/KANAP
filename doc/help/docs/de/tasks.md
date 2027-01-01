@@ -617,8 +617,9 @@ Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Prio
 Aufgaben werden nach **Titel + verknüpftem Objekt** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
 
 - Eine Zeile findet die Aufgabe dieses Titels, die mit dem genannten Datensatz verknüpft ist: Zwei Projekte können je eine Aufgabe „Kickoff“ haben, im Arbeitsbereich wie in der Datei. Ein Titel, den nur Aufgaben anderer Datensätze tragen, legt eine neue Aufgabe an.
-- Eine Zeile mit leeren Zellen für das verknüpfte Objekt findet eine eigenständige Aufgabe dieses Titels oder legt eine an.
-- Enthält die Datei keine Spalte für das verknüpfte Objekt, findet der Titel allein die Aufgabe. Tragen mehrere Aufgaben diesen Titel, wird die Zeile abgelehnt und nennt sie: Fügen Sie die Spalten des verknüpften Objekts oder die Spalte `id` hinzu.
+- Eine Zeile mit leeren Zellen für das verknüpfte Objekt findet die eigenständige Aufgabe dieses Titels. Gibt es keine, findet der Titel allein die Aufgabe, die ihr verknüpftes Objekt behält, es sei denn, eine andere Zeile der Datei nennt diese Aufgabe. Wird keine Aufgabe gefunden, legt die Zeile eine eigenständige an.
+- Enthält die Datei keine Spalte für das verknüpfte Objekt, findet der Titel allein die Aufgabe.
+- Zählt der Titel allein und tragen ihn mehrere Aufgaben, wird die Zeile abgelehnt und nennt sie: Geben Sie das verknüpfte Objekt oder die `id` an.
 - Um eine Aufgabe zu einem anderen Datensatz zu verschieben, geben Sie ihre `id` an.
 - `-` leert die Phase, die Quelle, die Kategorie, den Stream, das Unternehmen, die zugewiesene Person und die Labels.
 - `-` in den Spalten des verknüpften Objekts löst die Aufgabe, so wie die Wahl von **Eigenständig** unter **Verknüpft mit** auf dem Bildschirm. Ohne `id` darf nur eine Aufgabe diesen Titel tragen.
