@@ -42,6 +42,7 @@ const workspace: ImportExampleWorkspace = {
   catalogs: shippedCatalogs(),
   dimensions: [{ code: 'default', name: 'Cost pool' }, { code: 'it_tower', name: 'IT tower' }],
   amountLabels: { budget: 'Budget', revision: 'Revision', forecast: 'Forecast', actual: 'Actuals', landing: 'Expected landing' },
+  companies: ['North', 'South; East'],
   year: YEAR,
 };
 
@@ -219,6 +220,13 @@ function testNotesAndCatalogNames() {
   assert.ok(french.includes('Métier'), 'a catalog code is written as its French name');
   assert.ok(french.includes('>oui<') && french.includes('>non<'), 'yes or no in French, as the export writes it');
   assert.ok(french.includes('Description'), 'the French header');
+  const cells = (companies: string[]) => {
+    const [headers, ...rows] = readXlsxGrid(buildImportExample('applications', 'en', { ...workspace, companies }).content).rows
+      .map((row) => row.map((cell) => (cell.kind === 'text' ? cell.value : '')));
+    return rows.map((row) => ['companies', 'deployments'].map((column) => row[headers.findIndex((header) => looseKey(header) === column)] ?? ''));
+  };
+  assert.deepEqual(cells(['North', 'South; East']), [['North', 'prod; qa'], ['North; South\\; East', 'prod:North; prod:South\\; East; test'], ['__ALL__', 'dev']]);
+  assert.deepEqual(cells([]), [['', 'prod; qa'], ['', 'test'], ['__ALL__', 'dev']], 'a workspace without companies: no name that does not exist');
 }
 
 (async () => {

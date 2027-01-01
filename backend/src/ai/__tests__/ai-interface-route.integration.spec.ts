@@ -285,7 +285,7 @@ async function testRouteType(harness: Harness) {
       rules: [['Codes', 'direct'], ['General', null]], middleware: 0 });
     assert.deepEqual(await audited(runner, seed, preview.preview_id), [['connections', 'update'], ['interface_bindings', 'delete'], ['interface_bindings', 'delete'],
       ['interface_bindings', 'delete'], ['interface_connection_links', 'delete'], ['interface_instances', 'delete'], ['interface_instances', 'delete'],
-      ['interface_mapping_rules', 'delete'], ['interface_mapping_rules', 'update'], ['interfaces', 'update']]);
+      ['interface_legs', 'update'], ['interface_mapping_rules', 'delete'], ['interface_mapping_rules', 'update'], ['interfaces', 'update']]);
   });
 }
 

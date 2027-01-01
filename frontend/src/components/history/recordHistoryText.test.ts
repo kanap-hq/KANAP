@@ -454,9 +454,14 @@ describe('application history entries', () => {
 
   it('reads a deployment by its environment, as the Deployments tab names it', () => {
     const added = item({ kind: 'instance' }, [{ field: 'instance', event: 'added', after: 'pre_prod' }]);
-    expect(historyLines(added, { t: en, locale: 'en' }).map((line) => line.text)).toEqual(['Environment added: Pre-prod']);
-    expect(historyLines(added, { t: fr, locale: 'fr' }).map((line) => line.text)).toEqual(['Environnement ajouté : Pré-prod']);
-    expect(historySubjectText({ kind: 'instance', label: 'prod' }, en)).toBe('Prod environment');
+    expect(historyLines(added, { t: en, locale: 'en' }).map((line) => line.text)).toEqual(['Deployment added: Pre-prod']);
+    expect(historyLines(added, { t: fr, locale: 'fr' }).map((line) => line.text)).toEqual(['Déploiement ajouté : Pré-prod']);
+    expect(historySubjectText({ kind: 'instance', label: 'prod' }, en)).toBe('Prod deployment');
+    const gone = item({ kind: 'instance' }, [{ field: 'instance', event: 'removed', before: 'prod' }]);
+    for (const [language, text] of [['en', 'Deployment removed: Prod'], ['fr', 'Déploiement retiré : Prod'], ['de', 'Bereitstellung entfernt: Prod'], ['es', 'Despliegue eliminado: Prod']]) {
+      const translate = i18n.getFixedT(language, ['admin', 'ops', 'common', 'it']) as unknown as Translate;
+      expect(historyLines(gone, { t: translate, locale: language })[0].text?.replace(/\s/g, ' ')).toBe(text);
+    }
   });
 
   it('names a deployment whole when its environment holds several', () => {
@@ -556,6 +561,26 @@ describe('application history entries', () => {
     expect(historyLines(moved, { t: fr, locale: 'fr' })[0].label).toBe('Exécuté sur');
   });
 
+  it('names the ends, the trigger, the format and the pattern of a flow in words', () => {
+    const changed = item({ kind: 'set' }, [
+      { field: 'leg_type', before: 'load', after: 'direct' },
+      { field: 'from_role', before: 'middleware', after: 'source' },
+      { field: 'to_role', before: 'middleware', after: 'target' },
+      { field: 'trigger_type', before: 'scheduled', after: 'event_based' },
+      { field: 'data_format', before: 'delimited', after: 'fixed_width' },
+      { field: 'integration_pattern', before: 'file_transfer_batch', after: 'rest_api_sync' },
+    ]);
+    const words = historyLines(changed, { t: fr, locale: 'fr', table: 'interfaces' });
+    expect(words).toHaveLength(6);
+    expect(words).toContainEqual({ label: 'Rôle source', before: 'Middleware', after: 'Source' });
+    expect(words).toContainEqual({ label: 'Rôle cible', before: 'Middleware', after: 'Cible' });
+    for (const line of words) for (const side of [line.before, line.after]) expect(side).not.toMatch(/_|^[a-z]/);
+    const binding = item({ kind: 'binding', label: 'prod' }, [{ field: 'trigger_type', before: 'scheduled', after: 'event_based' }]);
+    const alone = historyLines(binding, { t: fr, locale: 'fr', table: 'interfaces' });
+    expect(alone).toHaveLength(1);
+    expect(words).toContainEqual(alone[0]);
+  });
+
   it('titles a web link changed', () => {
     expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'interfaces')).toBe('Link Runbook changed');
     expect(historySubjectText({ kind: 'link', label: 'Runbook' }, en, 'applications')).toBeNull();
@@ -570,7 +595,7 @@ describe('application history entries', () => {
   it('names a server under its environment, or the noun when the asset is not readable', () => {
     const changes: RecordHistoryChange[] = [{ field: 'assignment', event: 'added', after: { kind: 'asset', id: ID, label: 'srv-db-1', reference: 'AST-4' } }];
     expect(historyLines(item({ kind: 'assignment', label: 'prod' }, changes), { t: en, locale: 'en' })[0].text).toBe('Server added: srv-db-1 (AST-4)');
-    expect(historySubjectText({ kind: 'assignment', label: 'prod' }, fr)).toBe('Environnement Prod');
+    expect(historySubjectText({ kind: 'assignment', label: 'prod' }, fr)).toBe('Déploiement Prod');
     const hidden = item({ kind: 'assignment' }, [{ field: 'assignment', event: 'removed', before: { hidden: true, kind: 'asset' } }]);
     expect(historyLines(hidden, { t: fr, locale: 'fr' })[0].text).toBe('Serveur retiré : un actif');
   });

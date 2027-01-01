@@ -60,7 +60,7 @@ Choisissez l’environnement des instances d’interface à afficher sur la cart
 
 Affinez les instances selon l’emplacement de leurs déploiements, comme dans la [liste des interfaces](interfaces.md#travailler-avec-la-liste) :
 
-- **Au moins un dans un autre environnement** : les instances dont un déploiement est hors de leur environnement
+- **Au moins un hors de l'environnement de l'instance** : les instances dont un déploiement est hors de leur environnement
 - **Flux entre deux environnements** : les instances dont un flux va d’un environnement à un autre
 - **Au moins un en Prod**, et de même pour chaque environnement : les instances qui y utilisent un déploiement
 
@@ -149,7 +149,7 @@ La carte prend en charge les paramètres URL pour partager des vues spécifiques
 | `middleware` | Activer **Afficher les middlewares** dans la vue Flux | `1` |
 | `environment` | Présélectionner **Environnement** (`all` pour tous les environnements) | `prod`, `dev`, `all` |
 | `used_environment` | Présélectionner **Au moins un en** pour un environnement, dans **Déploiements** | `prod` |
-| `outside_interface_instance_environment` | Présélectionner **Au moins un dans un autre environnement** | `true` |
+| `outside_interface_instance_environment` | Présélectionner **Au moins un hors de l'environnement de l'instance** | `true` |
 | `cross_environment` | Présélectionner **Flux entre deux environnements** | `true` |
 | `lifecycles` | Pré-sélectionner les filtres de cycle de vie (séparés par virgules) | `active,planned` |
 | `focusInterfaceId` | Mettre en évidence une interface. La carte renseigne ce paramètre à la sélection d'une interface pour la rouvrir au rechargement de la page ou à l'ouverture d'un lien partagé | `INT-1` |

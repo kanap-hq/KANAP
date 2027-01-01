@@ -414,6 +414,7 @@ export class InterfaceRouteChangeService {
       after: run.middlewareChanged ? { ...saved, middleware_application_ids: next.middleware_application_ids } : saved, userId, ...audit,
     });
     let legs: InterfaceLeg[] = [];
+    const oldLegs = run.routeChanged ? await readEffectiveLegs(mg, tenantId, [intf.id], true) : [];
     if (run.routeChanged) {
       // Remove confirmed deletions before the legs. Only deferrable scope keys can move with the route.
       if (run.dropped.length) await mg.query('DELETE FROM interface_mapping_rules WHERE tenant_id = $1 AND id = ANY($2::uuid[])', [tenantId, run.dropped.map((rule) => rule.id)]);
@@ -463,7 +464,10 @@ export class InterfaceRouteChangeService {
       for (const rule of [...moved, ...run.assigned]) log('interface_mapping_rules', rule.id, 'update',
         withFields(held.get(rule.id) ?? rule, beforeFields), withFields(rule, afterFields));
     }
-    if (run.routeChanged) await initializeInterfaceRoutes(mg, tenantId, [intf.id]);
+    if (run.routeChanged) {
+      await initializeInterfaceRoutes(mg, tenantId, [intf.id]);
+      log('interface_legs', intf.id, 'update', oldLegs, await readEffectiveLegs(mg, tenantId, [intf.id], true));
+    }
     await writeAuditLogs(mg, entries);
     // The removed bindings' links went with them (cascade): their history and their connections' risk mode.
     if (run.links.length) await writeConnectionLinkEffects(mg, tenantId, { removed: run.links }, userId, audit);

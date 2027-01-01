@@ -60,7 +60,7 @@ Elija el entorno de las instancias de interfaz que se muestran en el mapa. El va
 
 Acote las instancias según dónde están sus despliegues, como en la [lista de interfaces](interfaces.md#working-with-the-list):
 
-- **Al menos uno en otro entorno**: las instancias con un despliegue fuera de su entorno
+- **Al menos uno fuera del entorno de la instancia**: las instancias con un despliegue fuera de su entorno
 - **Flujo entre dos entornos**: las instancias con un flujo que va de un entorno a otro
 - **Al menos uno en Prod**, y lo mismo para cada entorno: las instancias que usan allí un despliegue
 
@@ -149,7 +149,7 @@ El mapa admite parámetros de URL para compartir vistas específicas:
 | `middleware` | Activar **Mostrar middleware** en la vista Flujo | `1` |
 | `environment` | Preseleccionar **Entorno** (`all` para todos) | `prod`, `dev`, `all` |
 | `used_environment` | Preseleccionar **Al menos uno en** para un entorno, en **Despliegues** | `prod` |
-| `outside_interface_instance_environment` | Preseleccionar **Al menos uno en otro entorno** | `true` |
+| `outside_interface_instance_environment` | Preseleccionar **Al menos uno fuera del entorno de la instancia** | `true` |
 | `cross_environment` | Preseleccionar **Flujo entre dos entornos** | `true` |
 | `lifecycles` | Preseleccionar filtros de ciclo de vida (separados por comas) | `active,planned` |
 | `focusInterfaceId` | Resaltar una interfaz concreta. Al seleccionar una interfaz, el mapa añade este parámetro para volver a abrirla al recargar la página o al seguir un enlace compartido | `INT-1` |

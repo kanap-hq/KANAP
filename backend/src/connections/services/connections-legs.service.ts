@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Connection } from '../connection.entity';
@@ -7,8 +7,13 @@ import { ConnectionProtocol } from '../connection-protocol.entity';
 import { ConnectionLeg } from '../connection-leg.entity';
 import { Asset } from '../../assets/asset.entity';
 import { AuditService } from '../../audit/audit.service';
+import { takenRefusal } from '../../common/duplicate-name';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { ConnectionsBaseService, ServiceOpts } from './connections-base.service';
+
+const hopOrderTaken = (order: number) => takenRefusal(HttpStatus.BAD_REQUEST, `Hop order ${order} already exists for this connection`, {
+  code: 'CONNECTION_HOP_ORDER_TAKEN', params: { order },
+});
 
 /**
  * Service for managing connection path hops (per-hop CRUD).
@@ -67,7 +72,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
       ? this.normalizeLegOrderIndex(body.order_index)
       : maxOrder + 1;
     if (usedOrders.has(requestedOrder)) {
-      throw new BadRequestException(`Hop order ${requestedOrder} already exists for this connection`);
+      throw hopOrderTaken(requestedOrder);
     }
 
     const function_code = await this.normalizeHopFunctionCode(body?.function_code, tenant, mg);
@@ -142,7 +147,7 @@ export class ConnectionsLegsService extends ConnectionsBaseService {
           where: { connection_id: connectionId, tenant_id: tenant, order_index: nextOrder } as any,
         });
         if (conflict && conflict.id !== leg.id) {
-          throw new BadRequestException(`Hop order ${nextOrder} already exists for this connection`);
+          throw hopOrderTaken(nextOrder);
         }
         leg.order_index = nextOrder;
       }

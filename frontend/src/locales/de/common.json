@@ -401,7 +401,7 @@
       "noActiveReviews": "Kein Dokument wartet auf Ihre Prüfung",
       "approval": "Genehmigung",
       "review": "Review",
-      "requestedAgo": "Angefordert {{time}}",
+      "requestedAgo": "Angefordert: {{time}}",
       "requestedBy": "Angefordert von {{name}}",
       "noTasksAssigned": "Keine Aufgaben zugewiesen",
       "browseTasks": "Aufgaben durchsuchen",

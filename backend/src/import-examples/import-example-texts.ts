@@ -10,6 +10,7 @@ export type ColumnHint =
   | 'countries' | 'minutes' | 'manDays' | 'percent' | 'names' | 'ipAddress' | 'subnet' | 'currency' | 'months'
   | 'operatingSystem' | 'erpId' | 'endDay' | 'startDay' | 'hostname' | 'userEmail' | 'contactEmail' | 'version'
   | 'contractReference' | 'supplierReference'
+  | 'applicationCompanies' | 'applicationDeployments'
   | 'interfaceRef' | 'interfaceOfRow' | 'middlewareApplications' | 'interfaceFlow' | 'interfaceInstance' | 'interfaceCompanies'
   | 'deployment' | 'interfaceJobs' | 'jobPlace' | 'flowJobName' | 'deploymentEnvironment' | 'jobRoles' | 'addresses' | 'connectionReference';
 
@@ -89,6 +90,8 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'The email of a contact of the workspace',
       version: 'Text, such as 4.2',
       contractReference: 'The reference of a contract to update, such as CTR-12. Empty: a new contract, or the one with the same name and supplier',
+      applicationCompanies: 'The companies that use the application, by name or reference (COMP-2), separated by ;. __ALL__ stands for the whole group. Empty on a new application: the whole group',
+      applicationDeployments: 'The deployments, separated by ;. Each one is its environment (prod, pre_prod, qa, test, dev or sandbox), then, if needed, its name after / and its companies after :, such as prod/East:Armor SA|Brittany. Without companies, the deployment is shared',
       interfaceRef: 'A label of your choice starting with #, such as #invoices: the other rows name the new record by it. To update a record, its reference (INT-3) or the id an export writes',
       interfaceOfRow: 'The interface of the row: the # label of its row, or its reference, such as INT-3',
       middlewareApplications: 'The references of the applications in between, separated by |, such as APP-7|APP-8',
@@ -164,6 +167,8 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'L’e-mail d’un contact de l’espace',
       version: 'Texte, par exemple 4.2',
       contractReference: 'La référence d’un contrat à mettre à jour, par exemple CTR-12. Vide : un nouveau contrat, ou celui de même nom et de même fournisseur',
+      applicationCompanies: 'Les sociétés qui utilisent l’application, par leur nom ou leur référence (COMP-2), séparées par ;. __ALL__ désigne tout le groupe. Vide sur une nouvelle application : tout le groupe',
+      applicationDeployments: 'Les déploiements, séparés par ;. Chacun s’écrit par son environnement (prod, pre_prod, qa, test, dev ou sandbox) puis, si besoin, son nom après / et ses sociétés après :, par exemple prod/Est:Armor SA|Bretagne. Sans société, le déploiement est partagé',
       interfaceRef: 'Une étiquette de votre choix qui commence par #, par exemple #factures : les autres lignes désignent ainsi l’élément à créer. Pour mettre à jour un élément, sa référence (INT-3) ou l’identifiant écrit par un export',
       interfaceOfRow: 'L’interface de la ligne : l’étiquette # de sa ligne, ou sa référence, par exemple INT-3',
       middlewareApplications: 'Les références des applications intermédiaires, séparées par |, par exemple APP-7|APP-8',
@@ -239,6 +244,8 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'Die E-Mail-Adresse eines Kontakts des Arbeitsbereichs',
       version: 'Text, zum Beispiel 4.2',
       contractReference: 'Die Referenz eines zu aktualisierenden Vertrags, zum Beispiel CTR-12. Leer: ein neuer Vertrag oder der mit demselben Namen und Lieferanten',
+      applicationCompanies: 'Die Unternehmen, die die Anwendung nutzen, mit Namen oder Referenz (COMP-2), durch ; getrennt. __ALL__ steht für die ganze Gruppe. Leer bei einer neuen Anwendung: die ganze Gruppe',
+      applicationDeployments: 'Die Bereitstellungen, durch ; getrennt. Jede besteht aus ihrer Umgebung (prod, pre_prod, qa, test, dev oder sandbox) und bei Bedarf ihrem Namen nach / und ihren Unternehmen nach :, zum Beispiel prod/Ost:Armor SA|Bretagne. Ohne Unternehmen ist die Bereitstellung gemeinsam genutzt',
       interfaceRef: 'Eine frei gewählte Bezeichnung, die mit # beginnt, zum Beispiel #rechnungen: Die anderen Zeilen benennen damit das neue Element. Zum Aktualisieren eines Elements seine Referenz (INT-3) oder die ID aus einem Export',
       interfaceOfRow: 'Die Schnittstelle der Zeile: die Bezeichnung mit # ihrer Zeile oder ihre Referenz, zum Beispiel INT-3',
       middlewareApplications: 'Die Referenzen der zwischengeschalteten Anwendungen, durch | getrennt, zum Beispiel APP-7|APP-8',
@@ -314,6 +321,8 @@ export const EXAMPLE_TEXTS: Record<CsvLanguage, ExampleTexts> = {
       contactEmail: 'El correo de un contacto del espacio de trabajo',
       version: 'Texto, por ejemplo 4.2',
       contractReference: 'La referencia de un contrato que actualizar, por ejemplo CTR-12. Vacía: un contrato nuevo, o el del mismo nombre y proveedor',
+      applicationCompanies: 'Las empresas que usan la aplicación, por su nombre o su referencia (COMP-2), separadas por ;. __ALL__ representa todo el grupo. Vacía en una aplicación nueva: todo el grupo',
+      applicationDeployments: 'Los despliegues, separados por ;. Cada uno se escribe con su entorno (prod, pre_prod, qa, test, dev o sandbox) y, si hace falta, su nombre después de / y sus empresas después de :, por ejemplo prod/Este:Armor SA|Bretaña. Sin empresas, el despliegue es compartido',
       interfaceRef: 'Una etiqueta de su elección que empieza por #, por ejemplo #facturas: las demás filas nombran así el elemento que se crea. Para actualizar un elemento, su referencia (INT-3) o el identificador que escribe una exportación',
       interfaceOfRow: 'La interfaz de la fila: la etiqueta # de su fila o su referencia, por ejemplo INT-3',
       middlewareApplications: 'Las referencias de las aplicaciones intermedias, separadas por |, por ejemplo APP-7|APP-8',

@@ -32,7 +32,7 @@ function usageList(usages: NonNullable<DeleteFailure['usages']>, t: TFunction, l
   return joinNames(usageLabels(usages, t), language);
 }
 
-/** The names a refusal carries (`applications`), at most three then "and 2 others". */
+/** The names a refusal carries (applications, servers), at most three then "and 2 others". */
 const NAMED_USAGES = 3;
 /** Connections named on an asset refusal, then "and N more". The server sends at most this many. */
 const NAMED_CONNECTIONS = 5;
@@ -41,8 +41,8 @@ function cleanNames(names: string[] | undefined): string[] {
   return (names ?? []).map((name) => String(name ?? '')).filter(Boolean);
 }
 
-function applicationNames(applications: string[] | undefined, t: TFunction, language: string): string | null {
-  const names = cleanNames(applications);
+export function firstThreeNames(records: string[] | undefined, t: TFunction, language: string): string | null {
+  const names = cleanNames(records);
   if (names.length === 0) return null;
   const shown = names.slice(0, NAMED_USAGES);
   const left = names.length - shown.length;
@@ -72,7 +72,7 @@ function namedUsage(
 ): string {
   const label = t(`common:delete.usages.${usage.type}`, { count: usage.total, defaultValue: `${usage.total} ${usage.type}` }) as string;
   const names = usage.type === 'app_assignments'
-    ? applicationNames(applications, t, language)
+    ? firstThreeNames(applications, t, language)
     : usage.type === 'connections'
       ? firstFiveNames(connections, usage.total, t, language)
       : usage.type === 'interface_jobs'

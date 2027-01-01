@@ -33,6 +33,8 @@ export type RecordHistoryReference = {
   code?: string;
   /** What a leg of an interface links, source first. */
   ends?: Array<RecordHistoryReference | RecordHistoryHiddenReference>;
+  /** The type of a leg that names one application or none (extract, transform, load). */
+  leg?: string;
 };
 export type RecordHistoryHiddenReference = { hidden: true; kind: string; /** The row no longer exists (not merely withheld). */ deleted?: boolean };
 export type RecordHistoryChange = {
@@ -219,6 +221,10 @@ function shippedLabel(reference: RecordHistoryReference, t: Translate): string |
 }
 
 function referenceText(reference: RecordHistoryReference, t: Translate, table?: string): string {
+  if (reference.leg) {
+    const { leg, ...rest } = reference;
+    return `${legTypeLabel(asTFunction(t), leg)} · ${referenceText(rest, t, table)}`;
+  }
   if (reference.ends?.length) return reference.ends.map((end) => namedValue(end, 'application', t)).join(' → ');
   // A connection's path segment is a hop on its screen ("Hop 2"); an interface's is a flow.
   if (reference.kind === 'leg' && reference.label) {
@@ -1122,6 +1128,9 @@ const CHILD_SHEET_TABLES: Readonly<Record<string, string>> = {
   'assets.hardware': 'asset_hardware_info',
   'assets.support': 'asset_support_info',
   'interfaces.interface_job': 'interface_jobs',
+  'interfaces.binding': 'interface_bindings',
+  // The flows of an interface; its other sets have no label of their own by table.
+  'interfaces.set': 'interface_legs',
 };
 
 /** Every line an entry shows, newest entry first as the service returns it. */

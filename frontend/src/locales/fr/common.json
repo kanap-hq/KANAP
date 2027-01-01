@@ -401,7 +401,7 @@
       "noActiveReviews": "Aucun document en attente de votre relecture",
       "approval": "Approbation",
       "review": "Revue",
-      "requestedAgo": "Demandé {{time}}",
+      "requestedAgo": "Demandé : {{time}}",
       "requestedBy": "Demandé par {{name}}",
       "noTasksAssigned": "Aucune tâche ne vous est attribuée",
       "browseTasks": "Parcourir les tâches",

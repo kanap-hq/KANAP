@@ -8,6 +8,10 @@ import { createAppTheme } from '../../config/ThemeContext';
 import { NotifyProvider } from '../../components/notify/NotifyProvider';
 import { KanapDialogProvider } from '../../components/design';
 import AssetWorkspacePage from './AssetWorkspacePage';
+import de from '../../locales/de/it.json';
+import en from '../../locales/en/it.json';
+import es from '../../locales/es/it.json';
+import fr from '../../locales/fr/it.json';
 import { invalidateTechnologyLinks } from './components/technologyLinkQueries';
 
 const get = vi.hoisted(() => vi.fn());
@@ -431,6 +435,22 @@ describe('Asset workspace: section placement', () => {
     } as unknown as typeof ASSET);
     await waitFor(() => expect(screen.getByPlaceholderText('workspace.asset.technical.hostnamePlaceholder')).toBeDisabled());
     expect(screen.getAllByText('pages.netbox.assetSource.managedFields')).toHaveLength(1);
+  });
+
+  it.each([
+    ['en', en, 'Netbox · synchronised just now'], ['fr', fr, "Netbox · synchronisé à l'instant"],
+    ['de', de, 'Netbox · synchronisiert gerade eben'], ['es', es, 'Netbox · sincronizado ahora mismo'],
+  ])('writes a synchronisation of the last minute as one sentence (%s)', async (_language, words, sentence) => {
+    const { assetSource, time } = words.pages.netbox;
+    i18nMock.t = ((key: string, values?: { when?: string }) => {
+      if (key === 'pages.netbox.assetSource.synchronised') return assetSource.synchronised.replace('{{when}}', values?.when ?? '');
+      return key.startsWith('pages.netbox.time.') ? time[key.slice('pages.netbox.time.'.length) as keyof typeof time] : key;
+    }) as typeof i18nMock.t;
+    renderAt('/it/assets/asset-1/overview', REACH, {
+      ...ASSET,
+      external_links: [{ source: 'netbox', state: 'linked', external_url: 'https://netbox.example/dcim/devices/1/', last_synced_at: new Date().toISOString() }],
+    } as unknown as typeof ASSET);
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 
   it('mentions nothing about Netbox in the network tab of an asset it does not feed', async () => {

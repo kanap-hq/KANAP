@@ -79,7 +79,7 @@ Zwei Filter oberhalb der Tabelle beziehen sich auf die [Instanzen](#instances) d
 
 - **Umgebung** filtert nach der Umgebung der Instanz (Standard **Alle**)
 - **Bereitstellungen** filtert danach, wo die Bereitstellungen der Instanz liegen (Standard **Alle**)
-    - **Mindestens eine in einer anderen Umgebung** findet zum Beispiel eine QA-Instanz, die Daten aus einer Produktionsquelle liest
+    - **Mindestens eine außerhalb der Umgebung der Instanz** findet zum Beispiel eine QA-Instanz, die Daten aus einer Produktionsquelle liest
     - **Fluss zwischen zwei Umgebungen** findet eine Instanz mit einem Fluss, der von einer Umgebung in eine andere führt
     - **Mindestens eine in Prod**, ebenso für jede andere Umgebung, findet die Instanzen, die dort eine Bereitstellung nutzen
 
@@ -319,7 +319,7 @@ Um eine Verbindung zu verknüpfen, klicken Sie im Fenster des Flusses bei den Ne
 
 ### Datenzuordnung { #data-mapping }
 
-Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Eine Nachricht, die noch Regeln enthält, bleibt bestehen: Löschen Sie zuerst ihre Regeln. Wenn Sie eine Nachricht löschen, wird sie aus allen Flüssen entfernt, mit denen sie verknüpft war.
+Eine Nachricht steht für eine Art des Datenaustauschs, etwa eine Bestellung oder eine Stornierung. Jede Nachricht hat eigene Gruppen und Regeln. Wählen Sie eine Nachricht im Band über den Regeln oder klicken Sie auf **Nachricht erstellen**. Sie können das Ziel sofort wählen oder die Nachricht später unter **Fluss** verknüpfen. Eine Nachricht kann mehrere Ziele haben. Die Zeile unter dem Band nennt die geöffnete Nachricht und ihre Ziele. Mit dem Stift benennen Sie sie um, mit dem Papierkorb löschen Sie sie. Wenn Sie eine Nachricht löschen, werden ihre Regeln gelöscht, und sie wird aus allen Flüssen entfernt, mit denen sie verknüpft war. Enthält sie Regeln, zeigt das Fenster zuerst, was jeder Ausgang verliert: die Anzahl der Regeln, die betroffenen Instanzen und die Eingänge, die er nicht mehr erhält. Wenn einige Regeln ihren Ausgang nicht nennen, erscheint nur die Gesamtzahl der Regeln. Mit oder ohne Regeln nennt es die von Ihnen hinzugefügten Gruppen, die mit der Nachricht gelöscht werden, und die Jobs, die nicht mehr mit ihr verknüpft sind. Die Jobs selbst und die Bereitstellungen bleiben bestehen. Die Schaltfläche heißt **Trotzdem löschen**, wenn die Nachricht Regeln, hinzugefügte Gruppen oder Verknüpfungen mit Flüssen oder Jobs hat, sonst **Löschen**.
 
 Lesen Sie jede Regel vom Quellfeld über den Vorgang bis zum Zielfeld. Sie können die Gruppen einzeln auf- und zuklappen. Mit den Pfeilen im Gruppenkopf blättern Sie durch die Regeln.
 
@@ -416,7 +416,7 @@ Verwenden Sie dies beim Upgrade einer Anwendung auf eine neue Version, wenn Sie 
 | Abhängigkeiten | Kopiert | Nicht kopiert |
 | Instanzen | Optional (Bereitstellungen unverändert, oder die des gewählten Unternehmens) | Optional (Bereitstellungen der neuen App zugeordnet) |
 | Lebenszyklus | Erhalten | Auf Vorgeschlagen zurückgesetzt |
-| Namenssuffix | „ - Kopie" | „ (new version)" |
+| Namenssuffix | „ - Kopie" | „ (neue Version)", in Ihrer Sprache |
 
 ---
 

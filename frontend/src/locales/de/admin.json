@@ -1605,8 +1605,8 @@
           "removed": "Verlängerungsaufgabe entfernt: {{label}}"
         },
         "instance": {
-          "added": "Umgebung hinzugefügt: {{label}}",
-          "removed": "Umgebung entfernt: {{label}}"
+          "added": "Bereitstellung hinzugefügt: {{label}}",
+          "removed": "Bereitstellung entfernt: {{label}}"
         },
         "assignment": {
           "added": "Server hinzugefügt: {{label}}",
@@ -1725,7 +1725,7 @@
         "set": "ein Satz",
         "binding": "ein Fluss",
         "person": "eine Person",
-        "instance": "eine Umgebung",
+        "instance": "eine Bereitstellung",
         "assignment": "ein Server",
         "phase": "eine Phase",
         "milestone": "ein Meilenstein",
@@ -1794,7 +1794,7 @@
         "set": "ein gelöschter Satz",
         "binding": "ein gelöschter Fluss",
         "person": "eine gelöschte Person",
-        "instance": "eine gelöschte Umgebung",
+        "instance": "eine gelöschte Bereitstellung",
         "assignment": "ein gelöschter Server",
         "phase": "eine gelöschte Phase",
         "milestone": "ein gelöschter Meilenstein",
@@ -1844,7 +1844,7 @@
         "removed_one": "{{count}} Budgetposition außerhalb Ihres Zugriffs entfernt",
         "removed_other": "{{count}} Budgetpositionen außerhalb Ihres Zugriffs entfernt"
       },
-      "instance": "Umgebung {{environment}}",
+      "instance": "Bereitstellung {{environment}}",
       "timeEntry": "Zeiteintrag",
       "timeEntryCreated": "Zeit erfasst",
       "timeEntryDeleted": "Zeiteintrag gelöscht",

@@ -33,10 +33,13 @@ vi.mock('../../components/workspace/SendLinkButton', () => ({ default: () => nul
 vi.mock('../../components/fields/SupplierSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/ContactSelect', () => ({ default: () => null }));
 vi.mock('../../components/fields/TeamMemberMultiSelect', () => ({ default: () => null }));
-const auth = vi.hoisted(() => ({ hasLevel: (_resource: string, _level: string): boolean => true }));
+const auth = vi.hoisted(() => ({
+  hasLevel: (_resource: string, _level: string): boolean => true,
+  profile: null as null | { role: string; roles: Array<{ id: string; name: string }> },
+}));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.hasLevel(resource, level) }),
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => auth.hasLevel(resource, level), profile: auth.profile }),
 }));
 vi.mock('../../components/IntegratedDocumentEditor', () => ({ default: () => <div data-testid="description-editor" /> }));
 vi.mock('../../components/EntityKnowledgePanel', () => ({ default: () => <div data-testid="knowledge-panel" /> }));
@@ -143,6 +146,7 @@ beforeEach(() => {
   appNav.value = { total: 0, index: 0, hasPrev: false, hasNext: false, prevId: null, nextId: null };
   enumOptions.byField.accessMethod = [];
   auth.hasLevel = () => true;
+  auth.profile = null;
 });
 
 describe('Operations tab access methods', () => {
@@ -472,6 +476,22 @@ describe('Application workspace vulnerabilities', () => {
     expect(await screen.findByText('workspace.application.interfaces.instances.withheld')).toBeInTheDocument();
     expect(screen.queryByText('Orders')).toBeNull();
     expect(screen.getByRole('tab', { name: /workspace\.application\.tabs\.interfaces/ }).textContent).not.toMatch(/1$/);
+  });
+
+  it('does not read the interfaces of a Business Contributor, and says they are withheld', async () => {
+    const contributor = { id: 'r-1', name: 'Business Contributor' };
+    const refused = async () => { throw { response: { status: 403 } }; };
+    auth.profile = { role: contributor.name, roles: [contributor] };
+    renderPage('/it/applications/app-1/interfaces', reach, null, refused);
+    expect(await screen.findByText('workspace.application.interfaces.instances.withheld')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(interfaceCalls()).toEqual([]);
+    cleanup();
+    // Another role may open them: the server says.
+    auth.profile = { role: contributor.name, roles: [contributor, { id: 'r-2', name: 'Application reader' }] };
+    renderPage('/it/applications/app-1/interfaces', reach, null, refused);
+    expect(await screen.findByText('workspace.application.interfaces.instances.withheld')).toBeInTheDocument();
+    expect(interfaceCalls()).toHaveLength(1);
   });
 
   it('counts distinct interfaces and lists the unbound ones last, without environment', async () => {

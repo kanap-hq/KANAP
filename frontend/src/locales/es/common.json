@@ -401,7 +401,7 @@
       "noActiveReviews": "Ningún documento espera su revisión",
       "approval": "Aprobación",
       "review": "Revisión",
-      "requestedAgo": "Solicitado {{time}}",
+      "requestedAgo": "Solicitado: {{time}}",
       "requestedBy": "Solicitado por {{name}}",
       "noTasksAssigned": "No tiene tareas asignadas",
       "browseTasks": "Explorar tareas",

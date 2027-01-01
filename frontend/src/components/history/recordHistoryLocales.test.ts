@@ -253,6 +253,9 @@ describe('record history locales', () => {
     expect(namedLegFr[0].text).toBe('Flux retiré\u00a0: Hub (APP-7) → une application supprimée');
 
     const app = (label: string) => ({ kind: 'application', id: ID, label, reference: null });
+    const step = (leg: string, label: string, ends?: unknown[]) => ({ field: 'interface_leg', event: 'added' as const, after: { kind: 'leg', id: ID, label, leg, ends } });
+    const steps = item({ subject: { kind: 'set' }, changes: [step('extract', '1', [app('ERP')]), step('transform', '2'), step('load', '3', [app('Shop')])] });
+    expect(historyLines(steps, enCtx).map((line) => line.text)).toEqual(['Flow added: Extract · ERP', 'Flow added: Transform · Flow 2', 'Flow added: Load · Shop']);
     const flow = (from: string) => ({ kind: 'leg', id: ID, label: '1', ends: [app(from), app('Hub')] });
     const inputsFr = historyLines(item({
       subject: { kind: 'set' },

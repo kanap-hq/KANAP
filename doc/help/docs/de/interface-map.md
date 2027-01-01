@@ -60,7 +60,7 @@ Wählen Sie die Umgebung der Schnittstelleninstanzen, die die Karte zeigt. Vorei
 
 Grenzen Sie die Instanzen danach ein, wo ihre Bereitstellungen liegen, wie in der [Schnittstellenliste](interfaces.md#working-with-the-list):
 
-- **Mindestens eine in einer anderen Umgebung**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
+- **Mindestens eine außerhalb der Umgebung der Instanz**: Instanzen mit einer Bereitstellung außerhalb ihrer Umgebung
 - **Fluss zwischen zwei Umgebungen**: Instanzen mit einem Fluss, der von einer Umgebung in eine andere führt
 - **Mindestens eine in Prod**, ebenso für jede andere Umgebung: Instanzen, die dort eine Bereitstellung nutzen
 
@@ -149,7 +149,7 @@ Die Karte unterstützt URL-Parameter für die gemeinsame Nutzung bestimmter Ansi
 | `middleware` | **Middleware anzeigen** in der Ansicht Fluss einschalten | `1` |
 | `environment` | **Umgebung** vorab auswählen (`all` für alle) | `prod`, `dev`, `all` |
 | `used_environment` | Unter **Bereitstellungen** den Wert **Mindestens eine in** für eine Umgebung vorab auswählen | `prod` |
-| `outside_interface_instance_environment` | **Mindestens eine in einer anderen Umgebung** vorab auswählen | `true` |
+| `outside_interface_instance_environment` | **Mindestens eine außerhalb der Umgebung der Instanz** vorab auswählen | `true` |
 | `cross_environment` | **Fluss zwischen zwei Umgebungen** vorab auswählen | `true` |
 | `lifecycles` | Lebenszyklus-Filter vorab auswählen (komma-getrennt) | `active,planned` |
 | `focusInterfaceId` | Eine Schnittstelle hervorheben. Die Karte setzt den Parameter bei der Auswahl einer Schnittstelle. So öffnet sich die Schnittstelle auch beim Neuladen und über einen geteilten Link | `INT-1` |

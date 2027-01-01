@@ -38,7 +38,7 @@ describe('InstanceFilters', () => {
     expect(filter('Deployments')).toHaveTextContent('All');
     choose('Environment', 'QA');
     choose('Deployments', 'At least one in Prod');
-    choose('Deployments', "At least one in another environment");
+    choose('Deployments', "At least one outside the instance's environment");
     choose('Deployments', 'Flow across two environments');
     choose('Environment', 'All');
     choose('Deployments', 'All');
@@ -74,7 +74,7 @@ describe('InstanceFilters', () => {
     expect(filter('Environnement')).toHaveTextContent('Tous');
     fireEvent.mouseDown(filter('Déploiements'));
     expect(within(screen.getByRole('listbox')).getAllByRole('option').map((option) => option.textContent).slice(0, 4)).toEqual(
-      ['Tous', "Au moins un dans un autre environnement", 'Flux entre deux environnements', 'Au moins un en Prod']);
+      ['Tous', "Au moins un hors de l'environnement de l'instance", 'Flux entre deux environnements', 'Au moins un en Prod']);
   });
 });
 

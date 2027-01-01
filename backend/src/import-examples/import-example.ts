@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { formatCsvBoolean, type CsvLanguage } from '../common/csv-sheet';
+import { escapeCellName } from '../common/csv/csv-escaped-names';
 import { writeXlsx, XLSX_CONTENT_TYPE, type XlsxCell, type XlsxSheet } from '../common/xlsx/write';
 import { assetEnvironmentLabel } from '../assets/asset-environments';
 import { ENVIRONMENTS } from '../assets/services/assets-base.service';
@@ -18,7 +19,8 @@ type FixtureValue = string | number | boolean | string[] | Translated | null;
 /**
  * One example file: the columns of the first sheet (`essential`), those of the Advanced sheet, and the
  * rows. A cell is the value as an English file holds it, a code for a catalog or a list of codes, or a
- * text per language. `{Y}`, `{Y+1}`, `{Y-2}` in a column name or a cell stand for the current year.
+ * text per language. `{Y}`, `{Y+1}`, `{Y-2}` in a column name or a cell stand for the current year;
+ * `{company1}`, `{company2}` in an entry of a `companyEntries` column, for a company of the workspace.
  */
 export interface ImportExampleFixture {
   essential: string[];
@@ -34,6 +36,8 @@ export interface ImportExampleWorkspace {
   dimensions: Array<{ code: string; name: string | null }>;
   /** The name of each budget column in the workspace, else in the file's language (`actual` gives "Réalisé" in French). */
   amountLabels: Record<string, string>;
+  /** The names of active companies, for the columns that need one that exists (the first sheet imports as it is). */
+  companies: string[];
   /** The current year. */
   year: number;
 }
@@ -76,6 +80,16 @@ function catalogName(list: CatalogList, code: string, workspace: ImportExampleWo
   return shippedLabelIn(list, option, language) ?? (option.label || code);
 }
 
+/** The entries of a cell with the companies of the workspace; an entry naming one the workspace has not is left out. */
+function companyEntries(value: string, reserved: string, companies: string[]): string | null {
+  const entries = value.split('; ').flatMap((entry) => {
+    const names = [...entry.matchAll(/\{company(\d)\}/g)].map(([, rank]) => companies[Number(rank) - 1]);
+    if (names.some((name) => !name)) return [];
+    return entry.replace(/\{company(\d)\}/g, (_match, rank: string) => escapeCellName(companies[Number(rank) - 1], reserved));
+  });
+  return entries.join('; ') || null;
+}
+
 /** One cell of an example: the text or the typed cell the export writes for that value. */
 function exampleCell(
   column: string,
@@ -95,6 +109,7 @@ function exampleCell(
   if (typeof value === 'number') return amount ? { kind: 'amount', value: String(value) } : { kind: 'number', value };
   if (typeof value === 'boolean') return formatCsvBoolean(value, language);
   const textValue = withYears(value, workspace.year);
+  if (spec?.kind === 'companyEntries') return companyEntries(textValue, spec.reserved, workspace.companies);
   if (spec?.kind === 'date') return { kind: 'date', iso: textValue };
   if (spec?.kind === 'catalog' && !spec.asCode) return catalogName(spec.list, textValue, workspace, language);
   if (spec?.kind === 'environment') return assetEnvironmentLabel(textValue, language);
@@ -126,6 +141,8 @@ function whatToWrite(column: string, spec: ExampleColumn | undefined, workspace:
       return texts.oneOf(ENVIRONMENTS.map((code) => assetEnvironmentLabel(code, language)).join(', '));
     case 'reference':
       return texts.reference[spec.thing];
+    case 'companyEntries':
+      return texts.hints[spec.hint];
     default:
       return spec.hint ? texts.hints[spec.hint] : texts[spec.kind];
   }

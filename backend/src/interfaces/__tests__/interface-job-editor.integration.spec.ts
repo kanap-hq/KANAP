@@ -317,7 +317,13 @@ async function rolesAndMessages(w: World) {
     const { fingerprint } = await editMessage(w.manager, w.actor, mappings, command);
     await editMessage(w.manager, w.actor, mappings, command, fingerprint);
   });
-  await drop('Returns', (id) => mappings.deleteSet(id, w.actor.userId, { manager: w.manager }));
+  await drop('Returns', async (id) => {
+    await mappings.createGroup(id, { title: 'Reasons' }, w.actor.userId, { manager: w.manager });
+    await mappings.deleteSet(id, w.actor.userId, { manager: w.manager });
+    const logged = await w.runner.query(`SELECT before_json->>'title' AS title FROM audit_log WHERE tenant_id = $1 AND parent_id = $2
+      AND table_name = 'interface_mapping_groups' AND action = 'delete'`, [w.tenantId, w.first.id]);
+    assert.deepEqual(logged, [{ title: 'Reasons' }], 'the groups people added are named too');
+  });
 }
 
 /** A server the person may not read: its jobs are recalled and left freely, but none goes for good nor is told by its name. */

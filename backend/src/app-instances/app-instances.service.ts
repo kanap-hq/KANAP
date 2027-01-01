@@ -19,6 +19,7 @@ import { applicationBadRequest, applicationConflict } from '../applications/appl
 import { matchDeclaredAgain } from '../applications/application-software';
 import { UUID_RE } from '../common/relations/relation-target';
 import type { DeploymentCompany } from './deployment-label';
+import { interfaceFlowsByDeployment } from './deployment-usages';
 import {
   assertRemovalRuns,
   COMPANY_REMOVAL_SOURCE,
@@ -116,10 +117,6 @@ export class AppInstancesService {
 
   private getAppRepo(manager?: EntityManager) {
     return manager ? manager.getRepository(Application) : this.apps;
-  }
-
-  private getBindingsRepo(manager?: EntityManager) {
-    return manager ? manager.getRepository(InterfaceBinding) : this.bindings;
   }
 
   private getAssignmentsRepo(manager?: EntityManager) {
@@ -780,13 +777,7 @@ export class AppInstancesService {
     await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND id = $2 FOR UPDATE', [tenantId, found.id]);
     const instance = await this.findOrFail(instanceId, tenantId, mg);
 
-    const bindingsRepo = this.getBindingsRepo(mg);
-    const bindingCount = await bindingsRepo
-      .createQueryBuilder('b')
-      .where('b.tenant_id = :tenantId', { tenantId })
-      .andWhere(`(b.source_instance_id = :id OR b.target_instance_id = :id OR b.id IN (SELECT c.binding_id FROM interface_jobs j
-        JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id WHERE j.tenant_id = :tenantId AND j.runner_instance_id = :id))`, { id: instanceId })
-      .getCount();
+    const bindingCount = (await interfaceFlowsByDeployment(mg, tenantId, [instance.id])).get(instance.id) ?? 0;
     const assignmentsRepo = this.getAssignmentsRepo(mg);
     const assignmentCount = await assignmentsRepo.count({ where: { tenant_id: tenantId, app_instance_id: instanceId } as any });
     // Both counted, for one refusal the interface words (DEPLOYMENT_IN_USE): remove them first.
