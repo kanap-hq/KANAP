@@ -537,7 +537,7 @@ Three export modes are available:
 
 | CSV Column | Description | Required | Notes |
 |------------|-------------|----------|-------|
-| `related_object_type` | Entity type | No | Empty for standalone tasks; accepts code or label |
+| `related_object_type` | Entity type | Conditional | Required when `related_object_id` or `related_object_name` is given; empty for standalone tasks; accepts code or label |
 | `related_object_id` | Entity UUID | Conditional | Required if linked task and `related_object_name` not provided |
 | `related_object_name` | Entity name | Conditional | Required if linked task and `related_object_id` not provided |
 | `phase_name` | Project phase | No | A phase of the task's project (project tasks only) |

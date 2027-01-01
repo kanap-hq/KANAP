@@ -571,6 +571,20 @@ function requireRelatedObject(rows: CsvImportRow[], operation: string): void {
   }
 }
 
+/** A record named by its id or its name, on a task that would have no type of record: the link would be lost in silence. */
+function requireObjectType(rows: CsvImportRow[], operation: string): void {
+  for (const row of rows) {
+    if (row.errors.length > 0 || skippedByOperation(row, operation) || importedObjectType(row)) continue;
+    if (!givesRelatedObjectId(row) && !cellText(row, 'related_object_name')) continue;
+    row.errors.push({
+      row: row.rowNumber,
+      column: 'related_object_type',
+      message: 'Give related_object_type: the type of the record the task is linked to.',
+      code: 'CSV_TASK_OBJECT_TYPE_REQUIRED',
+    });
+  }
+}
+
 /**
  * A row that gives its task another related object, of a module the person does not read, is refused
  * by the same words whether that object exists or not. A row that names the object the task has, by
@@ -1215,6 +1229,7 @@ export const taskCsvConfig: CsvEntityConfig = {
    */
   afterValidate: async (rows, context) => {
     detachTasks(rows, context.params.operation);
+    requireObjectType(rows, context.params.operation);
     await nameObjectsOfUnknownIds(rows, context);
     keepObjectsOutsideAccess(rows, context.params.operation);
     await refuseUnreadObjects(rows, context);

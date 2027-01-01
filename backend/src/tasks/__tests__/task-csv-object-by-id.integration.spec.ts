@@ -11,7 +11,8 @@ import { inRolledBackTransaction, runSpecs, seedItem, seedTenant, setTenant } fr
 // A task import that names its record by `related_object_id`: an id that is no project, contract,
 // budget line or incident of the workspace is refused on its row, by the same message, at the check as
 // at the load; each type is read once, whatever the number of rows. A row that keeps the record its task
-// has passes, even when that record is gone, so that an export reads back.
+// has passes, even when that record is gone, so that an export reads back. An id or a name without the
+// type of the record is refused on its row: the task would lose the link in silence.
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const resolver = new CsvResolverService();
@@ -69,6 +70,18 @@ async function testObjectById() {
     for (const table of ['portfolio_projects', 'contracts', 'spend_items', 'incidents']) {
       assert.equal(reads.filter((sql) => sql.includes(`FROM ${table} o WHERE`)).length, 1, `${table}: one read for the file`);
     }
+
+    const untyped = [[2, 'related_object_type', 'CSV_TASK_OBJECT_TYPE_REQUIRED', 'Give related_object_type: the type of the record the task is linked to.']];
+    for (const dryRun of [true, false]) {
+      assert.deepEqual(await said([`;Untyped;;${ids.project}`], dryRun), untyped, 'an id without a type');
+      const byName = await service.import(
+        { buffer: Buffer.from('title;related_object_name\nUntyped;Intranet', 'utf8'), originalname: 'tasks.csv', mimetype: 'text/csv' } as Express.Multer.File,
+        { dryRun, operation: 'upsert' } as any,
+        { manager, tenantId, userId: null, isAdmin: true, access: { isAdmin: true, permissions: {} } },
+      );
+      assert.deepEqual(byName.errors.map((error) => error.code), ['CSV_TASK_OBJECT_TYPE_REQUIRED'], 'a name without a type');
+    }
+    assert.deepEqual(await said([`${linked};Renamed;;${gone}`]), [], 'the type the task has');
 
     const kept = await run([`${linked};Renamed;project;${gone}`], false);
     assert.deepEqual([kept.errors, kept.updated], [[], 1], 'the record the task has, gone since');

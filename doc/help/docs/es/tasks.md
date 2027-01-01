@@ -537,7 +537,7 @@ Hay tres modos de exportación disponibles:
 
 | Columna CSV | Descripción | Obligatorio | Notas |
 |-------------|-------------|-------------|-------|
-| `related_object_type` | Tipo de entidad | No | Vacío para tareas independientes; acepta código o etiqueta |
+| `related_object_type` | Tipo de entidad | Condicional | Obligatorio cuando se indica `related_object_id` o `related_object_name`; vacío para tareas independientes; acepta código o etiqueta |
 | `related_object_id` | UUID de la entidad | Condicional | Obligatorio si es tarea vinculada y no se proporciona `related_object_name` |
 | `related_object_name` | Nombre de la entidad | Condicional | Obligatorio si es tarea vinculada y no se proporciona `related_object_id` |
 | `phase_name` | Fase del proyecto | No | Una fase del proyecto de la tarea (solo tareas de proyecto) |

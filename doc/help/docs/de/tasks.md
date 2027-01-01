@@ -537,7 +537,7 @@ Drei Exportmodi sind verfügbar:
 
 | CSV-Spalte | Beschreibung | Erforderlich | Hinweise |
 |------------|-------------|----------|-------|
-| `related_object_type` | Entitätstyp | Nein | Leer für eigenständige Aufgaben; akzeptiert Code oder Bezeichnung |
+| `related_object_type` | Entitätstyp | Bedingt | Erforderlich, wenn `related_object_id` oder `related_object_name` angegeben ist; leer für eigenständige Aufgaben; akzeptiert Code oder Bezeichnung |
 | `related_object_id` | Entitäts-UUID | Bedingt | Erforderlich, wenn verknüpfte Aufgabe und `related_object_name` nicht angegeben |
 | `related_object_name` | Entitätsname | Bedingt | Erforderlich, wenn verknüpfte Aufgabe und `related_object_id` nicht angegeben |
 | `phase_name` | Projektphase | Nein | Eine Phase des Projekts der Aufgabe (nur Projektaufgaben) |

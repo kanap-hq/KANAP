@@ -537,7 +537,7 @@ Trois modes d'export sont disponibles :
 
 | Colonne CSV | Description | Obligatoire | Notes |
 |-------------|-------------|-------------|-------|
-| `related_object_type` | Type d'entité | Non | Vide pour les tâches autonomes ; accepte un code ou un libellé |
+| `related_object_type` | Type d'entité | Conditionnel | Obligatoire quand `related_object_id` ou `related_object_name` est rempli ; vide pour les tâches autonomes ; accepte un code ou un libellé |
 | `related_object_id` | UUID de l'entité | Conditionnel | Requis si tâche liée et `related_object_name` non fourni |
 | `related_object_name` | Nom de l'entité | Conditionnel | Requis si tâche liée et `related_object_id` non fourni |
 | `phase_name` | Phase du projet | Non | Une phase du projet de la tâche (tâches de projet uniquement) |
