@@ -145,11 +145,20 @@ export function costMoneyText(language: AiWriteLanguage, amount: number, currenc
   return new Intl.NumberFormat(language, { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount);
 }
 
-/** The share of a line on the cost card: a percentage, an amount, or the whole line. */
-export function costShareWords(language: AiWriteLanguage, share: { pct: number } | { amount: number } | null, currency: string): string {
+/** A percentage a year takes from an earlier one. */
+const COST_SHARE_CARRIED: Record<AiWriteLanguage, (pct: string, year: number) => string> = {
+  en: (pct, year) => `${pct} (carried over from ${year})`,
+  fr: (pct, year) => `${pct} (repris de ${year})`,
+  de: (pct, year) => `${pct} (aus ${year} übernommen)`,
+  es: (pct, year) => `${pct} (tomado de ${year})`,
+};
+
+/** The share of a line on the cost card: a percentage (`from`: the earlier year it comes from), an amount, or the whole line. */
+export function costShareWords(language: AiWriteLanguage, share: { pct: number } | { amount: number } | null, currency: string, from?: number): string {
   if (!share) return COST_WHOLE_LINE[language];
   if ('amount' in share) return costMoneyText(language, share.amount, currency);
-  return `${language === 'en' ? share.pct : new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(share.pct)} %`;
+  const pct = `${language === 'en' ? share.pct : new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(share.pct)} %`;
+  return from === undefined ? pct : COST_SHARE_CARRIED[language](pct, from);
 }
 
 /** The amounts of an entered cost by fiscal year: "2026: 16000 EUR, 2027: 3000 EUR"; "2026 : 16 000 €" in French. */

@@ -995,8 +995,10 @@ at reader level as the tab's routes open it (`resolveAiCostOwner`), Business
 Contributor participation included:
 
 - `set_cost_share` sets the share of one linked line for one fiscal year: `pct`,
-  `amount`, or `whole_line: true` to count the whole line again. Exactly one of
-  the three is required. A line not linked or outside the person's data access is
+  `amount`, `whole_line: true` to count the whole line (written as 100 % when an
+  earlier year has a percentage), or `carry_over: true` to clear the year, which
+  takes the last earlier percentage. Exactly one of the four is required. The
+  card names the year a percentage is carried over from. A line not linked or outside the person's data access is
   refused with the screen's words, before any card. A line the budget file
   attaches to a project counts whole and takes no share.
 - `add_cost_item` adds an entered cost: a label, an optional value of the cost
