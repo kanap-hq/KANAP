@@ -432,6 +432,18 @@ async function testTables(runner: QueryRunner, f: Fixture): Promise<void> {
     const csv = fteTopFile.body().toString('utf8').replace(/^﻿/, '').trim().split(/\r?\n/);
     assert.equal(csv.length, 1 + fteTop.rows.length, 'CSV: header and the three lines');
     assert.equal(csv[0], 'Ref,Line,Budget FTE (' + Y + '),Share of total');
+    assert.match(fteTopFile.headers['Content-Disposition'], new RegExp(`filename="top3-all-${Y}-budget-fte-`), 'named after the lines written');
+
+    // Every line left out: the file is named after the number asked.
+    const none = { excludeIds: Object.values(f.lines).join(','), top: '10', format: 'csv', language: 'en' };
+    const emptyTop = await exportFile(svc.controller, m, f, admin, 'top-lines', { ...none, year: String(Y), metric: 'budget' });
+    assert.match(emptyTop.headers['Content-Disposition'], new RegExp(`filename="top10-all-${Y}-budget-`));
+    for (const direction of ['increase', 'both']) {
+      const emptyDelta = await exportFile(svc.controller, m, f, admin, 'increases-decreases', {
+        ...none, sourceYear: String(Y), sourceMetric: 'budget', destinationYear: String(Y + 1), destinationMetric: 'budget', direction,
+      });
+      assert.match(emptyDelta.headers['Content-Disposition'], new RegExp(`filename="top10-all-delta-${Y}-budget-to-`), `no line, ${direction}`);
+    }
   });
   console.log('  comparison, columns compare (grouped, flat FTE) and top lines (amount, FTE) equal the screen tables: OK');
 }
