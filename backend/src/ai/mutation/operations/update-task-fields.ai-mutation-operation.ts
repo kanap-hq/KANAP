@@ -374,8 +374,13 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
       previousDisplay[fieldName] = this.displayForField(fieldName, task);
       fieldLabels[fieldName] = normalized.fieldLabels[fieldName];
     }
+    const from = moved || previousDisplay.phase_id
+      ? await this.describeRelation(context, task.related_object_type, task.related_object_id)
+      : null;
+    // The phase of a project the person does not see is not named either.
+    if (previousDisplay.phase_id && from === OUTSIDE_ACCESS) previousDisplay.phase_id = OUTSIDE_ACCESS;
     if (moved) {
-      previousDisplay.relation = await this.describeRelation(context, task.related_object_type, task.related_object_id);
+      previousDisplay.relation = from;
       displayValues.relation = await this.describeRelation(context, fields.related_object_type as RelatedType, fields.related_object_id as string | null);
       reverseFields.relation_type = relationMode(task.related_object_type);
       reverseFields.relation_ref = task.related_object_id;
@@ -764,9 +769,14 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
 
   private async describeRelation(context: AiExecutionContextWithManager, type: RelatedType, id: string | null): Promise<string | null> {
     if (!type || !id) return 'Standalone';
-    // A record of a module the person does not read, or hidden from them, is not named.
+    // Named as the task's page names it: in a module the person reads and, for a project, inside their
+    // participation. A contract or a line outside their data access is no row in their transaction.
     const reads = await loadLinkedReads(context.manager, context.userId, context.tenantId);
     if (!reads[RELATION_MODULES[type]]) return OUTSIDE_ACCESS;
+    if (type === 'project') {
+      const scope = await linkedParticipationScope(context.manager, context.userId, context.tenantId, 'projects');
+      if (!(await idsInScope(context.manager, 'projects', [id], scope)).has(id)) return OUTSIDE_ACCESS;
+    }
     const table = type === 'project' ? 'portfolio_projects' : type === 'spend_item' ? 'spend_items' : type === 'incident' ? 'incidents' : 'contracts';
     const labelColumn = type === 'project' ? "CONCAT('PRJ-', item_number::text, ' - ', name)"
       : type === 'spend_item' ? `CONCAT('${BUDGET_LINE_PREFIX}-', item_number::text, ' - ', product_name)`

@@ -3,6 +3,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import { DataSource, QueryRunner } from 'typeorm';
+import { LIMITED_ROLE, seedNodes } from '../../data-access/__tests__/data-access-test-helpers';
 
 // Kad moves a task (`update_task_fields`, relation_type and relation_ref):
 // - from a record to another of the same type (project, budget line, contract, incident), then back
@@ -10,7 +11,8 @@ import { DataSource, QueryRunner } from 'typeorm';
 // - to another type, and to no record, without a reference given;
 // - the undo gives back the phase, when its project still has it, and the classification the task had;
 //   the card of the move says that the phase goes, and a phase given with a move is one of the new project;
-// - the card never names a record of a module the person does not read.
+// - the card never names a record the task's page does not show the person: a module they do not read,
+//   a project they take no part in, a contract or a budget line outside their data access.
 // The AI surface checks are not under test: stubbed open.
 
 process.env.STRIPE_SECRET_KEY = '';
@@ -166,6 +168,41 @@ async function run() {
     await approve(await undoOf(withPhase));
     assert.deepEqual(await place(given.id), { ...own, phase: null }, 'undone, its phase deleted meanwhile');
     console.log('  the phase and the classification of a moved task: OK');
+
+    // A person who sees only the projects they take part in.
+    const contributor = await person('Business Contributor', { ai_chat: 'member', tasks: 'member', portfolio_projects: 'contributor' });
+    await runner.query(`UPDATE portfolio_projects SET business_lead_id = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, from, contributor]);
+    const assigned = async (userId: string, type: string, id: string, phaseId: string | null = null) => {
+      const made = await task(type, id);
+      await runner.query(`UPDATE tasks SET assignee_user_id = $3, phase_id = $4 WHERE tenant_id = $1 AND id = $2`, [tenantId, made.id, userId, phaseId]);
+      return made;
+    };
+    const elsewhere = await assigned(contributor, 'project', to, rollout);
+    const inward = await move(elsewhere.ref, { relation_ref: 'PRJ-1' }, contributor);
+    assert.deepEqual([inward.changes.relation.from, inward.changes.relation.to], ['Record outside your access', 'PRJ-1 - Intranet']);
+    assert.equal(inward.changes.phase_id.from, 'Record outside your access');
+    assert.equal((await move(elsewhere.ref, { phase: null }, contributor)).changes.phase_id.from, 'Record outside your access');
+    const outward = await move((await assigned(contributor, 'project', from)).ref, { relation_ref: 'PRJ-2' }, contributor).then(() => null, (error: Error) => error.message);
+    assert.ok(outward && !outward.includes('Extranet'), 'a project they take no part in is not found');
+    console.log('  a project the person takes no part in: OK');
+
+    // A person limited to one company, in their own access as a request runs (`data_access_apply`).
+    if ((await runner.query(`SELECT to_regrole($1) IS NOT NULL AS present`, [LIMITED_ROLE]))[0].present) {
+      const beta = await insertId(runner, `INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Beta', 'FR', 'Nice')`, [tenantId]);
+      const limited = await person('limited', { ai_chat: 'member', tasks: 'admin', contracts: 'admin', budget: 'admin', portfolio_projects: 'admin' });
+      await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE tenant_id = $1 AND id = $2`, [tenantId, limited]);
+      await seedNodes(runner as any, tenantId, limited, [{ type: 'company', id: beta, access: 'edit' }]);
+      const hidden = [await assigned(limited, 'contract', contracts.ids[0]), await assigned(limited, 'spend_item', families[1].ids[0])];
+      await runner.query('SAVEPOINT limited');
+      const [{ mode }] = await runner.query(`SELECT data_access_apply($1) AS mode`, [limited]);
+      assert.equal(mode, 'limited');
+      for (const { ref } of hidden) {
+        const card = await move(ref, { relation_type: 'project', relation_ref: 'PRJ-2' }, limited);
+        assert.deepEqual([card.changes.relation.from, card.changes.relation.to], ['Record outside your access', 'PRJ-2 - Extranet']);
+      }
+      await runner.query('ROLLBACK TO SAVEPOINT limited');
+      console.log('  a contract and a line outside the company of the person: OK');
+    } else if (process.env.CI) throw new Error(`${LIMITED_ROLE} is missing.`);
 
     // The undo of a phase, an assignee and a task type, without a move.
     const typeId = await named('portfolio_task_types', 'Check');
