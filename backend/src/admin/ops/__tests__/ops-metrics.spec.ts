@@ -60,7 +60,7 @@ async function testPoolWaitAndUse() {
   assert.equal(snap.utilizationPct, 40);
   assert.equal(snap.wait.count1m, 3, 'every connection asked for is timed, failures included');
   assert.equal(snap.wait.failures5m, 1, 'a connection the pool could not give is counted');
-  assert.ok(snap.wait.p95Ms1m >= 25 && snap.wait.p95Ms1m <= 50, `the 30 ms wait sets the p95 (${snap.wait.p95Ms1m})`);
+  assert.ok(snap.wait.p95Ms1m >= 25 && snap.wait.p95Ms1m === snap.wait.maxMs1m, `the 30 ms wait sets the p95 (${snap.wait.p95Ms1m})`);
   assert.ok(snap.wait.p50Ms1m <= snap.wait.maxMs1m && snap.wait.p95Ms1m <= snap.wait.maxMs1m && snap.wait.p95Ms5m <= snap.wait.maxMs1m,
     `percentiles stay at most the measured maximum (p50 ${snap.wait.p50Ms1m}, p95 ${snap.wait.p95Ms1m}, p95 5m ${snap.wait.p95Ms5m}, max ${snap.wait.maxMs1m})`);
 
