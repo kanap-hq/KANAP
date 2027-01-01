@@ -1,3 +1,4 @@
+import { dateInputSeparator } from './date-eu';
 import { escapeRegExp } from './escapeRegExp';
 
 /**
@@ -11,7 +12,9 @@ import { escapeRegExp } from './escapeRegExp';
  * - An instant whose time matters (audit log, History, an incident's page, activity and comments,
  *   technical states): `formatShortDateTime`, "13 oct. 26, 14:32".
  * - An image or a document that leaves the screen: `formatDocumentDate`, with the full year.
- * Numeric dd/mm/yyyy is reserved for date inputs while they are being edited (see DateEUField).
+ * Numeric dates are reserved for date inputs while they are being edited (dd/mm/yyyy, see DateEUField)
+ * and for the two ends of a period under a column header, which is too narrow for more
+ * (`formatNumericDate`, "13/10/26").
  */
 
 export type FormatShortDateOptions = {
@@ -101,6 +104,14 @@ export function formatShortDate(
   const { empty = '' } = options;
   const date = toDate(value);
   return (date && dayMonthYear(date, locale, 2)) || empty;
+}
+
+/** The narrowest day, month and year: "13/10/26", "13.10.26" in German. */
+export function formatNumericDate(value: string | Date | null | undefined, locale = 'en'): string {
+  const date = toDate(value);
+  if (!date) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return [pad(date.getDate()), pad(date.getMonth() + 1), pad(date.getFullYear() % 100)].join(dateInputSeparator(locale));
 }
 
 /** The date written on an image or a document that leaves the screen, with its full year: "13 Oct 2026". */

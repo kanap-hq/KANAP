@@ -317,12 +317,12 @@ describe.each(LISTS)('$name list: report links, removed filters, End of validity
     it('its box names both conditions and offers a clear button', async () => {
       await openList(linkPath());
       await waitFor(() => expect(clearButton('disabled_at')).not.toBeNull(), { timeout: 10_000 });
-      // The test's `t` answers keys (the words are checked in DateFloatingFilter.test.tsx); the box
+      // The test's `t` answers keys (the texts are checked in DateFloatingFilter.test.tsx); the box
       // capitalises the first one.
       const text = (floatingFilterCell('disabled_at').textContent ?? '').toLowerCase();
       expect(text).toContain('filters.date.blank');
       expect(text).toContain('filters.date.or');
-      expect(text).toContain('filters.date.greaterthan');
+      expect(text).toContain('> ');
     }, 60_000);
   });
 

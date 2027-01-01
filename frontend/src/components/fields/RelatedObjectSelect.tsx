@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { budgetLineLabel, type BudgetLineLabel } from '../finance/budgetLineLabel';
 import EnumAutocomplete from './EnumAutocomplete';
 import { FieldLabel } from '../design';
+import useHeldOption, { useSearchText } from '../../hooks/useHeldOption';
 
 export type RelatedObjectType = 'project' | 'spend_item' | 'contract' | 'incident' | null;
 
@@ -29,6 +30,8 @@ interface RelatedOption {
   name: string;
   label?: string;
 }
+
+const optionLabel = (option: RelatedOption) => option.label ?? option.name;
 
 const STANDALONE_VALUE = '__standalone__';
 // A task of a budget line names it `spend_item`, whatever the line's nature. The picker offers one
@@ -59,6 +62,7 @@ export default function RelatedObjectSelect({
   hideLabel = false,
 }: RelatedObjectSelectProps) {
   const { t } = useTranslation('common');
+  // What the list is searched with: only what the person types.
   const [inputValue, setInputValue] = React.useState('');
   const selectedType = typeValue(relationType);
   // A task is added to a project, or moved to one, only by a person who contributes to it.
@@ -117,17 +121,19 @@ export default function RelatedObjectSelect({
     enabled: !!relationType,
   });
 
-  // Find selected item from items list. Always keep the current value in the
-  // options so Autocomplete does not drop it when a typed search omits it.
-  const selectedItem = React.useMemo<RelatedOption | null>(() => {
-    if (!relationId) return null;
-    const match = items.find((i) => i.id === relationId);
-    if (match) return match;
+  const selectedItem = useHeldOption<RelatedOption>({
+    id: relationId,
+    found: items.find((i) => i.id === relationId),
     // No name yet (the list is still loading): show nothing rather than a
     // blank option row with a clear button; the name arrives with the task.
-    return relationName ? { id: relationId, name: relationName } : null;
-  }, [relationId, relationName, items]);
+    fallback: relationId && relationName ? { id: relationId, name: relationName } : null,
+    searching: inputValue !== '',
+  });
 
+  const searchText = useSearchText(selectedItem ? optionLabel(selectedItem) : '', setInputValue);
+
+  // Always keep the current value in the options so Autocomplete does not drop
+  // it when a typed search omits it.
   const options = React.useMemo(() => {
     if (!selectedItem) return items;
     if (items.some((item) => item.id === selectedItem.id)) return items;
@@ -182,15 +188,13 @@ export default function RelatedObjectSelect({
           options={options}
           value={selectedItem}
           onChange={handleItemChange}
-          onInputChange={(_, val, reason) => {
-            if (reason === 'input' || reason === 'clear') setInputValue(val);
-          }}
-          getOptionLabel={(option) => option.label ?? option.name}
+          {...searchText}
+          getOptionLabel={optionLabel}
           isOptionEqualToValue={(option, value) => option?.id === value?.id}
           renderOption={(props, option) => (
             <li {...props} key={option.id}>
               <Box>
-                <Typography variant="body2">{option.label ?? option.name}</Typography>
+                <Typography variant="body2">{optionLabel(option)}</Typography>
               </Box>
             </li>
           )}

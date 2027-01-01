@@ -40,7 +40,7 @@ import { recordsInUseCheck } from '../../utils/deleteCheck';
 import { ChipToggleContextLine } from '../../components/ChipToggleBar';
 import { KanapDialog, PropertyRow, StatusDot, useKanapDialogs } from '../../components/design';
 import ServerDataGrid, { withoutColumnFilters } from '../../components/ServerDataGrid';
-import type { EnhancedColDef } from '../../components/ServerDataGrid';
+import type { ColumnLayoutStamp, EnhancedColDef } from '../../components/ServerDataGrid';
 import { LinkCellRenderer, levelCellSx } from '../../components/grid/renderers';
 import CheckboxSetFilter from '../../components/CheckboxSetFilter';
 import CheckboxSetFloatingFilter from '../../components/CheckboxSetFloatingFilter';
@@ -78,6 +78,15 @@ const TEMPLATE_LIBRARY_SLUG = 'templates';
 
 /** The columns that say what the tree says: a place chosen there takes over their filters. */
 const PLACE_COLUMNS = ['library_key', 'folder_key'];
+
+/**
+ * Before this stamp, opening one library saved its hidden Library column as if the person had hidden
+ * it: those layouts show it again, once, and the choice made from then on is kept.
+ */
+const LAYOUT_STAMP: ColumnLayoutStamp = {
+  value: 'library-choice',
+  migrate: (saved) => saved.map((col) => (col.colId === 'library_key' ? { ...col, hide: false } : col)),
+};
 
 type DocumentRow = {
   id: string;
@@ -625,7 +634,8 @@ export default function KnowledgePage() {
       },
       cellRenderer: ClickableCell,
       valueFormatter: (p: any) => knowledgeLibraryName(t, { slug: p.data?.library_slug, name: p.data?.library_name }),
-      hide: !!place.library,
+      // Every row of one library would say the same.
+      unused: !!place.library,
     });
     nextColumns.push({
       field: 'updated_at',
@@ -1218,6 +1228,7 @@ export default function KnowledgePage() {
             enableSearch
             defaultSort={{ field: 'updated_at', direction: 'DESC' }}
             columnPreferencesKey="knowledge"
+            columnLayoutStamp={LAYOUT_STAMP}
             extraParams={extraParams}
             refreshKey={refreshKey}
             enableRowSelection={canManageDocuments}

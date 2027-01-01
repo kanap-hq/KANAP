@@ -424,7 +424,9 @@
     ]
   },
   "/locations": {
-    "params": {},
+    "params": {
+      "lang": "en"
+    },
     "filters": {
       "location_reference": "text",
       "name": "text",

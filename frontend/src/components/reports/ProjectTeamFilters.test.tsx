@@ -138,11 +138,11 @@ describe('ProjectTeamFilters', () => {
     }
     render(<Linked />);
     const field = () => screen.getByRole('combobox', { name: 'Project', hidden: true });
-    expect(field().textContent).toBe('Value no longer available, PRJ-3 · Cellar probes');
+    expect(field().textContent).toBe('Value you cannot view, PRJ-3 · Cellar probes');
     fireEvent.mouseDown(field());
     const listbox = screen.getByRole('listbox');
     expect(within(listbox).getByRole('option', { name: 'All projects' })).toHaveAttribute('aria-selected', 'false');
-    fireEvent.click(within(listbox).getByRole('option', { name: 'Value no longer available' }));
+    fireEvent.click(within(listbox).getByRole('option', { name: 'Value you cannot view' }));
     expect(onChange).toHaveBeenLastCalledWith(['p-open']);
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'Search' }), { key: 'Escape' });
     expect(field().textContent).toBe('PRJ-3 · Cellar probes');
@@ -197,7 +197,7 @@ describe('ProjectTeamFilters', () => {
       expect(listed().map((option) => option.textContent)).not.toContain('Loading…');
       expect(listed().map((option) => [option.textContent, option.getAttribute('aria-selected')]).slice(0, 3)).toEqual([
         ['All projects', 'false'],
-        ['Value no longer available', 'true'],
+        ['Value you cannot view', 'true'],
         ['PRJ-3 · Cellar probes', 'true'],
       ]);
       clickEveryRow();

@@ -1402,7 +1402,10 @@ export class AiEntityService {
     const catalogEntry = type === 'technologies' || type === 'utilities' ? catalogEntryName(row.catalog_key) : null;
     if (catalogEntry) metadata = { catalog_entry: catalogEntry, ...(metadata ?? {}) };
     // The index keeps the description and the lifecycle of the row, which a utility does not show.
-    const summary = type === 'utilities' ? null : row.summary ?? null;
+    // A company's summary is "city, country": without a city the index keeps ", FR".
+    const summary = type === 'utilities' ? null
+      : type === 'companies' ? row.summary?.replace(/^, /, '') ?? null
+      : row.summary ?? null;
 
     return {
       type,

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 import ConnectionEndpointPicker from './ConnectionEndpointPicker';
+import ConnectionHopEquipmentPicker from './ConnectionHopEquipmentPicker';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
 
 const apiGet = vi.hoisted(() => vi.fn());
@@ -65,6 +66,23 @@ describe('ConnectionEndpointPicker', () => {
     const input = await screen.findByDisplayValue('AST-10 · PAR-SQL-CL01');
     expect(input).toHaveAccessibleName('Destination');
     expect(screen.getByRole('img', { name: 'Cluster' })).toBeInTheDocument();
+  });
+
+  it.each([['an end', ConnectionEndpointPicker], ['a leg', ConnectionHopEquipmentPicker]])('gives the chosen asset of %s back on Escape', async (_name, Picker) => {
+    apiGet.mockResolvedValue({ data: { items: [CLUSTER] } });
+    render(
+      <ThemeProvider theme={createAppTheme('light')}>
+        <Picker label="Source" value={{ asset_id: CLUSTER.id, entity_code: null }} initialAsset={CLUSTER} onChange={vi.fn()} />
+      </ThemeProvider>,
+    );
+    const input = await screen.findByDisplayValue('AST-10 · PAR-SQL-CL01') as HTMLInputElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: 'PAR' } });
+    await waitFor(() => expect(apiGet).toHaveBeenCalledWith('/assets', expect.objectContaining({ params: expect.objectContaining({ q: 'PAR' }) })));
+    expect(input.value).toBe('PAR');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('AST-10 · PAR-SQL-CL01');
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
   it('names the server combobox after its label, not after the placeholder', async () => {

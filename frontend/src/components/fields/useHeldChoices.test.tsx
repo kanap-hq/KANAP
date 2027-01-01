@@ -27,7 +27,7 @@ describe('useHeldChoices', () => {
     const waiting = result.current.value[0];
     expect(result.current.getOptionWaiting(waiting)).toBe(true);
     rerender({ options: OPTIONS });
-    expect(result.current.value.map((option) => option.name)).toEqual(['Value no longer available']);
+    expect(result.current.value.map((option) => option.name)).toEqual(['Value you cannot view']);
     result.current.onChange([...result.current.value, waiting]);
     expect(onChange).toHaveBeenLastCalledWith(['gone']);
   });
@@ -39,7 +39,7 @@ describe('useHeldChoices', () => {
     });
     expect(result.current.value.map((option) => option.name)).toEqual(['Name not loaded', 'Name not loaded']);
     rerender({ options: OPTIONS, failed: false });
-    expect(result.current.value.map((option) => option.name)).toEqual(['Alpha', 'Value no longer available']);
+    expect(result.current.value.map((option) => option.name)).toEqual(['Alpha', 'Value you cannot view']);
   });
 
   it('hands over each identifier once', () => {

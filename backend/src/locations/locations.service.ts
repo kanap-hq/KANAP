@@ -18,11 +18,13 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { shareRecipientsOf } from '../notifications/share-recipients';
 import { displayName } from '../common/display-name';
-import { isTextColumn, textSortKey } from '../common/list-sort';
+import { compareText, isTextColumn, textSortKey } from '../common/list-sort';
 import { assertWebLinkUrl } from '../common/web-link-url';
 import { duplicateNameException } from '../common/duplicate-name';
 import { normalizeMarkdownRichText } from '../common/markdown-worker';
 import { englishList, RecordInUseException } from '../common/record-in-use';
+import { catalogLanguage, displayedCatalogLabels } from '../it-ops-settings/catalog-shipped-labels';
+import { countryName, holidayLanguage } from '../working-day-profiles/public-holidays';
 import {
   readLocationRelationCounts,
   readLocationRelations,
@@ -219,12 +221,19 @@ export class LocationsService {
 
   /**
    * Orders a list query built from find options, shared by `list` and `listIds`: the reference
-   * sorts by its number (LOC-2 before LOC-10), the asset count by its count, the provider by what its
-   * column shows (the operating company of an internal site), text columns alphabetically, and the id
+   * sorts by its number (LOC-2 before LOC-10), the asset count by its count, the hosting type and the
+   * provider by the label their column shows (the operating company of an internal site), the country
+   * by its name, both in `lang` (the language of the screen), text columns alphabetically, and the id
    * breaks ties. Called after any `select`, which would
    * replace the sort key.
    */
-  private async applyLocationSort(qb: SelectQueryBuilder<Location>, repo: Repository<Location>, sort: { field: string; direction: string }) {
+  private async applyLocationSort(
+    qb: SelectQueryBuilder<Location>,
+    repo: Repository<Location>,
+    sort: { field: string; direction: string },
+    lang: unknown,
+    tenantId?: string,
+  ) {
     const allowedSortFields = ['location_reference', 'name', 'hosting_type', 'provider', 'country_iso', 'city', 'servers_count', 'created_at', 'updated_at'];
     const sortField = allowedSortFields.includes(sort.field) ? sort.field : 'created_at';
     const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
@@ -233,8 +242,26 @@ export class LocationsService {
       expression = `CAST(NULLIF(substring(location.location_reference FROM '([0-9]+)$'), '') AS integer)`;
     } else if (sortField === 'servers_count') {
       expression = `(SELECT COUNT(*) FROM assets a WHERE a.location_id = location.id AND a.tenant_id = location.tenant_id)`;
-    } else if (sortField === 'provider') {
-      expression = (await textSortKey(repo.manager))(`COALESCE(location.provider, ${OPERATING_COMPANY_NAME_SQL})`);
+    } else if (sortField === 'provider' || sortField === 'hosting_type') {
+      const list = sortField === 'provider' ? 'serverProviders' : 'hostingTypes';
+      const settings = tenantId ? await this.itOpsSettings?.getSettings(tenantId, { manager: repo.manager }) : null;
+      qb.setParameter('sortLabels', JSON.stringify(displayedCatalogLabels(list, settings?.[list] ?? [], catalogLanguage(lang))));
+      const label = `COALESCE(CAST(:sortLabels AS jsonb) ->> location.${sortField}, location.${sortField})`;
+      expression = (await textSortKey(repo.manager))(sortField === 'provider' ? `COALESCE(${label}, ${OPERATING_COMPANY_NAME_SQL})` : label);
+    } else if (sortField === 'country_iso') {
+      // The database holds codes only: the names are put in order here, and the rows follow the
+      // rank of their code.
+      const used: Array<{ code: string }> = await repo.manager.query(
+        `SELECT DISTINCT country_iso::text AS code FROM locations
+         WHERE tenant_id = COALESCE($1::uuid, app_current_tenant()) AND country_iso IS NOT NULL`,
+        [tenantId ?? null],
+      );
+      const language = holidayLanguage(lang);
+      const collator = new Intl.Collator(language, { sensitivity: 'base' });
+      const codes = used.map((row) => row.code)
+        .sort((a, b) => collator.compare(countryName(a, language), countryName(b, language)));
+      expression = `array_position(CAST(:countryOrder AS text[]), location.country_iso::text)`;
+      qb.setParameter('countryOrder', codes);
     } else {
       const column = repo.metadata.findColumnWithPropertyName(sortField)!;
       const target = `location.${column.databaseName}`;
@@ -244,12 +271,12 @@ export class LocationsService {
   }
 
   /**
-   * The where clause of the list filters, shared by `list` and `listIds`. The provider
-   * filters on the value the column displays: the catalog code of a hosted site, the
+   * The where clause of the list, its filters and its search, shared by `list`, `listIds` and
+   * `listFilterValues`. The provider filters on the value the column displays: the catalog code of a hosted site, the
    * operating company of an internal one (see `providerFilter`); the other columns
    * filter on their own value.
    */
-  private buildLocationWhere(filters: any): Record<string, any> {
+  private buildLocationWhere(filters: any, q: string | undefined, tenantId: string | undefined): Record<string, any> | Array<Record<string, any>> {
     const rest = { ...(filters ?? {}) };
     const providerModel = rest.provider;
     delete rest.provider;
@@ -266,7 +293,14 @@ export class LocationsService {
         if (fallback.provider) where.provider = fallback.provider;
       }
     }
-    return where;
+    // Explicit tenant_id filtering (defense-in-depth alongside RLS)
+    if (tenantId) where.tenant_id = tenantId;
+    if (!q) return where;
+    // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+    const like = ILike(`%${escapeLikePattern(q)}%`);
+    // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
+    // hold together on every branch, and the list answers their intersection.
+    return ['location_reference', 'name', 'city', 'region'].map((column) => ({ ...where, [column]: andCondition(where[column], like) }));
   }
 
   /**
@@ -316,27 +350,10 @@ export class LocationsService {
       direction: 'DESC',
     });
     assertSetFilterModes(filters, ['created_at']);
-    const where: Record<string, any> = this.buildLocationWhere(filters);
-    // Explicit tenant_id filtering (defense-in-depth alongside RLS)
-    if (opts?.tenantId) {
-      where.tenant_id = opts.tenantId;
-    }
-    let whereArr: any[] | undefined;
-    if (q) {
-      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
-      const like = ILike(`%${escapeLikePattern(q)}%`);
-      // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
-      // hold together on every branch, and the list answers their intersection.
-      whereArr = [
-        { ...where, location_reference: andCondition(where.location_reference, like) },
-        { ...where, name: andCondition(where.name, like) },
-        { ...where, city: andCondition(where.city, like) },
-        { ...where, region: andCondition(where.region, like) },
-      ];
-    }
-    const qb = repo.createQueryBuilder('location').setFindOptions({ where: whereArr ?? where });
+    const where = this.buildLocationWhere(filters, q, opts?.tenantId);
+    const qb = repo.createQueryBuilder('location').setFindOptions({ where });
     const total = await qb.clone().getCount();
-    await this.applyLocationSort(qb, repo, sort);
+    await this.applyLocationSort(qb, repo, sort, query?.lang, opts?.tenantId);
     const rows = await qb.offset(skip).limit(limit).getMany();
     const mg = opts?.manager ?? repo.manager;
     const companyIds = Array.from(new Set(rows.map((row) => row.operating_company_id).filter(Boolean))) as string[];
@@ -387,80 +404,48 @@ export class LocationsService {
       direction: 'DESC',
     });
     assertSetFilterModes(filters, ['created_at']);
-    const where: Record<string, any> = this.buildLocationWhere(filters);
-    if (opts?.tenantId) {
-      where.tenant_id = opts.tenantId;
-    }
-
-    let whereArr: any[] | undefined;
-    if (q) {
-      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
-      const like = ILike(`%${escapeLikePattern(q)}%`);
-      // A column the search reads keeps the filter the grid set on it (`andCondition`), so the two
-      // hold together on every branch, and the list answers their intersection.
-      whereArr = [
-        { ...where, location_reference: andCondition(where.location_reference, like) },
-        { ...where, name: andCondition(where.name, like) },
-        { ...where, city: andCondition(where.city, like) },
-        { ...where, region: andCondition(where.region, like) },
-      ];
-    }
+    const where = this.buildLocationWhere(filters, q, opts?.tenantId);
 
     const limit = Math.min(Math.max(Number(query?.limit) || 10000, 1), 10000);
-    const qb = repo.createQueryBuilder('location').setFindOptions({ where: whereArr ?? where });
+    const qb = repo.createQueryBuilder('location').setFindOptions({ where });
     const total = await qb.clone().getCount();
     qb.select('location.id', 'id').addSelect('location.location_reference', 'location_reference');
-    await this.applyLocationSort(qb, repo, sort);
+    await this.applyLocationSort(qb, repo, sort, query?.lang, opts?.tenantId);
     const rows = await qb.limit(limit).getRawMany();
     const ids = rows.map((row: any) => row.id);
     const refs = rows.map((row: any) => row.location_reference || row.id);
     return { ids, refs, total };
   }
 
+  /** The values each asked column still shows with the filters of the other columns and the search. */
   async listFilterValues(query: any, opts?: { manager?: EntityManager; tenantId?: string }): Promise<Record<string, Array<string | null>>> {
     const tenantId = this.requireTenantId(opts?.tenantId);
-    const mg = opts?.manager ?? this.repo.manager;
-    const rawFields = String(query.fields || query.field || '').split(',').map((f: string) => f.trim()).filter(Boolean);
-
-    const FILTER_VALUE_FIELDS: Record<string, string> = {
-      hosting_type: 'hosting_type',
-      provider: 'provider',
-      country_iso: 'country_iso',
-      city: 'city',
-    };
-
-    const fields = rawFields.filter((field: string) => Object.prototype.hasOwnProperty.call(FILTER_VALUE_FIELDS, field));
+    const repo = this.getRepo(opts?.manager);
+    const allowed = new Set(['hosting_type', 'provider', 'country_iso', 'city']);
+    const fields = String(query.fields || query.field || '').split(',').map((f: string) => f.trim()).filter((f) => allowed.has(f));
     if (fields.length === 0) return {};
+    const { q, filters } = parsePagination(query, { field: 'created_at', direction: 'DESC' });
+    assertSetFilterModes(filters, ['created_at']);
 
     const results: Record<string, Array<string | null>> = {};
     for (const field of fields) {
-      if (field === 'provider') {
-        // The values the column displays: the provider code of a hosted site, the
-        // operating company's name of an internal one, and the blank value when a
-        // site shows neither.
-        const rows: Array<{ value: string }> = await mg.query(
-          `SELECT DISTINCT value FROM (
-             SELECT provider AS value FROM locations WHERE tenant_id = $1 AND provider IS NOT NULL
-             UNION
-             SELECT c.name AS value FROM locations l
-             JOIN companies c ON c.id = l.operating_company_id AND c.tenant_id = l.tenant_id
-             WHERE l.tenant_id = $1
-           ) AS displayed ORDER BY value ASC`,
-          [tenantId],
-        );
-        const [blank] = await mg.query(
-          `SELECT EXISTS (SELECT 1 FROM locations WHERE tenant_id = $1 AND provider IS NULL AND operating_company_id IS NULL) AS has_blank`,
-          [tenantId],
-        );
-        results[field] = blank?.has_blank ? [...rows.map((row) => row.value), null] : rows.map((row) => row.value);
-        continue;
+      const others = { ...(filters ?? {}) };
+      delete others[field];
+      const qb = repo.createQueryBuilder('location')
+        .setFindOptions({ where: this.buildLocationWhere(others, q, tenantId) })
+        .select(`location.${field}`, 'value')
+        .distinct(true);
+      // The provider column displays the provider code of a hosted site, the operating company's
+      // name of an internal one, and nothing when a site has neither.
+      if (field === 'provider') qb.addSelect(OPERATING_COMPANY_NAME_SQL, 'company');
+      const rows = await qb.getRawMany<{ value: string | null; company?: string | null }>();
+      const values = new Set<string | null>();
+      for (const { value, company } of rows) {
+        if (value !== null) values.add(value);
+        if (company) values.add(company);
+        if (value === null && !company) values.add(null);
       }
-      const column = FILTER_VALUE_FIELDS[field];
-      const rows: Array<{ value: string | null }> = await mg.query(
-        `SELECT DISTINCT ${column} as value FROM locations WHERE tenant_id = $1 ORDER BY value ASC NULLS LAST`,
-        [tenantId],
-      );
-      results[field] = rows.map((row) => row.value);
+      results[field] = Array.from(values).sort(compareText);
     }
     return results;
   }

@@ -393,7 +393,7 @@ describe('WeeklyReport', () => {
     mockApi(report(), { sources: [{ id: 'src-desk', name: 'Service desk' }], categories: [], streams: [], taskTypes: [] });
     renderReport('/portfolio/reports/weekly?sourceIds=src-gone');
     await waitFor(() => expect(lastWeeklyParams()?.sourceIds).toBe('src-gone'));
-    await waitFor(() => expect(filterField('source').textContent).toBe('Value no longer available'));
+    await waitFor(() => expect(filterField('source').textContent).toBe('Value you cannot view'));
   });
 
   it('spells out what changed on a modified row', async () => {

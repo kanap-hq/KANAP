@@ -57,7 +57,7 @@ export default function UserMultiSelect({
   const options = React.useMemo(() => withMeFirst(picker.options, me, picker.searching), [picker.options, me, picker.searching]);
   const selected = picker.selected;
 
-  // `…` while a chosen person's name loads, "Value no longer available" when it cannot.
+  // `…` while a chosen person's name loads, "Value you cannot view" when it cannot.
   const formatName = (u: User) => picker.label(u, formatUserOption);
 
   const control = (

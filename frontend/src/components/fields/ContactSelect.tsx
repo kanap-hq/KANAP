@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api';
 import { useAuth } from '../../auth/AuthContext';
 import { LOOKUP_CREATE_ID, lookupCreateText } from '../../hooks/useLookupPicker';
+import useHeldOption, { useSearchText } from '../../hooks/useHeldOption';
 import { foldText } from '../../utils/foldText';
 import { FieldLabel } from '../design';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
@@ -133,11 +134,17 @@ const ContactSelect = React.forwardRef<HTMLInputElement, ContactSelectProps>(fun
     },
   });
 
+  const selected = useHeldOption<Contact>({
+    id: value,
+    // A contact just created from the list is shown at once; its read replaces it.
+    found: [...(items ?? []), selectedById, created].find((c) => c?.id === value),
+    searching: input !== '',
+  });
+  const searchText = useSearchText(selected ? formatLabel(selected) : '', setInput);
+
   const mergedOptions = React.useMemo(() => {
     const base = items ? [...items] : [];
-    if (selectedById && !base.some((c) => c.id === selectedById.id)) base.unshift(selectedById);
-    // A contact just created from the list is shown at once; its read replaces it.
-    else if (created && created.id === value && !base.some((c) => c.id === created.id)) base.unshift(created);
+    if (selected && !base.some((c) => c.id === selected.id)) base.unshift(selected);
     // Sort by supplier name for grouping
     base.sort((a, b) => {
       const sa = a.supplier_name || '';
@@ -145,9 +152,8 @@ const ContactSelect = React.forwardRef<HTMLInputElement, ContactSelectProps>(fun
       return sa.localeCompare(sb);
     });
     return base;
-  }, [items, selectedById, created, value]);
+  }, [items, selected]);
 
-  const selected = mergedOptions.find((c) => c.id === value) || null;
 
   // The create row closes the list once the search has answered: "new contact" while nothing is
   // typed, the typed name when no contact has exactly that name (never for a typed reference).
@@ -197,10 +203,8 @@ const ContactSelect = React.forwardRef<HTMLInputElement, ContactSelectProps>(fun
         onChange(nextContact?.id || null);
         onContactChange?.(nextContact);
       }}
-      onInputChange={(_, newValue, reason) => {
-        if (reason === 'input') setInput(newValue);
-        else if (reason === 'clear') setInput('');
-      }}
+      {...searchText}
+      isOptionEqualToValue={(option, current) => option.id === current.id}
       getOptionLabel={(option) => (isCreateRow(option as Row) ? (option as CreateRow).lookupCreateLabel : formatLabel(option as Contact))}
       groupBy={groupByCompany
         ? (option) => (isCreateRow(option as Row) ? CREATE_GROUP : (option as Contact).supplier_name || t('selects.noSupplier'))

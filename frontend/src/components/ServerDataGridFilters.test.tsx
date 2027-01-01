@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,6 +50,8 @@ type GridProps = {
   withDateColumn?: boolean;
   /** That date column uses the date menu under the header, as the asset list does. */
   withDateMenu?: boolean;
+  /** The page has no use for the Status column now. */
+  statusUnused?: boolean;
 };
 
 type Row = { id: string; name: string; other: string; status: string; secret?: string };
@@ -81,7 +83,7 @@ function SearchSpy({ onChange }: { onChange: (search: string) => void }) {
   return null;
 }
 
-const DATE_COLUMN = { field: 'due', headerName: 'Due', filter: 'agDateColumnFilter' } as any;
+const DATE_COLUMN = { field: 'due', headerName: 'Due', width: 120, filter: 'agDateColumnFilter' } as any;
 const DATE_MENU_COLUMN = { field: 'due', headerName: 'Due', width: 170, ...DATE_COLUMN_FILTER } as any;
 
 /** Shaped as the budget list's "To check" column: hidden by default, one box per check, several per row. */
@@ -95,13 +97,13 @@ const CHECKS_COLUMN = {
   valueGetter: (p: any) => (p.data?.to_check ?? []).join(', '),
 } as any;
 
-function Grid({ queryClient, getValues, withSuppressedColumn, withDateColumn, withDateMenu, withChecksColumn, onSearchChange, ...props }: GridProps) {
+function Grid({ queryClient, getValues, withSuppressedColumn, withDateColumn, withDateMenu, withChecksColumn, statusUnused, onSearchChange, ...props }: GridProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         {onSearchChange && <SearchSpy onChange={onSearchChange} />}
         <ServerDataGrid<Row>
-          columns={[...columns(!!withSuppressedColumn, getValues), ...(withDateColumn ? [withDateMenu ? DATE_MENU_COLUMN : DATE_COLUMN] : []), ...(withChecksColumn ? [CHECKS_COLUMN] : [])]}
+          columns={[...columns(!!withSuppressedColumn, getValues).map((col) => (statusUnused !== undefined && col.field === 'status' ? { ...col, unused: statusUnused } : col)), ...(withDateColumn ? [withDateMenu ? DATE_MENU_COLUMN : DATE_COLUMN] : []), ...(withChecksColumn ? [CHECKS_COLUMN] : [])]}
           endpoint="/things"
           queryKey="things"
           defaultSort={{ field: 'name', direction: 'ASC' }}
@@ -466,6 +468,59 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     expect(grid.api().getFilterModel()).toHaveProperty('secret');
   }, 30_000);
 
+  it('a column the page stops using leaves the grid and the chooser, and comes back as the person left it', async () => {
+    const grid = await mount({ columnPreferencesKey: 'things', statusUnused: false });
+    const visible = () => grid.api().getColumn('status').isVisible();
+    const unused = async (statusUnused: boolean) => { grid.rerender({ statusUnused }); await quiet(); };
+    expect(visible()).toBe(true);
+    await unused(true);
+    expect(visible()).toBe(false);
+    // Another column hidden meanwhile saves the layout, with the choice the person made for this one.
+    await toggleInChooser('Other');
+    expect(chooserRow('Status')).toBeNull();
+    expect(savedHide('other')).toBe(true);
+    expect(savedHide('status')).toBe(false);
+    await unused(false);
+    expect(visible()).toBe(true);
+    expect(grid.api().getColumn('other').isVisible()).toBe(false);
+
+    // Hidden by the person: it stays hidden through new columns and after another place.
+    await toggleInChooser('Status');
+    await unused(false);
+    expect(visible()).toBe(false);
+    await unused(true);
+    await unused(false);
+    expect(visible()).toBe(false);
+    expect(savedHide('status')).toBe(true);
+  }, 30_000);
+
+  it('a column used again before the grid is ready still leaves it the next time', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let api: any = null;
+    const grid = (statusUnused: boolean) => (
+      <Grid queryClient={queryClient} onGridApiReady={(a) => { api = a; }} columnPreferencesKey="things" statusUnused={statusUnused} />
+    );
+    const view = render(grid(true));
+    expect(api).toBeNull();
+    view.rerender(grid(false));
+    await waitFor(() => expect(api).not.toBeNull());
+    await quiet();
+    expect(api.getColumn('status').isVisible()).toBe(true);
+    view.rerender(grid(true));
+    await quiet();
+    expect(api.getColumn('status').isVisible()).toBe(false);
+  }, 30_000);
+
+  it('a saved layout opened while the page does not use a column gives it back as saved', async () => {
+    localStorage.setItem('grid-columns:test:u-1:things', JSON.stringify([{ colId: 'name', hide: false }, { colId: 'status', hide: false }]));
+    const grid = await mount({ columnPreferencesKey: 'things', statusUnused: true });
+    expect(grid.api().getColumn('status').isVisible()).toBe(false);
+    expect(savedHide('status')).toBe(false);
+    grid.rerender({ statusUnused: false });
+    await quiet();
+    expect(grid.api().getColumn('status').isVisible()).toBe(true);
+  }, 30_000);
+
   it('date filter: the floating cell opens the date menu and keeps no text box', async () => {
     // A date column used to inherit the text box. Typing a date there wrote a text model the date
     // filter dropped, so the list and the address stayed unchanged. The cell now opens the menu.
@@ -475,6 +530,130 @@ describe('ServerDataGrid column filters follow the grid model', () => {
     expect(cell.querySelector('input')).toBeNull();
     fireEvent.click(cell.querySelector('button')!);
     await waitFor(() => expect(document.querySelector('.ag-popup input[inputmode="numeric"]')).not.toBeNull());
+  }, 30_000);
+
+  it('date filter: Escape closes the menu opened from the cell, whose date field has the focus', async () => {
+    layoutPopups();
+    await mount({ withDateColumn: true, withDateMenu: true });
+    const button = floatingFilterCell('due').querySelector('button')!;
+    // The first opening builds the filter, the next one shows it again.
+    for (const opening of ['first', 'second']) {
+      button.focus();
+      fireEvent.click(button);
+      const input = await waitFor(() => {
+        const field = document.querySelector('.ag-popup .ag-filter-date-from input');
+        expect(field, opening).not.toBeNull();
+        return field!;
+      });
+      await waitFor(() => expect(document.activeElement, opening).toBe(input));
+      await quiet();
+      fireEvent.keyDown(input, { key: 'Escape' });
+      await waitFor(() => expect(document.querySelector('.ag-popup'), opening).toBeNull());
+    }
+  }, 30_000);
+
+  /** What a page does when it builds its columns at each render: the grid gets new ones after each filter. */
+  const rebuildColumns = (api: () => any) => act(() => { api().setGridOption('columnDefs', api().getColumnDefs().map((col: object) => ({ ...col }))); });
+
+  it('date filter: a page that rebuilds its columns under the open menu keeps the filter and the field', async () => {
+    layoutPopups();
+    const { api } = await mount({ withDateColumn: true, withDateMenu: true });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    const field = () => document.querySelector('.ag-popup .ag-filter-date-from input') as HTMLInputElement;
+    await waitFor(() => expect(document.activeElement).toBe(field()));
+    fireEvent.change(field(), { target: { value: '02012025' } });
+    fireEvent.keyDown(field(), { key: 'Enter' });
+    await waitFor(() => expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00'));
+    const before = field();
+    rebuildColumns(api);
+    await quiet();
+    // The very same field: a calendar opened from it stays.
+    expect(field()).toBe(before);
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toBe('02/01/2025');
+    act(() => field().blur());
+    await quiet();
+    expect(api().getFilterModel().due?.dateFrom).toBe('2025-01-02 00:00:00');
+  }, 30_000);
+
+  it('date filter: "Between" chosen over another condition stays when the page rebuilds its columns', async () => {
+    layoutPopups();
+    const { api } = await mount({ withDateColumn: true, withDateMenu: true, initialFilterModel: { due: { filterType: 'date', type: 'greaterThan', dateFrom: '2025-01-01 00:00:00', dateTo: null } } });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    const picker = () => document.querySelector('.ag-popup .ag-filter-select .ag-picker-field-wrapper') as HTMLElement;
+    await waitFor(() => expect(picker()?.textContent).toMatch(/after|greater/i));
+    await quiet();
+    const chosen = () => picker().textContent;
+    fireEvent.mouseDown(picker());
+    fireEvent.click(picker());
+    const between = await waitFor(() => {
+      const item = Array.from(document.querySelectorAll('.ag-select-list-item')).find((el) => /between|range/i.test(el.textContent ?? ''));
+      expect(item).toBeTruthy();
+      return item!;
+    });
+    fireEvent.mouseDown(between);
+    await waitFor(() => expect(chosen()).toMatch(/between|range/i));
+    // One date of two filters nothing: the filter leaves, and the page renders without it.
+    await waitFor(() => expect(api().getFilterModel()).toEqual({}));
+    rebuildColumns(api);
+    await quiet();
+    expect(chosen()).toMatch(/between|range/i);
+    const [from, to] = ['from', 'to'].map((end) => document.querySelector(`.ag-popup .ag-filter-date-${end} input`) as HTMLInputElement);
+    fireEvent.focus(from);
+    expect(from.value).toBe('01/01/2025');
+    fireEvent.focus(to);
+    fireEvent.change(to, { target: { value: '30062025' } });
+    fireEvent.keyDown(to, { key: 'Enter' });
+    await waitFor(() => expect(api().getFilterModel().due).toMatchObject({ type: 'inRange', dateFrom: '2025-01-01 00:00:00', dateTo: '2025-06-30 00:00:00' }));
+  }, 30_000);
+
+  it('date filter: Escape closes the menu on a condition that takes no date', async () => {
+    layoutPopups();
+    await mount({ withDateColumn: true, withDateMenu: true, initialFilterModel: { due: { filterType: 'date', type: 'blank', dateFrom: null, dateTo: null } } });
+    fireEvent.click(floatingFilterCell('due').querySelector('button')!);
+    await waitFor(() => expect(document.querySelector('.ag-popup')?.contains(document.activeElement)).toBe(true));
+    await quiet();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('.ag-popup')).toBeNull());
+  }, 30_000);
+
+  it('a date column opens wide enough for its filter, and keeps the width the person saved', async () => {
+    const first = await mount({ withDateColumn: true, columnPreferencesKey: 'things' });
+    expect(first.api().getColumn('due').getActualWidth()).toBe(160);
+    cleanup();
+    localStorage.setItem('grid-columns:test:u-1:things', JSON.stringify([{ colId: 'name', hide: false }, { colId: 'due', hide: false, width: 110 }]));
+    const saved = await mount({ withDateColumn: true, columnPreferencesKey: 'things' });
+    expect(saved.api().getColumn('due').getActualWidth()).toBe(110);
+  }, 30_000);
+
+  it('date filter: a plain date column writes its filter in signs under the header, and sends the very model it was given', async () => {
+    const due = { filterType: 'date', type: 'greaterThan', dateFrom: '2026-12-31 00:00:00', dateTo: null };
+    const search = { current: '' };
+    const states: any[] = [];
+    const grid = await mount({
+      withDateColumn: true,
+      initialFilterModel: { due },
+      onSearchChange: (next) => { search.current = next; },
+      onQueryStateChange: (state) => states.push(state),
+    });
+    const cell = floatingFilterCell('due');
+    await waitFor(() => expect(cell.textContent).toBe('> 31 Dec 26'));
+    expect(cell.querySelector('input')).toBeNull();
+
+    // The view, the server and the address keep the model as it was written.
+    expect(grid.api().getFilterModel()).toEqual({ due });
+    expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due });
+    expect(states[states.length - 1].filterModel).toEqual({ due });
+    const range = { filterType: 'date', type: 'inRange', dateFrom: '2026-01-01 00:00:00', dateTo: '2026-03-31 00:00:00' };
+    await act(async () => { grid.api().setFilterModel({ due: range }); });
+    await quiet();
+    expect(cell.textContent).toBe('01/01/26\u00a0– 31/03/26');
+    expect(JSON.parse(String(lastRequestFilters()))).toEqual({ due: range });
+    expect(JSON.parse(new URLSearchParams(search.current).get('filters')!)).toEqual({ due: range });
+
+    fireEvent.click(cell.querySelector('button[aria-label="filters.clearFilter"]')!);
+    await waitFor(() => expect(lastRequestFilters()).toBeNull());
+    expect(cell.textContent).toBe('');
   }, 30_000);
 
   it("date filter: the app's date field in place of the browser picker, and the server gets an ISO date", async () => {

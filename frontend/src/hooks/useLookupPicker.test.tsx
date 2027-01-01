@@ -285,11 +285,19 @@ describe('useLookupPicker (through SupplierSelect)', () => {
     }
   });
 
-  it('says a chosen value is no longer available when the server does not return it, and asks once', async () => {
-    renderSelect({ value: 'sup-gone' });
+  it('says a chosen value cannot be viewed when the server does not return it, asks once, and keeps the value', async () => {
+    const { onChange } = renderSelect({ value: 'sup-gone' });
     await waitFor(() => expect(screen.getByRole('combobox')).toHaveValue('selects.valueUnavailable'));
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(calls.filter((c) => c.params.ids)).toHaveLength(1);
+    // Opened and left without a pick: nothing is reported, so the record keeps what it holds.
+    const input = screen.getByRole('combobox');
+    openList(input);
+    await screen.findByRole('option', { name: 'Supplier 0030' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    act(() => { input.blur(); });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue('selects.valueUnavailable');
   });
 
   it('gives up on a label whose read fails twice, instead of loading forever', async () => {

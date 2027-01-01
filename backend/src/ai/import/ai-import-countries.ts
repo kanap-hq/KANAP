@@ -48,16 +48,17 @@ const nameIn = new Map<string, Intl.DisplayNames>();
 
 /**
  * A country's name in `language` from its two-letter code, as the screens name it
- * (`countryNameFor`: `Intl.DisplayNames`); null for a value that names no country.
+ * (`countryNameFor`: `Intl.DisplayNames`), in English when Intl does not know the language; null for a
+ * value that names no country.
  */
-export function countryNameIn(value: string, language: (typeof NAME_LANGUAGES)[number]): string | null {
+export function countryNameIn(value: string, language: string): string | null {
   const text = value.trim();
   if (!/^[A-Za-z]{2}$/.test(text)) return null;
   const code = canonicalCode(text.toUpperCase());
   if (!code || !countryTables().codes.has(code)) return null;
   let namer = nameIn.get(language);
   if (!namer) {
-    namer = new Intl.DisplayNames([language], { type: 'region', fallback: 'none' });
+    namer = new Intl.DisplayNames([language, 'en'], { type: 'region', fallback: 'none' });
     nameIn.set(language, namer);
   }
   return namer.of(code) ?? null;

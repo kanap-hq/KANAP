@@ -26,8 +26,9 @@ import { foldText } from '../utils/foldText';
  * - The chosen values keep their labels without any list: the caller gives
  *   the labels it already holds (the detail's `references`), the options
  *   picked are remembered, and any other chosen id is read once, in batches
- *   (`?ids=`). A chosen id the server no longer returns reads "Value no longer
- *   available", never a label that loads forever.
+ *   (`?ids=`). A chosen id the server does not return reads "Value you cannot
+ *   view", never a label that loads forever: the row is gone, or outside what
+ *   the person may see, and the answer does not say which.
  */
 
 export type LookupOption = { id: string };
@@ -364,7 +365,7 @@ export function useLookupPicker<T extends LookupOption>({
   // Read once here. `label` runs inside Autocomplete's render, and calling `t` from there
   // can update this panel while Autocomplete is still rendering.
   const unavailableLabel = t('selects.valueUnavailable');
-  /** The label of an option: the picker's own, `…` while it loads, "Value no longer available" when it cannot. */
+  /** The label of an option: the picker's own, `…` while it loads, "Value you cannot view" when it cannot. */
   const label = React.useCallback((option: T | null | undefined, own: (option: T) => string): string => {
     const created = lookupCreateLabelOf(option);
     if (created !== null) return created;

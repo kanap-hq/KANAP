@@ -118,6 +118,7 @@ function testNamesInLanguages() {
   assert.equal(countryName('FR', 'de'), 'Frankreich');
   assert.equal(countryName('IT', 'en'), 'Italy');
   assert.equal(countryName('us', 'xx'), 'United States', 'an unknown language falls back to English');
+  assert.equal(countryName('KH', 'fr'), 'Cambodge', 'a country the package has no holidays for is named too');
   assert.equal(countryName('ZZ', 'fr'), 'ZZ', 'an unknown country reads as its code');
   assert.equal(regionName('FR', '57', 'fr'), 'Département Moselle');
   assert.equal(regionName('DE', 'by', 'de'), 'Bayern');
