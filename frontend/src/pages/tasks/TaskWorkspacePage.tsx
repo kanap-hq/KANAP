@@ -805,6 +805,13 @@ export default function TaskWorkspacePage() {
     await sidebarSaveQueueRef.current;
   }, []);
 
+  /** The task list of the record a task hangs off, and the count its page shows. */
+  const refreshRecordTasks = React.useCallback((type: RelatedObjectType, recordId: string | null) => {
+    if (!type || !recordId) return;
+    void queryClient.invalidateQueries({ queryKey: entityTasksQueryKey(type, recordId) });
+    if (type === 'incident') void queryClient.invalidateQueries({ queryKey: ['incident'] });
+  }, [queryClient]);
+
   const invalidateTaskRelationQueries = React.useCallback((
     taskId: string,
     previous: { type: RelatedObjectType; id: string | null },
@@ -829,12 +836,8 @@ export default function TaskWorkspacePage() {
       void queryClient.invalidateQueries({ queryKey: ['project-tasks', projectId] });
     }
 
-    for (const related of [previous, next]) {
-      if (related.type && related.id) {
-        void queryClient.invalidateQueries({ queryKey: entityTasksQueryKey(related.type, related.id) });
-      }
-    }
-  }, [queryClient]);
+    for (const related of [previous, next]) refreshRecordTasks(related.type, related.id);
+  }, [queryClient, refreshRecordTasks]);
 
   const buildSidebarPatchRequest = React.useCallback((snapshot: TaskData, patch: Record<string, any>) => {
     const requestPayload = { ...patch };
@@ -910,9 +913,7 @@ export default function TaskWorkspacePage() {
             void queryClient.invalidateQueries({ queryKey: ['portfolio-project'] });
             void queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
           }
-          if (nextType && nextId) {
-            void queryClient.invalidateQueries({ queryKey: entityTasksQueryKey(nextType, nextId) });
-          }
+          refreshRecordTasks(nextType, nextId);
         }
       } catch (saveError) {
         pendingSidebarPatchCountRef.current = Math.max(0, pendingSidebarPatchCountRef.current - 1);
@@ -993,11 +994,12 @@ export default function TaskWorkspacePage() {
       titleRef.current = trimmed;
       if (!settleDirty()) typedRef.current = false;
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      refreshRecordTasks(task.related_object_type, task.related_object_id);
       queryClient.invalidateQueries({ queryKey: ['task-activities', task.id] });
     } catch (err) {
       setError(getApiErrorMessage(err, t, t('portfolio:workspace.task.messages.saveFailed')));
     }
-  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, settleDirty, t, track]);
+  }, [task, saving, canManageCurrentTask, waitForSidebarSaves, queryClient, refreshRecordTasks, settleDirty, t, track]);
 
   // Description autosave: patches only the description field
   const handleDescriptionAutosave = React.useCallback(async (descToSave: string) => {
@@ -1124,6 +1126,8 @@ export default function TaskWorkspacePage() {
           { type: currentType, id: currentId },
           { type: nextType, id: nextId },
         );
+      } else {
+        refreshRecordTasks(nextType, nextId);
       }
     } catch (error) {
       setError(getApiErrorMessage(error, t, t('portfolio:workspace.task.messages.saveFailed')));
@@ -1151,6 +1155,7 @@ export default function TaskWorkspacePage() {
         queryKey: ['tasks'],
         predicate: (q) => q.queryKey[1] !== id && q.queryKey[1] !== task.id,
       });
+      refreshRecordTasks(task.related_object_type, task.related_object_id);
     } catch (error) {
       setError(getApiErrorMessage(error, t, t('portfolio:workspace.task.messages.deleteFailed')));
     }
@@ -1339,7 +1344,7 @@ export default function TaskWorkspacePage() {
     recordId: !isCreate && taskMatchesCurrentRoute ? task?.id ?? null : null,
     listPath: originPath,
     recordLabel: t('portfolio:workspace.task.creation.record'),
-    queryKeyPrefixes: ['tasks', 'project-tasks'],
+    queryKeyPrefixes: ['tasks', 'project-tasks', 'contract-tasks', 'spend_item-tasks', 'incident'],
     onError: setError,
   });
 
@@ -1426,9 +1431,7 @@ export default function TaskWorkspacePage() {
     onCreated: async (created, token, stillHere) => {
       const relation = createRelation;
       void queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      if (relation.type === 'project' && createTargetId) {
-        void queryClient.invalidateQueries({ queryKey: ['project-tasks', createTargetId] });
-      }
+      refreshRecordTasks(relation.type, createTargetId);
       const reference = created.item_number ? formatItemRef('task', created.item_number) : created.id;
       // The create answers with the row alone (no names of its linked records): the page opens on
       // the task as read, or on that row with what the new page knew if the read fails.
