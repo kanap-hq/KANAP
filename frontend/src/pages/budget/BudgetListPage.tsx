@@ -94,7 +94,7 @@ type SummaryRow = {
   latest_contract_id?: string | null;
   latest_contract_item_number?: number | null;
   latest_contract_name?: string | null;
-  /** A limited person cannot read the contract: no id, no name, the label alone (spec §5.4). */
+  /** The person cannot read the contract (module right or data access): no id, no name, the label alone. */
   contract_hidden?: boolean;
   allocation_method_label?: string | null;
   paying_company_name?: string | null;
@@ -446,6 +446,7 @@ function BudgetListPageView() {
   // Changing lines in bulk: whoever may change a line, a limited person included (their lines only).
   const canEdit = hasLevel('budget', 'member');
   const canReadTasks = hasLevel('tasks', 'reader');
+  const canReadContracts = hasLevel('contracts', 'reader');
   // "Align linked values": beside "Change the selection", when the workspace has a linked field
   // whose dimension filled is enabled (a disabled one is neither written nor flagged).
   const { data: linkedFields = [] } = useQuery({
@@ -671,6 +672,8 @@ function BudgetListPageView() {
       headerName: t('opex.columns.contract'),
       // Off the default view: the amounts stay in sight on a first visit (the column chooser brings it back).
       defaultHidden: true,
+      // Without the contracts, the column says which lines have one: no name to filter or sort on.
+      ...(canReadContracts ? {} : { filter: false, sortable: false }),
       valueGetter: (p) => (p.data?.contract_hidden ? t('contracts.outsideYourAccess') : p.data?.latest_contract_name || ''),
       width: 200,
       cellRenderer: (params: any) => (
@@ -1134,7 +1137,7 @@ function BudgetListPageView() {
         />
       ),
     },
-  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, canReadTasks, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
+  ], [Y, analyticsAxes, budgetColumns, bulk.column, canEdit, canReadContracts, canReadTasks, getBudgetFilterValues, getBudgetHref, RUN_BUILD_LABELS, FTE_DECLARED_LABELS, NATURE_LABELS, locale, navigate, queryClient, t]);
 
   if (!hasLevel('budget', 'reader')) {
     return <ForbiddenPage resource="budget" level="reader" />;

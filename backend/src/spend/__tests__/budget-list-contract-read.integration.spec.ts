@@ -1,0 +1,171 @@
+import 'dotenv/config';
+import { randomUUID } from 'node:crypto';
+import type { QueryRunner } from 'typeorm';
+import { AiAggregateExecutor } from '../../ai/query/ai-aggregate.executor';
+import { AiQueryExecutor } from '../../ai/query/ai-query.executor';
+import { BudgetLineContractsController } from '../../contracts/budget-line-contracts.controller';
+import { ContractsService } from '../../contracts/contracts.service';
+import { SpendItemContractsController } from '../../contracts/spend-item-contracts.controller';
+import { budgetListAccess } from '../budget-list/budget-list.runtime';
+import { budgetReadService } from './budget-lines.fixtures';
+import { realAllocationCalculator } from './oracle/oracle-deps';
+import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant } from './round-inputs.fixtures';
+
+// The Contract column of the budget list follows the right on the contracts, as the Relations tab
+// of a line: the row, the sort, the filters, the values to filter on, the search, the line's
+// contracts and the assistant. Three people read the same lines: with the right, without it, and an
+// administrator.
+// @database-spec: runSpecs opens the data-source, so run-ci-tests.js runs this file in its serial database lane.
+
+const USER = '12345678-4321-1234-abcd-000000000001';
+const PEOPLE = {
+  reader: { isAdmin: false, userId: USER, permissions: { budget: 'reader', contracts: 'reader' } },
+  administrator: { isAdmin: true, userId: USER, permissions: {} },
+  none: { isAdmin: false, userId: USER, permissions: { budget: 'admin' } },
+} as const;
+type Person = (typeof PEOPLE)[keyof typeof PEOPLE];
+const WITH_RIGHT: Array<keyof typeof PEOPLE> = ['reader', 'administrator'];
+
+type Fixture = { tenantId: string; alpha: string; bravo: string; charlie: string; delta: string; zephyr: string; aurora: string };
+
+/** Alpha linked to Zephyr, Bravo linked to Aurora, Charlie with a contract of its own only, Delta without any. */
+async function seed(runner: QueryRunner): Promise<Fixture> {
+  const tenantId = await seedTenant(runner, 'contract-read');
+  const [company] = await runner.query(`INSERT INTO companies (tenant_id, name, country_iso, city) VALUES ($1, 'Company', 'FR', 'Lyon') RETURNING id`, [tenantId]);
+  const [supplier] = await runner.query(`INSERT INTO suppliers (tenant_id, name) VALUES ($1, 'Supplier') RETURNING id`, [tenantId]);
+  const contract = async (name: string) => (await runner.query(
+    `INSERT INTO contracts (tenant_id, name, company_id, supplier_id, start_date) VALUES ($1, $2, $3, $4, '2024-01-01') RETURNING id`,
+    [tenantId, name, company.id, supplier.id],
+  ))[0].id as string;
+  const fixture = {
+    tenantId,
+    alpha: await seedItem(runner, 'opex', tenantId, 1, 'Alpha'),
+    bravo: await seedItem(runner, 'capex', tenantId, 2, 'Bravo'),
+    charlie: await seedItem(runner, 'opex', tenantId, 3, 'Charlie'),
+    delta: await seedItem(runner, 'opex', tenantId, 4, 'Delta'),
+    zephyr: await contract('Zephyr agreement'),
+    aurora: await contract('Aurora agreement'),
+  };
+  await runner.query(`INSERT INTO contract_spend_items (tenant_id, contract_id, spend_item_id) VALUES ($1, $2, $3), ($1, $4, $5)`,
+    [tenantId, fixture.zephyr, fixture.alpha, fixture.aurora, fixture.bravo]);
+  await runner.query(`UPDATE spend_items SET contract_id = $3 WHERE tenant_id = $1 AND id = $2 AND nature = 'opex'`, [tenantId, fixture.charlie, fixture.zephyr]);
+  return fixture;
+}
+
+const withFixture = (fn: (runner: QueryRunner, fixture: Fixture) => Promise<void>) => () =>
+  inRolledBackTransaction(async (runner) => fn(runner, await seed(runner)));
+
+const filters = (model: Record<string, unknown>) => ({ filters: JSON.stringify(model) });
+const as = (runner: QueryRunner, person: Person) => ({ manager: runner.manager, access: budgetListAccess(person) });
+const NAMES = /Zephyr|Aurora/;
+
+async function testRows(runner: QueryRunner, f: Fixture) {
+  const svc = budgetReadService() as any;
+  for (const shape of ['grid', undefined]) {
+    for (const who of WITH_RIGHT) {
+      const { items } = await svc.summary({ shape, sort: 'contract_name:ASC', limit: 100 }, as(runner, PEOPLE[who]));
+      const shown = items.map((row: any) => [row.id, row.latest_contract_name, row.latest_contract_id, row.contract_hidden]);
+      assert.deepEqual(shown.slice(0, 2), [
+        [f.bravo, 'Aurora agreement', f.aurora, undefined],
+        [f.alpha, 'Zephyr agreement', f.zephyr, undefined],
+      ], `${who}, ${shape ?? 'full'}: names, in their order`);
+      assert.deepEqual(shown.slice(2).sort(), [f.charlie, f.delta].sort().map((id) => [id, '', null, undefined]), `${who}: then the lines without a linked contract`);
+    }
+    const { items } = await svc.summary({ shape, sort: 'item_number:ASC', limit: 100 }, as(runner, PEOPLE.none));
+    const row = new Map<string, any>(items.map((item: any) => [item.id, item]));
+    for (const id of [f.alpha, f.bravo, f.charlie]) {
+      assert.equal(row.get(id).contract_hidden, true, `${shape ?? 'full'}: a line with a contract says it has one the person does not read`);
+    }
+    assert.equal(row.get(f.delta).contract_hidden, undefined, `${shape ?? 'full'}: a line without a contract does not`);
+    const text = JSON.stringify(items);
+    assert.doesNotMatch(text, NAMES);
+    assert.ok(!text.includes(f.zephyr) && !text.includes(f.aurora), 'no contract id either');
+  }
+}
+
+async function testSortFilterValuesAndSearch(runner: QueryRunner, f: Fixture) {
+  const svc = budgetReadService() as any;
+  const ids = async (person: Person, query: Record<string, unknown>) => (await svc.summaryIds({ sort: 'item_number:ASC', ...query }, as(runner, person))).ids as string[];
+  const named: Array<[string, Record<string, unknown>, string[]]> = [
+    ['a value', filters({ contract_name: { filterType: 'set', values: ['Zephyr agreement'] } }), [f.alpha]],
+    ['a text', filters({ contract_name: { filterType: 'text', type: 'contains', filter: 'auro' } }), [f.bravo]],
+    ['the latest name', filters({ latest_contract_name: { filterType: 'text', type: 'contains', filter: 'agreement' } }), [f.alpha, f.bravo]],
+    ['the latest id', filters({ latest_contract_id: { filterType: 'set', values: [f.zephyr] } }), [f.alpha]],
+    ["the line's own contract", filters({ contract_id: { filterType: 'set', values: [f.zephyr] } }), [f.charlie]],
+    ['the search', { q: 'zephyr' }, [f.alpha]],
+  ];
+  for (const [label, query, expected] of named) {
+    for (const who of WITH_RIGHT) assert.deepEqual((await ids(PEOPLE[who], query)).sort(), [...expected].sort(), `${who}: ${label}`);
+    assert.deepEqual(await ids(PEOPLE.none, query), [], `without the right, ${label} finds nothing`);
+  }
+  // A filter that excludes a name cannot be used to guess it either: it answers the same for every name.
+  const without = (name: string) => filters({ contract_name: { filterType: 'text', type: 'notContains', filter: name } });
+  assert.deepEqual(await ids(PEOPLE.none, without('Zephyr')), await ids(PEOPLE.none, without('Nobody')));
+  // The sort falls to the tie-break: both directions give the same order.
+  for (const field of ['contract_name', 'latest_contract_name', 'contract_id']) {
+    assert.deepEqual(await ids(PEOPLE.none, { sort: `${field}:ASC` }), await ids(PEOPLE.none, { sort: `${field}:DESC` }), `sort on ${field}`);
+  }
+  const values = async (person: Person) => (await svc.summaryFilterValues({ fields: 'contract_name' }, as(runner, person))).contract_name;
+  for (const who of WITH_RIGHT) assert.deepEqual(await values(PEOPLE[who]), ['Aurora agreement', 'Zephyr agreement', null]);
+  assert.deepEqual(await values(PEOPLE.none), [null]);
+}
+
+async function testContractsOfALine(runner: QueryRunner, f: Fixture) {
+  const contracts: ContractsService = Object.create(ContractsService.prototype);
+  const read = (controller: any, id: string, person: Person) => controller.list(id, { ...person, tenant: { id: f.tenantId }, queryRunner: runner });
+  const routes: Array<[string, any, string]> = [
+    ['/budget-lines/:id/contracts', new BudgetLineContractsController(contracts), f.alpha],
+    ['/budget-lines/:id/contracts, CAPEX', new BudgetLineContractsController(contracts), f.bravo],
+    ['/spend-items/:id/contracts', new SpendItemContractsController(contracts), f.alpha],
+  ];
+  for (const [route, controller, id] of routes) {
+    for (const who of WITH_RIGHT) assert.match(JSON.stringify(await read(controller, id, PEOPLE[who])), NAMES, `${who}: ${route}`);
+    assert.deepEqual(await read(controller, id, PEOPLE.none), { items: null }, `${route}: not read, which is not "none"`);
+  }
+}
+
+function executors(person: Person) {
+  const policy = {
+    canReadEntityType: async (_context: unknown, entityType: string) => person.isAdmin || entityType === 'budget_lines' || !!(person.permissions as any)[entityType],
+    effectiveAccess: async () => ({ isAdmin: person.isAdmin, permissions: person.permissions }),
+  };
+  const args = (length: number) => Array.from({ length }, () => ({})) as any[];
+  const query = args(25);
+  query[1] = budgetReadService();
+  query[22] = realAllocationCalculator();
+  query[23] = policy;
+  const aggregate = args(23);
+  aggregate[1] = budgetReadService();
+  aggregate[21] = policy;
+  return { query: new (AiQueryExecutor as any)(...query) as AiQueryExecutor, aggregate: new (AiAggregateExecutor as any)(...aggregate) as AiAggregateExecutor };
+}
+
+async function testAssistant(runner: QueryRunner, f: Fixture) {
+  const context = () => ({ tenantId: f.tenantId, userId: USER, manager: runner.manager, isPlatformHost: false, surface: 'chat', authMethod: 'jwt', conversationId: randomUUID() }) as any;
+  const list = (person: Person, input: Record<string, unknown> = {}) => executors(person).query.execute(context(), { entity_type: 'budget_lines', ...input } as any) as Promise<any>;
+  for (const who of WITH_RIGHT) {
+    const all = await list(PEOPLE[who]);
+    assert.deepEqual(new Map(all.items.map((item: any) => [item.label, item.metadata.contract])).get('Alpha'), 'Zephyr agreement', who);
+    assert.ok(!(all.fields_withheld ?? []).some((entry: any) => entry.field === 'contract'), who);
+    const kept = await list(PEOPLE[who], { filters: { contract: ['Zephyr agreement'] } });
+    assert.deepEqual(kept.items.map((item: any) => item.label), ['Alpha'], who);
+  }
+  const blind = await list(PEOPLE.none);
+  assert.equal(blind.items.length, 4);
+  assert.doesNotMatch(JSON.stringify(blind), NAMES);
+  assert.ok(blind.fields_withheld.some((entry: any) => entry.field === 'contract' && /does not mean/.test(entry.reason)), 'the list says the contracts are not read');
+  const filtered = await list(PEOPLE.none, { filters: { contract: ['Zephyr agreement'] } });
+  assert.deepEqual([filtered.status, filtered.total, filtered.filters_ignored], ['invalid_filter', 0, ['contract']], 'a filter on a name tells nothing');
+  const sorted = await list(PEOPLE.none, { sort: { field: 'contract', direction: 'asc' } });
+  assert.deepEqual(sorted.sort_ignored, ['contract']);
+  const values = (person: Person) => executors(person).query.executeFilterValues(context(), { entity_type: 'budget_lines', fields: ['contract'] } as any).catch((error: unknown) => String(error)) as Promise<any>;
+  for (const who of WITH_RIGHT) assert.match(JSON.stringify(await values(PEOPLE[who])), NAMES, who);
+  assert.doesNotMatch(JSON.stringify(await values(PEOPLE.none)), NAMES);
+}
+
+void runSpecs('budget-list-contract-read', [
+  ['the rows name a contract to its readers, and say when one is not read', withFixture(testRows)],
+  ['sort, filters, values and search', withFixture(testSortFilterValuesAndSearch)],
+  ['the contracts of a line', withFixture(testContractsOfALine)],
+  ['the assistant', withFixture(testAssistant)],
+]);

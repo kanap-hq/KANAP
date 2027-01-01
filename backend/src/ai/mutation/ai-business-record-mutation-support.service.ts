@@ -35,6 +35,7 @@ import { BudgetLinesService } from '../../spend/budget-lines.service';
 import { lockBudgetLine } from '../../spend/budget-locks';
 import { BUDGET_LINE_PREFIX, BUDGET_NATURES, BudgetNature, naturesAnd } from '../../spend/budget-nature';
 import { parseItemNumber } from '../../common/parse-item-number';
+import { linkedModuleNotReadable, loadLinkedReads } from '../../common/relations/linked-reads';
 import { textOrNull } from '../../common/text-or-null';
 import { budgetLineReferenceNumbers, parseItemRef, resolveBudgetLine } from '../../common/resolve-item-id';
 import {
@@ -896,6 +897,11 @@ export class AiBusinessRecordMutationSupportService {
     catalog?: ClassificationCatalog,
     existing?: Record<string, unknown> | null,
   ): Promise<{ value: unknown; displayValue: string | null }> {
+    // The contract of a line is named to the readers of the contracts only: setting or clearing it,
+    // whose card shows the value before and after, needs that read, as on the screens.
+    const linked = field.kind === 'relation' ? field.relationTarget : undefined;
+    if (linked === 'contracts'
+      && !(await loadLinkedReads(context.manager, context.userId, context.tenantId))[linked]) throw linkedModuleNotReadable(linked);
     const nullable = this.normalizeNullableInput(rawValue, field);
     if (nullable.empty) {
       if (field.nullable) return { value: null, displayValue: null };

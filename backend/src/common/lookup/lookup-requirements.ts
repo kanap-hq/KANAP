@@ -142,10 +142,13 @@ export const BUSINESS_PROCESS_LOOKUP_ACCESS: LookupAccess = {
   pickers: [at('portfolio_requests', 'member'), at('applications', 'member')],
 };
 
-/** Contracts: linked from OPEX and CAPEX lines (Relations tab) and from an asset's support panel. */
+/**
+ * Contracts: linked from an asset's support panel. A budget line links them in its Relations tab,
+ * which shows its contracts to their readers only: they search with their own right.
+ */
 export const CONTRACT_LOOKUP_ACCESS: LookupAccess = {
   own: 'contracts',
-  pickers: [at('budget', 'member'), at('infrastructure', 'member')],
+  pickers: [at('infrastructure', 'member')],
 };
 
 export const USER_LOOKUP_READERS = lookupReaders(USER_LOOKUP_ACCESS);

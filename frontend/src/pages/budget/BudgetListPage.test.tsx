@@ -13,10 +13,10 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'test' }) }));
-const auth = vi.hoisted(() => ({ level: 'admin', limited: false, tasks: true }));
+const auth = vi.hoisted(() => ({ level: 'admin', limited: false, tasks: true, contracts: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({
   profile: { id: 'u-1' },
-  hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
+  hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && (resource !== 'contracts' || auth.contracts) && ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
   dataAccess: auth.limited ? { available: true, mode: 'limited', nodes: [], modules: ['budget'] } : null,
 }) }));
 const header = vi.hoisted(() => ({ props: null as any }));
@@ -194,6 +194,7 @@ describe('BudgetListPage', () => {
     auth.level = 'admin';
     auth.limited = false;
     auth.tasks = true;
+    auth.contracts = true;
     dialogs.bulk = dialogs.import = dialogs.export = dialogs.edit = dialogs.align = null;
     grid.mockReset();
     get.mockReset();
@@ -799,6 +800,17 @@ describe('BudgetListPage', () => {
     );
     expect(screen.getByText('contracts.outsideYourAccess')).toBeInTheDocument();
     expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('filters and sorts on the contract only for a person who reads the contracts', async () => {
+    await renderPage();
+    expect(column('contract_name')).not.toHaveProperty('filter');
+    expect(column('contract_name')).not.toHaveProperty('sortable');
+    cleanup();
+    grid.mockClear();
+    auth.contracts = false;
+    await renderPage();
+    expect(column('contract_name')).toMatchObject({ filter: false, sortable: false });
   });
 
   it('translates the allocation column and its filter, and keeps the server values', async () => {

@@ -114,7 +114,7 @@ Die Liste (unter **Budget > Budgetzeilen**) enthält die OPEX- und CAPEX-Zeilen 
 
 **Zusätzliche Spalten** (standardmäßig ausgeblendet, über die Spaltenauswahl umschaltbar):
 
-- **Vertrag**: Der neueste verknüpfte Vertragsname (verlinkt zum Vertrags-Arbeitsbereich)
+- **Vertrag**: Der neueste verknüpfte Vertragsname (verlinkt zum Vertrags-Arbeitsbereich). Ohne Leserecht auf Verträge zeigt eine Zeile mit Vertrag **Vertrag außerhalb Ihres Zugriffs**, und die Spalte hat weder Filter noch Sortierung
 - **Zuordnung**: Die Zuordnungsmethoden-Bezeichnung für das aktuelle Jahr (verlinkt zum Tab **Zuordnungen**)
 - **Aufgabe**: Der neueste Aufgabentitel (verlinkt zum Tab **Übersicht**, in dem sich der Aufgabenbereich befindet)
 - **Betragsspalten**: Jede angezeigte Budgetspalte für J-1, J, J+1 und J+2, unter den Namen, die Ihre Organisation gewählt hat. Die Überschrift nennt die Spalte, das Jahr relativ zu heute und das Kalenderjahr, zum Beispiel **Revision J+1 (2027)**. Ausgeblendete Spalten werden nicht angeboten

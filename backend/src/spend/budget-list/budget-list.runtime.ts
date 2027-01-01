@@ -33,6 +33,8 @@ export interface BudgetListRuntime {
    * not load `/accounts` before the reports moved to the server.
    */
   canReadAccounts: boolean;
+  /** False for a caller who does not read the contracts: the contract fields hold no value. */
+  canReadContracts: boolean;
   projects?: ProjectVisibility;
   tasks?: ProjectVisibility;
   /** The shown and frozen columns the `quantity_price` check reads (`budget-line-entry-check.ts`). */
@@ -48,6 +50,12 @@ export interface BudgetListRuntime {
 export interface BudgetListAccess {
   /** Reader of the accounts page or more: the consolidation fields hold values. */
   accounts: boolean;
+  /**
+   * Reader of the contracts: the contract of a line, its filter, its sort, its values and its search
+   * hold values. `false` withholds them (the row says `contract_hidden`); absent, a read made
+   * without the rights of a person keeps them.
+   */
+  contracts?: boolean;
   projects?: ProjectReader;
   /** Reader of the tasks: the latest task of a line, its filter and its sort hold values. */
   tasks?: ProjectReader;
@@ -59,7 +67,8 @@ const LEVEL_RANK: Record<string, number> = { reader: 1, contributor: 2, member: 
 export function budgetListAccess(ctx: BudgetReader | null | undefined): BudgetListAccess {
   const projects = projectReader(ctx);
   const tasks = taskReader(ctx);
-  return { ...(projects ? { projects } : {}), ...(tasks ? { tasks } : {}), accounts: ctx?.isAdmin === true || (LEVEL_RANK[ctx?.permissions?.accounts ?? ''] ?? 0) >= LEVEL_RANK.reader };
+  const reads = (resource: string) => ctx?.isAdmin === true || (LEVEL_RANK[ctx?.permissions?.[resource] ?? ''] ?? 0) >= LEVEL_RANK.reader;
+  return { ...(projects ? { projects } : {}), ...(tasks ? { tasks } : {}), accounts: reads('accounts'), contracts: reads('contracts') };
 }
 
 export interface RuntimeNeeds {
@@ -117,7 +126,7 @@ export async function loadBudgetRuntime(
   needs: RuntimeNeeds,
   access?: BudgetListAccess,
 ): Promise<BudgetListRuntime> {
-  const runtime: BudgetListRuntime = { scope, tenantId, currentYear, canReadAccounts: access?.accounts === true };
+  const runtime: BudgetListRuntime = { scope, tenantId, currentYear, canReadAccounts: access?.accounts === true, canReadContracts: access?.contracts !== false };
   if (access?.projects) runtime.projects = await access.projects(manager, tenantId);
   if (access?.tasks) runtime.tasks = await access.tasks(manager, tenantId);
   // The request transaction has one connection: a client runs one statement at a time, so these

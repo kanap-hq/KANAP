@@ -63,8 +63,8 @@ function testPinnedLists() {
   assert.deepEqual(lookupReaders(BUSINESS_PROCESS_LOOKUP_ACCESS), ['business_processes', 'portfolio_requests', 'applications'].map(r));
   assert.deepEqual(lookupSearchers(BUSINESS_PROCESS_LOOKUP_ACCESS), [r('business_processes'), m('portfolio_requests'), m('applications')]);
 
-  assert.deepEqual(lookupReaders(CONTRACT_LOOKUP_ACCESS), ['contracts', 'budget', 'infrastructure'].map(r));
-  assert.deepEqual(lookupSearchers(CONTRACT_LOOKUP_ACCESS), [r('contracts'), m('budget'), m('infrastructure')]);
+  assert.deepEqual(lookupReaders(CONTRACT_LOOKUP_ACCESS), ['contracts', 'infrastructure'].map(r), 'contracts: no budget (a line shows its contracts to their readers only)');
+  assert.deepEqual(lookupSearchers(CONTRACT_LOOKUP_ACCESS), [r('contracts'), m('infrastructure')]);
 
   // The routes carry these lists (the guard reads the handler's metadata).
   for (const [route, access] of LOOKUPS) {
@@ -202,8 +202,8 @@ async function testReaderVersusEditor() {
     };
 
     const roles: Array<[string, Record<string, Level>, Partial<Record<string, 'search' | 'ids' | 'none'>>, string?]> = [
-      ['budget reader', { budget: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [ACCOUNTS.name]: 'ids', [CONTRACTS.name]: 'ids', [PROCESSES.name]: 'none' }],
-      ['budget member', { budget: 'member' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'search', [ACCOUNTS.name]: 'search', [CONTRACTS.name]: 'search', [PROCESSES.name]: 'none' }],
+      ['budget reader', { budget: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [ACCOUNTS.name]: 'ids', [CONTRACTS.name]: 'none', [PROCESSES.name]: 'none' }],
+      ['budget member', { budget: 'member' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'search', [ACCOUNTS.name]: 'search', [CONTRACTS.name]: 'none', [PROCESSES.name]: 'none' }],
       ['infrastructure reader', { infrastructure: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [CONTRACTS.name]: 'ids', [ACCOUNTS.name]: 'none' }],
       ['infrastructure member', { infrastructure: 'member' }, { [SUPPLIERS.name]: 'search', [CONTRACTS.name]: 'search' }],
       ['applications reader', { applications: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [PROCESSES.name]: 'ids', [CONTRACTS.name]: 'none' }],

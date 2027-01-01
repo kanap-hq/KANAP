@@ -114,7 +114,7 @@ The list (at **Budget > Budget lines**) holds the OPEX and CAPEX lines together.
 
 **Additional columns** (hidden by default, toggle via the column chooser):
 
-- **Contract**: The latest linked contract name (links to the Contract workspace)
+- **Contract**: The latest linked contract name (links to the Contract workspace). Without a read of the contracts, a line that has one shows **Contract outside your access**, and the column has no filter or sort
 - **Allocation**: The allocation method label for the current year (links to the **Allocations** tab)
 - **Task**: The latest task title (links to the **Overview** tab, where the Tasks panel sits)
 - **Amount columns**: Every shown budget column for Y-1, Y, Y+1 and Y+2, under the names your organisation chose. The header gives the column, the year relative to today and the calendar year, for example **Revision Y+1 (2027)**. Hidden columns are not offered

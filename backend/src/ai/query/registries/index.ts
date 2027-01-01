@@ -229,6 +229,11 @@ const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { fam
       reason: 'The consolidation accounts are read with the right on accounts (Accounts, reader level), as the Consolidation accounts report, and this person does not have it. '
         + 'Tell them the consolidation accounts are not available to them, and do not report their lines as without a consolidation account.',
     },
+    contract: {
+      family: 'contracts',
+      reason: 'The contract of a budget line is read with the right on contracts at reader level, and this person does not have it. '
+        + 'Tell them the contracts of the lines are not available to them, and never report a line as without a contract.',
+    },
   },
 };
 

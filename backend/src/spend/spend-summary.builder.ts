@@ -318,8 +318,9 @@ export type BudgetSummaryRow = Record<string, any> & {
   latest_contract_item_number: number | null;
   latest_contract_name: string;
   /**
-   * A limited person's line whose direct contract or latest linked contract is out of access
-   * (spec §5.4 "Champ simple"): neither id nor name is then returned, the screen shows the label.
+   * The line has a contract the person does not read: a direct or linked contract out of a limited
+   * person's access (spec §5.4 "Champ simple"), or any contract for a person who does not read the
+   * contracts. Neither id nor name is then returned, the screen shows the label.
    */
   contract_hidden?: boolean;
   project_name: string | null;
@@ -896,7 +897,8 @@ export async function buildBudgetSummaryRows(
   const ownerById = new Map(owners.map((u) => [u.id, u]));
   const payingCompanyById = new Map(payingCompanies.map((c) => [c.id, c]));
 
-  const contracts: Array<{ item_id: string; contract_id: string; contract_item_number: number | null; contract_name: string }> = await manager.query(
+  const readsContracts = deps.access?.contracts !== false;
+  const contracts: Array<{ item_id: string; contract_id: string; contract_item_number: number | null; contract_name: string }> = !readsContracts ? [] : await manager.query(
     `SELECT DISTINCT ON (l.${config.contractLink.itemColumn})
             l.${config.contractLink.itemColumn} AS item_id, c.id AS contract_id, c.item_number AS contract_item_number, c.name AS contract_name
      FROM ${config.contractLink.table} l
@@ -910,10 +912,25 @@ export async function buildBudgetSummaryRows(
   // Data-scoped access (spec §5.4 "Champ simple"): the direct contract (`spend_items.contract_id`)
   // and the latest linked contract a limited person cannot read. `contract_spend_items` has no
   // policy, so a link whose contract the contract policy hides is a hidden contract; the direct
-  // column goes through the disclosure function. No query for an unscoped person.
+  // column goes through the disclosure function. No query for an unscoped person. A person who does
+  // not read the contracts reads none of them: each line that has one says so.
   const directContractHidden = new Set<string>();
   const linkedContractHidden = new Set<string>();
-  if (await isLimitedTransaction(manager)) {
+  if (!readsContracts) {
+    const held: Array<{ id: string; direct: boolean; linked: boolean }> = await manager.query(
+      `SELECT h.* FROM (
+         SELECT i.id, i.contract_id IS NOT NULL AS direct,
+                EXISTS (SELECT 1 FROM ${config.contractLink.table} l WHERE l.tenant_id = i.tenant_id AND l.${config.contractLink.itemColumn} = i.id) AS linked
+           FROM spend_items i
+          WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])${natureAnd('i', config.nature)}
+       ) h WHERE h.direct OR h.linked`,
+      [tenantId, itemIds],
+    );
+    for (const row of held) {
+      if (row.direct) directContractHidden.add(row.id);
+      if (row.linked) linkedContractHidden.add(row.id);
+    }
+  } else if (await isLimitedTransaction(manager)) {
     const direct: Array<{ id: string }> = await manager.query(
       `SELECT i.id FROM spend_items i
         WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND i.contract_id IS NOT NULL
@@ -1159,6 +1176,7 @@ function gridRow(
   for (const key of [...itemColumns, ...GRID_DERIVED_FIELDS, ...axisKeys]) lean[key] = row[key];
   if (row.latest_task !== undefined) lean.latest_task = row.latest_task ? { title: row.latest_task.title } : null;
   lean.versions = Object.fromEntries(GRID_VERSION_SLOTS.map((key) => [key, gridSlot(row.versions[key])]));
+  if (row.contract_hidden) lean.contract_hidden = true;
   Object.assign(lean, fte);
   return lean as BudgetSummaryRow;
 }
