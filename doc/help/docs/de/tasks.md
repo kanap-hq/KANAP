@@ -612,12 +612,16 @@ Für **status**, **priority_level** und **related_object_type** können Sie entw
 
 Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Priorität wird auch mit dem Namen gelesen, den der Bildschirm zeigt, in jeder der vier Sprachen. Ein unbekannter Wert wird abgelehnt, und die Meldung nennt die zulässigen Namen.
 
-### Abgleich und Updates
+### Abgleich und Updates { #matching-and-updates }
 
-Aufgaben werden nach **Titel + related_object_id** (Groß-/Kleinschreibung ignorierend) abgeglichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
+Aufgaben werden nach **Titel + verknüpftem Objekt** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
 
+- Eine Zeile findet die Aufgabe dieses Titels, die mit dem genannten Datensatz verknüpft ist: Zwei Projekte können je eine Aufgabe „Kickoff“ haben, im Arbeitsbereich wie in der Datei. Ein Titel, den nur Aufgaben anderer Datensätze tragen, legt eine neue Aufgabe an.
+- Eine Zeile mit leeren Zellen für das verknüpfte Objekt findet eine eigenständige Aufgabe dieses Titels oder legt eine an.
+- Enthält die Datei keine Spalte für das verknüpfte Objekt, findet der Titel allein die Aufgabe. Tragen mehrere Aufgaben diesen Titel, wird die Zeile abgelehnt und nennt sie: Fügen Sie die Spalten des verknüpften Objekts oder die Spalte `id` hinzu.
+- Um eine Aufgabe zu einem anderen Datensatz zu verschieben, geben Sie ihre `id` an.
 - `-` leert die Phase, die Quelle, die Kategorie, den Stream, das Unternehmen, die zugewiesene Person und die Labels.
-- `-` in den Spalten des verknüpften Objekts löst die Aufgabe, so wie die Wahl von **Eigenständig** unter **Verknüpft mit** auf dem Bildschirm.
+- `-` in den Spalten des verknüpften Objekts löst die Aufgabe, so wie die Wahl von **Eigenständig** unter **Verknüpft mit** auf dem Bildschirm. Ohne `id` darf nur eine Aufgabe diesen Titel tragen.
 - Titel, `id`, Status und Priorität können nicht geleert werden: `-` führt dort zur Ablehnung der Zeile, und die Meldung nennt die Spalte.
 
 Eine neue Aufgabe erhält die Standardwerte.

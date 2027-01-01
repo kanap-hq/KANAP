@@ -614,10 +614,14 @@ The system normalizes values automatically during import. A status or a priority
 
 ### Matching and updates
 
-Tasks are matched by **title + related_object_id** (case-insensitive). When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values.
+Tasks are matched by **title + related object**, ignoring upper and lower case and extra spaces. When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values.
 
+- A row finds the task of that title linked to the record it names: two projects may each have a "Kickoff", in the workspace as in the file. A title found only on tasks of other records creates a new task.
+- A row whose related object cells are empty finds a standalone task of that title, or creates one.
+- When the file has no related object column, the title alone finds the task. When several tasks have that title, the row is refused and names them: add the related object columns, or the `id` column.
+- To move a task to another record, give its `id`.
 - `-` clears the phase, the source, the category, the stream, the company, the assignee and the labels.
-- `-` in the related object columns detaches the task, as choosing **Standalone** in **Related to** does on screen.
+- `-` in the related object columns detaches the task, as choosing **Standalone** in **Related to** does on screen. Without an `id`, the title must belong to one task only.
 - The title, the `id`, the status and the priority cannot be cleared: `-` there refuses the row, and the message names the column.
 
 A new task gets the default values.

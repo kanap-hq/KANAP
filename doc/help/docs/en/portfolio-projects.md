@@ -525,7 +525,7 @@ If you can open the project but do not have Knowledge viewing rights, Kadratis w
 
 The file holds the projects the list shows, with its filters, its search and its sort. **Format**: **CSV** or **Excel (.xlsx)**, chosen in the dialog and remembered in your browser. The workbook holds the same columns as the CSV on one sheet, with numbers and dates as values Excel can sort and filter. The import reads either; in a workbook, it reads the first sheet. See [CSV and Excel files](csv-files.md).
 
-**Columns**: the file starts with `id` and `reference` (`PRJ-12`), then the columns follow the workspace, tab by tab. The import ignores `reference`.
+**Columns**: the file starts with `id` and `reference` (`PRJ-12`), then the columns follow the workspace, tab by tab. The import ignores `reference`. When several projects share the name of a row, the `id` column chooses one.
 
 Exports support:
 

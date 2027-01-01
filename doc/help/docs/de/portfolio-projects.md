@@ -526,7 +526,7 @@ Wenn Sie das Projekt öffnen können, aber keine Wissensanzeige-Rechte haben, sa
 
 Die Datei enthält die Projekte, die die Liste zeigt, mit ihren Filtern, ihrer Suche und ihrer Sortierung. **Format**: **CSV** oder **Excel (.xlsx)**, im Dialog gewählt und von Ihrem Browser gespeichert. Die Arbeitsmappe enthält dieselben Spalten wie die CSV-Datei auf einem Blatt, mit Zahlen und Datumsangaben als Werte, die Excel sortieren und filtern kann. Der Import liest beides; in einer Arbeitsmappe liest er das erste Blatt. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
-**Spalten**: Die Datei beginnt mit `id` und `reference` (`PRJ-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Der Import ignoriert `reference`.
+**Spalten**: Die Datei beginnt mit `id` und `reference` (`PRJ-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Der Import ignoriert `reference`. Tragen mehrere Projekte den Namen einer Zeile, wählt die Spalte `id` eines aus.
 
 Exporte unterstützen:
 

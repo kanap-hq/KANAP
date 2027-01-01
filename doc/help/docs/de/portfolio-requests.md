@@ -386,7 +386,7 @@ Mit anderen Worten, die Konvertierung löscht die Anfrage nicht. Sie befördert 
 
 Der Export enthält die Anfragen, die die Liste zeigt, mit ihren Filtern, ihrer Suche und ihrer Sortierung. **Format**: **CSV** oder **Excel (.xlsx)**, im Dialog gewählt und von Ihrem Browser gespeichert. Die Arbeitsmappe enthält dieselben Spalten wie die CSV-Datei auf einem Blatt, mit Zahlen und Datumsangaben als Werte, die Excel sortieren und filtern kann. Der Import liest beides; in einer Arbeitsmappe liest er das erste Blatt. Siehe [CSV- und Excel-Dateien](csv-files.md).
 
-**Spalten**: Die Datei beginnt mit `id` und `reference` (`REQ-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Der Import ignoriert `reference`.
+**Spalten**: Die Datei beginnt mit `id` und `reference` (`REQ-12`), dann folgen die Spalten dem Arbeitsbereich, Registerkarte für Registerkarte. Der Import ignoriert `reference`. Tragen mehrere Anfragen den Namen einer Zeile, wählt die Spalte `id` eine aus.
 
 **Leere Zellen und `-`**: Bei einer Anfrage, die die Datei aktualisiert, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn, auch den `purpose` und die `risks`. Siehe [Leere Zellen und `-`](csv-files.md#empty-cells-and-clearing).
 

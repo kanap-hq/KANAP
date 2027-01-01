@@ -526,7 +526,7 @@ Si puede abrir el proyecto pero no tiene derechos de visualización de Conocimie
 
 El archivo contiene los proyectos que muestra la lista, con sus filtros, su búsqueda y su orden. **Formato**: **CSV** o **Excel (.xlsx)**, elegido en el diálogo y recordado por su navegador. El libro contiene las mismas columnas que el CSV en una hoja, con los números y las fechas como valores que Excel puede ordenar y filtrar. La importación lee los dos; en un libro, lee la primera hoja. Consulte [Archivos CSV y Excel](csv-files.md).
 
-**Columnas**: el archivo empieza por `id` y `reference` (`PRJ-12`), y después las columnas siguen el espacio de trabajo, pestaña por pestaña. La importación ignora `reference`.
+**Columnas**: el archivo empieza por `id` y `reference` (`PRJ-12`), y después las columnas siguen el espacio de trabajo, pestaña por pestaña. La importación ignora `reference`. Cuando varios proyectos tienen el nombre de una fila, la columna `id` elige uno.
 
 Las exportaciones admiten:
 

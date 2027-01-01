@@ -549,7 +549,7 @@ Assets are matched by **name** (case-insensitive). When a match is found, an emp
 
 A new asset gets the default values.
 
-If you include the `id` column with a valid UUID, matching uses ID first, then falls back to name.
+If you include the `id` column with a valid UUID, matching uses ID first, then falls back to name. When several assets share the name of a row, the row is refused: add the `id` column to choose one.
 
 ### Derived fields
 

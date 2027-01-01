@@ -612,12 +612,16 @@ Pour **status**, **priority_level** et **related_object_type**, vous pouvez util
 
 Le système normalise les valeurs automatiquement lors de l'import. Un statut ou une priorité se lit aussi par le nom que l'écran affiche, dans chacune des quatre langues. Une valeur inconnue est refusée, et le message liste les noms acceptés.
 
-### Correspondance et mises à jour
+### Correspondance et mises à jour { #matching-and-updates }
 
-Les tâches sont identifiées par **titre + related_object_id** (insensible à la casse). Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
+Les tâches sont identifiées par **titre + objet lié**, sans tenir compte des majuscules ni des espaces en trop. Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
 
+- Une ligne retrouve la tâche de ce titre liée à la fiche qu'elle nomme : deux projets peuvent avoir chacun un « Kickoff », dans l'espace comme dans le fichier. Un titre porté seulement par des tâches d'autres fiches crée une nouvelle tâche.
+- Une ligne dont les cellules de l'objet lié sont vides retrouve une tâche autonome de ce titre, ou en crée une.
+- Quand le fichier n'a aucune colonne d'objet lié, le titre seul retrouve la tâche. Si plusieurs tâches ont ce titre, la ligne est refusée et les nomme : ajoutez les colonnes de l'objet lié, ou la colonne `id`.
+- Pour déplacer une tâche vers une autre fiche, donnez son `id`.
 - `-` efface la phase, la source, la catégorie, le stream, la société, le responsable (`assignee_email`) et les étiquettes.
-- `-` dans les colonnes de l'objet lié détache la tâche, comme le fait **Autonome** dans **Lié à** à l'écran.
+- `-` dans les colonnes de l'objet lié détache la tâche, comme le fait **Autonome** dans **Lié à** à l'écran. Sans `id`, une seule tâche doit porter ce titre.
 - Le titre, l'`id`, le statut et la priorité ne peuvent pas être effacés : `-` y fait refuser la ligne, et le message nomme la colonne.
 
 Une nouvelle tâche reçoit les valeurs par défaut.

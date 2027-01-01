@@ -547,7 +547,7 @@ Les actifs sont identifiés par **nom** (insensible à la casse). Lorsqu'une cor
 
 Un nouvel actif reçoit les valeurs par défaut.
 
-Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur le nom.
+Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur le nom. Quand plusieurs actifs portent le nom d'une ligne, la ligne est refusée : ajoutez la colonne `id` pour choisir lequel.
 
 ### Champs dérivés
 

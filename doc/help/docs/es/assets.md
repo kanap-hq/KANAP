@@ -549,7 +549,7 @@ Los activos se emparejan por **nombre** (sin distinguir mayúsculas). Cuando se 
 
 Un activo nuevo recibe los valores predeterminados.
 
-Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego el nombre como respaldo.
+Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego el nombre como respaldo. Cuando varios activos tienen el nombre de una fila, la fila se rechaza: añada la columna `id` para elegir uno.
 
 ### Campos derivados
 

@@ -549,7 +549,7 @@ Assets werden nach **Name** (Groß-/Kleinschreibung ignorierend) abgeglichen. We
 
 Ein neues Asset erhält die Standardwerte.
 
-Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf den Namen zurück.
+Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf den Namen zurück. Tragen mehrere Assets den Namen einer Zeile, wird die Zeile abgelehnt: Fügen Sie die Spalte `id` hinzu, um eines auszuwählen.
 
 ### Abgeleitete Felder
 

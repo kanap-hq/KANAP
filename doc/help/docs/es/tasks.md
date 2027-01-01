@@ -612,12 +612,16 @@ Para los campos **status**, **priority_level** y **related_object_type**, puede 
 
 El sistema normaliza automáticamente los valores durante la importación. Un estado o una prioridad también se lee por el nombre que muestra la pantalla, en cualquiera de los cuatro idiomas. Un valor desconocido se rechaza, y el mensaje lista los nombres aceptados.
 
-### Coincidencia y actualizaciones
+### Coincidencia y actualizaciones { #matching-and-updates }
 
-Las tareas se emparejan por **título + related_object_id** (sin distinción de mayúsculas). Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
+Las tareas se emparejan por **título + objeto relacionado**, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más. Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
 
+- Una fila encuentra la tarea de ese título vinculada al registro que nombra: dos proyectos pueden tener cada uno un «Kickoff», en el espacio como en el archivo. Un título que solo tienen tareas de otros registros crea una tarea nueva.
+- Una fila con las celdas del objeto relacionado vacías encuentra una tarea independiente de ese título, o la crea.
+- Cuando el archivo no tiene ninguna columna del objeto relacionado, el título solo encuentra la tarea. Si varias tareas tienen ese título, la fila se rechaza y las nombra: añada las columnas del objeto relacionado, o la columna `id`.
+- Para mover una tarea a otro registro, indique su `id`.
 - `-` borra la fase, el origen, la categoría, el flujo, la empresa, el asignado y las etiquetas.
-- `-` en las columnas del objeto relacionado desvincula la tarea, como al elegir **Independiente** en **Relacionado con** en la pantalla.
+- `-` en las columnas del objeto relacionado desvincula la tarea, como al elegir **Independiente** en **Relacionado con** en la pantalla. Sin `id`, solo una tarea debe tener ese título.
 - El título, el `id`, el estado y la prioridad no se pueden borrar: `-` en ellos rechaza la fila, y el mensaje nombra la columna.
 
 Una tarea nueva recibe los valores predeterminados.
