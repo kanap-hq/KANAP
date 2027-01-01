@@ -362,16 +362,8 @@ export class PrtgService {
     let response: Response;
     try {
       response = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
-    } catch (error: any) {
-      const name = String(error?.name || '');
-      if (name === 'TimeoutError' || name === 'AbortError') {
-        throw new PrtgApiError('timeout', `PRTG ${endpoint} request timed out after ${timeoutMs}ms.`, true);
-      }
-      throw new PrtgApiError(
-        'provider_unavailable',
-        `PRTG ${endpoint} request failed: ${sanitizePrtgText(String(error?.message || error || 'request failed'))}`,
-        true,
-      );
+    } catch (error) {
+      throw this.exchangeError(error, endpoint, timeoutMs);
     }
     if (isRedirectStatus(response.status)) {
       await response.body?.cancel().catch(() => undefined);
@@ -387,7 +379,8 @@ export class PrtgService {
       if (error instanceof StreamLimitError) {
         throw new PrtgApiError('invalid_response', `PRTG ${endpoint} response exceeds the 16 MB limit.`);
       }
-      throw error;
+      // The time limit still runs while the answer is read.
+      throw this.exchangeError(error, endpoint, timeoutMs);
     }
     if (!response.ok) {
       throw this.httpError(response.status, endpoint);
@@ -408,6 +401,19 @@ export class PrtgService {
       }
       throw new PrtgApiError('invalid_response', `PRTG ${endpoint} returned a non-JSON response.`);
     }
+  }
+
+  /** A failed exchange, before the answer or during it. */
+  private exchangeError(error: any, endpoint: string, timeoutMs: number): PrtgApiError {
+    const name = String(error?.name || '');
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      return new PrtgApiError('timeout', `PRTG ${endpoint} request timed out after ${timeoutMs}ms.`, true);
+    }
+    return new PrtgApiError(
+      'provider_unavailable',
+      `PRTG ${endpoint} request failed: ${sanitizePrtgText(String(error?.message || error || 'request failed'))}`,
+      true,
+    );
   }
 
   private httpError(status: number, endpoint: string): PrtgApiError {
