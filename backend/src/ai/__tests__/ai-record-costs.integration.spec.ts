@@ -388,7 +388,9 @@ async function testTheTimeZoneOfThePerson(): Promise<void> {
     const screen: any = json(await routeCosts(runner, s, 'member', 'projects', s.project, 'Europe/Paris'));
     const detail = await app.get(AiQueryExecutor).executeDetail(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
     const context = await app.get(AiEntityService).getEntityContext(ctx, { entity_type: 'projects', entity_id: 'PRJ-1' });
-    assert.deepEqual(screen.totals.map((entry: any) => [entry.year, entry.actual]), [[Y, 500]], 'the screen counts the hours in Y');
+    // Paris may already be in the year after Y (UTC): that year then shows too, without any hours.
+    const worked = screen.totals.filter((entry: any) => entry.actual !== 0);
+    assert.deepEqual(worked.map((entry: any) => [entry.year, entry.actual]), [[Y, 500]], 'the screen counts the hours in Y');
     assertSameFigures(detail.cost, screen, 'the detail in the person\'s time zone');
     assertSameFigures(context.cost, screen, 'the context in the person\'s time zone');
   });

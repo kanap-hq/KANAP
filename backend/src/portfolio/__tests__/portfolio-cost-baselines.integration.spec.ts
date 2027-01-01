@@ -16,7 +16,7 @@ import { applyDataAccess } from '../../data-access/data-access';
 import { PortfolioProjectsCrudService } from '../services/portfolio-projects-crud.service';
 import { PortfolioStatusService } from '../services/portfolio-status.service';
 import { PortfolioCostBaselinesService, type ProjectCosts } from '../portfolio-cost-baselines.service';
-import { costsService } from './costs.fixtures';
+import { costsService as realCostsService } from './costs.fixtures';
 
 // The budget of a project and its variance, on a real database, every figure set by hand.
 // One transaction, rolled back.
@@ -45,6 +45,14 @@ import { costsService } from './costs.fixtures';
 // @database-spec: opens the data-source, so run-ci-tests.js runs this file on a database lane.
 
 const TODAY = '2026-10-01';
+
+/** The costs service on TODAY: a budget frozen by a move reads the clock, like the routes. */
+function costsService(runner: QueryRunner) {
+  const costs = realCostsService(runner);
+  const whole = costs.wholeProjectCosts.bind(costs);
+  costs.wholeProjectCosts = (tenantId, projectId, opts) => whole(tenantId, projectId, { today: TODAY, ...opts });
+  return costs;
+}
 
 type World = {
   tenantId: string;
