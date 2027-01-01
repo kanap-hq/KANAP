@@ -265,10 +265,14 @@ export class PortfolioProjectsCrudService extends PortfolioProjectsBaseService {
       // applications and assets, and the request the project came from: named only to a reader
       // of every record of the family.
       const linked = opts?.linked;
+      // The title of a task created in the project: for a reader of its tasks, those a Business
+      // Contributor takes part in being the ones of a project they take part in.
+      const readsTasks = linked?.reads.tasks === true && (await idsInScope(mg, 'projects', [id], linked.taskScope)).has(id);
       result.activities = withCountedLinkChanges(await budgetLineActivitiesForReader(mg, activities, opts?.readsBudget === true), {
         applications: readsPartOf(linked?.reads, 'applications', linked?.applicationScope),
         assets: readsPartOf(linked?.reads, 'assets'),
         created_from_request: readsPartOf(linked?.reads, 'requests', linked?.requestScope),
+        task_created: !readsTasks,
       });
       const creators = await resolveRecordCreators(mg, 'portfolio_projects', [id]);
       result.created_by_name = creators.get(id) ?? null;

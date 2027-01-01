@@ -16,10 +16,11 @@ import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import ChipToggleBar, { ChipToggleContextLine } from '../../../components/ChipToggleBar';
 import { compactSelectMenuProps, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../../theme/formSx';
 import type { InterfaceDetail } from '../components/interface-workspace/types';
-import { applyChange, editor, getFlow, legName, messageSelection, previewChange, relayName, type Flow, type Pair, type Messages } from '../components/interface-flow/flow';
+import { applyChange, editor, getFlow, legName, messageSelection, previewChange, relayName, type Flow, type Messages } from '../components/interface-flow/flow';
 import { groupName, isDefault, mapping, matches, newRule, path, ruleValues } from '../components/interface-flow/mapping';
 import { useEditorChanges } from '../components/interface-flow/useEditorChanges';
 import MappingSections from '../components/interface-flow/MappingSections';
+import { MappingEffects, type MappingEffect } from '../components/interface-flow/MappingEffects';
 import RuleDialog from '../components/interface-flow/RuleDialog';
 import { MessageDialog } from '../components/interface-flow/MessagePanel';
 export { RuleEnvironmentsField } from '../components/interface-flow/RuleDialog';
@@ -35,7 +36,7 @@ type Props = {
 type Message = Messages['items'][number];
 type Loaded = { set: Message; sets: Message[]; groups: Group[]; rules: Rule[]; graph: Flow; bindings: InterfaceBinding[] };
 type GroupEdit = { title: string; description?: string | null; id?: string };
-type Preview = { fingerprint: string; effects: { instance_id: string | null; added: Pair[]; review: Pair[] }[] };
+type Preview = { fingerprint: string; effects: MappingEffect[] };
 const columns = { operation_label: 'operation', lifecycle_label: 'lifecycle', environment_scope_label: 'environments' };
 const storage = 'kanap.interfaces.mappingRuleColumns.hidden';
 function hiddenColumns(): string[] {
@@ -171,7 +172,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
   const create = canManage && current?.messages &&
     <Button variant={loaded ? 'action' : 'action-primary'} startIcon={<Add />} onClick={() => editMessage('create')}>{t(editor + 'newMessage')}</Button>;
   const dialog = action && current?.messages && <MessageDialog interfaceId={interfaceId} action={action} catalog={current.messages}
-    graph={current} message={action === 'create' ? undefined : current.messages.items.find(m => m.id === loaded?.set.id)}
+    graph={current} bindings={loaded?.bindings} message={action === 'create' ? undefined : current.messages.items.find(m => m.id === loaded?.set.id)}
     onClose={() => editMessage(undefined)} onApplied={selectMessage} />;
   if (!loaded) return empty ? <Stack spacing={1.5} alignItems="flex-start">
     {error && <Alert severity="error">{error}</Alert>}
@@ -187,7 +188,6 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     const target = outputs.length === 1 ? outputs[0].id : '';
     edit(newRule(rules, graph, target, group));
   };
-  const name = (id: string) => legName(t, graph.legs.find(l => l.id === id));
   const count = (id?: string) => rules.filter(r => (r.group_id || '') === (id || '')).length;
   const changeColumns = (next: string[]) => {
     hide(next);
@@ -297,11 +297,7 @@ export default forwardRef<InterfaceMappingTabHandle, Props>(function InterfaceMa
     </KanapDialog>}
     {review && <KanapDialog open title={t(editor + 'review')} onClose={() => ask(undefined)}
       saveLabel={t(mapping + 'apply')} onSave={async () => { await save(); }} saveLoading={busy} closeDisabled={busy}>
-      {review.preview.effects.map(effect => <Box key={effect.instance_id || '*'}>
-        {effect.instance_id && <Box sx={{ fontWeight: 500 }}>{environmentLabel(t, bindings.find(b => b.interface_instance_id === effect.instance_id)?.environment || '')}</Box>}
-        {(['added','review'] as const).map(k => effect[k].map(p =>
-          <Box key={p.input_leg_id + p.output_leg_id}>{t(editor + (k === 'review' ? 'reviewInputs' : 'newInput'))} · {name(p.input_leg_id)} → {name(p.output_leg_id)}</Box>))}
-      </Box>)}
+      <MappingEffects effects={review.preview.effects} graph={graph} bindings={bindings} />
     </KanapDialog>}
   </Stack>;
 });

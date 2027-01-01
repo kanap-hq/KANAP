@@ -146,7 +146,7 @@ async function run() {
     const { TaskTimeEntriesService } = require('../../tasks/task-time-entries.service');
     const { PortfolioCapacityReportService } = require('../services/portfolio-capacity-report.service');
     const { openRoadmap } = require('../services/portfolio-planning-reading');
-    const timeEntries = await app.get(TaskTimeEntriesService).listForProject(seenProject, { manager: runner.manager });
+    const timeEntries = await app.get(TaskTimeEntriesService).listForProject(seenProject, { manager: runner.manager, accessScope: undefined });
     assert.deepEqual(timeEntries.map((row: any) => row.task_item_number), [1], 'project time: the task number of each entry');
     assert.deepEqual((await dashboard.getMyLeadershipProjects('5', bc)).map((row: any) => row.item_number), [1], 'projects I lead: their numbers');
     // The reader of PRJ-1 contributes to PRJ-2's team: their contributions name PRJ-2 only.

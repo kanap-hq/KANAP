@@ -280,6 +280,8 @@ describe('AgentWorkspacePage header', () => {
     expect(screen.getByText('Payroll agent')).toBeInTheDocument();
     expect(screen.getByText('Drafts first replies')).toBeInTheDocument();
     expect(document.querySelector('.editable-title-cue')).toBeNull();
+    // The test of a ticket is refused to a reader: it is not offered.
+    expect(screen.queryByRole('button', { name: 'Run test' })).not.toBeInTheDocument();
   });
 });
 

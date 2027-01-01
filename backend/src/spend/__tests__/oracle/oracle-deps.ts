@@ -15,7 +15,7 @@ export function realAllocationCalculator(fxRates?: FxRateService): AllocationCal
 /**
  * The real FX service and the list's own allocation calculator, built without Nest: every
  * read they make goes through the manager the caller passes, so both engines read the same
- * transaction.
+ * transaction. The caller reads the tasks of the lines, and neither projects nor accounts.
  */
 export function realSummaryDeps(_scope: Pick<SummaryScopeConfig, 'scope'>): SummaryDeps {
   const fxRates = new FxRateService(undefined as any, new CurrencySettingsService(undefined as any, undefined as any));
@@ -23,5 +23,6 @@ export function realSummaryDeps(_scope: Pick<SummaryScopeConfig, 'scope'>): Summ
     fxRates,
     // The calculator converts the turnovers into the reporting currency with the same rates.
     allocationCalculator: realAllocationCalculator(fxRates),
+    access: { accounts: false, tasks: async () => 'all' },
   };
 }

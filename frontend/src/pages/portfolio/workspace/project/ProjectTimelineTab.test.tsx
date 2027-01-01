@@ -18,10 +18,11 @@ import {
   PHASE_TEXT_CHROME,
 } from './timelineColumns';
 
-const auth = vi.hoisted(() => ({ tasksMember: false, roadmap: false }));
+const auth = vi.hoisted(() => ({ tasksReader: true, tasksMember: false, roadmap: false }));
 vi.mock('../../../../auth/AuthContext', () => ({
   useAuth: () => ({
     hasLevel: (resource: string, level: string) => (auth.tasksMember && resource === 'tasks' && level === 'member')
+      || (auth.tasksReader && resource === 'tasks' && level === 'reader')
       || (auth.roadmap && (resource === 'portfolio_planning' || resource === 'portfolio_projects') && level === 'reader'),
   }),
 }));
@@ -184,12 +185,28 @@ describe('ProjectTimelineTab task creation', () => {
     await i18n.changeLanguage('fr');
   });
 
-  it('hides the new task entry without the tasks member right', async () => {
+  it('shows the tasks of a phase but changes and adds none without the tasks member right', async () => {
     auth.tasksMember = false;
-    renderTimeline();
+    renderTimeline({ tasks: TASKS });
 
-    await openPhaseMenu();
-    expect(screen.queryByText('New task')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Add task to phase' })).toBeDisabled();
+    fireEvent.click(await screen.findByLabelText('Show tasks'));
+    const row = (await screen.findByRole('link', { name: 'Write the specification' })).closest('tr') as HTMLElement;
+    expect(within(row).getByRole('combobox')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows the phases without their tasks, and asks for none, without the tasks right', async () => {
+    auth.tasksMember = false;
+    auth.tasksReader = false;
+    try {
+      renderTimeline({ tasks: TASKS });
+      expect(await screen.findByDisplayValue('Cadrage')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Show tasks')).toBeNull();
+      expect(screen.queryByLabelText('Expand all')).toBeNull();
+      expect(get).not.toHaveBeenCalledWith('/portfolio/projects/project-1/tasks');
+    } finally {
+      auth.tasksReader = true;
+    }
   });
 
   it('shows the new task entry with the tasks member right', async () => {

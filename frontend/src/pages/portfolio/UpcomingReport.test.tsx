@@ -266,6 +266,15 @@ describe('UpcomingReport', () => {
     expect(starts.querySelector('.ag-root-wrapper')).toBeNull();
   });
 
+  it('leaves the tasks block out without the tasks right, and says why', async () => {
+    mockApi({ ...report(), tasks: null });
+    renderReport();
+    expect(await screen.findByText('You do not have access to tasks.')).toBeTruthy();
+    expect(screen.queryByText('Tasks due')).toBeNull();
+    expect(screen.queryByText('No task due')).toBeNull();
+    expect(section('projectEnds')).toBeTruthy();
+  });
+
   it('sends the project and team filters and carries them in every link', async () => {
     mockApi(report());
     renderReport('/portfolio/reports/upcoming?projectIds=p-1&teamIds=team-1');

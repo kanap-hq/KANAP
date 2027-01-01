@@ -3,6 +3,7 @@ import { inTenant } from '../../execution/ai-tenant-execution.service';
 import { createHash } from 'crypto';
 import { PRODUCT_NAME } from '../../../config/product';
 import { AiSettingsService } from '../../ai-settings.service';
+import { glpiItemRefusal } from '../../glpi/glpi-errors';
 import { GlpiService } from '../../glpi/glpi.service';
 import { GlpiAssignableGroup, GlpiCategory, GlpiConnectionOverrides, GlpiTechnician, GlpiTicket, GlpiTicketFollowup, GlpiTicketGroupAssociation, GlpiTicketUserAssociation } from '../../glpi/glpi.types';
 import { classificationContextWithoutCatalogue } from './ticket-classification';
@@ -58,6 +59,7 @@ import {
   TicketReferenceCatalogKind,
   TicketReferenceEnums,
 } from './provider.types';
+import { skippedItem } from './skipped-item';
 import { MAX_INTERNAL_NOTE_CHARS, MAX_PUBLIC_REPLY_CHARS, noteBodyIsUnsafe, normalizeReason } from './ticket-safety';
 import { HTML_TAGS } from '../../../common/text-scan';
 
@@ -428,7 +430,8 @@ function mapError<T>(error: unknown): AdapterResult<T> {
   if (normalized.includes('token') || normalized.includes('unauthorized') || normalized.includes('login')) {
     return providerError<T>('unauthorized', message, false);
   }
-  if (normalized.includes('forbidden')) {
+  // GLPI names the right the account's profile lacks with this code, whatever its language.
+  if (normalized.includes('forbidden') || normalized.includes('error_right_missing')) {
     return providerError<T>('forbidden', message, false);
   }
   if (normalized.includes('timeout') || normalized.includes('timed out')) {
@@ -438,6 +441,15 @@ function mapError<T>(error: unknown): AdapterResult<T> {
     return providerError<T>('invalid_response', message, false);
   }
   return providerError<T>('provider_unavailable', message, true);
+}
+
+/** Once the session is open, a refusal of the requested item alone is no failure of GLPI. */
+function skippingRefusedItem<S, T>(read: (session: S) => Promise<AdapterResult<T>>): (session: S) => Promise<AdapterResult<T>> {
+  return (session) => read(session).catch((error) => {
+    const reason = glpiItemRefusal(error);
+    if (!reason) throw error;
+    return skippedItem<T>(reason, error.message);
+  });
 }
 
 function attachmentIdFromTarget(target: string, source: TicketAttachmentRef['source'], sourceNoteId: string | null, index: number): string | null {
@@ -954,7 +966,11 @@ export class GlpiTicketingProvider implements TicketingProvider {
       return providerError<TicketAttachmentReadResult>('malformed_config', 'GLPI attachment target is required.', false);
     }
     const source = input.source === 'ticket_note' ? 'ticket_note' : 'ticket_description';
-    return this.withSession(context, async (session) => {
+    return this.withSession(context, skippingRefusedItem(async (session) => {
+      // The address comes from the text of the ticket: only a document of this ticket is read.
+      if (!await this.glpi.documentBelongsToTicket(session, target, ticketId, normalizeTicketId(input.sourceNoteId ?? ''))) {
+        return skippedItem<TicketAttachmentReadResult>('not_linked', `This image is not attached to GLPI ticket ${ticketId}.`);
+      }
       const document = await this.glpi.fetchDocument(session, target);
       const attachment = toTicketAttachmentRef(target, source, {
         sourceNoteId: input.sourceNoteId ?? null,
@@ -981,7 +997,7 @@ export class GlpiTicketingProvider implements TicketingProvider {
           },
         }),
       ]);
-    });
+    }));
   }
 
   async listTicketsForScope(

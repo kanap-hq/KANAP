@@ -5,12 +5,12 @@ import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
  * The fields of a list or an aggregate that name another module's records and follow a Business
- * Contributor's participation: the task's and the incident's linked applications, and the phase and
- * classification of the task's project (their column, their filter, their sort and their group).
+ * Contributor's participation: the task's and the incident's linked applications, the incident's
+ * count of tasks, and the phase and classification of the task's project (their column, their filter, their sort and their group).
  */
-const PARTICIPATION_LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects'>>> = {
+const PARTICIPATION_LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects' | 'tasks'>>> = {
   tasks: { application: 'applications', phase: 'projects', project_stream: 'projects', project_category: 'projects' },
-  incidents: { application: 'applications' },
+  incidents: { application: 'applications', task_count: 'tasks' },
 };
 
 /** The other names a call may give the linked application field (the registries' aliases). */
@@ -61,6 +61,12 @@ export const AI_TASK_CONVERTED_REQUEST_WITHHELD: AiWithheldField = {
   reason: 'This task was converted into a request this person cannot read (converted_request_hidden: true). '
     + 'Say that the task is converted into a request, give neither the reference nor the name of that request, '
     + 'and never say that the task is not converted.',
+};
+
+/** The tasks of a project, for a person who does not read the tasks (project context). */
+export const AI_RECORD_TASKS_WITHHELD: AiWithheldField = {
+  field: 'project_tasks',
+  reason: 'This person does not read tasks (Tasks, reader level): the tasks of this project and the count of each phase are withheld, which does not mean there are none.',
 };
 
 /** Two lists of withheld or partial fields as one, each field once. */

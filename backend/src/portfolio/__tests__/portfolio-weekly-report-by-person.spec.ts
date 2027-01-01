@@ -110,15 +110,15 @@ async function run() {
 
   const { manager, calls } = stub(rows, hours, people);
   const svc = new PortfolioWeeklyReportService();
-  const result = await svc.list(baseQuery, { manager });
+  const result = await svc.list(baseQuery, { tasks: {}, manager });
 
   const byPerson = result.byPerson;
   assert.ok(byPerson, 'person mode returns the by-person block');
 
   // The by-type lists are untouched: they still carry every row.
-  assert.equal(result.tasks.created.length, 2);
-  assert.equal(result.tasks.modified.length, 2);
-  assert.equal(result.tasks.closed.length, 2);
+  assert.equal(result.tasks!.created.length, 2);
+  assert.equal(result.tasks!.modified.length, 2);
+  assert.equal(result.tasks!.closed.length, 2);
 
   const teams = byPerson!.teams;
   assert.deepEqual(teams.map((team) => team.teamName), ['Operations', null], 'no team comes last');
@@ -160,9 +160,9 @@ async function run() {
   const sumOf = (key: 'created' | 'modified' | 'closed') =>
     teams.reduce((total, team) => total + team.totals[key], 0) + byPerson!.unassigned[key].length;
 
-  assert.equal(sumOf('created'), result.tasks.created.length, 'created by person plus unassigned = created');
-  assert.equal(sumOf('closed'), result.tasks.closed.length, 'closed by person plus unassigned = closed');
-  assert.ok(sumOf('modified') >= result.tasks.modified.length, 'modified may exceed: several actors');
+  assert.equal(sumOf('created'), result.tasks!.created.length, 'created by person plus unassigned = created');
+  assert.equal(sumOf('closed'), result.tasks!.closed.length, 'closed by person plus unassigned = closed');
+  assert.ok(sumOf('modified') >= result.tasks!.modified.length, 'modified may exceed: several actors');
   assert.equal(sumOf('modified'), 3, 'one task counted twice, one unassigned');
 
   /* ---------------------------------------------------------------- */
@@ -193,7 +193,7 @@ async function run() {
   /* ---------------------------------------------------------------- */
 
   const plain = stub(rows, hours, people);
-  const typeResult = await svc.list({ ...baseQuery, groupBy: 'type' }, { manager: plain.manager });
+  const typeResult = await svc.list({ ...baseQuery, groupBy: 'type' }, { tasks: {}, manager: plain.manager });
   assert.equal(typeResult.byPerson, undefined, 'by type returns no person block');
   assert.equal(plain.calls.length, 3, 'by type reads no person statement');
   assert.ok(!plain.calls[2].sql.includes('creator_user_id'), 'the person columns are person mode only');
@@ -203,7 +203,7 @@ async function run() {
   /* ---------------------------------------------------------------- */
 
   const exportStub = stub(rows, hours, people);
-  const csv = await svc.exportCsv(baseQuery, { manager: exportStub.manager, language: 'en' });
+  const csv = await svc.exportCsv(baseQuery, { tasks: {}, manager: exportStub.manager, language: 'en' });
   assert.ok(csv.content.includes('Tasks by person'));
   assert.ok(csv.content.includes('Team,Person,List,Reference,Task name'));
   assert.ok(csv.content.includes('Operations,Thomas Berger,Created,T-1,'));
@@ -215,20 +215,20 @@ async function run() {
   assert.ok(csv.content.includes('Requests created'), 'requests and projects are untouched');
 
   // The words, the days and the separator follow the screen language.
-  const french = (await svc.exportCsv(baseQuery, { manager: stub(rows, hours, people).manager, language: 'fr' })).content;
+  const french = (await svc.exportCsv(baseQuery, { tasks: {}, manager: stub(rows, hours, people).manager, language: 'fr' })).content;
   assert.ok(french.includes('Tâches par personne'), 'French: the block title');
   assert.ok(french.includes('Équipe;Personne;Liste;Référence;Nom de la tâche'), 'French: the headers');
   assert.ok(french.includes('Operations;Thomas Berger;Créations;T-1;'), 'French: the list');
   assert.ok(french.includes(';Non affectées;Clôtures;T-4;'), 'French: unassigned');
   assert.ok(french.includes(';15/09/2026') && !french.includes('2026-09-15'), 'French: the days');
   assert.ok(french.includes('Demandes créées'), 'French: the request block');
-  const german = (await svc.exportCsv(baseQuery, { manager: stub(rows, hours, people).manager, language: 'de' })).content;
+  const german = (await svc.exportCsv(baseQuery, { tasks: {}, manager: stub(rows, hours, people).manager, language: 'de' })).content;
   assert.ok(german.includes('Team;Person;Liste;Referenz;Aufgabenname') && german.includes(';15.09.2026'), 'German');
-  const spanish = (await svc.exportCsv(baseQuery, { manager: stub(rows, hours, people).manager, language: 'es' })).content;
+  const spanish = (await svc.exportCsv(baseQuery, { tasks: {}, manager: stub(rows, hours, people).manager, language: 'es' })).content;
   assert.ok(spanish.includes('Equipo;Persona;Lista;Referencia;Nombre de la tarea') && spanish.includes('Tareas por persona'), 'Spanish');
 
   // The XLSX follows it too: sheet names, headers, list words and days.
-  const xlsx = await svc.exportXlsx(baseQuery, null, { manager: stub(rows, hours, people).manager, language: 'fr' });
+  const xlsx = await svc.exportXlsx(baseQuery, null, { tasks: {}, manager: stub(rows, hours, people).manager, language: 'fr' });
   const zip = new AdmZip(xlsx.content);
   const workbook = zip.readAsText('xl/workbook.xml');
   assert.ok(workbook.includes('name="Tâches"') && workbook.includes('name="Demandes"'), 'French sheet names');
@@ -250,11 +250,11 @@ async function run() {
     zip.readAsText('[Content_Types].xml').includes('<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'),
     'French XLSX: styles content type',
   );
-  const englishXlsx = await svc.exportXlsx(baseQuery, null, { manager: stub(rows, hours, people).manager, language: 'en' });
+  const englishXlsx = await svc.exportXlsx(baseQuery, null, { tasks: {}, manager: stub(rows, hours, people).manager, language: 'en' });
   assert.ok(new AdmZip(englishXlsx.content).readAsText('xl/styles.xml').includes('formatCode="yyyy-mm-dd"'), 'English XLSX: ISO date format');
 
   const typeExport = stub(rows, hours, people);
-  const typeCsv = await svc.exportCsv({ ...baseQuery, groupBy: 'type' }, { manager: typeExport.manager });
+  const typeCsv = await svc.exportCsv({ ...baseQuery, groupBy: 'type' }, { tasks: {}, manager: typeExport.manager });
   assert.ok(typeCsv.content.includes('Tasks created'));
   assert.ok(!typeCsv.content.includes('Tasks by person'));
 

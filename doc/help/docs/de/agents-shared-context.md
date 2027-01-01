@@ -29,7 +29,7 @@ Ein Profil bündelt drei Dinge:
 - Eine optionale **Beschreibung** für Ihre eigenen Zwecke, zum Beispiel „Unternehmensweiter IT-Kontext für Helpdesk-Agenten".
 - Einen Satz **Kontextzeilen**: eine kurze Hintergrundzeile pro Zeile. Jede Zeile ist eine einzelne Anweisung oder ein Fakt zu Ihrer Umgebung. Typische Zeilen lauten „Die meisten Benutzer verwenden verwaltete Laptops." oder „Niemals nach Passwörtern fragen."
 
-Betrachten Sie die Zeilen als dauerhafte Hinweise und nicht als Wissensdatenbank. Gute Zeilen sind die Art von Dingen, die Sie einem neuen Techniker am ersten Tag mitgeben würden: wie die Umgebung aufgesetzt ist, welchen Ton man anschlagen sollte und harte „Niemals tun"-Regeln. Sie beeinflussen die Phasen, in denen der Agent entscheidet, was zu tun ist, und in denen er die Antwort entwirft, ohne dass Sie sie für jeden Agenten wiederholen müssen.
+Betrachten Sie die Zeilen als dauerhafte Hinweise und nicht als Nachschlagewerk. Gute Zeilen sind die Art von Dingen, die Sie einem neuen Techniker am ersten Tag mitgeben würden: wie die Umgebung aufgesetzt ist, welchen Ton man anschlagen sollte und harte „Niemals tun"-Regeln. Sie beeinflussen die Phasen, in denen der Agent entscheidet, was zu tun ist, und in denen er die Antwort entwirft, ohne dass Sie sie für jeden Agenten wiederholen müssen.
 
 ---
 

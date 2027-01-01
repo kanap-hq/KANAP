@@ -17,10 +17,11 @@ export async function readMiddleware(manager: EntityManager, tenantId: string, i
   const result = new Map<string, MiddlewareApplication[]>();
   if (!ids.length) return result;
   // One table at a time by ids: joined, a planner with stale statistics reads the workspace's links for each interface.
-  const routed: string[] = (await manager.query(
-    `SELECT i.id FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[]) AND (i.integration_route_type = 'via_middleware'
-       OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.leg_type = 'load' AND l.target_application_id IS NOT NULL))`,
-    [tenantId, ids])).map((row: { id: string }) => row.id);
+  const loading = new Set((await manager.query(`SELECT l.interface_id AS id FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])
+    AND l.leg_type = 'load' AND l.target_application_id IS NOT NULL`, [tenantId, ids])).map((row: { id: string }) => row.id));
+  const routed: string[] = (await manager.query(`SELECT i.id, i.integration_route_type = 'via_middleware' AS header FROM interfaces i
+    WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, [tenantId, ids]))
+    .flatMap((row: { id: string; header: boolean | null }) => (row.header || loading.has(row.id) ? [row.id] : []));
   const links: Array<{ interface_id: string; application_id: string }> = routed.length ? await manager.query(
     'SELECT im.interface_id, im.application_id FROM interface_middleware_applications im WHERE im.tenant_id = $1 AND im.interface_id = ANY($2::uuid[])',
     [tenantId, routed]) : [];

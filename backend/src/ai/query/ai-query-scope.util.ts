@@ -99,6 +99,18 @@ export async function resolveAiParticipationAccessScope(
 }
 
 /**
+ * The tasks of a record the person reads: `tasks` false without the tasks right, `taskScope` a
+ * Business Contributor's participation (`tasks/record-tasks-access.ts`, as the record's page).
+ */
+export async function resolveAiRecordTasks(
+  context: AiExecutionContextWithManager,
+  canRead: (entityType: 'tasks') => Promise<boolean>,
+): Promise<{ tasks: boolean; taskScope?: ParticipationAccessScope }> {
+  if (!(await canRead('tasks'))) return { tasks: false };
+  return { tasks: true, taskScope: await resolveAiParticipationAccessScope(context, 'tasks') };
+}
+
+/**
  * The incident register viewer, memoized for the life of one AI execution
  * context: search, list, detail, filter values, aggregates and task mutations
  * all ask the same question for the same user, and each answer costs one role

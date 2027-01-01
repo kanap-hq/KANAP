@@ -54,7 +54,7 @@ async function seedTechnologies(runner: QueryRunner, tag: string): Promise<TechS
     elsewhere: await technology(5, 'Redis', 'database'),
   };
   await install(servers.etl1, tech.sql, await version(tech.sql, '2019', '2020-01-14'));
-  await install(servers.esx, tech.vsphere, await version(tech.vsphere, '8', '2027-10-11'));
+  await install(servers.esx, tech.vsphere, await version(tech.vsphere, '8', '2098-10-11'));
   await install(servers.etl1, tech.tomcat, null);
   await install(other, tech.elsewhere, null);
   await declare(tech.tomcat);
@@ -144,7 +144,7 @@ async function testSupportEndMatchesTheReport() {
     assert.equal(tab(seed.tech.sql).support_end, later, 'the extended end, the standard one has passed');
     assert.deepEqual(
       [tab(seed.tech.vsphere).support_end, tab(seed.tech.vsphere).support_state, tab(seed.tech.vsphere).extended_support_end],
-      ['2027-10-11', 'supported', null],
+      ['2098-10-11', 'supported', null],
       'still supported: its standard end',
     );
     assert.deepEqual([tab(seed.tech.tomcat).support_end, tab(seed.tech.tomcat).support_state], [null, null], 'no version, no end');

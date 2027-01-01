@@ -528,7 +528,7 @@ export function workItemInProgress(workItem: AiAgentControlWorkItem): boolean {
   return ['queued', 'leased', 'running'].includes(workItem.status);
 }
 
-function actionPendingNonExpired(action: AiAgentControlActionRequest, nowMs: number): boolean {
+export function actionPendingNonExpired(action: AiAgentControlActionRequest, nowMs: number): boolean {
   if (action.status !== 'pending') return false;
   if (!action.expires_at) return true;
   const expiresAt = Date.parse(action.expires_at);
@@ -577,6 +577,8 @@ export function attentionAcknowledgedAt(metadataJson: unknown): string | null {
 export function actionNeedsAttention(action: AiAgentControlActionRequest): boolean {
   if (attentionAcknowledgedAt(action.metadata_json)) return false;
   if (['failed', 'dead_letter'].includes(action.status)) return true;
+  // A queued execution is tried again by itself.
+  if (actionHasQueuedExecution(action)) return false;
   return !!actionAttentionMessage(action) && ['approved', 'expired'].includes(action.status);
 }
 

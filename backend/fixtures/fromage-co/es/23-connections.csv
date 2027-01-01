@@ -4,3 +4,14 @@ CONN-FROMAGE-002;MPLS París-Parma;server_to_server;par_dc1;prm_site;tcp;active;
 CONN-FROMAGE-003;VPN París-Nueva York;server_to_server;par_dc1;nyc_off;ipsec;active;high;internal;false;VPN IPSec site-to-site;;
 CONN-FROMAGE-004;VPN París-AWS;server_to_server;par_dc1;aws_eu;ipsec;active;high;internal;false;VPN Site-to-Site de AWS;;
 CONN-FROMAGE-005;Copia de seguridad Veeam del clúster vSphere;server_to_server;;;veeam;active;high;internal;false;Veeam hace la copia de seguridad de las VM a través de los hosts del clúster;PAR-BKP-01;PAR-VSPHERE-CL01
+CONN-FROMAGE-006;Acceso a Internet de París;server_to_server;par_dc1;internet;https,sftp;active;high;confidential;true;Los intercambios con los servicios en la nube y los socios salen de París por el cortafuegos perimetral;;
+CONN-FROMAGE-007;SAP a Talend;server_to_server;;;https;active;high;confidential;false;Extracciones de SAP S/4HANA, en la red de servidores de París;PAR-ERP-01;PAR-ETL-01
+CONN-FROMAGE-008;SAP BW a Talend;server_to_server;;;https;active;medium;internal;false;Extracciones de informes de SAP BW/4HANA;PAR-ERP-02;PAR-ETL-01
+CONN-FROMAGE-009;Talend a CheeseTrack;server_to_server;;;mssql;active;high;internal;false;Cargas en la base de datos de CheeseTrack, en el clúster SQL Server;PAR-ETL-01;PAR-SQL-CL01
+CONN-FROMAGE-010;CheeseTrack a SAP;server_to_server;;;sftp;active;high;internal;false;Ficheros de lotes de producción depositados en el servidor SAP;PAR-SQL-CL01;PAR-ERP-01
+CONN-FROMAGE-011;Portal B2B a su base de datos;server_to_server;;;pgsql;active;high;confidential;true;El portal lee y escribe en su base de datos PostgreSQL;PAR-APP-01;PAR-DB-01
+CONN-FROMAGE-012;Portal B2B a SAP;server_to_server;;;https;active;high;confidential;true;Pedidos de los distribuidores enviados a SAP;PAR-APP-01;PAR-ERP-01
+CONN-FROMAGE-013;Pasarelas de las cavas al nodo de borde;server_to_server;;;mqtt;active;high;internal;false;Mediciones de los sensores de la Cava A, en la red de las cavas;CAVE-GW-01;CAVE-EDGE-01
+CONN-FROMAGE-014;Sage X3 Gouda a su base de datos;server_to_server;;;mssql;active;high;restricted;true;El servidor Sage X3 neerlandés usa el clúster SQL Server de París;GOU-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-015;Sage X3 Parma a su base de datos;server_to_server;;;mssql;active;high;restricted;true;El servidor Sage X3 italiano usa el clúster SQL Server de París;PRM-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-016;SAP QA a Talend;server_to_server;;;https;active;low;internal;false;Extracciones del servidor SAP de pruebas, en la red de servidores de París;PAR-ERP-QA-01;PAR-ETL-01

@@ -1605,8 +1605,8 @@
           "removed": "Tarea de renovación retirada: {{label}}"
         },
         "instance": {
-          "added": "Entorno añadido: {{label}}",
-          "removed": "Entorno eliminado: {{label}}"
+          "added": "Despliegue añadido: {{label}}",
+          "removed": "Despliegue eliminado: {{label}}"
         },
         "assignment": {
           "added": "Servidor añadido: {{label}}",
@@ -1725,7 +1725,7 @@
         "set": "un conjunto",
         "binding": "un flujo",
         "person": "una persona",
-        "instance": "un entorno",
+        "instance": "un despliegue",
         "assignment": "un servidor",
         "phase": "una fase",
         "milestone": "un hito",
@@ -1794,7 +1794,7 @@
         "set": "un conjunto eliminado",
         "binding": "un flujo eliminado",
         "person": "una persona eliminada",
-        "instance": "un entorno eliminado",
+        "instance": "un despliegue eliminado",
         "assignment": "un servidor eliminado",
         "phase": "una fase eliminada",
         "milestone": "un hito eliminado",
@@ -1844,7 +1844,7 @@
         "removed_one": "{{count}} línea presupuestaria fuera de su acceso retirada",
         "removed_other": "{{count}} líneas presupuestarias fuera de su acceso retiradas"
       },
-      "instance": "Entorno {{environment}}",
+      "instance": "Despliegue {{environment}}",
       "timeEntry": "Tiempo registrado",
       "timeEntryCreated": "Tiempo registrado",
       "timeEntryDeleted": "Tiempo registrado eliminado",

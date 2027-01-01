@@ -352,7 +352,7 @@ async function run() {
   const report = await svc.getReport(
     tenantId,
     { weeks: 'nonsense', months: 'nonsense', timeZone: 'Europe/Paris' },
-    { manager },
+    { tasks: {}, manager },
   );
 
   assert.equal(report.weeks, 13);
@@ -494,8 +494,8 @@ async function run() {
   assert.deepEqual(report.byStatus.tasks.rows[1], { status: 'in_progress', open: 1, stuck: 1 });
   assert.deepEqual(report.byStatus.tasks.total, { status: 'total', open: 3, stuck: 1 });
   // Only the stuck items travel, and a task opens on its own workspace tab.
-  assert.equal(report.byStatus.tasks.items.length, 1);
-  assert.deepEqual(report.byStatus.tasks.items[0], {
+  assert.equal(report.byStatus.tasks.items!.length, 1);
+  assert.deepEqual(report.byStatus.tasks.items![0], {
     id: 'id-2',
     ref: 'T-2',
     itemPath: '/portfolio/tasks/T-2/overview',
@@ -543,7 +543,7 @@ async function run() {
   for (const table of [report.byStatus.tasks, report.byStatus.requests, report.byStatus.projects]) {
     assert.equal(table.total.open, table.rows.reduce((sum, row) => sum + row.open, 0));
     assert.equal(table.total.stuck, table.rows.reduce((sum, row) => sum + row.stuck, 0));
-    assert.equal(table.items.length, table.total.stuck);
+    assert.equal(table.items!.length, table.total.stuck);
     for (const row of table.rows) assert.ok(row.stuck <= row.open);
   }
 
@@ -647,7 +647,7 @@ async function run() {
       sourceIds: ['s1', ' s2 ', 's1', '   '],
       categoryIds: ['c1'],
     },
-    { manager: filtered.manager },
+    { tasks: {}, manager: filtered.manager },
   );
   assert.deepEqual(filteredReport.sourceIds, ['s1', 's2']);
   assert.deepEqual(filteredReport.categoryIds, ['c1']);
@@ -712,7 +712,7 @@ async function run() {
   const sourceOnlyReport = await svc.getReport(
     tenantId,
     { weeks: 8, months: 6, timeZone: 'Europe/Paris', sourceIds: ['s1'], categoryIds: [] },
-    { manager: sourceOnly.manager },
+    { tasks: {}, manager: sourceOnly.manager },
   );
   assert.deepEqual(sourceOnlyReport.categoryIds, []);
   for (const call of sourceOnly.calls) {
@@ -726,7 +726,7 @@ async function run() {
   const unfilteredReport = await svc.getReport(
     tenantId,
     { weeks: 13, months: 12, timeZone: 'Europe/Paris', sourceIds: [], categoryIds: undefined },
-    { manager: unfiltered.manager },
+    { tasks: {}, manager: unfiltered.manager },
   );
   assert.deepEqual(unfilteredReport.sourceIds, []);
   assert.deepEqual(unfilteredReport.categoryIds, []);

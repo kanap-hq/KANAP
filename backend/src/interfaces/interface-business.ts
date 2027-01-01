@@ -53,7 +53,7 @@ export function only<T>(values: Iterable<T>) {
   return unique.size === 1 ? [...unique][0] : null;
 }
 
-type Header = { id: string; source_application_id: string | null; target_application_id: string | null; integration_route_type: string | null };
+export type Header = { id: string; source_application_id: string | null; target_application_id: string | null; integration_route_type: string | null };
 
 /** Functional view, before any selection. Query count independent of the number of deliveries. */
 export async function readBusinessRoutes(mg: EntityManager, tenant: string, rows: Header[]) {
@@ -77,7 +77,7 @@ export async function readBusinessRoutes(mg: EntityManager, tenant: string, rows
   return new Map(rows.map(row => [row.id, summarize(row)]));
 }
 
-/** The same set semantics in grid filters and assistant groups, including old rows without local ends. */
+/** The business end of a few interfaces, or of an assistant group, including old rows without local ends (`readBusinessSides` for many). */
 export function businessEndSql(role: 'source' | 'target', alias = 'i') {
   const field = role === 'source' ? 'source_application_id' : 'target_application_id';
   return `COALESCE((SELECT array_agg(DISTINCT e.${field}) FROM interface_legs e
@@ -91,6 +91,50 @@ export const routeTypesSql = `COALESCE((SELECT array_agg(DISTINCT CASE e.leg_typ
 export function endNamesSql(role: 'source' | 'target') {
   return `(SELECT string_agg(ae.name, ', ' ORDER BY ae.name, ae.id) FROM applications ae
     WHERE ae.tenant_id = i.tenant_id AND ae.id = ANY((${businessEndSql(role)})::uuid[]))`;
+}
+
+type BusinessSides = Record<'sources' | 'targets' | 'routes', Array<string | null>>;
+
+/**
+ * `businessEndSql` of both sides and `routeTypesSql` for the interfaces `headers`, their legs read once by ids: read for
+ * each row, a planner with stale statistics reads the legs of the workspace each time.
+ */
+export async function readBusinessSides(mg: EntityManager, tenantId: string, headers: Header[]): Promise<Map<string, BusinessSides>> {
+  const legs = groupBy(await mg.query<Array<{ interface_id: string; leg_type: string; source_application_id: string | null; target_application_id: string | null }>>(
+    `SELECT l.interface_id, l.leg_type, l.source_application_id, l.target_application_id
+       FROM interface_legs l WHERE l.tenant_id = $1 AND l.interface_id = ANY($2::uuid[])`, [tenantId, headers.map((i) => i.id)]), (l) => l.interface_id);
+  const or = (values: Array<string | null>, header: string | null) => {
+    const present = [...new Set(values)].filter((value) => value !== null).sort();
+    return present.length ? present : [header];
+  };
+  return new Map(headers.map((i) => {
+    const local = legs.get(i.id) ?? [];
+    return [i.id, {
+      sources: or(local.map((l) => l.source_application_id), i.source_application_id),
+      targets: or(local.map((l) => l.target_application_id), i.target_application_id),
+      routes: or(local.map((l) => (!l.target_application_id || !['direct', 'load'].includes(l.leg_type) ? null
+        : l.leg_type === 'direct' ? 'direct' : 'via_middleware')), i.integration_route_type),
+    }];
+  }));
+}
+
+/** The values of a column of the list, each one a filter reads, and the text the column sorts and searches on. */
+type EndColumn = { values: Array<string | null>; text: string | null };
+export const END_COLUMNS = ['source_application_name', 'target_application_name', 'integration_route_type'] as const;
+export type EndColumns = Record<(typeof END_COLUMNS)[number], EndColumn>;
+
+/** The names of the sources and targets (`endNamesSql`) and the routes of the interfaces of `sides`. */
+export async function readEndColumns(mg: EntityManager, tenantId: string, sides: Map<string, BusinessSides>): Promise<Map<string, EndColumns>> {
+  const wanted = [...new Set([...sides.values()].flatMap((side) => [...side.sources, ...side.targets]))].filter(Boolean);
+  const applications: Array<{ id: string; name: string }> = wanted.length ? await mg.query(
+    'SELECT a.id, a.name FROM applications a WHERE a.tenant_id = $1 AND a.id = ANY($2::uuid[]) ORDER BY a.name, a.id', [tenantId, wanted]) : [];
+  const at = new Map(applications.map((application, i) => [application.id, i]));
+  const named = (ids: Array<string | null>): EndColumn => {
+    const known = ids.map((id) => at.get(id ?? '')).filter((i) => i !== undefined).sort((a, b) => a - b).map((i) => applications[i].name);
+    return { values: ids.map((id) => applications[at.get(id ?? '') ?? -1]?.name ?? null), text: known.length ? known.join(', ') : null };
+  };
+  return new Map([...sides].map(([id, { sources, targets, routes }]) => [id, { source_application_name: named(sources),
+    target_application_name: named(targets), integration_route_type: { values: routes, text: routes.filter(Boolean).join(',') } }]));
 }
 
 /** Include the historical header only on a side with no local business end. */

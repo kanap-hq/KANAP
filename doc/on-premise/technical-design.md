@@ -97,7 +97,7 @@ Frontend recognizes `FEATURE_DISABLED` in the API client and does not redirect o
 ## Database Role Safety
 
 - `DATABASE_URL` must point to a dedicated application role, not `postgres` or another cluster-admin role.
-- KANAP never intentionally runs application traffic as a PostgreSQL role with `SUPERUSER` or `BYPASSRLS`.
+- Kadratis never intentionally runs application traffic as a PostgreSQL role with `SUPERUSER` or `BYPASSRLS`.
 - On first migration, a dedicated but over-privileged app role is hardened to `NOSUPERUSER NOBYPASSRLS`.
 - Protected cluster-admin roles are rejected during migration/startup so tenant isolation cannot silently degrade.
 - Startup performs a runtime safety check before seeding/admin bootstrap work begins.

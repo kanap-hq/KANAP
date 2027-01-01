@@ -77,7 +77,7 @@ Au-dessus de la grille, deux filtres portent sur les [instances](#instances) des
 
 - **Environnement** désigne celui de l’instance (**Tous** par défaut)
 - **Déploiements** porte sur l’emplacement des déploiements de l’instance (**Tous** par défaut)
-    - **Au moins un dans un autre environnement** trouve par exemple une instance de QA qui lit une source de production
+    - **Au moins un hors de l'environnement de l'instance** trouve par exemple une instance de QA qui lit une source de production
     - **Flux entre deux environnements** trouve une instance dont un flux va d’un environnement à un autre
     - **Au moins un en Prod**, et de même pour chaque environnement, trouve les instances qui y utilisent un déploiement
 
@@ -317,7 +317,7 @@ Pour lier une connexion, cliquez sur **Ajouter** dans les connexions réseau de 
 
 ### Mappage des données { #data-mapping }
 
-Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message dans le bandeau au-dessus des règles ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations. La ligne sous le bandeau indique le message ouvert et ses destinations. Utilisez le crayon pour le renommer et la corbeille pour le supprimer. Un message qui contient encore des règles est conservé : supprimez d’abord ses règles. La suppression d’un message le retire de tous les flux auxquels il était lié.
+Un message représente un type d’échange, par exemple une commande ou une annulation. Chaque message a ses propres groupes et règles. Sélectionnez un message dans le bandeau au-dessus des règles ou cliquez sur **Créer un message**. Vous pouvez choisir une destination dès maintenant ou lier le message plus tard dans **Flux**. Un même message peut desservir plusieurs destinations. La ligne sous le bandeau indique le message ouvert et ses destinations. Utilisez le crayon pour le renommer et la corbeille pour le supprimer. La suppression d’un message supprime ses règles et le retire de tous les flux auxquels il était lié. S’il contient des règles, la fenêtre montre d’abord ce que perd chaque sortie : le nombre de règles, les instances touchées et les entrées qu’elle ne reçoit plus. Si certaines règles n’indiquent pas leur sortie, seul le nombre total de règles est affiché. Avec ou sans règles, elle nomme les groupes que vous avez ajoutés, supprimés avec le message, et les jobs qui ne lui seront plus liés. Les jobs eux-mêmes et les déploiements restent. Le bouton indique **Supprimer quand même** quand le message a des règles, des groupes ajoutés ou des liens avec des flux ou des jobs, et **Supprimer** dans les autres cas.
 
 Lisez chaque règle du champ source au champ cible en passant par l’opération. Dépliez ou repliez chaque groupe séparément. Utilisez les flèches de son en-tête pour voir les règles suivantes.
 
@@ -414,7 +414,7 @@ Utilisez cela lors de la mise à niveau d'une application vers une nouvelle vers
 | Dépendances | Copiées | Non copiées |
 | Instances | Optionnel (déploiements inchangés, ou ceux de la société choisie) | Optionnel (déploiements mappés vers nouvelle app) |
 | Cycle de vie | Préservé | Réinitialisé à Proposé |
-| Suffixe de nom | « - copie » | « (new version) » |
+| Suffixe de nom | « - copie » | « (nouvelle version) », dans votre langue |
 
 ---
 

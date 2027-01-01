@@ -60,11 +60,11 @@ let dataSource: DataSource;
 let realSurfaceAccess: (context: unknown, manager: unknown) => Promise<void>;
 
 const RIGHTS: Record<Account, Record<string, string>> = {
-  member: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', budget: 'reader', ai_chat: 'member' },
-  detailed: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'contributor', ai_chat: 'member' },
-  reader: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'reader', ai_chat: 'member' },
-  none: { portfolio_projects: 'reader', portfolio_requests: 'reader', ai_chat: 'member' },
-  limited: { portfolio_projects: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', budget: 'reader', ai_chat: 'member' },
+  member: { portfolio_projects: 'reader', tasks: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', budget: 'reader', ai_chat: 'member' },
+  detailed: { portfolio_projects: 'reader', tasks: 'reader', portfolio_requests: 'reader', portfolio_costs: 'contributor', ai_chat: 'member' },
+  reader: { portfolio_projects: 'reader', tasks: 'reader', portfolio_requests: 'reader', portfolio_costs: 'reader', ai_chat: 'member' },
+  none: { portfolio_projects: 'reader', tasks: 'reader', portfolio_requests: 'reader', ai_chat: 'member' },
+  limited: { portfolio_projects: 'reader', tasks: 'reader', portfolio_requests: 'reader', portfolio_costs: 'member', budget: 'reader', ai_chat: 'member' },
 };
 
 async function one(runner: QueryRunner, sql: string, params: unknown[]): Promise<string> {

@@ -115,12 +115,11 @@ const ENV = {
   'src/ai/__tests__/glpi.service.spec.ts': { DEPLOYMENT_MODE: 'single-tenant' },
 };
 
-// A spec that matches one of these opens a real database connection. A spec
-// that opens it only through a shared helper (`runSpecs`, `runRaceSpecs`)
-// carries an explicit `// @database-spec` marker, rather than relying on a
-// word its comments happen to contain; the race specs also match through
-// their shared harness.
-const DB_PATTERN = /NestFactory\.create|createTestingModule|TypeOrmModule|\.initialize\(\)|data-source|@database-spec\b|@exclusive-db-spec\b|race-harness/;
+// A spec that matches one of these opens a real database connection. A call of
+// `runSpecs(` counts: every shared helper of that name opens the database; the
+// race specs match through their shared harness. A spec that opens it only
+// through another helper carries an explicit `// @database-spec` marker.
+const DB_PATTERN = /NestFactory\.create|createTestingModule|TypeOrmModule|\.initialize\(\)|data-source|\brunSpecs\(|@database-spec\b|@exclusive-db-spec\b|race-harness/;
 
 // A database spec whose code (comments aside) matches one of these runs alone
 // (see the header for why each one is exclusive). A false match only costs

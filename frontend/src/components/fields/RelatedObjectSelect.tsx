@@ -35,12 +35,12 @@ const STANDALONE_VALUE = '__standalone__';
 // "Budget" choice and searches the lines of both natures.
 const BUDGET_VALUE = 'budget';
 
-const TYPE_OPTIONS = [
+const TYPE_OPTIONS: Array<{ labelKey: string; value: string; module?: string }> = [
   { labelKey: 'standalone', value: STANDALONE_VALUE },
   { labelKey: 'project', value: 'project' },
-  { labelKey: 'budgetLine', value: BUDGET_VALUE },
-  { labelKey: 'contract', value: 'contract' },
-  { labelKey: 'incident', value: 'incident' },
+  { labelKey: 'budgetLine', value: BUDGET_VALUE, module: 'budget' },
+  { labelKey: 'contract', value: 'contract', module: 'contracts' },
+  { labelKey: 'incident', value: 'incident', module: 'incidents' },
 ];
 
 function typeValue(type: RelatedObjectType): string {
@@ -148,9 +148,12 @@ export default function RelatedObjectSelect({
     onChangeId(option?.id || null, option?.name || null, relationType);
   };
 
+  // A type whose records the person does not read is offered only while the task has it.
   const typeOptions = React.useMemo(
-    () => TYPE_OPTIONS.map((option) => ({ value: option.value, label: t(`relatedObject.types.${option.labelKey}`) })),
-    [t],
+    () => TYPE_OPTIONS
+      .filter((option) => !option.module || option.value === selectedType || hasLevel(option.module, 'reader'))
+      .map((option) => ({ value: option.value, label: t(`relatedObject.types.${option.labelKey}`) })),
+    [hasLevel, selectedType, t],
   );
   const itemLabel = typeOptions.find((o) => o.value === selectedType)?.label || t('relatedObject.item');
 

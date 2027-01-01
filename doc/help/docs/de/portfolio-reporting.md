@@ -8,6 +8,7 @@ Navigieren Sie zu **Portfolio > Berichte**, um den Berichtshub zu öffnen.
 
 **Berechtigungen**:
 - Sie benötigen mindestens `portfolio_reports:reader`, um auf Portfolio-Berichte zuzugreifen.
+- Die Berichte nennen Aufgaben nur mit `tasks:reader`. Ohne dieses Recht sagen **Periodenrückblick** (auch in den Exporten), **Aktivität nach Person** und **Demnächst**, dass Sie keinen Zugriff auf die Aufgaben haben, und **Fluss und Alter** behält die Aufgabenzahlen ohne die Liste dahinter. Ein Fachbereichs-Mitwirkender findet die Aufgaben, an denen er beteiligt ist.
 
 Wenn Sie Berichte nicht im Menü sehen, bitten Sie Ihren Administrator, Ihnen Zugriff zu gewähren.
 

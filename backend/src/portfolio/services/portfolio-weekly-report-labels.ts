@@ -21,6 +21,8 @@ export interface WeeklyExportLabels {
   /** Block titles of the CSV, in list order (created, modified, closed). */
   blocks: { request: [string, string, string]; project: [string, string, string]; task: [string, string, string] };
   tasksByPerson: string;
+  /** In place of the tasks, for a person whose role does not read them. */
+  tasksDenied: string;
   roadmap: string;
   projectsRescheduled: string;
   noTeam: string;
@@ -33,7 +35,7 @@ export interface WeeklyExportLabels {
   /** Changed columns of requests and projects, then of tasks, by column name. */
   portfolioFields: Record<string, string>;
   taskFields: Record<string, string>;
-  values: { empty: string; unknown: string; yes: string; no: string; itemOne: string; itemOther: string };
+  values: { empty: string; unknown: string; /** A task the person does not read. */ task: string; yes: string; no: string; itemOne: string; itemOther: string };
   /** The shipped task types by code, as the screen names them (`common.json` `taskTypes.*.label`). */
   taskTypes: Record<string, string>;
   /** Between a changed column's label and its values (`: `, ` : ` in French). */
@@ -96,6 +98,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "roadmap": "Roadmap validated",
     "projectsRescheduled": "Projects with new dates",
     "tasksByPerson": "Tasks by person",
+    "tasksDenied": "You do not have access to tasks.",
     "noTeam": "No team",
     "unassigned": "Unassigned",
     "statuses": {
@@ -217,6 +220,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "values": {
       "empty": "empty",
       "unknown": "unknown",
+      "task": "a task",
       "yes": "Yes",
       "no": "No",
       "itemOne": "{{count}} item",
@@ -285,6 +289,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "roadmap": "Feuille de route validée",
     "projectsRescheduled": "Projets dont les dates ont changé",
     "tasksByPerson": "Tâches par personne",
+    "tasksDenied": "Vous n’avez pas accès aux tâches.",
     "noTeam": "Sans équipe",
     "unassigned": "Non affectées",
     "statuses": {
@@ -406,6 +411,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "values": {
       "empty": "vide",
       "unknown": "inconnu",
+      "task": "une tâche",
       "yes": "Oui",
       "no": "Non",
       "itemOne": "{{count}} élément",
@@ -474,6 +480,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "roadmap": "Roadmap bestätigt",
     "projectsRescheduled": "Projekte mit neuen Terminen",
     "tasksByPerson": "Aufgaben nach Person",
+    "tasksDenied": "Sie haben keinen Zugriff auf die Aufgaben.",
     "noTeam": "Ohne Team",
     "unassigned": "Nicht zugewiesen",
     "statuses": {
@@ -595,6 +602,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "values": {
       "empty": "leer",
       "unknown": "unbekannt",
+      "task": "eine Aufgabe",
       "yes": "Ja",
       "no": "Nein",
       "itemOne": "{{count}} Element",
@@ -663,6 +671,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "roadmap": "Hoja de ruta validada",
     "projectsRescheduled": "Proyectos con fechas nuevas",
     "tasksByPerson": "Tareas por persona",
+    "tasksDenied": "No tiene acceso a las tareas.",
     "noTeam": "Sin equipo",
     "unassigned": "Sin asignar",
     "statuses": {
@@ -784,6 +793,7 @@ export const WEEKLY_EXPORT_LABELS: Record<CsvLanguage, WeeklyExportLabels> = {
     "values": {
       "empty": "vacío",
       "unknown": "desconocido",
+      "task": "una tarea",
       "yes": "Sí",
       "no": "No",
       "itemOne": "{{count}} elemento",

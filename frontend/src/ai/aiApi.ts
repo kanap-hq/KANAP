@@ -405,6 +405,7 @@ export type AiAgentControlAttentionSummary = {
   actions: number;
   work_items: number;
   total: number;
+  by_agent: Record<string, number>;
 };
 
 export type AiAgentControlAgentDefinition = {
@@ -745,6 +746,8 @@ export type AiAgentControlTargetLink = {
   url: string;
 };
 
+export type AiAgentControlActionPage = { items: AiAgentControlActionRequest[]; next_offset: number | null };
+
 export type AiAgentControlQueueOverview = {
   definitions: AiAgentControlAgentDefinition[];
   work_items: AiAgentControlWorkItem[];
@@ -756,6 +759,8 @@ export type AiAgentControlQueueOverview = {
   // Fleet LLM spend across every agent of the tenant (desk + SRE), today and
   // over the trailing 7 days.
   cost?: { today_eur: number; last_7_days_eur: number };
+  // The connections set up in the space, by provider key: the ones a new agent can use.
+  connections?: { ticketing: string[]; monitoring: string[] };
   helpdesk?: {
     summary: AiAgentControlHelpdeskSummary | null;
     summaries?: AiAgentControlHelpdeskSummary[];
@@ -763,24 +768,6 @@ export type AiAgentControlQueueOverview = {
     audit_events: AiAgentControlAuditEvent[];
   };
   emergency_pause?: AiAgentControlEmergencyPause | null;
-};
-
-export type AiAgentControlHelpdeskContextRead = {
-  run_id: string;
-  step_id: string;
-  tool_execution_id: string;
-  evidence_ids: string[];
-  output: unknown;
-};
-
-export type AiAgentControlHelpdeskContextResult = {
-  work_item: AiAgentControlWorkItem;
-  target_state: AiAgentControlTargetState | null;
-  run_id: string;
-  classification: AiAgentControlHelpdeskContextRead;
-  lifecycle: AiAgentControlHelpdeskContextRead;
-  routing: AiAgentControlHelpdeskContextRead;
-  participants: AiAgentControlHelpdeskContextRead;
 };
 
 export type AiAgentControlApproval = {
@@ -1161,6 +1148,8 @@ export type AiAgentControlEmergencyPause = {
 
 export type AiAgentControlBadgeSummary = {
   pendingApprovals: number;
+  /** The same proposals, by agent id: an agent with none is absent. */
+  pendingByAgent: Record<string, number>;
 };
 
 export type AiAgentControlActivityType = 'proposal' | 'decision' | 'execution' | 'configuration' | 'check' | 'pause' | 'error';
@@ -1681,7 +1670,7 @@ export const aiAgentControlApi = {
     const res = await api.get(`/ai/admin/control-plane/runs/${id}`);
     return res.data;
   },
-  async listActions(params?: { limit?: number; status?: string }): Promise<{ items: AiAgentControlActionRequest[] }> {
+  async listActions(params?: { limit?: number; status?: string; offset?: number }): Promise<AiAgentControlActionPage> {
     const res = await api.get('/ai/admin/control-plane/actions', { params });
     return res.data;
   },
@@ -1714,10 +1703,6 @@ export const aiAgentControlApi = {
   },
   async getQueueOverview(params?: { limit?: number }): Promise<AiAgentControlQueueOverview> {
     const res = await api.get('/ai/admin/control-plane/queue', { params });
-    return res.data;
-  },
-  async getHelpdeskWorkItemContext(id: string): Promise<AiAgentControlHelpdeskContextResult> {
-    const res = await api.get(`/ai/admin/control-plane/queue/work-items/${id}/helpdesk-context`);
     return res.data;
   },
   async runMockTriage(payload?: {

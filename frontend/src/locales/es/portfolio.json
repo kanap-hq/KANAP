@@ -1650,6 +1650,8 @@
   },
   "reports": {
     "title": "Reportes del portafolio",
+    "tasksDenied": "No tiene acceso a las tareas.",
+    "hiddenTask": "una tarea",
     "sections": {
       "past": "Lo que ha pasado",
       "current": "Lo que está en curso",

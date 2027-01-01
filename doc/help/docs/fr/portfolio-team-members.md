@@ -226,7 +226,7 @@ Le tableau consolide le temps saisi provenant à la fois des entrées d'overhead
 
 **Colonnes** :
 - **Date** : Quand le temps a été saisi
-- **Source** : Où le temps a été saisi, soit un nom de tâche soit un nom de projet
+- **Source** : Où le temps a été saisi, soit un nom de tâche soit un nom de projet. Une tâche que vous ne pouvez pas lire s'affiche **une tâche** : son temps reste dans la liste, sans sa note
 - **Catégorie** : Si l'entrée est classée **IT** ou **Métier**, affichée sous forme de libellé coloré
 - **Temps** : Durée en heures ou jours (ex. : « 4h », « 1j 2h »)
 - **Notes** : Notes éventuelles attachées à l'entrée

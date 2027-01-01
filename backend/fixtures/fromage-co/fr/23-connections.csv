@@ -4,3 +4,14 @@ CONN-FROMAGE-002;MPLS Paris-Parme;server_to_server;par_dc1;prm_site;tcp;active;m
 CONN-FROMAGE-003;VPN Paris-NYC;server_to_server;par_dc1;nyc_off;ipsec;active;high;internal;false;VPN IPSec site à site;;
 CONN-FROMAGE-004;VPN Paris-AWS;server_to_server;par_dc1;aws_eu;ipsec;active;high;internal;false;AWS Site-to-Site VPN;;
 CONN-FROMAGE-005;Sauvegarde Veeam du cluster vSphere;server_to_server;;;veeam;active;high;internal;false;Veeam sauvegarde les VM via les hôtes du cluster;PAR-BKP-01;PAR-VSPHERE-CL01
+CONN-FROMAGE-006;Accès Internet de Paris;server_to_server;par_dc1;internet;https,sftp;active;high;confidential;true;Les échanges avec les services cloud et les partenaires sortent de Paris par le pare-feu périmétrique;;
+CONN-FROMAGE-007;SAP vers Talend;server_to_server;;;https;active;high;confidential;false;Extractions de SAP S/4HANA, sur le réseau serveurs de Paris;PAR-ERP-01;PAR-ETL-01
+CONN-FROMAGE-008;SAP BW vers Talend;server_to_server;;;https;active;medium;internal;false;Extractions de reporting de SAP BW/4HANA;PAR-ERP-02;PAR-ETL-01
+CONN-FROMAGE-009;Talend vers CheeseTrack;server_to_server;;;mssql;active;high;internal;false;Chargements dans la base CheeseTrack, sur le cluster SQL Server;PAR-ETL-01;PAR-SQL-CL01
+CONN-FROMAGE-010;CheeseTrack vers SAP;server_to_server;;;sftp;active;high;internal;false;Fichiers de lots de production déposés sur le serveur SAP;PAR-SQL-CL01;PAR-ERP-01
+CONN-FROMAGE-011;Portail B2B vers sa base de données;server_to_server;;;pgsql;active;high;confidential;true;Le portail lit et écrit dans sa base PostgreSQL;PAR-APP-01;PAR-DB-01
+CONN-FROMAGE-012;Portail B2B vers SAP;server_to_server;;;https;active;high;confidential;true;Commandes des distributeurs envoyées à SAP;PAR-APP-01;PAR-ERP-01
+CONN-FROMAGE-013;Passerelles des caves vers le nœud edge;server_to_server;;;mqtt;active;high;internal;false;Mesures des capteurs de la cave A, sur le réseau des caves;CAVE-GW-01;CAVE-EDGE-01
+CONN-FROMAGE-014;Sage X3 Gouda vers sa base de données;server_to_server;;;mssql;active;high;restricted;true;Le serveur Sage X3 néerlandais utilise le cluster SQL Server de Paris;GOU-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-015;Sage X3 Parme vers sa base de données;server_to_server;;;mssql;active;high;restricted;true;Le serveur Sage X3 italien utilise le cluster SQL Server de Paris;PRM-SAGE-01;PAR-SQL-CL01
+CONN-FROMAGE-016;SAP QA vers Talend;server_to_server;;;https;active;low;internal;false;Extractions du serveur SAP de test, sur le réseau serveurs de Paris;PAR-ERP-QA-01;PAR-ETL-01

@@ -20,7 +20,7 @@
         "standard_support_end": "Premier Support Ends",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Row 'Oracle Weblogic Server 26.x' (26 Releases). The vendor gives months only: release_date is the first day of the month, end dates the last day. Extended Support Ends: NA. Sustaining Support Ends: Indefinite."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "Premier Support Ends",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Row 'Oracle Weblogic Server 15.x' (15c Releases). The vendor gives months only: release_date is the first day of the month, end dates the last day. Extended Support Ends: NA. Sustaining Support Ends: Indefinite. The edition of April 2026 gave October 2030 and October 2033."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "Premier Support Ends",
         "extended_support_end": "Extended Support Ends"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Row 'Oracle Weblogic Server 14.1.x' (14c Releases). GA Date reads 'Mar 2020 – Dec 2024' (14.1.1 to 14.1.2); release_date uses the first month. The vendor gives months only: release_date is the first day of the month, end dates the last day. Sustaining Support Ends: Indefinite. Error correction dates per patch set are in My Oracle Support (login)."
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": "Premier Support Ends",
         "extended_support_end": "Extended Support Ends"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Row 'Oracle WebLogic Server 12.2.x' (Cloud Application Foundation 12c). The vendor gives months only: release_date is the first day of the month, end dates the last day. Sustaining Support Ends: Indefinite. Footnote 8: the 12.2.1.3 error correction period ended June 2023; bug fixes and patches need the latest 12.2.1.x patch set."
     },
     {
@@ -88,7 +88,7 @@
         "standard_support_end": "Premier Support Ends",
         "extended_support_end": "Extended Support Ends"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Row 'Oracle WebLogic Server 12.1.x'. GA Date reads 'Dec 2011 – Jul 2014'; release_date uses the first month. Extended Support Ends reads 'Dec 2019' with footnote 7: Extended Support for WebLogic Server 12.1.3 runs January 1, 2020 through January 31, 2022 (Severity 1 and security fixes only). The 2022-01-31 date applies to 12.1.3 only; 12.1.1 and 12.1.2 ended Extended Support in Dec 2019. The vendor gives months only: release_date is the first day of the month, end dates the last day. Sustaining Support Ends: Indefinite. The 2022-01-31 extended date is the exact day given by footnote 7."
     }
   ]

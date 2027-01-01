@@ -111,7 +111,7 @@ async function main() {
     const risky=await crud.create({name:'Risky app',criticality:'high',data_class:'restricted',cyber_criticality:'low'},userId,{manager});
     const after=(await list.classificationSummary({include_inactive:true},{manager,tenantId:tenantA})).attention;
     assert.deepEqual([after.critical_without_recent_test-attentionBefore.critical_without_recent_test,after.critical_without_wave-attentionBefore.critical_without_wave,after.restricted_data_low_cyber-attentionBefore.restricted_data_low_cyber],[1,1,1]);
-    await crud.update(risky.id,{recovery_wave:'vital',last_dr_test:'2026-08-01' as any,cyber_criticality:'high'},userId,{manager});
+    await crud.update(risky.id,{recovery_wave:'vital',last_dr_test:new Date().toISOString().slice(0,10) as any,cyber_criticality:'high'},userId,{manager});
     const settled=(await list.classificationSummary({include_inactive:true},{manager,tenantId:tenantA})).attention;
     assert.deepEqual(settled,attentionBefore,'a recent test, a wave and a higher cyber level clear the three points');
     await manager.query(`INSERT INTO application_data_residency(tenant_id,application_id,country_iso) VALUES ($1,$2,'BE')`,[tenantA,later.id]);

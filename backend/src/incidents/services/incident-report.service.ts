@@ -984,6 +984,7 @@ export class IncidentReportService {
       applications: opts.applications,
       applicationScope: opts.applicationScope,
       tasks: opts.tasks,
+      taskScope: opts.taskScope,
     });
     const settings = await this.itOps.getSettings(String(opts.tenantId), { manager: opts.manager });
     const markdown = buildMarkdown(

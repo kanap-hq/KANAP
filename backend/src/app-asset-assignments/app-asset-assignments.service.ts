@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { AppAssetAssignment } from './app-asset-assignment.entity';
 import { AppInstance } from '../app-instances/app-instance.entity';
+import { interfaceFlowsByDeployment } from '../app-instances/deployment-usages';
 import { Asset } from '../assets/asset.entity';
 import { AuditService } from '../audit/audit.service';
 import { ItOpsSettingsService } from '../it-ops-settings/it-ops-settings.service';
@@ -433,7 +434,14 @@ export class AppAssetAssignmentsService {
     );
     if (!apps[0]) throw new NotFoundException('Application not found');
     await this.assertApplicationVisible(apps[0].id, tenantId, opts?.accessScope, mg);
-    return this.deploymentServers(mg, tenantId, { applications: '$2' }, [apps[0].id]);
+    const servers: Awaited<ReturnType<typeof this.deploymentServers>> & { interface_flows?: Record<string, number> } =
+      await this.deploymentServers(mg, tenantId, { applications: '$2' }, [apps[0].id]);
+    // Its interfaces are closed to a restricted Business Contributor, who removes no deployment.
+    if (opts?.accessScope) return servers;
+    // With its servers, what refuses the removal of a deployment: the tab says it before asking.
+    const deployments: Array<{ id: string }> = await mg.query('SELECT id FROM app_instances WHERE tenant_id = $1 AND application_id = $2', [tenantId, apps[0].id]);
+    const flows = await interfaceFlowsByDeployment(mg, tenantId, deployments.map(({ id }) => id));
+    return { ...servers, interface_flows: Object.fromEntries(flows) };
   }
 
   async create(instanceId: string, payload: any, userId: string | null, opts?: ServiceOpts) {

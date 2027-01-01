@@ -308,7 +308,7 @@ describe('Document creation at the title', () => {
     fireEvent.click(screen.getByRole('button', { name: 'common:buttons.done' }));
     await waitFor(() => expect(location()).toBe('/start'));
     expect(mocked.patch.mock.calls[1][1]).toEqual(expect.objectContaining({ content_markdown: 'Heat the sugar' }));
-  }, 10000);
+  });
 
   it('waits for the autosave on its way before the save of Done, with the revision it answered', async () => {
     renderPage(['/start']);
@@ -334,7 +334,7 @@ describe('Document creation at the title', () => {
     await waitFor(() => expect(location()).toBe('/start'));
     expect(mocked.patch).toHaveBeenCalledTimes(2);
     expect(mocked.patch.mock.calls[1][1]).toEqual(expect.objectContaining({ revision: 2, content_markdown: 'Heat the sugar. Stop at the colour.' }));
-  }, 10000);
+  });
 
   it('puts the cursor in the text of the document Create created, as Tab from the title does', async () => {
     renderPage(['/knowledge/new?library=runbooks']);

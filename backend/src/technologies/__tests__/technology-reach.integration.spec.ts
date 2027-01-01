@@ -156,7 +156,7 @@ async function testCounts() {
     const counts = await reach.countsOfTechnologies(runner.manager, g.tenantId, [g.tech.vsphere, g.tech.sql]);
     assert.deepEqual(counts.get(g.tech.vsphere), {
       // The two hosts it is installed on, not their VMs nor the cluster (decision of 2026-10-24).
-      technology_id: g.tech.vsphere, servers: 2, applications: 1, versions_in_use: 1, next_support_end: '2027-10-11', next_support_end_kind: 'standard', ended_versions: 0, out_of_support: [],
+      technology_id: g.tech.vsphere, servers: 2, applications: 1, versions_in_use: 1, next_support_end: '2098-10-11', next_support_end_kind: 'standard', ended_versions: 0, out_of_support: [],
     });
     const sql = counts.get(g.tech.sql)!;
     assert.equal(sql.servers, 2, 'the two nodes, not the SQL cluster');
@@ -186,7 +186,7 @@ async function testNextSupportEnd() {
     assert.deepEqual(await next(g.tech.sql), { date: '2099-01-09', kind: 'extended' });
     // A standard end still to come comes first, whatever the extended end of the same version.
     await runner.query(`UPDATE technology_versions SET extended_support_end = '2099-10-11' WHERE tenant_id = $1 AND id = $2`, [g.tenantId, g.versions.v8]);
-    assert.deepEqual(await next(g.tech.vsphere), { date: '2027-10-11', kind: 'standard' });
+    assert.deepEqual(await next(g.tech.vsphere), { date: '2098-10-11', kind: 'standard' });
     // A version with an extended end only is dated by it.
     await runner.query(`UPDATE technology_versions SET standard_support_end = NULL WHERE tenant_id = $1 AND id = $2`, [g.tenantId, g.versions.v8]);
     assert.deepEqual(await next(g.tech.vsphere), { date: '2099-10-11', kind: 'extended' });

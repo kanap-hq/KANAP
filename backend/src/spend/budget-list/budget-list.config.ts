@@ -1,4 +1,4 @@
-import { visibleProject } from './budget-projects';
+import { visibleProject, visibleTask } from './budget-projects';
 import { compileAgFilterCondition, createParamNameGenerator } from '../../common/ag-grid-filtering';
 import type { FieldSql, ListConfig } from '../../common/list-engine/list-engine.types';
 import { bindNamed, SqlStatement } from '../../common/list-engine/sql-statement';
@@ -606,6 +606,7 @@ export class BudgetListConfig implements ListConfig {
       FROM tasks t
       WHERE t.tenant_id = ${stmt.tenant} AND t.related_object_type = ANY(${stmt.bind([this.scope.taskObjectType], 'text[]')})
         AND t.status = ANY(${stmt.bind(ACTIVE_TASK_STATUSES, 'text[]')})
+        AND ${visibleTask(this.rt.tasks, id => stmt.bind(id, 'uuid'))}
       ORDER BY t.related_object_id, t.created_at DESC, t.id DESC`);
     return this.join(stmt, 'ltask', `LEFT JOIN ltask ON ltask.item_id = i.id`);
   }

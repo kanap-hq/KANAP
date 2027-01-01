@@ -19,7 +19,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Was Sie tun.** Filtern Sie die Liste nach **Typ** (OPEX oder CAPEX) oder nach **Zahlendes Unternehmen**, oder geben Sie einen Namen in **Schnellfilter** ein.
 
-**Was Sie sehen.** Alle Budgetzeilen des Beispiels, sortiert nach ihrem Budget für das laufende Jahr. Jede Zeile hat ein zahlendes Unternehmen, ein Konto, einen Lieferanten und Beträge für jedes Jahr.
+**Was Sie sehen.** Alle Budgetzeilen des Beispiels, sortiert nach ihrem Budget für das laufende Jahr. Jede Zeile hat ein zahlendes Unternehmen, ein Konto und Beträge für jedes Jahr. Einige nennen auch einen Lieferanten.
 
 ## 2. Eine Budgetzeile
 
@@ -39,7 +39,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Was Sie tun.** Wechseln Sie zwischen OPEX und CAPEX, ändern Sie **Jahr**, **Metrik** oder **Angezeigte Positionen**. Klicken Sie auf eine Zeile der Ergebnisse, um sie zu öffnen.
 
-**Was Sie sehen.** Die größten Zeilen des Jahres mit ihrem Anteil am Gesamtbetrag, als Diagramm und als Tabelle. Exportieren Sie die Tabelle, speichern Sie das Diagramm als PNG oder drucken Sie den Bericht.
+**Was Sie sehen.** Die zehn größten Zeilen des Jahres als Diagramm, jede mit ihrem Anteil an diesen zehn. Die Tabelle folgt weiter unten auf der Seite. Exportieren Sie die Tabelle, speichern Sie das Diagramm als PNG oder drucken Sie den Bericht.
 
 ## 4. Eine Frage an Kad
 
@@ -47,11 +47,11 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 ![Eine Frage an Kad](images/budget-example-4.webp)
 
-**Was Sie tun.** Klicken Sie unter **Versuchen Sie** auf **Wo liegen die größten Einsparpotenziale bei den IT-OPEX?** Die zweite Frage des Pfads, **Welche Budgetzeilen haben keine verantwortliche Person?**, folgt darunter.
+**Was Sie tun.** Eine Administratorin oder ein Administrator hakt zuerst die Zustimmung unter den Fragen an. Klicken Sie danach unter **Versuchen Sie** auf **Wo liegen die größten Einsparpotenziale bei den IT-OPEX?** Die zweite Frage des Pfads, **Welche Budgetzeilen haben keine verantwortliche Person?**, folgt darunter.
 
-**Was Sie sehen.** Eine Antwort auf Grundlage der Budgetzeilen des Beispiels. Kad liest sie mit Ihren Zugriffsrechten. Prüfen Sie eine genannte Zeile in der Liste aus Schritt 1.
+**Was Sie sehen.** Die Seite vor der Zustimmung: Die Fragen bleiben ausgegraut, bis das Kästchen angehakt ist. Danach folgt die Antwort auf Grundlage der Budgetzeilen des Beispiels. Kad liest sie mit Ihren Zugriffsrechten. Prüfen Sie eine genannte Zeile in der Liste aus Schritt 1.
 
-Während der Testphase ist Kad zunächst ausgeschaltet. Eine Administratorin oder ein Administrator schaltet es ein, indem sie oder er das Kästchen anhakt, das an der Stelle des Nachrichtenfelds steht. Alle anderen lesen, dass Kad auf eine Administratorin oder einen Administrator wartet. Siehe [Bevor das inklusive Modell akzeptiert ist](../ai-assistant.md#included-model-acceptance).
+Während der Testphase ist Kad zunächst ausgeschaltet, und das Kästchen steht an der Stelle des Nachrichtenfelds. Solange es nicht angehakt ist, lesen alle ohne Administratorrechte, dass Kad auf eine Administratorin oder einen Administrator wartet. Siehe [Bevor das inklusive Modell akzeptiert ist](../ai-assistant.md#included-model-acceptance).
 
 ## 5. Ihre Daten
 

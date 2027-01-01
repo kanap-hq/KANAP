@@ -99,7 +99,7 @@ Sie rekonstruiert, wie eine einzelne Prüfung abgelaufen ist:
 
 - Wann der Lauf **gestartet** und **beendet** wurde und wie lange er insgesamt **gedauert** hat.
 - Die nummerierten **Schritte**, die der Agent durchlaufen hat, jeweils mit eigenem Status und eigener Dauer.
-- Die **Tool-Aufrufe**, die er gemacht hat, mit der jeweiligen Dauer: nützlich, wenn eine Prüfung langsam war oder das Zeitlimit überschritten hat.
+- Die **Tool-Aufrufe**, die er gemacht hat, mit der jeweiligen Dauer: nützlich, wenn eine Prüfung langsam war oder das Zeitlimit überschritten hat. Ein Aufruf mit dem Status **Übersprungen** hat eine Datei ausgelassen, zum Beispiel einen Screenshot, den das verbundene Konto nicht lesen darf: Die Zeile darunter nennt den Grund, und die Prüfung behält ihr Ergebnis.
 - Die **Quellen**, die er gesammelt hat, angezeigt als kurze Zusammenfassung plus die Art der Quelle, aus der sie stammen.
 
 Genau diese Zeiten sind der Sinn des Dialogs: Eine Prüfung, die vier Minuten gedauert hat, enthält einen langsamen Schritt, und hier finden Sie ihn.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Performance dataset generator for KANAP (step 0.1 of the perf plan).
+// Performance dataset generator for Kadratis (step 0.1 of the perf plan).
 //
 // Writes CSV files in the formats of the Fromage fixture (backend/fixtures/fromage-co),
 // scaled to a large IT department: by default 5,000 OPEX lines, 1,000 CAPEX

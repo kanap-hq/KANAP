@@ -12,9 +12,9 @@ CaveGuard IoT supervisa la temperatura y la humedad de las cavas de maduración 
 
 ## Perfiles de referencia
 
-- **Comté / quesos de pasta dura**: 8–12 °C, 85–92% HR. Una humedad de hasta el 92% es normal: una alerta naranja al 91% HR solo indica que el valor se ha alejado del perfil *configurado* y desaparecerá sola si la puerta de la cava se ha abierto hace poco.
-- **Quesos de pasta blanda (Brie, Camembert)**: 10–12 °C, 90–95% HR. Son los más sensibles.
-- **Quesos azules**: 9–11 °C, 92–95% HR.
+- **Comté / quesos de pasta dura**: 8–12 °C, 85–92 % HR. Una humedad de hasta el 92 % es normal: una alerta naranja al 91 % HR solo indica que el valor se ha alejado del perfil *configurado* y desaparecerá sola si la puerta de la cava se ha abierto hace poco.
+- **Quesos de pasta blanda (Brie, Camembert)**: 10–12 °C, 90–95 % HR. Son los más sensibles.
+- **Quesos azules**: 9–11 °C, 92–95 % HR.
 
 ## Gestión de una alerta naranja de humedad
 

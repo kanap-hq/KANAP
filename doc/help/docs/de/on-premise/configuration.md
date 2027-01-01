@@ -592,15 +592,19 @@ Die Standardwerte passen für einige Dutzend Benutzer. Für mehr gleichzeitige B
 - Arbeitsspeicher: `API_WORKERS` × 0,4 GB für die API, plus den Bedarf von PostgreSQL, wenn es auf demselben Server läuft. 4 GB sind das Minimum für jeden Server. Wenn Sie [die Images selbst bauen](installation.md#build-the-images-yourself), rechnen Sie mit 6 GB: Der gleichzeitige Build beider Images brauchte in der Spitze etwa 3,2 GB;
 - Verbindungen: `API_WORKERS` × `DB_POOL_MAX` muss unter `max_connections` von PostgreSQL (standardmäßig 100) minus etwa 15 bleiben. Die API prüft das beim Start und schreibt eine Warnung in ihr Protokoll, wenn es nicht passt, mit einem Wert, der passen würde.
 
-**Empfohlene Werte.**
+**Empfohlene Werte.** Für etwa 50 gleichzeitig arbeitende Personen starten Sie zwei API-Prozesse.
 
-| Gleichzeitig arbeitende Benutzer | `API_WORKERS` | `DB_POOL_MAX` | Arbeitsspeicher des Servers (API + PostgreSQL) |
+| Gleichzeitig arbeitende Personen | `API_WORKERS` | Arbeitsspeicher des API-Containers in der Spitze | Herkunft der Zahlen |
 |---|---|---|---|
-| Bis 20 | 1 | 20 | 6 GB |
-| 20 bis 50 | 2 | 15 | 8 GB |
-| 50 und mehr | 4 | 10 | 8 bis 16 GB |
+| Bis 50, nur kurze Anfragen | 1 | 0,6 GB | Gemessen mit 50 simulierten Benutzern |
+| Bis 50, mit Importen, Exporten oder Berichten im Laufe des Tages | 2 | 0,9 GB | Gemessen mit 50 simulierten Benutzern, ohne lange Anfragen |
+| Mehr als 50 | 4 | 1,6 GB | Schätzung. Der Arbeitsspeicher wurde mit 50 simulierten Benutzern gemessen, eine größere Zahl wurde nicht geprüft |
 
-Gemessen mit 50 aktiven Benutzern auf 5.000 Budgetzeilen: Das Öffnen einer Budgetzeile dauerte 100 ms (95. Perzentil) mit einem Prozess, 83 ms mit zwei und 79 ms mit vier, und höchstens 8 Datenbankabfragen liefen gleichzeitig. Ein zweiter Prozess lässt die API während einer langen Anfrage (ein Import, ein Export, ein Bericht) weiter alle anderen beantworten. [Die API dimensionieren](installation-kubernetes.md#size-the-api) nennt alle Zahlen.
+Die Messung lief mit 5.000 Budgetzeilen auf einem einzigen Rechner mit 8 Kernen, mit PostgreSQL neben der API. Das Öffnen einer Budgetzeile dauerte 100 ms (95. Perzentil) mit einem Prozess, 83 ms mit zwei und 79 ms mit vier. Der zweite Prozess ist für lange Anfragen da (ein Import, ein Export, ein Bericht): Während eine läuft, beantwortet der andere Prozess weiter alle anderen. [Die API dimensionieren](installation-kubernetes.md#size-the-api) nennt alle Zahlen und was die Messung nicht abdeckt.
+
+**Verbindungen.** Lassen Sie `DB_POOL_MAX` auf dem Standardwert 20. Die Messung lief mit diesem Wert: Höchstens 22 Verbindungen waren gleichzeitig offen, und höchstens 8 Datenbankabfragen liefen gleichzeitig. Vier Prozesse können 80 Verbindungen öffnen, was in die Standardgrenze von PostgreSQL passt. Ab fünf Prozessen senken Sie `DB_POOL_MAX` oder erhöhen Sie `max_connections`.
+
+**Arbeitsspeicher des Servers.** Die Messung betrifft nur den API-Container. Für den ganzen Server sind 8 GB mit PostgreSQL auf demselben Rechner eine Schätzung (siehe [Voraussetzungen](installation.md#voraussetzungen)). Lange Anfragen kommen zum Arbeitsspeicher der Tabelle hinzu.
 
 Halten Sie `API_WORKERS` höchstens bei der Zahl der CPU-Kerne, die der Server Kadratis zur Verfügung stellt. Änderungen werden wirksam, wenn der API-Container neu erstellt wird (`docker compose -f infra/compose.onprem.yml up -d api`).
 

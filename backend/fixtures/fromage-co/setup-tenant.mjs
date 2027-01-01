@@ -52,6 +52,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDemoAgent } from './sample-story.mjs';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
 import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
@@ -59,8 +60,15 @@ import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
 import { planDemandScores, planScores, sameCriteriaValues } from './demand-scores.mjs';
 import { rewriteIncidentTaskLinks } from './incident-task-links.mjs';
-import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, portfolioTeams, workdayReviews } from './portfolio-story.mjs';
-import { CAVE_PROJECT, CONTRACT_APPLICATIONS, caveProjectPhases, serviceDeskAgentTexts } from './sample-story.mjs';
+import { ensureInterfaceMessages, ensurePartnerInterfaces } from './interface-story.mjs';
+import { ensureDeadlineProjects, ensureServerSoftware } from './lifecycle-story.mjs';
+import { ensureLoggedTime } from './logged-time.mjs';
+import { assetAddresses, ensureSubnets } from './network-plan.mjs';
+import { ensureDepartmentHeadcounts, ensureSkills } from './people-story.mjs';
+import { CONTRACT_RATES, CONTRIBUTORS, PROJECT_APPLICATIONS, PROJECT_DEPENDENCIES, PROJECT_SCORES, PROJECT_TEAMS, REQUEST_TEAMS, WORKDAY_CONTRACTORS, portfolioTeams } from './portfolio-story.mjs';
+import { ensureProjectMilestones, projectPhases } from './project-timeline.mjs';
+import { ensureRoadmapVersions } from './roadmap-versions.mjs';
+import { CAVE_PROJECT, CONTRACT_APPLICATIONS, serviceDeskAgentTexts } from './sample-story.mjs';
 import { datasetTranslator, isTranslatedFile, resolveDatasetLanguage } from './translations/translate.mjs';
 
 const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -155,7 +163,7 @@ if (serverMode) {
     else if (arg === '--today') options.today = argv[++i] ?? '';
     else if (arg === '--skip-relations') options.skipRelations = true;
     else if (arg === '--skip-agents') options.skipAgents = true;
-    // Confirms the KANAP included model as the tenant administrator (see the header).
+    // Confirms the Kadratis included model as the tenant administrator (see the header).
     else if (arg === '--accept-included-model') options.acceptIncludedModel = true;
     // Dev only: adds the deliberately duplicated asset used by the Netbox sync tests.
     else if (arg === '--netbox-test-cases') options.netboxTestCases = true;
@@ -358,10 +366,24 @@ function firstBy(list, predicate) {
   return list.find(predicate)?.id ?? '';
 }
 
+// The ids already read, by list and name: a list is read again only for a name it did not have.
+const idsByName = new Map();
+
 async function idByName(route, name, field = 'name') {
   const needle = normalizeValue(name);
-  return firstBy(await getAll(route), (item) => normalizeValue(item[field]) === needle);
+  if (!needle) return '';
+  const found = idsByName.get(`${route} ${needle}`);
+  if (found) return found;
+  // The first row of a name wins, as in the list.
+  for (const item of (await getAll(route)).reverse()) idsByName.set(`${route} ${normalizeValue(item[field])}`, item.id);
+  return idsByName.get(`${route} ${needle}`) ?? '';
 }
+
+/** What the modules beside this file need to write their part of the story. */
+const loader = {
+  t, readCsv, portfolioDate, request, apiGet, apiPost, apiPatch, getAll, warn, ok,
+  appIdByName, interfaceIdByCode, instanceIdByAppEnv, processIdByName,
+};
 
 // ── API prefix detection + tenant bootstrap ─────────────────────────────────
 
@@ -458,8 +480,7 @@ async function departmentIdByName(name, companyName = '') {
 }
 
 async function userIdByEmail(email) {
-  const needle = lower(email);
-  return firstBy(await getAll('/users?limit=1000'), (item) => lower(item.email) === needle);
+  return idByName('/users?limit=1000', lower(email), 'email');
 }
 
 async function appIdByName(name) {
@@ -467,7 +488,7 @@ async function appIdByName(name) {
 }
 
 async function projectIdByName(name) {
-  const list = await getAll('/portfolio/projects?limit=1000');
+  const list = await getAll('/portfolio/projects?limit=1000&status=all');
   const project = list.find((item) => item.name === name);
   return project?.id ?? project?.project_id ?? '';
 }
@@ -490,12 +511,16 @@ async function locationIdByName(name) {
   return idByName('/locations?limit=500', name);
 }
 
+async function processIdByName(name) {
+  return idByName('/business-processes?limit=500', name);
+}
+
 async function assetIdByName(name) {
   return idByName('/assets?limit=1000', name);
 }
 
 async function interfaceIdByCode(code) {
-  return firstBy(await getAll('/interfaces?limit=1000'), (item) => item.interface_id === code);
+  return idByName('/interfaces?limit=1000', code, 'interface_id');
 }
 
 async function connectionIdByName(name) {
@@ -1386,6 +1411,7 @@ async function ensureAssets(locationIdByFixtureCode) {
       end_of_life_date: row.end_of_life_date || null,
       ...splitFqdn(row.hostname),
       operating_system,
+      ip_addresses: assetAddresses(row.name),
       notes: row.notes || null,
     });
   }
@@ -1599,43 +1625,6 @@ async function ensureInterfaces() {
   ok('Interfaces ensured');
 }
 
-/** The message of the first interface and its rules: what the Data mapping tab is for, on an interface people know. */
-async function ensureCustomerMapping() {
-  info('Ensuring the customer mapping');
-  const interfaceId = await interfaceIdByCode('IF-FROMAGE-001');
-  const name = t('Customer');
-  if (!interfaceId || items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).some((set) => set.name === name)) return;
-  const change = async (command) => {
-    const { fingerprint } = await apiPost('/interfaces/changes/preview', { command });
-    return apiPost('/interfaces/changes/apply', { command, fingerprint });
-  };
-  const legs = items(await apiGet(`/interfaces/${interfaceId}/legs`));
-  const [source, target] = ['extract', 'load'].map((type) => legs.find((leg) => leg.leg_type === type).id);
-  await change({ operation: 'edit_message', interface_id: interfaceId,
-    change: { action: 'create', name, route: { output_leg_id: target, interface_instance_id: null } } });
-  const set = items(await apiGet(`/interfaces/${interfaceId}/mapping-sets`)).find((item) => item.name === name);
-  const groups = items(await apiGet(`/interfaces/mapping-sets/${set.id}/groups`));
-  const rules = [
-    ['Head', t('Customer number'), 'direct', ['KNA1.KUNNR'], ['Account.AccountNumber'], null],
-    ['Head', t('Customer name'), 'merge', ['KNA1.NAME1', 'KNA1.NAME2'], ['Account.Name'], t('Both names, separated by a space')],
-    ['Head', t('Country'), 'lookup', ['KNA1.LAND1'], ['Account.BillingCountryCode'], t('ISO country code')],
-    ['Head', t('Account owner'), 'default', [], ['Account.OwnerId'], t('The regional sales manager until a sales person is named')],
-    ['Item', t('Price list'), 'lookup', ['KNVV.PLTYP'], ['PricebookEntry.Pricebook2Id'], t('One price book per SAP price list')],
-    ['Item', t('Net price'), 'direct', ['KONP.KBETR'], ['PricebookEntry.UnitPrice'], null],
-  ];
-  for (const [index, [group, title, operation, from, to, remarks]] of rules.entries()) {
-    const { revision_number: revision } = await apiGet(`/interfaces/mapping-sets/${set.id}`);
-    await change({ operation: 'edit_mapping', interface_id: interfaceId, mapping_set_id: set.id, rule_id: null, revision,
-      field_legs: { source: from.map(() => source), target: to.map(() => target), place: null },
-      value: { title, rule_key: null, group_id: groups.find((item) => item.title === group)?.id ?? null, order_index: index + 1,
-        lifecycle: 'active', applies_to_leg_id: null, environment_scope: null, operation_kind: operation,
-        source_bindings: from.map((path) => ({ path })), target_bindings: to.map((path) => ({ path })),
-        condition_text: null, business_rule_text: null, middleware_rule_text: null, remarks,
-        example_input: null, example_output: null, implementation_status: null, test_status: null } });
-  }
-  ok('Customer mapping ensured');
-}
-
 // ── Connections (current model: entity endpoints + intermediary hops) ────────
 
 async function ensureConnections() {
@@ -1730,7 +1719,7 @@ async function instanceIdByAppEnv(appName, environment, { name = '', company = '
   return found[0]?.id ?? '';
 }
 
-// The same SAP prices feed both production deployments of the shop. The interface file
+// The same SAP prices feed both production deployments of the shop, and its test one. The interface file
 // matches the business code, pair of deployments and instance names on a rerun.
 async function ensureShopPrices() {
   const apps = await getAll('/applications?limit=1000&include_inactive=true');
@@ -1753,6 +1742,14 @@ async function ensureShopPrices() {
     { row_type: 'leg', interface: '#prices', leg_type: 'load', ...technical },
     { row_type: 'job', ref: '#extract', name: 'SAP_PRICES', runs_on: `${middleware} prod`, roles: 'extract', ...technical },
   ];
+  rows.push(
+    { row_type: 'job', ref: '#extractqa', name: 'SAP_PRICES', runs_on: `${middleware} qa`, roles: 'extract', ...technical },
+    { row_type: 'instance', ref: '#shopqa', interface: '#prices', environment: 'qa', lifecycle: 'active' },
+    { row_type: 'usage', instance: '#shopqa', leg_type: 'extract', source_deployment: `${source} qa`,
+      target_deployment: `${middleware} qa`, status: 'active', jobs: '#extractqa' },
+    { row_type: 'usage', instance: '#shopqa', leg_type: 'load', source_deployment: `${middleware} qa`,
+      target_deployment: `${target} qa`, status: 'active' },
+  );
   for (const [index, store] of stores.entries()) {
     const instance = `#shop${index}`;
     rows.push(
@@ -1770,6 +1767,13 @@ async function ensureShopPrices() {
   if (!check.ok) throw new Error(`Shop price interface: ${JSON.stringify(check.errors)}`);
   if (check.inserted || check.updated) {
     await request('POST', '/interface-files/import?dryRun=false', undefined, { ...upload, uploadFields: { fingerprint: check.fingerprint } });
+  }
+  // The interface file has no column for these.
+  const id = await interfaceIdByCode('IF-FROMAGE-014');
+  if ((await apiGet(`/interfaces/${id}`)).data_class !== 'internal') {
+    await apiPatch(`/interfaces/${id}`, {
+      data_class: 'internal', contains_pii: false, criticality: 'high', business_process_id: await processIdByName(t('Order-to-Cash')),
+    });
   }
   ok('Shop price interface ensured');
 }
@@ -1833,15 +1837,15 @@ async function ensureInterfaceConnectionLinks(refToId) {
     const bindings = items(await apiGet(`/interfaces/${interfaceId}/bindings`));
     const legs = items(await apiGet(`/interfaces/${interfaceId}/legs`));
     const leg = legs.find((item) => Number(item.order_index ?? 1) === Number(row.leg_order || 1));
-    const binding = bindings.find((item) => item.environment === row.environment && item.interface_leg_id === leg?.id);
-    if (!binding) {
+    // Every flow of the leg in this environment takes the same path (the two shops of the price interface).
+    const linked = bindings.filter((item) => item.environment === row.environment && item.interface_leg_id === leg?.id);
+    if (!linked.length) {
       warn(`Skipping connection link for '${row.interface_id}' (${row.environment}); binding missing`);
       continue;
     }
-    await apiPost(`/interface-bindings/${binding.id}/connection-links`, {
-      connection_id: connectionId,
-      notes: row.notes || null,
-    });
+    for (const binding of linked) {
+      await apiPost(`/interface-bindings/${binding.id}/connection-links`, { connection_id: connectionId, notes: row.notes || null });
+    }
   }
   ok('Interface connection links ensured');
 }
@@ -1883,11 +1887,17 @@ const APP_COMPANIES = {
   'Snowflake': ['Fromage & Co SA', 'Kaasmeester BV'],
   'SAP Concur': ['Fromage & Co SA', 'Fromage & Co Inc.'],
   'Zoom Workplace': ['Fromage & Co SA', 'Fromage & Co Inc.'],
+  // The two subsidiaries whose payroll has not moved to Workday yet.
+  'Legacy HR System': ['Formaggio Supremo SRL', 'Fromage & Co Inc.'],
 };
 const APP_DEPARTMENTS = {
   'SAP S/4HANA': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Production', 'Fromage & Co SA::Procurement', 'Fromage & Co SA::Logistics'],
   'Salesforce Sales Cloud': { companies: ['Kaasmeester BV', 'Fromage & Co Inc.'], departments: ['Fromage & Co SA::Sales & Marketing', 'Formaggio Supremo SRL::Commerciale'] },
   'Workday HCM': ['Fromage & Co SA::Human Resources'],
+  'Montclar Connect': ['Fromage & Co SA::Finance & Controlling'],
+  'Factuvallon': ['Fromage & Co SA::Finance & Controlling'],
+  'Frigolane Tracking': ['Fromage & Co SA::Logistics'],
+  'Salariane Payroll': ['Fromage & Co SA::Human Resources'],
   'CheeseTrack': ['Fromage & Co SA::Production', 'Fromage & Co SA::Quality & R&D', 'Formaggio Supremo SRL::Produzione'],
   'Power BI': ['Fromage & Co SA::Finance & Controlling', 'Fromage & Co SA::Executive Management', 'Fromage & Co SA::Sales & Marketing'],
   'Fromage B2B Portal': ['Fromage & Co SA::Sales & Marketing', 'Fromage & Co SA::Logistics'],
@@ -2055,6 +2065,7 @@ async function ensurePortfolioTeamsAndCapacity() {
     if (existingId) await apiPatch(`/portfolio/teams/${existingId}`, body);
     else await apiPost('/portfolio/teams', body);
   }
+  const skillsOf = await ensureSkills(loader);
   const types = await getAll('/portfolio/employment-types');
   // An otherwise empty workspace can already have contract rates of its own.
   const rates = await apiGet('/portfolio/cost-rates');
@@ -2080,6 +2091,7 @@ async function ensurePortfolioTeamsAndCapacity() {
     const card = await apiPost(`/portfolio/team-members/by-user/${userId}`, {
       team_id: teamId,
       project_availability: availability,
+      skills: skillsOf(email),
       employment_type_id: types.find((type) => type.name === contract)?.id,
     });
     if (dailyRate != null) await apiPut(`/portfolio/cost-rates/contributors/${card.id}`, { daily_rate: dailyRate });
@@ -2087,32 +2099,9 @@ async function ensurePortfolioTeamsAndCapacity() {
   ok('Portfolio teams and capacity ensured');
 }
 
-// Dates of the portfolio, moved by PORTFOLIO_WEEKS when they are sent.
-const PROJECT_PHASES = {
-  'Fromage-as-a-Service': [
-    [t('Discovery & UX Design'), '2025-06-01', '2025-09-30', 'completed'],
-    [t('MVP Development'), '2025-09-01', '2026-06-30', 'completed'],
-    [t('Beta Testing'), '2026-06-01', '2026-12-31', 'in_progress'],
-    [t('Launch & Scale'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Zero Trust Fromage': [
-    [t('Assessment & Architecture'), '2025-04-01', '2025-08-31', 'completed'],
-    [t('Network Segmentation'), '2025-09-01', '2026-06-30', 'completed'],
-    [t('Identity Hardening'), '2026-06-01', '2026-12-31', 'in_progress'],
-    [t('Validation & Audit'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Workday Global Rollout': [
-    [t('France Go-Live'), '2025-04-01', '2025-07-31', 'completed'],
-    [t('Netherlands Rollout'), '2025-09-01', '2026-03-31', 'completed'],
-    [t('Italy Rollout'), '2026-03-01', '2026-12-31', 'in_progress'],
-    [t('US Rollout'), '2026-12-01', '2027-01-29', 'pending'],
-  ],
-  'Cave Climate Digital Twin': caveProjectPhases(t),
-};
-
 async function ensureProjectPhases() {
   info('Ensuring project phases');
-  for (const [projectName, phases] of Object.entries(PROJECT_PHASES)) {
+  for (const [projectName, phases] of Object.entries(projectPhases(t))) {
     const projectId = await projectIdByName(t(projectName));
     if (!projectId) {
       warn(`Project '${projectName}' not found; skipping phases`);
@@ -2160,6 +2149,19 @@ async function ensureProjectTeams() {
   ok('Project teams ensured');
 }
 
+/** The applications each project builds, changes or replaces: its links and no other. */
+async function ensureProjectApplications() {
+  for (const [projectName, applications] of Object.entries(PROJECT_APPLICATIONS)) {
+    const projectId = await projectIdByName(t(projectName));
+    if (!projectId) {
+      warn(`Project '${projectName}' not found; its applications were not linked`);
+      continue;
+    }
+    await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: await appIdsFromNames(applications) });
+  }
+  ok('Projects linked to their applications');
+}
+
 /** The people named on two requests: a simulated request takes them along on the roadmap. */
 async function ensureRequestTeams() {
   const requests = await getAll('/portfolio/requests?limit=1000&status=all');
@@ -2188,43 +2190,10 @@ async function ensureProjectDependencies() {
   ok('Project dependencies ensured');
 }
 
-// Time booked on the converted project, after its tasks exist. The note is the
-// identity of a row: a re-run that finds it adds nothing. The project route
-// refuses a future day: see bookedDay.
-const CAVE_TASK_TIME = [
-  { title: 'Collect CaveGuard sensor history', email: 'marc.petit@fromage-co.example', category: 'it', hours: 16, day: '2026-06-12', notes: t('Sample data: CaveGuard history review') },
-  { title: 'Model cave airflow and temperature', email: 'marc.petit@fromage-co.example', category: 'it', hours: 24, day: '2026-09-18', notes: t('Sample data: airflow model') },
-  { title: 'Calibrate microbial activity with the cave masters', email: 'jacques.dubois@fromage-co.example', category: 'business', hours: 8, day: '2026-10-08', notes: t('Sample data: cave master calibration') },
-];
-
-const CAVE_PROJECT_TIME = [
-  { email: 'marc.petit@fromage-co.example', category: 'it', hours: 8, day: '2026-10-16', notes: t('Sample data: twin steering') },
-  { email: 'jacques.dubois@fromage-co.example', category: 'business', hours: 8, day: '2026-10-22', notes: t('Sample data: production workshop') },
-];
-
-const LAST_BOOKED_DAY = '2026-10-22';
-
-function utcDay(ymd) {
-  return Date.parse(`${ymd}T00:00:00.000Z`);
-}
-
-/**
- * The day a sample time entry is booked on: its day, moved like the portfolio. When the moved
- * LAST_BOOKED_DAY is not yet past (a --today in the future), every entry moves back by the same
- * number of days, so the last one lands on yesterday (local) and the gaps between entries stay
- * as written: the project route refuses a future day.
- */
-function bookedDay(day) {
-  const yesterday = utcDay(localDay(1));
-  const last = utcDay(portfolioDate(LAST_BOOKED_DAY));
-  const back = Math.max(0, last - yesterday);
-  return new Date(utcDay(portfolioDate(day)) - back).toISOString().slice(0, 10);
-}
-
 async function ensureCaveProjectStory() {
   const projectId = await caveProjectId();
   if (!projectId) {
-    warn(`Project of '${CAVE_REQUEST_NAME}' not found; its effort and links were not set`);
+    warn(`Project of '${CAVE_REQUEST_NAME}' not found; its effort and dates were not set`);
     return;
   }
   await apiPatch(`/portfolio/projects/${projectId}`, {
@@ -2246,64 +2215,7 @@ async function ensureCaveProjectStory() {
   });
   if (started?.ok === false) throw new Error(`Actual start of '${CAVE_REQUEST_NAME}' returned ok=false:\n${JSON.stringify(started, null, 2)}`);
 
-  const appId = await appIdByName('CaveGuard IoT');
-  if (appId) await apiPost(`/portfolio/projects/${projectId}/applications/bulk-replace`, { application_ids: [appId] });
-  else warn(`Application 'CaveGuard IoT' not found for '${CAVE_REQUEST_NAME}'`);
-
-  const tasks = items(await apiGet(`/portfolio/projects/${projectId}/tasks`));
-  const taskIdByTitle = new Map(tasks.map((task) => [task.title, task.id]));
-  const userIds = new Map();
-  const userOf = async (email) => {
-    if (!userIds.has(email)) userIds.set(email, await userIdByEmail(email));
-    return userIds.get(email);
-  };
-
-  let booked = 0;
-  for (const entry of CAVE_TASK_TIME) {
-    const taskId = taskIdByTitle.get(t(entry.title));
-    const userId = await userOf(entry.email);
-    if (!taskId || !userId) {
-      warn(`Time entry '${entry.notes}' was not booked`);
-      continue;
-    }
-    const existing = items(await apiGet(`/portfolio/projects/${projectId}/tasks/${taskId}/time-entries`));
-    if (existing.some((row) => row.notes === entry.notes)) continue;
-    await apiPost(`/portfolio/projects/${projectId}/tasks/${taskId}/time-entries`, {
-      user_id: userId,
-      hours: entry.hours,
-      category: entry.category,
-      notes: entry.notes,
-      logged_at: bookedDay(entry.day),
-    });
-    booked += 1;
-  }
-
-  booked += await ensureProjectTime(projectId, CAVE_PROJECT_TIME.map((entry) => ({ ...entry, day: bookedDay(entry.day) })));
-  ok(`'${CAVE_REQUEST_NAME}': effort and links ensured (${booked} time entries added)`);
-}
-
-async function ensureProjectTime(projectId, entries) {
-  const route = `/portfolio/projects/${projectId}/time-entries`;
-  const existing = await getAll(route);
-  const users = await getAll('/users?limit=1000');
-  let booked = 0;
-  for (const entry of entries) {
-    const userId = firstBy(users, (user) => lower(user.email) === entry.email);
-    if (!userId) {
-      warn(`Time entry '${entry.notes}' was not booked`);
-      continue;
-    }
-    if (existing.some((row) => row.user_id === userId && row.notes === entry.notes)) continue;
-    await apiPost(route, {
-      user_id: userId,
-      hours: entry.hours,
-      category: entry.category,
-      notes: entry.notes,
-      logged_at: entry.day,
-    });
-    booked += 1;
-  }
-  return booked;
+  ok(`'${CAVE_REQUEST_NAME}': effort and dates ensured`);
 }
 
 async function ensurePortfolioCosts() {
@@ -2327,41 +2239,62 @@ async function ensurePortfolioCosts() {
   await apiPost(`${workday}/lines`, { id: licence });
   await apiPut(`${workday}/lines/${licence}/shares`, { year, pct: 100 });
   const costs = await apiGet(workday);
-  for (const [name, email] of [
-    [t('Contractor · Workday project manager · TRV-500'), 'jan.bakker@kaasmeester.example'],
-    [t('Contractor · Workday payroll consultant · TRV-500'), 'luca.ferrari@formaggio-supremo.example'],
-  ]) {
-    const id = await spendIdByName(name);
+  for (const { email, line, previousYear, currentYear } of WORKDAY_CONTRACTORS) {
+    const id = await spendIdByName(t(line));
     await apiPost(`${workday}/lines`, { id });
-    // Both contractors have nine days on Workday. Set even the other project years: blank means 100%.
+    // The line pays the days planned for its contractor. Set even the other project years: blank means 100%.
     const { dailyRate } = CONTRIBUTORS.find((person) => person.email === email);
     for (const fiscalYear of costs.years) {
-      const days = fiscalYear === year - 1 ? 3 : fiscalYear === year ? 6 : 0;
+      const days = fiscalYear === year - 1 ? previousYear : fiscalYear === year ? currentYear : 0;
       const share = days ? { amount: days * dailyRate } : { pct: 0 };
       await apiPut(`${workday}/lines/${id}/shares`, { year: fiscalYear, ...share });
     }
     await apiPut(`${workday}/lines/${id}/covered`, { user_ids: [await userIdByEmail(email)] });
   }
 
+  const recommended = await apiGet('/analytics-axes/recommended');
+  const pool = recommended.items.find((axis) => axis.code === 'cost_pool');
+  /** A cost entered by hand on a project, once: `amounts` by fiscal year. */
+  const enterCost = async (route, held, label, poolKey, amounts) => {
+    if (held.items.some((item) => item.label === label)) return;
+    const { name } = pool.values.find((value) => value.key === poolKey);
+    const category_id = firstBy(held.nature_dimension.values, (value) => value.name === name);
+    await apiPost(`${route}/items`, { label, category_id: category_id || null, amounts });
+  };
   // Workday was imported in progress. Freeze once, then add the training so the variance has a cause.
   if (costs.budget.can_freeze) await apiPost(`${workday}/baseline`, {});
-  const label = t('Workday payroll training');
-  if (!costs.items.some((item) => item.label === label)) {
-    const recommended = await apiGet('/analytics-axes/recommended');
-    const pool = recommended.items.find((axis) => axis.code === 'cost_pool');
-    const services = pool.values.find((value) => value.key === 'outside_services');
-    const category_id = firstBy(costs.nature_dimension.values, (value) => value.name === services.name);
-    await apiPost(`${workday}/items`, { label, category_id: category_id || null, amounts: { [year]: 12000 } });
-  }
+  await enterCost(workday, costs, t('Workday payroll training'), 'outside_services', { [year]: 12000 });
 
-  const today = localDay();
-  const reviews = workdayReviews(PORTFOLIO_DAY < today ? PORTFOLIO_DAY : today, t);
-  const booked = await ensureProjectTime(workdayId, reviews.flatMap((review, index) => [
-    { ...review, email: index % 2 ? 'jan.bakker@kaasmeester.example' : 'luca.ferrari@formaggio-supremo.example', category: 'it', hours: 8 },
-    { ...review, email: 'sophie.laurent@fromage-co.example', category: 'it', hours: 4 },
-    { ...review, email: 'maria.casanova@fromage-co.example', category: 'business', hours: 4 },
-  ]));
-  ok(`Portfolio costs ensured (${booked} Workday time entries added)`);
+  // The two projects that ended before the budget years of the set: what they bought, in their own years.
+  for (const [project, label, poolKey, amounts] of [
+    ['Legacy CRM Decommission', t('Salesforce integrator'), 'outside_services', { '2024-07-01': 38000, '2025-02-03': 9000 }],
+    ['Connected cheese maturation monitoring', t('Sensors and gateways of the two cellars'), 'hardware', { '2024-12-02': 16500, '2025-03-03': 4200 }],
+  ]) {
+    const route = `/portfolio/projects/${await projectIdByName(t(project))}/costs`;
+    const byYear = {};
+    for (const [day, amount] of Object.entries(amounts)) {
+      const paidIn = portfolioDate(day).slice(0, 4);
+      byYear[paidIn] = (byYear[paidIn] ?? 0) + amount;
+    }
+    await enterCost(route, await apiGet(route), label, poolKey, byYear);
+  }
+  ok('Portfolio costs ensured');
+}
+
+/**
+ * Two saved versions of the roadmap. The planned dates of the files are those of the version in force
+ * (`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts` checks it): importing them again only puts
+ * back the ends promised for E-invoicing 2026 and Endpoint Compliance Automation, which the version
+ * does not hold.
+ */
+async function ensurePortfolioVersions() {
+  if (!(await ensureRoadmapVersions(loader))) return;
+  await importCsv('16-portfolio-projects.csv', '/portfolio/projects/import');
+  await importCsv('16b-portfolio-projects-next.csv', '/portfolio/projects/import');
+  await apiPatch(`/portfolio/projects/${await caveProjectId()}`, {
+    planned_start: portfolioDate(CAVE_PROJECT.planned_start),
+    planned_end: portfolioDate(CAVE_PROJECT.planned_end),
+  });
 }
 
 const COMPANY_ALLOCATIONS = [
@@ -2452,6 +2385,9 @@ const AGENT = serviceDeskAgentTexts(t);
 const AGENT_NAME = AGENT.name;
 const SHARED_CONTEXT_NAME = AGENT.sharedContext.name;
 
+/** What the final summary says of the demo agent. */
+let demoAgentOutcome = 'not created, the agents of this workspace could not be read';
+
 async function ensureDemoAgent(serviceDeskLibrary) {
   info('Ensuring demo AI agent');
   const cp = '/ai/admin/control-plane';
@@ -2533,11 +2469,17 @@ async function ensureDemoAgent(serviceDeskLibrary) {
     agent = updated?.agent_definition ?? agent;
     ok(`Updated agent '${AGENT_NAME}'`);
   } else {
-    const created = await apiPost(`${cp}/agents`, agentBody);
-    agent = created?.agent_definition ?? created;
+    agent = await createDemoAgent(() => apiPost(`${cp}/agents`, agentBody));
+    if (!agent) {
+      info(`The mock ticketing tool is not connected in this workspace: '${AGENT_NAME}' is not created`);
+      demoAgentOutcome = 'not created, the mock ticketing tool is not connected in this workspace';
+      await turnAssistantOn();
+      return;
+    }
     ok(`Created agent '${AGENT_NAME}'`);
   }
 
+  demoAgentOutcome = `'${AGENT_NAME}' (mock ticketing) — check the Agents pages`;
   if (agent.status !== 'enabled') {
     await apiPost(`${cp}/agents/${agent.id}/status`, { status: 'enabled' });
     ok(`Agent '${AGENT_NAME}' enabled`);
@@ -2562,7 +2504,7 @@ async function ensureDemoAgent(serviceDeskLibrary) {
 }
 
 /**
- * Turns the assistant on. When the tenant falls back on the KANAP included model, an
+ * Turns the assistant on. When the tenant falls back on the Kadratis included model, an
  * administrator confirms its provider first: with --accept-included-model, the key the
  * API shows (GET /ai/settings) goes in the same request. Returns false when the
  * assistant stays off.
@@ -2579,7 +2521,7 @@ async function turnAssistantOn() {
     const body = provider ? { chat_enabled: true, accept_builtin_provider_key: provider.key } : { chat_enabled: true };
     try {
       await apiPatch('/ai/settings', body);
-      if (provider) ok(`Confirmed the KANAP included model: ${provider.name}, processing location ${provider.location}`);
+      if (provider) ok(`Confirmed the Kadratis included model: ${provider.name}, processing location ${provider.location}`);
       return true;
     } catch (error) {
       const code = error.payload?.code;
@@ -2592,7 +2534,7 @@ async function turnAssistantOn() {
         const hint = !options.acceptIncludedModel
           ? ', or rerun with --accept-included-model'
           : code === 'BUILTIN_PROVIDER_CHANGED' ? ' (it changed again while the runner confirmed it)' : '';
-        warn(`The assistant stays off and the demo agent has no demo run: confirm the KANAP included model in Admin > Plaid${hint}`);
+        warn(`The assistant stays off and the demo agent has no demo run: confirm the Kadratis included model in Admin > Plaid${hint}`);
         return false;
       }
       throw error;
@@ -2654,6 +2596,7 @@ async function runImports(language) {
   step('master-data');
   await importCsv('07-suppliers.csv', '/suppliers/import');
   await importCsv('08-departments.csv', '/departments/import');
+  await ensureDepartmentHeadcounts(loader);
   await importCsv('09-contacts.csv', '/contacts/import');
   step('users');
   await ensureDemoUsers();
@@ -2676,9 +2619,12 @@ async function runImports(language) {
   await importCsv('17-portfolio-requests.csv', '/portfolio/requests/import');
   await scoreRequests();
   await ensureCaveRequestConverted();
+  // After the conversion, so the references of the projects before stay as they are.
+  await importCsv('16b-portfolio-projects-next.csv', '/portfolio/projects/import');
   await scoreProjects();
   step('assets');
   const locationIdByFixtureCode = await ensureLocations();
+  await ensureSubnets(loader, locationIdByFixtureCode);
   await ensureAssets(locationIdByFixtureCode);
   // The hardware info and the two cases below only serve the Netbox sync tests (dev).
   if (!serverMode) await ensureAssetHardwareInfo();
@@ -2707,6 +2653,8 @@ async function runImports(language) {
 const ASSET_CLUSTERS = {
   'PAR-VSPHERE-CL01': ['PAR-ESX-01', 'PAR-ESX-02', 'PAR-ESX-05'],
   'PAR-SQL-CL01': ['PAR-SQL-01', 'PAR-SQL-02'],
+  'AWS-EC2-BOUTIQUE': ['AWS-EC2-BOUTIQUE-1', 'AWS-EC2-BOUTIQUE-2'],
+  'AWS-ECS-API': ['AWS-ECS-API-1', 'AWS-ECS-API-2'],
 };
 
 /**
@@ -2719,7 +2667,7 @@ const ASSET_CONTAINS = {
   'PAR-VSPHERE-CL01': [
     'PAR-ERP-01', 'PAR-ERP-02', 'PAR-AD-01', 'PAR-SQL-01', 'PAR-VCENTER-01',
     'PAR-DB-01', 'PAR-APP-01', 'PAR-WEB-01', 'PAR-AD-02', 'PAR-SQL-02',
-    'PAR-MON-01', 'PAR-BKP-01',
+    'PAR-MON-01', 'PAR-BKP-01', 'PAR-HR-01',
   ],
   'PAR-ESX-01': [],
   'PAR-ESX-02': [],
@@ -2754,6 +2702,10 @@ const APP_SERVERS = [
   ['QualityLab LIMS', 'prod', 'PAR-APP-01', 'app'],
   ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web', { name: t('Retail') }],
   ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db', { name: t('Retail') }],
+  ['La Boutique du Fromage', 'prod', 'AWS-EC2-BOUTIQUE', 'web', { name: t('Trade') }],
+  ['La Boutique du Fromage', 'prod', 'AWS-RDS-BOUTIQUE', 'db', { name: t('Trade') }],
+  ['La Boutique du Fromage', 'qa', 'AWS-ECS-API', 'app'],
+  ['Legacy HR System', 'prod', 'PAR-HR-01', 'app'],
   // On a cluster, the row of the cluster replaces those of its members (an older fixture's rows on
   // PAR-SQL-01, PAR-SQL-02, PAR-ESX-01 and PAR-ESX-02 are deleted when it is written).
   ['CheeseTrack', 'prod', 'PAR-SQL-CL01', 'db'],
@@ -2778,7 +2730,8 @@ const APP_SERVERS = [
 /**
  * Technologies adopted from the shipped catalog (`catalog`) or typed (`create`), where they are
  * installed ([server, version label or null, notes]), the applications that declare them, their
- * contracts and their owners ([email, type]).
+ * contracts and their owners ([email, type]). PostgreSQL on PAR-DB-01 and Veeam on PAR-BKP-01 come
+ * with their exact version from the software inventory (lifecycle-story.mjs).
  */
 const TECHNOLOGIES = [
   {
@@ -2808,8 +2761,8 @@ const TECHNOLOGIES = [
     ],
   },
   { catalog: 'tomcat', installed: [['PAR-APP-01', '9.0', null]] },
-  { catalog: 'postgresql', installed: [['AWS-RDS-BOUTIQUE', '16', t('Amazon RDS, Multi-AZ')], ['PAR-DB-01', '13', null]] },
-  { catalog: 'veeam-backup-and-replication', installed: [['PAR-BKP-01', '12', null]] },
+  { catalog: 'postgresql', installed: [['AWS-RDS-BOUTIQUE', '16', t('Amazon RDS, Multi-AZ')]] },
+  { catalog: 'veeam-backup-and-replication' },
 ];
 
 // Installations an older fixture wrote and the list above no longer declares, by the entry of their
@@ -2819,8 +2772,10 @@ const REMOVED_INSTALLATIONS = {
 };
 
 const PROCESS_APPLICATIONS = {
-  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal'],
-  'Procure-to-Pay': ['SAP S/4HANA', 'Coupa Procurement'],
+  'Order-to-Cash': ['SAP S/4HANA', 'La Boutique du Fromage', 'Salesforce Sales Cloud', 'Fromage B2B Portal', 'Factuvallon'],
+  'Procure-to-Pay': ['SAP S/4HANA', 'Coupa Procurement', 'Montclar Connect'],
+  'Supply Chain Management': ['SAP S/4HANA', 'CheeseTrack', 'Frigolane Tracking'],
+  'Employee Lifecycle Management': ['Workday HCM', 'Salariane Payroll'],
   'Quality Control & Certification': ['QualityLab LIMS'],
   'Cheese Aging & Maturation': ['CaveGuard IoT', 'CheeseTrack'],
 };
@@ -2999,7 +2954,8 @@ const INCIDENT_LINKS = {
     technologies: ['PostgreSQL'],
   },
   'Order confirmations sent to the wrong customers': {
-    applications: ['La Boutique du Fromage'],
+    applications: ['Fromage B2B Portal'],
+    assets: ['PAR-APP-01'],
   },
   'Veeam backup jobs failing on the backup SAN': {
     applications: ['Veeam Backup & Replication'],
@@ -3187,12 +3143,15 @@ async function runRelations() {
   const refToId = await ensureConnections();
   await ensureConnectionLegs(refToId);
   await ensureInterfaceBindings();
-  await ensureCustomerMapping();
-  await ensureInterfaceConnectionLinks(refToId);
   await ensureShopPrices();
+  await ensureInterfaceConnectionLinks(refToId);
+  await ensurePartnerInterfaces(loader, refToId);
+  await ensureInterfaceMessages(loader);
   await ensureAssetGraph();
   await ensureApplicationServers();
   await ensureTechnologies();
+  await ensureServerSoftware(loader);
+  await ensureDeadlineProjects(loader);
   await linkProcessesToApplications();
   await ensureIncidents();
   step('incident-tasks');
@@ -3206,11 +3165,15 @@ async function runRelations() {
   step('portfolio-teams');
   await ensurePortfolioTeamsAndCapacity();
   await ensureProjectPhases();
+  await ensureProjectMilestones(loader);
   await ensureProjectTeams();
   await ensureRequestTeams();
   await ensureProjectDependencies();
   await ensureCaveProjectStory();
+  await ensureProjectApplications();
   await ensurePortfolioCosts();
+  await ensureLoggedTime(loader, PORTFOLIO_DAY < localDay() ? PORTFOLIO_DAY : localDay());
+  await ensurePortfolioVersions();
   step('allocations');
   await ensureCompanyAllocations();
 }
@@ -3256,8 +3219,8 @@ async function main() {
     ? `  Demo users:   ${others}, password passed with --demo-password`
     : `  Demo users:   ${others}, no password set (--demo-password was empty)`);
   if (!options.skipAgents) {
-    console.log(`  Demo agent:   '${AGENT_NAME}' (mock ticketing) — check the Agents pages`);
-    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the demo tickets find their answers there`);
+    console.log(`  Demo agent:   ${demoAgentOutcome}`);
+    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the answers to the demo tickets`);
   }
 }
 

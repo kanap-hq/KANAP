@@ -8,6 +8,7 @@ Navigate to **Portfolio > Reporting** to open the reporting hub.
 
 **Permissions**:
 - You need at least `portfolio_reports:reader` to access portfolio reports.
+- The reports name tasks with `tasks:reader` only. Without it, **Period review** (its exports too), **Activity by person** and **Upcoming** say that you do not have access to tasks, and **Flow and age** keeps its task figures without the list behind them. A Business Contributor finds the tasks they take part in.
 
 If you do not see Reporting in the menu, ask your administrator to grant you access.
 

@@ -40,6 +40,8 @@ export type RecordHistoryReference = {
   code?: string;
   /** What a leg of an interface links, source first: the page names it so, and by its number without them. */
   ends?: Array<RecordHistoryReference | RecordHistoryHiddenReference>;
+  /** The type of a leg that names one application or none (extract, transform, load): the page puts it in front. */
+  leg?: string;
 };
 
 /** A reference the person may not read, or a record deleted or outside their access. */
@@ -1607,7 +1609,9 @@ function interfaceLegRef(ctx: PageContext, entry: Record<string, unknown>): Reco
   const order = Number(entry.order_index);
   const ends = [entry.source_application_id ?? entry.from_relay_id, entry.target_application_id ?? entry.to_relay_id]
     .flatMap((end) => referenceValue(ctx, 'application', end) ?? []);
-  return { kind: 'leg', id: id.toLowerCase(), label: Number.isFinite(order) ? String(order) : null, ...(ends.length ? { ends } : {}) };
+  // A leg to or from a middleware names one application, or none: its type tells it apart. A direct one is its route.
+  const type = ends.length < 2 && typeof entry.leg_type === 'string' && entry.leg_type !== 'direct' ? entry.leg_type : null;
+  return { kind: 'leg', id: id.toLowerCase(), label: Number.isFinite(order) ? String(order) : null, ...(ends.length ? { ends } : {}), ...(type ? { leg: type } : {}) };
 }
 
 /** What the Flow tab writes on the interface itself: its only source and target, empty as soon as it has several. */

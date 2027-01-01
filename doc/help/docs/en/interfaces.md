@@ -77,7 +77,7 @@ Two filters above the grid act on the [instances](#instances) of the interfaces.
 
 - **Environment**: the environment of the instance (**All** by default)
 - **Deployments**: where the deployments of the instance are (**All** by default)
-    - **At least one in another environment** finds, for example, a QA instance that reads a production source
+    - **At least one outside the instance's environment** finds, for example, a QA instance that reads a production source
     - **Flow across two environments** finds an instance with a flow that goes from one environment to another
     - **At least one in Prod**, and the same for each environment, finds the instances that use a deployment there
 
@@ -315,7 +315,7 @@ To link a connection, click **Add** in the network connections of its window. Th
 
 ### Data mapping { #data-mapping }
 
-A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. A message that still holds rules stays: delete its rules first. Deleting a message removes it from every flow it was linked to.
+A message represents one type of exchange, such as an order or a cancellation. Each message has its own groups and rules. Choose a message in the band above the rules or click **Create a message**. You can select a destination now or link the message in **Flow** later. You can link the same message to several destinations. The line under the band names the open message and its destinations. Use the pencil to rename it and the bin to delete it. Deleting a message removes its rules and takes it off every flow it was linked to. When it holds rules, the window first shows what each output loses: the number of rules, the instances affected and the inputs it no longer receives. When some rules do not name their output, only the total number of rules is shown. With or without rules, it names the groups you added, which are deleted with the message, and the jobs that are no longer linked to it. The jobs themselves and the deployments stay. The button reads **Delete anyway** when the message has rules, added groups, or links to flows or jobs, and **Delete** otherwise.
 
 Read each rule from the source field through the operation to the target field. Expand or collapse each group separately. Use the arrows in its header to see more rules.
 
@@ -412,7 +412,7 @@ Use this when upgrading an application to a new version and you need to migrate 
 | Dependencies | Copied | Not copied |
 | Instances | Optional (deployments unchanged, or those of the company chosen) | Optional (deployments mapped to new app) |
 | Lifecycle | Preserved | Reset to Proposed |
-| Name suffix | " - copy" | " (new version)" |
+| Name suffix | " - copy" | " (new version)", in your language |
 
 ---
 

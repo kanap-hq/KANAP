@@ -76,7 +76,7 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
   const canCreateTask = hasLevel('tasks', 'member');
   // Deleting a task is the tasks module's admin action, whatever the host record allows.
   const canDeleteTask = hasLevel('tasks', 'admin');
-  const { tasks, isLoading, refetch, taskPath: buildTaskWorkspacePath, createTask: handleCreateTask } = useEntityTasks(entityType, entityId, entityAddress);
+  const { canRead, tasks, isLoading, refetch, taskPath: buildTaskWorkspacePath, createTask: handleCreateTask } = useEntityTasks(entityType, entityId, entityAddress);
 
   const listFilters = React.useMemo(
     () => parseEntityTaskListFilters(new URLSearchParams(location.search)),
@@ -166,6 +166,8 @@ export default function EntityTasksPanel({ entityType, entityId, entityAddress, 
   const title = filteredTasks.length !== tasks.length
     ? t('portfolio:shared.entityTasksPanel.titleFiltered', { count: filteredTasks.length, total: tasks.length })
     : t('portfolio:shared.entityTasksPanel.title', { count: filteredTasks.length });
+
+  if (!canRead) return null;
 
   return (
     <Stack spacing={2}>

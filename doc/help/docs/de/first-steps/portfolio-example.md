@@ -29,7 +29,7 @@ Das sind die fünf Schritte der Kachel **Ihre ersten fünf Schritte** auf der St
 
 **Was Sie tun.** Lesen Sie den Eigenschaftenbereich und öffnen Sie dann die Reiter **Zeitstrahl**, **Aufwand** und **Beziehungen**.
 
-**Was Sie sehen.** Der Eigenschaftenbereich nennt die Verantwortlichen und das Projektteam. **Zeitstrahl** ordnet die Phasen an. **Aufwand** stellt den Fortschritt dem geplanten und verbrauchten Aufwand gegenüber. **Beziehungen** zeigt die Anfrage, aus der das Projekt stammt, seine Anwendungen und seine Budgetzeilen.
+**Was Sie sehen.** Der Eigenschaftenbereich nennt die Verantwortlichen, weiter unten auch das Projektteam. **Zeitstrahl** ordnet die Phasen an. **Aufwand** stellt den Fortschritt dem geplanten und verbrauchten Aufwand gegenüber. **Beziehungen** zeigt die Anfrage, aus der das Projekt stammt, seine Anwendungen und seine Budgetzeilen.
 
 ## 3. Die Aufgaben
 

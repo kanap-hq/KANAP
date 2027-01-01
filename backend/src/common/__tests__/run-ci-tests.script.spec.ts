@@ -35,6 +35,7 @@ const runner = require(backendPath('scripts', 'run-ci-tests.js')) as {
   selectShard: (files: string[], shard: { index: number; count: number } | null) => string[];
   slowestFirst: (files: string[]) => string[];
   SLOW_SPECS: Array<[string, number]>;
+  DB_PATTERN: RegExp;
 };
 
 function withEnv<T>(env: Record<string, string | undefined>, fn: () => T): T {
@@ -163,6 +164,17 @@ function testLaneUrl() {
   const lane = runner.laneUrl('postgres://app:app@localhost:5432/appdb', 1);
   assert.equal(withEnv({ GITHUB_ACTIONS: undefined }, () => runner.racesRefused(lane)), false, 'a lane copy is throwaway: the races run there');
   assert.equal(withEnv({ GITHUB_ACTIONS: undefined }, () => runner.racesRefused('postgres://app:app@localhost:5432/appdb')), true);
+}
+
+// The shared `runSpecs` helpers open the database: a spec that calls one runs on a lane, marker or not.
+// (The call is never written out in this file, which is itself a unit spec.)
+function testRunSpecsIsDatabase() {
+  const callers = runner.discover().filter((file) => /\brunSpecs\(/.test(fs.readFileSync(backendPath(file), 'utf8')));
+  assert.ok(callers.length > 0, 'specs call the helper');
+  const unit = callers.filter((file) => !runner.DB_PATTERN.test(fs.readFileSync(backendPath(file), 'utf8')));
+  assert.deepEqual(unit, [], `${unit.length} specs open the database and are taken for unit specs`);
+  const own = fs.readFileSync(backendPath('src/common/__tests__/run-ci-tests.script.spec.ts'), 'utf8');
+  assert.equal(runner.DB_PATTERN.test(own), false, 'this spec opens no database');
 }
 
 // Exclusive database specs: statements on state the whole server shares.
@@ -358,6 +370,7 @@ testThrowawayOnly();
 testShards();
 testCompiledPath();
 testLaneUrl();
+testRunSpecsIsDatabase();
 testExclusivePatterns();
 testExclusiveIgnoresComments();
 testExclusiveReasonFollowsHelpers();

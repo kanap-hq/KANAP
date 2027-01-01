@@ -1,6 +1,6 @@
 import { readInterfaceUsage } from '../../interfaces/interface-usage-read';
 import { groupBy } from '../../interfaces/interface-deliveries';
-import { businessBranches, businessEnds, businessEndSql, only } from '../../interfaces/interface-business';
+import { businessBranches, businessEnds, only, readBusinessSides, type Header } from '../../interfaces/interface-business';
 import { lockLinkPaths } from '../../interface-bindings/interface-duplicates';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { isUUID } from 'class-validator';
@@ -42,10 +42,9 @@ import { normalizeBindingLifecycle } from '../../interface-bindings/interface-bi
 import { readConnectionLinks, writeConnectionLinkEffects } from '../../interface-bindings/connection-link-effects';
 import { readDeploymentDesignations, type DeploymentDesignation } from '../../app-instances/deployment-designation';
 import {
-  connectionLinkUsagesSql, databaseOrder, linkUsagesOf, type StoredConnectionLink,
+  databaseOrder, linkUsagesOf, type StoredConnectionLink,
 } from '../../interface-connection-links/connection-link-usages';
 import { flowAddresses, flowValues, readFlowJobs, type InterfaceJob } from '../../interfaces/interface-jobs';
-import { effectiveLegValue } from '../../interfaces/interface-usage-read';
 
 /**
  * Extended Connection type for list items with additional computed fields.
@@ -135,7 +134,7 @@ type OptionOwner = {
 };
 type LinkOption<D extends DeploymentDesignation = DeploymentDesignation> = ReturnType<typeof linkOption<D>>;
 
-/** One row per link of a connection (connectionLinkUsagesSql), with the usage's effective values. */
+/** One row per link of a connection, with the usage's effective values. */
 export type LinkRow = {
   link_id: string;
   notes: string | null;
@@ -189,14 +188,16 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
   const legs = await byId('SELECT l.id, l.leg_type, l.order_index, l.integration_pattern FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_leg_id));
   const intfs = await byId(`SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name, i.lifecycle, i.criticality, i.data_class,
-      i.contains_pii, ${businessEndSql('source')} AS sources, ${businessEndSql('target')} AS targets FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`,
-  bindings.map((b) => b.interface_id));
+      i.contains_pii, i.source_application_id, i.target_application_id, i.integration_route_type
+    FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_id));
+  const sides = await readBusinessSides(mg, tenantId, [...intfs.values()] as Header[]);
   const instances = await byId('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
     bindings.map((b) => b.interface_instance_id));
   const jobs = await readFlowJobs(mg, tenantId, bindings.map((b) => b.id), 'binding_id');
   const rows: LinkRow[] = linkUsagesOf(links, bindings).map(({ link, binding: b }) => {
     const l = legs.get(b.interface_leg_id);
     const i = intfs.get(b.interface_id);
+    const ends = sides.get(b.interface_id);
     return {
       link_id: link.id, notes: link.notes, binding_id: b.id, interface_instance_id: b.interface_instance_id ?? null,
       interface_instance_name: (b.interface_instance_id && instances.get(b.interface_instance_id)?.name) ?? null, environment: b.environment ?? null,
@@ -205,20 +206,20 @@ export async function readLinkRows(mg: EntityManager, tenantId: string, connecti
       order_index: l?.order_index ?? null, interface_id: i?.id ?? null, interface_reference: i?.interface_reference ?? null,
       interface_code: i?.interface_code ?? null, interface_name: i?.name ?? null, interface_lifecycle: i?.lifecycle ?? null,
       interface_criticality: i?.criticality ?? null, interface_data_class: i?.data_class ?? null, interface_contains_pii: i?.contains_pii ?? null,
-      source_application_id: i?.sources.length === 1 ? i.sources[0] : null,
-      target_application_id: i?.targets.length === 1 ? i.targets[0] : null,
+      source_application_id: ends?.sources.length === 1 ? ends.sources[0] : null,
+      target_application_id: ends?.targets.length === 1 ? ends.targets[0] : null,
       source_instance_id: b.source_instance_id ?? null, target_instance_id: b.target_instance_id ?? null,
     };
   });
   // The other end of a shared middleware deployment depends on this occurrence's
   // contributions. A header can still describe a historical single route.
-  const mixed = new Set([...intfs.values()].filter(i => i.sources.length > 1 || i.targets.length > 1).map(i => i.id));
+  const mixed = new Set([...sides].filter(([, i]) => i.sources.length > 1 || i.targets.length > 1).map(([id]) => id));
   if (mixed.size) {
     const { local, paths } = await readInterfaceUsage(mg, tenantId, [...mixed]);
     const definitions = groupBy(local ?? [], leg => leg.interface_id);
     const byBinding = groupBy(paths.flatMap(path => {
-      const row = intfs.get(path.interface_id)!;
-      const ends = businessEnds({ source_application_id: only<string>(row.sources), target_application_id: only<string>(row.targets) },
+      const row = sides.get(path.interface_id)!;
+      const ends = businessEnds({ source_application_id: only(row.sources), target_application_id: only(row.targets) },
         definitions.get(path.interface_id) ?? [], path.excluded_leg_ids);
       return businessBranches(ends, path).flatMap(({ pair, ids }) => ids.map(id => ({ id, pair })));
     }), value => value.id);
@@ -761,58 +762,53 @@ export class ConnectionsListService extends ConnectionsBaseService {
     const q = String(query?.q || '').trim();
     const limit = Math.min(Math.max(Number(query?.limit) || 50, 1), 200);
 
-    const params: any[] = [connectionId, tenant];
-    let whereExtra = '';
-    if (q) {
-      // The typed value is read as it is: `\`, `%` and `_` are characters of it.
-      params.push(`%${escapeLikePattern(q)}%`);
-      whereExtra = `AND (
-        i.name ILIKE $${params.length}
-        OR i.interface_reference ILIKE $${params.length}
-        OR i.interface_id ILIKE $${params.length}
-        OR COALESCE(b.environment, '') ILIKE $${params.length}
-        OR COALESCE(l.leg_type, '') ILIKE $${params.length}
-        OR EXISTS (SELECT 1 FROM app_instances d JOIN applications a ON a.tenant_id = d.tenant_id AND a.id = d.application_id
-                    WHERE d.tenant_id = $2 AND d.id IN (b.source_instance_id, b.target_instance_id)
-                      AND (a.name ILIKE $${params.length} OR a.sequential_id ILIKE $${params.length}))
-        OR b.id IN (SELECT c.binding_id FROM interface_jobs j JOIN interface_binding_jobs c ON c.tenant_id = j.tenant_id AND c.job_id = j.id
-                     WHERE j.tenant_id = $2 AND (j.source_addresses ILIKE $${params.length} OR j.target_addresses ILIKE $${params.length}))
-      )`;
-    }
-
-    params.push(limit);
-
-    const found: Array<Omit<OptionRow, 'source_endpoint' | 'target_endpoint' | 'pattern'> & { leg_pattern: string | null }> = await mg.query(
-      `SELECT
-         b.id AS binding_id,
-         i.id AS interface_id,
-         i.interface_reference,
-         i.interface_id AS interface_code,
-         i.name AS interface_name,
-         b.environment,
-         l.leg_type,
-         ${effectiveLegValue('integration_pattern')} AS leg_pattern,
-         b.status AS binding_status,
-         b.source_instance_id::text AS source_instance_id,
-         b.target_instance_id::text AS target_instance_id,
-         b.interface_instance_id, p.name AS interface_instance_name
-       FROM interface_bindings b
-       JOIN interface_legs l ON l.tenant_id = b.tenant_id AND l.id = b.interface_leg_id
-       JOIN interfaces i ON i.tenant_id = b.tenant_id AND i.id = b.interface_id
-       LEFT JOIN interface_instances p ON p.tenant_id = b.tenant_id AND p.id = b.interface_instance_id
-       WHERE b.tenant_id = $2 AND NOT EXISTS (
-         SELECT 1 FROM (${connectionLinkUsagesSql('$2')}) u
-          WHERE u.connection_id = $1 AND u.interface_binding_id = b.id
-       )
-       ${whereExtra}
-       ORDER BY i.name ASC, b.environment ASC, l.order_index ASC, b.id ASC
-       LIMIT $${params.length}`,
-      params,
-    );
-    const jobs = await readFlowJobs(mg, tenant, found.map((r) => r.binding_id), 'binding_id');
-    const rows = found.map(({ leg_pattern, ...r }): OptionRow => {
-      const { integration_pattern: pattern, ...addresses } = flowDetails(jobs.get(r.binding_id) ?? [], { integration_pattern: leg_pattern });
-      return { ...r, ...addresses, pattern };
+    // The typed value is read as it is: `\`, `%` and `_` are characters of it.
+    const pattern = q ? `%${escapeLikePattern(q)}%` : null;
+    // One table at a time by ids, the options chosen here: joined, a planner with stale statistics reads the legs and the
+    // interfaces of the workspace for each usage. `hit`: the row holds the text looked for.
+    const rowsOf = <T>(sql: string, ...params: unknown[]): Promise<T[]> => mg.query(sql, [tenant, ...params]);
+    const byId = async <T extends { id: string }>(sql: string, ids: Array<string | null>, ...params: unknown[]) =>
+      new Map((await rowsOf<T>(sql, [...new Set(ids.filter(Boolean))], ...params)).map((row) => [row.id, row]));
+    const linked = new Set((await rowsOf<{ id: string }>(`SELECT x.interface_binding_id AS id FROM interface_connection_links x
+      WHERE x.tenant_id = $1 AND x.connection_id = $2`, connectionId)).map((row) => row.id));
+    const bindings = (await rowsOf<{ id: string; interface_id: string; interface_leg_id: string; interface_instance_id: string; environment: string;
+      status: string; source_instance_id: string; target_instance_id: string; hit: boolean }>(`SELECT b.id, b.interface_id, b.interface_leg_id,
+        b.interface_instance_id, b.environment, b.status, b.source_instance_id::text AS source_instance_id,
+        b.target_instance_id::text AS target_instance_id, b.environment ILIKE $2 AS hit
+       FROM interface_bindings b WHERE b.tenant_id = $1`, pattern)).filter((b) => !linked.has(b.id));
+    const legs = await byId<{ id: string; leg_type: string; order_index: number; integration_pattern: string | null; hit: boolean }>(
+      `SELECT l.id, l.leg_type, l.order_index, l.integration_pattern, l.leg_type ILIKE $3 AS hit
+         FROM interface_legs l WHERE l.tenant_id = $1 AND l.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_leg_id), pattern);
+    const interfaces = await byId<{ id: string; interface_reference: string; interface_code: string; name: string; hit: boolean }>(
+      `SELECT i.id, i.interface_reference, i.interface_id AS interface_code, i.name,
+              (i.name ILIKE $3 OR i.interface_reference ILIKE $3 OR i.interface_id ILIKE $3) AS hit
+         FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])`, bindings.map((b) => b.interface_id), pattern);
+    // The deployments of the applications, and the usages of the jobs, that hold the text.
+    const ids = async (sql: string, param: unknown) => (await rowsOf<{ id: string }>(sql, param)).map((row) => row.id);
+    const deployments = new Set(pattern ? await ids('SELECT d.id FROM app_instances d WHERE d.tenant_id = $1 AND d.application_id = ANY($2::uuid[])',
+      await ids('SELECT a.id FROM applications a WHERE a.tenant_id = $1 AND (a.name ILIKE $2 OR a.sequential_id ILIKE $2)', pattern)) : []);
+    const usages = new Set(pattern ? await ids('SELECT c.binding_id AS id FROM interface_binding_jobs c WHERE c.tenant_id = $1 AND c.job_id = ANY($2::uuid[])',
+      await ids('SELECT j.id FROM interface_jobs j WHERE j.tenant_id = $1 AND (j.source_addresses ILIKE $2 OR j.target_addresses ILIKE $2)', pattern)) : []);
+    const kept = bindings.flatMap((b) => {
+      const [leg, intf] = [legs.get(b.interface_leg_id), interfaces.get(b.interface_id)];
+      if (!leg || !intf) return [];
+      return !pattern || b.hit || leg.hit || intf.hit || usages.has(b.id) || deployments.has(b.source_instance_id) || deployments.has(b.target_instance_id)
+        ? [{ b, leg, intf }] : [];
+    });
+    const order = await databaseOrder(mg, [['text', kept.map(({ intf }) => intf.name)], ['text', kept.map(({ b }) => b.environment)],
+      ['int', kept.map(({ leg }) => leg.order_index)], ['uuid', kept.map(({ b }) => b.id)]]);
+    const page = order.slice(0, limit).map((at) => kept[at]);
+    const instances = await byId<{ id: string; name: string | null }>('SELECT p.id, p.name FROM interface_instances p WHERE p.tenant_id = $1 AND p.id = ANY($2::uuid[])',
+      page.map(({ b }) => b.interface_instance_id));
+    const jobs = await readFlowJobs(mg, tenant, page.map(({ b }) => b.id), 'binding_id');
+    const rows = page.map(({ b, leg, intf }): OptionRow => {
+      const { integration_pattern, ...addresses } = flowDetails(jobs.get(b.id) ?? [], leg);
+      return {
+        binding_id: b.id, interface_id: intf.id, interface_reference: intf.interface_reference, interface_code: intf.interface_code,
+        interface_name: intf.name, environment: b.environment, leg_type: leg.leg_type, ...addresses, pattern: integration_pattern,
+        binding_status: b.status, source_instance_id: b.source_instance_id, target_instance_id: b.target_instance_id,
+        interface_instance_id: b.interface_instance_id, interface_instance_name: instances.get(b.interface_instance_id)?.name ?? null,
+      };
     });
 
     const designations = await readDeploymentDesignations(mg, tenant, rows.flatMap((r) => [r.source_instance_id, r.target_instance_id]));

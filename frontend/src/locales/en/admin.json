@@ -1605,8 +1605,8 @@
           "removed": "Renewal task removed: {{label}}"
         },
         "instance": {
-          "added": "Environment added: {{label}}",
-          "removed": "Environment removed: {{label}}"
+          "added": "Deployment added: {{label}}",
+          "removed": "Deployment removed: {{label}}"
         },
         "assignment": {
           "added": "Server added: {{label}}",
@@ -1725,7 +1725,7 @@
         "set": "a set",
         "binding": "a flow",
         "person": "a person",
-        "instance": "an environment",
+        "instance": "a deployment",
         "assignment": "a server",
         "phase": "a phase",
         "milestone": "a milestone",
@@ -1794,7 +1794,7 @@
         "set": "a deleted set",
         "binding": "a deleted flow",
         "person": "a deleted person",
-        "instance": "a deleted environment",
+        "instance": "a deleted deployment",
         "assignment": "a deleted server",
         "phase": "a deleted phase",
         "milestone": "a deleted milestone",
@@ -1844,7 +1844,7 @@
         "removed_one": "{{count}} budget line outside your access removed",
         "removed_other": "{{count}} budget lines outside your access removed"
       },
-      "instance": "{{environment}} environment",
+      "instance": "{{environment}} deployment",
       "timeEntry": "Time entry",
       "timeEntryCreated": "Time logged",
       "timeEntryDeleted": "Time entry deleted",

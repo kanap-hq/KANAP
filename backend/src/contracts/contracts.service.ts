@@ -18,6 +18,7 @@ import { ContractUpsertDto } from './dto/contract.dto';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { shareRecipientsOf } from '../notifications/share-recipients';
 import { displayName } from '../common/display-name';
+import type { RecordTasksRead } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import { StorageService } from '../common/storage/storage.service';
 import { unreferencedPaths } from '../common/storage-path-refs';
@@ -126,7 +127,7 @@ import {
   contractEditableFields,
 } from '../data-access/contract-write-checks';
 import { assertLinesEditable, isLimitedTransaction } from '../data-access/line-write-checks';
-import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
+import { applicationParticipantCondition, taskParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { amountCell, dayCell, ListExportCell, ListExportFile, numberCell, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS, CONTRACT_CSV_KEYS } from './contract-csv-headers';
@@ -264,6 +265,11 @@ type ListReadOptions = {
    * the filter is not applied); `scope`, a Business Contributor's, matches the applications they take part in.
    */
   coveredApplications?: CoveredApplicationsAccess;
+  /**
+   * The contracts' tasks (`recordTasksRead`): the `latest_task` of the rows and its filter, for a
+   * reader of the tasks. Absent or null: no `latest_task` key, and the filter is not applied.
+   */
+  tasks?: RecordTasksRead;
 };
 type CoveredApplicationsAccess = { scope?: ParticipationAccessScope };
 /** The list columns that sort alphabetically. */
@@ -357,7 +363,7 @@ export class ContractsService {
    * list returns; the state with the tenant's decision window (`windowDays`) and the decisions
    * recorded in the audit log (`renewalDecisionSql`).
    */
-  private contractFilterTargets(today: string, windowDays: number, withBudget = false, withCompliance = false): Record<string, FilterTargetConfig> {
+  private contractFilterTargets(today: string, windowDays: number, withBudget = false, withCompliance = false, tasks: RecordTasksRead = null): Record<string, FilterTargetConfig> {
     const terms = contractTermsSql('c', sqlDateLiteral(today), { decisionWindowDays: windowDays, renewalDecision: renewalDecisionSql('c') });
     // The compliance summary, when the list joins it as `cc` (its sort or its filter is asked for).
     const compliance: Record<string, FilterTargetConfig> = withCompliance
@@ -423,12 +429,13 @@ export class ContractsService {
         dataType: 'number',
       },
       // The Task column: the status and the description of the contract's latest task.
-      latest_task_text: {
+      ...(tasks ? { latest_task_text: {
         expression: `(SELECT concat_ws(': ', NULLIF(lt.status::text, ''), lt.description) FROM tasks lt
           WHERE lt.tenant_id = c.tenant_id AND lt.related_object_type = 'contract' AND lt.related_object_id = c.id
+          ${tasks.scope ? `AND ${taskParticipantCondition('lt', ':latestTaskReader')}` : ''}
           ORDER BY lt.created_at DESC LIMIT 1)`,
-        dataType: 'string',
-      },
+        dataType: 'string' as const,
+      } } : {}),
     };
   }
 
@@ -452,6 +459,7 @@ export class ContractsService {
       budget?: ContractBudgetCoverage | null;
       compliance?: ContractComplianceInputs | null;
       coveredApplications?: CoveredApplicationsAccess;
+      tasks?: RecordTasksRead;
     },
   ) {
     const repo = mg.getRepository(Contract);
@@ -467,7 +475,7 @@ export class ContractsService {
       && Object.prototype.hasOwnProperty.call(filtersToApply, 'compliance_state')
       && !opts?.omitFilters?.includes('compliance_state');
     const compliance = opts?.compliance && (parsed.sort.field === 'compliance_state' || complianceFiltered) ? opts.compliance : null;
-    const filterTargets = this.contractFilterTargets(today, opts.windowDays, budget !== null, compliance !== null);
+    const filterTargets = this.contractFilterTargets(today, opts.windowDays, budget !== null, compliance !== null, opts.tasks);
     const nextParam = createParamNameGenerator('c');
     const compiledFilters: CompiledCondition[] = [];
     if (filtersToApply && typeof filtersToApply === 'object') {
@@ -518,6 +526,7 @@ export class ContractsService {
       .leftJoin('suppliers', 'sup', 'sup.id = c.supplier_id AND sup.tenant_id = c.tenant_id')
       .leftJoin('cost_centers', 'ccn', 'ccn.id = c.cost_center_id AND ccn.tenant_id = c.tenant_id')
       .where('c.tenant_id = app_current_tenant()');
+    if (opts.tasks?.scope) qb.setParameter('latestTaskReader', opts.tasks.scope.userId);
     if (budget) {
       // One row per contract read, for the one year asked: the aggregates `readContractBudgetCoverage`
       // computed outside the window when the person is limited, never a linked line.
@@ -642,7 +651,7 @@ export class ContractsService {
     const compliance = await loadContractComplianceInputs(mg);
     const windowDays = await readDecisionWindowDays(mg);
     const { qb: qbBase, parsed, today, filterTargets } = this.listQuery(mg, query, {
-      windowDays, exportAll: opts?.exportAll, budget, compliance, coveredApplications: opts?.coveredApplications,
+      windowDays, exportAll: opts?.exportAll, budget, compliance, coveredApplications: opts?.coveredApplications, tasks: opts?.tasks,
     });
     const { page, limit, skip, sort } = parsed;
 
@@ -681,11 +690,12 @@ export class ContractsService {
       : [];
     const countById = new Map<string, number>(counts.map((r) => [r.contract_id, Number(r.c)]));
 
-    const latestTasks: Array<{ id: string; related_object_id: string; title: string | null; description: string | null; status: string; created_at: Date }> = contractIds.length
+    const latestTasks: Array<{ id: string; related_object_id: string; title: string | null; description: string | null; status: string; created_at: Date }> = contractIds.length && opts?.tasks
       ? await mg.query(
-          `SELECT DISTINCT ON (related_object_id) id, related_object_id, title, description, status, created_at
-           FROM tasks WHERE tenant_id = app_current_tenant() AND related_object_type = 'contract' AND related_object_id = ANY($1)
-           ORDER BY related_object_id, created_at DESC`, [contractIds])
+          `SELECT DISTINCT ON (t.related_object_id) t.id, t.related_object_id, t.title, t.description, t.status, t.created_at
+           FROM tasks t WHERE t.tenant_id = app_current_tenant() AND t.related_object_type = 'contract' AND t.related_object_id = ANY($1)
+           ${opts.tasks.scope ? `AND ${taskParticipantCondition('t', '$2')}` : ''}
+           ORDER BY t.related_object_id, t.created_at DESC`, opts.tasks.scope ? [contractIds, opts.tasks.scope.userId] : [contractIds])
       : [];
     const latestById = new Map(latestTasks.map(t => [t.related_object_id, t]));
 
@@ -718,12 +728,12 @@ export class ContractsService {
         cost_center_name: i.cost_center_id ? nById.get(i.cost_center_id)?.name ?? '' : null,
         owner_name: i.owner_user_id ? ownerById.get(i.owner_user_id) ?? null : null,
         linked_lines_count: countById.get(i.id) ?? 0,
-        latest_task: latestById.get(i.id) ? {
+        ...(opts?.tasks ? { latest_task: latestById.get(i.id) ? {
           id: latestById.get(i.id)!.id,
           status: latestById.get(i.id)!.status,
           description: latestById.get(i.id)!.description || undefined,
           created_at: latestById.get(i.id)!.created_at,
-        } : null,
+        } : null } : {}),
         compliance: complianceById.get(i.id) ?? { expected: 0, missing: 0, to_check: 0, state: 'none' },
         ...(budget
           ? {
@@ -764,7 +774,7 @@ export class ContractsService {
     const compliance = await loadContractComplianceInputs(mg);
     const windowDays = await readDecisionWindowDays(mg, opts?.tenantId);
     const covered = opts?.coveredApplications;
-    const { qb } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications: covered });
+    const { qb } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications: covered, tasks: opts?.tasks });
     const groups: Array<{ currency: string; count: string; amount: string }> = await qb
       .clone()
       .select(`UPPER(TRIM(COALESCE(c.currency, '')))`, 'currency')
@@ -774,7 +784,7 @@ export class ContractsService {
       .getRawMany();
     groups.sort((a, b) => a.currency.localeCompare(b.currency));
 
-    const { qb: stateBase, filterTargets } = this.listQuery(mg, query, { windowDays, exportAll: true, omitFilters: ['term_state'], budget, compliance, coveredApplications: covered });
+    const { qb: stateBase, filterTargets } = this.listQuery(mg, query, { windowDays, exportAll: true, omitFilters: ['term_state'], budget, compliance, coveredApplications: covered, tasks: opts?.tasks });
     const toDecideCount = await stateBase
       .andWhere(`${filterTargets.term_state.expression} = 'to_decide'`)
       .getCount();
@@ -805,7 +815,7 @@ export class ContractsService {
       excluded,
       to_decide_count: toDecideCount,
       decision_window_days: windowDays,
-      ...(budget ? { budget: await this.budgetTotals(mg, query, budget, compliance, windowDays, covered) } : {}),
+      ...(budget ? { budget: await this.budgetTotals(mg, query, budget, compliance, windowDays, covered, opts?.tasks) } : {}),
     };
   }
 
@@ -817,8 +827,9 @@ export class ContractsService {
     compliance: ContractComplianceInputs,
     windowDays: number,
     coveredApplications: CoveredApplicationsAccess | undefined,
+    tasks: RecordTasksRead | undefined,
   ) {
-    const { qb } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications });
+    const { qb } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications, tasks });
     const sums: { committed: string | null; linked: string | null; gap: string | null } = await qb
       .clone()
       .select('SUM(cb.committed::numeric)::text', 'committed')
@@ -833,7 +844,7 @@ export class ContractsService {
       .groupBy(`COALESCE(NULLIF(UPPER(TRIM(c.currency)), ''), 'EUR')`)
       .getRawMany();
     excluded.sort((a, b) => a.currency.localeCompare(b.currency));
-    const { qb: stateBase } = this.listQuery(mg, query, { windowDays, exportAll: true, omitFilters: ['budget_state'], budget, compliance, coveredApplications });
+    const { qb: stateBase } = this.listQuery(mg, query, { windowDays, exportAll: true, omitFilters: ['budget_state'], budget, compliance, coveredApplications, tasks });
     const counts: { no_line: string; under: string } = await stateBase
       .select(`COUNT(*) FILTER (WHERE cb.state = 'no_line')::text`, 'no_line')
       .addSelect(`COUNT(*) FILTER (WHERE cb.state = 'under')::text`, 'under')
@@ -872,7 +883,8 @@ export class ContractsService {
     };
   }
 
-  async get(id: string, opts?: { manager?: EntityManager }) {
+  /** `tasks`: the caller's read of the contract's tasks (`latest_task`), as in the list. */
+  async get(id: string, opts?: { manager?: EntityManager; tasks?: RecordTasksRead }) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(Contract);
     const linksRepo = mg.getRepository(ContractSpendItem);
@@ -892,10 +904,11 @@ export class ContractsService {
     const links = await urlsRepo.find({ where: { tenant_id: tenantId, contract_id: id } });
     const attachments = await attachRepo.find({ where: { tenant_id: tenantId, contract_id: id } });
     const latestTaskRows: Array<{ id: string; title: string | null; description: string | null; status: string; created_at: Date; due_date?: string | null; assignee_user_id?: string | null }>
-      = await mg.query(
-        `SELECT id, title, description, status, created_at, to_char(due_date, 'YYYY-MM-DD') AS due_date, assignee_user_id FROM tasks
-         WHERE tenant_id = $1 AND related_object_type = 'contract' AND related_object_id = $2
-         ORDER BY created_at DESC LIMIT 1`, [tenantId, id]);
+      = !opts?.tasks ? [] : await mg.query(
+        `SELECT t.id, t.title, t.description, t.status, t.created_at, to_char(t.due_date, 'YYYY-MM-DD') AS due_date, t.assignee_user_id FROM tasks t
+         WHERE t.tenant_id = $1 AND t.related_object_type = 'contract' AND t.related_object_id = $2
+         ${opts.tasks.scope ? `AND ${taskParticipantCondition('t', '$3')}` : ''}
+         ORDER BY t.created_at DESC LIMIT 1`, opts.tasks.scope ? [tenantId, id, opts.tasks.scope.userId] : [tenantId, id]);
     // The due date leaves SQL as text: the driver reads a `date` column at the server's local
     // midnight, a day early on a server outside UTC. It goes back out as the Date the response
     // has always carried on a UTC server: midnight UTC of that day, the day itself on the wire.
@@ -948,7 +961,7 @@ export class ContractsService {
       links,
       attachments,
       ...(closedDocuments !== null ? { closed_documents_count: closedDocuments } : {}),
-      latest_task,
+      ...(opts?.tasks ? { latest_task } : {}),
     };
   }
 
@@ -1238,13 +1251,13 @@ export class ContractsService {
   }
 
   // Tasks. The unified service writes the single audit row, under `tasks`.
-  async listTasks(contractId: string, opts?: { manager?: EntityManager }) {
+  listTasks(contractId: string, opts: { manager?: EntityManager; tenantId?: string; accessScope: ParticipationAccessScope | undefined }) {
     return this.unifiedTasks.listForTarget({ type: 'contract', id: contractId }, opts);
   }
   createTask(contractId: string, body: any, userId?: string, opts?: { manager?: EntityManager; tenantId?: string }) {
     return this.unifiedTasks.createForTarget({ type: 'contract', id: contractId, payload: body as any }, userId, opts);
   }
-  updateTask(contractId: string, body: any & { id: string }, userId?: string, opts?: { manager?: EntityManager; tenantId?: string }) {
+  updateTask(contractId: string, body: any & { id: string }, userId: string | undefined, opts: { manager?: EntityManager; tenantId?: string; accessScope: ParticipationAccessScope | undefined }) {
     return this.unifiedTasks.updateForTarget({ type: 'contract', id: contractId, payload: body as any }, userId, opts);
   }
 
@@ -1300,7 +1313,7 @@ export class ContractsService {
     const budget = await this.listBudgetInputs(mg, query, opts);
     const compliance = await loadContractComplianceInputs(mg);
     const windowDays = await readDecisionWindowDays(mg);
-    const { qb, parsed, filterTargets } = this.listQuery(mg, query, { windowDays, budget, compliance, coveredApplications: opts?.coveredApplications });
+    const { qb, parsed, filterTargets } = this.listQuery(mg, query, { windowDays, budget, compliance, coveredApplications: opts?.coveredApplications, tasks: opts?.tasks });
     const { skip, sort } = parsed;
     // Not the parsed limit: parsePagination defaults to a page of 20, and the prev/next
     // navigation that calls this sends no limit, so it only ever knew 20 contracts.
@@ -2221,7 +2234,7 @@ export class ContractsService {
     const budget = await this.listBudgetInputs(mg, query, opts);
     const compliance = await loadContractComplianceInputs(mg);
     const windowDays = await readDecisionWindowDays(mg);
-    const { qb, parsed, filterTargets } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications: opts?.coveredApplications });
+    const { qb, parsed, filterTargets } = this.listQuery(mg, query, { windowDays, exportAll: true, budget, compliance, coveredApplications: opts?.coveredApplications, tasks: opts?.tasks });
     qb.select('c.id', 'id')
       .addSelect('c.name', 'name')
       .addSelect('sup.name', 'supplier_name')

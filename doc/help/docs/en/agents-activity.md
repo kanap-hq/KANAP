@@ -99,7 +99,7 @@ It reconstructs how a single check unfolded:
 
 - When the run **started** and **finished**, and how long it **took** in total.
 - The numbered **steps** the agent went through, each with its own status and how long it took.
-- The **tool calls** it made, with their durations, useful when a check was slow or timed out.
+- The **tool calls** it made, with their durations, useful when a check was slow or timed out. A call marked **Skipped** left a file aside, such as a screenshot the connected account may not read: the line below says why, and the check keeps its result.
 - The **evidence** it gathered, shown as a short summary plus the kind of source it came from.
 
 Those timings are the point of the dialog: a check that took four minutes has one slow step in it, and this is where you find it.

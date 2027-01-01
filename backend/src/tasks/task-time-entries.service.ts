@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, forwardRef } from '@nestjs/common';
+import { ParticipationAccessScope, taskParticipantCondition } from '../auth/business-contributor-scope';
 import { codedForbidden } from '../auth/module-right-required';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
@@ -84,9 +85,9 @@ export class TaskTimeEntriesService {
 
   async sumForProjectByCategory(
     projectId: string,
-    opts?: { manager?: EntityManager },
+    opts: { manager?: EntityManager; accessScope: ParticipationAccessScope | undefined },
   ): Promise<{ it: number; business: number }> {
-    const manager = opts?.manager ?? this.repo.manager;
+    const manager = opts.manager ?? this.repo.manager;
     const result = await manager.query(
       `SELECT tte.category, COALESCE(SUM(tte.hours), 0)::numeric AS total
        FROM task_time_entries tte
@@ -94,8 +95,9 @@ export class TaskTimeEntriesService {
        WHERE t.related_object_type = 'project'
          AND t.related_object_id = $1
          AND t.tenant_id = app_current_tenant()
+         ${opts.accessScope ? `AND ${taskParticipantCondition('t', '$2')}` : ''}
        GROUP BY tte.category`,
-      [projectId],
+      opts.accessScope ? [projectId, opts.accessScope.userId] : [projectId],
     );
     let it = 0;
     let business = 0;
@@ -109,8 +111,8 @@ export class TaskTimeEntriesService {
     return { it, business };
   }
 
-  async listForProject(projectId: string, opts?: { manager?: EntityManager }): Promise<any[]> {
-    const manager = opts?.manager ?? this.repo.manager;
+  async listForProject(projectId: string, opts: { manager?: EntityManager; accessScope: ParticipationAccessScope | undefined }): Promise<any[]> {
+    const manager = opts.manager ?? this.repo.manager;
     const result = await manager.query(
       `SELECT tte.*,
               t.title as task_title,
@@ -124,8 +126,9 @@ export class TaskTimeEntriesService {
        WHERE t.related_object_type = 'project'
          AND t.related_object_id = $1
          AND t.tenant_id = app_current_tenant()
+         ${opts.accessScope ? `AND ${taskParticipantCondition('t', '$2')}` : ''}
        ORDER BY tte.logged_at DESC`,
-      [projectId],
+      opts.accessScope ? [projectId, opts.accessScope.userId] : [projectId],
     );
     return result;
   }

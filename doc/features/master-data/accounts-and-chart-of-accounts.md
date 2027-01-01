@@ -379,7 +379,7 @@ Account create/edit:
 
 ### Overview
 
-KANAP ships with **20 pre-configured CoA templates** covering 10 accounting standards, each in two versions:
+Kadratis ships with **20 pre-configured CoA templates** covering 10 accounting standards, each in two versions:
 
 | Code | Country | Standard | v1.0 Accounts | v2.0 Accounts |
 |------|---------|----------|---------------|---------------|

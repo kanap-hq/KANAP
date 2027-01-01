@@ -1,6 +1,6 @@
 # Discovery call
 
-A trial workspace offers a 30-minute discovery call, booked on Cal.com. KANAP shows the link, counts the clicks and stores the date of the call, which the trial e-mails and the trial funnel read. Cloud only: on-premise nothing of it exists (Feature Gate Inventory in `on-premise/technical-design.md`).
+A trial workspace offers a 30-minute discovery call, booked on Cal.com. Kadratis shows the link, counts the clicks and stores the date of the call, which the trial e-mails and the trial funnel read. Cloud only: on-premise nothing of it exists (Feature Gate Inventory in `on-premise/technical-design.md`).
 
 Code: `backend/src/discovery-call/`, `frontend/src/components/BookDiscoveryCallButton.tsx`.
 
@@ -19,7 +19,7 @@ All three are empty by default and ignored in `single-tenant` mode. A URL that i
 `BookDiscoveryCallButton` reads **Book a discovery call** and opens the link in a new tab (`rel="noopener"`). It shows while the subscription is `trialing` with days left, when a URL or an address is set, never to a platform administrator. Two placements in the application:
 
 - `last_step`: the end screen of the first five steps (home page tile);
-- `about`: after the days left in the trial, in **About KANAP** (a link in the line).
+- `about`: after the days left in the trial, in **About Kadratis** (a link in the line).
 
 Each click posts `POST /api/discovery-call/clicks { placement }` (signed-in user, 204), which writes the audit entry `trial.discovery_call_clicked { placement }`. The placements `mail_j0`, `mail_j5`, `mail_j12` and `trial_end` are accepted for the links of the trial e-mails, which record their clicks through `DiscoveryCallService.recordClick` without a user (`source = 'system'`): the e-mails link to `GET /api/trial-mails/call?t=&from=` (`doc/trial-mails.md`), which counts the click and redirects to the booking page. J0 and J+5 carry the link.
 

@@ -17,7 +17,7 @@ const idsOf = (folder) => parseCsv(readFileSync(path.join(DIR, folder, '07-suppl
 const english = idsOf('.');
 
 test('every supplier has a distinct ERP ID of the form F1 and four digits', () => {
-  assert.equal(english.length, 42);
+  assert.equal(english.length, 46);
   for (const id of english) assert.match(id, /^F10\d{3}$/);
   assert.equal(new Set(english).size, english.length);
 });

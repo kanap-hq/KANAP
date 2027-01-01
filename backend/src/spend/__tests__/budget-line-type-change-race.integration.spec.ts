@@ -223,7 +223,7 @@ async function taskWritesDuringChange() {
           .createUnified(line.taskId, { type: 'unified', status: 'in_progress' }, race.tenantId, null, { manager })
         : tasksService().updateForTarget(
           { type: 'spend_item', id: line.id, payload: { id: line.taskId, title: 'Edited during the change' } as any },
-          member, { manager, tenantId: race.tenantId },
+          member, { manager, tenantId: race.tenantId, accessScope: undefined },
         )));
       assert.equal(await progress(writeWork, { party: writer, gate: read }), 'gated', `harness: the task ${write} pauses after reading the task`);
 

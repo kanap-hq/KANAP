@@ -146,6 +146,28 @@ async function testServersOfAllDeployments() {
       [['dev', 'srv-a', 'app'], ['prod', 'srv-a', 'app'], ['prod', 'srv-b', 'db']],
       'the servers of every deployment of the application, and only those',
     );
+    assert.deepEqual(all.interface_flows, {}, 'no interface uses these deployments');
+    const route = await one(runner, `INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+      VALUES ($1, 'Orders', 'Orders', $2, $3, 'operational', 'direct', 'active') RETURNING id`, [t, app, other]);
+    const leg = await one(runner, `INSERT INTO interface_legs (tenant_id, interface_id, leg_type, from_role, to_role, trigger_type, integration_pattern, data_format, order_index)
+      VALUES ($1, $2, 'direct', 'source', 'target', 'manual', 'api_sync', 'json', 1) RETURNING id`, [t, route]);
+    const attachment = await one(runner, `INSERT INTO interface_instances (tenant_id, interface_id, environment, lifecycle) VALUES ($1, $2, 'prod', 'active') RETURNING id`, [t, route]);
+    const binding = await one(runner, `INSERT INTO interface_bindings (tenant_id, interface_id, interface_leg_id, interface_instance_id, environment, source_instance_id, target_instance_id, status)
+      VALUES ($1, $2, $3, $4, 'prod', $5, $6, 'active') RETURNING id`, [t, route, leg, attachment, prod, otherProd]);
+    // A job run on the development deployment, and one on the production that is already the source: each flow counts once.
+    for (const [index, place] of [dev, prod].entries()) {
+      const job = await one(runner, `INSERT INTO interface_jobs (tenant_id, name, runner_instance_id) VALUES ($1, $2, $3) RETURNING id`, [t, `Job ${index}`, place]);
+      await runner.query(`INSERT INTO interface_binding_jobs (tenant_id, interface_id, binding_id, job_id, position) VALUES ($1, $2, $3, $4, $5)`, [t, route, binding, job, index]);
+    }
+    assert.deepEqual((await assignments.listByApplication(app, { manager: m, tenantId: t })).interface_flows, { [prod]: 1, [dev]: 1 },
+      'the flows that refuse the removal of a deployment, as an end or as the place of a job');
+    const restricted: any = Object.assign(Object.create(assignments), { assertApplicationVisible: async () => undefined });
+    const contributor = await restricted.listByApplication(app, { manager: m, tenantId: t, accessScope: { userId: randomUUID() } });
+    assert.deepEqual([contributor.items.length, 'interface_flows' in contributor], [3, false], 'a restricted contributor reads no interface flow');
+    await assert.rejects(() => instances.delete(prod, null, { manager: m, tenantId: t }), (error: any) => {
+      assert.deepEqual(error.getResponse().usages, [{ type: 'interface_bindings', total: 1 }, { type: 'server_assignments', total: 2 }]);
+      return true;
+    });
     const sequential = (await runner.query(`SELECT sequential_id FROM applications WHERE id = $1`, [app]))[0]?.sequential_id;
     if (sequential) {
       assert.equal((await assignments.listByApplication(sequential, { manager: m, tenantId: t })).items.length, 3, 'found by its reference');

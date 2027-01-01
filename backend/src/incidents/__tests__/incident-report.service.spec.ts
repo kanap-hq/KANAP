@@ -679,7 +679,7 @@ async function testExportPdfForwardsViewerAndCookie() {
   await service.exportPdf(UUID, 'en', { manager: {} as any, tenantId: 'tenant-1', userId: 'u1', viewer });
   assert.equal(exportCalls[1][3], undefined);
 
-  // The reader's module rights and application scope reach the record loader.
+  // The reader's module rights and participation reach the record loader.
   await service.exportPdf(UUID, 'en', {
     manager: {} as any,
     tenantId: 'tenant-1',
@@ -689,6 +689,7 @@ async function testExportPdfForwardsViewerAndCookie() {
     applications: false,
     tasks: true,
     applicationScope: { userId: 'u1' },
+    taskScope: { userId: 'u1' },
   });
   assert.deepEqual(captured[2], {
     manager: {},
@@ -699,6 +700,7 @@ async function testExportPdfForwardsViewerAndCookie() {
     applications: false,
     applicationScope: { userId: 'u1' },
     tasks: true,
+    taskScope: { userId: 'u1' },
   });
 }
 

@@ -29,7 +29,7 @@ Un perfil agrupa tres cosas:
 - Una **Descripción** opcional para su propia referencia; por ejemplo, «Contexto de TI para toda la empresa, para agentes de helpdesk».
 - Un conjunto de **Líneas de contexto**: una línea breve de guía de fondo por fila. Cada línea es una única instrucción o hecho sobre su entorno. Las líneas típicas se parecen a «La mayoría de los usuarios usan portátiles gestionados.» o «Nunca pedir contraseñas a los usuarios.»
 
-Piense en las líneas como una guía permanente, no como una base de conocimiento. Las buenas líneas son el tipo de cosas que le diría a un técnico nuevo en su primer día: cómo está configurado el entorno, qué tono adoptar y las reglas tajantes de «nunca hagas esto». Influyen en las etapas donde el agente decide qué hacer y donde redacta la respuesta, sin que usted tenga que repetirlas para cada agente.
+Piense en las líneas como una guía permanente, no como una documentación de consulta. Las buenas líneas son el tipo de cosas que le diría a un técnico nuevo en su primer día: cómo está configurado el entorno, qué tono adoptar y las reglas tajantes de «nunca hagas esto». Influyen en las etapas donde el agente decide qué hacer y donde redacta la respuesta, sin que usted tenga que repetirlas para cada agente.
 
 ---
 

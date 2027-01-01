@@ -6,6 +6,7 @@ import type { QueryRunner } from 'typeorm';
 import { seedPerson } from '../../audit/__tests__/record-history.fixtures';
 import { AuditLog } from '../../audit/audit.entity';
 import { AuditService } from '../../audit/audit.service';
+import { RecordHistoryService } from '../../audit/record-history.service';
 import { InterfaceInstanceCommandsService } from '../../interface-bindings/interface-instance-commands.service';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { Location } from '../../locations/location.entity';
@@ -89,6 +90,19 @@ async function refused(runner: QueryRunner, tenantId: string, run: () => Promise
 const branch = (runner: QueryRunner, fn: () => Promise<void>) =>
   assert.rejects(() => underSavepoint(runner, async () => { await fn(); throw new Error('branch'); }), /branch/);
 
+const historyOf = (s: Awaited<ReturnType<typeof setup>>, id: string) => new RecordHistoryService().list(
+  { tenantId: s.tenantId, userId: s.actor.userId, isAdmin: false, permissions: s.actor.permissions, manager: s.manager }, 'interfaces', id, { limit: '100' });
+
+/** The route change of an interface's history, and the legs it says removed and added: the type and applications that name each. */
+function routeAndLegs(page: Awaited<ReturnType<typeof historyOf>>) {
+  const changes = page.items.flatMap((item) => item.changes);
+  const route = changes.find((change) => change.field === 'integration_route_type' && change.before);
+  const legs = (event: 'added' | 'removed') => changes.filter((change) => change.field === 'interface_leg' && change.event === event)
+    .map((change) => (event === 'added' ? change.after : change.before) as { leg?: string; ends?: Array<{ label?: string }> })
+    .map((leg) => [leg.leg ?? null, (leg.ends ?? []).map((end) => end.label?.split(' ')[0])]);
+  return { route: [route?.before, route?.after], added: legs('added'), removed: legs('removed') };
+}
+
 const legTypes = async (runner: QueryRunner, tenantId: string, id: string) => (await runner.query(
   'SELECT leg_type FROM interface_legs WHERE tenant_id = $1 AND interface_id = $2 ORDER BY order_index', [tenantId, id])).map((row: any) => row.leg_type);
 
@@ -147,9 +161,17 @@ async function routeChange() {
            FROM audit_log WHERE tenant_id = $1 AND source_ref = $2 GROUP BY 1 ORDER BY 1`, [s.tenantId, sourceRef, f.id, s.actor.userId]);
       const entry = (name: string, n: number, underInt = true) => ({ entry: name, n, under_int: underInt, author: true });
       assert.deepEqual(history, [entry('connections:update', 1, false), entry('interface_bindings:delete', 3), entry('interface_connection_links:delete', 1),
-        entry('interface_instances:delete', 2), entry('interface_mapping_rules:delete', 1), entry('interfaces:update', 1, false)]);
-      assert.equal((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]))[0].n - kept.audit_log, 9,
+        entry('interface_instances:delete', 2), entry('interface_legs:update', 1), entry('interface_mapping_rules:delete', 1), entry('interfaces:update', 1, false)]);
+      assert.equal((await runner.query('SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1', [s.tenantId]))[0].n - kept.audit_log, 10,
         'one entry per object, all under one operation');
+      const page = await historyOf(s, f.id);
+      assert.deepEqual(routeAndLegs(page), {
+        route: ['via_middleware', 'direct'], added: [[null, ['ERP', 'Warehouse']]],
+        removed: [['extract', []], ['transform', []], ['load', []]],
+      });
+      // The flows removed with the route keep the type of a leg that no longer exists.
+      const flows = page.items.filter((item) => item.subject.kind === 'binding' && item.action === 'delete').map((item) => item.subject.leg).sort();
+      assert.deepEqual(flows, ['extract', 'extract', 'load']);
     }
   });
 }
@@ -324,6 +346,12 @@ async function publicWrites() {
     assert.deepEqual(await target(), [{ id: rule.id, applies_to_leg_id: bare.legs.direct }]);
     await runner.query('UPDATE interface_mapping_rules SET applies_to_leg_id = NULL WHERE tenant_id = $1 AND id = $2', [s.tenantId, rule.id]);
     await change();
+    assert.deepEqual(routeAndLegs(await historyOf(s, bare.id)), {
+      route: ['direct', 'via_middleware'], added: [['extract', ['Hub']], ['transform', []], ['load', ['Warehouse']]], removed: [[null, []]],
+    }, 'the field write says the route and its legs too');
+    const refs = await runner.query(`SELECT source_ref, array_agg(table_name ORDER BY table_name) AS tables FROM audit_log
+      WHERE tenant_id = $1 AND record_id = $2 AND source_ref IS NOT NULL GROUP BY 1`, [s.tenantId, bare.id]);
+    assert.deepEqual(refs.map((row: any) => row.tables), [['interface_legs', 'interfaces']], 'one operation');
     assert.deepEqual(await legTypes(runner, s.tenantId, bare.id), ['extract', 'transform', 'load']);
     assert.deepEqual(await target(), [{ id: rule.id, applies_to_leg_id: null }]);
 

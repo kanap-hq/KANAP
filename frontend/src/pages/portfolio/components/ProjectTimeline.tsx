@@ -21,7 +21,7 @@ import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import ImageIcon from '@mui/icons-material/Image';
 import { useTranslation } from 'react-i18next';
 import { Gantt, WillowDark } from '@svar-ui/react-gantt';
-import type { IApi } from '@svar-ui/react-gantt';
+import type { IApi, TMethodsConfig } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import api from '../../../api';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -283,11 +283,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   }, [phases, milestoneItems, showMilestones, zoom]);
 
   // Handle task update in Gantt (after drag ends) — single update path.
-  const handleGanttUpdate = useCallback(async (ev: {
-    id: string | number;
-    task: { start?: Date; end?: Date };
-    inProgress?: boolean;
-  }) => {
+  const handleGanttUpdate = useCallback(async (ev: TMethodsConfig['update-task']) => {
     // Only process when drag is complete
     if (ev.inProgress || !canManage) return;
 
@@ -383,7 +379,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   }, [getTodayChartPosition, syncTodayLine]);
 
   // Highlight today in scale cells
-  const highlightTime = useCallback((date: Date, unit: 'day' | 'hour') => {
+  const highlightTime = useCallback((date: Date, unit: string) => {
     if (unit !== 'day') return '';
     const today = new Date();
     const isToday = date.getDate() === today.getDate() &&

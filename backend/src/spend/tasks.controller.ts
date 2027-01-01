@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -31,6 +32,7 @@ import { Public } from '../auth/public.decorator';
 import { TaskLinkedScopes, TasksService } from './tasks.service';
 import { TasksDeleteService } from '../tasks/tasks-delete.service';
 import { TasksUnifiedService, RelatedType } from '../tasks/tasks-unified.service';
+import { assertTaskRecordRight, type TaskRecord } from '../tasks/record-tasks-access';
 import { TaskActivitiesService, ActivityBodyDto, postedActivityBody } from '../tasks/task-activities.service';
 import { TaskAttachmentsService } from '../tasks/task-attachments.service';
 import { TaskTimeEntriesService } from '../tasks/task-time-entries.service';
@@ -51,7 +53,7 @@ import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { REFRESH_TOKEN_COOKIE_NAME, parseCookieValue } from '../auth/auth-cookie.util';
-import { projectParticipantCondition, resolveBusinessContributorScope } from '../auth/business-contributor-scope';
+import { projectParticipantCondition, resolveBusinessContributorScope, resolveBusinessContributorScopeForUser, taskParticipantCondition } from '../auth/business-contributor-scope';
 import { PermissionLevel } from '../permissions/permissions.service';
 import { PermissionsService } from '../permissions/permissions.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
@@ -73,6 +75,15 @@ async function linkedOfRequest(req: any): Promise<{ linkedReads: LinkedReads; li
       applications: await resolveBusinessContributorScope(req, 'applications', 'reader'),
     },
   };
+}
+
+const RELATED_TYPES: RelatedType[] = ['spend_item', 'contract', 'project', 'incident', null];
+
+/** The type of record a body gives the task, null for none; 400 for any other value. */
+function relatedTypeOf(body: any): RelatedType {
+  const type = (body?.related_object_type ?? null) as RelatedType;
+  if (!RELATED_TYPES.includes(type)) throw new BadRequestException('Invalid related_object_type');
+  return type;
 }
 
 @UseGuards(JwtAuthGuard)
@@ -151,6 +162,25 @@ export class TasksController {
     const effective = await this.perms.listForRoles(roleIds, { manager });
     const current = effective.get(resource);
     return current ? rank[current] >= rank[level] : false;
+  }
+
+  /**
+   * A task is given to a record by a person who reads the record's module. The project's own check
+   * (`ensureProjectTargetAccess`, contributor and participation) comes on top.
+   */
+  private targetReader(req: any): (type: TaskRecord) => void {
+    return (type) => assertTaskRecordRight(req, type, 'read');
+  }
+
+  /** Whether the person may change the tasks of the project, as the project's task routes check it. */
+  private async canContributeToProject(projectId: string, req: any): Promise<boolean> {
+    try {
+      await this.ensureProjectTargetAccess(projectId, req);
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;
+      throw error;
+    }
   }
 
   private async ensureProjectTargetAccess(projectId: string, req: any) {
@@ -384,7 +414,9 @@ export class TasksController {
       const { NotFoundException } = await import('@nestjs/common');
       throw new NotFoundException('Item not found');
     }
-    return res;
+    return res.related_object_type === 'project' && res.related_object_id
+      ? { ...res, can_contribute: await this.canContributeToProject(res.related_object_id, req) }
+      : res;
   }
 
   @UseGuards(PermissionGuard)
@@ -448,12 +480,8 @@ export class TasksController {
       throw new BadRequestException('related_object_type and related_object_id are required');
     }
 
-    const nextType = (body?.related_object_type ?? null) as RelatedType;
+    const nextType = relatedTypeOf(body);
     const nextId = (body?.related_object_id ?? null) as string | null;
-    const allowed: RelatedType[] = ['spend_item', 'contract', 'project', 'incident', null];
-    if (!allowed.includes(nextType)) {
-      throw new BadRequestException('Invalid related_object_type');
-    }
     if (nextType === null && nextId !== null) {
       throw new BadRequestException('related_object_id must be null when related_object_type is null');
     }
@@ -468,7 +496,7 @@ export class TasksController {
     return this.unified.moveTask(
       { id, next: { type: nextType, id: nextId } },
       req.user?.sub ?? null,
-      { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id ?? '' },
+      { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id ?? '', assertTarget: this.targetReader(req) },
     );
   }
 
@@ -476,13 +504,14 @@ export class TasksController {
   @RequireLevel('tasks', 'member')
   @Patch(':id')
   async updateTask(@Param('id') idOrRef: string, @Body() body: any, @Req() req: any) {
-    if (Object.prototype.hasOwnProperty.call(body ?? {}, 'related_object_type') && body?.related_object_type === 'project') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('A task change is required');
+    if (relatedTypeOf(body) === 'project') {
       throw new BadRequestException('Use /portfolio/projects/:projectId/tasks/:taskId to target a project');
     }
     const id = await this.resolve(idOrRef, req);
     await this.ensureTaskAccess(id, req, 'member');
     const tenantId = req?.tenant?.id ?? '';
-    return this.unified.updateById(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId });
+    return this.unified.updateById(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId, assertTarget: this.targetReader(req) });
   }
 
   // ==================== SHARE ====================
@@ -695,10 +724,18 @@ export class TasksController {
         runner.manager, tenantId, refreshToken, 'tasks', { applyDataAccess: true },
       );
       // Only embedded images (source_field set) are served on this inline route, and
-      // only when the image's task is not one of a restricted incident this person cannot see.
+      // only when the image's task is one the person reads, as the download: not one of a restricted
+      // incident they cannot see and, for a Business Contributor, one they take part in.
       const params: unknown[] = [tenantId, attachmentId];
       const incidentViewer = userId ? await resolveIncidentViewer(runner.manager, userId, tenantId) : null;
-      const taskVisibility = userId ? taskIncidentVisibilitySql('t', incidentViewer, params) : '';
+      let taskVisibility = userId ? taskIncidentVisibilitySql('t', incidentViewer, params) : '';
+      const accessScope = userId
+        ? await resolveBusinessContributorScopeForUser({ manager: runner.manager, userId, tenantId }, 'tasks', 'reader')
+        : undefined;
+      if (accessScope) {
+        params.push(accessScope.userId);
+        taskVisibility += ` AND ${taskParticipantCondition('t', `$${params.length}`)}`;
+      }
       const rows = userId
         ? await runner.query(
           `SELECT ta.storage_path, ta.mime_type, ta.size

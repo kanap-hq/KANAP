@@ -60,7 +60,7 @@ Choose the environment of the interface instances the map draws. The default is 
 
 Narrow the instances by where their deployments are, as on the [Interfaces list](interfaces.md#working-with-the-list):
 
-- **At least one in another environment**: instances with a deployment outside their environment
+- **At least one outside the instance's environment**: instances with a deployment outside their environment
 - **Flow across two environments**: instances with a flow that goes from one environment to another
 - **At least one in Prod**, and the same for each environment: instances that use a deployment there
 
@@ -149,7 +149,7 @@ The map supports URL parameters for sharing specific views:
 | `middleware` | Turn on **Show middleware** in the Flow view | `1` |
 | `environment` | Pre-select **Environment** (`all` for every one) | `prod`, `dev`, `all` |
 | `used_environment` | Pre-select **At least one in** an environment under **Deployments** | `prod` |
-| `outside_interface_instance_environment` | Pre-select **At least one in another environment** | `true` |
+| `outside_interface_instance_environment` | Pre-select **At least one outside the instance's environment** | `true` |
 | `cross_environment` | Pre-select **Flow across two environments** | `true` |
 | `lifecycles` | Pre-select lifecycle filters (comma-separated) | `active,planned` |
 | `focusInterfaceId` | Highlight a specific interface. The map writes it when you select an interface, so a reload or a shared link opens it again | `INT-1` |

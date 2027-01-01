@@ -19,17 +19,17 @@ Ce sont les cinq étapes de la tuile **Vos cinq premiers pas** de l'accueil, pou
 
 **Le geste.** Filtrez, triez et cherchez dans la liste, par exemple sur la criticité.
 
-**Ce que vous lisez.** Toutes les applications de l'exemple avec leur criticité business, leur cycle de vie et leur éditeur. C'est l'inventaire auquel se rattache le reste de la cartographie.
+**Ce que vous lisez.** Toutes les applications de l'exemple avec leur catégorie, leurs environnements, leur cycle de vie et leur criticité business. C'est l'inventaire auquel se rattache le reste de la cartographie.
 
 ## 2. Une fiche d'application
 
-**L'application la plus critique**, ouverte par l'étape
+**Une application critique**, ouverte par l'étape
 
 ![Une fiche d'application](images/landscape-example-2.webp)
 
 **Le geste.** Lisez le panneau Propriétés, puis ouvrez les onglets **Déploiements**, **Interfaces**, **Exploitation** et **Relations**.
 
-**Ce que vous lisez.** Le panneau Propriétés donne l'éditeur, les dates de son cycle de vie et ses responsables. **Déploiements** montre un bloc par déploiement avec les serveurs qui la font tourner. **Interfaces** liste les flux de données entrants et sortants. **Exploitation** liste les technologies dont l'application dépend, avec leur fin de support. **Relations** la relie aux lignes budgétaires, aux contrats et aux projets.
+**Ce que vous lisez.** Le panneau Propriétés donne l'éditeur et les dates de son cycle de vie, puis ses responsables plus bas. **Déploiements** montre un bloc par déploiement avec les serveurs qui la font tourner. **Interfaces** liste les flux de données entrants et sortants. **Exploitation** liste les technologies dont l'application dépend, avec leur fin de support. **Relations** la relie aux lignes budgétaires, aux contrats et aux projets.
 
 ## 3. Les actifs
 

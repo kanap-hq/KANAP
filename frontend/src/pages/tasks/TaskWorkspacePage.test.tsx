@@ -167,6 +167,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
     onNavigateToProject,
     onDelete,
     canDelete,
+    canManage,
     projectId,
     crumbs,
     tabs,
@@ -189,6 +190,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
     onNavigateToProject?: (projectId: string) => void;
     onDelete?: () => void;
     canDelete?: boolean;
+    canManage?: boolean;
     projectId?: string | null;
     crumbs?: Array<{ key: string; href: string }>;
   }) => {
@@ -197,6 +199,7 @@ vi.mock('./components/TaskDetailHeader', () => ({
       <div
         data-testid="task-detail-header"
         data-save={saveStatus}
+        data-can-manage={String(!!canManage)}
         data-project-task={isProjectTask ? 'true' : 'false'}
         data-converted={hasConvertedRequest ? 'true' : 'false'}
         data-convert-title={convertDisabledTitle ?? ''}
@@ -229,8 +232,8 @@ vi.mock('./components/TaskDetailHeader', () => ({
 }));
 
 vi.mock('./components/TaskPropertiesDrawer', () => ({
-  default: ({ onRelationChange, onPatch }: { onRelationChange?: (params: any) => void; onPatch?: (patch: any) => void }) => (
-    <div data-testid="task-properties-drawer">
+  default: ({ onRelationChange, onPatch, readOnly }: { onRelationChange?: (params: any) => void; onPatch?: (patch: any) => void; readOnly?: boolean }) => (
+    <div data-testid="task-properties-drawer" data-read-only={String(!!readOnly)}>
       <button type="button" onClick={() => onPatch?.({ assignee_user_id: 'user-2' })}>Hand over</button>
       <button
         type="button"
@@ -257,7 +260,7 @@ vi.mock('./components/ConvertToRequestDialog', () => ({
 }));
 
 vi.mock('./components/TaskActivity', () => ({
-  default: () => null,
+  default: ({ readOnly }: { readOnly?: boolean }) => <div data-testid="task-activity" data-read-only={String(!!readOnly)} />,
 }));
 
 vi.mock('../../components/history/RecordHistoryTab', () => ({
@@ -505,6 +508,20 @@ describe('TaskWorkspacePage relation changes', () => {
     expect(header).toHaveAttribute('data-converted', 'true');
     expect(header).toHaveAttribute('data-convert-title', expect.stringMatching(/^portfolio:workspace\.task\.actions\.alreadyConverted(__\d+)?$/));
   });
+
+  it.each([[false, 'true'], [true, 'false'], [undefined, 'false']] as const)(
+    'follows the project on who changes its task (can_contribute %s): read only %s',
+    async (canContribute, readOnly) => {
+      taskQueryMock.task = { ...makeTask(), related_object_type: 'project', related_object_id: 'project-a', related_object_name: 'Project A', can_contribute: canContribute };
+      renderEditPage();
+      expect(await screen.findByTestId('task-properties-drawer')).toHaveAttribute('data-read-only', readOnly);
+      expect(screen.getByTestId('task-activity')).toHaveAttribute('data-read-only', readOnly);
+      expect(screen.getByTestId('task-detail-header')).toHaveAttribute('data-can-manage', String(readOnly === 'false'));
+      // A patch that reaches the page all the same is not sent.
+      fireEvent.click(screen.getByText('Hand over'));
+      await waitFor(() => expect(vi.mocked(api.patch).mock.calls.length).toBe(readOnly === 'true' ? 0 : 1));
+    },
+  );
 
   it('names the request a task was converted into in the conversion tooltip', async () => {
     taskQueryMock.task = { ...makeTask(), converted_request_id: 'request-7', converted_request_item_number: 7 };

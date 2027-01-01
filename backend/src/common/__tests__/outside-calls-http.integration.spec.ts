@@ -19,6 +19,7 @@ import { NestFactory } from '@nestjs/core';
 import * as jwt from 'jsonwebtoken';
 import { DataSource, EntityManager } from 'typeorm';
 import { cleanupTenants } from '../../admin/tenants/__tests__/tenant-reset-test-helpers';
+import { helpdeskAgentDefaults, sreAgentDefaults } from '../../ai/control-plane/agent/agent-definition-defaults';
 import { ACCESS_TOKEN_PURPOSE } from '../../auth/access-token.util';
 import { Features } from '../../config/features';
 import dataSource from '../../data-source';
@@ -37,6 +38,7 @@ import { assertThrowawayConnection, assertThrowawayDatabase } from './throwaway-
 //   meanwhile is not linked twice;
 // - a refused call keeps the message the screen shows, and leaves nothing behind;
 // - a record settled meanwhile makes no second asset;
+// - an agent tested by hand reads its ticket or alert before the run opens its transaction;
 // - a workspace starts a bounded number of these calls a minute, and a person without the right
 //   takes nothing from the others.
 
@@ -59,6 +61,7 @@ function outsideServer(ds: DataSource): http.Server {
     if (path === '/api/virtualization/virtual-machines/1/') return machine();
     if (path.startsWith('/api/table.json')) return { sensors: [], treesize: 3, 'prtg-version': '24.1.92' };
     if (path.startsWith('/api/')) return list([]);
+    if (path === '/apirest.php/Ticket/7') return { id: 7, name: 'A closed ticket', status: 6 };
     if (path.startsWith('/apirest.php/search/')) return { totalcount: 1, data: [{ 1: 'Network', 2: 5 }] };
     return { session_token: 's1', session: { glpiID: 7 } };
   };
@@ -100,16 +103,25 @@ async function records(mg: EntityManager, world: World, app: INestApplication, a
   await adapter('monitoring', 'prtg', {});
   await mg.query(`INSERT INTO ai_settings (tenant_id, glpi_enabled, glpi_url, glpi_user_token_encrypted) VALUES ($1, true, $2, $3)`, [tenantId, address, cipher.encrypt('user-token')]);
   const one = (sql: string, params: unknown[] = []) => id(mg, sql, [tenantId, ...params]);
+  const guardrails = { configured: true, per_run: { max_estimated_tokens: 40_000, max_estimated_cost_eur: 1 }, daily: { max_agent_runs: 25, max_estimated_tokens: 500_000, max_estimated_cost_eur: 10 } };
+  const agent = (type: 'helpdesk' | 'sre', key: string, predicates: unknown[] = []) => {
+    const defaults = type === 'sre' ? sreAgentDefaults({ monitoringProviderKey: 'prtg' }) : helpdeskAgentDefaults({ ticketingProviderKey: 'glpi' });
+    const scope = {
+      ...defaults.scope_policy_json, targeting: { predicates },
+      ...(type === 'helpdesk' && { mode: 'all_open', all_open: { enabled: true, max_tickets_per_cycle: 5, max_provider_requests_per_cycle: 5 } }),
+    };
+    return one(
+      `INSERT INTO ai_agent_definitions (tenant_id, agent_key, name, agent_type, status, environment, max_autonomy_level, default_approval_requirement, provider_bindings_json, allowed_capabilities_json, trigger_policy_json, queue_policy_json, scope_policy_json)
+       VALUES ($1, $2, $2, $3, 'enabled', $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10::jsonb, $11::jsonb)`,
+      [key, type, defaults.environment, defaults.max_autonomy_level, defaults.default_approval_requirement, ...[
+        defaults.provider_bindings_json, defaults.allowed_capabilities_json, defaults.trigger_policy_json, { ...defaults.queue_policy_json, economic_guardrails: guardrails }, scope,
+      ].map((value) => JSON.stringify(value))],
+    );
+  };
   return {
-    agent: await one(
-      `INSERT INTO ai_agent_definitions (tenant_id, agent_key, name, agent_type, status, environment, max_autonomy_level, default_approval_requirement, provider_bindings_json, queue_policy_json, scope_policy_json)
-       VALUES ($1, 'helpdesk-spec', 'Helpdesk', 'helpdesk', 'enabled', 'sandbox', 'A3', 'human_for_writes', $2::jsonb, $3::jsonb, $4::jsonb)`,
-      [
-        { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } },
-        { economic_guardrails: { configured: true, per_run: { max_estimated_tokens: 40_000, max_estimated_cost_eur: 1 }, daily: { max_agent_runs: 25, max_estimated_tokens: 500_000, max_estimated_cost_eur: 10 } } },
-        { mode: 'all_open', all_open: { enabled: true, max_tickets_per_cycle: 5, max_provider_requests_per_cycle: 5 } },
-      ].map((value) => JSON.stringify(value)),
-    ),
+    agent: await agent('helpdesk', 'helpdesk-spec'),
+    newTicketsAgent: await agent('helpdesk', 'new-tickets-spec', [{ field: 'status', operator: 'in', value: ['new'] }]),
+    alertsAgent: await agent('sre', 'alerts-spec'),
     task: await one(`INSERT INTO tasks (tenant_id, title, item_number) VALUES ($1, 'A task', 9001)`),
     project: await one(`INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'A project', 9001)`),
     request: await one(`INSERT INTO portfolio_requests (tenant_id, name, item_number) VALUES ($1, 'A request', 9001)`),
@@ -199,6 +211,15 @@ async function main() {
       return answer.body;
     };
 
+    const member = (name: string, agents?: string) => inTenant(async (mg) => {
+      const roleId = await id(mg, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, $2, 'Spec')`, [tenantId, name]);
+      if (agents) await mg.query(`INSERT INTO role_permissions (tenant_id, role_id, resource, level) VALUES ($1, $2, 'ai_agents', $3)`, [tenantId, roleId, agents]);
+      const email = `${name}-${randomUUID().slice(0, 8)}@example.test`.toLowerCase();
+      return { email, sub: await id(mg, `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Vic', 'Tor', $3, 'enabled')`, [tenantId, email, roleId]) };
+    });
+    const visitor = await member('Visitor');
+    const operator = await member('Operator', 'contributor');
+
     const image = { source_url: `${address}/image.png` };
     for (const mode of [true, false]) {
       (Features as any).SINGLE_TENANT = mode;
@@ -234,6 +255,16 @@ async function main() {
       await check(`${label}: targeting preview`, async () => {
         const result = await free('POST', `/ai/admin/control-plane/agents/${made.agent}/targeting-preview`, {});
         assert.equal(typeof result.preview.matchEstimate, 'number');
+      });
+      await check(`${label}: an agent tested on a ticket it does not watch`, async () => {
+        const refused = await call('POST', '/ai/admin/control-plane/uat/ticketing-triage', { provider_key: 'glpi', target_key: '7', agent_definition_id: made.newTicketsAgent }, operator);
+        assert.deepEqual([refused.status, refused.body.code], [403, 'AGENT_TICKET_NOT_WATCHED'], JSON.stringify(refused.body));
+        idle('ticket test');
+      });
+      await check(`${label}: an agent tested on an alert it does not watch`, async () => {
+        const refused = await call('POST', `/ai/admin/control-plane/agents/${made.alertsAgent}/monitoring-diagnosis/test`, { alert_id: '7' }, operator);
+        assert.deepEqual([refused.status, refused.body.code], [403, 'AGENT_ALERT_NOT_WATCHED'], JSON.stringify(refused.body));
+        idle('alert test');
       });
     }
     (Features as any).SINGLE_TENANT = true;
@@ -317,13 +348,17 @@ async function main() {
     });
 
     await check('a person without the right takes nothing from the administrator', async () => {
-      const visitor = await inTenant(async (mg) => {
-        const roleId = await id(mg, `INSERT INTO roles (tenant_id, role_name, role_description) VALUES ($1, 'Visitor', 'None')`, [tenantId]);
-        const address = `visitor-${randomUUID().slice(0, 8)}@example.test`;
-        return { email: address, sub: await id(mg, `INSERT INTO users (tenant_id, email, first_name, last_name, role_id, status) VALUES ($1, $2, 'Vic', 'Tor', $3, 'enabled')`, [tenantId, address, roleId]) };
-      });
-      const refused = await Promise.all(Array.from({ length: RATE_LIMITS.outsideServerTest.limit + 1 }, () => call('POST', '/ai/settings/test-glpi', {}, visitor)));
-      assert.deepEqual(Array.from(new Set(refused.map((answer) => answer.status))).sort(), [403, 429]);
+      for (const path of [
+        '/ai/settings/test-glpi',
+        '/ai/admin/control-plane/uat/ticketing-triage',
+        `/ai/admin/control-plane/agents/${made.alertsAgent}/monitoring-diagnosis/test`,
+        '/ai/admin/control-plane/helpdesk/ticketing-ingestion/poll',
+        '/ai/admin/control-plane/helpdesk/glpi-ingestion/poll',
+        '/ai/admin/control-plane/sre/monitoring-ingestion/poll',
+      ]) {
+        const refused = await Promise.all(Array.from({ length: RATE_LIMITS.outsideServerTest.limit + 1 }, () => call('POST', path, {}, visitor)));
+        assert.deepEqual(Array.from(new Set(refused.map((answer) => answer.status))).sort(), [403, 429], path);
+      }
       assert.equal(outside.calls.length, 0);
       assert.equal((await call('POST', '/ai/settings/test-glpi', {})).status, 201);
     });

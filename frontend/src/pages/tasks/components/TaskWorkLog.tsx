@@ -59,7 +59,8 @@ export default function TaskWorkLog({ taskId, projectId, readOnly = false, relat
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
   const canManageStandaloneEntries = hasLevel('tasks', 'member');
-  const canManageProjectEntries = hasLevel('portfolio_projects', 'contributor');
+  // The time of a project's task asks for the tasks right besides the project's.
+  const canManageProjectEntries = canManageStandaloneEntries && hasLevel('portfolio_projects', 'contributor');
   const isStandaloneAdmin = hasLevel('tasks', 'admin');
   const isProjectAdmin = hasLevel('portfolio_projects', 'admin');
   const canManageForContext = projectId ? canManageProjectEntries : canManageStandaloneEntries;

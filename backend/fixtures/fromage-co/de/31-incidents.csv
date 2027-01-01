@@ -6,7 +6,7 @@ Am 14. März 2026 um 01:20 hörte das IoT-Gateway CAVE-GW-02 von Keller B nach e
 ## Auswirkungen
 
 - 18 Sensoren in Keller B sendeten von 01:20 bis 06:45 keine Daten, eine Lücke von fünf Stunden und fünfundzwanzig Minuten.
-- Die Nachtschicht hatte keinen Feuchtigkeitsverlauf für den Brie-Keller. Zwei Brie-Chargen wurden um 07:00 von Hand geprüft: Die Feuchtigkeit war auf 82% gefallen, noch innerhalb der Toleranz der Qualitätssicherung.
+- Die Nachtschicht hatte keinen Feuchtigkeitsverlauf für den Brie-Keller. Zwei Brie-Chargen wurden um 07:00 von Hand geprüft: Die Feuchtigkeit war auf 82 % gefallen, noch innerhalb der Toleranz der Qualitätssicherung.
 - Keine Charge ging verloren, und keine Kundenlieferung war betroffen.
 
 ## Grundursache
@@ -67,7 +67,7 @@ Die Wartung vom 29. April hat beide SAP-Produktions-VMs auf PAR-ESX-01 belassen 
 
 - BW-VM auf PAR-ESX-02 verschoben und Speicherreservierungen auf beiden SAP-VMs geprüft (erledigt, 30. April 2026).
 - DRS-Anti-Affinitätsregel für die Produktions-VMs von S/4HANA und BW hinzugefügt (erledigt, 4. Mai 2026).
-- Speicheralarm bei 90% für die ESXi-Hosts mit SAP-Produktion hinzugefügt (erledigt, 5. Mai 2026).
+- Speicheralarm bei 90 % für die ESXi-Hosts mit SAP-Produktion hinzugefügt (erledigt, 5. Mai 2026).
 - Wartungscheckliste um eine Prüfung von Speicherreservierung und Platzierung für SAP-Hosts ergänzt (erledigt, 5. Mai 2026).
 - Kapazitätsprüfung vor jedem Monatsabschluss während der Migration SAP Cheddar (offen, Verantwortlicher Pierre Martin).
 
@@ -91,20 +91,20 @@ Das Archivziel hat sich bei der SAN-Migration geändert, und niemand hat den Job
 ## Korrekturmaßnahmen
 
 - Archivierungsjob korrigiert und überwacht (erledigt, 2. Juni 2026).
-- Alarm bei 80% Plattenbelegung auf den Datenbankservern (erledigt, 4. Juni 2026).
+- Alarm bei 80 % Plattenbelegung auf den Datenbankservern (erledigt, 4. Juni 2026).
 - WAL-Archivziel in die Checkliste der SAN-Migration aufgenommen (erledigt, 5. Juni 2026).
 - Upgrade von PostgreSQL 13 (ohne Support) im Rahmen der Portal-Roadmap (offen, als Korrekturaufgabe erfasst, Ziel Dezember 2026).
 
 ## Erkenntnisse
 
 Backup- und Archivjobs sind Produktionsdienste: Ihr Erfolg und der belegte Plattenplatz müssen überwacht werden. Eine Infrastrukturänderung, die ein Ziel verschiebt, muss die Jobs einschließen, die dorthin schreiben. Das telefonische Notverfahren hat funktioniert, aber drei Stunden manueller Bestellungen sind ein Kostenfaktor, den die Portal-Roadmap beseitigen muss.";;false;false;;
-;Bestellbestätigungen an falsche Kunden versendet;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Ein Caching-Fehler im Release des Onlineshops verschickte 214 Bestellbestätigungen mit Name, Adresse und Bestellinhalt eines anderen Kunden.;"## Ausführliche Beschreibung
+;Bestellbestätigungen an falsche Kunden versendet;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Ein Caching-Fehler in einem Release des B2B-Portals verschickte 214 Bestellbestätigungen mit Ansprechpartner, Adresse und Bestellung eines anderen Händlers.;"## Ausführliche Beschreibung
 
-Ein Caching-Fehler im Release des Onlineshops, das am 9. Juli 2026 um 13:40 bereitgestellt wurde, führte dazu, dass 214 Bestellbestätigungen mit Name, Adresse und Bestellinhalt eines anderen Kunden verschickt wurden. Die ersten Meldungen erreichten den Kundenservice um 15:30. Das Release wurde um 15:45 zurückgerollt, die E-Mail-Warteschlange um 16:10 gestoppt. Die betroffenen Kunden wurden am 10. Juli per E-Mail informiert, die CNIL am 11. Juli um 10:00 benachrichtigt. Der Vorfall wurde am 24. Juli geschlossen, nachdem die Korrektur und die Meldung geprüft worden waren.
+Ein Caching-Fehler im Release des B2B-Portals, das am 9. Juli 2026 um 13:40 bereitgestellt wurde, führte dazu, dass 214 Bestellbestätigungen mit Ansprechpartner, Adresse und Bestellinhalt eines anderen Händlers verschickt wurden. Die ersten Meldungen erreichten den Kundenservice um 15:30. Das Release wurde um 15:45 zurückgerollt, die E-Mail-Warteschlange um 16:10 gestoppt. Die betroffenen Kunden wurden am 10. Juli per E-Mail informiert, die CNIL am 11. Juli um 10:00 benachrichtigt. Der Vorfall wurde am 24. Juli geschlossen, nachdem die Korrektur und die Meldung geprüft worden waren.
 
 ## Auswirkungen
 
-- 214 Kunden erhielten eine Bestätigungs-E-Mail mit personenbezogenen Daten eines anderen Kunden: Name, Adresse und Bestellinhalt.
+- 214 Händler erhielten eine Bestätigungs-E-Mail mit personenbezogenen Daten eines anderen Händlers: Name des Ansprechpartners, Adresse und Bestellinhalt.
 - Es wurden keine Zahlungsdaten, Passwörter oder Bankdaten offengelegt.
 - Der Kundenservice bearbeitete Anrufe und E-Mails der betroffenen Kunden. Ein Missbrauch der Daten wurde nicht festgestellt.
 

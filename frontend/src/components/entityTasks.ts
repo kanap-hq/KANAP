@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api';
+import { useAuth } from '../auth/AuthContext';
 import type { TaskStatus } from '../pages/tasks/task.constants';
 import { entityTasksEndpoint } from '../pages/tasks/entityTaskList';
 import { buildTaskOriginSearchParams } from '../pages/tasks/taskWorkspaceOrigin';
@@ -31,9 +32,14 @@ export const CLOSED_TASK_STATUSES: ReadonlySet<TaskStatus> = new Set<TaskStatus>
  * (the task's page then offers the way back). Shared by the full tasks panel and the compact
  * section of a workspace overview. `entityId` reads the tasks; `entityAddress` names the entity in
  * the task's address: its reference (`CTR-2`), the id when it has none.
+ *
+ * A record's tasks ask for the tasks right besides the record's: `canRead` is false without it, and
+ * nothing is asked of the server. The record then shows no task section at all.
  */
 export function useEntityTasks(entityType: EntityType, entityId: string, entityAddress?: string | null) {
   const navigate = useNavigate();
+  const { hasLevel } = useAuth();
+  const canRead = hasLevel('tasks', 'reader');
   const location = useLocation();
   const originAddress = entityAddress || entityId;
   const originSearchParams = React.useMemo(
@@ -60,10 +66,11 @@ export function useEntityTasks(entityType: EntityType, entityId: string, entityA
       const res = await api.get<EntityTask[]>(entityTasksEndpoint(entityType, entityId));
       return res.data;
     },
-    enabled: !!entityId,
+    enabled: canRead && !!entityId,
   });
 
   return {
+    canRead,
     tasks: query.data ?? [],
     isLoading: query.isLoading,
     refetch: query.refetch,

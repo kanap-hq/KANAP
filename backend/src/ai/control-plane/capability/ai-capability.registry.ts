@@ -30,6 +30,7 @@ import { AiActionRequest } from '../entities/ai-action-request.entity';
 import { AiAgentDefinition } from '../entities/ai-agent-definition.entity';
 import { AiExternalMcpBridgeService } from '../mcp/ai-external-mcp-bridge.service';
 import { AiProviderRegistryService } from '../providers/provider-registry.service';
+import { withReadableImage } from '../providers/skipped-item';
 import { MAX_INTERNAL_NOTE_CHARS, MAX_PUBLIC_REPLY_CHARS, noteBodyIsUnsafe } from '../providers/ticket-safety';
 import {
   AUTOMATION_JOB_ALLOWED_LIST_CAPABILITY,
@@ -2734,12 +2735,12 @@ export class AiCapabilityRegistry {
       }
       case TICKETING_TICKET_ATTACHMENT_READ_CAPABILITY: {
         const provider = await this.providers.ticketing(context, providerKey(rawInput));
-        return provider.readTicketAttachment(context, {
+        return withReadableImage(await provider.readTicketAttachment(context, {
           ticketId: stringField(rawInput, 'ticket_id'),
           target: stringField(rawInput, 'target'),
           source: optionalStringField(rawInput, 'source') as any,
           sourceNoteId: optionalStringField(rawInput, 'source_note_id'),
-        });
+        }));
       }
       case TICKETING_CLASSIFICATION_CONTEXT_CAPABILITY: {
         const provider = await this.providers.ticketing(context, providerKey(rawInput));

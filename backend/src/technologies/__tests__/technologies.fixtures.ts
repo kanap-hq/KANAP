@@ -113,7 +113,7 @@ export async function seedGraph(runner: QueryRunner, tag: string) {
   await contains(runner, tenantId, ids.c2, ids.c1);
 
   const vsphere = await technology(runner, tenantId, 1, 'vSphere', 'hypervisor');
-  const v8 = await version(runner, tenantId, vsphere, '8.0', '2027-10-11');
+  const v8 = await version(runner, tenantId, vsphere, '8.0', '2098-10-11');
   const sql = await technology(runner, tenantId, 2, 'SQL Server', 'database');
   const sql2019 = await version(runner, tenantId, sql, '2019', '2025-01-07');
   const sql2016 = await version(runner, tenantId, sql, '2016', '2021-07-13');

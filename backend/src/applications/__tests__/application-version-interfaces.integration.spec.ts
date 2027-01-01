@@ -532,6 +532,31 @@ async function naturalKeys() {
   });
 }
 
+/** The suffix of a copy is in the language of the person who creates the version, and the names taken are read in every language. */
+async function suffixLanguage() {
+  await inRolledBackTransaction(async (runner) => {
+    const { actor, apps, route, query, version } = await setup(runner, 'language');
+    await query("UPDATE interfaces SET name = 'Orders', interface_id = 'ORD' WHERE tenant_id = $1 AND id = $2", route.id);
+    // One name taken in each language by another person's copy.
+    for (const name of ['Orders (new version)', 'Orders (nouvelle version)', 'Orders (über Relay 2)']) {
+      await query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
+        VALUES ($1, $3, 'Copy', $2, $2, 'operational', 'direct', 'active') RETURNING id`, apps.hub, name);
+    }
+    const names = async (locale: string, app: string, target: string) => {
+      await query('UPDATE users SET locale = $3 WHERE tenant_id = $1 AND id = $2', actor.userId, locale);
+      const copy = await version(app, target);
+      const [row] = await query('SELECT name, interface_id FROM interfaces WHERE tenant_id = $1 AND id = ANY($2::uuid[]) AND interface_id IS NOT NULL', copy.ids);
+      return [row.name, row.interface_id];
+    };
+    const [{ source }] = await query('SELECT source_application_id AS source FROM interfaces WHERE tenant_id = $1 AND id = $2', route.id);
+    assert.deepEqual(await names('en', source, 'Shop en'), ['Orders (new version) (2)', 'ORD (new version)']);
+    assert.deepEqual(await names('fr', source, 'Shop fr'), ['Orders (nouvelle version) (2)', 'ORD (nouvelle version)']);
+    assert.deepEqual(await names('de', source, 'Shop de'), ['Orders (neue Version)', 'ORD (neue Version)']);
+    assert.deepEqual(await names('es', source, 'Shop es'), ['Orders (nueva versión)', 'ORD (nueva versión)']);
+    assert.deepEqual(await names('de', apps.hub, 'Relay 2'), ['Orders (über Relay 2) (2)', 'ORD (über Relay 2)']);
+  });
+}
+
 async function restrictedContributor() {
   await inRolledBackTransaction(async (runner) => {
     const { tenantId, route, apps, query, lifecycle, opts } = await setup(runner, 'restricted');
@@ -593,6 +618,7 @@ void runSpecs('interface copies of an application version', [
   ['no implicit fallback and rollback on failure', rollback],
   ['reject a stale route, preserve the role of an integration tool', staleSelection],
   ['the import resolves copies by their natural keys', naturalKeys],
+  ['a copy is named in the language of the person', suffixLanguage],
   ['two flows of one attachment stay apart; another space is untouched', twoFlowsOneAttachment],
   ['a flow between environments keeps each side by deployment', betweenEnvironments],
   ['a flow keeps the companies the copy keeps', flowCompanies],

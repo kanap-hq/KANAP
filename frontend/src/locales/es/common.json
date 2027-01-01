@@ -401,7 +401,7 @@
       "noActiveReviews": "Ningún documento espera su revisión",
       "approval": "Aprobación",
       "review": "Revisión",
-      "requestedAgo": "Solicitado {{time}}",
+      "requestedAgo": "Solicitado: {{time}}",
       "requestedBy": "Solicitado por {{name}}",
       "noTasksAssigned": "No tiene tareas asignadas",
       "browseTasks": "Explorar tareas",
@@ -1522,12 +1522,14 @@
         "delete": "Eliminar el bloque de código"
       },
       "codeBlock": {
+        "editor": "Bloque de código",
         "inlineLanguage": "Lenguaje",
         "language": "Lenguaje del bloque de código",
         "selectLanguage": "Seleccionar el lenguaje del bloque de código"
       },
       "contentArea": {
-        "editableMarkdown": "Texto editable"
+        "editableMarkdown": "Texto editable",
+        "nestedEditor": "Contenido del componente"
       },
       "createLink": {
         "cancelTooltip": "Cancelar el cambio",
@@ -1558,6 +1560,9 @@
         "deleteImage": "Eliminar la imagen",
         "editImage": "Editar la imagen"
       },
+      "jsxEditor": {
+        "editProperties": "Editar las propiedades de {{componentName}}"
+      },
       "linkPreview": {
         "copied": "Copiado",
         "copyToClipboard": "Copiar al portapapeles",
@@ -1566,9 +1571,12 @@
         "remove": "Quitar enlace"
       },
       "table": {
+        "addColumn": "Añadir una columna",
+        "addRow": "Añadir una fila",
         "alignCenter": "Centrar",
         "alignLeft": "Alinear a la izquierda",
         "alignRight": "Alinear a la derecha",
+        "cellEditor": "Celda de la tabla",
         "columnMenu": "Menú de la columna",
         "deleteColumn": "Eliminar esta columna",
         "deleteRow": "Eliminar esta fila",

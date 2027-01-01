@@ -13,6 +13,7 @@ import {
   UpcomingRequestRow,
   UpcomingTaskRow,
 } from '../dto/upcoming-report.dto';
+import { RecordTasksRead, taskReadCondition } from '../../tasks/record-tasks-access';
 import { num, shiftDay, todayIn } from './portfolio-flow-report.service';
 import {
   andPredicates,
@@ -126,7 +127,8 @@ export class PortfolioUpcomingReportService {
   async getReport(
     tenantId: string,
     query: UpcomingQuery,
-    opts: { manager?: EntityManager },
+    /** `tasks`: what the person reads of the tasks. Left out, the report has no tasks block. */
+    opts: { manager?: EntityManager; tasks?: RecordTasksRead },
   ): Promise<UpcomingReportResponse> {
     const manager = opts.manager;
     if (!manager) throw new Error('A tenant-bound EntityManager is required');
@@ -142,7 +144,7 @@ export class PortfolioUpcomingReportService {
     const filters: ProjectTeamFilters = { projectIds: query.projectIds, teamIds: query.teamIds };
 
     // One after the other: the request's single connection runs its queries in turn anyway.
-    const tasks = await this.tasks(manager, tenantId, asOf, taskUntil, filters);
+    const tasks = opts.tasks ? await this.tasks(manager, tenantId, asOf, taskUntil, filters, opts.tasks) : null;
     const projectEnds = await this.projects(manager, tenantId, 'planned_end', UPCOMING_OPEN_PROJECT_STATUSES, asOf, projectUntil, filters, true);
     const projectStarts = await this.projects(manager, tenantId, 'planned_start', UPCOMING_NOT_STARTED_PROJECT_STATUSES, asOf, projectUntil, filters, false);
     const pendingRequests = await this.pendingRequests(manager, tenantId, createdBefore, filters);
@@ -150,7 +152,7 @@ export class PortfolioUpcomingReportService {
 
     return {
       asOf,
-      tasks: { horizonDays: taskDays, until: taskUntil, overdueCount: tasks.overdue, rows: tasks.rows },
+      tasks: tasks && { horizonDays: taskDays, until: taskUntil, overdueCount: tasks.overdue, rows: tasks.rows },
       projectEnds: { horizonDays: projectDays, until: projectUntil, passedCount: projectEnds.passed, rows: projectEnds.rows },
       projectStarts: { horizonDays: projectDays, until: projectUntil, rows: projectStarts.rows },
       pendingRequests: { thresholdDays: requestDays, createdBefore, rows: pendingRequests },
@@ -159,7 +161,7 @@ export class PortfolioUpcomingReportService {
   }
 
   /**
-   * Open tasks due from today to the horizon, and how many are already late. The late count
+   * Open tasks the person reads due from today to the horizon, and how many are already late. The late count
    * rides on the same statement: the scope is read once, the rows are the part of it that
    * falls in the window, and the count survives an empty window through the left join.
    */
@@ -169,9 +171,10 @@ export class PortfolioUpcomingReportService {
     asOf: string,
     until: string,
     filters: ProjectTeamFilters,
+    reads: RecordTasksRead,
   ): Promise<{ overdue: number; rows: UpcomingTaskRow[] }> {
     const params: any[] = [tenantId, UPCOMING_OPEN_TASK_STATUSES, asOf, until];
-    const projectTeamSql = andPredicates(taskProjectTeamPredicates(params, 't', filters));
+    const projectTeamSql = andPredicates([...taskProjectTeamPredicates(params, 't', filters), taskReadCondition(reads, 't', params)]);
 
     const raw = (await manager.query(
       `

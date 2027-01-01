@@ -81,7 +81,7 @@ function context(manager: unknown) {
 async function testCountAttentionIsSerial() {
   const busy = managerFor(() => []);
   const summary = await countAttention(busy.manager as any, randomUUID());
-  assert.deepEqual(summary, { actions: 0, work_items: 0, total: 0 });
+  assert.deepEqual(summary, { actions: 0, work_items: 0, total: 0, by_agent: {} });
   assert.equal(busy.calls(), 2);
   assert.equal(busy.maxBusy(), 1);
 }
@@ -190,6 +190,7 @@ async function testHelpdeskSummariesAreSerial() {
         finds += 1;
         return finds === 1 ? definitions : [];
       }),
+      findOne: () => track.occupy(() => null),
       createQueryBuilder: () => queryBuilder(track.occupy, () => []),
     }),
   };

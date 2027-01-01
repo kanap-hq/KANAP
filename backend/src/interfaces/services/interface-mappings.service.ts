@@ -1,4 +1,4 @@
-import { insertMessageLinks, instanceMessages, readMessageLinks } from '../interface-messages';
+import { assertMessageName, groupsGone, insertMessageLinks, instanceMessages, ownGroups, readMessageLinks } from '../interface-messages';
 import { describeDeliveries, groupBy, readDeliveryRoutes, scopedProofs } from '../interface-deliveries';
 import { assignFields, bindingKeys, fieldLegs, guardMappingWrite, insertFieldReferences, invalidReference, mappingFields, missesSource,
   readFieldReferences, requiredId } from '../interface-mapping-fields';
@@ -205,19 +205,6 @@ export class InterfaceMappingsService {
     });
     if (!rule) throw new NotFoundException('Mapping rule not found');
     return rule;
-  }
-
-  private async ensureSetNameUnique(
-    interfaceId: string,
-    name: string,
-    manager?: EntityManager,
-    excludeId?: string,
-  ) {
-    const repo = this.getSetRepo(manager);
-    const existing = await repo.findOne({ where: { tenant_id: tenant(), interface_id: interfaceId, name } as any });
-    if (existing && existing.id !== excludeId) {
-      throw new BadRequestException('A mapping set with this name already exists');
-    }
   }
 
   private normalizeGroupTitleKey(value: unknown) {
@@ -463,7 +450,7 @@ export class InterfaceMappingsService {
     const target = await this.ensureInterface(interfaceId, mg);
     const repo = this.getSetRepo(mg);
     const name = this.normalizeRequiredText(body?.name, 'name');
-    await this.ensureSetNameUnique(interfaceId, name, mg);
+    await assertMessageName(mg, target.tenant_id, interfaceId, name, null);
 
     const existing = await repo.find({ where: { tenant_id: tenant(), interface_id: interfaceId } as any });
     const shouldBeDefault = existing.length === 0 || body?.is_default === true;
@@ -509,7 +496,7 @@ export class InterfaceMappingsService {
 
     if (this.has(body, 'name')) {
       const name = this.normalizeRequiredText(body?.name, 'name');
-      await this.ensureSetNameUnique(existing.interface_id, name, mg, existing.id);
+      await assertMessageName(mg, existing.tenant_id, existing.interface_id, name, existing.id);
       existing.name = name;
     }
     if (this.has(body, 'description')) {
@@ -554,7 +541,9 @@ export class InterfaceMappingsService {
     if ((await mg.query('SELECT 1 FROM interface_message_links WHERE tenant_id=$1 AND mapping_set_id=$2 LIMIT 1',
       [existing.tenant_id, existing.id])).length) throw new ConflictException({ code: 'edit_conflict' });
     await guardMappingWrite(mg, existing.tenant_id, existing.interface_id, undefined, existing.id);
-    await writeAuditLogs(mg, await dropMessageJobs(mg, existing.tenant_id, { userId, sourceRef: randomUUID() }, existing));
+    const base = { userId, sourceRef: randomUUID() };
+    await writeAuditLogs(mg, [...await dropMessageJobs(mg, existing.tenant_id, base, existing),
+      ...groupsGone(base, existing.interface_id, await ownGroups(mg, existing.tenant_id, existing.id))]);
     await repo.delete({ id: mappingSetId, tenant_id: existing.tenant_id });
     await this.audit.log(
       {

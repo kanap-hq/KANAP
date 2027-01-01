@@ -5,7 +5,7 @@ import { capabilityLabelFromName, statusLabel } from './agentControlPrimitives';
 import { RunAuditDetail } from './RunTraceDialog';
 import type { AiAgentControlRunDetail } from '../../ai/aiApi';
 import { createAppTheme } from '../../config/ThemeContext';
-import '../../i18n';
+import i18n from '../../i18n';
 
 function detail(
   evidence: Array<{ id: string; summary: string | null; source_object_type: string }>,
@@ -28,6 +28,19 @@ function renderDetail(value: AiAgentControlRunDetail) {
 }
 
 describe('RunAuditDetail', () => {
+  it('says in clear why a run without a step failed, and its state in the language of the person', async () => {
+    await i18n.changeLanguage('fr');
+    try {
+      const value = detail([], { status: 'failed' });
+      value.run.output_summary = { error: 'The ticket history is unavailable.' };
+      renderDetail(value);
+      expect(screen.getByText('The ticket history is unavailable.')).toBeTruthy();
+      expect(screen.getByText(/Cette passe/).textContent).toMatch(/^Cette passe\s:\sÉchec$/);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
+
   it('shows what a tool kept with its summary', () => {
     renderDetail(detail([{ id: 'e1', summary: 'Object keys: items', source_object_type: 'query_entities' }]));
     expect(screen.getByText('Object keys: items · query entities')).toBeTruthy();
@@ -57,5 +70,22 @@ describe('RunAuditDetail', () => {
     expect(container.textContent).not.toMatch(/null|undefined/);
     // Nothing kept: the section is not drawn.
     expect(screen.queryByText('Evidence')).toBeNull();
+  });
+
+  it('says in the language of the person what a call left aside, and why', async () => {
+    await i18n.changeLanguage('fr');
+    try {
+      const call = (id: string, reason: string) => ({
+        id, capability_name: 'ticketing.ticket.attachment.read', status: 'skipped', error_message: null, duration_ms: 90,
+        started_at: null, completed_at: null, metadata_json: { skipped: { reason } },
+      });
+      renderDetail(detail([], { tool_executions: [call('t1', 'not_linked'), call('t2', 'right_missing')] }));
+      expect(screen.getByText("Non lu : ce fichier n'est pas joint au ticket.")).toBeTruthy();
+      expect(screen.getByText("Non lu : le compte connecté n'a pas le droit de lire ce fichier.")).toBeTruthy();
+      expect(screen.getAllByText(statusLabel('skipped'))).toHaveLength(2);
+      expect(screen.getByText(/Cette passe/).textContent).toMatch(/Terminé/);
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

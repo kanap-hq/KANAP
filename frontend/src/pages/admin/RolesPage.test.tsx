@@ -121,10 +121,6 @@ function frenchBuiltIn(key: string): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-// The tests of a saving rule get the time to fail on their assertion: on a page that breaks the
-// rule, the waits that precede it run to their own limit first.
-const RULE_TEST_TIMEOUT = 15_000;
-
 const combobox = (resource: string) => screen.getByRole('combobox', { name: `roles.resources.${resource}` });
 
 /** Whether the page's save state says a send is on its way. */
@@ -297,7 +293,7 @@ describe('RolesPage new role', () => {
         else delete (proto as any)[key];
       }
     }
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('sends nothing without a name, and Escape cancels', async () => {
     const dialog = await openDialog();
@@ -328,7 +324,7 @@ describe('RolesPage rights saved when chosen', () => {
     expect(within(combobox('budget')).getByText('roles.levels.admin')).toBeTruthy();
     expect(within(combobox('contracts')).getByText('roles.levels.none')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('sends three rights chosen quickly one after the other, in order', async () => {
     const first = deferred<{ data: Record<string, string> }>();
@@ -380,7 +376,7 @@ describe('RolesPage rights saved when chosen', () => {
     // The other right saved: the refusal still stands, the page still says it is not saved.
     await waitFor(() => expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.notSaved')).toBe(true));
     expect(screen.getAllByRole('status').some((node) => node.textContent === 'common:status.saved')).toBe(false);
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('offers no selector before the rights of the role are read, then sends the stored tasks right', async () => {
     serve({ r1: { budget: 'reader', tasks: 'member' } });
@@ -404,7 +400,7 @@ describe('RolesPage rights saved when chosen', () => {
       { permissions: { budget: 'admin', tasks: 'member' } },
       { permissions: { tasks: null } },
     ]);
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('offers no selector when the rights of the role cannot be read, and says so once', async () => {
     const served = api.get.getMockImplementation()!;
@@ -417,7 +413,7 @@ describe('RolesPage rights saved when chosen', () => {
     expect(screen.queryAllByRole('combobox')).toEqual([]);
     expect(screen.queryByLabelText('roles.fields.roleName')).toBeNull();
     expect(api.put).not.toHaveBeenCalled();
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('does not offer None on Contacts while Suppliers gives Contributor or more', async () => {
     serve({ r1: { suppliers: 'contributor', contacts: 'reader' } });
@@ -619,7 +615,7 @@ describe('RolesPage read-only', () => {
     expect(screen.queryByRole('button', { name: 'common:buttons.delete' })).toBeNull();
     expect(screen.getByRole('button', { name: 'roles.actions.duplicate' })).toBeTruthy();
     expect(screen.getByText('roles.messages.builtInLocked')).toBeTruthy();
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('opens read-only for a reader of the organization, with only the two reads', async () => {
     reader.rights = { organization: 'reader' };
@@ -647,7 +643,7 @@ describe('RolesPage read-only', () => {
     expect(api.put).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
     expect(api.delete).not.toHaveBeenCalled();
-  }, RULE_TEST_TIMEOUT);
+  });
 
   it('shows a failed read alone, with no list and no action', async () => {
     api.get.mockRejectedValue({ response: { status: 500, data: {} } });

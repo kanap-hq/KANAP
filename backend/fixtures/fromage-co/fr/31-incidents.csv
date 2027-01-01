@@ -98,13 +98,13 @@ La cible d'archivage a changé pendant la migration SAN et personne ne surveilla
 ## Enseignements
 
 Les tâches de sauvegarde et d'archivage sont des services de production : leur réussite et l'espace disque qu'elles consomment doivent être supervisés. Un changement d'infrastructure qui déplace une cible doit inclure les tâches qui y écrivent. Le repli par téléphone a fonctionné, mais trois heures de commandes manuelles sont un coût que la roadmap du portail doit supprimer.";;false;false;;
-;Confirmations de commande envoyées aux mauvais clients;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Un bug de cache dans une version de la boutique en ligne a envoyé 214 e-mails de confirmation de commande avec le nom, l'adresse et le contenu de commande d'un autre client.;"## Description détaillée
+;Confirmations de commande envoyées aux mauvais clients;data;major;closed;false;2026-07-09 14:00;2026-07-09 15:30;2026-07-09 16:10;2026-07-24 12:00;isabelle.moreau@fromage-co.example;marc.petit@fromage-co.example;Un bug de cache dans une version du portail B2B a envoyé 214 e-mails de confirmation de commande avec le nom du contact, l'adresse et la commande d'un autre distributeur.;"## Description détaillée
 
-Un bug de cache dans la version de la boutique en ligne déployée le 9 juillet 2026 à 13:40 a envoyé 214 e-mails de confirmation de commande avec le nom, l'adresse et le contenu de commande d'un autre client. Les premiers signalements sont arrivés au service client à 15:30. La version a été annulée à 15:45 et la file d'envoi des e-mails arrêtée à 16:10. Les clients concernés ont été informés par e-mail le 10 juillet et la CNIL a été notifiée le 11 juillet à 10:00. L'incident a été clos le 24 juillet après revue du correctif et de la notification.
+Un bug de cache dans la version du portail B2B déployée le 9 juillet 2026 à 13:40 a envoyé 214 e-mails de confirmation de commande avec le nom du contact, l'adresse et le contenu de commande d'un autre distributeur. Les premiers signalements sont arrivés au service client à 15:30. La version a été annulée à 15:45 et la file d'envoi des e-mails arrêtée à 16:10. Les clients concernés ont été informés par e-mail le 10 juillet et la CNIL a été notifiée le 11 juillet à 10:00. L'incident a été clos le 24 juillet après revue du correctif et de la notification.
 
 ## Impact
 
-- 214 clients ont reçu un e-mail de confirmation contenant les données personnelles d'un autre client : nom, adresse et contenu de la commande.
+- 214 distributeurs ont reçu un e-mail de confirmation contenant les données personnelles d'un autre distributeur : nom du contact, adresse et contenu de la commande.
 - Aucune donnée de paiement, aucun mot de passe ni aucune coordonnée bancaire n'a été exposé.
 - Le service client a traité les appels et e-mails des clients concernés. Aucune utilisation abusive des données n'a été constatée.
 

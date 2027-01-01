@@ -418,6 +418,27 @@ describe('ProjectWorkspacePage costs', () => {
   });
 });
 
+describe('ProjectWorkspacePage without the tasks right', () => {
+  it('hides the Tasks tab, leads its address to the summary and asks for no task', async () => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/portfolio/projects/proj-1' || url === '/portfolio/projects/PRJ-7') return { data: PROJECT };
+      if (url === '/portfolio/classification/all') return { data: { sources: [], categories: [], streams: [] } };
+      return { data: {} };
+    });
+    hasLevel.mockImplementation((resource: string) => resource !== 'tasks');
+    const view = renderPage('/portfolio/projects/proj-1/tasks');
+    await waitFor(() => expect(location()).toMatch(/\/summary$/));
+    expect(screen.queryByRole('tab', { name: 'portfolio:labels.tasks' })).toBeNull();
+    view.unmount();
+    renderPage('/portfolio/projects/proj-1/effort');
+    expect(await screen.findByTestId('project-effort')).toBeInTheDocument();
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/portfolio/projects/proj-1/effort-allocations/it'));
+    expect(get.mock.calls.map(([url]) => String(url)).filter((url) => /\/tasks(\/|$)/.test(url))).toEqual([]);
+    hasLevel.mockImplementation(() => true);
+  });
+});
+
 describe('ProjectWorkspacePage, see in the roadmap', () => {
   const serve = (project: Record<string, unknown>) => {
     get.mockReset();

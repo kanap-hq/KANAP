@@ -101,9 +101,10 @@ export function useAgentRunState(agentKey: string) {
     () => buildTicketGroups(data.queueQuery.data ?? null, data.actionPool, definition?.id ?? null, Date.now()),
     [data.actionPool, data.queueQuery.data, definition?.id],
   );
-  const waitingCount = grouped.groups.filter((group) => group.queueStatus === 'waiting_approval').length;
+  // Counted by the server, as on the agent's card: the lists of this page hold their first rows.
+  const waitingCount = definition ? data.badgesQuery.data?.pendingByAgent[definition.id] ?? 0 : 0;
   const inProgressCount = grouped.groups.filter((group) => ['queued', 'leased', 'running'].includes(group.queueStatus)).length;
-  const failedCount = grouped.groups.filter((group) => ['failed', 'dead_letter'].includes(group.queueStatus)).length;
+  const failedCount = definition ? data.attentionQuery.data?.by_agent[definition.id] ?? 0 : 0;
 
   return {
     data,

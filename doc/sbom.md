@@ -1,6 +1,6 @@
 # Component inventory and licenses
 
-Each published KANAP version comes with a component inventory (SBOM, CycloneDX JSON) and a
+Each published Kadratis version comes with a component inventory (SBOM, CycloneDX JSON) and a
 third-party notices file. A license check in CI keeps the production dependencies within the
 accepted licenses. Both scripts are plain Node.js with no dependency: they read the
 `package-lock.json` files of `backend`, `frontend` and `marketing/web`.

@@ -19,10 +19,24 @@ let capabilitiesState: { data: any } = { data: undefined };
 let canOpenAiSettings = true;
 let fleetCost: { today_eur: number; last_7_days_eur: number } | undefined;
 let fleetDefinitions: Array<Record<string, unknown>> = [];
+let fleetAttention: Record<string, number> = {};
+let fleetPending: Record<string, number> = {};
+let fleetConnections: { ticketing: string[]; monitoring: string[] } = { ticketing: [], monitoring: [] };
 
 vi.mock('../../ai/useAiCapabilities', () => ({
   useAiCapabilities: () => capabilitiesState,
 }));
+
+vi.mock('../../config/FeaturesContext', async () => {
+  const actual = await vi.importActual<typeof import('../../config/FeaturesContext')>('../../config/FeaturesContext');
+  return {
+    ...actual,
+    useFeatures: () => {
+      const features = actual.useFeatures();
+      return { ...features, config: { ...features.config, features: { ...features.config.features, aiSettings: true } } };
+    },
+  };
+});
 
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
@@ -34,12 +48,14 @@ vi.mock('../../components/PageHeader', () => ({
   default: ({ title, actions }: { title: string; actions?: React.ReactNode }) => <div>{title}{actions}</div>,
 }));
 
+const refetchQueue = vi.fn();
 const idleMutation = { isPending: false, mutate: vi.fn(), mutateAsync: vi.fn() };
 
 vi.mock('./useAgentControlData', () => ({
   useAgentControlData: () => ({
-    queueQuery: { data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost }, isLoading: false },
-    badgesQuery: { data: { pendingApprovals: 0 } },
+    queueQuery: { refetch: refetchQueue, data: { definitions: fleetDefinitions, emergency_pause: null, cost: fleetCost, connections: fleetConnections, work_items: [] }, isLoading: false },
+    badgesQuery: { data: { pendingApprovals: 0, pendingByAgent: fleetPending } },
+    attentionQuery: { data: { actions: 0, work_items: 0, total: 0, by_agent: fleetAttention } },
     error: null,
     message: null,
     setError: vi.fn(),
@@ -117,6 +133,8 @@ function shown(value: string): string {
 
 beforeEach(() => {
   fleetDefinitions = [];
+  fleetAttention = {};
+  fleetPending = {};
 });
 
 describe('AgentsOverviewPage included model banner', () => {
@@ -180,11 +198,12 @@ describe('AgentsOverviewPage cost and empty fleet', () => {
 
 describe('AgentsOverviewPage new agent', () => {
   beforeEach(async () => {
-    capabilitiesState = { data: { builtin_confirmation_needed: false } };
+    capabilitiesState = { data: { builtin_confirmation_needed: false, surfaces: { settings: { available: true } } } };
     canOpenAiSettings = true;
     fleetCost = undefined;
     idleMutation.mutateAsync.mockReset();
     idleMutation.mutateAsync.mockResolvedValue({ agent_definition: { agent_key: 'new-agent' } });
+    fleetConnections = { ticketing: ['glpi'], monitoring: ['prtg'] };
     await i18n.changeLanguage('en');
   });
 
@@ -206,6 +225,7 @@ describe('AgentsOverviewPage new agent', () => {
   it('creates a monitoring agent without asking for the knowledge base search', async () => {
     const body = await createAgent('Infrastructure monitoring (SRE)');
     expect(body.agent_type).toBe('sre');
+    expect(body.provider_bindings_json.monitoring.provider_key).toBe('prtg');
     expect(body.scope_policy_json.knowledge_sources.knowledge).toBeUndefined();
     expect(body.scope_policy_json.knowledge_sources.kanap_data.enabled).toBe(true);
   });
@@ -214,6 +234,41 @@ describe('AgentsOverviewPage new agent', () => {
     const body = await createAgent('Helpdesk');
     expect(body.agent_type).toBe('helpdesk');
     expect(body.scope_policy_json.knowledge_sources?.knowledge).toBeUndefined();
+    expect(body.provider_bindings_json.ticketing.provider_key).toBe('glpi');
+  });
+
+  it('offers no connection and no creation of a helpdesk agent while no ticketing tool is connected', () => {
+    fleetConnections = { ticketing: [], monitoring: [] };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByText('GLPI')).not.toBeInTheDocument();
+    expect(dialog.getByText('No ticketing tool is connected yet. Connect one in Integrations, then create the agent.')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Manage integrations' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+    // The run mode comes first: an agent that is not started takes no test.
+    expect(dialog.getByText(/set its run mode to Manual only to test it on a ticket/)).toBeInTheDocument();
+  });
+
+  it.each([['Helpdesk', 'ticketing', 'glpi'], ['Infrastructure monitoring (SRE)', 'monitoring', 'prtg']] as const)(
+    'binds a %s agent to a tool connected since the page was read', async (type, kind, key) => {
+      fleetConnections = { ticketing: [], monitoring: [] };
+      refetchQueue.mockImplementation(() => { fleetConnections = { ticketing: ['glpi'], monitoring: ['prtg'] }; });
+      try {
+        expect((await createAgent(type)).provider_bindings_json[kind].provider_key).toBe(key);
+      } finally {
+        refetchQueue.mockReset();
+      }
+    });
+
+  it('sends a person who cannot open the integrations to an administrator', () => {
+    fleetConnections = { ticketing: [], monitoring: [] };
+    capabilitiesState = { data: { surfaces: { settings: { available: false } } } };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'New agent' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: 'Manage integrations' })).not.toBeInTheDocument();
+    expect(dialog.getByText('No ticketing tool is connected yet. Ask an administrator to connect one in Integrations.')).toBeInTheDocument();
   });
 });
 
@@ -238,6 +293,15 @@ describe('AgentsOverviewPage agent card', () => {
     } finally {
       errors.mockRestore();
     }
+  });
+
+  it('counts what waits and what failed as the server does, failed proposals included', () => {
+    fleetPending = { 'agent-1': 137, 'agent-2': 4 };
+    fleetAttention = { 'agent-1': 3, 'agent-2': 1 };
+    renderFleet();
+    const card = screen.getByRole('button', { name: /Night watch/ });
+    expect(card).toHaveTextContent('137 pending');
+    expect(card).toHaveTextContent('3 failed');
   });
 
   it('opens the agent from the card and the confirmation from delete', async () => {

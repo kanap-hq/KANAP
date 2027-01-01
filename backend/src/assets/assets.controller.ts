@@ -18,6 +18,7 @@ import { StorageService } from '../common/storage/storage.service';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
+import { RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
@@ -219,8 +220,7 @@ export class AssetsController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'reader')
+  @RecordTasksRoute('asset', 'read')
   @Get(':id/related-tasks')
   async listRelatedTasks(@Param('id') id: string, @Query() query: any, @Req() req: any) {
     const asset = /^AST-\d+$/i.test(String(id || '').trim())
@@ -229,12 +229,12 @@ export class AssetsController {
     return this.tasks.listRelatedTasksForAsset(asset.id, query, {
       manager: req?.queryRunner?.manager,
       tenantId: req?.tenant?.id,
+      accessScope: await recordTasksScope(req, 'read'),
       viewer: incidentViewerFromRequest(req),
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('infrastructure', 'member')
+  @RecordTasksRoute('asset', 'link')
   @Post(':id/related-tasks/bulk-replace')
   async bulkReplaceRelatedTasks(
     @Param('id') id: string,
@@ -248,6 +248,7 @@ export class AssetsController {
       manager: req?.queryRunner?.manager,
       tenantId: req?.tenant?.id,
       userId: req?.user?.sub ?? null,
+      accessScope: await recordTasksScope(req, 'link'),
     });
   }
 

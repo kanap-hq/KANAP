@@ -123,6 +123,7 @@ async function testSectionsWithRightAreLoaded() {
     applications: true,
     applicationScope: scope,
     tasks: true,
+    taskScope: scope,
   });
   assert.deepEqual(record.assets, [{ id: 'asset-1', reference: 'AST-1', name: 'Alpha srv' }]);
   assert.deepEqual(record.applications, [{ id: 'app-1', reference: 'APP-1', name: 'Alpha app' }]);
@@ -135,7 +136,7 @@ async function testSectionsWithRightAreLoaded() {
   assert.equal(calls.relations[0].opts.technologies, true);
   assert.equal(calls.relations[0].opts.applications, true);
   assert.deepEqual(calls.tasks[0].target, { type: 'incident', id: INCIDENT_ID });
-  assert.deepEqual(calls.tasks[0].opts, { manager, tenantId: TENANT_ID, viewer: { userId: USER_ID, isAdmin: false } });
+  assert.deepEqual(calls.tasks[0].opts, { manager, tenantId: TENANT_ID, viewer: { userId: USER_ID, isAdmin: false }, accessScope: { userId: USER_ID } });
   assert.equal(calls.userQueries.length, 1, 'one query for every assignee of the record');
 }
 

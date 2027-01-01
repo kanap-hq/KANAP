@@ -130,11 +130,11 @@ async function testIncidentProposal() {
       assert.equal(check.refusedProposals, undefined);
     }
     const refused = await importCsv(runner.manager, tenantId, csv, { proposals }, tasksAdmin);
-    assert.deepEqual(codes(refused), [[2, 'related_object_name', 'CSV_REFERENCE_NOT_FOUND']]);
-    assert.deepEqual(refused.refusedProposals?.map((r) => [r.value, r.target, r.reason]), [['la panne de mardi', 'INC-4', 'missing']]);
-    // The cell itself keeps its reading, as before.
+    assert.deepEqual(codes(refused), [[2, 'related_object_name', 'CSV_TASK_OBJECT_NOT_READABLE']]);
+    assert.equal(refused.refusedProposals, undefined);
+    // The incident's own reference is refused by the same words: a new link asks for the read of the incidents.
     const cell = await importCsv(runner.manager, tenantId, csv.replace('la panne de mardi', 'INC-4'), {}, tasksAdmin);
-    assert.deepEqual(codes(cell), []);
+    assert.deepEqual(codes(cell), codes(refused));
 
     const load = await importCsv(runner.manager, tenantId, csv, { dryRun: false, proposals }, itLandscapeReader);
     assert.equal(load.ok, true, JSON.stringify(load.errors));

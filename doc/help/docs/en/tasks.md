@@ -53,7 +53,9 @@ Pressing **Escape** in the title of a new task, clicking **Cancel** or leaving t
 - Permissions:
   - You need at least `tasks:reader` to view tasks
   - You need `tasks:member` to create tasks and edit tasks in standalone/OPEX/Contract/CAPEX contexts
-  - You need `portfolio_projects:contributor` to save a task when the target context is a project
+  - You need `portfolio_projects:contributor` to save a task when the target context is a project. Without it, the page of a project task is read-only
+  - The page of a project, budget line, contract or incident shows its tasks only with `tasks:reader`
+  - You need to read a budget line, contract or incident to link a task to it, and `contracts:member` to create or change a task from the page of a contract
   - You need `tasks:admin` for bulk deletion, import, and export
 
 If you don't see Tasks in the menu, ask your administrator to grant you the appropriate permissions.
@@ -629,7 +631,7 @@ A new task gets the default values.
 
 If you include the `id` column with a valid UUID, matching uses ID first, then falls back to title + related object. When `related_object_id` designates no record of your workspace, `related_object_name` finds the object.
 
-**Note**: If you provide `related_object_name` instead of `related_object_id`, the system resolves the name to the ID before matching. This means you can use human-readable names throughout your import file. For a contract, `related_object_name` also takes its reference, such as `CTR-12`. The name and the phase are found whatever the case, and the accents too for a project, a contract or a budget line you can read. See [Names of records](csv-files.md#names-of-records). **Preflight** refuses a row whose related object is not found or names several records. It also refuses a phase that several phases of the project answer, or that only another project has. When a row gives both, the id wins. A task moved to another project without a phase in the file keeps its phase when that project has one of the same name; otherwise **Preflight** clears it and says so. A task moved out of a project loses its phase the same way, and its source, category, stream and company too when it moves to a budget line, a contract or an incident; a phase or a classification the file gives a task that cannot have it is not imported, and **Preflight** says so on its cell. An incident you cannot see is not found, whether the row gives its reference (`INC-4`) or its id.
+**Note**: If you provide `related_object_name` instead of `related_object_id`, the system resolves the name to the ID before matching. This means you can use human-readable names throughout your import file. For a contract, `related_object_name` also takes its reference, such as `CTR-12`. The name and the phase are found whatever the case, and the accents too for a project, a contract or a budget line you can read. See [Names of records](csv-files.md#names-of-records). **Preflight** refuses a row whose related object is not found or names several records. It also refuses a row that links a task to a type of record your role does not read; a row that keeps the related object of its task passes. It also refuses a phase that several phases of the project answer, or that only another project has. When a row gives both, the id wins. A task moved to another project without a phase in the file keeps its phase when that project has one of the same name; otherwise **Preflight** clears it and says so. A task moved out of a project loses its phase the same way, and its source, category, stream and company too when it moves to a budget line, a contract or an incident; a phase or a classification the file gives a task that cannot have it is not imported, and **Preflight** says so on its cell. An incident you cannot see is not found, whether the row gives its reference (`INC-4`) or its id.
 
 ### Export-only fields
 

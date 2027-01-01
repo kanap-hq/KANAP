@@ -820,6 +820,16 @@ export class AiPolicyService {
     return state?.isAdmin === true;
   }
 
+  /** Whether the person holds the Admin level on agents, the one `assertAgentAdmin` asks for. */
+  async administersAgents(
+    context: Pick<AiPolicyAccessContext, 'userId'>,
+    manager: EntityManager,
+  ): Promise<boolean> {
+    if (!context.userId) return false;
+    const state = await this.getEffectivePermissionStateOrNull(context.userId, manager);
+    return this.hasPermission(state, 'ai_settings', 'admin') || this.hasPermission(state, 'ai_agents', 'admin');
+  }
+
   async assertAgentRead(
     context: AiPolicyAccessContext,
     manager: EntityManager,

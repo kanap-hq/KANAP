@@ -1650,6 +1650,8 @@
   },
   "reports": {
     "title": "Reporting du portefeuille",
+    "tasksDenied": "Vous n’avez pas accès aux tâches.",
+    "hiddenTask": "une tâche",
     "sections": {
       "past": "Ce qui s'est passé",
       "current": "Ce qui est en cours",

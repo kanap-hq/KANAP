@@ -2,8 +2,6 @@ import {
   BadRequestException, Body, NotFoundException, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 import { TasksDeleteService } from '../tasks/tasks-delete.service';
 import { cancelTaskCreation, readTaskCreationChanges } from '../tasks/task-creation';
@@ -11,11 +9,12 @@ import { creationContextOf, withCreationToken } from '../common/creation/creatio
 import type { CreationChanges } from '../common/creation/creation-changes';
 import { TaskTimeEntriesService } from '../tasks/task-time-entries.service';
 import { TaskActivitiesService, ActivityBodyDto, postedActivityBody } from '../tasks/task-activities.service';
+import { assertTaskOfRecord, RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { Task } from '../tasks/task.entity';
 import { TaskTimeEntryCategory } from '../tasks/task-time-entry.entity';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { PortfolioProjectsService } from './services';
-import { resolveBusinessContributorScope } from '../auth/business-contributor-scope';
+import { resolveBusinessContributorScope, taskParticipantCondition } from '../auth/business-contributor-scope';
 import { PermissionLevel } from '../permissions/permissions.service';
 
 @UseGuards(JwtAuthGuard)
@@ -48,37 +47,27 @@ export class PortfolioProjectTasksController {
     return projectId;
   }
 
+  /** The task, one of the project's and one the person may see, or 404. */
   private async resolveProjectTaskForAccess(
     projectId: string,
     taskIdOrRef: string,
     req: any,
+    action: 'read' | 'write',
   ) {
     const taskId = await this.resolveTaskId(taskIdOrRef, req);
-    const rows = await req?.queryRunner?.manager.query(
-      `SELECT 1
-       FROM tasks
-       WHERE id = $1
-         AND related_object_type = 'project'
-         AND related_object_id = $2
-       LIMIT 1`,
-      [taskId, projectId],
-    );
-    if (!rows?.length) {
-      throw new BadRequestException('Task does not belong to this project');
-    }
+    await assertTaskOfRecord(req?.queryRunner?.manager, { type: 'project', id: projectId }, taskId, await recordTasksScope(req, action));
     return taskId;
   }
 
   // ==================== TASKS ====================
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get()
   async listTasks(@Param('projectId') projectIdOrRef: string, @Req() req: any) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
     const tasks = await this.tasksSvc.listForTarget(
       { type: 'project', id: projectId },
-      { manager: req?.queryRunner?.manager },
+      { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id, accessScope: await recordTasksScope(req, 'read') },
     );
     return this.enrichAssigneeNames(tasks, req?.queryRunner?.manager);
   }
@@ -105,19 +94,20 @@ export class PortfolioProjectTasksController {
     }));
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get('status-summary')
   async getTaskStatusSummary(@Param('projectId') projectIdOrRef: string, @Req() req: any) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
+    const scope = await recordTasksScope(req, 'read');
     const rows = await req?.queryRunner?.manager.query(
-      `SELECT status, COUNT(*)::int AS count
-       FROM tasks
-       WHERE tenant_id = app_current_tenant()
-         AND related_object_type = 'project'
-         AND related_object_id = $1
-       GROUP BY status`,
-      [projectId],
+      `SELECT t.status, COUNT(*)::int AS count
+       FROM tasks t
+       WHERE t.tenant_id = app_current_tenant()
+         AND t.related_object_type = 'project'
+         AND t.related_object_id = $1
+         ${scope ? `AND ${taskParticipantCondition('t', '$2')}` : ''}
+       GROUP BY t.status`,
+      scope ? [projectId, scope.userId] : [projectId],
     );
 
     const counts = Object.fromEntries(
@@ -138,8 +128,7 @@ export class PortfolioProjectTasksController {
     };
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Post()
   async createTask(
     @Param('projectId') projectIdOrRef: string,
@@ -159,12 +148,13 @@ export class PortfolioProjectTasksController {
   // ==================== PROJECT TIME SUMMARY ====================
   // NOTE: Must be defined before :taskId routes to avoid being captured as taskId
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get('time-summary')
   async getProjectTimeSummary(@Param('projectId') projectIdOrRef: string, @Req() req: any) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
-    const byCategory = await this.timeEntriesSvc.sumForProjectByCategory(projectId, { manager: req?.queryRunner?.manager });
+    const byCategory = await this.timeEntriesSvc.sumForProjectByCategory(projectId, {
+      manager: req?.queryRunner?.manager, accessScope: await recordTasksScope(req, 'read'),
+    });
     return {
       it_hours: byCategory.it,
       business_hours: byCategory.business,
@@ -172,16 +162,16 @@ export class PortfolioProjectTasksController {
     };
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get('time-entries')
   async getProjectTaskTimeEntries(@Param('projectId') projectIdOrRef: string, @Req() req: any) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
-    return this.timeEntriesSvc.listForProject(projectId, { manager: req?.queryRunner?.manager });
+    return this.timeEntriesSvc.listForProject(projectId, {
+      manager: req?.queryRunner?.manager, accessScope: await recordTasksScope(req, 'read'),
+    });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Patch(':taskId')
   async updateTask(
     @Param('projectId') projectIdOrRef: string,
@@ -190,7 +180,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     const tenantId = req?.tenant?.id ?? '';
     return this.tasksSvc.updateById(
       taskId,
@@ -209,8 +199,7 @@ export class PortfolioProjectTasksController {
    * written on it since its creation (`tasks/task-creation.ts`). Token first, then the project and
    * the task's place in it. Nothing is written.
    */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Get(':taskId/creation')
   async creationChanges(
     @Param('projectId') projectIdOrRef: string,
@@ -219,17 +208,16 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ): Promise<{ changes: CreationChanges }> {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    await this.resolveProjectTaskForAccess(projectId, taskId, req);
+    await this.resolveProjectTaskForAccess(projectId, taskId, req, 'write');
     return readTaskCreationChanges(taskId, token, creationContextOf(req));
   }
 
   /**
    * "Cancel" of a project task being created: its creator deletes it with its token, at the right
-   * that created it (portfolio_projects contributor), the task of this project only. Same delete as
+   * that created it, the task of this project only. Same delete as
    * `DELETE /tasks/bulk` for one task.
    */
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Delete(':taskId/creation')
   async cancelCreation(
     @Param('projectId') projectIdOrRef: string,
@@ -238,14 +226,13 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ): Promise<void> {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    await this.resolveProjectTaskForAccess(projectId, taskId, req);
+    await this.resolveProjectTaskForAccess(projectId, taskId, req, 'write');
     await cancelTaskCreation(this.deleteSvc, taskId, body?.token, creationContextOf(req));
   }
 
   // ==================== TIME ENTRIES ====================
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get(':taskId/time-entries')
   async listTimeEntries(
     @Param('projectId') projectIdOrRef: string,
@@ -253,12 +240,11 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'read');
     return this.timeEntriesSvc.listForTask(taskId, { manager: req?.queryRunner?.manager });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Post(':taskId/time-entries')
   async createTimeEntry(
     @Param('projectId') projectIdOrRef: string,
@@ -267,7 +253,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     const isAdmin = req?.isAdmin === true;
     return this.timeEntriesSvc.create(
       taskId,
@@ -284,8 +270,7 @@ export class PortfolioProjectTasksController {
     );
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Patch(':taskId/time-entries/:entryId')
   async updateTimeEntry(
     @Param('projectId') projectIdOrRef: string,
@@ -295,7 +280,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     // An entry of the task of the address: one of another task is not found.
     const entryTaskId = await this.timeEntriesSvc.getTaskIdForEntry(entryId, { manager: req?.queryRunner?.manager });
     if (entryTaskId !== taskId) {
@@ -318,8 +303,7 @@ export class PortfolioProjectTasksController {
     );
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Delete(':taskId/time-entries/:entryId')
   async deleteTimeEntry(
     @Param('projectId') projectIdOrRef: string,
@@ -328,7 +312,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     // An entry of the task of the address: one of another task is not found.
     const entryTaskId = await this.timeEntriesSvc.getTaskIdForEntry(entryId, { manager: req?.queryRunner?.manager });
     if (entryTaskId !== taskId) {
@@ -342,8 +326,7 @@ export class PortfolioProjectTasksController {
     return { success: true };
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get(':taskId/time-entries/sum')
   async getTimeSum(
     @Param('projectId') projectIdOrRef: string,
@@ -351,15 +334,14 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'read');
     const total = await this.timeEntriesSvc.sumForTask(taskId, { manager: req?.queryRunner?.manager });
     return { total };
   }
 
   // ==================== ACTIVITIES ====================
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'reader')
+  @RecordTasksRoute('project', 'read')
   @Get(':taskId/activities')
   async listActivities(
     @Param('projectId') projectIdOrRef: string,
@@ -367,7 +349,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'reader');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'read');
     return this.activitiesSvc.listForTask(taskId, {
       manager: req?.queryRunner?.manager,
       userId: req?.user?.sub ?? null,
@@ -376,8 +358,7 @@ export class PortfolioProjectTasksController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Post(':taskId/activities')
   async createActivity(
     @Param('projectId') projectIdOrRef: string,
@@ -386,7 +367,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     const tenantId = req?.tenant?.id ?? '';
     // A comment or the unified form only: a change row is the server's (`postedActivityBody`).
     const posted = postedActivityBody(body);
@@ -401,8 +382,7 @@ export class PortfolioProjectTasksController {
     });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('portfolio_projects', 'contributor')
+  @RecordTasksRoute('project', 'write')
   @Patch(':taskId/activities/:activityId')
   async updateActivity(
     @Param('projectId') projectIdOrRef: string,
@@ -412,7 +392,7 @@ export class PortfolioProjectTasksController {
     @Req() req: any,
   ) {
     const projectId = await this.resolveProjectForAccess(projectIdOrRef, req, 'contributor');
-    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req);
+    const taskId = await this.resolveProjectTaskForAccess(projectId, taskIdOrRef, req, 'write');
     const userId = req.user?.sub;
     if (!userId) {
       throw new BadRequestException('User ID required');

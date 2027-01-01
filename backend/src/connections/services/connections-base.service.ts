@@ -7,8 +7,9 @@ import { ConnectionLeg } from '../connection-leg.entity';
 import { Asset } from '../../assets/asset.entity';
 import { ItOpsSettingsService } from '../../it-ops-settings/it-ops-settings.service';
 import { resolveOfferedCatalogCode, resolveOfferedCatalogCodes } from '../../it-ops-settings/catalog-resolve';
-import { classificationRankSql, resolveClassificationOption, type ClassificationCatalog } from '../../it-ops-settings/classification-catalog';
-import { connectionLinkUsagesSql, readCrossReadAccess } from '../../interface-connection-links/connection-link-usages';
+import { classificationRankSql, highestClassification, resolveClassificationOption, type ClassificationCatalog } from '../../it-ops-settings/classification-catalog';
+import { linkUsagesOf, readCrossReadAccess, type StoredConnectionLink } from '../../interface-connection-links/connection-link-usages';
+import { groupBy } from '../../interfaces/interface-deliveries';
 import { moduleRightRequired } from '../../auth/module-right-required';
 import { hasLevel } from '../../common/relations/relations-access';
 import type { InterfaceUsageReader } from '../../interfaces/services/interfaces-base.service';
@@ -40,34 +41,45 @@ export type LegInput = {
   notes: string | null;
 };
 
+/** One row per connection with physical links, computed by `linkedInterfaceRiskParams`. */
+const LINKED_INTERFACE_RISK_SQL = `SELECT * FROM unnest(CAST(:erConnections AS uuid[]), CAST(:erInterfaces AS int[]), CAST(:erInstances AS int[]),
+    CAST(:erUsages AS int[]), CAST(:erLinks AS int[]), CAST(:erCriticalities AS text[]), CAST(:erDataClasses AS text[]), CAST(:erPii AS boolean[]),
+    CAST(:erIncomplete AS boolean[]))
+  AS u(connection_id, interface_count, interface_instance_count, usage_count, link_count, criticality, data_class, contains_pii, incomplete)`;
+
 /**
- * Per connection with physical links (connectionLinkUsagesSql, one binding per link): the highest criticality and data class
- * among the interfaces of those usages by the tenant catalog's rank, each axis on its own, whether
- * any of them carries PII, and whether some value is missing from the catalog. The ranking follows
- * highestClassification: values outside the catalog do not rank and mark the result incomplete.
- * Interfaces, interface instances, usages and links are counted distinct, so several links never
- * multiply a count.
- * Every table is read in the given tenant only. With `restrictToIds`, only the links of the
- * `:erIds` connections are aggregated.
+ * Per connection of the tenant (of `ids` when given) with physical links (one binding per link), one array per column: the
+ * highest criticality and data class among the interfaces of those usages by the tenant catalog's rank, each axis on its own
+ * (`highestClassification`: a value outside the catalog does not rank and marks the result incomplete), and whether any of
+ * them carries PII. Interfaces, interface instances, usages and links are counted distinct, so several links never multiply a count.
+ * One table at a time by ids: joined, a planner with stale statistics reads the interfaces of the workspace for each link.
  */
-function linkedInterfaceRiskSql(restrictToIds: boolean): string {
-  return `
-  SELECT u.connection_id,
-         CAST(COUNT(DISTINCT i.id) AS int) AS interface_count,
-         CAST(COUNT(DISTINCT u.interface_instance_id) AS int) AS interface_instance_count,
-         CAST(COUNT(DISTINCT u.interface_binding_id) AS int) AS usage_count,
-         CAST(COUNT(DISTINCT u.link_id) AS int) AS link_count,
-         (ARRAY_AGG(cr.code ORDER BY cr.rank DESC) FILTER (WHERE cr.code IS NOT NULL))[1] AS criticality,
-         (ARRAY_AGG(dc.code ORDER BY dc.rank DESC) FILTER (WHERE dc.code IS NOT NULL))[1] AS data_class,
-         BOOL_OR(i.contains_pii) AS contains_pii,
-         BOOL_OR(cr.code IS NULL OR dc.code IS NULL) FILTER (WHERE i.id IS NOT NULL) AS incomplete
-  FROM (${connectionLinkUsagesSql(':erTenant')}) u
-  LEFT JOIN interfaces i ON i.id = u.interface_id AND i.tenant_id = u.tenant_id
-  LEFT JOIN UNNEST(CAST(:erCritCodes AS text[]), CAST(:erCritRanks AS float8[])) AS cr(code, rank) ON cr.code = i.criticality
-  LEFT JOIN UNNEST(CAST(:erClassCodes AS text[]), CAST(:erClassRanks AS float8[])) AS dc(code, rank) ON dc.code = i.data_class
-  ${restrictToIds ? 'WHERE u.connection_id = ANY(CAST(:erIds AS uuid[]))' : ''}
-  GROUP BY u.connection_id
-`.trim();
+async function linkedInterfaceRiskParams(
+  mg: EntityManager, tenantId: string, catalog: ClassificationCatalog, ids?: string[],
+): Promise<Record<string, unknown[]>> {
+  const links: StoredConnectionLink[] = await mg.query(`SELECT x.id, x.connection_id, x.interface_binding_id FROM interface_connection_links x
+    WHERE x.tenant_id = $1 AND ($2::uuid[] IS NULL OR x.connection_id = ANY($2::uuid[]))`, [tenantId, ids ?? null]);
+  const bindings: Array<{ id: string; interface_id: string; interface_instance_id: string }> = await mg.query(
+    'SELECT b.id, b.interface_id, b.interface_instance_id FROM interface_bindings b WHERE b.tenant_id = $1 AND b.id = ANY($2::uuid[])',
+    [tenantId, [...new Set(links.map((link) => link.interface_binding_id))]]);
+  const interfaces = new Map<string, { id: string; criticality: string | null; data_class: string | null; contains_pii: boolean }>((await mg.query(
+    'SELECT i.id, i.criticality, i.data_class, i.contains_pii FROM interfaces i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])',
+    [tenantId, [...new Set(bindings.map((binding) => binding.interface_id))]])).map((row: { id: string }) => [row.id, row]));
+  const risks = [...groupBy(linkUsagesOf(links, bindings), ({ link }) => link.connection_id)].map(([connection, usages]) => {
+    const linked = [...new Set(usages.map(({ binding }) => binding.interface_id))].flatMap((id) => interfaces.get(id) ?? []);
+    const criticality = highestClassification(linked.map((intf) => intf.criticality), catalog.businessCriticalityLevels);
+    const dataClass = highestClassification(linked.map((intf) => intf.data_class), catalog.dataClasses);
+    return {
+      connection, interfaces: linked.length, instances: new Set(usages.map(({ binding }) => binding.interface_instance_id)).size,
+      usages: new Set(usages.map(({ binding }) => binding.id)).size, links: usages.length, criticality: criticality.code, dataClass: dataClass.code,
+      pii: linked.some((intf) => intf.contains_pii), incomplete: criticality.incomplete || dataClass.incomplete,
+    };
+  });
+  return {
+    erConnections: risks.map((risk) => risk.connection), erInterfaces: risks.map((risk) => risk.interfaces), erInstances: risks.map((risk) => risk.instances),
+    erUsages: risks.map((risk) => risk.usages), erLinks: risks.map((risk) => risk.links), erCriticalities: risks.map((risk) => risk.criticality),
+    erDataClasses: risks.map((risk) => risk.dataClass), erPii: risks.map((risk) => risk.pii), erIncomplete: risks.map((risk) => risk.incomplete),
+  };
 }
 
 /**
@@ -535,7 +547,7 @@ export abstract class ConnectionsBaseService {
     ids?: string[],
   ): Promise<void> {
     const catalog = await this.itOpsSettings.getClassificationCatalog(tenantId, { manager: mg });
-    joinRiskAggregate(qb, tenantId, catalog, ids);
+    await joinRiskAggregate(qb, mg, tenantId, catalog, ids);
   }
 
   /**
@@ -604,21 +616,21 @@ export function derivedRiskCounts(risk: ConnectionEffectiveRisk | undefined, app
 }
 
 /** Joins the risk aggregate onto a connection query aliased `c`, as `er`, ranked by the given catalog. */
-function joinRiskAggregate(
+async function joinRiskAggregate(
   qb: SelectQueryBuilder<Connection>,
+  mg: EntityManager,
   tenantId: string,
   catalog: ClassificationCatalog,
   ids?: string[],
-): void {
+): Promise<void> {
   const params: Record<string, unknown> = {
-    erTenant: tenantId,
+    ...await linkedInterfaceRiskParams(mg, tenantId, catalog, ids),
     erCritCodes: catalog.businessCriticalityLevels.map((level) => level.code),
     erCritRanks: catalog.businessCriticalityLevels.map((level) => level.rank),
     erClassCodes: catalog.dataClasses.map((level) => level.code),
     erClassRanks: catalog.dataClasses.map((level) => level.rank),
   };
-  if (ids) params.erIds = ids;
-  qb.addCommonTableExpression(linkedInterfaceRiskSql(!!ids), 'er', { materialized: true });
+  qb.addCommonTableExpression(LINKED_INTERFACE_RISK_SQL, 'er', { materialized: true });
   qb.leftJoin('er', 'er', 'er.connection_id = c.id');
   qb.setParameters(params);
 }
@@ -631,7 +643,7 @@ export type ConnectionEffectiveRisk = EffectiveRisk & {
 
 /**
  * Effective risk of the given connections of the tenant, with their distinct interface instances,
- * usages and physical links, in one query. Stateless: the caller reads the classification catalog.
+ * usages and physical links. Stateless: the caller reads the classification catalog.
  */
 export async function readEffectiveRiskOfConnections(
   mg: EntityManager,
@@ -647,7 +659,7 @@ export async function readEffectiveRiskOfConnections(
     .select('c.id', 'id')
     .where('c.tenant_id = :tenantId', { tenantId })
     .andWhere('c.id IN (:...ids)', { ids });
-  joinRiskAggregate(qb, tenantId, catalog, ids);
+  await joinRiskAggregate(qb, mg, tenantId, catalog, ids);
   selectRiskWithCounts(qb);
   const rows: Array<Record<string, any>> = await qb.getRawMany();
   return new Map(rows.map((row) => [String(row.id), readRiskWithCounts(row)]));

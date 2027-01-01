@@ -17,13 +17,16 @@ Le jeu décrit Fromage & Co, une fromagerie fictive :
 
 - **4 sociétés** en France, aux Pays-Bas, en Italie et aux États-Unis
 - **19 utilisateurs fictifs**, qui ne peuvent pas se connecter et ne reçoivent aucun e-mail
-- **Des applications et leur cartographie** : instances, interfaces et connexions
+- **Des applications et leur cartographie** : 54 applications avec leurs déploiements, 19 interfaces qui couvrent tous les types, 16 connexions et le réseau de chaque site. Certaines interfaces relient des partenaires : la banque, le transporteur, les distributeurs, le prestataire de paie
+- **Des fins de support avec un plan** : cinq systèmes en fin de support ou proches de l'être, chacun rattaché au projet qui le traite. Certains de ces projets se terminent après la date, et le rapport le signale
+- **Les logiciels de trois serveurs** : vingt installations lues dans un fichier d'inventaire. Quelques-unes ont des vulnérabilités connues, et quatre logiciels attendent votre décision
 - **Des contrats, le budget de l'année en cours, des projets et des tâches**
+- **Un an de travail planifié** : une vingtaine de projets avec leurs équipes, certains avec des phases et des jalons. Le jeu contient aussi les compétences et la disponibilité de quinze contributeurs, six mois de temps saisi et deux versions enregistrées de la feuille de route
 - **Des lignes budgétaires classées sur les [dimensions recommandées](analytics.md#dimensions-recommandees)** : chaque ligne a une nature de coût et un domaine IT, les lignes CAPEX et les lignes build ont un motif, et les lignes CAPEX ont une priorité. Le jeu ajoute aussi **Récurrence**, **Domaine métier** et **Référence budgétaire**, avec leurs valeurs, dans la langue de l'espace de travail
 
 Dans le projet Workday, ouvrez l’onglet [Coûts](portfolio-projects.md#costs) pour comparer le budget figé, le réalisé sur six mois et le coût prévu à terminaison. Le coût de la formation a été ajouté après le gel du budget.
 
-Les dates suivent l'année en cours, si bien que le budget paraît toujours à jour. Les projets, les demandes et leurs tâches sont datés à partir du jour du chargement : la feuille de route a ainsi toujours une histoire à raconter, avec des projets en retard, des échéances intenables et une demande qui repousserait un autre projet. Le chargement prend environ deux minutes.
+Les dates suivent l'année en cours, si bien que le budget paraît toujours à jour. Les projets, les demandes et leurs tâches sont datés à partir du jour du chargement : la feuille de route a ainsi toujours une histoire à raconter. Les équipes sont occupées à 80 à 90 % sur les trois prochains mois. Deux projets sont en retard, et la feuille de route nomme la personne que chacun attend. Deux échéances ne peuvent pas être tenues, et une demande repousserait cinq projets. Le chargement prend environ une minute.
 
 Le jeu se charge dans la langue de l'espace de travail : anglais, français, allemand ou espagnol (anglais pour toute autre langue). Les titres, les descriptions, les étiquettes des tâches, les incidents et les documents sont traduits. Les types d'actifs ajoutés par le jeu sont nommés dans cette langue. Les noms des sociétés, des personnes, des fournisseurs et des applications restent tels quels, et quelques noms locaux des sociétés française, néerlandaise et italienne gardent leur langue. Après un effacement, un nouveau chargement se fait dans la même langue.
 

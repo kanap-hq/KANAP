@@ -30,16 +30,16 @@ La conexión alimenta tres usos que se activan por separado.
 
 ### Usado por los Agentes IA
 
-Después de guardar aquí una conexión que funcione, un administrador configura los agentes en la sección Agentes IA; consulte [Agentes IA: vista general](agents-overview.md). Desde **Nuevo agente** o desde la **Configuración** de un agente existente, elige esta conexión GLPI como el centro de servicios que el agente vigila. El agente lee y redacta borradores sobre ella, pero de forma predeterminada nunca envía nada por su cuenta: cada respuesta, nota o cambio de estado propuesto pasa primero a la cola de revisión.
+Después de guardar aquí una conexión que funcione, un administrador configura los agentes en la sección Agentes IA; consulte [Agentes IA: vista general](agents-overview.md). Desde **Nuevo agente**, elige esta conexión GLPI como el centro de servicios que el agente vigila. El agente lee y redacta borradores sobre ella, pero de forma predeterminada nunca envía nada por su cuenta: cada respuesta, nota o cambio de estado propuesto pasa primero a la cola de revisión.
 
 ### Requisitos previos
 
 - **El chat de Kad debe estar habilitado** en su espacio de trabajo para el flujo de importación desde el chat. La página muestra un tooltip informativo junto al título de la sección para recordarle esta dependencia.
 - **Los Agentes IA deben estar habilitados** en la instancia para el flujo de trabajo de agentes, y el agente debe ser configurado por alguien con el nivel Administrador de Agentes IA (`ai_agents:admin`).
 - Una instancia de GLPI accesible desde Kadratis por HTTPS.
-- Un **Token de usuario** para una cuenta de usuario de GLPI que tenga acceso de lectura a los tickets que desea exponer.
+- Un **Token de usuario** para una cuenta de usuario de GLPI que tenga acceso de lectura a los tickets que desea exponer y a los documentos (el derecho de leer los documentos, en su perfil de GLPI), para que las imágenes de esos tickets se puedan leer o importar.
 - Un **Token de aplicación** opcional si su instancia de GLPI requiere autenticación a nivel de aplicación.
-- **Derechos del perfil para las funciones de agente**: el perfil de GLPI de esa cuenta necesita acceso de lectura a las categorías ITIL y a las entidades, que los agentes usan para sus filtros de segmentación y para la clasificación, además de acceso de lectura a los grupos y a los usuarios para que un agente pueda encaminar un ticket a un grupo de técnicos o a un técnico concreto. El encaminamiento también exige el derecho de asignar tickets. Por último, conceda derechos de actualización sobre los tickets para las acciones que permita realizar al agente: seguimientos, clasificación, estado y asignación.
+- **Derechos del perfil para las funciones de agente**: el perfil de GLPI de esa cuenta necesita acceso de lectura a las categorías ITIL y a las entidades, que los agentes usan para sus filtros de segmentación y para la clasificación, acceso de lectura a los documentos, que los agentes necesitan para ver las imágenes de un ticket, además de acceso de lectura a los grupos y a los usuarios para que un agente pueda encaminar un ticket a un grupo de técnicos o a un técnico concreto. El encaminamiento también exige el derecho de asignar tickets. Por último, conceda derechos de actualización sobre los tickets para las acciones que permita realizar al agente: seguimientos, clasificación, estado y asignación.
 - **Derechos del perfil para el inventario**: acceso de lectura a los ordenadores y al software, en todas las entidades.
 
 La integración se configura espacio de trabajo por espacio de trabajo; las credenciales a continuación están limitadas a su espacio de trabajo y nunca salen de él.
@@ -112,7 +112,7 @@ El registro de auditoría indica si hay un secreto definido y señala uno reempl
 
 ## Consejos
 
-- **Use una cuenta GLPI dedicada**: cree una cuenta de servicio en GLPI con justo los permisos suficientes para leer las categorías de tickets que desea exponer, así como los ordenadores y el software si lee el inventario. Eso mantiene el registro de auditoría limpio y le permite revocar el acceso sin afectar a un usuario real. Si los agentes van a enviar respuestas y cambios de estado, otorgue a esa misma cuenta el acceso de escritura que esas acciones requieren.
+- **Use una cuenta GLPI dedicada**: cree una cuenta de servicio en GLPI con justo los permisos suficientes para leer las categorías de tickets que desea exponer y sus documentos, así como los ordenadores y el software si lee el inventario. Eso mantiene el registro de auditoría limpio y le permite revocar el acceso sin afectar a un usuario real. Si los agentes van a enviar respuestas y cambios de estado, otorgue a esa misma cuenta el acceso de escritura que esas acciones requieren.
 - **Pruebe antes de anunciar**: ejecute **Probar** después de cada cambio de URL o de tokens. El mensaje de error es mucho más accionable que un fallo que aparece dentro de la conversación de chat de alguien o en una comprobación de agente detenida.
 - **Combine con los permisos adecuados**: solo los usuarios con `ai_chat:reader` pueden pedir a Kad que importe tickets. Dirigir un agente hacia esta conexión requiere el rol de Agentes IA (`ai_agents:reader` para ver un agente, `ai_agents:admin` para configurar uno), con los Agentes IA habilitados en la instancia. Combine eso con acceso basado en roles a las tareas si desea limitar quién crea realmente registros de tareas a partir de las importaciones.
 - **Planifique la rotación de tokens**: los tokens personales de GLPI pueden regenerarse. Cuando lo haga, guarde el nuevo valor aquí y ejecute la prueba de conexión antes de que los usuarios (o los agentes) vuelvan a usar la integración.

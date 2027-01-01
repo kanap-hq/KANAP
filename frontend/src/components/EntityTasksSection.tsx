@@ -77,7 +77,7 @@ export default function EntityTasksSection({ entityType, entityId, entityAddress
   const { hasLevel } = useAuth();
   const theme = useTheme();
   const locale = useLocale();
-  const { tasks, isLoading, openTask, createTask } = useEntityTasks(entityType, entityId, entityAddress);
+  const { canRead, tasks, isLoading, openTask, createTask } = useEntityTasks(entityType, entityId, entityAddress);
   const canCreateTask = hasLevel('tasks', 'member');
   const [showClosed, setShowClosed] = React.useState(false);
 
@@ -100,6 +100,8 @@ export default function EntityTasksSection({ entityType, entityId, entityAddress
     const user = assignees.find((row) => row.id === task.assignee_user_id);
     return user ? formatUserName(user) || user.email || '' : '';
   };
+
+  if (!canRead) return null;
 
   return (
     <Stack spacing={1.25}>

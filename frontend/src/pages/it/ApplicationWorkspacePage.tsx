@@ -46,6 +46,7 @@ import { ApplicationFeedbackProvider, useApplicationFeedback } from './applicati
 import useItOpsEnumOptions from '../../hooks/useItOpsEnumOptions';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { useApplicationNav } from '../../hooks/useApplicationNav';
+import { hasOnlyBusinessContributorRole } from '../../hooks/useBusinessContributorApplicationVisibility';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
@@ -1106,7 +1107,7 @@ export default function ApplicationWorkspacePage() {
   const { params, rememberTab } = useRecordTab('application');
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { hasLevel } = useAuth();
+  const { hasLevel, profile } = useAuth();
   const { byField } = useItOpsEnumOptions();
   const { config: featuresConfig } = useFeatures();
   const vulnerabilityFeed = featuresConfig.features.vulnerabilityFeed === true;
@@ -1127,6 +1128,8 @@ export default function ApplicationWorkspacePage() {
   const canCreateKnowledge = hasLevel('knowledge', 'member');
   // The incident count is its own read. Without the incidents reader level the page does not call it.
   const canReadIncidents = hasLevel('incidents', 'reader');
+  // The interfaces are closed to a Business Contributor: the page does not call them.
+  const interfacesWithheld = hasOnlyBusinessContributorRole(profile);
   const overviewEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const previewEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const [versionDialogOpen, setVersionDialogOpen] = React.useState(false);
@@ -1176,7 +1179,7 @@ export default function ApplicationWorkspacePage() {
       const res = await api.get<{ items: InterfaceMiniRow[] }>(url, { params: { view: 'usages' }, signal });
       return res.data.items || [];
     },
-    enabled: !!app?.id,
+    enabled: !!app?.id && !interfacesWithheld,
   });
 
   const relationsCountQuery = useQuery({
@@ -1631,6 +1634,7 @@ export default function ApplicationWorkspacePage() {
             rows={interfacesQuery.data || []}
             loading={interfacesQuery.isLoading}
             error={interfacesQuery.error}
+            withheld={interfacesWithheld}
             onRetry={() => { void interfacesQuery.refetch(); }}
             interfaceHref={(id) => `/it/interfaces/${id}/environments`}
             applicationHref={(id) => canonicalPathFor(id, null)}

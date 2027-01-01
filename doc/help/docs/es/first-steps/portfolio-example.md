@@ -29,7 +29,7 @@ Son los cinco pasos del mosaico **Sus cinco primeros pasos** de la página de in
 
 **Qué hacer.** Lea el panel de propiedades y abra luego las pestañas **Cronograma**, **Esfuerzo** y **Relaciones**.
 
-**Qué ve.** El panel de propiedades da los responsables y el equipo del proyecto. **Cronograma** sitúa las fases. **Esfuerzo** compara el avance con el esfuerzo previsto y consumido. **Relaciones** muestra la solicitud de origen, las aplicaciones del proyecto y sus líneas presupuestarias.
+**Qué ve.** El panel de propiedades da los responsables y, más abajo, el equipo del proyecto. **Cronograma** sitúa las fases. **Esfuerzo** compara el avance con el esfuerzo previsto y consumido. **Relaciones** muestra la solicitud de origen, las aplicaciones del proyecto y sus líneas presupuestarias.
 
 ## 3. Las tareas
 

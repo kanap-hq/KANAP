@@ -7,6 +7,7 @@ import {
 } from '../auth/business-contributor-scope';
 import { readableTaskRows, TASK_HIDDEN_CONTRACT_SQL, TASK_HIDDEN_LINE_REFERENCE_SQL, TaskLinkedScopes } from '../spend/tasks.service';
 import { LinkedReads } from '../common/relations/linked-reads';
+import { withCountedLinkChanges } from '../common/relations/linked-activity';
 import { IncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident-visibility';
 import { contractLabelSql } from '../contracts/contract-reference';
 
@@ -376,7 +377,8 @@ export class DashboardDataService {
     userId: string,
     limit: number = 5,
     days: number = 7,
-    opts?: ServiceOptions,
+    /** `readsTasks`: the person reads the tasks; without it, a task created is said without its title. */
+    opts?: ServiceOptions & { readsTasks?: boolean },
   ): Promise<TeamActivityItem[]> {
     const manager = opts?.manager;
     if (!manager) throw new Error('EntityManager required');
@@ -433,7 +435,8 @@ export class DashboardDataService {
       [userId, limit, days],
     );
 
-    return rows.map((row: any) => ({
+    // The projects are the person's own, whose tasks a Business Contributor reads too.
+    return withCountedLinkChanges<any>(rows, { task_created: opts?.readsTasks !== true }).map((row: any) => ({
       id: row.id,
       projectId: row.project_id,
       projectItemNumber: row.project_item_number,

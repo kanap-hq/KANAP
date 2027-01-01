@@ -35,7 +35,7 @@ export default function KnowledgeOverviewTile({ config: _config }: KnowledgeOver
   const navigate = useNavigate();
   const { t } = useTranslation('common');
   const locale = useLocale();
-  const relativeTime = useRelativeTime();
+  const relativeTime = useRelativeTime({ inSentence: true });
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['dashboard', 'knowledge-review-items'],

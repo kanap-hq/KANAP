@@ -16,6 +16,7 @@ import { readInterfaceUsageImpact } from '../interface-usage-impact';
 import { InterfaceInstanceCommandsService, type InterfaceInstanceChangePreview } from '../../interface-bindings/interface-instance-commands.service';
 import { editorFixture } from './interface-editor.fixtures';
 import { services } from './interface-instance.fixtures';
+import { expectCodedRefusal } from '../../common/__tests__/coded-refusal';
 
 async function exercise(runner: QueryRunner) {
   const { manager } = runner;
@@ -95,9 +96,7 @@ async function exercise(runner: QueryRunner) {
   assert.equal((await messageCatalog(manager, actor.tenantId, interface_id)).items.find(m => m.id === message_id)?.name, 'Cancellation');
   assert.deepEqual((await diagram()).instances.map(p => p.usages), first.instances.map(p => p.usages));
   await assert.rejects(mappings.deleteSet(message_id, actor.userId, { manager }), { status: 409 });
-  // A message that holds rules stays. An empty one goes with its links, and the instance whose own
-  // list held it alone keeps a list of its own, now empty.
-  await assert.rejects(run({ action: 'delete', message_id: mapping_set_id }), { status: 409 });
+  // A message goes with its links, and the instance whose own list held it alone keeps a list of its own, now empty.
   await assert.rejects(run({ action: 'delete', message_id: randomUUID() }), { status: 400 });
   await apply({ action: 'unlink', message_id, route: local });
   await apply({ action: 'link', message_id, route: local });
@@ -120,6 +119,105 @@ async function exercise(runner: QueryRunner) {
   assert.ok(!left.some(l => l.interface_instance_id === instance && l.output_leg_id === badge));
   assert.deepEqual(left.filter(l => l.output_leg_id === course), [{ interface_id, output_leg_id: course, interface_instance_id: null, mapping_set_id }]);
 }
+/** A message goes with its rules in one confirmation: the preview says what each output loses, and the journal names them all. */
+async function deletionWithRules(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id, mapping_set_id, badge, course, card, job } = await editorFixture(runner);
+  const { tenantId } = actor;
+  const { mappings } = services(manager);
+  const command = messageEdit.parse({ operation: 'edit_message', interface_id, change: { action: 'delete', message_id: mapping_set_id } });
+  const run = (hash?: string) => editMessage(manager, actor, mappings, command, hash);
+  const count = async () => (await manager.query('SELECT count(*)::int AS n FROM interface_mapping_rules WHERE tenant_id=$1 AND interface_id=$2', [tenantId, interface_id]))[0].n;
+  const [{ id: instance }] = await manager.query('SELECT id FROM interface_instances WHERE tenant_id=$1 AND interface_id=$2', [tenantId, interface_id]);
+  const preview = await run();
+  assert.ok('outputs' in preview && preview.outputs && preview.effects);
+  assert.equal(preview.rule_count, 2);
+  const byLeg = (a: { leg_id: string }, b: { leg_id: string }) => a.leg_id.localeCompare(b.leg_id);
+  assert.deepEqual([...preview.outputs].sort(byLeg), [badge, course].map(leg_id => ({ leg_id, rule_count: 1, instance_ids: [instance] })).sort(byLeg));
+  assert.ok(preview.effects.every(e => !e.added.length), 'a deletion adds nothing');
+  assert.equal(await count(), 2, 'the preview removes nothing');
+  await manager.query("UPDATE interface_mapping_rules SET title='Badge number', updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2", [tenantId, card]);
+  await assert.rejects(run(preview.fingerprint), { status: 409, response: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } });
+  assert.equal(await count(), 2, 'a stale confirmation removes nothing');
+  await run((await run()).fingerprint);
+  assert.equal(await count(), 0);
+  const { messages } = await readFlow(manager, actor, interface_id);
+  assert.deepEqual([messages.items, messages.links], [[], []]);
+  const logged: Array<{ table_name: string; record_id: string; source_ref: string; name: string; parent_id: string }> = await manager.query(`SELECT table_name, record_id, source_ref,
+      parent_id, COALESCE(before_json->>'title', before_json->>'name') AS name FROM audit_log
+    WHERE tenant_id=$1 AND action='delete' AND table_name IN ('interface_mapping_sets','interface_mapping_rules') ORDER BY name`, [tenantId]);
+  assert.deepEqual(logged.map(r => [r.record_id, r.name]), [[card, 'Badge number'], [mapping_set_id, 'Employees'], [job, 'Job']]);
+  assert.equal(new Set(logged.map(r => r.source_ref)).size, 1, 'one gesture');
+  assert.ok(logged.every(r => r.parent_id === interface_id));
+}
+
+/** What goes with a message besides its rules: its own groups and its links to jobs. The preview names them, the journal keeps them. */
+async function deletionOfGroupsAndJobs(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id } = await editorFixture(runner);
+  const { tenantId } = actor;
+  const { mappings } = services(manager);
+  const run = (change: MessageEdit['change'], hash?: string) =>
+    editMessage(manager, actor, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }), hash);
+  const message = async (name: string) => (await mappings.createSet(interface_id, { name }, actor.userId, { manager }))!.id as string;
+  const gone = async (message_id: string): Promise<Array<{ table_name: string; name: string; source_ref: string }>> => manager.query(`SELECT table_name, source_ref,
+      COALESCE(before_json->>'title', before_json->>'job_name', before_json->>'name') AS name FROM audit_log
+    WHERE tenant_id=$1 AND action='delete' AND parent_table='interfaces' AND parent_id=$2
+      AND (record_id=$3 OR before_json->>'mapping_set_id'=$3::text) ORDER BY table_name, name`, [tenantId, interface_id, message_id]);
+  const orders = await message('Orders');
+  const change = { action: 'delete' as const, message_id: orders };
+  const bare = await run(change);
+  assert.ok('groups' in bare);
+  assert.deepEqual([bare.groups, bare.jobs, bare.rule_count], [[], [], 0], 'the two standard groups are not a loss');
+  const [{ id: job }] = await manager.query("INSERT INTO interface_jobs(tenant_id, name) VALUES ($1,'Nightly orders') RETURNING id", [tenantId]);
+  await manager.query('INSERT INTO interface_job_messages(tenant_id, interface_id, job_id, mapping_set_id) VALUES ($1,$2,$3,$4)', [tenantId, interface_id, job, orders]);
+  await assert.rejects(run(change, bare.fingerprint), { status: 409, response: { code: 'INTERFACE_CHANGE_PREVIEW_CHANGED' } });
+  const group = await mappings.createGroup(orders, { title: 'Delivery address' }, actor.userId, { manager });
+  const preview = await run(change);
+  assert.ok('groups' in preview);
+  assert.deepEqual(preview.groups, [{ id: group!.id, title: 'Delivery address' }]);
+  assert.deepEqual(preview.jobs, [{ id: job, name: 'Nightly orders' }]);
+  assert.deepEqual(await gone(orders), [], 'the preview removes nothing');
+  await run(change, preview.fingerprint);
+  const logged = await gone(orders);
+  assert.deepEqual(logged.map(r => [r.table_name, r.name]), [['interface_job_messages', 'Nightly orders'],
+    ['interface_mapping_groups', 'Delivery address'], ['interface_mapping_sets', 'Orders']]);
+  assert.equal(new Set(logged.map(r => r.source_ref)).size, 1, 'one gesture');
+}
+
+/** A name another message has is refused as such, whatever its case, on creation and on renaming. */
+async function takenName(runner: QueryRunner) {
+  const { manager } = runner;
+  const { actor, interface_id } = await editorFixture(runner);
+  const { mappings } = services(manager);
+  const other = (await mappings.createSet(interface_id, { name: 'Orders' }, actor.userId, { manager }))!.id as string;
+  const run = (change: unknown) => editMessage(manager, actor, mappings, messageEdit.parse({ operation: 'edit_message', interface_id, change }));
+  const refused = { status: 400, code: 'INTERFACE_MAPPING_SET_NAME_TAKEN', message: 'A mapping set with this name already exists', params: { name: 'employees' } } as const;
+  await expectCodedRefusal(refused, () => run({ action: 'create', name: 'employees' }));
+  await expectCodedRefusal(refused, () => run({ action: 'rename', name: 'employees', message_id: other }));
+  assert.ok((await run({ action: 'rename', name: 'ORDERS', message_id: other })).fingerprint, 'its own name in another case is free');
+  // The name of the empty message every interface starts with is reserved, whatever its case, except for a message that has it.
+  for (const name of ['Default', 'default', 'DEFAULT']) {
+    const reserved = { ...refused, params: { name } };
+    await expectCodedRefusal(reserved, () => run({ action: 'create', name }));
+    await expectCodedRefusal(reserved, () => run({ action: 'rename', name, message_id: other }));
+  }
+  // The route that writes a message directly follows the same rule.
+  for (const name of ['employees', 'Default', 'default']) {
+    const taken = { ...refused, params: { name } };
+    await expectCodedRefusal(taken, () => mappings.createSet(interface_id, { name }, actor.userId, { manager }));
+    await expectCodedRefusal(taken, () => mappings.updateSet(other, { name }, actor.userId, { manager }));
+  }
+  assert.equal((await mappings.updateSet(other, { name: 'ORDERS' }, actor.userId, { manager }))!.name, 'ORDERS');
+  const [{ id: kept }] = await manager.query("INSERT INTO interface_mapping_sets(tenant_id, interface_id, name) VALUES ($1,$2,'default') RETURNING id", [actor.tenantId, interface_id]);
+  assert.equal((await mappings.updateSet(kept, { name: 'default', description: 'Kept' }, actor.userId, { manager }))!.description, 'Kept');
+  assert.ok((await run({ action: 'rename', name: 'DEFAULT', message_id: kept })).fingerprint);
+  assert.ok((await run({ action: 'rename', name: 'Returns', message_id: kept })).fingerprint);
+  // An interface without a message still starts with its empty one.
+  await manager.query('DELETE FROM interface_mapping_sets WHERE tenant_id=$1 AND interface_id=$2', [actor.tenantId, interface_id]);
+  assert.deepEqual((await mappings.listSets(interface_id, { manager })).items.map(set => set.name), ['Default']);
+}
+
 /** An instance uses no message of an output it excludes: a move of the instance leaves that message's rules out. */
 async function excludedOutput(runner: QueryRunner) {
   const { manager } = runner;
@@ -157,5 +255,8 @@ async function excludedOutput(runner: QueryRunner) {
 
 void runSpecs('Interface messages', [
   ['links outlive rules, local lists can be empty, routes and rights are checked', () => inRolledBackTransaction(exercise)],
+  ['a message goes with its rules after one preview', () => inRolledBackTransaction(deletionWithRules)],
+  ['a message names the groups and the job links that go with it', () => inRolledBackTransaction(deletionOfGroupsAndJobs)],
+  ['a message name already taken is refused as such', () => inRolledBackTransaction(takenName)],
   ['an excluded output brings no message to the instance', () => inRolledBackTransaction(excludedOutput)],
 ]);
