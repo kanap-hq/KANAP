@@ -59,7 +59,7 @@ export class TaskReachScan {
   private scanClass(node: ts.ClassDeclaration, source: ts.SourceFile): ScannedClass {
     const props = new Map<string, string>();
     const methods = new Map<string, string>();
-    const typeName = (type: ts.TypeNode) => type.getText(source).replace(/<.*/s, '');
+    const typeName = (type: ts.TypeNode) => type.getText(source).split('<', 1)[0];
     for (const member of node.members) {
       if (ts.isConstructorDeclaration(member)) for (const parameter of member.parameters) if (parameter.type) props.set(parameter.name.getText(source), typeName(parameter.type));
       if (ts.isPropertyDeclaration(member) && member.type) props.set(member.name.getText(source), typeName(member.type));
