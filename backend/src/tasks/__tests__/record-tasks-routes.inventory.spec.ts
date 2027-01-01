@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
+import * as path from 'node:path';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { scanRoutes } from '../../audit/__tests__/controller-routes';
 import { PermissionGuard } from '../../auth/permission.guard';
 import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
-import { backendPath } from '../../common/__tests__/backend-root';
 import { RECORD_TASKS_KEY, RecordTasksGuard, type RecordTasksMeta, type TaskRecord } from '../record-tasks-access';
 import { TaskReachScan } from './task-reach';
 
@@ -83,8 +83,9 @@ function run() {
     const [className, method] = handler.split('.');
     const record = RECORDS.find(([start]) => start.test(address))?.[1];
     const reach = scan.reach(className, method);
+    // From this file, in `src` as in the compiled tree of CI.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const target = require(backendPath('src', file))[className]?.prototype?.[method];
+    const target = require(path.join(__dirname, '../..', file.replace(/\.ts$/, '')))[className]?.prototype?.[method];
     const meta: RecordTasksMeta | undefined = target && Reflect.getMetadata(RECORD_TASKS_KEY, target);
     const serves = namesTasks(address) || !!meta || reach?.by === 'service' || (verb === 'GET' && (reach?.by === 'query' || REPORT.test(address)));
     if (!serves) continue;
