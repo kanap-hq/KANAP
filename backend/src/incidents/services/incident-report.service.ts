@@ -777,10 +777,13 @@ function bulletList(items: string[]): string {
  * before the Typst pass.
  *
  * Each date column is wide enough for the numeric day on one line and the time with its zone
- * on the next (Europe, UTC, a one-digit GMT offset) on the PDF page. The content column stays
- * wider than those two date columns together.
+ * on the next (Europe, UTC, a one-digit GMT offset) on the PDF page, and the kind column for the
+ * longest word of the four languages. The content column stays wider than the two date columns
+ * together. An author without a name is an address: the exporter wraps it inside its column.
  */
-const JOURNAL_COLUMN_WEIGHTS = [10, 10, 6, 8, 22];
+const JOURNAL_COLUMN_WEIGHTS = [20, 20, 25, 26, 41];
+/** The attachments table: file name, size, upload date. */
+const ATTACHMENT_COLUMN_WEIGHTS = [6, 2, 4];
 
 function table(headers: string[], rows: string[][], weights?: number[]): string {
   const head = `| ${headers.map((h) => escapeMd(h, true)).join(' | ')} |`;
@@ -934,7 +937,7 @@ export function buildMarkdown(
       when(item.uploaded_at) || '',
     ]);
     sections.push(
-      `${heading(2, labels.attachments)}\n\n${table([labels.filename, labels.size, labels.uploaded], rows)}`,
+      `${heading(2, labels.attachments)}\n\n${table([labels.filename, labels.size, labels.uploaded], rows, ATTACHMENT_COLUMN_WEIGHTS)}`,
     );
   }
 

@@ -41,6 +41,7 @@ async function testPdfCarriesThePrintRules() {
   assert.match(calls[1].header || '', /#show figure\.where\(kind: table\): set block\(breakable: true\)/);
   assert.match(calls[1].header || '', /#set table\.cell\(breakable: false\)/);
   assert.match(calls[1].header || '', /#show table\.cell: set text\(hyphenate: false\)/);
+  assert.match(calls[1].header || '', /#let fitted-table\(shares, body\) = \{/);
   assert.ok(calls[1].args.includes('--pdf-engine=typst'));
   assert.equal(await fs.access(calls[1].headerPath!).then(() => true, () => false), false, 'the temporary file is removed');
 }
@@ -71,8 +72,11 @@ function testTableWidthMarkerBecomesPandocWidths() {
     ],
   };
   (service as any).applyDeclaredTableWidths(ast);
-  assert.equal(ast.blocks.length, 1, 'the marker is removed');
-  const applied = (ast.blocks[0] as any).c[2].map((spec: any) => spec[1]);
+  // The marker gives way to the call that keeps every word inside its column (`fitted-table`).
+  const open = ast.blocks[0] as any;
+  assert.deepEqual([ast.blocks.length, open.t, open.c[0], ast.blocks[2]], [3, 'RawBlock', 'typst', { t: 'RawBlock', c: ['typst', ']'] }]);
+  assert.equal(open.c[1], `#fitted-table((${[3, 3, 3, 3, 10].map((weight) => weight / 22).join(', ')},))[`);
+  const applied = (ast.blocks[1] as any).c[2].map((spec: any) => spec[1]);
   assert.deepEqual(applied, [
     { t: 'ColWidth', c: 3 / 22 },
     { t: 'ColWidth', c: 3 / 22 },

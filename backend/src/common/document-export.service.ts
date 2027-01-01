@@ -54,6 +54,24 @@ const TYPST_PRINT_RULES = [
   '#set table.cell(breakable: false)',
   '// No hyphenation in table cells: a wide content column gets whole words.',
   '#show table.cell: set text(hyphenate: false)',
+  '// A table of declared widths (`shares` of the page text, 6in wide, 6pt of inset on each side):',
+  '// a word wider than its column breaks after its separators, then anywhere in a piece still too wide.',
+  '#let fitted-table(shares, body) = {',
+  '  set text(size: 9pt)',
+  '  set par(justify: false)',
+  '  show table.cell: it => {',
+  '    let room = shares.at(it.x) * 6in - 12pt',
+  '    show regex("\\S+"): word => context {',
+  '      if measure(word).width <= room { word } else {',
+  '        word.text.matches(regex("[^@._/\\\\-]+[@._/\\\\-]*|[@._/\\\\-]+")).map(piece => {',
+  '          if measure(piece.text).width <= room { piece.text } else { piece.text.clusters().join("\u{200b}") }',
+  '        }).join("\u{200b}")',
+  '      }',
+  '    }',
+  '    it',
+  '  }',
+  '  body',
+  '}',
 ].join('\n');
 const TYPST_PRINT_RULES_FILE = 'print-rules.typ';
 
@@ -273,7 +291,8 @@ export class DocumentExportService {
    * Pandoc's GFM reader drops the pipe-table separator widths when it writes its JSON AST
    * (`ColWidthDefault` for every column), so a Markdown table cannot widen one column through
    * its dashes. A table declared with `<!-- kanap:table-widths=3,3,3,3,10 -->` on the line
-   * before it gets the relative widths here, before the Typst pass. The marker is removed.
+   * before it gets the relative widths here, before the Typst pass. The marker is removed, and the
+   * PDF keeps every word of that table inside its column (`fitted-table` in the print rules).
    */
   private applyDeclaredTableWidths(ast: any): void {
     if (!ast || typeof ast !== 'object') return;
@@ -288,8 +307,12 @@ export class DocumentExportService {
         const weights = this.tableWidthMarker(child);
         const table = node[index + 1];
         if (weights && table?.t === 'Table') {
-          this.setTableColumnWidths(table, weights);
-          rewritten.push(this.rewriteTableWidths(table));
+          const shares = this.setTableColumnWidths(table, weights);
+          const fitted = this.rewriteTableWidths(table);
+          // Only the Typst writer keeps these two blocks: the Word and ODT ones drop them.
+          rewritten.push(...(shares
+            ? [{ t: 'RawBlock', c: ['typst', `#fitted-table((${shares.join(', ')},))[`] }, fitted, { t: 'RawBlock', c: ['typst', ']'] }]
+            : [fitted]));
           index += 1;
           continue;
         }
@@ -315,19 +338,22 @@ export class DocumentExportService {
     return weights.length > 0 ? weights : null;
   }
 
-  private setTableColumnWidths(table: any, weights: number[]): void {
+  /** Gives the table its relative widths, and returns them; null when they do not match its columns. */
+  private setTableColumnWidths(table: any, weights: number[]): number[] | null {
     // Pandoc 3's Table node is [attr, caption, colspecs, head, bodies, foot]; older ASTs
     // started at the caption. Take the first array of column specs in either shape.
     const node = table?.c;
     const colspecIndex = Array.isArray(node?.[2]) && node.length >= 6 ? 2 : 1;
     const colspecs = node?.[colspecIndex];
-    if (!Array.isArray(colspecs) || colspecs.length !== weights.length) return;
+    if (!Array.isArray(colspecs) || colspecs.length !== weights.length) return null;
     const total = weights.reduce((sum, weight) => sum + weight, 0);
-    if (!total) return;
+    if (!total) return null;
+    const shares = weights.map((weight) => weight / total);
     node[colspecIndex] = colspecs.map((spec, index) => [
       Array.isArray(spec) ? spec[0] : { t: 'AlignDefault' },
-      { t: 'ColWidth', c: weights[index] / total },
+      { t: 'ColWidth', c: shares[index] },
     ]);
+    return shares;
   }
 
   /**

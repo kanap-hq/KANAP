@@ -260,7 +260,8 @@ function testJournalDatesFitAndContentStaysWidest() {
   const markdown = buildMarkdown(fixture(), 'en', labelsFor('en'), 'Europe/Paris');
   const journalAt = markdown.indexOf('## Journal');
   const journal = markdown.slice(journalAt);
-  assert.ok(journal.includes('<!-- kanap:table-widths=10,10,6,8,22 -->'), 'the exporter carries the widths past Pandoc');
+  assert.ok(journal.includes('<!-- kanap:table-widths=20,20,25,26,41 -->'), 'the exporter carries the widths past Pandoc');
+  assert.ok(journal.includes('<!-- kanap:table-widths=6,2,4 -->'), 'the attachments too: a long file name stays in its column');
   const separator = journal.split('\n').find((line) => /^\| -+ \|/.test(line));
   assert.ok(separator, 'journal separator row');
   const widths = separator!.split('|').slice(1, -1).map((cell) => cell.trim().length);
