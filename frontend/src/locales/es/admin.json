@@ -377,7 +377,8 @@
     "export": {
       "failed": "No se pudo exportar el registro de auditoría.",
       "tooMany": "Demasiadas exportaciones en poco tiempo. Vuelva a intentarlo en un minuto.",
-      "truncated": "El archivo contiene las primeras {{limit}} entradas. Acote los filtros para exportar el resto."
+      "truncated": "El archivo Excel contiene las primeras {{limit}} entradas. El CSV comprimido en ZIP las contiene todas.",
+      "zippedCsv": "CSV (comprimido en ZIP)"
     },
     "exportResources": {
       "accounts": "Cuentas",

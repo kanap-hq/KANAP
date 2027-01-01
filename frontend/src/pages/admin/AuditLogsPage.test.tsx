@@ -85,10 +85,10 @@ function renderPage() {
 const column = (field: string) => (grid.props?.columns as any[]).find((col) => col.field === field);
 const t = i18n.getFixedT('en', 'admin') as unknown as (key: string, options?: Record<string, unknown>) => string;
 
-function csvResponse(headers: Record<string, string> = {}) {
+function fileResponse(headers: Record<string, string> = {}) {
   return {
-    data: new Blob(['date,action\n']),
-    headers: { 'content-disposition': 'attachment; filename="audit-log-2026-10-09.csv"', ...headers },
+    data: new Blob(['file']),
+    headers: { 'content-disposition': 'attachment; filename="audit-log-2026-10-09.zip"', ...headers },
   };
 }
 
@@ -130,10 +130,10 @@ describe('AuditLogsPage', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('offers an administrator the export of the list, CSV or Excel', () => {
+  it('offers an administrator the export of the list, zipped CSV or Excel', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    expect(screen.getByRole('menuitem', { name: 'CSV' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'CSV (zipped)' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' })).toBeTruthy();
   });
 
@@ -154,40 +154,41 @@ describe('AuditLogsPage', () => {
 
   it("exports with the list's filters, search and sort, in one format whatever the screen language", async () => {
     await i18n.changeLanguage('fr');
-    getMock.mockResolvedValue(csvResponse() as any);
+    getMock.mockResolvedValue(fileResponse() as any);
     renderPage();
     const filterModel = { table_name: { filterType: 'set', values: ['auth'] } };
     act(() => {
       grid.props?.onQueryStateChange({ sort: 'created_at:ASC', filterModel, q: 'alice' });
     });
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (zippé)' }));
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
     expect(getMock).toHaveBeenCalledWith('/audit-logs/export', {
-      params: { format: 'xlsx', sort: 'created_at:ASC', q: 'alice', filters: JSON.stringify(filterModel) },
+      params: { format: 'zip', sort: 'created_at:ASC', q: 'alice', filters: JSON.stringify(filterModel) },
       responseType: 'blob',
+      timeout: 0,
     });
-    expect(vi.mocked(downloadBlob).mock.calls[0][1]).toBe('audit-log-2026-10-09.csv');
+    expect(vi.mocked(downloadBlob).mock.calls[0][1]).toBe('audit-log-2026-10-09.zip');
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('says when the file stopped at the row limit', async () => {
-    getMock.mockResolvedValue(csvResponse({ 'x-export-truncated': '100000' }) as any);
+  it('says when the workbook stopped at its row limit, and that the zipped CSV is complete', async () => {
+    getMock.mockResolvedValue(fileResponse({ 'x-export-truncated': '100000' }) as any);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-    expect(await screen.findByText('The file holds the first 100,000 entries. Narrow the filters to export the rest.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
+    expect(await screen.findByText('The Excel file holds the first 100,000 entries. The zipped CSV holds them all.')).toBeTruthy();
   });
 
   it('says when exports come too fast, and when one fails', async () => {
     getMock.mockRejectedValueOnce({ response: { status: 429 } });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (zipped)' }));
     expect(await screen.findByText('Too many exports in a short time. Try again in a minute.')).toBeTruthy();
     getMock.mockRejectedValueOnce({ response: { status: 500 } });
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (zipped)' }));
     expect(await screen.findByText('The audit log could not be exported.')).toBeTruthy();
     expect(downloadBlob).not.toHaveBeenCalled();
   });
@@ -782,7 +783,7 @@ describe('AuditLogsPage', () => {
 
   it('searches the table labels of the reader language: the list, the filter values and the export send their codes', async () => {
     await i18n.changeLanguage('fr');
-    getMock.mockResolvedValue(csvResponse() as any);
+    getMock.mockResolvedValue(fileResponse() as any);
     renderPage();
     // The grid adds these parameters to its request when the search box holds the text.
     expect(grid.props?.searchParams('fournisseur')).toEqual({ q_tables: 'supplier_contacts,suppliers' });
@@ -796,11 +797,12 @@ describe('AuditLogsPage', () => {
       grid.props?.onQueryStateChange({ sort: 'created_at:DESC', filterModel: {}, q: 'Fournisseurs' });
     });
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'CSV (zippé)' }));
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
     expect(getMock).toHaveBeenCalledWith('/audit-logs/export', {
-      params: { format: 'csv', sort: 'created_at:DESC', q: 'Fournisseurs', q_tables: 'suppliers' },
+      params: { format: 'zip', sort: 'created_at:DESC', q: 'Fournisseurs', q_tables: 'suppliers' },
       responseType: 'blob',
+      timeout: 0,
     });
     // Accents and case aside, as the server folds a search.
     expect(auditTablesMatchingSearch('societes', i18n.getFixedT('fr', 'admin') as any)).toContain('companies');
@@ -1043,7 +1045,7 @@ describe('AuditLogsPage', () => {
       ...Object.values(EXPORT_RESOURCE_KEYS).map((key) => `exportResources.${key}`),
       ...Object.values(IMPORT_LIST_KEYS).map((key) => `exportResources.${key}`),
       'values.unknownAccount', 'tableNames.auth', 'tableNames.export', 'tableNames.import', 'tableNames.share',
-      'export.failed', 'export.tooMany', 'export.truncated',
+      'export.failed', 'export.tooMany', 'export.truncated', 'export.zippedCsv',
       'details.reason', 'details.exported', 'details.imported', 'details.sourceOrigin',
     ];
     for (const key of required) expect(english[key], key).toBeTruthy();

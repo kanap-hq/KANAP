@@ -10,7 +10,8 @@ import { ExportFormat, readExportFormat, writeExportFormat } from './exportForma
  * own button, which opens a compact menu, CSV or Excel, the format last chosen in this browser
  * highlighted (`exportFormat.ts`, shared with the export dialogs and the report menus). The page
  * sends the request with its own parameters in `onExport`. A `tooltip` is on the button alone, announced with it,
- * and hidden while the menu is open.
+ * and hidden while the menu is open. `csvLabel` names the CSV choice of a page that sends another
+ * file for it (the audit log's zipped CSV).
  */
 export default function ExportFormatButton({
   label,
@@ -18,12 +19,14 @@ export default function ExportFormatButton({
   disabled = false,
   size,
   tooltip,
+  csvLabel,
 }: {
   label: string;
   onExport: (format: ExportFormat) => void | Promise<void>;
   disabled?: boolean;
   size?: 'small' | 'medium';
   tooltip?: string;
+  csvLabel?: string;
 }) {
   const { t } = useTranslation(['ops']);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -59,7 +62,7 @@ export default function ExportFormatButton({
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
         <MenuItem sx={drawerMenuItemSx} selected={remembered === 'csv'} onClick={() => choose('csv')}>
-          {t('ops:reports.shared.exportCsv')}
+          {csvLabel ?? t('ops:reports.shared.exportCsv')}
         </MenuItem>
         <MenuItem sx={drawerMenuItemSx} selected={remembered === 'xlsx'} onClick={() => choose('xlsx')}>
           {t('ops:reports.shared.exportXlsx')}

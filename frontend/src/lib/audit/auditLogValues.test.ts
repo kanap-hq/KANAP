@@ -519,6 +519,7 @@ describe('formatAuditValue', () => {
     const exported = context({ table: 'export' });
     expect(formatAuditValue('reports/budget/top-lines', 'resource', exported).text).toBe('Top lines report');
     expect(formatAuditValue('csv', 'format', exported).text).toBe('CSV');
+    expect(formatAuditValue('zip', 'format', exported).text).toBe('CSV (zipped)');
     const parameters = formatAuditValue(reportQuery, 'query', exported);
     expect(parameters.text).toBe([
       'Cost center: Identifier',

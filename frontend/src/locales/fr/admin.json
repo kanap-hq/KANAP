@@ -377,7 +377,8 @@
     "export": {
       "failed": "Le journal d'audit n'a pas pu être exporté.",
       "tooMany": "Trop d'exports en peu de temps. Réessayez dans une minute.",
-      "truncated": "Le fichier contient les {{limit}} premières entrées. Affinez les filtres pour exporter le reste."
+      "truncated": "Le fichier Excel contient les {{limit}} premières entrées. Le CSV zippé les contient toutes.",
+      "zippedCsv": "CSV (zippé)"
     },
     "exportResources": {
       "accounts": "Comptes",

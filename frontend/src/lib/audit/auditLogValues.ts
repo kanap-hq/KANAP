@@ -2080,6 +2080,8 @@ const EXPORT_VALUE_LABEL_KEYS: Record<string, Record<string, string>> = {
   format: {
     csv: 'ops:reports.shared.exportCsv',
     xlsx: 'ops:reports.shared.exportXlsx',
+    // The audit log's own export.
+    zip: 'auditLogs.export.zippedCsv',
   },
   measure: {
     amount: 'ops:reports.measure.amount',
