@@ -23,6 +23,7 @@ import { BUDGET_LINE_PREFIX, BUDGET_NATURES, naturesAnd } from '../../../spend/b
 import { linkedModuleNotReadable, linkedParticipationScope, loadLinkedReads } from '../../../common/relations/linked-reads';
 import { idsInScope } from '../../../portfolio/portfolio-linked-reads';
 import { AiWriteLanguage, previewSummaryText, writeActionText } from '../../ai-write-texts';
+import { TASK_RECORD_OUTSIDE_ACCESS as OUTSIDE_ACCESS, TASK_STANDALONE, taskCardRecordText } from '../../ai-code-names';
 import { givenMembership, memberLabel, memberNotFound, pickMemberByParent, settleRecordMembership, STREAM_PAIR } from '../../../common/record-membership';
 import { shownTaskClassification } from '../../../tasks/task-shown-classification';
 
@@ -34,7 +35,6 @@ const RELATION_FIELDS: readonly string[] = ['related_object_type', 'related_obje
 const PLACE_FIELDS = ['phase_id', 'source_id', 'category_id', 'stream_id', 'company_id'] as const;
 /** The module that reads each kind of object. */
 const RELATION_MODULES = { project: 'projects', spend_item: 'budget', contract: 'contracts', incident: 'incidents' } as const;
-const OUTSIDE_ACCESS = 'Record outside your access';
 const RELATION_TYPES = ['standalone', 'project', 'budget_line', 'contract', 'incident'] as const;
 
 type UpdateTaskFieldsInput = {
@@ -229,7 +229,7 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
       if (fieldName in stored && sameValue(stored[fieldName], fields[fieldName])) continue;
       changes[fieldName] = {
         label: String(fieldLabels[fieldName] || fieldName),
-        from: formatValue(previousDisplay[fieldName]),
+        from: fieldName === 'phase_id' && previousDisplay.phase_id === OUTSIDE_ACCESS ? taskCardRecordText(language, formatValue(previousDisplay[fieldName])) : formatValue(previousDisplay[fieldName]),
         to: formatValue(displayValues[fieldName] ?? fields[fieldName]),
         format: fieldName === 'description' ? 'markdown' : 'text',
       };
@@ -237,8 +237,8 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
     if (Object.prototype.hasOwnProperty.call(fields, 'related_object_type') || Object.prototype.hasOwnProperty.call(fields, 'related_object_id')) {
       changes.relation = {
         label: 'Relation',
-        from: formatValue(previousDisplay.relation),
-        to: formatValue(displayValues.relation),
+        from: taskCardRecordText(language, formatValue(previousDisplay.relation)),
+        to: taskCardRecordText(language, formatValue(displayValues.relation)),
         format: 'text',
       };
     }
@@ -768,7 +768,7 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
   }
 
   private async describeRelation(context: AiExecutionContextWithManager, type: RelatedType, id: string | null): Promise<string | null> {
-    if (!type || !id) return 'Standalone';
+    if (!type || !id) return TASK_STANDALONE;
     // Named as the task's page names it: in a module the person reads and, for a project, inside their
     // participation. A contract or a line outside their data access is no row in their transaction.
     const reads = await loadLinkedReads(context.manager, context.userId, context.tenantId);

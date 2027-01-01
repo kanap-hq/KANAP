@@ -204,6 +204,21 @@ async function run() {
       console.log('  a contract and a line outside the company of the person: OK');
     } else if (process.env.CI) throw new Error(`${LIMITED_ROLE} is missing.`);
 
+    // The card speaks the person's language, whatever the one it was prepared in.
+    const standing = (await move((await task('contract', contracts.ids[0])).ref, { relation_type: 'standalone' }, projectsOnly)).preview_id;
+    const shown = async (userId: string, id: string) => previews.presentCard(ctx(userId), await previews.getPreviewForUser(ctx(userId), id));
+    const created = (await previews.createPreview(ctx(mover), 'create_task', { title: 'Alone', relation_type: 'standalone' })).preview_id;
+    for (const [locale, outside, alone] of [
+      ['fr', 'Fiche hors de votre accès', 'Autonome'], ['de', 'Datensatz außerhalb Ihres Zugriffs', 'Eigenständig'],
+      ['es', 'Registro fuera de su acceso', 'Independiente'], ['en', 'Record outside your access', 'Standalone'],
+    ]) {
+      await runner.query(`UPDATE users SET locale = $2 WHERE tenant_id = $1`, [tenantId, locale]);
+      const card = await shown(projectsOnly, standing);
+      assert.deepEqual([card.changes.relation.from, card.changes.relation.to], [outside, alone], locale);
+      assert.equal((await shown(mover, created)).changes.relation.to, alone, `${locale}: a new task`);
+    }
+    console.log('  the two words of the card in the four languages: OK');
+
     // The undo of a phase, an assignee and a task type, without a move.
     const typeId = await named('portfolio_task_types', 'Check');
     const edited = await task('project', to);
