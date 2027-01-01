@@ -75,8 +75,7 @@ export class AssetsCsvService {
     if (assets.length) {
       // Catalog columns are the names the screen shows in the file's language. A name the tenant
       // typed stays as stored. The operating system is already the readable label of the marked link.
-      // Cluster Membership is the names of the asset's real clusters, never the legacy text (empty
-      // for a cluster).
+      // Cluster Membership is the names of the asset's clusters (empty for a cluster).
       const settings = await this.itOpsSettings.getSettings(tenantId, { manager });
       const labels = await this.operatingSystems.labelsOf(manager, tenantId, assets.map((asset) => asset.id));
       const numbers = await operatingSystemNumbersOf(manager, tenantId, assets.map((asset) => asset.id));
@@ -91,7 +90,7 @@ export class AssetsCsvService {
       for (const asset of assets) {
         asset.operating_system = labels.get(asset.id) ?? null;
         asset.operating_system_installed_version = numbers.get(asset.id) ?? null;
-        asset.cluster = clusterNamesText(memberships.get(asset.id));
+        (asset as any).cluster = clusterNamesText(memberships.get(asset.id));
         (asset as any).served_companies = (served.get(asset.id) ?? []).map((company) => company.name).join(', ');
         exportCatalogLabelsIn(asset, {
           kind: { list: 'serverKinds', options: settings.serverKinds },

@@ -77,9 +77,8 @@ function operatingSystemWriter(context: CsvImportContext): OperatingSystemServic
 }
 
 /**
- * The Cluster Membership column names the real clusters of an asset; it is not a column either
- * (the legacy `assets.cluster` text is never read nor written). `afterValidate` resolves the names
- * and keeps the result per import (`clusterCells`); `beforeCommit` moves the names of each saved
+ * The Cluster Membership column names the clusters of an asset; it is not a column either.
+ * `afterValidate` resolves the names and keeps the result per import (`clusterCells`); `beforeCommit` moves the names of each saved
  * row here (an empty list for `-`); `afterCommit` writes the memberships through `replaceClusterMembers`.
  */
 const pendingClusters = new WeakMap<object, string[]>();
@@ -187,8 +186,7 @@ function hasCell(row: ImportRow, key: string): boolean {
  * An empty cell names nothing and is not checked.
  */
 async function checkClusterMemberships(rows: ImportRow[], context: CsvImportContext): Promise<void> {
-  // The cell, never the stored legacy text the shared import copies for a blank cell: only the names of
-  // a new asset's cell go on to the write (`beforeCommit`), the rest is read here.
+  // Only the names of a new asset's cell go on to the write (`beforeCommit`), the rest is read here.
   for (const row of rows) {
     const cell = clusterCell(row);
     if (row.isInsert && cell.kind === 'names') row.parsed.cluster = cell.names.join(', ');
@@ -1496,7 +1494,7 @@ export const assetCsvConfig: CsvEntityConfig = {
         pendingInstalledVersions.set(entity, installedVersionOf(entity.operating_system_installed_version));
         delete entity.operating_system_installed_version;
       }
-      // A matched row carries the stored legacy text: the cell is the one the check kept.
+      // A matched row: the cell is the one the check kept.
       // A name the check found beyond case, or by Kad's proposal, is written as the cluster's own name.
       const cells = clusterCells.get(context);
       const own = (names: string[]) => names.map((name) => cells?.renamed.get(nameKey(name)) ?? name);

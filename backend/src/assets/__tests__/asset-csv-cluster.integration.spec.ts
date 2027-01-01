@@ -23,7 +23,7 @@ import { asset, member } from '../../technologies/__tests__/technologies.fixture
 // writes the memberships by the clearing rule (D21 of 26.11.9, T-I6d): a filled cell is the whole
 // list (the asset leaves the clusters it does not name), `-` takes the asset out of all of them, a
 // blank cell keeps them; the links removed are counted (`cleared`) at the check as at the load. The
-// legacy `assets.cluster` text is never read nor written. The operating system follows the same rule.
+// operating system follows the same rule.
 
 const csvSettings: any = {
   serverKinds: [{ code: 'vm', label: 'Virtual machine' }],
@@ -80,24 +80,15 @@ async function memberships(runner: QueryRunner, tenantId: string): Promise<strin
   return rows.map((row) => row.pair);
 }
 
-async function legacyTexts(runner: QueryRunner, tenantId: string): Promise<string[]> {
-  const rows: Array<{ text: string }> = await runner.query(
-    `SELECT name || '=' || cluster AS text FROM assets WHERE tenant_id = $1 AND cluster IS NOT NULL ORDER BY name`,
-    [tenantId],
-  );
-  return rows.map((row) => row.text);
-}
-
 async function testExport() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'acc-x');
     const beta = await asset(runner, tenantId, 'beta-cl', true);
     const alpha = await asset(runner, tenantId, 'Alpha-cl', true);
     const twice = await asset(runner, tenantId, 'node-twice');
-    const lonely = await asset(runner, tenantId, 'node-lonely');
+    await asset(runner, tenantId, 'node-lonely');
     await member(runner, tenantId, beta, twice);
     await member(runner, tenantId, alpha, twice);
-    await runner.query(`UPDATE assets SET cluster = 'LEGACY' WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [tenantId, [lonely, beta]]);
 
     const service = new AssetsCsvService(
       new CsvExportService(resolver),
@@ -123,8 +114,6 @@ async function testImport() {
     await asset(runner, tenantId, 'node-2');
     await member(runner, tenantId, clA, node1);
     await place(runner, tenantId, locationId);
-    // The legacy text is never read: a blank cell, or no column, leaves the real clusters alone.
-    await runner.query(`UPDATE assets SET cluster = 'cl-b' WHERE tenant_id = $1 AND name = 'node-2'`, [tenantId]);
 
     // A filled cell is the whole list: node-1 leaves cl-a, said at the check (one link cleared). An
     // empty cell keeps; the names ignore case and spaces.
@@ -167,7 +156,6 @@ async function testImport() {
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.deepEqual([result.inserted, result.updated, result.cleared], [3, 1, 0]);
     assert.deepEqual(await memberships(runner, tenantId), ['cl-a>node-1', 'cl-a>node-new', 'cl-new>node-2', 'cl-new>node-new']);
-    assert.deepEqual(await legacyTexts(runner, tenantId), ['node-2=cl-b']);
   });
 }
 
