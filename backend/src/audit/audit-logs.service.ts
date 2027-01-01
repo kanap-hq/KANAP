@@ -89,7 +89,10 @@ export function parseSearchTables(value: unknown): string[] {
   return Array.from(new Set(parts)).slice(0, MAX_SEARCH_TABLES);
 }
 
-/** The CSV export of the audit log stops after this many rows (in the list's order, newest first by default). */
+/**
+ * The workbook of the audit log stops after this many rows (in the list's order, newest first by
+ * default): it is held in memory until it is sent. The CSV export has no limit.
+ */
 export const AUDIT_LOG_EXPORT_MAX_ROWS = 100_000;
 
 /**
@@ -99,7 +102,7 @@ export const AUDIT_LOG_EXPORT_MAX_ROWS = 100_000;
 export const AUDIT_LOG_EXPORT_BATCH_ROWS = 1_000;
 
 /**
- * Set on an export that stopped at the row limit, with that limit as its value: the file holds the
+ * Set on a workbook that stopped at the row limit, with that limit as its value: it holds the
  * first rows of the list's order only.
  */
 export const AUDIT_LOG_EXPORT_TRUNCATED_HEADER = 'X-Export-Truncated';
@@ -137,10 +140,7 @@ const AUDIT_LOG_SHEET = { en: 'Audit log', fr: 'Audit log', de: 'Audit log', es:
 
 export type AuditLogExport = {
   filename: string;
-  /** More rows matched than `limit`: the file stops there. Known before the first part. */
-  truncated: boolean;
-  limit: number;
-  /** The rows the file holds: the matching rows, up to `limit`. Known before the first part. */
+  /** The matching rows, all in the file. Counted before the first part. */
   rows: number;
   /**
    * The file in parts, read once and in order: the header line, then one part per
@@ -164,9 +164,6 @@ type AuditExportRaw = {
   last_name: string | null;
   email: string | null;
 };
-
-/** A batch row: the export columns, plus the row's place in the order (where the next batch starts). */
-type AuditExportBatchRow = AuditExportRaw & { id: string; sort_value: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -269,7 +266,7 @@ const AUDIT_TEXT_FILTERS: Record<string, FilterTargetConfig> = {
 
 @Injectable()
 export class AuditLogsService {
-  /** The most rows one export writes (AUDIT_LOG_EXPORT_MAX_ROWS). */
+  /** The most rows a workbook holds (AUDIT_LOG_EXPORT_MAX_ROWS). */
   exportRowLimit = AUDIT_LOG_EXPORT_MAX_ROWS;
   /** Rows read per query by the export (AUDIT_LOG_EXPORT_BATCH_ROWS). */
   exportBatchSize = AUDIT_LOG_EXPORT_BATCH_ROWS;
@@ -642,14 +639,8 @@ export class AuditLogsService {
 
   /**
    * The rows the list shows for the same query (filters, search, dates, sort), every page, as a
-   * CSV file (common/csv-sheet/write.ts, with the formula guard on every cell), up to
-   * `exportRowLimit` rows. Limited to the tenant by RLS and by its own `tenant_id` predicate.
-   *
-   * Counts up to `exportRowLimit + 1` matching rows first (no row loaded), so whether the file
-   * stops at the limit is known before its first byte. The rows are then read in batches of
-   * `exportBatchSize`, each starting strictly after the last row of the previous one in the
-   * list's order (sort column, then id): no row is read twice or skipped, and memory holds one
-   * batch. Every batch runs on `opts.manager`, under the tenant of the request.
+   * CSV file (common/csv-sheet/write.ts, with the formula guard on every cell), however many they
+   * are. Limited to the tenant by RLS and by its own `tenant_id` predicate.
    */
   async exportCsv(
     query: any,
@@ -664,7 +655,7 @@ export class AuditLogsService {
       }
     }
     const day = new Date().toISOString().slice(0, 10);
-    return { filename: `audit-log-${day}.csv`, truncated: plan.truncated, limit: plan.limit, rows: plan.rows, chunks: chunks() };
+    return { filename: `audit-log-${day}.csv`, rows: plan.rows, chunks: chunks() };
   }
 
   /**
@@ -677,7 +668,8 @@ export class AuditLogsService {
     query: any,
     opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null; reader?: ClosedLabelsReader },
   ): Promise<ListExportFile<'xlsx'> & { truncated: boolean; limit: number }> {
-    const plan = await this.exportPlan(query, opts);
+    const limit = Math.max(0, Math.floor(this.exportRowLimit));
+    const plan = await this.exportPlan(query, opts, limit);
     async function* rows(): AsyncGenerator<readonly string[]> {
       for await (const batch of plan.batches()) {
         for (const row of batch) yield auditExportRow(row);
@@ -692,24 +684,30 @@ export class AuditLogsService {
       rows: rows(),
       rowCountHint: plan.rows,
     });
-    return { ...file, truncated: plan.truncated, limit: plan.limit };
+    return { ...file, truncated: plan.truncated, limit };
   }
 
   /**
-   * What both exports read: whether the file stops at the limit and how many rows it holds (one
-   * count, before any row is read), and the rows in batches, in the list's order.
+   * What the exports read, up to `limit` rows when given: how many rows the file holds and whether
+   * it stops at the limit (one count, before any row is read), and the rows in the list's order,
+   * then by id.
+   *
+   * The rows come from one cursor, `exportBatchSize` at a time: one query sorts them once, whatever
+   * the sort and the number of rows, and shows the log as it was when the reading began. Memory
+   * holds one batch. The cursor belongs to the transaction of `opts.manager`, under the tenant of
+   * the request, and ends with it at the latest; reading it blocks no write.
    */
   private async exportPlan(
     query: any,
     opts: { manager: EntityManager; tenantId: string; viewer?: IncidentViewer | null; reader?: ClosedLabelsReader },
-  ): Promise<{ truncated: boolean; limit: number; rows: number; batches: () => AsyncGenerator<AuditExportBatchRow[]> }> {
+    limit?: number,
+  ): Promise<{ truncated: boolean; rows: number; batches: () => AsyncGenerator<AuditExportRaw[]> }> {
     const { sort, q, filters } = parsePagination(query, {
       field: 'created_at',
       direction: 'DESC',
     });
     const sortField = AUDIT_SORT_FIELDS.includes(sort.field) ? sort.field : 'created_at';
     const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
-    const limit = Math.max(0, Math.floor(this.exportRowLimit));
     const batchSize = Math.max(1, Math.floor(this.exportBatchSize));
     const { manager, tenantId, viewer } = opts;
     const hiddenIncidents = await hasHiddenIncidents(manager, viewer, tenantId);
@@ -727,59 +725,41 @@ export class AuditLogsService {
     })
       .andWhere('a.tenant_id = :exportTenantId', { exportTenantId: tenantId });
 
-    const [cappedSql, cappedParams] = filtered().select('a.id', 'id').limit(limit + 1).getQueryAndParameters();
-    const counted = await manager.query(`SELECT count(*)::int AS matched FROM (${cappedSql}) AS capped`, cappedParams);
+    const matching = filtered().select('a.id', 'id');
+    if (limit !== undefined) matching.limit(limit + 1);
+    const [matchingSql, matchingParams] = matching.getQueryAndParameters();
+    const counted = await manager.query(`SELECT count(*)::int AS matched FROM (${matchingSql}) AS matching`, matchingParams);
     const matched = Number(counted?.[0]?.matched ?? 0);
-    const truncated = matched > limit;
 
-    const readBatch = (take: number, after: { value: string; id: string } | null) => {
-      const qb = filtered()
-        .select('a.id', 'id')
-        .addSelect(`CAST(a.${sortField} AS text)`, 'sort_value')
-        .addSelect('a.created_at', 'created_at')
-        .addSelect('a.table_name', 'table_name')
-        .addSelect('a.record_id', 'record_id')
-        .addSelect('a.action', 'action')
-        .addSelect('a.before_json', 'before_json')
-        .addSelect('a.after_json', 'after_json')
-        .addSelect('a.source', 'source')
-        .addSelect('a.source_ref', 'source_ref')
-        .addSelect('a.user_id', 'user_id')
-        .addSelect('u.first_name', 'first_name')
-        .addSelect('u.last_name', 'last_name')
-        .addSelect('u.email', 'email');
-      if (after) {
-        // Strictly after the previous batch's last row; the plain comparison lets the
-        // (tenant_id, created_at) index start there.
-        const op = direction === 'ASC' ? '>' : '<';
-        qb.andWhere(`a.${sortField} ${op}= :afterValue AND (a.${sortField}, a.id) ${op} (:afterValue, :afterId)`, {
-          afterValue: after.value,
-          afterId: after.id,
-        });
-      }
-      return qb
-        .orderBy(`a.${sortField}`, direction)
-        .addOrderBy('a.id', direction)
-        .limit(take)
-        .getRawMany<AuditExportBatchRow>();
-    };
+    const reading = filtered()
+      .select('a.created_at', 'created_at')
+      .addSelect('a.table_name', 'table_name')
+      .addSelect('a.record_id', 'record_id')
+      .addSelect('a.action', 'action')
+      .addSelect('a.before_json', 'before_json')
+      .addSelect('a.after_json', 'after_json')
+      .addSelect('a.source', 'source')
+      .addSelect('a.source_ref', 'source_ref')
+      .addSelect('a.user_id', 'user_id')
+      .addSelect('u.first_name', 'first_name')
+      .addSelect('u.last_name', 'last_name')
+      .addSelect('u.email', 'email')
+      .orderBy(`a.${sortField}`, direction)
+      .addOrderBy('a.id', direction);
+    if (limit !== undefined) reading.limit(limit);
 
-    async function* batches(): AsyncGenerator<AuditExportBatchRow[]> {
-      let written = 0;
-      let after: { value: string; id: string } | null = null;
-      while (written < limit) {
-        const take = Math.min(batchSize, limit - written);
-        const batch = await readBatch(take, after);
-        if (batch.length === 0) return;
-        yield batch;
-        written += batch.length;
-        if (batch.length < take) return;
-        const last = batch[batch.length - 1];
-        after = { value: last.sort_value, id: last.id };
+    async function* batches(): AsyncGenerator<AuditExportRaw[]> {
+      const [readingSql, readingParams] = reading.getQueryAndParameters();
+      await manager.query(`DECLARE audit_log_export NO SCROLL CURSOR FOR ${readingSql}`, readingParams);
+      for (;;) {
+        const batch: AuditExportRaw[] = await manager.query(`FETCH ${batchSize} FROM audit_log_export`);
+        if (batch.length > 0) yield batch;
+        if (batch.length < batchSize) break;
       }
+      await manager.query('CLOSE audit_log_export');
     }
 
-    return { truncated, limit, rows: Math.min(matched, limit), batches };
+    return { truncated: limit !== undefined && matched > limit, rows: limit === undefined ? matched : Math.min(matched, limit), batches };
   }
 
   async listFilterValues(query: any, opts?: { manager?: EntityManager; viewer?: IncidentViewer | null; tenantId?: string; reader?: ClosedLabelsReader }): Promise<Record<string, Array<string | null>>> {

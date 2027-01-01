@@ -15,12 +15,14 @@ import { buildAccessTokenPayload } from '../../auth/auth.service';
 import { StripeConfigService } from '../../billing/stripe/stripe.config';
 import { ListContextsService } from '../../common/list-context/list-contexts.service';
 import { RATE_LIMITS } from '../../common/rate-limit';
+import { createRequestFinalizer } from '../../common/request-finalizer.middleware';
 import { useRequestPipeline } from '../../common/request-pipeline';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { RolePermission } from '../../permissions/role-permission.entity';
 import { UserPageRole } from '../../permissions/user-page-role.entity';
 import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
+import AdmZip = require('adm-zip');
 import { createRaceTenant, dropRaceTenant, seed } from '../../spend/__tests__/race-harness';
 import { AuditLog } from '../audit.entity';
 import { AuditLogsController } from '../audit-logs.controller';
@@ -37,7 +39,8 @@ import {
 // the request pipeline main.ts installs: the list's rows as a CSV file with flat, stable columns
 // (the person as the page shows them: name, address only without a name, fixed codes otherwise;
 // address and user agent of sign-in events; values as compact JSON), the list's filters and sort, every cell that a spreadsheet would read as a formula
-// prefixed, the tenant's rows only, `organization:reader` and up only, a row limit announced in a header, and the
+// prefixed, the tenant's rows only, `organization:reader` and up only, every row whatever their number (the
+// workbook alone has a row limit, announced in a header), the same file in a ZIP archive, and the
 // export itself recorded in the audit log. The file is read in batches and written as they come:
 // batches neither repeat nor skip a row, a read error halfway closes the connection (the file is
 // incomplete for the client, the request rolls back, the server keeps answering). The list and the
@@ -212,6 +215,7 @@ async function main() {
       if (tenantId) req.tenant = { id: tenantId, slug: 'audit-export-probe', name: 'Audit export probe' };
       next();
     });
+    app.use(createRequestFinalizer());
     useRequestPipeline(app, dataSource);
     await app.listen(0, '127.0.0.1');
     const service = app.get(AuditLogsService);
@@ -361,6 +365,22 @@ async function main() {
     assert.equal(cells.A6, undefined, 'four rows');
     const bookRow = (await exportRows(tenantA)).at(-1);
     assert.deepEqual({ format: bookRow?.after_json?.format, rows: bookRow?.after_json?.rows }, { format: 'xlsx', rows: 4 });
+
+    // 3d. ZIP: one file, the CSV itself, under its own name; the same row count on the export's own row.
+    const plain = await get(signInsAndSuppliers, a.admin);
+    const zipAnswer = await fetchFile({ ...signInsAndSuppliers, format: 'zip' });
+    const archive = Buffer.from(await zipAnswer.arrayBuffer());
+    await waitForIdlePool();
+    assert.equal(zipAnswer.status, 200);
+    assert.equal(zipAnswer.headers.get('content-type'), 'application/zip');
+    assert.match(zipAnswer.headers.get('content-disposition') ?? '', /audit-log-\d{4}-\d{2}-\d{2}\.zip/);
+    const entries = new AdmZip(archive).getEntries();
+    assert.equal(entries.length, 1);
+    assert.match(entries[0].entryName, /^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);
+    assert.ok(entries[0].getData().equals(plain.bytes), 'the bytes of the CSV export');
+    const zipRow = (await exportRows(tenantA)).at(-1);
+    assert.deepEqual({ format: zipRow?.after_json?.format, rows: zipRow?.after_json?.rows }, { format: 'zip', rows: 4 });
+    console.log('ok - ZIP: the CSV export in an archive of one file, format and rows on the audit row');
     const odsAnswer = await fetchFile({ format: 'ods' });
     await odsAnswer.arrayBuffer();
     await waitForIdlePool();
@@ -389,11 +409,11 @@ async function main() {
 
     // 6. Each export is recorded in the audit log of its tenant.
     const recordedA = await exportRows(tenantA);
-    assert.equal(recordedA.length, 15, 'one row per export made in tenant A (fifteen answered 200)');
+    assert.equal(recordedA.length, 17, 'one row per export made in tenant A (seventeen answered 200)');
     for (const row of recordedA) {
       const { query, format, rows, ...rest } = row.after_json;
       assert.deepEqual(rest, { resource: 'audit-logs', path: '/audit-logs/export', ip: '127.0.0.1', user_agent: 'Export probe' });
-      assert.ok(['csv', 'xlsx'].includes(format) && Number.isSafeInteger(rows), 'the format and the rows of the file');
+      assert.ok(['csv', 'xlsx', 'zip'].includes(format) && Number.isSafeInteger(rows), 'the format and the rows of the file');
       assert.equal(typeof query, 'object', 'the query asked for');
     }
     assert.equal(recordedA.filter((row) => row.user_id === a.dash.id).length, 1);
@@ -401,24 +421,32 @@ async function main() {
     assert.deepEqual(recordedB.map((row) => row.user_id), [b.admin.id]);
     console.log('ok - every export writes its `export` row');
 
-    // 7. The row limit: the export stops and says so in a header.
+    // 7. The row limit is the workbook's: it stops and says so in a header. The CSV, zipped or not, holds every row.
+    const workbook = async (query: Record<string, string>) => {
+      const answer = await fetchFile({ ...query, format: 'xlsx' });
+      const sheet = xlsxCells(Buffer.from(await answer.arrayBuffer()));
+      await waitForIdlePool();
+      return {
+        truncated: answer.headers.get(AUDIT_LOG_EXPORT_TRUNCATED_HEADER),
+        recordIds: Object.keys(sheet).filter((ref) => /^D\d+$/.test(ref) && ref !== 'D1').map((ref) => sheet[ref][1]),
+        rows: Object.keys(sheet).filter((ref) => /^A\d+$/.test(ref)).length - 1,
+      };
+    };
     service.exportRowLimit = 3;
-    const capped = await get({}, a.admin);
-    assert.equal(capped.status, 200);
-    assert.equal(capped.truncated, '3');
-    assert.equal(rowsOf(capped).length, 3, 'three rows, the newest');
-    assert.equal(rowsOf(capped)[0].table, 'export');
-    const underCap = await get({ table_name: 'auth' }, a.admin);
-    assert.equal(underCap.truncated, null, 'two rows under a limit of three');
-    assert.equal(rowsOf(underCap).length, 2);
-    const exact = await get({ filters: JSON.stringify({ table_name: { filterType: 'set', values: ['auth', 'suppliers'] } }), action: 'login' }, a.admin);
-    assert.equal(exact.truncated, null);
-    service.exportRowLimit = 2;
-    const atLimit = await get({ table_name: 'auth' }, a.admin);
-    assert.equal(atLimit.truncated, null, 'exactly as many rows as the limit: complete');
-    assert.equal(rowsOf(atLimit).length, 2);
+    const capped = await workbook(signInsAndSuppliers);
+    assert.deepEqual([capped.truncated, capped.rows], ['3', 3], 'three rows of four');
+    assert.equal((await exportRows(tenantA)).at(-1)?.after_json?.rows, 3, 'the rows the workbook holds');
+    const whole = await get(signInsAndSuppliers, a.admin);
+    assert.equal(whole.truncated, null);
+    assert.equal(rowsOf(whole).length, 4, 'the CSV holds every row past the limit');
+    const wholeZip = await fetchFile({ ...signInsAndSuppliers, format: 'zip' });
+    assert.ok(new AdmZip(Buffer.from(await wholeZip.arrayBuffer())).getEntries()[0].getData().equals(whole.bytes), 'so does the ZIP');
+    await waitForIdlePool();
+    service.exportRowLimit = 4;
+    const atLimit = await workbook(signInsAndSuppliers);
+    assert.deepEqual([atLimit.truncated, atLimit.rows], [null, 4], 'exactly as many rows as the limit: complete');
     service.exportRowLimit = AUDIT_LOG_EXPORT_MAX_ROWS;
-    console.log('ok - the row limit is held and announced');
+    console.log('ok - the workbook holds its row limit and announces it, the CSV and the ZIP hold every row');
 
     // 9. Its own tenant predicate: under the tenant of A, asking for the rows of B gives none (RLS
     // alone would give A's rows).
@@ -427,15 +455,13 @@ async function main() {
       const result = await service.exportCsv({}, { manager, tenantId: forTenant });
       let text = '';
       for await (const part of result.chunks) text += part;
-      return { truncated: result.truncated, table: parseCsv(text) };
+      return { rows: result.rows, table: parseCsv(text) };
     });
     const sameTenant = await exportInTransaction(tenantA, tenantA);
     assert.ok(sameTenant.table.length > 1, 'the rows of A are there for A');
-    service.exportRowLimit = 1;
     const otherTenant = await exportInTransaction(tenantA, tenantB);
-    service.exportRowLimit = AUDIT_LOG_EXPORT_MAX_ROWS;
     assert.deepEqual(otherTenant.table, [[...AUDIT_LOG_EXPORT_HEADERS]], 'no row: the tenant predicate holds besides RLS');
-    assert.equal(otherTenant.truncated, false, 'the count has the same predicate');
+    assert.equal(otherTenant.rows, 0, 'the count has the same predicate');
     console.log('ok - the export keeps its own tenant predicate besides RLS');
 
     // 10. Batches: rows tied on their date come once each, in the same order whatever the batch size.
@@ -480,16 +506,15 @@ async function main() {
     assert.deepEqual(inTwos.slice(1), inOne);
     console.log('ok - batches neither repeat nor skip a row, whatever the sort');
 
-    // 11. The row limit inside a batch, and on its last row.
+    // 11. The workbook's row limit inside a batch, and on its last row.
     service.exportBatchSize = 2;
     service.exportRowLimit = 3;
-    const cutInBatch = await get({ table_name: 'tie' }, a.admin);
+    const cutInBatch = await workbook({ table_name: 'tie' });
     assert.equal(cutInBatch.truncated, '3');
-    assert.deepEqual(rowsOf(cutInBatch).map((row) => row.record_id), newestFirst.slice(0, 3));
+    assert.deepEqual(cutInBatch.recordIds, newestFirst.slice(0, 3));
     service.exportRowLimit = 6;
-    const allSix = await get({ table_name: 'tie' }, a.admin);
-    assert.equal(allSix.truncated, null, 'six rows under a limit of six');
-    assert.equal(rowsOf(allSix).length, 6);
+    const allSix = await workbook({ table_name: 'tie' });
+    assert.deepEqual([allSix.truncated, allSix.rows], [null, 6], 'six rows under a limit of six');
     service.exportRowLimit = AUDIT_LOG_EXPORT_MAX_ROWS;
     service.exportBatchSize = AUDIT_LOG_EXPORT_BATCH_ROWS;
     console.log('ok - the row limit holds across batches');
@@ -510,12 +535,14 @@ async function main() {
     };
     service.exportBatchSize = 2;
     const exportsBefore = (await exportRows(tenantA)).length;
-    const broken = await fetch(`${base}/audit-logs/export?table_name=tie`, {
-      headers: { authorization: `Bearer ${token(a.admin)}`, 'x-probe-tenant': tenantA },
-      signal: AbortSignal.timeout(10_000),
-    });
-    assert.equal(broken.status, 200, 'the status went out with the first part');
-    await assert.rejects(broken.arrayBuffer(), 'the body ends with the connection, not with a complete file');
+    for (const format of ['csv', 'zip']) {
+      const broken = await fetch(`${base}/audit-logs/export?table_name=tie&format=${format}`, {
+        headers: { authorization: `Bearer ${token(a.admin)}`, 'x-probe-tenant': tenantA },
+        signal: AbortSignal.timeout(10_000),
+      });
+      assert.equal(broken.status, 200, 'the status went out with the first part');
+      await assert.rejects(broken.arrayBuffer(), 'the body ends with the connection, not with a complete file');
+    }
     await waitForIdlePool();
     service.exportCsv = exportCsv;
     service.exportBatchSize = AUDIT_LOG_EXPORT_BATCH_ROWS;
@@ -524,6 +551,44 @@ async function main() {
     assert.equal(after.status, 200);
     assert.equal(rowsOf(after).length, 6);
     console.log('ok - a read error halfway closes the connection and leaves the server answering');
+
+    // 12b. A client that leaves halfway: the reading stops, the connection goes back to the pool,
+    // nothing is recorded.
+    for (const format of ['csv', 'zip']) {
+      let leave = () => undefined as void;
+      const left = new Promise<void>((resolve) => { leave = resolve; });
+      let partsRead = 0;
+      service.exportCsv = async (...args: Parameters<typeof exportCsv>) => {
+        const result = await exportCsv(...args);
+        async function* watched() {
+          for await (const part of result.chunks) {
+            partsRead += 1;
+            if (partsRead === 2) await left;
+            yield part;
+          }
+        }
+        return { ...result, chunks: watched() };
+      };
+      service.exportBatchSize = 1;
+      const recorded = (await exportRows(tenantA)).length;
+      const abort = new AbortController();
+      const abandoned = await fetch(`${base}/audit-logs/export?table_name=tie&format=${format}`, {
+        headers: { authorization: `Bearer ${token(a.admin)}`, 'x-probe-tenant': tenantA },
+        signal: abort.signal,
+      });
+      assert.equal(abandoned.status, 200);
+      abort.abort();
+      await abandoned.arrayBuffer().catch(() => undefined);
+      await waitForIdlePool();
+      leave();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      service.exportCsv = exportCsv;
+      service.exportBatchSize = AUDIT_LOG_EXPORT_BATCH_ROWS;
+      assert.ok(partsRead < 7, `${format}: the reading stopped before the last of the six rows`);
+      assert.equal((await exportRows(tenantA)).length, recorded, `${format}: the abandoned export is rolled back`);
+    }
+    assert.equal((await get({ table_name: 'tie' }, a.admin)).status, 200);
+    console.log('ok - a client that leaves halfway stops the reading and frees its connection');
 
     // 13. The grid's date filter, on the list and the export (by day).
     const list = async (query: Record<string, string>, user: Person = a.admin) => {

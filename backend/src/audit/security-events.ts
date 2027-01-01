@@ -244,6 +244,7 @@ const FORMAT_OF_MEDIA_TYPE: Record<string, string> = {
   'text/csv': 'csv',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/pdf': 'pdf',
+  'application/zip': 'zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/vnd.oasis.opendocument.text': 'odt',
   'text/markdown': 'markdown',
@@ -251,7 +252,7 @@ const FORMAT_OF_MEDIA_TYPE: Record<string, string> = {
 
 /**
  * The format of an export, from the Content-Type of the response it sent: `csv`, `xlsx`, `pdf`,
- * `docx`, `odt` or `markdown`, else the bare media type (no parameters, lower case, at most
+ * `zip`, `docx`, `odt` or `markdown`, else the bare media type (no parameters, lower case, at most
  * EXPORT_FORMAT_MAX_LENGTH characters). Undefined when the response has no Content-Type.
  */
 export function exportFormatOfContentType(header: unknown): string | undefined {
