@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { decodeHtmlEntities } from './html-entities';
 import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -74,6 +75,8 @@ const TYPST_PRINT_RULES = [
   '}',
 ].join('\n');
 const TYPST_PRINT_RULES_FILE = 'print-rules.typ';
+/** The character references a writer of Markdown puts for the characters of a URL. */
+const URL_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 type ExportConfig = {
   extension: 'pdf' | 'docx' | 'odt';
@@ -158,6 +161,7 @@ export class DocumentExportService {
       );
       const parsedAst = await this.readAstFile(parsedAstFile, MAX_PARSED_AST_JSON_BYTES);
       this.applyDeclaredTableWidths(parsedAst);
+      this.readBareUrls(parsedAst.blocks);
       // A link to a heading that was renamed is a Typst label that does not exist.
       // `typst compile` then rejects the PDF. Drop that link before the writer runs.
       this.rewriteMissingInternalLinks(parsedAst);
@@ -354,6 +358,23 @@ export class DocumentExportService {
       { t: 'ColWidth', c: shares[index] },
     ]);
     return shares;
+  }
+
+  /**
+   * Pandoc reads a bare URL (`https://host/a\_b?x=1&amp;y=2`) as it is written: its text and its target
+   * keep the Markdown escapes and the character references, which every other text loses. Both are read
+   * here as the rest of the document.
+   */
+  private readBareUrls(node: any): void {
+    if (!node || typeof node !== 'object') return;
+    const text = node.t === 'Link' && node.c?.[1]?.length === 1 && node.c[1][0].t === 'Str' ? String(node.c[1][0].c) : '';
+    if (/^(https?:\/\/|www\.)/i.test(text) && String(node.c[2]?.[0]).endsWith(text)) {
+      const read = (value: string) => decodeHtmlEntities(value.replace(/\\([!-/:-@[-`{-~]|$)/g, '$1'), { entities: URL_ENTITIES, numeric: true });
+      node.c[1][0].c = read(text);
+      node.c[2][0] = read(String(node.c[2][0]));
+      return;
+    }
+    for (const value of Object.values(node)) this.readBareUrls(value);
   }
 
   /**
