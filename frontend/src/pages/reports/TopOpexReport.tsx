@@ -112,15 +112,17 @@ export default function TopOpexReport() {
   const chartRef = useRef<ChartCardHandle>(null);
 
   const chartData = useMemo(() => processed.map((r) => ({ name: r.name, value: r.value })), [processed]);
+  // The lines shown, or the number asked when there is none.
+  const shownCount = chartData.length || topCount;
   const chartOptions = useMemo(() => {
     // The pie is read as parts of what it draws. An "others" slice counts once it is in `chartData`.
     const drawnTotal = drawnSliceTotal(chartData.map((row) => row.value));
     const base = {
-      title: { text: t('reports.topOpex.chartTitle', { count: chartData.length, type: scopeLabel, context: scope, metric: metricLabel, year }) },
+      title: { text: t('reports.topOpex.chartTitle', { count: shownCount, type: scopeLabel, context: scope, metric: metricLabel, year }) },
       // Slice labels are shares of the slices drawn. Bar tooltips stay shares of the annual total.
       subtitle: {
         text: chartType === 'pie'
-          ? t('reports.topOpex.pieShareSubtitle', { count: chartData.length, metric: metricLabel })
+          ? t('reports.topOpex.pieShareSubtitle', { count: shownCount, metric: metricLabel })
           : t('reports.topOpex.shareSubtitle', { metric: metricLabel }),
       },
       footnote: { text: labelled(t('reports.topOpex.totalMetric', { metric: metricLabel }), formatNumber(knownTotal), locale) },
@@ -201,7 +203,7 @@ export default function TopOpexReport() {
         },
       ],
     };
-  }, [chartData, totalMetric, knownTotal, year, chartType, metricLabel, scopeLabel, measureText, formatNumber, locale, t]);
+  }, [chartData, shownCount, totalMetric, knownTotal, year, chartType, metricLabel, scopeLabel, measureText, formatNumber, locale, t]);
 
   const selectionSharePct = useMemo(() => (
     topSelectionTotal != null && totalMetric > 0 ? Math.round((topSelectionTotal / totalMetric) * 100) : null
@@ -299,9 +301,9 @@ export default function TopOpexReport() {
           // Account labels may hold commas: a JSON list.
           excludeAccounts: excludedAccounts.length ? JSON.stringify(excludedAccounts) : undefined,
         },
-        fileBase: measureText.fileName(`top${processed.length}-${scope}-${year}-${metric}`),
+        fileBase: measureText.fileName(`top${shownCount}-${scope}-${year}-${metric}`),
       }}
-      onExportChartPng={() => chartRef.current?.download(measureText.fileName(`top${processed.length}-${scope}-${year}-${metricFileName(budgetColumns, metric)}-${chartType}`))}
+      onExportChartPng={() => chartRef.current?.download(measureText.fileName(`top${shownCount}-${scope}-${year}-${metricFileName(budgetColumns, metric)}-${chartType}`))}
     >
       {report.data && (
         <Stack direction="column" spacing={2} alignItems="stretch">

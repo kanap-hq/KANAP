@@ -31,16 +31,6 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 
 - [Panel de control](my-dashboard.md): Vista general personal con mosaicos configurables y la sección Presupuesto (haga clic en el logotipo de Kadratis)
 
-### Gestión de portafolio
-
-- [Tareas](tasks.md): Seguimiento de elementos de acción y tareas pendientes
-- [Solicitudes](portfolio-requests.md): Captura y evaluación de iniciativas entrantes
-- [Proyectos](portfolio-projects.md): Gestión integral de proyectos aprobados
-- [Planificación](portfolio-planning.md): Comparar fechas y carga de trabajo de los proyectos
-- [Colaboradores](portfolio-team-members.md): Seguimiento de competencias, equipos y capacidad
-- [Informes](portfolio-reporting.md): Informes de capacidad y carga de trabajo
-- [Configuración](portfolio-settings.md): Configuración de criterios, equipos y evaluación
-
 ### Panorama IT
 
 **Aplicaciones**
@@ -70,6 +60,16 @@ Diez minutos por recorrido, con el ejemplo Fromage & Co o con sus propios datos:
 - [Importación del inventario](inventory-import.md): Incorporar el software de sus servidores con su versión exacta, responder a unas preguntas y actualizar Kadratis
 - [Configuración del Panorama IT](it-ops-settings.md): Configuración de valores desplegables y catálogos
 - [Sincronización con Netbox](netbox.md): Mantener sus activos alineados con su inventario de Netbox, con la revisión en **Importación del inventario**
+
+### Gestión de portafolio
+
+- [Tareas](tasks.md): Seguimiento de elementos de acción y tareas pendientes
+- [Solicitudes](portfolio-requests.md): Captura y evaluación de iniciativas entrantes
+- [Proyectos](portfolio-projects.md): Gestión integral de proyectos aprobados
+- [Planificación](portfolio-planning.md): Comparar fechas y carga de trabajo de los proyectos
+- [Colaboradores](portfolio-team-members.md): Seguimiento de competencias, equipos y capacidad
+- [Informes](portfolio-reporting.md): Informes de capacidad y carga de trabajo
+- [Configuración](portfolio-settings.md): Configuración de criterios, equipos y evaluación
 
 ### Conocimiento
 

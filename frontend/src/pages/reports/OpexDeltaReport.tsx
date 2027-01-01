@@ -257,14 +257,16 @@ export default function OpexDeltaReport() {
     return 'reports.opexDelta.chartTitleDecreases';
   })();
 
+  // The lines shown, or the number asked when there is none.
   const countLabel = (() => {
+    if (processed.length === 0) return `${topCount}`;
     if (modes.length === 2) {
       return `${increaseCount}+${decreaseCount}`;
     }
     return `${processed.length}`;
   })();
 
-  const countSlug = modes.length === 2 ? `${increaseCount}-${decreaseCount}` : `${processed.length}`;
+  const countSlug = modes.length === 2 && processed.length > 0 ? `${increaseCount}-${decreaseCount}` : countLabel;
 
   const selectionFootnote = (() => {
     if (modes.length === 2) {

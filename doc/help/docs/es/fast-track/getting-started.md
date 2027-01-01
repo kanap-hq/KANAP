@@ -23,8 +23,8 @@ Kadratis está organizado en torno a una estructura simple. La barra superior mu
 | Área | Qué contiene |
 |------|-------------|
 | **Panel de control** | Su centro personal. Haga clic en el logotipo de Kadratis o navegue a `/` |
-| **Portafolio** | Tareas, Solicitudes, Proyectos, Planificación, Informes, Colaboradores |
 | **Panorama IT** | Aplicaciones, Utilidades, Interfaces, Mapa de interfaces, Ubicaciones, Activos, Tecnologías, Conexiones, Mapa de conexiones, Vulnerabilidades, Fin de soporte, Zonas de administración, Incidentes, Importación del inventario, Configuración (listas y Netbox) |
+| **Portafolio** | Tareas, Solicitudes, Proyectos, Planificación, Informes, Colaboradores |
 | **Conocimiento** | Documentos y plantillas con flujos de trabajo de revisión |
 | **Presupuesto** | OPEX, CAPEX, Contratos, Informes, Administración (monedas, columnas presupuestarias, operaciones de congelación y copia) |
 | **Datos maestros** | Empresas, Departamentos, Centros de coste, Proveedores, Contactos, Planes de cuentas, Calendarios laborales, Dimensiones analíticas, Procesos de negocio |
