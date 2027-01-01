@@ -310,7 +310,7 @@ docker compose -f infra/compose.onprem.yml restart api
 docker compose -f infra/compose.onprem.yml logs api | grep DATA-ACCESS
 ```
 
-Le journal affiche `[DATA-ACCESS] data-scoped access available`. S'il liste à la place ce qui manque, lisez les lignes qui précèdent. Si l'API a attendu trop longtemps une table occupée, elle le signale et réessaie d'elle-même plusieurs fois pendant environ un quart d'heure. Si la table est toujours occupée ensuite, redémarrez l'API un peu plus tard.
+Le journal affiche `[DATA-ACCESS] data-scoped access available`. S'il liste à la place ce qui manque, lisez les lignes qui précèdent. Si cette étape échoue, le plus souvent parce qu'une table est occupée, l'API le signale et réessaie d'elle-même plusieurs fois pendant environ un quart d'heure. Si le dernier essai échoue aussi, redémarrez l'API un peu plus tard.
 
 **Retirer la fonction.** Rendez d'abord **Toutes les données** aux personnes limitées (**Administration > Accès aux données** les liste) : tant que le rôle manque, elles sont refusées. Lancez ensuite le script avec `mode=uninstall`, en superutilisateur, puis redémarrez l'API :
 

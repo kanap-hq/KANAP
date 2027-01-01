@@ -1,6 +1,5 @@
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { trackBackgroundWork } from '../common/background-work';
-import { sqlStateOf } from '../common/filters/database-error.mapping';
 
 /**
  * Data-scoped access: startup synchronisation and availability (planning/data-scoped-access/spec.md
@@ -13,12 +12,10 @@ import { sqlStateOf } from '../common/filters/database-error.mapping';
  *   context, spec §10.6).
  * - The lead process (the single process, or worker 1), once per start, after the migrations: when
  *   the limited role exists and a grant or an expected policy is missing or different, or the
- *   application role inherits it, it runs `data_access_sync_policies()` under a 5 s lock timeout
- *   (under inheritance
- *   the sync drops every policy on the role and creates none); a failure is logged and retried at
- *   the next start. It then checks the availability, keeps it and logs one line. A sync that met a
- *   lock (a deadlock, a table held past the timeout) is also tried again without waiting for a
- *   start, in the background, a few times (`SYNC_RETRY_DELAYS_MS`).
+ *   application role inherits it, it runs `data_access_sync_policies()` (under inheritance the sync
+ *   drops every policy on the role and creates none). It then checks the availability, keeps it and
+ *   logs one line. A sync that failed, most often on a table in use, is logged and tried again in
+ *   the background, a few times (`SYNC_RETRY_DELAYS_MS`), then at the next start.
  * - Every process reads the availability through `dataAccessAvailability()`: kept in memory for a
  *   minute, then checked again (read-only, no sync). A cluster worker therefore never depends on
  *   the order in which the processes start: a check made before the lead's sync is replaced within
@@ -32,8 +29,7 @@ export type DataAccessMissing = 'role' | 'membership' | 'inheritance' | 'schema_
 
 export type DataAccessAvailability = { available: boolean; missing: DataAccessMissing[] };
 
-/** `locked`: failed on a lock another session held, worth another try. */
-export type DataAccessSyncOutcome = 'no_role' | 'not_needed' | 'done' | 'locked' | 'failed';
+export type DataAccessSyncOutcome = 'no_role' | 'not_needed' | 'done' | 'failed';
 
 /** One dedicated connection: plain queries, and transactions of its own. */
 export interface DataAccessSession {
@@ -46,11 +42,10 @@ export type DataAccessLogger = { log(line: string): void; warn(line: string): vo
 
 const LOG_PREFIX = '[DATA-ACCESS]';
 const AVAILABILITY_TTL_MS = 60_000;
-const SYNC_LOCK_TIMEOUT = '5s';
-/** The wait before each new try of a sync that met a lock; past the last one, the next start. */
+/** The wait for `DATA_ACCESS_SYNC_LOCK`, while the sync holds nothing yet. */
+const SYNC_TURN_TIMEOUT = '5s';
+/** The wait before each new try of a sync that failed; past the last one, the next start. */
 const SYNC_RETRY_DELAYS_MS: readonly number[] = [10_000, 30_000, 120_000, 600_000];
-/** `deadlock_detected` and `lock_not_available`. */
-const LOCK_STATES = new Set(['40P01', '55P03']);
 
 /**
  * The advisory lock (`hashtext` key) the lead's sync holds, exclusive, for its transaction, and that
@@ -230,16 +225,19 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * `data_access_sync_policies()` in a transaction of its own, under the 5 s lock timeout and
- * `DATA_ACCESS_SYNC_LOCK`, then
- * EXECUTE on the functions the application calls directly (DIRECT_CALL_FUNCTIONS, those that
- * exist): the sync of migration 1854500000000 grants only the functions it knows, and a later one
- * (`data_access_can_read`, lot 4) would stay missing on a database where the role came after it.
+ * `data_access_sync_policies()` in a transaction of its own, under `DATA_ACCESS_SYNC_LOCK` and a
+ * short lock timeout, then EXECUTE on the functions the application calls directly
+ * (DIRECT_CALL_FUNCTIONS, those that exist): the sync of migration 1854500000000 grants only the
+ * functions it knows, and a later one (`data_access_can_read`, lot 4) would stay missing on a
+ * database where the role came after it.
  */
 async function runSync(session: DataAccessSession): Promise<void> {
   await session.inTransaction(async () => {
-    await session.query(`SET LOCAL lock_timeout = '${SYNC_LOCK_TIMEOUT}'`);
+    await session.query(`SET LOCAL lock_timeout = '${SYNC_TURN_TIMEOUT}'`);
     await session.query(`SELECT pg_advisory_xact_lock(hashtext($1)::bigint)`, [DATA_ACCESS_SYNC_LOCK]);
+    // Of two sessions that wait for each other, PostgreSQL cancels the first one that has waited
+    // `deadlock_timeout`. The sync never waits that long for a table: it gives up, and comes back.
+    await session.query(`SELECT set_config('lock_timeout', greatest(setting::int / 4, 1)::text, true) FROM pg_settings WHERE name = 'deadlock_timeout'`);
     await session.query(`SELECT public.data_access_sync_policies()`);
     await session.query(`
       DO $$
@@ -322,16 +320,14 @@ export async function synchroniseDataAccess(
             ? `${LOG_PREFIX} policies of ${DATA_ACCESS_LIMITED_ROLE} removed: the application role inherits it`
             : `${LOG_PREFIX} grants and policies of ${DATA_ACCESS_LIMITED_ROLE} synchronised`);
         } catch (error) {
-          sync = LOCK_STATES.has(sqlStateOf(error) ?? '') ? 'locked' : 'failed';
-          logger.warn(
-            `${LOG_PREFIX} synchronisation of the grants and policies of ${DATA_ACCESS_LIMITED_ROLE} failed `
-            + `(${errorMessage(error)})${sync === 'locked' ? '' : ': retried at next start'}`,
-          );
+          sync = 'failed';
+          logger.warn(`${LOG_PREFIX} synchronisation of the grants and policies of ${DATA_ACCESS_LIMITED_ROLE} failed (${errorMessage(error)})`);
         }
       }
     }
   } catch (error) {
-    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)}): retried at next start`);
+    sync = 'failed';
+    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)})`);
   }
 
   let availability: DataAccessAvailability;
@@ -432,31 +428,32 @@ function entryOf(dataSource: DataSource): CacheEntry {
 
 /**
  * Lead process, once per start, after the migrations (main.ts). Never throws. The start does not
- * wait for the new tries of a sync that met a lock: they follow in the background, one after the
- * other, until one does not meet it or `retryDelays` is used up, and never reject.
+ * wait for the new tries of a sync that failed: they follow in the background, one after the other,
+ * until one passes or `retryDelays` is used up, and never reject. Each one logs its error.
  */
 export async function runDataAccessStartup(
   dataSource: DataSource,
   logger: DataAccessLogger = console,
   retryDelays: readonly number[] = SYNC_RETRY_DELAYS_MS,
 ): Promise<DataAccessAvailability> {
-  let availability: DataAccessAvailability;
+  let availability: DataAccessAvailability = { available: false, missing: [] };
+  let failed = true;
   try {
     const outcome = await withDedicatedSession(dataSource, (session) => synchroniseDataAccess(session, logger));
     availability = outcome.availability;
-    if (outcome.sync === 'locked') {
-      const [delay, ...others] = retryDelays;
-      logger.warn(`${LOG_PREFIX} a table was in use: synchronisation retried ${delay === undefined ? 'at next start' : `in ${Math.round(delay / 1000)} s`}`);
-      // A stop closes the pool: nothing is tried after it, and the timer does not hold the process.
-      if (delay !== undefined) {
-        setTimeout(() => {
-          if (dataSource.isInitialized) void trackBackgroundWork(runDataAccessStartup(dataSource, logger, others));
-        }, delay).unref();
-      }
-    }
+    failed = outcome.sync === 'failed';
   } catch (error) {
-    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)}): retried at next start`);
-    availability = { available: false, missing: [] };
+    logger.warn(`${LOG_PREFIX} startup synchronisation not run (${errorMessage(error)})`);
+  }
+  if (failed) {
+    const [delay, ...others] = retryDelays;
+    logger.warn(`${LOG_PREFIX} synchronisation retried ${delay === undefined ? 'at next start' : `in ${Math.round(delay / 1000)} s`}`);
+    // A stop closes the pool: nothing is tried after it, and the timer does not hold the process.
+    if (delay !== undefined) {
+      setTimeout(() => {
+        if (dataSource.isInitialized) void trackBackgroundWork(runDataAccessStartup(dataSource, logger, others));
+      }, delay).unref();
+    }
   }
   // A check that could not run (it reports nothing missing) is not kept: the next read checks again.
   if (availability.available || availability.missing.length > 0) {

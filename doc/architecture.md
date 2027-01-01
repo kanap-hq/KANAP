@@ -1030,9 +1030,10 @@ restrictive RLS policies that target one role only, so nothing changes for anyon
   writes the table's `pg_class` row, which an `ANALYZE` writes last while it holds the table, and the
   policy DDL then needs the table. Locked in the order of `ANALYZE`, one waits for the other. That lock
   blocks neither reads nor writes: the sync waits for an `ANALYZE` or a `VACUUM` in progress on one of
-  these tables, up to its lock timeout. A startup sync that met a lock (deadlock, lock timeout) is tried
-  again in the background, four times over about thirteen minutes; any other failure waits for the next
-  start. A migration that changes the set redefines both
+  these tables, for a quarter of `deadlock_timeout` at the most (250 ms by default): of two sessions
+  that wait for each other, it is the sync that gives up, and no other session is cancelled for it. A
+  startup sync that failed, whatever the error, is tried again in the background, four times over about
+  thirteen minutes, then at the next start. A migration that changes the set redefines both
   functions with the complete list and calls the sync. Without the role, the sync does nothing. When
   the application role inherits the limited role, the sync drops every policy on the role and
   creates none (a warning): without that, the policies would apply to every request, migrations

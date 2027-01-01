@@ -310,7 +310,7 @@ docker compose -f infra/compose.onprem.yml restart api
 docker compose -f infra/compose.onprem.yml logs api | grep DATA-ACCESS
 ```
 
-The log reads `[DATA-ACCESS] data-scoped access available`. When it lists what is missing instead, read the lines above it. When the API waited too long for a table in use, it says so and tries again by itself several times over about a quarter of an hour. If the table is still in use after that, restart the API a little later.
+The log reads `[DATA-ACCESS] data-scoped access available`. When it lists what is missing instead, read the lines above it. When this step fails, most often because a table is in use, the API says so and tries again by itself several times over about a quarter of an hour. If the last try fails too, restart the API a little later.
 
 **Remove it.** First give **All data** back to the limited people (**Administration > Data access** lists them): while the role is missing, they are refused. Then run the script with `mode=uninstall`, as a superuser, and restart the API:
 
