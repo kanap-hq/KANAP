@@ -37,6 +37,9 @@ assert.equal(sqlServerUpdates([...JULY, ...UNBOUNDED, says(CVE, '2021-01', 'micr
 const byNvd = [{ cve_id: CVE, month: '2021-01', product: 'a:microsoft:sql_server', version: '2017' }];
 assert.equal(judge('14.0.3580.5', [], byNvd), null);
 assert.notEqual(judge('14.0.3580.5', [says(CVE, '2021-01', 'microsoft sql server 2017 gdr', '14.0.0', '14.0.9999.1')], byNvd), null);
+// Bounded on the cumulative updates alone (CVE-2023-38169): the security updates follow the same rule, and the bound keeps its say on the others.
+const CUMULATIVE_ALONE = [says(CVE, '2021-01', 'microsoft sql server 2017 cu 22', '14.0.0', '14.0.3370.1')];
+assert.deepEqual([judge('14.0.2160.6', CUMULATIVE_ALONE, byNvd), sqlServerUpdates([...JULY, ...CUMULATIVE_ALONE], byNvd).get(CVE)], [null, [{ release: '2017', build: '14.0.2056.2' }]]);
 // 2014 numbers both tracks alike, and another release says nothing of this one.
 assert.equal(sqlServerUpdates([...JULY, says(CVE, '2021-01', 'microsoft sql server 2014 service pack 3 gdr', '12.0.0', 'publication')]).get(CVE), undefined);
 assert.equal(isSqlServer({ products: ['a:microsoft:sql_server_2017'], names: [] }), true);

@@ -35,7 +35,7 @@ export const ChangeSoftwareTypeInputSchema = z.object({
   records: z.array(RECORD).min(1).max(ITEMS_MAX).describe('The records whose type changes.'),
   to: z.enum(SOFTWARE_KINDS as unknown as [SoftwareKind, ...SoftwareKind[]]).describe('The new type.'),
   family: z.string().trim().min(1).max(100).optional()
-    .describe('Technology family, by code or label, when an application becomes a technology. The person chooses it.'),
+    .describe('Technology family, by code or label, when a record that becomes a technology has none. The person chooses it.'),
   application: z.string().trim().min(1).max(200).optional()
     .describe('APP-n, the UUID or the exact name of the application that one record becoming an application merges into, when they are the same product under two names (`software.same_product` of the application). Useless when they have the same name.'),
 }).strict();
@@ -103,7 +103,7 @@ export class ChangeSoftwareTypeAiMutationOperation implements AiMutationOperatio
   readonly inputSummary = {
     records: 'The records: TEC-n, UTI-n or APP-n, the UUID or the exact name, with `type` when several records have the name.',
     to: 'technology, utility or application.',
-    family: 'Technology family, when an application becomes a technology.',
+    family: 'Technology family, when a record that becomes a technology has none.',
     application: 'The application a single record merges into, when it is the same product under another name.',
   };
   readonly businessResource = 'infrastructure';
@@ -147,7 +147,7 @@ export class ChangeSoftwareTypeAiMutationOperation implements AiMutationOperatio
     const body: Body = { to, items: accepted.map(({ kind, id }) => ({ kind, id })), ...(family ? { family: family.code } : {}), ...target };
     return this.prepared([body], accepted, {
       refused: previews.filter(({ refusals }) => refusals.length > 0),
-      ...(family && accepted.some(({ kind }) => kind === 'application') ? { family: family.label } : {}),
+      ...(family ? { family: family.label } : {}),
     });
   }
 

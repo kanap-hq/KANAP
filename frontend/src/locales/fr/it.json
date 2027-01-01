@@ -1820,6 +1820,8 @@
         "applications_other": "{{count, count}} nouvelles applications",
         "technologies_one": "{{count, count}} nouvelle technologie",
         "technologies_other": "{{count, count}} nouvelles technologies",
+        "systemTechnologies_one": "{{count, count}} technologie de système d’exploitation créée",
+        "systemTechnologies_other": "{{count, count}} technologies de système d’exploitation créées",
         "utilities_one": "{{count, count}} nouvel utilitaire",
         "utilities_other": "{{count, count}} nouveaux utilitaires",
         "seeUtilities": "Voir les utilitaires",
@@ -5421,6 +5423,7 @@
       "utility": "Changer en utilitaire"
     },
     "familyPlaceholder": "Choisir une famille",
+    "familyFor": "Pour {{names}}",
     "rows": {
       "together": "Une seule fiche",
       "name": "Nom",

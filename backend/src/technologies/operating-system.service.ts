@@ -623,9 +623,9 @@ export class OperatingSystemService {
     };
   }
 
-  /** The product adopted as the screen adopts it, by the person (and Kad's card); descriptions in English. */
+  /** The product adopted as the screen adopts it, by the person (and Kad's card), in their language; by a synchronisation, in the workspace's. */
   private async adopt(mg: EntityManager, tenantId: string, key: string, by: WrittenBy): Promise<string> {
-    const result = await this.catalog.adopt(key, { manager: mg, tenantId, userId: by.userId ?? null, audit: by.audit, language: 'en' });
+    const result = await this.catalog.adopt(key, { manager: mg, tenantId, userId: by.userId ?? null, audit: by.audit });
     return result.technology.id;
   }
 

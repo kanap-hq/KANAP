@@ -1820,6 +1820,8 @@
         "applications_other": "{{count, count}} neue Anwendungen",
         "technologies_one": "{{count, count}} neue Technologie",
         "technologies_other": "{{count, count}} neue Technologien",
+        "systemTechnologies_one": "{{count, count}} Betriebssystem-Technologie angelegt",
+        "systemTechnologies_other": "{{count, count}} Betriebssystem-Technologien angelegt",
         "utilities_one": "{{count, count}} neues Dienstprogramm",
         "utilities_other": "{{count, count}} neue Dienstprogramme",
         "seeUtilities": "Dienstprogramme anzeigen",
@@ -5421,6 +5423,7 @@
       "utility": "In Dienstprogramm ändern"
     },
     "familyPlaceholder": "Familie wählen",
+    "familyFor": "Für {{names}}",
     "rows": {
       "together": "Ein Eintrag",
       "name": "Name",

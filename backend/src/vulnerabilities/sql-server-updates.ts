@@ -9,14 +9,40 @@
  */
 import type { EntityManager } from 'typeorm';
 import type { CveName } from './cve-affected-rules';
-import { cveNameKey } from './cve-record';
+import { cveNameKey, type ParsedAffected } from './cve-record';
 import { isBuild, isWindowsServer, laterMonth, monthBuilds, monthNumber, readWindowsUpdates, trackOf, type MicrosoftStatement, type NamedByNvd, type WindowsUpdate } from './windows-cumulative-updates';
-import { compareSegments } from './vulnerability-rules';
+import { compareSegments, type MatchCriterion, type MatchVersion } from './vulnerability-rules';
 
 /** The releases whose two tracks have numbers of their own. Those of 2014 share theirs, and 2025 has had bounds from its first day. */
 const RELEASES = ['2016', '2017', '2019', '2022'];
 /** The last month of a release named without a bound is January 2024: the ones read go past their margin. */
 const PUBLISHED_BEFORE = '2025-07-01';
+
+/** Where the builds of the cumulative updates start in each release. Those below are the security updates alone, and the build it came out with. */
+const CUMULATIVE_FROM: Record<string, number> = { '13.0': 7000, '14.0': 3000, '15.0': 4000, '16.0': 4000, '17.0': 4000 };
+
+/** Whether a build is a cumulative update; null when it is no build of these releases. */
+function isCumulative(build: string | null | undefined): boolean | null {
+  const [, release, number] = /^(\d+\.\d+)\.(\d{4})(?:\.\d+)?$/.exec(build?.trim() ?? '') ?? [];
+  return release in CUMULATIVE_FROM ? Number(number) >= CUMULATIVE_FROM[release] : null;
+}
+
+/**
+ * The blocks of CVE.org that speak of the track an exact number follows. Microsoft bounds each track in a block of its
+ * own, both from the start of the release (`14.0.0` up to `14.0.3471.2`): the bound of a cumulative update says nothing
+ * of a server on the security updates alone, whose builds are all below it.
+ */
+export function ofItsTrack<T extends { block: Pick<ParsedAffected, 'vendor_key' | 'product_key' | 'versions'> }>(version: MatchVersion, blocks: readonly T[]): readonly T[] {
+  if (isCumulative(version.cpe_version?.trim() || version.label) !== false) return blocks;
+  return blocks.filter(({ block }) => !(block.vendor_key === 'microsoft' && block.product_key.startsWith('microsoft sql server 20')
+    && block.versions.length > 0 && block.versions.every(({ status, lessThan }) => status === 'affected' && isCumulative(lessThan))));
+}
+
+/** The same for the criteria of the NVD, which bounds each track from its own first build, but for one range that runs from one track into the other (CVE-2024-21303). */
+export function criteriaOfItsTrack<T extends MatchCriterion & { product: string }>(version: MatchVersion, criteria: readonly T[]): readonly T[] {
+  if (isCumulative(version.cpe_version?.trim() || version.label) !== false) return criteria;
+  return criteria.filter(({ product, version_end }) => !(product.startsWith('a:microsoft:sql_server') && isCumulative(version_end)));
+}
 
 type Followed = { products: readonly string[]; names: readonly CveName[] };
 
@@ -31,7 +57,7 @@ const releaseOf = (text: string): string | null => RELEASES.find((release) => ne
 export function sqlServerUpdates(rows: readonly MicrosoftStatement[], named: readonly (NamedByNvd & { version?: string | null })[] = []): Map<string, WindowsUpdate[]> {
   /** By release and track, then month, then vulnerability: the last build published for it. */
   const ends = new Map<string, Map<number, Map<string, string>>>();
-  const said = new Map<string, { cve: string; release: string; month: number; unbounded: boolean }>();
+  const said = new Map<string, { cve: string; release: string; month: number; unbounded: boolean; cumulativeAlone: boolean }>();
   for (const { cve_id: cve, month, product_key, versions } of rows) {
     const release = releaseOf(product_key);
     if (!release) continue;
@@ -40,9 +66,12 @@ export function sqlServerUpdates(rows: readonly MicrosoftStatement[], named: rea
       const unbounded = version.status === 'affected' && !version.lessThanOrEqual && version.changes.length === 0
         && (end ? end.toLowerCase() === 'publication' : /^unspecified$/i.test(version.version?.trim() ?? ''));
       const key = `${cve}|${release}`;
+      const cumulativeAlone = version.status === 'affected' && isCumulative(end) === true;
       const seen = said.get(key);
-      if (seen) seen.unbounded &&= unbounded;
-      else said.set(key, { cve, release, month: monthNumber(month), unbounded });
+      if (seen) {
+        seen.unbounded &&= unbounded;
+        seen.cumulativeAlone &&= cumulativeAlone;
+      } else said.set(key, { cve, release, month: monthNumber(month), unbounded, cumulativeAlone });
       if (version.status !== 'affected' || !isBuild(end)) continue;
       const track = `${release}|${trackOf(end)}`;
       const months = ends.get(track) ?? ends.set(track, new Map()).get(track)!;
@@ -53,8 +82,8 @@ export function sqlServerUpdates(rows: readonly MicrosoftStatement[], named: rea
   }
   const markers = Array.from(ends, ([track, months]) => ({ release: track.split('|')[0], builds: monthBuilds(months) }));
   const updates = new Map<string, WindowsUpdate[]>();
-  const add = (cve: string, release: string, month: number) => {
-    const builds = markers.filter((marker) => marker.release === release).flatMap((marker) => laterMonth(marker.builds, month) ?? []);
+  const add = (cve: string, release: string, month: number, securityAlone = false) => {
+    const builds = markers.filter((marker) => marker.release === release).flatMap((marker) => laterMonth(marker.builds, month) ?? []).filter((build) => !securityAlone || !isCumulative(build));
     if (builds.length > 0) updates.set(cve, [...(updates.get(cve) ?? []), ...builds.map((build) => ({ release, build }))]);
   };
   for (const { cve, release, month, unbounded } of said.values()) if (unbounded) add(cve, release, month);
@@ -62,10 +91,11 @@ export function sqlServerUpdates(rows: readonly MicrosoftStatement[], named: rea
   for (const { cve_id: cve, month, product, version } of named) {
     const release = releaseOf(`${product} ${version ?? ''}`);
     const key = `${cve}|${release}`;
-    // What Microsoft says of the release counts: its bounds, or the lack of one.
-    if (!release || said.has(key) || done.has(key)) continue;
+    // What Microsoft says of the release counts: its bounds, or the lack of one. Bounds on the cumulative updates alone leave the other track unsaid.
+    const own = said.get(key);
+    if (!release || (own && !own.cumulativeAlone) || done.has(key)) continue;
     done.add(key);
-    add(cve, release, monthNumber(month));
+    add(cve, release, monthNumber(month), !!own);
   }
   return updates;
 }

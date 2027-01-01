@@ -561,6 +561,45 @@ describe('Inventory import', () => {
       expect(screen.getByText('1 workstation taken back')).toBeInTheDocument();
     });
 
+    it('says the technology an operating system adds, before and after', async () => {
+      server = new FakeInventory([], [NEW()]);
+      server.systems = ['Debian'];
+      show();
+      await heading('What will change (2)');
+      expect(screen.getByRole('group', { name: 'New servers (1)' })).toBeInTheDocument();
+      expect(group('Technologies (1)').getByText('Debian').closest('[data-change]')).toHaveTextContent('DebianOperating system→New technology1 server');
+      fireEvent.click(await writeButton(2));
+      expect(await screen.findByText('Kadratis is up to date: 1 server created, 1 operating system technology created.')).toBeInTheDocument();
+    });
+
+    it('says it no more once its server is left aside', async () => {
+      server = new FakeInventory([], [NEW()]);
+      server.systems = ['Debian'];
+      show();
+      await screen.findByRole('group', { name: 'Technologies (1)' });
+      fireEvent.click(screen.getByRole('button', { name: 'Ignore: SRV-PAR-01' }));
+      await waitFor(() => expect(screen.queryByRole('group', { name: /^Technologies/ })).not.toBeInTheDocument());
+    });
+
+    it('counts on the button all that will be written, whatever is searched', async () => {
+      server = new FakeInventory([], Array.from({ length: 11 }, (_, index) => NEW(`h${index}`, `CEN-${index + 10}`)));
+      server.systems = ['CentOS Stream'];
+      show();
+      await writeButton(12);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'cen-13' } });
+      await heading('What will change (1)');
+      expect(await writeButton(12)).toBeEnabled();
+    });
+
+    it('counts the technologies of the operating systems apart from the software linked', async () => {
+      server = new FakeInventory([aSoftware('n1', 'Collector', { state: 'ready', reason: 'person', target: { kind: 'new', name: 'Collector', editor: null } })], [NEW()]);
+      server.systems = ['Debian', 'Rocky Linux'];
+      show();
+      await screen.findByRole('group', { name: 'Technologies (3)' });
+      fireEvent.click(await writeButton(4));
+      expect(await screen.findByText('Kadratis is up to date: 1 server created, 2 operating system technologies created, 1 program linked (1 new technology).')).toBeInTheDocument();
+    });
+
     it('says what was made of each type, and leads to the utilities', async () => {
       show();
       fireEvent.click(await writeButton(3));

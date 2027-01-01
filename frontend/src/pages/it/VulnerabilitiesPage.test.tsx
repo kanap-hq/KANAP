@@ -473,7 +473,7 @@ describe('VulnerabilitiesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Export' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
       await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({
-        params: { format: 'csv', sort: 'exploited:DESC', filters: JSON.stringify(filters) },
+        params: { format: 'csv', language: 'en', sort: 'exploited:DESC', filters: JSON.stringify(filters) },
       })));
       fireEvent.click(box(ALL_BOX));
       fireEvent.click(screen.getByRole('button', { name: 'Change state (3)' }));
@@ -998,7 +998,7 @@ describe('VulnerabilitiesPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith(
       '/vulnerabilities/export',
-      expect.objectContaining({ params: { format: 'csv', sort: 'severity:DESC', filters: FILTERS, alerts: 'excluded' }, responseType: 'blob' }),
+      expect.objectContaining({ params: { format: 'csv', language: 'en', sort: 'severity:DESC', filters: FILTERS, alerts: 'excluded' }, responseType: 'blob' }),
     ));
     fireEvent.click(box(ALL_BOX));
     fireEvent.click(screen.getByRole('button', { name: 'Change state (3)' }));
@@ -1015,7 +1015,7 @@ describe('VulnerabilitiesPage', () => {
     act(() => grid.props!.onListRequestChange({ params: { page: 1, limit: 50, filters: FILTERS }, total: 40 }));
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({ params: { format: 'csv', filters: FILTERS }, responseType: 'blob' })));
+    await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({ params: { format: 'csv', language: 'en', filters: FILTERS }, responseType: 'blob' })));
   });
 
   it('turns each publication period into inclusive UTC days', () => {
@@ -1092,7 +1092,7 @@ describe('VulnerabilitiesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Export' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
       await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({
-        params: { format: 'csv', sort: 'severity:DESC', filters: FILTERS, alerts: 'excluded', to: '2025-10-20' },
+        params: { format: 'csv', language: 'en', sort: 'severity:DESC', filters: FILTERS, alerts: 'excluded', to: '2025-10-20' },
         responseType: 'blob',
       })));
       fireEvent.click(box(ALL_BOX));
@@ -1242,7 +1242,7 @@ describe('VulnerabilitiesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Excel (.xlsx)' }));
     await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({
-      params: { format: 'xlsx', sort: 'exploited:DESC', filters: FILTERS, alerts: 'included', exploited: 'yes' },
+      params: { format: 'xlsx', language: 'en', sort: 'exploited:DESC', filters: FILTERS, alerts: 'included', exploited: 'yes' },
       responseType: 'blob',
     })));
     fireEvent.click(box(ALL_BOX));
@@ -1509,7 +1509,7 @@ describe('VulnerabilitiesPage', () => {
       act(() => grid.props!.onListRequestChange({ params: { page: 1, limit: 50, filters }, total: 2 }));
       fireEvent.click(screen.getByRole('button', { name: 'Export' }));
       fireEvent.click(screen.getByRole('menuitem', { name: 'CSV' }));
-      await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({ params: { format: 'csv', filters } })));
+      await waitFor(() => expect(getMock).toHaveBeenCalledWith('/vulnerabilities/export', expect.objectContaining({ params: { format: 'csv', language: 'en', filters } })));
       postMock.mockResolvedValue({ data: { rows: 2, cves: 1, changes: 2, as_of: '2026-10-21T08:00:00.000Z' } } as any);
       fireEvent.click(box(ALL_BOX));
       fireEvent.click(screen.getByRole('button', { name: 'Change state (2)' }));
