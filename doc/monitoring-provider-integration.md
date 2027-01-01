@@ -1,10 +1,10 @@
 # Adding a Monitoring Provider to the Agentic Control Plane
 
-Audience: the engineer (or AI agent) tasked with connecting a new monitoring tool — Nagios, Zabbix, Icinga, … — to KANAP's provider-agnostic SRE agent. PRTG is the worked example throughout: it shipped with Phase 15.A and lives in the tree, so every pattern below points at real code. Substitute your provider key everywhere `prtg` appears.
+Audience: the engineer (or AI agent) tasked with connecting a new monitoring tool — Nagios, Zabbix, Icinga, … — to Kadratis's provider-agnostic SRE agent. PRTG is the worked example throughout: it shipped with Phase 15.A and lives in the tree, so every pattern below points at real code. Substitute your provider key everywhere `prtg` appears.
 
 Status: **Phase 15.A implemented 2026-07-06** (reads, alert ingestion, targeting, LLM diagnosis — eval-only, zero write capabilities). The acknowledge/pause write pairs are **typed in the contract but not yet implementable end-to-end** — their capability and approval surfaces land in 15.B (§4.7). This guide is finalized after 15.B; treat §4.7 and the write items in §9 as forward-looking.
 
-Scope: after this integration, the existing SRE agent (alert watching, occurrence dedup, targeting, evidence-cited diagnostic briefs, KANAP asset correlation, evaluation) runs against the new tool with **zero changes to the control plane**. The work is one adapter class, one registration entry, one tenant configuration row, and tests. Companion doc: `doc/service-desk-provider-integration.md` — the platform invariants there apply verbatim; this guide covers what is monitoring-specific.
+Scope: after this integration, the existing SRE agent (alert watching, occurrence dedup, targeting, evidence-cited diagnostic briefs, Kadratis asset correlation, evaluation) runs against the new tool with **zero changes to the control plane**. The work is one adapter class, one registration entry, one tenant configuration row, and tests. Companion doc: `doc/service-desk-provider-integration.md` — the platform invariants there apply verbatim; this guide covers what is monitoring-specific.
 
 ---
 
@@ -30,7 +30,7 @@ Non-negotiable invariants (same as ticketing): provider-specific status codes, l
 
 ## 2. What already works with no changes
 
-Provider-neutral as built (15.A): the alert poller (`agent/ai-agent-monitoring-alert-ingestion.service.ts` — cron `*/5`, per-tenant advisory lock, frozen-tenant/pause/cap gates), targeting (`agent/monitoring-targeting.ts` predicates + UI pickers fed by your reference data), occurrence dedup through target states, work items (`work_kind = 'monitoring_alert_diagnostic'` — this exact value is in the DB CHECK; any other needs a migration), the diagnosis runtime (`runMonitoringDiagnosis`: bounded evidence chain, KANAP asset correlation, knowledge/web per retrieval-source policy, diagnostic-brief synthesis with citation gating), SRE seeding, fleet/workspace UI. Everything resolves the provider from the definition binding at runtime.
+Provider-neutral as built (15.A): the alert poller (`agent/ai-agent-monitoring-alert-ingestion.service.ts` — cron `*/5`, per-tenant advisory lock, frozen-tenant/pause/cap gates), targeting (`agent/monitoring-targeting.ts` predicates + UI pickers fed by your reference data), occurrence dedup through target states, work items (`work_kind = 'monitoring_alert_diagnostic'` — this exact value is in the DB CHECK; any other needs a migration), the diagnosis runtime (`runMonitoringDiagnosis`: bounded evidence chain, Kadratis asset correlation, knowledge/web per retrieval-source policy, diagnostic-brief synthesis with citation gating), SRE seeding, fleet/workspace UI. Everything resolves the provider from the definition binding at runtime.
 
 Known platform gaps (steps, not blockers):
 
@@ -59,7 +59,7 @@ Known platform gaps (steps, not blockers):
 - `readonly actionPlannerProfile` — monitoring `domain_preamble`, `action_vocabulary` (PRTG ships the canonical seven: `diagnostic_note`, `acknowledge_alert`, `pause_object`, `create_ticket`, `create_kanap_task`, `run_automation_job`, `escalate_to_human` — in 15.A only the first and last are executable, the rest surface as recommendations), `validation_notes`.
 - `health(context)`, `applicability(context)` — §4.5.
 
-Reads: `getAlert`, `getCurrentState`, `getSensorHistory` (bounded window, UTC), `listRelatedAlerts` (same device, then parent group), `listAlertsForScope` (the ingestion workhorse, §4.4), `getMonitoredObject` (device/group context — `hostAddress` feeds KANAP asset correlation), `describeReferenceEnums` (normalized vocabularies only), `searchReferenceCatalog` (`group` | `device` | `check_type`, bounded, API-backed — feeds the targeting UI pickers).
+Reads: `getAlert`, `getCurrentState`, `getSensorHistory` (bounded window, UTC), `listRelatedAlerts` (same device, then parent group), `listAlertsForScope` (the ingestion workhorse, §4.4), `getMonitoredObject` (device/group context — `hostAddress` feeds Kadratis asset correlation), `describeReferenceEnums` (normalized vocabularies only), `searchReferenceCatalog` (`group` | `device` | `check_type`, bounded, API-backed — feeds the targeting UI pickers).
 
 Everything returns `AdapterResult<T>` with structured error codes only (`not_configured`, `missing_credentials`, `unauthorized`, `forbidden`, `not_found`, `timeout`, `rate_limited`, `provider_unavailable`, `invalid_response`, `malformed_config`, …) — the dispatcher never parses exception strings. Never echo credential material or raw request bodies in `message` (PRTG routes every outgoing message through `sanitizePrtgText`).
 
@@ -81,7 +81,7 @@ An alert IS a check in a non-up state; there is no separate alert object. `Monit
 
 - `dedupKey` = `<providerKey>:<objectId>:<normalized status>:<occurrenceStartedAt ?? 'none'>` — work-queue dedup and idempotency hang off it.
 - `occurrenceStartedAt` is `null` for `up`/`paused`/`unknown` **and whenever the tool cannot prove the transition time** (PRTG: `downtimesince_raw <= 0` means "start unknown" — anchoring 0 at fetch time drifted every cycle and forged new occurrences). The ingestion handles null occurrences via an explicit open-occurrence marker; your job is only to never fabricate a timestamp. PRTG also minute-rounds the computed timestamps for stability.
-- Attach the optional provider-ref ids when your rows expose them: `deviceId`, `groupId`, `checkTypeId`. They are what picker-authored group/device/check_type targeting predicates verify against — omit them and ref-id targeting silently matches nothing (found in adversarial review). `deviceId` additionally gates the `getMonitoredObject` read that powers the KANAP asset IP tiebreak.
+- Attach the optional provider-ref ids when your rows expose them: `deviceId`, `groupId`, `checkTypeId`. They are what picker-authored group/device/check_type targeting predicates verify against — omit them and ref-id targeting silently matches nothing (found in adversarial review). `deviceId` additionally gates the `getMonitoredObject` read that powers the Kadratis asset IP tiebreak.
 - `sourceUri` (deep link into the tool) and `message` (HTML-stripped, inert plain text) are required; `message: ''` when absent.
 - Normalize every timestamp to UTC ISO inside the adapter. PRTG returns server-local OLE dates; the server-timezone assumption is an explicit verify-on-live-instance TODO — resolve yours up front.
 

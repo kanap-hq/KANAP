@@ -5,7 +5,7 @@
 
 ## Overview
 
-Kanap now supports three appearance modes in the frontend:
+Kadratis now supports three appearance modes in the frontend:
 
 - `light`
 - `dark`

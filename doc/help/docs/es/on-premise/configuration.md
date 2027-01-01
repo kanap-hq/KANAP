@@ -592,15 +592,19 @@ Los valores predeterminados sirven para unas pocas decenas de usuarios. Para má
 - memoria: `API_WORKERS` × 0,4 GB para la API, más lo que use PostgreSQL si se ejecuta en el mismo servidor. 4 GB es el mínimo para cualquier servidor. Si [compila las imágenes usted mismo](installation.md#build-the-images-yourself), cuente 6 GB: compilar las dos imágenes a la vez ocupó unos 3,2 GB en su punto máximo;
 - conexiones: `API_WORKERS` × `DB_POOL_MAX` debe quedar por debajo del `max_connections` de PostgreSQL (100 por defecto) menos unas 15. La API lo comprueba al arrancar y escribe una advertencia en su registro cuando no cabe, con un valor que sí cabría.
 
-**Valores sugeridos.**
+**Valores sugeridos.** Para unas 50 personas trabajando a la vez, ejecute dos procesos de la API.
 
-| Usuarios trabajando a la vez | `API_WORKERS` | `DB_POOL_MAX` | Memoria del servidor (API + PostgreSQL) |
+| Personas trabajando a la vez | `API_WORKERS` | Memoria máxima del contenedor de la API | Origen de las cifras |
 |---|---|---|---|
-| Hasta 20 | 1 | 20 | 6 GB |
-| De 20 a 50 | 2 | 15 | 8 GB |
-| 50 o más | 4 | 10 | De 8 a 16 GB |
+| Hasta 50, solo peticiones cortas | 1 | 0,6 GB | Medido con 50 usuarios simulados |
+| Hasta 50, con importaciones, exportaciones o informes durante el día | 2 | 0,9 GB | Medido con 50 usuarios simulados, sin peticiones largas |
+| Más de 50 | 4 | 1,6 GB | Estimación. La memoria se midió con 50 usuarios simulados y no se probó ningún número mayor |
 
-Medido con 50 usuarios activos sobre 5000 líneas de presupuesto: abrir una línea tardó 100 ms (percentil 95) con un proceso, 83 ms con dos y 79 ms con cuatro, y como mucho se ejecutaron 8 consultas a la base de datos a la vez. Un segundo proceso permite que la API siga respondiendo a todos los demás durante una petición larga (una importación, una exportación, un informe). [Dimensionar la API](installation-kubernetes.md#size-the-api) da todas las cifras.
+La medición se hizo sobre 5000 líneas de presupuesto, en una sola máquina de 8 núcleos, con PostgreSQL junto a la API. Abrir una línea tardó 100 ms (percentil 95) con un proceso, 83 ms con dos y 79 ms con cuatro. El segundo proceso sirve para las peticiones largas (una importación, una exportación, un informe): mientras una se ejecuta, el otro proceso sigue respondiendo a todos los demás. [Dimensionar la API](installation-kubernetes.md#size-the-api) da todas las cifras y lo que la medición no cubre.
+
+**Conexiones.** Mantenga `DB_POOL_MAX` en su valor por defecto, 20. La medición usó este valor: como mucho hubo 22 conexiones abiertas a la vez y se ejecutaron 8 consultas a la base de datos a la vez. Cuatro procesos pueden abrir 80 conexiones, que caben en el límite por defecto de PostgreSQL. A partir de cinco procesos, baje `DB_POOL_MAX` o aumente `max_connections`.
+
+**Memoria del servidor.** La medición cubre solo el contenedor de la API. Para el servidor completo, 8 GB con PostgreSQL en la misma máquina es una estimación (véase [Requisitos previos](installation.md#requisitos-previos)). Las peticiones largas se suman a la memoria de la tabla.
 
 Mantenga `API_WORKERS` igual o por debajo del número de núcleos de CPU que el servidor asigna a Kadratis. Los cambios se aplican cuando el contenedor de la API se vuelve a crear (`docker compose -f infra/compose.onprem.yml up -d api`).
 

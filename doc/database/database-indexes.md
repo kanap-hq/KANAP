@@ -72,7 +72,7 @@ Expected result: five new indexes:
 
 ## Overview
 
-This document explains the database indexing strategy for KANAP's multi-tenant PostgreSQL database. The current focus is on a small, low-risk set of indexes that targets the most frequently executed OPEX and chargeback queries.
+This document explains the database indexing strategy for Kadratis's multi-tenant PostgreSQL database. The current focus is on a small, low-risk set of indexes that targets the most frequently executed OPEX and chargeback queries.
 
 ### Migration File
 

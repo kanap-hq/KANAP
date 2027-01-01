@@ -23,13 +23,15 @@ env:
   S3_FORCE_PATH_STYLE: "true"
 
 ingress:
-  className: nginx
+  className: my-ingress-class
   host: kadratis.company.com
-  # Uploads of up to 80 MB and requests of up to 300 s. With the ingress-nginx controller:
-  # annotations:
-  #   nginx.ingress.kubernetes.io/proxy-body-size: 80m
-  #   nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-  #   nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+  # Two requirements, with any ingress controller:
+  # - request bodies of up to 80 MB: loading a budget file sends up to 72 MB. A lower limit
+  #   answers 413 on the upload;
+  # - requests of up to 300 seconds, to send and to read: exports and imports can last several
+  #   minutes. A shorter delay answers 504 while the work is still running.
+  # Set them as the documentation of your controller says, here if it reads annotations.
+  annotations: {}
   tls:
     - secretName: kadratis-tls
       hosts: [kadratis.company.com]

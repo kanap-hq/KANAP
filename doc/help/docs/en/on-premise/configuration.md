@@ -592,15 +592,19 @@ The defaults suit a few dozen users. For more users at once, run several API pro
 - memory: `API_WORKERS` × 0.4 GB for the API, plus what PostgreSQL uses if it runs on the same server. 4 GB is the minimum for any server. If you [build the images yourself](installation.md#build-the-images-yourself), count 6 GB: building both images at once took about 3.2 GB at its peak;
 - connections: `API_WORKERS` × `DB_POOL_MAX` must stay under PostgreSQL's `max_connections` (100 by default) minus about 15. The API checks this at start and writes a warning in its log when it does not fit, with a value that would.
 
-**Suggested values.**
+**Suggested values.** For about 50 people working at the same time, run two API processes.
 
-| Users working at the same time | `API_WORKERS` | `DB_POOL_MAX` | Server memory (API + PostgreSQL) |
+| People working at the same time | `API_WORKERS` | Peak memory of the API container | Where the figures come from |
 |---|---|---|---|
-| Up to 20 | 1 | 20 | 6 GB |
-| 20 to 50 | 2 | 15 | 8 GB |
-| 50 and more | 4 | 10 | 8 to 16 GB |
+| Up to 50, short requests only | 1 | 0.6 GB | Measured with 50 simulated users |
+| Up to 50, with imports, exports or reports during the day | 2 | 0.9 GB | Measured with 50 simulated users, without long requests |
+| More than 50 | 4 | 1.6 GB | Estimate. The memory was measured with 50 simulated users, and no larger number was tried |
 
-Measured with 50 active users on 5,000 budget lines: opening a line took 100 ms (95th percentile) with one process, 83 ms with two and 79 ms with four, and at most 8 database queries ran at once. A second process keeps the API answering everyone else during a long request (an import, an export, a report). [Size the API](installation-kubernetes.md#size-the-api) gives the full figures.
+The measure ran on 5,000 budget lines, on one machine of 8 cores, with PostgreSQL beside the API. Opening a line took 100 ms (95th percentile) with one process, 83 ms with two and 79 ms with four. The second process is there for long requests (an import, an export, a report): while one runs, the other process keeps answering everyone else. [Size the API](installation-kubernetes.md#size-the-api) gives the full figures and what the measure leaves out.
+
+**Connections.** Keep `DB_POOL_MAX` at its default, 20. The measure ran with this value: at most 22 connections were open at once, and at most 8 queries ran at once. Four processes can open 80 connections, which fits PostgreSQL's default limit. With five processes or more, lower `DB_POOL_MAX` or raise `max_connections`.
+
+**Server memory.** The measure covers the API container only. For the whole server, 8 GB with PostgreSQL on it is an estimate (see [Prerequisites](installation.md#prerequisites)). Long requests add to the memory of the table.
 
 Keep `API_WORKERS` at or below the number of CPU cores the server gives Kadratis. Changes take effect when the API container is created again (`docker compose -f infra/compose.onprem.yml up -d api`).
 

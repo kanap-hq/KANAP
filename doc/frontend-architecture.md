@@ -11,7 +11,7 @@ Metadata
 - Tech: React + TypeScript (Vite) with MUI and AG Grid (community)
 - State & Data: TanStack Query for server data fetching/caching; Axios client (`src/api.ts`)
 - Layout: Top AppBar with a workspace toggle; permanent Drawer for navigation within the active workspace
-- Workspaces: Portfolio Management, IT Landscape, Budget Management, Master Data, and Admin (toggle in AppBar). The home page (`/`) renders a personal Dashboard (no tab highlighted). Admin pages are separate to reduce confusion and enable clear permissions.
+- Workspaces: IT Landscape, Portfolio Management, Knowledge, Budget Management, Master Data, and Admin (toggle in AppBar). The home page (`/`) renders a personal Dashboard (no tab highlighted). Admin pages are separate to reduce confusion and enable clear permissions.
 - Lists: Shared `ServerDataGrid` wrapper built on AG Grid provides server sort and per‑column floating filters (single condition). Default behavior uses infinite scroll; pages can opt into explicit server pagination (`enablePagination`) when needed for very large datasets (for example Audit Log with 100 rows per page). For entities with an enabled/disabled lifecycle, lists should expose a standard `Show: All / Enabled / Disabled` scope selector backed by the same `StatusState`/`disabled_at` helpers used server‑side, and keep the Status column hidden by default (available via the column chooser for advanced filtering).
 - Page chrome: `PageHeader` renders breadcrumbs and page title, with an actions slot for primary buttons. Admin pages display an "Admin" chip.
 
@@ -46,9 +46,9 @@ The app is configured as a Progressive Web App for a native-like experience when
 Note: No service worker or offline support is configured - the PWA setup focuses only on presentation (hiding address bar, proper icons, theme color).
 
 ## Navigation & IA
-- Workspace Toggle: AppBar segmented control is centered in the top bar, uses white styling, and navigates on click: `Portfolio → /portfolio`, `IT Landscape → /it`, `Budget Management → /ops`, `Master Data → /master-data`, `Admin → /admin`. The KANAP logo links to `/` (personal Dashboard). No tab is highlighted on the home page.
+- Workspace Toggle: AppBar segmented control is centered in the top bar, uses white styling, and navigates on click: `IT Landscape → /it`, `Portfolio → /portfolio`, `Knowledge → /knowledge`, `Budget Management → /ops`, `Master Data → /master-data`, `Admin → /admin`. The Kadratis logo links to `/` (personal Dashboard). No tab is highlighted on the home page.
 - Drawer: Shows only the routes for the active workspace; entries the user cannot at least read are hidden. Empty on the home page.
-- Routing: Explicit prefixes: `/portfolio/*` for Portfolio Management, `/ops/*` for Budget Management, `/it/*` for IT Landscape, `/master-data/*` for Master Data, and `/admin/*` for Admin. Home (`/`) renders the personal Dashboard directly.
+- Routing: Explicit prefixes: `/it/*` for IT Landscape, `/portfolio/*` for Portfolio Management, `/knowledge/*` for Knowledge, `/ops/*` for Budget Management, `/master-data/*` for Master Data, and `/admin/*` for Admin. Home (`/`) renders the personal Dashboard directly.
 
 **See:** [page-and-feature-overview.md](page-and-feature-overview.md) for comprehensive page inventory with routes, purposes, and permission requirements.
 

@@ -1,21 +1,21 @@
 # Plaid Architecture
 
 Metadata
-- Purpose: Explain how Plaid is implemented as KANAP's AI agent and agentic control plane
+- Purpose: Explain how Plaid is implemented as Kadratis's AI agent and agentic control plane
 - Audience: Engineers, architects, technical IT leaders
 - Status: current
 - Owner: Engineering
 - Last Updated: 2026-06-13
 
 **Related Documentation**:
-- [architecture.md](architecture.md) - Overall KANAP architecture, tenancy, RLS, and runtime model
+- [architecture.md](architecture.md) - Overall Kadratis architecture, tenancy, RLS, and runtime model
 - [features/components/plaid-read-coverage-review.md](features/components/plaid-read-coverage-review.md) - Plaid read coverage
 
 ---
 
 ## Summary
 
-Plaid is the native AI agent in KANAP. It uses the governed IT system of record
+Plaid is the native AI agent in Kadratis. It uses the governed IT system of record
 as its context, exposes typed tools to the model, executes those tools through
 tenant-scoped services, and gates mutations through durable previews and
 approvals. The control-plane layer records runs, steps, tool executions,
@@ -26,7 +26,7 @@ across the IT environment.
 ## Core Idea
 
 An IT agent is only dependable when it can reason from a trustworthy source of
-truth. KANAP is that source of truth: budgets, applications, assets, interfaces,
+truth. Kadratis is that source of truth: budgets, applications, assets, interfaces,
 connections, projects, requests, tasks, suppliers, contracts, locations, and
 knowledge all live in one tenant-isolated model.
 
@@ -40,13 +40,13 @@ grounded, scoped, reviewable, and auditable.
 
 ```mermaid
 flowchart TD
-  User[User in KANAP chat] --> Chat[AiChatController]
+  User[User in Kadratis chat] --> Chat[AiChatController]
   Chat --> Orchestrator[AiChatOrchestratorService]
   Orchestrator --> Provider[LLM provider adapter]
   Provider --> Orchestrator
   Orchestrator --> Dispatcher[AiCapabilityDispatcherService]
   Dispatcher --> Registry[AiCapabilityRegistry]
-  Registry --> DomainTools[AiToolRegistry and KANAP services]
+  Registry --> DomainTools[AiToolRegistry and Kadratis services]
   Registry --> Providers[Provider capability contracts]
   Registry --> ExternalMcp[External MCP bridge]
   Dispatcher --> Runs[(ai_runs / ai_run_steps / ai_tool_executions)]
@@ -61,7 +61,7 @@ flowchart TD
 ```
 
 The same dispatcher path is used from chat and MCP in the current
-implementation. Chat can use read and write-preview capabilities. KANAP MCP
+implementation. Chat can use read and write-preview capabilities. Kadratis MCP
 only exposes read-only capabilities today.
 
 ## Chat Runtime
@@ -125,7 +125,7 @@ The query executor strips internal fields such as tenant IDs, object keys, file
 paths, secrets, tokens, API keys, and encrypted fields before returning detail
 payloads to the model.
 
-## KANAP Data Tools
+## Kadratis Data Tools
 
 Plaid can currently read these entity families:
 
@@ -524,13 +524,13 @@ words: `vulnerability_alerts` points to `set_technology_vulnerability_alerts`,
 and an attachment names the Relations tab.
 
 The catalog comes first. Before a free entry, the preparation looks for the
-KANAP catalog entry whose name equals the requested name, without case, and the
+Kadratis catalog entry whose name equals the requested name, without case, and the
 tenant has not adopted. When it finds one, the preview is an adoption: the card
-says "adopted from the KANAP catalog" and the number of versions with the range
+says "adopted from the Kadratis catalog" and the number of versions with the range
 of their end-of-support dates; the family it writes is a field of its own, with
 the code the frontend localises. When a hand-typed record of that name exists
 without a catalog key, the preview is a completion: the card says "completes
-TEC-12 with the KANAP catalog" and lists what the adoption adds (the catalog
+TEC-12 with the Kadratis catalog" and lists what the adoption adds (the catalog
 key, the missing version labels, the description when the record has none), and
 the target is that record. A same-name technology with no exact catalog entry is
 refused with its `TEC-n`; a name without an exact entry but with entries that
@@ -1203,7 +1203,7 @@ Live write-preview coverage includes:
 - financial plan writes for budget line versions, amounts, and allocations
 - project and request costs (`set_cost_share`, `add_cost_item`, at
   `portfolio_costs:member`, see "Project and request costs")
-- GLPI ticket import into a KANAP task
+- GLPI ticket import into a Kadratis task
 - the import of an attached spreadsheet (`prepare_import_mapping`, after
   `describe_import_template`): the card holds the column mapping and the
   import's check of the file, and approving it runs the import of the screens
@@ -1628,7 +1628,7 @@ audit rows use `source: ai_chat` and the preview ID as `sourceRef`.
 
 ## MCP Exposure
 
-KANAP exposes an MCP endpoint at `POST /ai/mcp` using stateless Streamable HTTP.
+Kadratis exposes an MCP endpoint at `POST /ai/mcp` using stateless Streamable HTTP.
 MCP API keys can be sent as `Authorization: Bearer <key>` or `x-api-key`.
 
 Current MCP behavior is deliberately read-only:
@@ -1640,7 +1640,7 @@ Current MCP behavior is deliberately read-only:
 - API key policy enforces `mcp_max_effect = read`
 - `AiMcpExposureService` only exposes capabilities whose effect is `read`,
   default approval is `none`, and MCP exposure is marked read-only
-- `initialize` returns the KANAP version and short `instructions` (read only,
+- `initialize` returns the Kadratis version and short `instructions` (read only,
   the person's rights, how to search, the families the server does not read)
 - refusals: an unknown tool name is a JSON-RPC `-32602`; a known tool the call
   may not run (write tool, key policy, web search off, missing read right) is a
@@ -1717,7 +1717,7 @@ capability declares:
 - evidence persistence and redaction rules
 - timeout, retry, idempotency, rollback, and MCP exposure metadata
 
-`AiCapabilityRegistry` wraps existing KANAP AI tools as compatibility
+`AiCapabilityRegistry` wraps existing Kadratis AI tools as compatibility
 capabilities and also registers provider capability contracts for monitoring,
 ticketing, virtualization, directory, automation, and external MCP tools.
 `AiCapabilityDispatcherService` validates inputs, enforces surface and approval
@@ -1757,7 +1757,7 @@ Each agent carries a knowledge-and-web-sources policy on its scope configuration
 separate from the tenant-wide AI settings. The policy controls where the agent
 looks for answers when it triages work:
 
-- **KANAP knowledge** can be on or off. When on, the agent searches either every
+- **Kadratis knowledge** can be on or off. When on, the agent searches either every
   knowledge library it may read or a chosen subset. A chosen subset is always
   intersected with the libraries the agent's configuring administrator can read,
   so scoping an agent down never widens its access. When off, the orchestrator
@@ -1783,7 +1783,7 @@ looks for answers when it triages work:
   built from the same items, while the conversation gate and the run record
   read the whole thread.
 
-When both run, **KANAP knowledge always takes precedence.** Web search runs
+When both run, **Kadratis knowledge always takes precedence.** Web search runs
 through a governed internal `web_search` capability whose `provider_kind` is
 `web`, so the dispatcher grades its evidence as `external` trust — never the
 `system` trust reserved for `kanap_domain` providers — and web findings can never
@@ -1949,15 +1949,15 @@ There are three different states to keep separate:
 
 | Area | Current state |
 | --- | --- |
-| GLPI ticket import | Live. Plaid can import one GLPI ticket by numeric ID into one KANAP task, including public followups and inline images where possible, after preview approval. |
+| GLPI ticket import | Live. Plaid can import one GLPI ticket by numeric ID into one Kadratis task, including public followups and inline images where possible, after preview approval. |
 | Public web search | Live when a web search key is configured (`BRAVE_SEARCH_API_KEY`, else the installation's AI settings). Two surfaces share that readiness gate: the Plaid chat `web_search` tool (also gated by the tenant chat web-search toggle) and the per-agent control-plane `web_search` capability (gated by each agent's own web-search setting, independent of the chat toggle). Queries are sanitized to strip internal identifiers before they leave the control plane. |
 | Provider contracts | Live as capability contracts and dispatcher paths for monitoring, ticketing, virtualization, directory, and automation. |
 | In-tree provider implementations | Mock/contract implementations. Non-mock adapter configurations currently return unavailable in this control-plane build. |
-| External MCP bridge | Live as governed read-only snapshots and a mock transport for internal/scheduler/alert surfaces. Live external transports are not enabled, and external MCP bridge tools are not re-exported through KANAP MCP. |
+| External MCP bridge | Live as governed read-only snapshots and a mock transport for internal/scheduler/alert surfaces. Live external transports are not enabled, and external MCP bridge tools are not re-exported through Kadratis MCP. |
 | Automation catalog | Live control-plane machinery for allowlisted jobs, variable schemas, dry runs, approval-gated launch requests, idempotency, cooldowns, and output reads. Production launches are blocked in the current implementation. |
 | Live-readiness harness | Live test harness and safe target model for GLPI, PRTG, Nutanix, Active Directory, AWX dry-run, and GLPI sandbox-write scenarios. It is a gated readiness/contract mechanism, not a general production adapter claim. |
 
-This means KANAP already has the control-plane foundation for native IT
+This means Kadratis already has the control-plane foundation for native IT
 environment interaction, but public documentation should not imply that every
 monitoring, ticketing, collaboration, directory, virtualization, or automation
 platform is connected out of the box.
