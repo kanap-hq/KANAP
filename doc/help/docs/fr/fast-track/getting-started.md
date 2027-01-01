@@ -23,8 +23,8 @@ Kadratis est organisé autour d'une structure simple. La barre supérieure affic
 | Zone | Ce qu'elle contient |
 |------|---------------------|
 | **Tableau de bord** | Votre hub personnel : cliquez sur le logo Kadratis ou naviguez vers `/` |
-| **Portefeuille** | Tâches, Demandes, Projets, Planification, Rapports, Contributeurs |
 | **Cartographie** | Applications, Utilitaires, Interfaces, Carte des interfaces, Sites, Actifs, Technologies, Connexions, Carte des connexions, Vulnérabilités, Fins de support, Zones d'administration, Incidents, Import de l'inventaire, Paramètres (listes et Netbox) |
+| **Portefeuille** | Tâches, Demandes, Projets, Planification, Rapports, Contributeurs |
 | **Connaissances** | Documents et modèles avec workflows de revue |
 | **Budget** | OPEX, CAPEX, Contrats, Rapports, Administration (devises, colonnes budgétaires, opérations de gel et de copie) |
 | **Référentiel** | Sociétés, Départements, Centres de coûts, Fournisseurs, Contacts, Plans comptables, Calendriers de jours ouvrés, Dimensions analytiques, Processus métier |

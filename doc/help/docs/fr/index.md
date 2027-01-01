@@ -31,16 +31,6 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 
 - [Tableau de bord](my-dashboard.md): Vue d'ensemble personnelle avec des tuiles configurables et la section Budget (cliquez sur le logo Kadratis)
 
-### Gestion du portefeuille
-
-- [Tâches](tasks.md): Suivez les actions et les relances
-- [Demandes](portfolio-requests.md): Capturez et évaluez les initiatives entrantes
-- [Projets](portfolio-projects.md): Gérez les projets approuvés de bout en bout
-- [Planification](portfolio-planning.md): Comparer les dates et la charge des projets
-- [Contributeurs](portfolio-team-members.md): Suivez les compétences, les équipes et la capacité
-- [Rapports](portfolio-reporting.md): Rapports de capacité et de charge de travail
-- [Paramètres](portfolio-settings.md): Configurez les critères, les équipes et l'évaluation
-
 ### Cartographie
 
 **Applications**
@@ -70,6 +60,16 @@ Dix minutes par parcours, avec l'exemple Fromage & Co ou avec vos données :
 - [Import de l'inventaire](inventory-import.md): Apportez les logiciels de vos serveurs avec leur version exacte, répondez à quelques questions, puis mettez à jour Kadratis
 - [Paramètres de la cartographie](it-ops-settings.md): Configurez les valeurs des listes déroulantes et les catalogues
 - [Synchronisation Netbox](netbox.md): Maintenez vos actifs alignés sur votre inventaire Netbox, à vérifier dans **Import de l'inventaire**
+
+### Gestion du portefeuille
+
+- [Tâches](tasks.md): Suivez les actions et les relances
+- [Demandes](portfolio-requests.md): Capturez et évaluez les initiatives entrantes
+- [Projets](portfolio-projects.md): Gérez les projets approuvés de bout en bout
+- [Planification](portfolio-planning.md): Comparer les dates et la charge des projets
+- [Contributeurs](portfolio-team-members.md): Suivez les compétences, les équipes et la capacité
+- [Rapports](portfolio-reporting.md): Rapports de capacité et de charge de travail
+- [Paramètres](portfolio-settings.md): Configurez les critères, les équipes et l'évaluation
 
 ### Connaissances
 
