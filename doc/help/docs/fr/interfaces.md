@@ -50,7 +50,7 @@ Recherchez une application, un libellé de flux, un nom de job, un titre de règ
 
 **Colonnes supplémentaires** (via le sélecteur de colonnes) :
 
-- **Processus métier** : Processus métier lié
+- **Processus métier** : Processus métier lié. Sans la lecture des processus métier, une interface qui en a un affiche **Valeur que vous ne pouvez pas afficher**, et la colonne n'a ni filtre ni tri
 - **Code d'interface** : Votre propre code court, s'il est renseigné
 - **Type d'interface** : Votre propre classement de l'interface
 - **Catégorie de données** : Type de données transférées
@@ -142,7 +142,7 @@ Le panneau latéral reste visible sur chaque onglet. Cliquez sur son onglet **Pr
 - **Référence** : Attribuée par Kadratis, en lecture seule
 - **Code d'interface** : Votre propre code court
 - **Sociétés** : Les sociétés que sert l'interface. Voir [Sociétés d'une interface](#companies-of-an-interface)
-- **Processus métier** : Lien vers un processus métier du référentiel
+- **Processus métier** : Lien vers un processus métier du référentiel. Le choisir demande la lecture des processus métier : sans elle, le champ affiche **Valeur que vous ne pouvez pas afficher** quand un processus est défini, et l'enregistrement de l'interface conserve ce processus
 - **Cycle de vie**
 - **Créé le** et **Mis à jour le** : Dates en lecture seule
 

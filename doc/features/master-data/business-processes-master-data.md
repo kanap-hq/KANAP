@@ -102,7 +102,7 @@ Code: `backend/src/business-processes/business-process-tree.ts`.
 - **Reader (`business_processes:reader`)**
   - `GET /business-processes`, `/business-processes/ids`, `/business-processes/tree`, `/business-processes/:id`
   - `GET /business-processes/:id/applications` (the list is empty without `applications:reader`)
-  - Pickers on other pages use `GET /business-processes/lookup`, open to the roles that pick a process. Each option is the path (`Parent › Child`, searched, so a parent's name finds the child). The chosen value keeps the name, with the path as a tooltip.
+  - Pickers on other pages use `GET /business-processes/lookup`, open to the readers of the business processes: a page that links a process shows it, and offers to change it, to them only. Each option is the path (`Parent › Child`, searched, so a parent's name finds the child). The chosen value keeps the name, with the path as a tooltip.
 
 - **Member (`business_processes:member`)**
   - All reader capabilities, plus:
@@ -217,7 +217,7 @@ Endpoints: `/business-processes/export` and `/business-processes/import` (admin)
 
 Business Processes are reused where end-to-end processes matter: applications (`application_business_processes`), interfaces (`interfaces.business_process_id`) and portfolio requests (`portfolio_request_business_processes`).
 
-1. **Reference by ID.** Store the process id on the domain table, never the name. Use `GET /business-processes/lookup` for a picker. Use `GET /business-processes/tree` when the picker should show the hierarchy.
+1. **Reference by ID.** Store the process id on the domain table, never the name. Use `GET /business-processes/lookup` for a picker, shown to the readers of the business processes. Use `GET /business-processes/tree` when the picker should show the hierarchy.
 2. **Hierarchy.** A link names one process, at any level. Reports that group by a process choose their level themselves: the tree gives each node its `path` and `path_ids`. Nothing rolls up automatically: a link on a sub-process is not a link on its parent.
 3. **Type.** `process_type` is a property of the process alone. Do not derive it from the parent.
 4. **Ownership.** Use `owner_user_id` and `it_owner_user_id` to route tasks, approvals and notifications. Edit ownership in the Business Process workspace only.

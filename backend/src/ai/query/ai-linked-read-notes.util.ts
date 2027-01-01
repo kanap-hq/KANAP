@@ -7,13 +7,14 @@ import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
  * The fields of a list or an aggregate that name another module's records (their column, their
  * filter, their sort and their group): the task's and the incident's linked applications, the
  * incident's count of tasks, and the phase and classification of the task's project, which follow a
- * Business Contributor's participation; the contract of a budget line, read
- * whole or not at all.
+ * Business Contributor's participation; the contract of a budget line and the
+ * business process of an interface, read whole or not at all.
  */
-const LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects' | 'tasks' | 'contracts'>>> = {
+const LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects' | 'tasks' | 'contracts' | 'business_processes'>>> = {
   tasks: { application: 'applications', phase: 'projects', project_stream: 'projects', project_category: 'projects' },
   incidents: { application: 'applications', task_count: 'tasks' },
   budget_lines: { contract: 'contracts' },
+  interfaces: { business_process: 'business_processes' },
 };
 
 /** The other names a call may give the linked application field (the registries' aliases). */

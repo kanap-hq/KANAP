@@ -86,7 +86,7 @@ export class InterfacesController {
     if (usageReader) {
       return this.svc.list(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
     }
-    return this.svc.list(query, { manager: ctx.manager });
+    return this.svc.list(query, { manager: ctx.manager, reader: ctx });
   }
 
   @UseGuards(PermissionGuard)
@@ -102,7 +102,7 @@ export class InterfacesController {
     if (usageReader) {
       return this.svc.listIds(query, { manager: ctx.manager, usageReader, interfaceInstanceSelection: instanceSelection(query) });
     }
-    return this.svc.listIds(query, { manager: ctx.manager });
+    return this.svc.listIds(query, { manager: ctx.manager, reader: ctx });
   }
 
   // Declared before ':id', which would otherwise take 'filter-values' for an id.
@@ -111,7 +111,7 @@ export class InterfacesController {
   @Get('filter-values/business-processes')
   async businessProcessFilterValues(@Tenant() ctx: TenantRequest) {
     await this.assertUnrestrictedApplicationReader(ctx);
-    return this.svc.businessProcessFilterValues({ manager: ctx.manager });
+    return this.svc.businessProcessFilterValues({ manager: ctx.manager, reader: ctx });
   }
 
   @UseGuards(PermissionGuard)
@@ -453,7 +453,7 @@ export class InterfacesController {
     @Tenant() ctx: TenantRequest,
   ) {
     await this.assertUnrestrictedApplicationReader(ctx);
-    return this.svc.get(id, query, { manager: ctx.manager, usageReader: detailReader(query, ctx) });
+    return this.svc.get(id, query, { manager: ctx.manager, reader: ctx, usageReader: detailReader(query, ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -480,7 +480,7 @@ export class InterfacesController {
     @Body() body: CreateInterfaceInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    const created = await this.svc.create(body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, { manager: ctx.manager });
+    const created = await this.svc.create(body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, { manager: ctx.manager, reader: ctx });
     return withCreationToken('interfaces', created, ctx);
   }
 
@@ -572,7 +572,7 @@ export class InterfacesController {
     @Body() body: UpdateInterfaceInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.update(id, body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, { manager: ctx.manager });
+    return this.svc.update(id, body as Record<string, unknown>, ctx.tenantId, ctx.userId || null, { manager: ctx.manager, reader: ctx });
   }
 
   @UseGuards(PermissionGuard)

@@ -50,7 +50,7 @@ Busque una aplicación, la etiqueta de un flujo, el nombre de un trabajo, el tí
 
 **Columnas adicionales** (mediante el selector de columnas):
 
-- **Proceso de negocio**: Proceso de negocio vinculado
+- **Proceso de negocio**: Proceso de negocio vinculado. Sin lectura de los procesos de negocio, una interfaz que tiene uno muestra **Valor que no puede ver**, y la columna no tiene filtro ni orden
 - **Código de interfaz**: Su propio código corto, si lo ha definido
 - **Tipo de interfaz**: Su propia clasificación de la interfaz
 - **Categoría de datos**: Tipo de datos transferidos
@@ -142,7 +142,7 @@ El panel lateral permanece visible en cada pestaña. Haga clic en su pestaña **
 - **Referencia**: Asignada por Kadratis, de solo lectura
 - **Código de interfaz**: Su propio código corto
 - **Empresas**: Las empresas a las que sirve la interfaz. Consulte [Empresas de una interfaz](#companies-of-an-interface)
-- **Proceso de negocio**: Vínculo a un proceso de negocio de los datos maestros
+- **Proceso de negocio**: Vínculo a un proceso de negocio de los datos maestros. Elegirlo requiere la lectura de los procesos de negocio: sin ella, el campo muestra **Valor que no puede ver** cuando hay un proceso definido, y al guardar la interfaz ese proceso se conserva
 - **Ciclo de vida**
 - **Creado el** y **Actualizado el**: Fechas de solo lectura
 

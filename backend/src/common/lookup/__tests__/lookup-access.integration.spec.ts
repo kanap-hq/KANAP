@@ -60,8 +60,8 @@ function testPinnedLists() {
   assert.deepEqual(lookupReaders(ACCOUNT_LOOKUP_ACCESS), ['accounts', 'budget'].map(r), 'accounts: no reporting (no account picker there)');
   assert.deepEqual(lookupSearchers(ACCOUNT_LOOKUP_ACCESS), [r('accounts'), m('budget')]);
 
-  assert.deepEqual(lookupReaders(BUSINESS_PROCESS_LOOKUP_ACCESS), ['business_processes', 'portfolio_requests', 'applications'].map(r));
-  assert.deepEqual(lookupSearchers(BUSINESS_PROCESS_LOOKUP_ACCESS), [r('business_processes'), m('portfolio_requests'), m('applications')]);
+  assert.deepEqual(lookupReaders(BUSINESS_PROCESS_LOOKUP_ACCESS), [r('business_processes')], 'processes: their readers only, as the pages that link one');
+  assert.deepEqual(lookupSearchers(BUSINESS_PROCESS_LOOKUP_ACCESS), [r('business_processes')]);
 
   assert.deepEqual(lookupReaders(CONTRACT_LOOKUP_ACCESS), ['contracts', 'infrastructure'].map(r), 'contracts: no budget (a line shows its contracts to their readers only)');
   assert.deepEqual(lookupSearchers(CONTRACT_LOOKUP_ACCESS), [r('contracts'), m('infrastructure')]);
@@ -206,10 +206,11 @@ async function testReaderVersusEditor() {
       ['budget member', { budget: 'member' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'search', [ACCOUNTS.name]: 'search', [CONTRACTS.name]: 'none', [PROCESSES.name]: 'none' }],
       ['infrastructure reader', { infrastructure: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [CONTRACTS.name]: 'ids', [ACCOUNTS.name]: 'none' }],
       ['infrastructure member', { infrastructure: 'member' }, { [SUPPLIERS.name]: 'search', [CONTRACTS.name]: 'search' }],
-      ['applications reader', { applications: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [PROCESSES.name]: 'ids', [CONTRACTS.name]: 'none' }],
-      ['applications member', { applications: 'member' }, { [SUPPLIERS.name]: 'search', [PROCESSES.name]: 'search' }],
-      ['requests reader', { portfolio_requests: 'reader' }, { [USERS.name]: 'search', [PROCESSES.name]: 'ids' }],
-      ['requests member', { portfolio_requests: 'member' }, { [PROCESSES.name]: 'search' }],
+      ['applications reader', { applications: 'reader' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'ids', [PROCESSES.name]: 'none', [CONTRACTS.name]: 'none' }],
+      ['applications member', { applications: 'member' }, { [SUPPLIERS.name]: 'search', [PROCESSES.name]: 'none' }],
+      ['requests reader', { portfolio_requests: 'reader' }, { [USERS.name]: 'search', [PROCESSES.name]: 'none' }],
+      ['requests member', { portfolio_requests: 'member' }, { [PROCESSES.name]: 'none' }],
+      ['business processes reader', { business_processes: 'reader' }, { [PROCESSES.name]: 'search', [USERS.name]: 'ids' }],
       ['contracts reader', { contracts: 'reader' }, { [CONTRACTS.name]: 'search', [USERS.name]: 'ids', [SUPPLIERS.name]: 'ids' }],
       ['contracts member', { contracts: 'member' }, { [USERS.name]: 'search', [SUPPLIERS.name]: 'search' }],
       ['incidents reader', { incidents: 'reader' }, { [USERS.name]: 'ids' }],
@@ -225,7 +226,7 @@ async function testReaderVersusEditor() {
       [
         'Business Contributor',
         { applications: 'reader', portfolio_projects: 'contributor', portfolio_requests: 'member', tasks: 'member', users: 'reader' },
-        { [SUPPLIERS.name]: 'ids', [USERS.name]: 'search', [PROCESSES.name]: 'search', [CONTRACTS.name]: 'none', [ACCOUNTS.name]: 'none' },
+        { [SUPPLIERS.name]: 'ids', [USERS.name]: 'search', [PROCESSES.name]: 'none', [CONTRACTS.name]: 'none', [ACCOUNTS.name]: 'none' },
         'Business Contributor',
       ],
     ];

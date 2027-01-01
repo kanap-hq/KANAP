@@ -50,7 +50,7 @@ Search for an application, a flow label, a job name, a mapping rule title or a m
 
 **Additional columns** (via column chooser):
 
-- **Business process**: Linked business process
+- **Business process**: Linked business process. Without a read of the business processes, an interface that has one shows **Value you cannot view**, and the column has no filter or sort
 - **Interface code**: Your own short code, when set
 - **Interface type**: Your own classification of the interface
 - **Data category**: Type of data being transferred
@@ -142,7 +142,7 @@ The side panel stays visible across every tab. Click its **Properties** tab to c
 - **Reference**: Assigned by Kadratis, read-only
 - **Interface code**: Your own short code
 - **Companies**: The companies the interface serves. See [Companies of an interface](#companies-of-an-interface)
-- **Business process**: Link to a business process from master data
+- **Business process**: Link to a business process from master data. Choosing one needs a read of the business processes: without it, the field shows **Value you cannot view** when a process is set, and saving the interface keeps that process
 - **Lifecycle**
 - **Created on** and **Updated on**: Read-only dates
 

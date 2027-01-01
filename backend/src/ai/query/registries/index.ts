@@ -202,6 +202,9 @@ const COMPANIES_OF_APPLICATIONS_WITHHELD = 'The companies of applications are re
   + 'Tell them the companies of the applications are not available to them, and never report an application as of the whole group or not.';
 const COMPANIES_OF_INTERFACES_WITHHELD = 'The companies of interfaces are read with the right on companies at reader level, and this person does not have it. '
   + 'Tell them the companies of the interfaces are not available to them, and never report an interface as without a company, restricted or not.';
+/** Said of a list and of an interface's detail (`ai-interface-detail.ts`). */
+export const PROCESS_OF_INTERFACES_WITHHELD = 'The business process of an interface is read with the right on business processes at reader level, and this person does not have it. '
+  + 'Tell them the business processes of the interfaces are not available to them, and never report an interface as without a business process.';
 const COMPANIES_OF_ASSETS_WITHHELD = 'The companies an asset serves are read with the right on companies at reader level, and this person does not have it. '
   + 'Tell them the companies the servers serve are not available to them, and never report a server as serving no company.';
 const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { family: AiQueryEntityType; reason: string }>>> = {
@@ -209,6 +212,7 @@ const RIGHT_GATED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, { fam
     served_companies: { family: 'companies', reason: COMPANIES_OF_ASSETS_WITHHELD },
   },
   interfaces: {
+    business_process: { family: 'business_processes', reason: PROCESS_OF_INTERFACES_WITHHELD },
     companies: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
     restricted_companies: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },
     companies_out_of_rule: { family: 'companies', reason: COMPANIES_OF_INTERFACES_WITHHELD },

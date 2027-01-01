@@ -11,8 +11,8 @@ vi.mock('react-i18next', () => {
 vi.mock('../../i18n', () => ({ default: { t: (key: string) => key, language: 'en' }, resolveSupportedLocale: () => 'en' }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 // Every right by default; a test takes the Applications member level or gives a Business Contributor profile.
-const auth = vi.hoisted(() => ({ admin: true, member: true, profile: undefined as { role?: string } | undefined }));
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (_module: string, level: string) => level === 'admin' ? auth.admin : level !== 'member' || auth.member, profile: auth.profile }) }));
+const auth = vi.hoisted(() => ({ admin: true, member: true, processes: true, profile: undefined as { role?: string } | undefined }));
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ hasLevel: (module: string, level: string) => module === 'business_processes' ? auth.processes : level === 'admin' ? auth.admin : level !== 'member' || auth.member, profile: auth.profile }) }));
 vi.mock('../../components/PageHeader', () => ({ default: ({ actions }: { actions?: React.ReactNode }) => <>{actions}</> }));
 vi.mock('../../components/DeleteSelectedButton', () => ({ default: () => null }));
 vi.mock('../../api', () => ({ default: { get: vi.fn(async (url: string) => ({ data: url.endsWith('/duplicate/options') ? { fingerprint: 'copy', companies: [] } : [] })), post: vi.fn() } }));
@@ -78,6 +78,20 @@ describe('InterfacesPage', () => {
       { value: 'false', label: 'enums.yesNo.no' },
     ]);
     expect(typeof column('business_process_id').filterParams?.getValues).toBe('function');
+  });
+
+  it('names, filters and sorts the business process for its readers only', () => {
+    auth.processes = false;
+    try {
+      render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
+      const column = lastProps().columns.find((c) => c.field === 'business_process_id') as any;
+      expect(column).toMatchObject({ filter: false, sortable: false });
+      expect(column.valueFormatter({ data: { business_process_hidden: true } })).toBe('common:selects.valueUnavailable');
+      expect(column.valueFormatter({ data: {} })).toBe('');
+      expect(column.valueFormatter({ data: { business_process_name: 'Billing' } })).toBe('Billing');
+    } finally {
+      auth.processes = true;
+    }
   });
 
   it('shows the route and filters each middleware application by reference, including namesakes', async () => {

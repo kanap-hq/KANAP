@@ -16,6 +16,7 @@ import { unnamedInstanceText } from '../ai-write-texts';
 import { computedLifecycle } from '../../interfaces/interface-exchange';
 import { readInterfaceInstanceTitles } from '../mutation/ai-interface-instance-titles';
 import type { AiWithheldField } from './ai-filter.types';
+import { PROCESS_OF_INTERFACES_WITHHELD } from './registries';
 import { readJobMessages } from '../../interface-bindings/interface-job-writes';
 import { nameJobs, treatmentAccess } from '../../interface-bindings/interface-treatments';
 import type { InterfaceJob } from '../../interfaces/interface-jobs';
@@ -350,6 +351,7 @@ export async function aiInterfaceInstancesDetail(
   const shown = keptInstances.map((instance, owner) => (instance.binding_count > (shownOf.get(owner) ?? 0)
     ? { ...instance, bindings_not_shown: instance.binding_count - (shownOf.get(owner) ?? 0) } : instance));
   const withheld: AiWithheldField[] = [];
+  if (row.business_process_hidden) withheld.push({ field: 'business_process', reason: PROCESS_OF_INTERFACES_WITHHELD });
   if (!readsCompanies && all.length) withheld.push(AI_INTERFACE_INSTANCE_COMPANIES_WITHHELD, AI_DEPLOYMENT_COMPANIES_WITHHELD);
   if (links.withheld) withheld.push(AI_INTERFACE_NETWORK_LINKS_WITHHELD);
   if (shownJobs.some((job) => job.runs_on === null)) withheld.push(AI_INTERFACE_JOB_SERVER_WITHHELD);

@@ -136,10 +136,13 @@ export const ACCOUNT_LOOKUP_ACCESS: LookupAccess = {
   pickers: [at('budget', 'member')],
 };
 
-/** Business processes: picked on a request's analysis and on interfaces (applications area). */
+/**
+ * Business processes: the pages that link one (a request's analysis, an interface, an application)
+ * show it to the readers of the processes only: they search with their own right.
+ */
 export const BUSINESS_PROCESS_LOOKUP_ACCESS: LookupAccess = {
   own: 'business_processes',
-  pickers: [at('portfolio_requests', 'member'), at('applications', 'member')],
+  pickers: [],
 };
 
 /**
