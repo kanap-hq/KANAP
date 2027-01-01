@@ -7,9 +7,8 @@ import { withRlsDisabled } from '../migration-rls';
 import { assertThrowawayConnection, assertThrowawayDatabase } from './throwaway-database';
 
 // `withRlsDisabled`, the helper of the migrations, on a real database: the error of the migration
-// always comes out, and the row level security found comes back, by the helper outside a transaction
-// (also when the function leaves behind a transaction of its own) and with the rollback inside one
-// that the error aborted.
+// always comes out, and the row level security found comes back. The helper runs in the caller's
+// transaction, or in one of its own: no other session ever sees a table without its protection.
 
 const SPEC = 'migration-rls.integration.spec.ts';
 const FIRST = 'zz_migration_rls_first';
@@ -30,9 +29,24 @@ const failingRepair = (runner: QueryRunner) => () => runner.query(`INSERT INTO $
 const REPAIR_ERROR = /violates check constraint "zz_migration_rls_positive"/;
 
 async function testSuccess(runner: QueryRunner) {
-  const seen = await withRlsDisabled(runner, TABLES, () => protections(runner));
-  assert.deepEqual(seen, { [FIRST]: 'forced', [SECOND]: '' }, 'off while the function runs');
-  assert.deepEqual(await protections(runner), PROTECTED, 'back after it');
+  const other = dataSource.createQueryRunner();
+  try {
+    const [seen, elsewhere] = await withRlsDisabled(runner, TABLES, async () => {
+      await runner.query(`INSERT INTO ${FIRST} (n) VALUES (1)`);
+      return [await protections(runner), await protections(other)];
+    });
+    assert.deepEqual(seen, { [FIRST]: 'forced', [SECOND]: '' }, 'off while the function runs');
+    assert.deepEqual(elsewhere, PROTECTED, 'and for its transaction alone');
+    assert.deepEqual(await protections(other), PROTECTED, 'back after it');
+    assert.equal(runner.isTransactionActive, false);
+    // The owner reads its table under FORCE: the row is counted without it.
+    await other.query(`ALTER TABLE ${FIRST} NO FORCE ROW LEVEL SECURITY`);
+    const [{ n }] = await other.query(`SELECT count(*)::int AS n FROM ${FIRST}`);
+    await other.query(`ALTER TABLE ${FIRST} FORCE ROW LEVEL SECURITY`);
+    assert.equal(n, 1, 'what the function wrote is kept');
+  } finally {
+    await other.release();
+  }
 }
 
 async function testFailureOutsideTransaction(runner: QueryRunner) {
@@ -78,7 +92,7 @@ async function testRestoreFailure(runner: QueryRunner) {
   }
 }
 
-/** The function opens a transaction and leaves it behind, aborted or not: RLS was switched off before it. */
+/** The function opens a transaction and leaves it behind, aborted or not. */
 async function testOwnTransactionLeftBehind(runner: QueryRunner) {
   const begin = { typeorm: () => runner.startTransaction(), sql: () => runner.query('BEGIN') };
   for (const [name, open] of Object.entries(begin)) {
