@@ -28,6 +28,7 @@ import { SpendBudgetOperationsService } from './spend-budget-operations.service'
 import type { BudgetOperationScope, CopyBudgetOperation } from './budget-copy';
 import type { BudgetColumn } from './amounts-write.util';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
+import { incidentViewerFromContext } from '../incidents/incident-visibility';
 import { assertCreationToken, withCreationToken } from '../common/creation/creation-routes';
 import { BUDGET_LINE_CREATION } from './budget-line-creation';
 
@@ -331,7 +332,7 @@ export class BudgetLinesController {
   @Get(':id/creation')
   async creationChanges(@Param('id') id: string, @Query('token') token: string, @Tenant() ctx: TenantRequest) {
     assertCreationToken(BUDGET_LINE_CREATION, id, token, ctx);
-    return this.svc.creationChanges(id, ctx.userId || '', { manager: ctx.manager as EntityManager });
+    return this.svc.creationChanges(id, ctx.userId || '', { manager: ctx.manager as EntityManager, viewer: incidentViewerFromContext(ctx) });
   }
 
   /**

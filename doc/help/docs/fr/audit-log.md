@@ -54,7 +54,7 @@ Les événements de connexion et de session sont supprimés après **365 jours**
   - Action
   - Source (`user`, `system`, `webhook`)
 - Ouvrir n'importe quelle ligne pour voir les détails complets :
-  - Pastilles de métadonnées (date, table, action, source, motif ou référence source, enregistrement, utilisateur)
+  - Pastilles de métadonnées (date, table, action, source, motif d'un événement de connexion, enregistrement, utilisateur). Pour un export ou un import, la liste remplace la table. La source nomme aussi un inventaire, le catalogue de technologies ou l'annuaire quand la modification en vient.
   - La fiche dans l'en-tête : sa référence métier et son nom (par exemple `SUP-25 Adobe` ou `APP-12 Atlas`), ou celui des deux qui est connu (pour une connexion d'intégration, le système qu'elle connecte). Une ligne qui appartient à une autre fiche, comme les rôles d'une personne ou la phase d'un projet, nomme cette fiche. Quand rien n'est connu, l'en-tête n'a pas de ligne de fiche
   - Un tableau des champs : **Champ**, **Avant** et **Après** pour une modification, **Champ** et **Valeur** pour toute autre entrée. Les noms des champs s'affichent dans votre langue quand ils sont connus. Les dates, les valeurs oui/non et les personnes s'affichent sous une forme lisible. Une fiche liée (un fournisseur, une source, une société) affiche sa référence et son nom quand vous pouvez lire son module, **Fiche supprimée** quand elle n'existe plus, et **Identifiant** sinon, avec la valeur dans une infobulle. Les champs techniques comme `id`, `tenant_id` et `updated_at` sont omis
   - Les paramètres se lisent sur une ligne par valeur, les parties du nom jointes par `›` (par exemple **Étiquettes › Budget** pour une colonne du budget). Une modification n'affiche que les valeurs qui ont changé. Dans une liste comme les paramètres de l'IT, une valeur ajoutée ou retirée affiche un tiret de l'autre côté. Un champ qui contient une liste d'entrées (les noms de CVE d'une technologie, les lignes chiffrées d'une colonne) affiche une entrée par ligne
@@ -76,7 +76,7 @@ Les événements de connexion et de session sont supprimés après **365 jours**
 - **ID enregistrement** : Identifiant de l'enregistrement affecté
 - **ID utilisateur** : UUID de l'utilisateur agissant
 - **Nom d'utilisateur** : Nom d'affichage de l'utilisateur agissant
-- **Réf. source** : Référence externe pour les modifications provenant de webhooks, ou motif d'une connexion refusée
+- **Réf. source** : D'où vient la modification, quand une synchronisation ou un inventaire l'a faite (par exemple l'annuaire Microsoft Entra), ou motif d'une connexion refusée. La référence technique figure dans l'export
 - **ID tenant** : Le tenant auquel cette entrée appartient
 
 ## Pagination
@@ -112,7 +112,7 @@ Les valeurs **Avant** et **Après** contiennent l'enregistrement complet tel qu'
 ## Comprendre la source et l'acteur
 
 - **Source = user** : modification déclenchée par l'action d'un utilisateur authentifié. Les événements de connexion, de session et d'export utilisent aussi cette source.
-- **Source = webhook** : modification déclenchée par un webhook externe (par exemple des événements de synchronisation de facturation). Utilisez **Réf. source** pour faire le lien avec les identifiants d'événements en amont.
+- **Source = webhook** : modification déclenchée par un webhook externe (par exemple des événements de synchronisation de facturation). La colonne `source_ref` de l'export contient la référence de l'événement en amont.
 - **Source = system** : processus interne de la plateforme, sans acteur utilisateur direct.
 
 Si un compte utilisateur n'est plus identifiable dans le contexte actuel, la colonne Utilisateur peut afficher un UUID de repli (`Inconnu (xxxx...)`) au lieu d'un nom.

@@ -1252,14 +1252,20 @@ export function auditRowField(row: Pick<AuditFieldRow, 'key' | 'field'>): string
 }
 
 /**
- * The rows in alphabetical order of their label, in the reader's language: accents and case do
- * not change the order.
+ * The order of an entry's fields, in the audit log and in a record's History alike: alphabetical on
+ * their label, in the reader's language. Accents and case do not change it, and two fields of one
+ * label follow their key.
  */
-export function sortAuditFields(fields: AuditFields, t: Translate, locale: string, table?: string): AuditFields {
+export function sortByFieldLabel<T>(items: readonly T[], locale: string, read: (item: T) => { label: string; key: string }): T[] {
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
-  const labelled = fields.rows.map((row) => ({ row, label: auditRowLabel(row, t, undefined, table) }));
-  labelled.sort((a, b) => collator.compare(a.label, b.label) || a.row.key.localeCompare(b.row.key));
-  return { ...fields, rows: labelled.map((entry) => entry.row) };
+  return items
+    .map((item) => ({ item, ...read(item) }))
+    .sort((a, b) => collator.compare(a.label, b.label) || a.key.localeCompare(b.key))
+    .map(({ item }) => item);
+}
+
+export function sortAuditFields(fields: AuditFields, t: Translate, locale: string, table?: string): AuditFields {
+  return { ...fields, rows: sortByFieldLabel(fields.rows, locale, (row) => ({ label: auditRowLabel(row, t, undefined, table), key: row.key })) };
 }
 
 /**

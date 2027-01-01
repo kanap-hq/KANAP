@@ -30,7 +30,7 @@ El historial lista una entrada por cambio, la más reciente arriba. Cada entrada
 - para el registro en sí, el evento: **Creado**, **Actualizado** o **Eliminado**; para sus partes, el título o el evento de la parte;
 - cada campo cambiado, con su valor antes y después (`antes → después`).
 
-Un cambio de importe indica el año, la columna y los valores antes y después.
+Un cambio de importe indica el año, la columna, el total del año antes y después, y los meses modificados. Los campos de una entrada siguen el orden alfabético de sus nombres, como en el [Registro de auditoría](audit-log.md).
 
 Un cambio hecho por Kad deja las mismas entradas que el mismo cambio hecho en la pantalla, marcadas **Kad para** la persona que lo aprobó. Cuando pide a Kad que deshaga un cambio, la reversión deja sus entradas de la misma manera.
 
@@ -61,6 +61,8 @@ Una columna restaurada los lista de la misma forma. Las entradas más antiguas t
 En los demás registros, el historial lista del mismo modo los vínculos y los elementos que contienen: líneas presupuestarias, aplicaciones, activos, contratos, miembros del equipo, contactos, dependencias, enlaces web, documentos integrados, archivos adjuntos, tareas, despliegues y puntuaciones por criterio.
 
 Un vínculo entre un proyecto o una solicitud y una aplicación, un activo o una línea presupuestaria, o entre una aplicación y una línea presupuestaria, aparece en el historial de ambos registros, sea cual sea aquel al que se añadió o del que se quitó. Un cambio de varios vínculos a la vez da a cada registro vinculado su propia entrada.
+
+Una tarea movida de un proyecto, un contrato, una línea presupuestaria o un incidente a otro aparece en el historial de ambos: retirada del primero, con el registro al que fue, y añadida al segundo, con el registro del que viene. Cuando uno de los dos es un incidente restringido que usted no puede ver, el historial del otro no muestra nada del traslado.
 
 Un cambio en un [trabajo de interfaz](interfaces.md#jobs) aparece en el historial de cada interfaz que lo usa. Un mensaje vinculado a un trabajo, o desvinculado, aparece en el historial de su interfaz.
 

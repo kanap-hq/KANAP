@@ -3,6 +3,7 @@ import { recordHistoryChildKind, recordHistoryEntry } from '../../audit/record-h
 import { auditPageQuery } from '../../audit/record-history/query';
 import { historyFields } from '../../audit/record-history/fields';
 import { deepEqual, isPlainObject } from '../../audit/record-history/values';
+import type { IncidentViewer } from '../../incidents/incident-visibility';
 import { creationCancelExpired } from './creation-token';
 import { assertNoCreationLinks } from './creation-links';
 import { lockInterfaceForRestriction } from '../../interfaces/interface-companies';
@@ -18,6 +19,8 @@ import { lockInterfaceForRestriction } from '../../interfaces/interface-companie
  * - `fields`: the distinct fields of the record that an update changed, among those its history
  *   shows (a hidden field such as a timestamp is no change of the person), less `ignoreFields`
  *   (a counter every save moves, beside the field the save changed);
+ * - with a `viewer`, the rows of an incident this person may not see are not counted, as their
+ *   history leaves them out;
  * - `children`: the child rows, by the child kind of the inventory (`instance`, `link`, `owner`...).
  */
 
@@ -53,12 +56,12 @@ export async function countChangesSinceCreation(
   tenantId: string,
   table: string,
   recordId: string,
-  options: { ignoreFields?: readonly string[] } = {},
+  options: { ignoreFields?: readonly string[]; viewer?: IncidentViewer } = {},
 ): Promise<CreationChanges> {
   const entry = recordHistoryEntry(table);
   if (!entry) throw new Error(`No record history entry for ${table}`);
   const id = recordId.toLowerCase();
-  const query = auditPageQuery(entry, tenantId, id, null, MAX_ROWS);
+  const query = auditPageQuery(entry, tenantId, id, null, MAX_ROWS, [], options.viewer);
   const rows: Row[] = await manager.query(query.sql, query.params);
   const ownLabels = new Set<string>(entry.auditLabels);
   const isOwn = (row: Row) => ownLabels.has(row.table_name) && String(row.record_id ?? '').toLowerCase() === id;
@@ -141,7 +144,7 @@ export function withChildCount(changes: CreationChanges, kind: string, total: nu
  * How many people other than `userId` wrote on the record or its children since its creation: the
  * audit rows its history reads (as `countChangesSinceCreation`, every row, in one query), from its
  * `create` row on, by a person (`user_id` set) who is not `userId`. A system write (no person) is
- * not counted.
+ * not counted. A row the person may not read counts: another person's work closes Cancel either way.
  */
 export async function countOtherAuthorsSinceCreation(
   manager: EntityManager,

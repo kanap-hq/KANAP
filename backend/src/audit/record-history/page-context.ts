@@ -17,7 +17,7 @@ import { historyFields } from './fields';
 import { BUDGET_NATURES, naturesAnd } from '../../spend/budget-nature';
 import { hasLevel } from '../../common/relations/relations-access';
 import { linkReference, valueName, type AuditRow, type PageContext } from './presenters';
-import { taskRelatedFamily } from './records/tasks';
+import { taskRelatedFamily, taskRelatedRecord } from './records/tasks';
 import { interfacesRecord } from './records/interfaces';
 import { requestAuditPayload } from './records/portfolio_requests';
 import { contactIds, isPlainObject, isUuid, linkSetIds, setStates } from './values';
@@ -264,7 +264,14 @@ function collectPageIds(rows: AuditRow[], entry: RecordHistoryRecord, recordId: 
       // Written from the contract, project or request: the record is the other object.
       addFamilyId({ ids }, kind, row.record_id);
     }
-    if (kind === 'task' && row.record_id) addFamilyId({ ids }, 'task', row.record_id);
+    if (kind === 'task' && row.record_id) {
+      addFamilyId({ ids }, 'task', row.record_id);
+      // A task moved from or to another record: that record.
+      for (const payload of payloads(row)) {
+        const other = isPlainObject(payload) ? taskRelatedRecord(payload) : null;
+        if (other && other.id !== recordId.toLowerCase()) addFamilyId({ ids }, other.family, other.id);
+      }
+    }
     // A process link is written from the process: `record_id` is the process. From a request,
     // `record_id` is the request and the payload the set of process ids.
     if (kind === 'business_process' && row.record_id) {

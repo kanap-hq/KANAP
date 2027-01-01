@@ -610,11 +610,38 @@ function testPeopleAndRoles() {
   console.log('  a person\'s roles, main role and data access, a role\'s rights and a Microsoft creation: OK');
 }
 
+/** A write that stores the twelve months for one changed names the month changed, beside the totals of the year. */
+function testAmountMonths() {
+  const months = (january: string, other: string) => Array.from({ length: 12 }, (_, i) => (
+    { period: `2027-${String(i + 1).padStart(2, '0')}-01`, planned: i === 0 ? january : other }
+  ));
+  const planned = (before: unknown, after: unknown) => presentItem(
+    row({ table_name: 'spend_amounts', action: 'update', before_json: before, after_json: after }), recordHistoryEntry('spend_items')!, context(new Map([[VERSION, { name: 'Y2027', year: 2027 }]]) as any),
+  ).changes.filter((change) => change.field === 'planned')
+    .map(({ before: from, after: to, months: named, wholeYear, monthlyOnly }) => ({ from, to, named, wholeYear, monthlyOnly }));
+  const none = { wholeYear: undefined, monthlyOnly: undefined };
+  // 12 x 100 once, on 1 January.
+  assert.deepEqual(planned([], months('1200.00', '0.00')), [{ from: '0.00', to: '1200.00', named: ['2027-01'], ...none }]);
+  assert.deepEqual(planned(months('0', '0'), months('1200', '0')), [{ from: '0.00', to: '1200.00', named: ['2027-01'], ...none }]);
+  // The other months keep their amounts: they count in the totals of the year and are not named.
+  assert.deepEqual(planned(months('100', '100'), months('250', '100')), [{ from: '1200.00', to: '1350.00', named: ['2027-01'], ...none }]);
+  // Every month changed: the whole year. Nothing changed: no entry.
+  const whole = planned(months('0', '0'), months('100', '100'));
+  assert.deepEqual([whole.length, whole[0]?.to, whole[0]?.wholeYear], [1, '1200.00', true]);
+  assert.deepEqual(planned(months('100', '100'), months('100', '100')), []);
+  // Moved from one month to another at the same total.
+  const [moved] = planned([{ period: '2027-01-01', planned: '100' }, { period: '2027-02-01', planned: '0' }, { period: '2027-03-01', planned: '5' }],
+    [{ period: '2027-01-01', planned: '0' }, { period: '2027-02-01', planned: '100' }, { period: '2027-03-01', planned: '5' }]);
+  assert.deepEqual([moved.monthlyOnly, moved.named, moved.from], [true, ['2027-01', '2027-02'], '105.00']);
+  console.log('  an amount names the months it changes: OK');
+}
+
 function run() {
   console.log('record history presenters');
   testPeopleAndRoles();
   testVulnerabilityBackToReview();
   testVersionYear();
+  testAmountMonths();
   testDimensionCreation();
   testCalcLineProperties();
   testCalcLinePairing();

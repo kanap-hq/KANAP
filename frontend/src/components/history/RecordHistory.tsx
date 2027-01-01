@@ -49,11 +49,17 @@ function isSettingsItem(item: HistoryEntryItem): item is SettingsHistoryItem {
 const PAGE_SIZE = 50;
 const QUERY_ROOT = RECORD_HISTORY_QUERY_ROOT;
 
+function LineSuffix({ suffix }: { suffix?: string[] }) {
+  if (!suffix || suffix.length === 0) return null;
+  return <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` (${suffix.join(', ')})`}</Box>;
+}
+
 function HistoryLineView({ line, separator }: { line: HistoryLine; separator: string }) {
   if (line.text) {
     return (
       <Box sx={{ mt: '2px', fontSize: 13, lineHeight: 1.5, color: 'kanap.text.primary', overflowWrap: 'anywhere' }}>
         {line.text}
+        <LineSuffix suffix={line.suffix} />
       </Box>
     );
   }
@@ -70,9 +76,7 @@ function HistoryLineView({ line, separator }: { line: HistoryLine; separator: st
         </>
       )}
       {line.after !== undefined && <Box component="span">{line.after}</Box>}
-      {line.suffix && line.suffix.length > 0 && (
-        <Box component="span" sx={{ color: 'kanap.text.tertiary' }}>{` (${line.suffix.join(', ')})`}</Box>
-      )}
+      <LineSuffix suffix={line.suffix} />
     </Box>
   );
 }

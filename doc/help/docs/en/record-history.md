@@ -30,7 +30,7 @@ The history lists one entry per change, the most recent at the top. Each entry s
 - for the record itself, the event: **Created**, **Updated** or **Deleted**; for its parts, the title or the event of the part;
 - each changed field, with its value before and after (`before → after`).
 
-A change of amount names the year, the column and the values before and after.
+A change of amount names the year, the column, the total of the year before and after, and the months that changed. The fields of an entry follow the alphabetical order of their names, as in the [Audit log](audit-log.md).
 
 A change made by Kad leaves the same entries as the same change made on the screen, marked **Kad for** the person who approved it. When you ask Kad to undo a change, the undo leaves its entries in the same way.
 
@@ -61,6 +61,8 @@ A restored column lists them the same way. Older entries show them too.
 On the other records, the history lists in the same way the links and parts they hold: budget lines, applications, assets, contracts, team members, contacts, dependencies, web links, embedded documents, attachments, tasks, deployments and criteria scores.
 
 A link between a project or a request and an application, an asset or a budget line, or between an application and a budget line, shows in the history of both records, whichever of the two it was added to or removed from. A change of several links at once gives each linked record its own entry.
+
+A task moved from one project, contract, budget line or incident to another shows in the history of both: removed from the first, with the record it went to, and added to the second, with the record it came from. When one of the two is a restricted incident you cannot see, the history of the other shows nothing of the move.
 
 A change to an [interface job](interfaces.md#jobs) shows in the history of each interface that uses it. A message linked to a job, or unlinked, shows in the history of its own interface.
 

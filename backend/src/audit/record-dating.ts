@@ -1,7 +1,7 @@
 import type { EntityManager } from 'typeorm';
 import { UPDATED_AT_TABLES } from '../common/updated-at.inventory';
 import { touchUpdatedAtMany } from '../common/updated-at-trigger';
-import { isAuditUuid } from './audit-parent-rules';
+import { isAuditUuid, leftTaskRecord } from './audit-parent-rules';
 import { RECORD_HISTORY, recordHistoryEntry, type RecordHistoryRecord } from './record-history.inventory';
 import { isHistoryEntry, presentItem, type AuditRow, type PageContext } from './record-history/presenters';
 import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
@@ -17,7 +17,8 @@ import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
  * - the record's own labels and its child labels declared `record`: the record named in `record_id`;
  * - the other child labels: the parent the row names (`parent_table` / `parent_id`);
  * - a child label declared `{ payloadKey }`: the record named by that key of the payload (`after`,
- *   else `before`).
+ *   else `before`);
+ * - a task moved to another record: the record it left too, named before the write.
  * `__tests__/updated-at.history.integration.spec.ts` compares this with the page query, label by
  * label. Only the tables of `common/updated-at.inventory.ts` are dated.
  *
@@ -35,6 +36,9 @@ import { RIGHT_CLOSED_AUDIT_LABELS } from './right-closed-labels';
  * is not dated by this one: the dating never adds a wait or a deadlock to the gesture. A record
  * held without being changed (a lock before a write, a budget operation holding its lines) keeps
  * its date while its history gains the entry: an accepted gap.
+ *
+ * A task moved between a confidential incident and another record does not date that other record
+ * (`confidentialMoves`).
  *
  * Under data-scoped access the statement runs with the writer's rights: a record the person may
  * only read (a line linked from an application) is not touched, and nothing fails.
@@ -124,18 +128,20 @@ export function unchangedAuditUpdate(row: Pick<AuditedRow, 'action' | 'before' |
 }
 
 /**
- * The records whose history page reads this row: the three branches of `auditPageQuery`, for every
+ * The records whose history page reads this row: the branches of `auditPageQuery`, for every
  * record of the inventory, whatever its table. The payload must be the stored one.
  */
 export function historyRecordsReading(row: AuditedRow): Array<{ entry: RecordHistoryRecord; id: string }> {
   const found: Array<{ entry: RecordHistoryRecord; id: string }> = [];
   const recordId = lowerUuid(row.recordId);
   const parentId = lowerUuid(row.parent?.id);
+  const left = leftTaskRecord(row);
   for (const entry of Object.values(RECORD_HISTORY) as RecordHistoryRecord[]) {
     const ids = new Set<string>();
     const read = Object.prototype.hasOwnProperty.call(entry.childReads ?? {}, row.table) ? entry.childReads![row.table] : undefined;
     if (recordId && (entry.auditLabels.includes(row.table) || read === 'record')) ids.add(recordId);
     if (parentId && row.parent?.table === entry.table && Object.prototype.hasOwnProperty.call(entry.children, row.table)) ids.add(parentId);
+    if (left?.table === entry.table && Object.prototype.hasOwnProperty.call(entry.children, row.table)) ids.add(left.id.toLowerCase());
     if (read && read !== 'record') {
       const named = lowerUuid(fieldOf(row.after ?? row.before, read.payloadKey));
       if (named) ids.add(named);
@@ -224,5 +230,35 @@ export function recordsToDate(rows: readonly AuditedRow[]): Map<string, string[]
  * transaction and tenant): one statement per table. Call it after the rows are written.
  */
 export async function dateHistoryRecords(manager: Pick<EntityManager, 'query'>, rows: readonly AuditedRow[]): Promise<void> {
-  for (const [table, ids] of recordsToDate(rows)) await touchUpdatedAtMany(manager, table, ids);
+  const silent = await confidentialMoves(manager, rows);
+  for (const [table, ids] of recordsToDate(rows.filter((row) => !silent.has(row)))) await touchUpdatedAtMany(manager, table, ids);
+  for (const [table, ids] of recordsToDate([...silent])) {
+    if (table === 'incidents' || table === 'tasks') await touchUpdatedAtMany(manager, table, ids);
+  }
+}
+
+/** The incident a task row names, before or after the write. */
+function incidentNamed(payload: unknown): string | null {
+  return fieldOf(payload, 'related_object_type') === 'incident' ? lowerUuid(fieldOf(payload, 'related_object_id')) : null;
+}
+
+/**
+ * The moves of a task between a confidential incident and another record. The history of that other
+ * record shows them to nobody outside the incident (`auditPageQuery`), and its date is read by
+ * everyone: as for a label closed by a right, it does not move. The incident and the task are dated.
+ */
+async function confidentialMoves(manager: Pick<EntityManager, 'query'>, rows: readonly AuditedRow[]): Promise<Set<AuditedRow>> {
+  const moves = new Map<AuditedRow, string[]>();
+  for (const row of rows) {
+    if (row.table !== 'tasks' || row.action !== 'update') continue;
+    const [before, after] = [incidentNamed(row.before), incidentNamed(row.after)];
+    if (before !== after) moves.set(row, [before, after].filter((id): id is string => id !== null));
+  }
+  if (moves.size === 0) return new Set();
+  const found: Array<{ id: string }> = await manager.query(
+    'SELECT id FROM incidents WHERE tenant_id = app_current_tenant() AND confidential AND id = ANY($1::uuid[])',
+    [Array.from(new Set([...moves.values()].flat()))],
+  );
+  const confidential = new Set(found.map((incident) => incident.id));
+  return new Set([...moves].filter(([, ids]) => ids.some((id) => confidential.has(id))).map(([row]) => row));
 }
