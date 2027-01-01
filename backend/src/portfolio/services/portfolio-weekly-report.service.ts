@@ -15,7 +15,7 @@ import {
 } from './portfolio-report-filters';
 import { HTML_TAGS } from '../../common/text-scan';
 import { hoursToDays } from '../utils/time-units';
-import { RecordTasksRead, taskReadCondition } from '../../tasks/record-tasks-access';
+import { readsEveryTask, RecordTasksRead, taskReadCondition } from '../../tasks/record-tasks-access';
 
 export type WeeklyReportQuery = {
   tenantId: string;
@@ -1717,7 +1717,8 @@ export class PortfolioWeeklyReportService {
    * Swap the ids of the changed references for names. The ids are collected per table over
    * every row, then each table is read once: one statement per table, never one per row. An id
    * whose record is gone reads as `''`, which the screen and the export show as unknown. A task
-   * the person does not read is not named, nor a deleted one unless they read every task.
+   * the person does not read is not named; one that is gone is "a task" too, unless they read
+   * every task (`readsEveryTask`).
    */
   private async resolveChangeRefs(
     tenantId: string,
@@ -1731,7 +1732,9 @@ export class PortfolioWeeklyReportService {
       if (field.after !== null) field.after = '';
     };
     const reads = opts?.tasks ?? null;
-    if (!reads || reads.scope) fields.filter((field) => field.key === DELETED_ORIGIN_TASK_KEY).forEach(hideTask);
+    const mg = opts?.manager;
+    const deletedTasks = fields.filter((field) => field.key === DELETED_ORIGIN_TASK_KEY);
+    if (deletedTasks.length > 0 && !(await readsEveryTask(reads, mg))) deletedTasks.forEach(hideTask);
     const refs = fields
       .filter((field) => field.kind === 'ref' && REF_TABLES[field.key]);
     if (refs.length === 0) return;
@@ -1748,7 +1751,6 @@ export class PortfolioWeeklyReportService {
       if (field.after) ids.add(field.after);
     });
 
-    const mg = opts?.manager;
     const names = new Map<RefTable, Map<string, string>>();
     const hiddenTasks = new Set<string>();
     // One connection in the request's transaction: the reference reads run one after the other.
@@ -1771,6 +1773,9 @@ export class PortfolioWeeklyReportService {
         byId.set(row.id, row.name ?? '');
         if (isTask && row.readable !== true) hiddenTasks.add(row.id);
       });
+      // Not returned: deleted, or outside the person's data access. The read cannot tell which.
+      const missing = isTask ? Array.from(ids).filter((id) => !byId.has(id)) : [];
+      if (missing.length > 0 && !(await readsEveryTask(reads, mg))) missing.forEach((id) => hiddenTasks.add(id));
     }
 
     refs.forEach((field) => {

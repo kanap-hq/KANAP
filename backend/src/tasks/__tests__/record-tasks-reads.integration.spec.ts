@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
 import AdmZip = require('adm-zip');
 import { DataSource, QueryRunner } from 'typeorm';
+import { applyDataAccess } from '../../data-access/data-access';
 import { REFRESH_TOKEN_COOKIE_NAME } from '../../auth/auth-cookie.util';
 
 // What a record or a report tells of the tasks outside their own routes: the time of a contributor,
@@ -271,22 +272,22 @@ async function run() {
     const taskIds: Record<string, string> = Object.fromEntries((await runner.query(`SELECT title, id FROM tasks WHERE tenant_id = $1`, [tenantId])).map((row: { title: string; id: string }) => [row.title, row.id]));
     for (const title of ['Mine project', 'Standalone']) {
       await runner.query(
-        `INSERT INTO task_time_entries (tenant_id, task_id, user_id, logged_by_id, hours, category, logged_at) VALUES ($1, $2, $3, $3, 2, 'it', now())`,
-        [tenantId, taskIds[title], both.id]);
+        `INSERT INTO task_time_entries (tenant_id, task_id, user_id, logged_by_id, hours, category, notes, logged_at) VALUES ($1, $2, $3, $3, 2, 'it', $4, now())`,
+        [tenantId, taskIds[title], both.id, `Note ${title}`]);
     }
     const time = async (who: Person) => (await app.get(TeamMemberConfigController).listTimeEntries(member, req(who)))
-      .map((row: any) => [row.source_label, row.task_id !== null, row.project_id === project, Number(row.hours)])
+      .map((row: any) => [row.source_label, row.task_id !== null, row.project_id === project, row.notes])
       .sort((a: any[], b: any[]) => Number(b[2]) - Number(a[2]));
-    assert.deepEqual(await time(both), [['Mine project', true, true, 2], ['Standalone', true, false, 2]], 'time: a reader of the tasks');
-    assert.deepEqual(await time(contributor), [['Mine project', true, true, 2], [null, false, false, 2]], 'time: a Business Contributor');
-    assert.deepEqual(await time(recordsOnly), [[null, false, true, 2], [null, false, false, 2]], 'time: without the tasks right, the time and the project');
+    assert.deepEqual(await time(both), [['Mine project', true, true, 'Note Mine project'], ['Standalone', true, false, 'Note Standalone']], 'time: a reader of the tasks');
+    assert.deepEqual(await time(contributor), [['Mine project', true, true, 'Note Mine project'], [null, false, false, null]], 'time: a Business Contributor');
+    assert.deepEqual(await time(recordsOnly), [[null, false, true, null], [null, false, false, null]], 'time: without the tasks right, the time and the project, no note');
     // A task of a confidential incident is named to the people who see the incident.
     await runner.query('SAVEPOINT confidential');
     await runner.query(`UPDATE incidents SET confidential = true WHERE id = $1`, [incident]);
     await runner.query(`UPDATE task_time_entries SET task_id = $2 WHERE tenant_id = $1 AND task_id = $3`, [tenantId, taskIds['Latest incident'], taskIds.Standalone]);
-    assert.deepEqual((await time(both))[1], [null, false, false, 2], 'time: a task of a confidential incident');
+    assert.deepEqual((await time(both))[1], [null, false, false, null], 'time: a task of a confidential incident');
     await runner.query(`UPDATE incidents SET owner_user_id = $2 WHERE id = $1`, [incident, both.id]);
-    assert.deepEqual((await time(both))[1], ['Latest incident', true, false, 2], 'time: to the owner of the incident');
+    assert.deepEqual((await time(both))[1], ['Latest incident', true, false, 'Note Standalone'], 'time: to the owner of the incident');
     await runner.query('ROLLBACK TO SAVEPOINT confidential');
     console.log('  the time of a contributor names the tasks to their readers: OK');
 
@@ -308,6 +309,14 @@ async function run() {
       `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, user_id, created_at)
        VALUES ($1, 'portfolio_requests', $2, 'update', jsonb_build_object('origin_task_id', $3::text, 'origin_task', 'T-99: Deleted'), '{"origin_task_id":null,"origin_task":null}'::jsonb, $4, now())`,
       [tenantId, request, taskIds.Standalone, both.id]);
+    // Two more: the origin task is gone for the first, hangs off a contract for the second.
+    for (const origin of [randomUUID(), taskIds['Latest contract']]) {
+      const other = await insertId(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name, requestor_id) VALUES ($1, $3, 'Request', $2)`, [tenantId, both.id, ++number]);
+      await runner.query(
+        `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, user_id, created_at)
+         VALUES ($1, 'portfolio_requests', $2, 'update', jsonb_build_object('origin_task_id', $3::text), '{"origin_task_id":null}'::jsonb, $4, now())`,
+        [tenantId, other, origin, both.id]);
+    }
 
     const weekly = app.get(PortfolioWeeklyReportController);
     const review = (who: Person, query: object = {}) => weekly.list({ ...period, ...query }, ctx(who));
@@ -333,10 +342,30 @@ async function run() {
       }
     }
     assert.ok(!(await file(recordsOnly, { entities: 'request', format: 'csv' })).includes(denied), 'review: a file without the tasks does not speak of them');
-    const origins = async (who: Person) => [named((await review(who, { entities: 'request' })).requests), (await file(who, { entities: 'request', format: 'csv' })).match(/Origin task: [^;"\n]*/g)];
-    assert.deepEqual(await origins(both), [['Standalone'], ['Origin task: T-99: Deleted → empty', 'Origin task: Standalone → empty']], 'review, origin task: a reader of the tasks');
+    // What the three requests say of their origin task, on the screen and in the files.
+    const origins = async (who: Person, query: object = { entities: 'request' }) => {
+      const shown = (await review(who, query)).requests.modified.flatMap((row: any) => row.changes.fields).map((field: any) => (field.taskHidden ? 'a task' : field.before || 'unknown'));
+      const read = async (format: string) => (await file(who, { ...query, format })).match(/Origin task: [^;"\n<→]*/g)!.map((found) => found.slice('Origin task: '.length).trim().toLowerCase()).sort();
+      const screen = shown.map((value: string) => value.toLowerCase()).sort();
+      assert.deepEqual([await read('csv'), await read('xlsx')], [screen, screen], 'review, origin task: the files say what the screen says');
+      return shown.sort();
+    };
+    const everything = await person('Every task', { ...records, incidents: 'admin', tasks: 'member' });
+    assert.deepEqual(await origins(everything), ['Latest contract', 'Standalone', 'T-99: Deleted', 'unknown'], 'review, origin task: a person who reads every task');
+    await runner.query('SAVEPOINT limited');
+    await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE id = $1`, [everything.id]);
+    assert.equal(await applyDataAccess(runner, everything.id), 'limited');
+    const limited = await origins(everything);
+    await runner.query('ROLLBACK TO SAVEPOINT limited');
+    assert.equal(await applyDataAccess(runner, everything.id), 'all');
+    assert.ok(!limited.includes('T-99: Deleted'), 'review, deleted origin task: limited data access');
+    for (const [name, who] of Object.entries({ both, contributor, recordsOnly })) {
+      assert.ok(!(await origins(who)).includes('T-99: Deleted'), `review, deleted origin task: ${name}`);
+    }
+    assert.deepEqual(limited, ['Standalone', 'a task', 'a task', 'a task'], 'review, origin task: limited data access');
+    assert.deepEqual(await origins(both), ['Latest contract', 'Standalone', 'a task', 'a task'], 'review, origin task: a reader of the tasks who does not see every incident');
     for (const [name, who] of Object.entries({ contributor, recordsOnly })) {
-      assert.deepEqual(await origins(who), [[], ['Origin task: a task → empty', 'Origin task: a task → empty']], `review, origin task: ${name}`);
+      assert.deepEqual(await origins(who), ['a task', 'a task', 'a task', 'a task'], `review, origin task: ${name}`);
     }
     console.log('  the review of the period names the tasks to their readers, and says when it does not: OK');
 

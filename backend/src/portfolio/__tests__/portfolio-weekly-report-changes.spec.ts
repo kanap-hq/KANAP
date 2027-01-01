@@ -192,7 +192,7 @@ async function run() {
 /**
  * A request whose origin task went with a deleted budget line: the audit row carries the
  * task's label under `origin_task` (the id under a technical `__` key the SQL drops), so the
- * line names the task instead of "unknown".
+ * line names the task instead of "unknown", for a person who reads every task.
  */
 async function runOriginTask() {
   const requestRow = taskRow({
@@ -205,6 +205,7 @@ async function runOriginTask() {
   delete (requestRow as any).priority;
   delete (requestRow as any).task_type_id;
   delete (requestRow as any).task_type_name;
+  const everyTask = { viewer: { userId: null, isAdmin: true } };
   const requestStub = () => {
     const manager: any = {
       query: async (sql: string) => (sql.includes('JOIN portfolio_requests r ON r.id = a.record_id') ? [requestRow] : []),
@@ -213,14 +214,14 @@ async function runOriginTask() {
   };
   const requestQuery = { ...query, entities: ['request' as const] };
   const svc = new PortfolioWeeklyReportService();
-  const result = await svc.list(requestQuery, { tasks: {}, manager: requestStub() });
+  const result = await svc.list(requestQuery, { tasks: everyTask, manager: requestStub() });
   assert.deepEqual(result.requests.modified[0].changes?.fields, [
     { key: 'origin_task', before: 'T-12: Tune the cellar probes', after: null, kind: 'text' },
   ]);
-  const csv = await svc.exportCsv(requestQuery, { tasks: {}, manager: requestStub(), language: 'en' });
+  const csv = await svc.exportCsv(requestQuery, { tasks: everyTask, manager: requestStub(), language: 'en' });
   const line = csv.content.split('\n').find((entry) => /^"?REQ-12,/.test(entry));
   assert.ok(line?.includes('Origin task: T-12: Tune the cellar probes → empty'), line);
-  const french = await svc.exportCsv(requestQuery, { tasks: {}, manager: requestStub(), language: 'fr' });
+  const french = await svc.exportCsv(requestQuery, { tasks: everyTask, manager: requestStub(), language: 'fr' });
   const frenchLine = french.content.split('\n').find((entry) => entry.startsWith('REQ-12;'));
   assert.ok(frenchLine?.includes("Tâche d'origine : T-12: Tune the cellar probes → vide"), frenchLine);
 

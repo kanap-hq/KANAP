@@ -636,7 +636,7 @@ export class TeamMemberConfigService {
 
   /**
    * The time a contributor logged. `tasks`: what the person reads of the tasks; the time of another
-   * task keeps its project and says neither its title nor its id (`source_label` null).
+   * task keeps its project and says neither its title, its id nor its note (`source_label` null).
    */
   async listTimeEntries(id: string, opts?: { manager?: EntityManager; tasks?: RecordTasksRead }) {
     const mg = opts?.manager ?? this.repo.manager;
@@ -664,7 +664,7 @@ export class TeamMemberConfigService {
            tte.logged_by_id,
            TRIM(COALESCE(lb.first_name, '') || ' ' || COALESCE(lb.last_name, '')) AS logged_by_name,
            lb.email AS logged_by_email,
-           tte.notes,
+           CASE WHEN ${taskRead} THEN tte.notes END AS notes,
            tte.logged_at
          FROM task_time_entries tte
          JOIN tasks t ON t.id = tte.task_id AND t.tenant_id = tte.tenant_id

@@ -226,7 +226,7 @@ The table consolidates time logged from both project overhead entries and task t
 
 **Columns**:
 - **Date**: When the time was logged
-- **Source**: Where the time was logged: either a task name or project name. A task you cannot read shows as **a task**: its time stays in the list
+- **Source**: Where the time was logged: either a task name or project name. A task you cannot read shows as **a task**: its time stays in the list, without its note
 - **Category**: Whether the entry is classified as **IT** or **Business**, shown as a color-coded label
 - **Time**: Duration in hours or days (e.g. "4h", "1d 2h")
 - **Notes**: Any notes attached to the entry

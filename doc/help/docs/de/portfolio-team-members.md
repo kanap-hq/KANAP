@@ -226,7 +226,7 @@ Die Tabelle konsolidiert Zeit aus Projekt-Overhead-Einträgen und Aufgaben-Zeite
 
 **Spalten**:
 - **Datum**: Wann die Zeit erfasst wurde
-- **Quelle**: Wo die Zeit erfasst wurde: entweder ein Aufgabenname oder Projektname. Eine Aufgabe, die Sie nicht lesen können, erscheint als **eine Aufgabe**: Ihre Zeit bleibt in der Liste
+- **Quelle**: Wo die Zeit erfasst wurde: entweder ein Aufgabenname oder Projektname. Eine Aufgabe, die Sie nicht lesen können, erscheint als **eine Aufgabe**: Ihre Zeit bleibt in der Liste, ohne die Notiz
 - **Kategorie**: Ob der Eintrag als **IT** oder **Business** klassifiziert ist, angezeigt als farbcodiertes Label
 - **Zeit**: Dauer in Stunden oder Tagen (z. B. „4h", „1d 2h")
 - **Notizen**: Alle dem Eintrag beigefügten Notizen

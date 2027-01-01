@@ -6,7 +6,8 @@ import { moduleRightRequired, requestContextMissing } from '../auth/module-right
 import { PermissionGuard } from '../auth/permission.guard';
 import { PermissionLevel, RequireLevel } from '../auth/require-level.decorator';
 import { hasLevel } from '../common/relations/relations-access';
-import { incidentViewerFromContext, taskIncidentVisibilitySql, type IncidentViewer } from '../incidents/incident-visibility';
+import { transactionDataAccessMode } from '../data-access/data-access';
+import { incidentConfidentialityPredicate, incidentViewerFromContext, taskIncidentVisibilitySql, type IncidentViewer } from '../incidents/incident-visibility';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
 
 /**
@@ -120,6 +121,16 @@ export function taskReadCondition(tasks: RecordTasksRead, alias: string, params:
   if (!tasks.scope) return `(TRUE${confidentiality})`;
   params.push(tasks.scope.userId);
   return `(${taskParticipantCondition(alias, `$${params.length}`)}${confidentiality})`;
+}
+
+/**
+ * The person reads every task of the workspace: no participation rule, every incident, no limited
+ * data access. A task that is gone no longer says what it hung off, so it is named to them alone.
+ */
+export async function readsEveryTask(tasks: RecordTasksRead, manager: EntityManager | undefined): Promise<boolean> {
+  if (!tasks || tasks.scope || !manager) return false;
+  if (!incidentConfidentialityPredicate('i', tasks.viewer, []).unrestricted) return false;
+  return (await transactionDataAccessMode(manager)) === 'all';
 }
 
 /** The task is one of the record's (a task without a record is one of none). */

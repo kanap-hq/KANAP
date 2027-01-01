@@ -226,7 +226,7 @@ La tabla consolida el tiempo registrado tanto de entradas de gastos generales de
 
 **Columnas**:
 - **Fecha**: Cuándo se registró el tiempo
-- **Fuente**: Dónde se registró el tiempo: ya sea un nombre de tarea o nombre de proyecto. Una tarea que no puede leer aparece como **una tarea**: su tiempo sigue en la lista
+- **Fuente**: Dónde se registró el tiempo: ya sea un nombre de tarea o nombre de proyecto. Una tarea que no puede leer aparece como **una tarea**: su tiempo sigue en la lista, sin su nota
 - **Categoría**: Si la entrada se clasifica como **IT** o **Negocio**, mostrada como etiqueta con color
 - **Tiempo**: Duración en horas o días (p. ej., "4h", "1d 2h")
 - **Notas**: Cualquier nota adjunta a la entrada
