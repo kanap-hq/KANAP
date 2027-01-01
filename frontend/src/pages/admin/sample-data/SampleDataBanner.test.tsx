@@ -138,7 +138,7 @@ describe('SampleDataBanner', () => {
       { timeout: 7_000 },
     )).toBeInTheDocument();
     expect(calls).toBeGreaterThanOrEqual(2);
-  }, 10_000);
+  });
 
   it('follows a running load on the same line', async () => {
     (apiClient.get as any).mockResolvedValue({ ...EMPTY, status: 'loading', step: 'landscape', can_load: false });

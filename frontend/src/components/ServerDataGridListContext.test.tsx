@@ -223,7 +223,7 @@ describe('ServerDataGrid list contexts and page parameters', () => {
     const sent = paramsOf(rowCalls()[0]).filters;
     if (sent) expect(JSON.parse(sent).name ?? null).toBeNull();
     expect(JSON.parse(new URLSearchParams(address.search).get('filters')!).name).toBeNull();
-  }, 15_000);
+  });
 
   it('a request error shows its translated message, not the transport text', async () => {
     mocked.get.mockImplementation(async () => { throw notFound(); });

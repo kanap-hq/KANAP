@@ -1522,12 +1522,14 @@
         "delete": "Codeblock löschen"
       },
       "codeBlock": {
+        "editor": "Codeblock",
         "inlineLanguage": "Sprache",
         "language": "Sprache des Codeblocks",
         "selectLanguage": "Sprache des Codeblocks auswählen"
       },
       "contentArea": {
-        "editableMarkdown": "Bearbeitbarer Text"
+        "editableMarkdown": "Bearbeitbarer Text",
+        "nestedEditor": "Komponenteninhalt"
       },
       "createLink": {
         "cancelTooltip": "Änderung abbrechen",
@@ -1558,6 +1560,9 @@
         "deleteImage": "Bild löschen",
         "editImage": "Bild bearbeiten"
       },
+      "jsxEditor": {
+        "editProperties": "Eigenschaften von {{componentName}} bearbeiten"
+      },
       "linkPreview": {
         "copied": "Kopiert",
         "copyToClipboard": "In die Zwischenablage kopieren",
@@ -1566,9 +1571,12 @@
         "remove": "Link entfernen"
       },
       "table": {
+        "addColumn": "Spalte hinzufügen",
+        "addRow": "Zeile hinzufügen",
         "alignCenter": "Zentrieren",
         "alignLeft": "Linksbündig",
         "alignRight": "Rechtsbündig",
+        "cellEditor": "Tabellenzelle",
         "columnMenu": "Spaltenmenü",
         "deleteColumn": "Diese Spalte löschen",
         "deleteRow": "Diese Zeile löschen",

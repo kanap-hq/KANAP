@@ -181,7 +181,7 @@ async function testContentRulesAreTheSame() {
 
 async function testSlowTextsAreRefusedWhileTheMainThreadServes() {
   const texts = {
-    'open underscores': fill('_a', MARKDOWN_MAX_BYTES),
+    'single and double marks': fill('*a **b', MARKDOWN_MAX_BYTES),
     'mixed marks': fill('*_a', MARKDOWN_MAX_BYTES),
     'deep quotes': `${fill('> ', MARKDOWN_MAX_BYTES - 1)}a`,
   };
@@ -193,14 +193,13 @@ async function testSlowTextsAreRefusedWhileTheMainThreadServes() {
     const elapsedMs = performance.now() - startedAt;
     budgetSpent.clear();
     assert.equal(result, MARKDOWN_TOO_COMPLEX, label);
-    // Refused once the worker was stopped: by the time budget, or by the worker's heap limit
-    // (deep quotes fill the heap in about 1.5 s on an idle machine, after the budget on a
-    // loaded one). Never before.
+    // Refused once a limit was reached: the time budget, or for the deep quotes the call
+    // stack or the heap of the worker, which they may fill first. Never before.
     const stop = stopLines.join('\n');
-    const heapLimit = /reason=stopped: .*memory limit/.test(stop);
+    const workerLimit = label === 'deep quotes' && /reason=(?:nesting|stopped: .*memory limit)/.test(stop);
     assert.ok(
-      heapLimit || budgetSpent.fired(),
-      `${label}: refused after ${elapsedMs.toFixed(0)} ms, before the time budget (${stop})`,
+      workerLimit || budgetSpent.fired(),
+      `${label}: refused after ${elapsedMs.toFixed(0)} ms, before any limit (${stop})`,
     );
     assertMainThreadServed(ticks, label);
   }

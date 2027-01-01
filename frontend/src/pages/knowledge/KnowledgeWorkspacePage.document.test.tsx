@@ -362,7 +362,7 @@ describe('Document page, writing', () => {
     } finally {
       vi.useRealTimers();
     }
-  }, 10000);
+  });
 
   it('publishes once what was typed during a save is saved too', async () => {
     await openDocument({ status: 'draft' });
@@ -381,7 +381,7 @@ describe('Document page, writing', () => {
     const publication = mocked.post.mock.calls.findIndex(([url]) => url === `${DOC_URL}/publish`);
     expect(mocked.post.mock.calls[publication][1]).toEqual({ revision: 15, draft_revision: null });
     expect(mocked.post.mock.invocationCallOrder[publication]).toBeGreaterThan(mocked.patch.mock.invocationCallOrder[1]);
-  }, 10000);
+  });
 
   it('keeps the editor and its text behind the other tabs', async () => {
     await openDocument();
@@ -443,7 +443,7 @@ describe('Document page, writing', () => {
     type('Imported, then more');
     await sending(3);
     expect(saves()[2]).not.toHaveProperty('replaces_text');
-  }, 10000);
+  });
 
   it('imports a file under the lock, in place of the text', async () => {
     await openDocument();
@@ -455,7 +455,7 @@ describe('Document page, writing', () => {
     expect(importDocument).toHaveBeenCalledWith(`${DOC_URL}/import`, expect.any(File), LOCK);
     await sending(1);
     expect(saves()[0]).toMatchObject({ content_markdown: 'Imported', revision: 14 });
-  }, 10000);
+  });
 });
 
 describe('Document page, relations', () => {
@@ -575,7 +575,7 @@ describe('Document page, leaving while writing', () => {
     await waitFor(() => expect(location()).toBe(LIST));
     expect(saves().map((body) => body.content_markdown)).toEqual(sent);
     await waitFor(() => expect(releases()).toHaveLength(1));
-  }, 10000);
+  });
 
   it('goes back to the list as it was left, its search included', async () => {
     const search = '?sort=updated_at%3ADESC&q=syrup&library=runbooks&allLibraries=0&folder_id=f-2';
@@ -627,7 +627,7 @@ describe('Document page, leaving while writing', () => {
     } finally {
       vi.useRealTimers();
     }
-  }, 10000);
+  });
 
   it('keeps a text another person stopped, then saves it by itself once the document is free', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -655,7 +655,7 @@ describe('Document page, leaving while writing', () => {
     } finally {
       vi.useRealTimers();
     }
-  }, 10000);
+  });
 
   it('takes back the first word typed when another person writes, and says who', async () => {
     await openDocument();
@@ -711,7 +711,7 @@ describe('Document page, leaving while writing', () => {
     } finally {
       vi.useRealTimers();
     }
-  }, 10000);
+  });
 
   it('saves, then gives the lock back, on a way out the page does not hold', async () => {
     await openDocument();
@@ -834,7 +834,7 @@ describe('Document page, an answer that comes once another document is shown', (
     await sending(1);
     expect(mocked.patch.mock.calls[0][0]).toBe('/knowledge/DOC-4');
     expect(saves()[0]).toMatchObject({ title: 'Runbook template', content_markdown: 'Cool', revision: 14 });
-  }, 10000);
+  });
 
   it.each(['saved', 'refused'])('leaves the document on screen as it is: the people of the other were %s', async (outcome) => {
     await openDocument();

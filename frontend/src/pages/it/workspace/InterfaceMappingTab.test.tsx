@@ -127,5 +127,5 @@ describe('InterfaceMappingTab', () => {
     const row = within(dialog).getByText('Customer').closest('li') as HTMLElement;
     expect(within(row).getByRole('button', { name: i18n.t('common:buttons.edit') })).toBeInTheDocument();
     expect(within(row).getByRole('button', { name: i18n.t('common:buttons.delete') })).toBeInTheDocument();
-  }, 15000);
+  });
 });

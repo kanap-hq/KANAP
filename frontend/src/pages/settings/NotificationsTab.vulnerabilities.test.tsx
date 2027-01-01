@@ -118,7 +118,7 @@ describe('NotificationsTab preferences on the page autosave', () => {
     expect(stored.workspace_settings.tasks.enabled).toBe(false);
     expect(boxes()[5].checked).toBe(false);
     expect(boxes()[6].checked).toBe(false);
-  }, 10000);
+  });
 
   it('shows the stored value again with the refusal when the server refuses a switch', async () => {
     vi.mocked(api.patch).mockRejectedValue({ response: { status: 400, data: { message: 'Refused by the server' } } });
