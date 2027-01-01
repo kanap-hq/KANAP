@@ -9,18 +9,21 @@ export default function AnalyticsDescriptionField({
   disabled,
   error,
   placeholder,
+  takesCreationCursor = true,
   onCommit,
 }: {
   value: string;
   disabled: boolean;
   error?: string;
   placeholder: string;
+  /** Off where another field of the page takes the cursor of a record just created (a dimension's code). */
+  takesCreationCursor?: boolean;
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
   const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
   return (
-    <Box data-creation-description={disabled ? undefined : ''}>
+    <Box data-creation-description={disabled || !takesCreationCursor ? undefined : ''}>
       <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 }}>
         {t('analytics.fields.description')}
       </Typography>

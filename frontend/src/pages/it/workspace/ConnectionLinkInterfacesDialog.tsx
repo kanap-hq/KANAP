@@ -232,7 +232,7 @@ export default function ConnectionLinkInterfacesDialog({
                         </Stack>
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.25, flexWrap: 'wrap' }}>
                           <Typography component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary' }}>
-                            {instanceLines?.get(opt.binding_id) ?? opt.environment.toUpperCase()} · {legTypeLabel(t, opt.leg_type)}
+                            {instanceLines.get(opt.binding_id)} · {legTypeLabel(t, opt.leg_type)}
                             {opt.pattern ? ` · ${labelFor('interfacePattern', opt.pattern)}` : ''}
                           </Typography>
                           {endpointLine && (

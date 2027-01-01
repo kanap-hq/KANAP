@@ -15,6 +15,7 @@ import { useNotify } from '../../components/notify/NotifyProvider';
 import { formatShortDate, formatShortDateTime } from '../../lib/dateFormat';
 import { useRequestNav } from '../../hooks/useRequestNav';
 import { useClassificationDefaults } from '../../hooks/useClassificationDefaults';
+import { useUnloadGuard } from '../../hooks/useUnloadGuard';
 import { useAuth } from '../../auth/AuthContext';
 import ConvertToProjectDialog from './components/ConvertToProjectDialog';
 import StatusChangeDialog from './components/StatusChangeDialog';
@@ -260,7 +261,16 @@ export default function RequestWorkspacePage() {
   const [pendingStatus, setPendingStatus] = React.useState<string | null>(null);
   const purposeEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
   const risksEditorRef = React.useRef<IntegratedDocumentEditorHandle>(null);
-  const feasibilityAutosaveTimerRef = React.useRef<number | null>(null);
+  // The feasibility review still waiting for its delay: its write goes to the request it was typed on.
+  const feasibilityWaitingRef = React.useRef<{ timer: number; write: () => void } | null>(null);
+  const flushFeasibility = React.useCallback(() => {
+    const waiting = feasibilityWaitingRef.current;
+    if (!waiting) return;
+    window.clearTimeout(waiting.timer);
+    feasibilityWaitingRef.current = null;
+    waiting.write();
+  }, []);
+  useUnloadGuard(() => feasibilityWaitingRef.current !== null, flushFeasibility);
   const canManage = hasLevel('portfolio_requests', 'manager');
   const { scoringDirty, resetScoring, flushScoring, editorProps } = useScoringAutosave(
     'portfolio-request', id,
@@ -303,22 +313,15 @@ export default function RequestWorkspacePage() {
     setPurposeDirty(false);
     setRisksDirty(false);
     setSaveError(null);
-    if (feasibilityAutosaveTimerRef.current !== null) {
-      window.clearTimeout(feasibilityAutosaveTimerRef.current);
-      feasibilityAutosaveTimerRef.current = null;
-    }
+    flushFeasibility();
     resetScoring();
     void Promise.all([
       purposeEditorRef.current?.reset?.(),
       risksEditorRef.current?.reset?.(),
     ]);
-  }, [recordKey, isCreate, resetScoring]);
+  }, [recordKey, isCreate, flushFeasibility, resetScoring]);
 
-  React.useEffect(() => () => {
-    if (feasibilityAutosaveTimerRef.current !== null) {
-      window.clearTimeout(feasibilityAutosaveTimerRef.current);
-    }
-  }, []);
+  React.useEffect(() => flushFeasibility, [flushFeasibility]);
 
   React.useEffect(() => {
     if (!isCreate) return;
@@ -446,13 +449,11 @@ export default function RequestWorkspacePage() {
     }
     if (!canManage) return;
 
-    if (feasibilityAutosaveTimerRef.current !== null) {
-      window.clearTimeout(feasibilityAutosaveTimerRef.current);
-    }
+    if (feasibilityWaitingRef.current) window.clearTimeout(feasibilityWaitingRef.current.timer);
 
-    feasibilityAutosaveTimerRef.current = window.setTimeout(() => {
+    const write = () => {
       setSaveError(null);
-      void api.patch(`/portfolio/requests/${id}`, { feasibility_review: value })
+      void track(api.patch(`/portfolio/requests/${id}`, { feasibility_review: value }))
         .then(() => {
           setTabDirty(false);
           queryClient.setQueriesData({ queryKey: ['portfolio-request', id] }, (old: any) => (
@@ -464,8 +465,9 @@ export default function RequestWorkspacePage() {
           setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.request.messages.savePanelFailed')));
           await refetch();
         });
-    }, 700);
-  }, [canManage, id, isCreate, queryClient, refetch, t]);
+    };
+    feasibilityWaitingRef.current = { timer: window.setTimeout(flushFeasibility, 700), write };
+  }, [canManage, flushFeasibility, id, isCreate, queryClient, refetch, t, track]);
 
   // The classification a new request takes from the tenant's defaults (source, category, stream,
   // company), on the fields the person has not set: what the create sends besides the name.

@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DeferredTextField, { DEFERRED_SAVE_MS } from './DeferredTextField';
+import { reloadAsks } from '../../../test/reloadPage';
 
 function Harness({ onSave, initial = '' }: { onSave: (value: string) => Promise<unknown> | void; initial?: string }) {
   // The saved value follows what onSave received, as the application cache does.
@@ -28,6 +29,16 @@ describe('DeferredTextField', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith('0123456789ABCDEFGHIJ');
     expect(input.value).toBe('0123456789ABCDEFGHIJ');
+  });
+
+  it('asks before a reload, and saves at once, while the text waits for its pause', async () => {
+    const onSave = vi.fn(async () => undefined);
+    render(<Harness onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Publisher'), { target: { value: 'Contoso' } });
+    expect(reloadAsks()).toBe(true);
+    await act(async () => { vi.advanceTimersByTime(DEFERRED_SAVE_MS); });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(reloadAsks()).toBe(false);
   });
 
   it('saves when the field loses the focus, and never lets a response rewrite the typing', async () => {

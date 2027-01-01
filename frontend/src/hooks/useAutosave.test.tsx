@@ -9,6 +9,7 @@ import useAutosave, {
   type AutosaveQueue,
   type AutosaveRegistry,
 } from './useAutosave';
+import { reloadAsks } from '../test/reloadPage';
 
 type Deferred = { promise: Promise<void>; resolve: () => void; reject: (error: unknown) => void };
 
@@ -829,5 +830,18 @@ describe('useAutosave with waitForPause: a text typed while a save is on its way
     await settle();
     expect(save).toHaveBeenCalledTimes(2);
     expect(result.current.status).toBe('saved');
+  });
+});
+
+describe('useAutosave and a reload', () => {
+  it('asks before a reload, and saves at once, for a controller outside any registry', async () => {
+    const { result } = renderHook(() => useAutosave());
+    const save = vi.fn(async () => undefined);
+    expect(reloadAsks()).toBe(false);
+    act(() => result.current.schedule(save));
+    expect(reloadAsks()).toBe(true);
+    await act(async () => { await result.current.flush(); });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(reloadAsks()).toBe(false);
   });
 });

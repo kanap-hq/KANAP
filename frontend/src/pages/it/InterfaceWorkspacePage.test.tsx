@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
@@ -10,6 +11,8 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import { clearCreationFieldFocus } from '../../components/workspace/creation/creationFieldFocus';
 import NavigationTracker, { resetNavigationTracker } from '../../components/navigation/NavigationTracker';
 import api from '../../api';
+import { isLeaveGuarded } from '../../hooks/leaveGuard';
+import { PAGE_FIELD, pressInto } from '../../test/creationHold';
 import InterfaceWorkspacePage from './InterfaceWorkspacePage';
 
 const post = vi.fn();
@@ -81,10 +84,19 @@ vi.mock('./workspace/InterfaceMappingTab', async () => {
   } };
 });
 vi.mock('./workspace/InterfaceMetadataBar', () => ({ default: () => null }));
-vi.mock('./workspace/InterfaceOverviewTab', () => ({ default: () => null }));
+// The draft's editor of the specification and the interface's own are two editors.
+vi.mock('./workspace/InterfaceOverviewTab', () => ({
+  default: ({ isCreate }: { isCreate: boolean }) => (
+    <div data-creation-description=""><textarea key={isCreate ? 'draft' : 'own'} aria-label="specification" /></div>
+  ),
+}));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
   default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
-    <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
+    <>
+      <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
+      <button type="button" onClick={() => void onPatch({ specification_markdown: 'One file a day' })}>type a specification</button>
+      <button type="button" onClick={() => void onPatch({ owners: [{ user_id: 'user-1', owner_type: 'business' }] as never })}>pick owner</button>
+    </>
   ),
 }));
 vi.mock('./workspace/InterfaceRelationsTab', () => ({ default: () => null }));
@@ -94,6 +106,7 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
     <div>
       <nav>{props.tabs.map((tab: any) => <span key={tab.key}>{tab.label}</span>)}</nav>
       <button type="button" onClick={() => props.onTabChange?.('flow')}>go to flow tab</button>
+      <button type="button" onClick={() => props.onTabChange?.('overview')}>go to overview tab</button>
       <h1>{props.title || props.titleFallback}</h1>
       <input
         aria-label="title"
@@ -205,13 +218,19 @@ describe('InterfaceWorkspacePage (create)', () => {
   });
 });
 
-function renderNew(path = '/it/interfaces/new/flow') {
+function GoTo({ path }: { path: string }) {
+  const navigate = useNavigate();
+  return <button type="button" onClick={() => navigate(path)}>go elsewhere</button>;
+}
+
+function renderNew(path = '/it/interfaces/new/flow', extra: ReactNode = null) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
           <MemoryRouter initialEntries={[{ pathname: path, state: { returnTo: '/start' } }]}>
             <Where />
+            {extra}
             <Routes>
               <Route path="/start" element={<div />} />
               <Route path="/it/interfaces" element={<div />} />
@@ -307,6 +326,102 @@ describe('InterfaceWorkspacePage (draft)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/start'));
     expect(del).not.toHaveBeenCalled();
+  });
+
+  it('saves on the new interface what was typed while it was being written', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    post.mockImplementation((url: string) => {
+      if (url === '/interfaces') return new Promise((resolve) => { answer = resolve; });
+      return Promise.resolve({ data: url.endsWith('/locks') ? { lock_token: 'lock-1' } : {} });
+    });
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    // The answer is slow: a type and a category are chosen, and a text is typed, meanwhile.
+    fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
+    fireEvent.click(screen.getByRole('button', { name: 'type a specification' }));
+    // The specification is on Overview: the interface opens on the tab the person is on.
+    fireEvent.click(screen.getByRole('button', { name: 'go to overview tab' }));
+    pressInto(screen.getByLabelText('specification', { selector: PAGE_FIELD }));
+    await act(async () => { answer({ data: CREATED }); });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/overview'));
+    // The cursor waits for the interface's own editor: the next keys are kept for it.
+    expect(document.activeElement).toHaveAttribute('data-creation-hold');
+    expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { interface_type: 'partner', data_category: 'orders' });
+    expect(patch).toHaveBeenCalledWith(
+      '/interfaces/int-9/integrated-documents/specification',
+      expect.objectContaining({ content_markdown: 'One file a day' }),
+      { headers: { 'X-Lock-Token': 'lock-1' } },
+    );
+    expect(del).toHaveBeenCalledWith('/interfaces/int-9/integrated-documents/specification/locks', { headers: { 'X-Lock-Token': 'lock-1' } });
+    expect(post.mock.calls.filter(([url]) => url === '/interfaces')).toHaveLength(1);
+  });
+
+  it('opens the interface it wrote when its owners are refused, and says so', async () => {
+    post.mockImplementation(async (url: string) => {
+      if (url === '/interfaces') return { data: CREATED };
+      throw { response: { status: 400, data: { message: 'Owner refused' } } };
+    });
+    renderNew();
+    fireEvent.click(await screen.findByRole('button', { name: 'pick owner' }));
+    await fillDraft();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-9/flow'));
+    expect(screen.getByTestId('workspace-notices')).toHaveTextContent('Owner refused');
+    // Create is Done now: no second interface.
+    expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
+    expect(post.mock.calls.filter(([url]) => url === '/interfaces')).toHaveLength(1);
+  });
+
+  it('keeps the specification typed meanwhile when another field is refused', async () => {
+    patch.mockReset();
+    patch.mockImplementation(async (url: string) => {
+      if (url === '/interfaces/int-9') throw { response: { status: 400, data: { message: 'Category refused' } } };
+      return { data: {} } as never;
+    });
+    let answer: (value: unknown) => void = () => undefined;
+    post.mockImplementation((url: string) => {
+      if (url === '/interfaces') return new Promise((resolve) => { answer = resolve; });
+      return Promise.resolve({ data: url.endsWith('/locks') ? { lock_token: 'lock-1' } : {} });
+    });
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
+    fireEvent.click(screen.getByRole('button', { name: 'type a specification' }));
+    await act(async () => { answer({ data: CREATED }); });
+    await waitFor(() => expect(screen.getByTestId('workspace-notices')).toHaveTextContent('Category refused'));
+    expect(patch).toHaveBeenCalledWith(
+      '/interfaces/int-9/integrated-documents/specification',
+      expect.objectContaining({ content_markdown: 'One file a day' }),
+      { headers: { 'X-Lock-Token': 'lock-1' } },
+    );
+    patch.mockReset();
+  });
+
+  it('leaves the draft it is writing alone when the person opens another interface', async () => {
+    patch.mockReset();
+    let answer: (value: unknown) => void = () => undefined;
+    const answerPost = post.getMockImplementation()!;
+    post.mockImplementation((url: string) => (url === '/interfaces' ? new Promise((resolve) => { answer = resolve; }) : answerPost(url)));
+    const answerGet = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string) => (url === '/interfaces/INT-5'
+      ? { data: { ...INTERFACE, id: 'int-5', interface_reference: 'INT-5', name: 'Payroll' } }
+      : answerGet(url)));
+    renderNew('/it/interfaces/new/flow', <GoTo path="/it/interfaces/INT-5/overview" />);
+    await fillDraft({ target: false });
+    expect(isLeaveGuarded()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'pick target' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    // The interface is being written, and is kept: leaving asks nothing about a draft.
+    expect(isLeaveGuarded()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'go elsewhere' }));
+    expect(await screen.findByRole('heading', { name: 'Payroll' })).toBeInTheDocument();
+    await act(async () => { answer({ data: CREATED }); });
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+    // The interface written holds what was sent, and the page still shows the other one.
+    expect(patch).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Payroll' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces/INT-5/overview');
   });
 
   it('creates a complete interface on Create and stays on it with Done, which goes back where the creation started', async () => {

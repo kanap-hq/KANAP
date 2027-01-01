@@ -376,6 +376,7 @@ export default function AnalyticsDimensionWorkspacePage() {
             disabled={disabled}
             errors={errors}
             missing={creation.marked}
+            selectCode={isCreate || creation.beingCreated}
             onCodeCommit={(code) => void patch({ code }, 'code')}
             onAppliesToChange={(appliesTo) => void patch({ applies_to: appliesTo }, 'applies_to')}
             onRequiredChange={(required) => void patch({ required }, 'required')}
@@ -420,6 +421,7 @@ export default function AnalyticsDimensionWorkspacePage() {
               disabled={disabled}
               error={errors.description}
               placeholder={t('analytics.placeholders.dimensionDescription')}
+              takesCreationCursor={false}
               onCommit={(description) => void patch({ description }, 'description')}
             />
           </Stack>
@@ -454,6 +456,7 @@ function DimensionProperties({
   disabled,
   errors,
   missing,
+  selectCode,
   onCodeCommit,
   onAppliesToChange,
   onRequiredChange,
@@ -469,6 +472,8 @@ function DimensionProperties({
   errors: FieldErrors;
   /** The required fields Create found missing. */
   missing: ReadonlySet<string>;
+  /** While the dimension is created its code is a proposal: entering the field selects it, typing replaces it. */
+  selectCode: boolean;
   onCodeCommit: (code: string) => void;
   onAppliesToChange: (appliesTo: LineType | null) => void;
   onRequiredChange: (required: boolean) => void;
@@ -525,9 +530,14 @@ function DimensionProperties({
           hint={axis.id ? t('analytics.hints.code', { code: axis.code }) : undefined}
         >
           <TextField
+            // The cursor of a dimension just created goes to its code, the one field the name only proposes.
+            data-creation-description={disabled ? undefined : ''}
             value={code}
             onChange={(event) => codeDraft.setDraft(event.target.value)}
-            onFocus={codeDraft.onFocus}
+            onFocus={(event) => {
+              codeDraft.onFocus();
+              if (selectCode) event.target.select();
+            }}
             onBlur={commitCode}
             onKeyDown={blurOnEnter}
             variant="standard"

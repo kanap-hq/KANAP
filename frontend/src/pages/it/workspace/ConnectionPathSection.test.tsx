@@ -6,6 +6,7 @@ import i18n from '../../../i18n';
 import { createAppTheme } from '../../../config/ThemeContext';
 import ConnectionPathSection, { type ConnectionPathHop } from './ConnectionPathSection';
 import type { ServerOption } from '../../../components/fields/serverOptionRender';
+import { reloadAsks } from '../../../test/reloadPage';
 
 const apiGet = vi.hoisted(() => vi.fn());
 const apiPatch = vi.hoisted(() => vi.fn());
@@ -190,6 +191,18 @@ describe('ConnectionPathSection', () => {
     });
 
     afterEach(() => vi.useRealTimers());
+
+    it('asks before a reload, and writes what was typed at once, while it waits for its delay', async () => {
+      render(section());
+      await screen.findByDisplayValue('AST-10 · PAR-SQL-CL01');
+      expect(reloadAsks()).toBe(false);
+      fireEvent.change(portInput(), { target: { value: '8443' } });
+      expect(reloadAsks()).toBe(true);
+      await pause(900);
+      expect(apiPatch).toHaveBeenCalledTimes(1);
+      expect(apiPatch).toHaveBeenCalledWith('/connections/c-1/legs/hop-1', { port_override: '8443' });
+      expect(reloadAsks()).toBe(false);
+    });
 
     it('writes what was typed in one request, with the last values, when the section goes before the delay', async () => {
       const view = render(section());

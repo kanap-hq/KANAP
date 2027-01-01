@@ -8,6 +8,7 @@ import { drawerFieldValueSx, longFormSurfaceFieldSx } from '../../../theme/formS
 
 import { useTranslation } from 'react-i18next';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 
 type HardwareInfo = {
   serial_number?: string | null;
@@ -207,6 +208,10 @@ export default function HardwareInfoPanel({
   React.useEffect(() => () => {
     if (!savingRef.current) pendingFlushRef.current?.();
   }, []);
+  useUnloadGuard(
+    () => savingRef.current || (dirty && !loading && !readOnly),
+    () => { if (!savingRef.current && pendingFlushRef.current) void save(); },
+  );
 
   return (
     <Stack spacing={2} maxWidth={520}>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Table, TableBody, TableCell, TableHead, TableRow, TextField } from '@mui/material';
 import { tableCellTextFieldSx } from '../../../theme/formSx';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 
 export type ConnectionProtocol = { code: string; port_override: string | null };
 
@@ -84,6 +85,7 @@ export default function ConnectionProtocolsTable({
     run?.();
   }, []);
   React.useEffect(() => flushPending, [connectionKey, flushPending]);
+  useUnloadGuard(() => pendingRef.current !== null, flushPending);
   React.useEffect(() => {
     if (!flushRef) return undefined;
     flushRef.current = flushPending;
@@ -95,12 +97,10 @@ export default function ConnectionProtocolsTable({
     const next = { ...portByCode, [code]: raw };
     setPortByCode(next);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    pendingRef.current = () => {
-      const ports = protocols.map((p) => ({ code: p.code, port_override: (next[p.code] || '').trim() || null }));
-      // Back to the saved ports: nothing to write.
-      if (ports.every((p, i) => p.port_override === ((protocols[i].port_override || '').trim() || null))) return;
-      onProtocolsChange(ports);
-    };
+    const ports = protocols.map((p) => ({ code: p.code, port_override: (next[p.code] || '').trim() || null }));
+    // Back to the saved ports: nothing to write.
+    const unchanged = ports.every((p, i) => p.port_override === ((protocols[i].port_override || '').trim() || null));
+    pendingRef.current = unchanged ? null : () => onProtocolsChange(ports);
     debounceRef.current = setTimeout(flushPending, PORT_DEBOUNCE_MS);
   };
 

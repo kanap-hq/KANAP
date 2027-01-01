@@ -149,14 +149,37 @@ describe('AnalyticsDimensionWorkspacePage typing while the dimension is created'
     expect(updatesWith('required', true)).toHaveLength(1);
   });
 
+  it('puts the cursor in the code after Enter on the name: what is typed replaces the proposed code', async () => {
+    const { finish } = await startWrite();
+    // Typed while the dimension is written: the waiting field has the cursor.
+    const waiting = document.activeElement as HTMLTextAreaElement;
+    expect(waiting).toHaveAccessibleName('analytics.fields.code');
+    fireEvent.change(waiting, { target: { value: 'nature' } });
+    await finish();
+
+    const code = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD }) as HTMLInputElement;
+    await until(() => { if (document.activeElement !== code || code.value !== 'nature') throw new Error(`code shows "${code.value}"`); });
+    expect(screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD })).toHaveValue('');
+    fireEvent.blur(code);
+    await until(() => { if (updatesWith('code', 'nature').length === 0) throw new Error(`updates: ${JSON.stringify(mocked.updateAnalyticsAxis.mock.calls)}`); });
+  });
+
+  it('selects the proposed code when nothing was typed yet, so the first key replaces it', async () => {
+    const { finish } = await startWrite();
+    await finish();
+    const code = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD }) as HTMLInputElement;
+    await until(() => { if (document.activeElement !== code) throw new Error('the code has no cursor'); });
+    expect([code.selectionStart, code.selectionEnd]).toEqual([0, 'cost-nature'.length]);
+  });
+
   it('keeps the code being typed while the dimension is written: same field, same focus', async () => {
     const { finish } = await startWrite();
-    const code = screen.getByLabelText('analytics.fields.code') as HTMLInputElement;
+    const code = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD }) as HTMLInputElement;
     pressInto(code);
     fireEvent.change(code, { target: { value: 'nature-2' } });
     await finish();
 
-    const shown = screen.getByLabelText('analytics.fields.code') as HTMLInputElement;
+    const shown = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD }) as HTMLInputElement;
     expect(shown === code).toBe(true);
     expect(document.activeElement === shown).toBe(true);
     expect(shown.value).toBe('nature-2');

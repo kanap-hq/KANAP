@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../../config/ThemeContext';
 import SupportInfoPanel, { clearSupportInfoDrafts } from './SupportInfoPanel';
+import { reloadAsks } from '../../../test/reloadPage';
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -53,6 +54,20 @@ describe('SupportInfoPanel', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/assets/asset-1/support-contacts/bulk-replace', { contacts: [] }));
     await wait(800);
     expect(post.mock.calls.filter(([url]) => url === '/assets/asset-1/support-info')).toHaveLength(1);
+  });
+
+  it('asks before a reload, and saves at once, while a change waits for its delay', async () => {
+    renderPanel();
+    const field = await screen.findByPlaceholderText('workspace.asset.support.supportTierPlaceholder');
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(reloadAsks()).toBe(false);
+    fireEvent.change(field, { target: { value: 'Gold' } });
+    expect(reloadAsks()).toBe(true);
+    await wait(800);
+    expect(post.mock.calls.filter(([url]) => url === '/assets/asset-1/support-info')).toEqual([
+      ['/assets/asset-1/support-info', expect.objectContaining({ support_tier: 'Gold' })],
+    ]);
+    expect(reloadAsks()).toBe(false);
   });
 
   it('saves a pending change to the previous asset when the page moves to another asset', async () => {

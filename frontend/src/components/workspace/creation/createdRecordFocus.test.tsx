@@ -41,18 +41,18 @@ type Post = (name: string) => Promise<{ id: string; creation_token: string }>;
  * What the record shows once created. `description`: the description is declared and may be
  * changed (`editable`), shown read only and not declared (`readonly`), on another tab (`elsewhere`),
  * declared once the record has loaded, 400 ms after its properties (`late`), or a rich text editor
- * (`rich`).
+ * (`rich`), which may hold a text already (`richText`).
  */
 type Shape = {
-  description?: 'editable' | 'readonly' | 'elsewhere' | 'late' | 'rich';
+  description?: 'editable' | 'readonly' | 'elsewhere' | 'late' | 'rich' | 'richText';
   /** The defaults the write needs load 300 ms after the page (a document's library, a task's status). */
   defaultsLate?: boolean;
   /** The record's page focuses a field of its own as it mounts (an autofocus). */
   autofocus?: boolean;
 };
 
-function RichDescription() {
-  const [value, setValue] = React.useState('');
+function RichDescription({ initial = '' }: { initial?: string }) {
+  const [value, setValue] = React.useState(initial);
   return (
     <div data-creation-description="">
       <MarkdownEditor value={value} onChange={setValue} minRows={3} maxRows={6} />
@@ -73,6 +73,7 @@ function RecordBody({ description = 'editable', live = false, autofocus = false 
   // A description this person may not change is not declared (pages mark it only where it may be changed).
   if (description === 'readonly') return <textarea aria-label="description" readOnly value="" />;
   if (description === 'rich') return <RichDescription />;
+  if (description === 'richText') return <RichDescription initial="One file" />;
   if (!loaded) return <div>loading</div>;
   return (
     <div data-creation-description="">
@@ -546,6 +547,27 @@ describe('what the person does while the record is written', () => {
     await onRecord();
     await waitFor(() => expect(screen.getByTestId('rich-value').textContent).toBe('abc\n\nde'));
     expect(document.activeElement?.getAttribute('contenteditable')).toBe('true');
+  });
+
+  it('puts what was typed after the text the description holds', async () => {
+    const user = userEvent.setup();
+    const write = heldWrite();
+    // A browser puts the caret at the start of a text area of this kind when it takes the focus.
+    const caretAtStart = (event: FocusEvent) => {
+      const field = event.target as HTMLElement;
+      if (field.getAttribute('contenteditable') === 'true') document.getSelection()?.collapse(field.querySelector('[data-lexical-text]')?.firstChild ?? field, 0);
+    };
+    document.addEventListener('focusin', caretAtStart);
+    try {
+      renderPage(TitlePage, { post: write.post, shape: { description: 'richText' } });
+      fireEvent.keyDown(typeTitle('Billing'), { key: 'Enter' });
+      await user.keyboard(' a day');
+      await write.answer();
+      await onRecord();
+      await waitFor(() => expect(screen.getByTestId('rich-value').textContent).toBe('One file a day'));
+    } finally {
+      document.removeEventListener('focusin', caretAtStart);
+    }
   });
 
   it('waits for a description that loads after the properties, the cursor going nowhere else', async () => {

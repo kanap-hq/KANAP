@@ -18,6 +18,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import api from '../../../api';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
+import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import ConnectionHopEquipmentPicker from './ConnectionHopEquipmentPicker';
 import useClusterConnectionQuestion from '../components/useClusterConnectionQuestion';
@@ -110,16 +111,19 @@ export default function ConnectionPathSection({
     run: (quiet: boolean) => void;
     saved: Record<string, unknown>;
     typed: Record<string, unknown>;
+    changed: boolean;
   }>>({});
 
   // What waits is written once when the section goes (the connection closes, Create, another tab or page)
   // or shows another connection.
-  React.useEffect(() => () => {
+  const writeWaiting = (quiet: boolean) => {
     Object.values(pendingRef.current).forEach((entry) => {
       clearTimeout(entry.timer);
-      entry.run(true);
+      entry.run(quiet);
     });
-  }, [connectionId]);
+  };
+  React.useEffect(() => () => writeWaiting(true), [connectionId]);
+  useUnloadGuard(() => Object.values(pendingRef.current).some((entry) => entry.changed), () => writeWaiting(false));
 
   const sortedHops = React.useMemo(
     () => [...hops].sort((a, b) => a.order_index - b.order_index),
@@ -152,12 +156,13 @@ export default function ConnectionPathSection({
       const saved: Record<string, unknown> = { ...waiting?.saved };
       Object.keys(patch).forEach((key) => { if (!(key in saved)) saved[key] = hop?.[key]; });
       const typed: Record<string, unknown> = { ...waiting?.typed, ...patch };
+      const toWrite = Object.fromEntries(Object.entries(typed).filter(([key, value]) => (value ?? '') !== (saved[key] ?? '')));
+      const changed = Object.keys(toWrite).length > 0;
       const run = (quiet: boolean) => {
         delete pendingRef.current[hopId];
-        const changed = Object.fromEntries(Object.entries(typed).filter(([key, value]) => (value ?? '') !== (saved[key] ?? '')));
-        if (Object.keys(changed).length > 0) void callPatch(hopId, changed as Partial<ConnectionPathHop>, quiet);
+        if (changed) void callPatch(hopId, toWrite as Partial<ConnectionPathHop>, quiet);
       };
-      pendingRef.current[hopId] = { timer: setTimeout(() => run(false), PATCH_DEBOUNCE_MS), run, saved, typed };
+      pendingRef.current[hopId] = { timer: setTimeout(() => run(false), PATCH_DEBOUNCE_MS), run, saved, typed, changed };
     },
     [callPatch, hops],
   );
