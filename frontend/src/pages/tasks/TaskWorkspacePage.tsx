@@ -810,6 +810,7 @@ export default function TaskWorkspacePage() {
     if (!type || !recordId) return;
     void queryClient.invalidateQueries({ queryKey: entityTasksQueryKey(type, recordId) });
     if (type === 'incident') void queryClient.invalidateQueries({ queryKey: ['incident'] });
+    if (type === 'project') void queryClient.invalidateQueries({ queryKey: ['project-workspace-tasks-count', recordId] });
   }, [queryClient]);
 
   const invalidateTaskRelationQueries = React.useCallback((
@@ -832,8 +833,6 @@ export default function TaskWorkspacePage() {
     for (const projectId of projectIds) {
       void queryClient.invalidateQueries({ queryKey: ['portfolio-project-task-time', projectId] });
       void queryClient.invalidateQueries({ queryKey: ['portfolio-project-task-time-entries', projectId] });
-      void queryClient.invalidateQueries({ queryKey: ['project-workspace-tasks-count', projectId] });
-      void queryClient.invalidateQueries({ queryKey: ['project-tasks', projectId] });
     }
 
     for (const related of [previous, next]) refreshRecordTasks(related.type, related.id);
@@ -1344,7 +1343,7 @@ export default function TaskWorkspacePage() {
     recordId: !isCreate && taskMatchesCurrentRoute ? task?.id ?? null : null,
     listPath: originPath,
     recordLabel: t('portfolio:workspace.task.creation.record'),
-    queryKeyPrefixes: ['tasks', 'project-tasks', 'contract-tasks', 'spend_item-tasks', 'incident'],
+    queryKeyPrefixes: ['tasks', 'project-tasks', 'project-workspace-tasks-count', 'contract-tasks', 'spend_item-tasks', 'incident'],
     onError: setError,
   });
 

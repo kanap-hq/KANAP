@@ -387,6 +387,16 @@ describe('Task creation at the title', () => {
     await waitFor(() => expect(reads()).toBeGreaterThan(0));
   });
 
+  it.each([
+    ['project', 'projectId=project-a', 'project-a', ['project-workspace-tasks-count', 'project-a']],
+    ['incident', 'incidentId=incident-3', 'incident-3', ['incident', 'INC-3']],
+  ] as const)('counts the tasks of the %s again once its task is created', async (type, origin, id, count) => {
+    renderPage([`/portfolio/tasks/new/overview?${origin}`], { relation: { type, id, name: 'Record' }, staleTime: 30_000 });
+    client.setQueryData([...count], 0);
+    await createOrderCheese(`/portfolio/tasks/T-9/overview?${origin}`);
+    await waitFor(() => expect(client.getQueryState([...count])?.isInvalidated).toBe(true));
+  });
+
   it('cancels a creation with only its title at once, and goes back where it started', async () => {
     renderPage(['/start']);
     fireEvent.click(await screen.findByRole('button', { name: 'new task' }));
