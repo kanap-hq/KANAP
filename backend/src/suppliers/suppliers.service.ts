@@ -34,7 +34,6 @@ import {
   ImportReportError,
   keepsStoredValue,
   MasterDataImportResult,
-  nameMatchedWarning,
   readMasterDataFile,
   referenceRenameWarning,
   rowError,
@@ -46,6 +45,8 @@ import {
 } from '../common/csv-sheet';
 import { csvLifecycleConflict } from '../spend/item-write.util';
 import { duplicateNameException } from '../common/duplicate-name';
+import { FiledNames, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { namedSql } from '../common/name-matching';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -181,16 +182,17 @@ export class SuppliersService {
   }
 
   /**
-   * Supplier names are unique in the tenant whatever their case ("sap" when "SAP" exists): refused
-   * with the same answer as the database's unique key (409 `duplicate`).
+   * Supplier names are unique in the tenant whatever their case and their runs of inner spaces ("sap
+   * france" when "SAP  France" exists): refused with the same answer as the database's unique key (409
+   * `duplicate`). An import checked the names of its file already (`namesChecked`).
    */
   private async assertNameFree(manager: EntityManager, name: string | null | undefined, exceptId?: string) {
     if (!name) return;
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT id FROM suppliers
-        WHERE tenant_id = app_current_tenant() AND lower(name) = lower($1) AND ($2::uuid IS NULL OR id <> $2)
+        WHERE tenant_id = app_current_tenant() AND ${namedSql('name', '$1')} AND ($2::uuid IS NULL OR id <> $2)
         LIMIT 1`,
-      [name, exceptId ?? null],
+      [[name], exceptId ?? null],
     );
     if (rows.length > 0) throw duplicateNameException('Another supplier already has this name.');
   }
@@ -249,11 +251,11 @@ export class SuppliersService {
     return results;
   }
 
-  async create(body: SupplierUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async create(body: SupplierUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
     const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
-    await this.assertNameFree(repo.manager, rest.name);
+    if (!opts?.namesChecked) await this.assertNameFree(repo.manager, rest.name);
     const entity = repo.create({
       ...rest,
       // NOT NULL on the entity while the DTO allows null
@@ -278,12 +280,12 @@ export class SuppliersService {
     return saved;
   }
 
-  async update(id: string, body: SupplierUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async update(id: string, body: SupplierUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const existing = await this.get(id, { manager: opts?.manager });
     const before = { ...existing };
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
-    if (rest.name !== undefined && rest.name !== before.name) await this.assertNameFree(repo.manager, rest.name, id);
+    if (!opts?.namesChecked && rest.name !== undefined && !sameSpelling(rest.name, before.name)) await this.assertNameFree(repo.manager, rest.name, id);
     Object.assign(existing, rest);
     const lifecycle = resolveLifecycleState({
       currentDisabledAt: before.disabled_at,
@@ -423,8 +425,19 @@ export class SuppliersService {
     }> = [];
     // An absent `disabled_at` column is not a blank cell: the file then sets the lifecycle through `status` alone.
     const hasDisabledAt = read.present.includes('disabled_at');
-    // The first line of each name, whatever its case: a supplier takes one row.
-    const firstLineByName = new Map<string, number>();
+    const repo = this.getRepo(opts?.manager);
+    const mg = opts?.manager ?? repo.manager;
+    // A row without a reference matches the supplier of its name: written exactly so, else the only one
+    // of that name, case and spaces aside ("sap" updates "SAP"). The stored spelling stays, and the
+    // report says which supplier the row matched; a name several may be refuses the row. A row with a
+    // reference renames its supplier, to a name no other supplier has. Each supplier takes one row.
+    const storedNames: Array<{ id: string; name: string; item_number: number }> = await mg.query(
+      `SELECT id, name, item_number FROM suppliers WHERE tenant_id = app_current_tenant()`,
+    );
+    const targets = new ImportTargets(storedNames, (supplier) => supplier.name);
+    const nameByNumber = new Map(storedNames.map((supplier) => [Number(supplier.item_number), supplier]));
+    // The first line of each name, whatever its case and its spaces: a supplier takes one row.
+    const filedNames = new FiledNames();
     // The e-mails to find among the contacts, with the cells that name them.
     const contactCells: Array<{ row: number; column: string; email: string }> = [];
     read.rows.forEach((row) => {
@@ -448,9 +461,11 @@ export class SuppliersService {
           errors.push({ row: line, column: 'name', message: 'Name is required', code: 'CSV_VALUE_REQUIRED' });
         }
       } else {
-        const firstRow = firstLineByName.get(name.toLowerCase());
-        if (firstRow === undefined) firstLineByName.set(name.toLowerCase(), line);
-        else {
+        const reference = cellOf(row, 'reference');
+        const found = targets.find(name);
+        const own = reference ? nameByNumber.get(parseReferenceNumber(reference, SUPPLIER_PREFIX) ?? 0) : found.kind === 'one' && found.exact ? found.row : undefined;
+        const firstRow = filedNames.repeats(name, line, own && sameSpelling(name, own.name) ? own.id : null);
+        if (firstRow !== undefined) {
           errors.push({
             row: line,
             column: 'name',
@@ -522,8 +537,6 @@ export class SuppliersService {
         params: { email: cell.email },
       });
     }
-    const repo = this.getRepo(opts?.manager);
-    const mg = opts?.manager ?? repo.manager;
     const contactRepo = mg.getRepository(ExternalContact);
     const linkRepo = mg.getRepository(SupplierContactLink);
     // A filled reference (`SUP-12` or `12`) names the supplier the row updates, its name included;
@@ -556,28 +569,27 @@ export class SuppliersService {
     // One row per supplier name (a second one is refused above).
     const unique = normalized;
 
-    // A row without a reference matches the supplier of the same name whatever its case ("sap"
-    // updates "SAP"): the stored spelling stays, and the report says which supplier the row
-    // matched. A row with one renames its supplier, to a name no other supplier has. Each supplier
-    // takes one row.
+    const supplierById = await recordsById(repo, unique.flatMap((item) => (
+      item.target ? [] : targets.named(item.body.name as string).map(({ id }) => id))));
     const warnings: ImportReportError[] = [];
     const firstLineById = new Map<string, number>();
     for (const item of unique) {
       const name = item.body.name as string;
-      const sameName = name
-        ? await repo.createQueryBuilder(SORT_ALIAS)
-          .where(`${SORT_ALIAS}.tenant_id = app_current_tenant() AND lower(${SORT_ALIAS}.name) = lower(:name)`, { name })
-          .getOne()
-        : null;
-      if (item.target && sameName && sameName.id !== item.target.id) {
-        errors.push(rowError(item.line, 'name', 'CSV_VALUE_TAKEN', `'${name}' is already the name of ${supplierReference(sameName.item_number)}.`,
-          { value: name, reference: supplierReference(sameName.item_number) }));
+      const holder = item.target && name ? targets.takenBy(name, item.target) : undefined;
+      if (holder) {
+        errors.push(rowError(item.line, 'name', 'CSV_VALUE_TAKEN', `'${name}' is already the name of ${supplierReference(holder.item_number)}.`,
+          { value: name, reference: supplierReference(holder.item_number) }));
         continue;
       }
-      if (!item.target && sameName) {
-        const warning = nameMatchedWarning(item.line, 'name', name, sameName.name);
+      const found = item.target ? { kind: 'none' as const } : targets.find(name);
+      if (found.kind === 'many') {
+        errors.push(sharedTargetError(item.line, 'name', name, found.rows.map((row) => supplierReference(row.item_number)), 'reference'));
+        continue;
+      }
+      if (found.kind === 'one') {
+        const warning = matchedNameWarning(item.line, 'name', name, found.row.name);
         if (warning) warnings.push(warning);
-        item.target = sameName;
+        item.target = supplierById.get(found.row.id);
       }
       const existing = item.target;
       if (!existing) continue;
@@ -687,13 +699,13 @@ export class SuppliersService {
         for (const link of removedLinks(existing.id, item.clearedRoles)) {
           await contactLinks.detach(existing.id, link.id, { manager: mg, tenantId: existing.tenant_id, userId: userId ?? null });
         }
-        const saved = await this.update(existing.id, item.body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        const saved = await this.update(existing.id, item.body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
         await attachByEmail(saved.id, item.commercial_email, SupplierContactRole.COMMERCIAL);
         await attachByEmail(saved.id, item.technical_email, SupplierContactRole.TECHNICAL);
         await attachByEmail(saved.id, item.support_email, SupplierContactRole.SUPPORT);
         if (saved) processed += 1;
       } else {
-        const saved = await this.create(item.body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        const saved = await this.create(item.body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
         await attachByEmail(saved.id, item.commercial_email, SupplierContactRole.COMMERCIAL);
         await attachByEmail(saved.id, item.technical_email, SupplierContactRole.TECHNICAL);
         await attachByEmail(saved.id, item.support_email, SupplierContactRole.SUPPORT);

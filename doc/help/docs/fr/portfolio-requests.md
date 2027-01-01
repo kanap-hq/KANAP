@@ -386,7 +386,7 @@ En d'autres termes, la conversion n'efface pas la demande. Elle la promeut.
 
 L'export contient les demandes que la liste affiche, avec ses filtres, sa recherche et son tri. **Format** : **CSV** ou **Excel (.xlsx)**, choisi dans la fenêtre et mémorisé par votre navigateur. Le classeur contient les mêmes colonnes que le CSV sur une feuille, avec les nombres et les dates en valeurs qu'Excel sait trier et filtrer. L'import lit l'un ou l'autre ; dans un classeur, il lit la première feuille. Voir [Fichiers CSV et Excel](csv-files.md).
 
-**Colonnes** : le fichier commence par `id` et `reference` (`REQ-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. L'import ignore `reference`.
+**Colonnes** : le fichier commence par `id` et `reference` (`REQ-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. L'import ignore `reference`. Quand plusieurs demandes portent le nom d'une ligne, la colonne `id` en choisit une.
 
 **Cellules vides et `-`** : sur une demande que le fichier met à jour, une cellule vide garde la valeur enregistrée, et `-` l'efface, `purpose` et `risks` compris. Voir [Cellules vides et `-`](csv-files.md#empty-cells-and-clearing).
 

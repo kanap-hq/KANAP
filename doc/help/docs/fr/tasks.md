@@ -616,15 +616,20 @@ Le système normalise les valeurs automatiquement lors de l'import. Un statut ou
 
 ### Correspondance et mises à jour
 
-Les tâches sont identifiées par **titre + related_object_id** (insensible à la casse). Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
+Les tâches sont identifiées par **titre + objet lié**, sans tenir compte des majuscules ni des espaces en trop. Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
 
+- Une ligne retrouve la tâche de ce titre liée à la fiche qu'elle nomme : deux projets peuvent avoir chacun un « Kickoff », dans l'espace comme dans le fichier. Un titre porté seulement par des tâches d'autres fiches crée une nouvelle tâche.
+- Une ligne dont les cellules de l'objet lié sont vides retrouve la tâche autonome de ce titre. S'il n'y en a pas, le titre seul retrouve la tâche, qui garde son objet lié, sauf si une autre ligne du fichier désigne cette tâche. Si aucune tâche n'est retrouvée, la ligne crée une tâche autonome.
+- Quand le fichier n'a aucune colonne d'objet lié, le titre seul retrouve la tâche.
+- Quand le titre seul compte et que plusieurs tâches le portent, la ligne est refusée et les nomme : indiquez l'objet lié, ou l'`id`.
+- Pour déplacer une tâche vers une autre fiche, donnez son `id`.
 - `-` efface la phase, la source, la catégorie, le stream, la société, le responsable (`assignee_email`) et les étiquettes.
-- `-` dans les colonnes de l'objet lié détache la tâche, comme le fait **Autonome** dans **Lié à** à l'écran.
+- `-` dans les colonnes de l'objet lié détache la tâche, comme le fait **Autonome** dans **Lié à** à l'écran. Sans `id`, une seule tâche doit porter ce titre.
 - Le titre, l'`id`, le statut et la priorité ne peuvent pas être effacés : `-` y fait refuser la ligne, et le message nomme la colonne.
 
 Une nouvelle tâche reçoit les valeurs par défaut.
 
-Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur titre + objet lié.
+Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur titre + objet lié. Quand `related_object_id` ne désigne aucune fiche de votre espace, `related_object_name` retrouve l'objet.
 
 **Note** : Si vous fournissez `related_object_name` au lieu de `related_object_id`, le système résout le nom vers l'ID avant la correspondance. Cela signifie que vous pouvez utiliser des noms lisibles tout au long de votre fichier d'import. Pour un contrat, `related_object_name` accepte aussi sa référence, comme `CTR-12`. Le nom et la phase sont retrouvés quelle que soit la casse, et quels que soient les accents pour un projet, un contrat ou une ligne budgétaire que vous pouvez lire. Voir [Noms des fiches](csv-files.md#names-of-records). La **Vérification préalable** refuse une ligne dont l'objet lié est introuvable ou nomme plusieurs fiches. Elle refuse aussi une ligne qui lie une tâche à un type de fiche que votre rôle ne lit pas ; une ligne qui garde l'objet lié de sa tâche passe. Elle refuse aussi une phase à laquelle répondent plusieurs phases du projet, ou que seul un autre projet possède. Quand une ligne donne les deux, l'ID l'emporte. Une tâche déplacée vers un autre projet sans phase dans le fichier garde sa phase si ce projet en a une du même nom ; sinon, la **Vérification préalable** la vide et le signale. Une tâche qui quitte un projet perd sa phase de la même façon, et aussi sa source, sa catégorie, son stream et sa société quand elle passe sur une ligne budgétaire, un contrat ou un incident ; une phase ou une classification que le fichier donne à une tâche qui ne peut pas l'avoir n'est pas importée, et la **Vérification préalable** le signale sur sa cellule. Un incident que vous ne voyez pas est introuvable, que la ligne donne sa référence (`INC-4`) ou son id.
 

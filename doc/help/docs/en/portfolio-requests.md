@@ -386,7 +386,7 @@ In other words, conversion does not erase the request. It promotes it.
 
 The export holds the requests the list shows, with its filters, its search and its sort. **Format**: **CSV** or **Excel (.xlsx)**, chosen in the dialog and remembered in your browser. The workbook holds the same columns as the CSV on one sheet, with numbers and dates as values Excel can sort and filter. The import reads either; in a workbook, it reads the first sheet. See [CSV and Excel files](csv-files.md).
 
-**Columns**: the file starts with `id` and `reference` (`REQ-12`), then the columns follow the workspace, tab by tab. The import ignores `reference`.
+**Columns**: the file starts with `id` and `reference` (`REQ-12`), then the columns follow the workspace, tab by tab. The import ignores `reference`. When several requests share the name of a row, the `id` column chooses one.
 
 **Empty cells and `-`**: on a request the file updates, an empty cell keeps the stored value, and `-` clears it, the `purpose` and the `risks` included. See [Empty cells and `-`](csv-files.md#empty-cells-and-clearing).
 

@@ -1,8 +1,9 @@
+import { AccountsByAddress } from '../../users/account-address';
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { CsvCallerAccess, CsvFieldDefinition, CsvFieldType } from './csv-field.types';
 import { SHIPPED_TASK_TYPE_LABELS } from '../../it-ops-settings/catalog-shipped-labels.data';
-import { accentFreeKey, foldKey, AMBIGUOUS_NAMES_SHOWN, type MatchHow } from '../name-matching';
+import { accentFreeKey, exactFirst, foldKey, AMBIGUOUS_NAMES_SHOWN, type MatchHow } from '../name-matching';
 import { parentReadLock } from '../record-membership';
 
 /**
@@ -64,6 +65,22 @@ const PORTFOLIO_LIST_READERS = [
 export interface FkCacheEntry {
   id: string;
   [key: string]: any;
+}
+
+const accountsOfCache = new WeakMap<Map<string, FkCacheEntry>, AccountsByAddress<{ email: string; entry: FkCacheEntry }>>();
+
+function accountsInCache(users: Map<string, FkCacheEntry>): AccountsByAddress<{ email: string; entry: FkCacheEntry }> {
+  let accounts = accountsOfCache.get(users);
+  if (!accounts) {
+    accounts = new AccountsByAddress([...users].map(([key, entry]) => ({ email: String(entry._originalLookupValue ?? key), entry })));
+    accountsOfCache.set(users, accounts);
+  }
+  return accounts;
+}
+
+/** The person an address names among the preloaded users (`accountOfAddress`), or null. */
+export function accountInCache(users: Map<string, FkCacheEntry>, address: string): FkCacheEntry | null {
+  return accountsInCache(users).find(address)?.entry ?? null;
 }
 
 /**
@@ -159,10 +176,12 @@ export class CsvResolverService {
   private readonly accentIndexes = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry[]>>();
 
   /**
-   * For a family whose names several records may share (`parent`), every record read: by its name
-   * case aside (the cache keeps the first one), and by id (lot I7a of 26.12.1).
+   * For the families looked up by name, every record read: by its name case and spaces aside (the
+   * cache keeps the first one), but the project phases (each task's project tells them apart), and by id.
    */
   private readonly sameNames = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry[]>>();
+  /** The records of a family with a parent (`parent`), by their reference in lower case. */
+  private readonly byRef = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry>>();
   private readonly byId = new WeakMap<Map<string, FkCacheEntry>, Map<string, FkCacheEntry>>();
 
   /**
@@ -217,6 +236,7 @@ export class CsvResolverService {
     if (!entityCache) {
       return null;
     }
+    if (entityType === 'users') return accountInCache(entityCache, lookupValue);
 
     const normalizedValue = this.normalizeValue(lookupValue);
     return entityCache.get(normalizedValue) ?? null;
@@ -240,8 +260,8 @@ export class CsvResolverService {
   }
 
   /**
-   * The record a name of the file finds (lot I3 of 26.11.9): exactly or case aside, as `resolve`
-   * (the first record read wins, as before); then, when `beyondCase` and the family is looked up by
+   * The record a name of the file finds (lot I3 of 26.11.9): the one written exactly so, else the only
+   * one of that name case and spaces aside (several: an ambiguity); then, when `beyondCase` and the family is looked up by
    * name, once accents are set aside. There, one record answering is that record; several records
    * answering, even of the same name (two departments "Finance" of two companies), are an ambiguity,
    * named by the records' references, else their names (the first five). A record found by a name other
@@ -264,8 +284,11 @@ export class CsvResolverService {
     const config = this.entityConfigs[entityType as FkEntityType];
     const normalizedValue = this.normalizeValue(lookupValue);
     const sameName = this.sameNames.get(entityCache)?.get(normalizedValue) ?? [];
-    if (sameName.length > 1) return this.ambiguous(config, sameName, 'case');
-    const found = entityCache.get(normalizedValue);
+    const named = config?.parent ? sameName : exactFirst(sameName, lookupValue, (entry) => String(entry.name ?? entry._originalLookupValue ?? ''));
+    if (named.length > 1) return this.ambiguous(config, [...named], 'case');
+    // Two accounts of one address, neither written so: several, never unknown.
+    if (entityType === 'users' && accountsInCache(entityCache).isShared(lookupValue)) return { kind: 'many', names: [] };
+    const found = named[0] ?? (entityType === 'users' ? accountInCache(entityCache, lookupValue) : entityCache.get(normalizedValue));
     if (found) {
       const own = this.normalizeValue(String(found._originalLookupValue ?? ''));
       const how: MatchHow = own === normalizedValue
@@ -274,6 +297,9 @@ export class CsvResolverService {
       return this.found(config, found, how);
     }
     if (!options.beyondCase || !config?.byName) return { kind: 'none' };
+    // Where one parent may have several records of a name, the reference its refusal gives chooses one.
+    const referenced = config.parent && config.refPrefix ? this.byRef.get(entityCache)?.get(normalizedValue) : undefined;
+    if (referenced) return this.found(config, referenced, 'exact');
     const candidates = this.accentIndexes.get(entityCache)?.get(accentFreeKey(lookupValue)) ?? [];
     if (candidates.length === 0) return { kind: 'none' };
     if (candidates.length > 1) return this.ambiguous(config, candidates, 'accents');
@@ -363,6 +389,9 @@ export class CsvResolverService {
       return null;
     }
 
+    const own = this.byId.get(entityCache)?.get(String(entityId).toLowerCase());
+    if (own) return own._originalLookupValue;
+
     // Search through cache for matching ID
     for (const [lookupValue, entity] of entityCache.entries()) {
       if (entity.id === entityId) {
@@ -389,7 +418,8 @@ export class CsvResolverService {
     const entityCache = cache.get(entityType);
 
     if (entityCache) {
-      for (const entity of entityCache.values()) {
+      // Every record read: the cache keeps one of two whose names differ by their case or spaces alone.
+      for (const entity of [...(this.byId.get(entityCache)?.values() ?? []), ...entityCache.values()]) {
         if (!reverse.has(entity.id)) {
           reverse.set(entity.id, entity._originalLookupValue ?? '');
         }
@@ -475,6 +505,12 @@ export class CsvResolverService {
         // Only store first match (in case of duplicates)
         if (!cache.has(normalizedValue)) {
           cache.set(normalizedValue, entry);
+        } else if (entityType === 'users') {
+          // Two accounts whose addresses differ by case alone are two people: both are kept, for the
+          // export to write each one's address and the import to tell them apart (`accountInCache`).
+          const first = cache.get(normalizedValue)!;
+          cache.set(first._originalLookupValue, first);
+          cache.set(entry._originalLookupValue, entry);
         }
         read.push([normalizedValue, entry]);
       }
@@ -483,11 +519,12 @@ export class CsvResolverService {
     if (entityType === 'portfolio_task_types') this.addShippedTaskTypeNames(cache);
     if (entityType === 'locations') this.sameNames.set(cache, this.addSiteNames(cache, read.map(([, entry]) => entry)));
     if (config.byName) this.accentIndexes.set(cache, this.accentIndex([...read, ...cache]));
-    if (config.parent) {
+    if (config.byName) {
       const sameNames = new Map<string, FkCacheEntry[]>();
-      for (const [name, entry] of read) sameNames.set(name, [...(sameNames.get(name) ?? []), entry]);
+      if (entityType !== 'portfolio_project_phases') for (const [name, entry] of read) sameNames.set(name, [...(sameNames.get(name) ?? []), entry]);
       this.sameNames.set(cache, sameNames);
       this.byId.set(cache, new Map(read.map(([, entry]) => [String(entry.id).toLowerCase(), entry])));
+      if (config.parent) this.byRef.set(cache, new Map(read.map(([, entry]) => [String(this.refOf(config, entry) ?? '').toLowerCase(), entry])));
     }
     return cache;
   }

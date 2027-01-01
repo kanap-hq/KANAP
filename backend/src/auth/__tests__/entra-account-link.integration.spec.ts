@@ -510,6 +510,35 @@ async function testInvitedAccountWithoutPasswordIsLinkedAtSignIn() {
   assert.equal(audit[0].n, 1);
 }
 
+// Two accounts whose addresses differ by case alone: the one written as Microsoft writes it, else neither.
+async function testTwoAccountsOfOneAddress() {
+  const first = await seedAccount({ status: 'invited', password: false });
+  const second = await seedAccount({ status: 'invited', password: false });
+  const upper = first.email.toUpperCase();
+  await inTenant((manager) => manager.query(`UPDATE users SET email = $1 WHERE id = $2`, [upper, second.id]));
+  mails.length = 0;
+  const other = `${first.email[0].toUpperCase()}${first.email.slice(1)}`;
+  assert.equal(await refusedSignIn({ oid: `oid-${randomUUID()}`, email: other }), 'ENTRA_NOT_ALLOWED');
+  for (const { id } of [first, second]) assert.equal((await account(id)).external_auth_provider, null);
+  for (const [id, email] of [[second.id, upper], [first.id, first.email]]) {
+    const oid = `oid-${randomUUID()}`;
+    assert.match(await signInWithMicrosoft({ oid, email }), /\/login\/callback/);
+    assert.equal((await account(id)).external_subject, oid);
+  }
+  assert.equal(mails.length, 0);
+}
+
+// An address stored with spaces around it is the same one: no second account.
+async function testStoredAddressWithSpaces() {
+  const person = await seedAccount({ status: 'invited', password: false });
+  await inTenant((manager) => manager.query(`UPDATE users SET email = $1 WHERE id = $2`, [` ${person.email} `, person.id]));
+  const oid = `oid-${randomUUID()}`;
+  await signInWithMicrosoft({ oid, email: person.email });
+  assert.equal((await account(person.id)).external_subject, oid);
+  const same = await inTenant((manager) => manager.query(`SELECT id FROM users WHERE lower(btrim(email)) = $1`, [person.email.toLowerCase()]));
+  assert.deepEqual(same, [{ id: person.id }]);
+}
+
 async function testOtherAccountsStillNeedConfirmation() {
   for (const opts of [{ status: 'invited', password: true }, { status: 'enabled', password: false }]) {
     const person = await seedAccount(opts);
@@ -522,7 +551,7 @@ async function testOtherAccountsStillNeedConfirmation() {
   }
   const disabled = await seedAccount({ status: 'disabled', password: false });
   mails.length = 0;
-  assert.equal(await refusedSignIn({ oid: `oid-${randomUUID()}`, email: disabled.email }), 'Entra user is not allowed to sign in');
+  assert.equal(await refusedSignIn({ oid: `oid-${randomUUID()}`, email: disabled.email }), 'ENTRA_NOT_ALLOWED');
   assert.equal((await account(disabled.id)).external_auth_provider, null);
   assert.equal(mails.length, 0);
 }
@@ -632,6 +661,8 @@ async function main() {
       testLinkedAccountKeepsItsLink,
       testConfirmationIsRefusedWhenTheMicrosoftAccountIsTaken,
       testInvitedAccountWithoutPasswordIsLinkedAtSignIn,
+      testTwoAccountsOfOneAddress,
+      testStoredAddressWithSpaces,
       testOtherAccountsStillNeedConfirmation,
       testInvitedAccountTwoSignInsAtOnce,
       testInvitedAccountOfAnotherWorkspaceIsNotFound,

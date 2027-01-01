@@ -11,6 +11,8 @@ import { PortfolioRequest } from '../../portfolio/portfolio-request.entity';
 import { PortfolioRequestsService } from '../../portfolio/portfolio-requests.service';
 import { AuditLogsService } from '../../audit/audit-logs.service';
 import { CsvExportService } from '../../common/csv/csv-export.service';
+import { CsvImportService } from '../../common/csv/csv-import.service';
+import { CsvJsonValidators } from '../../common/csv/csv-json-validators';
 import { CsvResolverService } from '../../common/csv/csv-resolver.service';
 import { AiEntityService } from '../../ai/ai-entity.service';
 import { AiAggregateExecutor } from '../../ai/query/ai-aggregate.executor';
@@ -20,7 +22,6 @@ import { AiQueryExecutor } from '../../ai/query/ai-query.executor';
 import { TasksController } from '../../spend/tasks.controller';
 import { TasksService } from '../../spend/tasks.service';
 import { TasksDeleteService } from '../../tasks/tasks-delete.service';
-import { taskCsvConfig } from '../../tasks/task-csv.config';
 import { Task } from '../../tasks/task.entity';
 import { TasksCsvService } from '../../tasks/tasks-csv.service';
 import { TasksUnifiedService } from '../../tasks/tasks-unified.service';
@@ -600,30 +601,16 @@ async function testWritesById(): Promise<void> {
     );
     assert.equal(requestsFromTask, 1, 'no request was copied from the hidden task');
 
-    // A CSV row that names the hidden task by id reads as not found.
-    const csvRows: any[] = [{
-      rowNumber: 2,
-      raw: { id: s.restrictedTaskId, title: 'Overwritten title' },
-      parsed: {},
-      isInsert: true,
-      errors: [],
-      warnings: [],
-    }];
-    const csvContext: any = {
-      manager: runner.manager,
-      tenantId: s.tenantId,
-      params: { dryRun: true, mode: 'enrich', operation: 'upsert' },
-      resolverCache: new Map(),
-      viewer: reader,
-    };
-    await (taskCsvConfig as any).beforeValidate(csvRows, csvContext);
-    assert.equal(csvRows[0].errors.length, 1);
-    assert.equal(csvRows[0].errors[0].column, 'id');
-    assert.equal(csvRows[0].errors[0].message, 'Task not found');
-
-    const reporterRows: any[] = [{ ...csvRows[0], errors: [], warnings: [] }];
-    await (taskCsvConfig as any).beforeValidate(reporterRows, { ...csvContext, viewer: reporter });
-    assert.equal(reporterRows[0].errors.length, 0, 'the reporter may import their task');
+    // A file that names the hidden task by its id finds none, as an id no task has; its reporter's updates it.
+    const resolver = new CsvResolverService();
+    const tasksCsv = new TasksCsvService(null as any, new CsvExportService(resolver), new CsvImportService(resolver, new CsvJsonValidators()));
+    const content = Buffer.from(`id;title\n${s.restrictedTaskId};Overwritten title`, 'utf8');
+    const updatedBy = async (importer: IncidentViewer) => (await tasksCsv.import(
+      { buffer: content, originalname: 'tasks.csv', mimetype: 'text/csv', size: content.length } as Express.Multer.File,
+      { dryRun: true, operation: 'update_only' },
+      { manager: runner.manager, tenantId: s.tenantId, userId: importer.userId, isAdmin: false, viewer: importer },
+    )).updated;
+    assert.deepEqual([await updatedBy(reader), await updatedBy(reporter)], [0, 1]);
   });
 }
 

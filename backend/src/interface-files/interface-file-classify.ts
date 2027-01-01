@@ -4,8 +4,9 @@ import { rowProblemErrors, type ImportReportError } from '../common/csv-sheet/ma
 import type { CsvDataRow } from '../common/csv-sheet/types';
 import { sameStoredValue } from '../common/csv-sheet/unchanged';
 import { parseReferenceNumber } from '../common/parse-item-number';
-import { trailingRun } from '../common/text-scan';
 import { addressLines, jobPlace, JOB_ROLES, JOB_VALUES, type InterfaceJob } from '../interfaces/interface-jobs';
+import { sameSpelling } from '../common/import-targets';
+import { exactFirst, foldKey, rowsDesignated } from '../common/name-matching';
 import { ENVIRONMENTS } from '../interfaces/services/interfaces-base.service';
 import { INTERFACE_FILE_ROW_TYPES, interfaceFileColumnUse, type InterfaceFileColumn, type InterfaceFileRowType } from './interface-file-columns';
 import {
@@ -94,10 +95,15 @@ class Refusal extends Error {
 function refuse(code: string, column: string | undefined, message: string, params: Record<string, string> = {}): never {
   throw new Refusal(code, column, message, params);
 }
-const TRAILING_SPACES = trailingRun(' ', false);
-/** A name as a natural key, as SQL compares it (`lower(btrim(name))`): outer spaces only, then lower case. */
-export const nameKey = (text: string | null | undefined) => (text ?? '').replace(/^ +/, '').replace(TRAILING_SPACES, '').toLowerCase();
+/** A name as a natural key: the key of a reference (`foldKey`), case and outer spaces aside, a run of spaces being one. */
+export const nameKey = (text: string | null | undefined) => foldKey(text ?? '');
+/** The name a row gives its record: the stored one stays when the row found it by its name, written with other spaces, and not `otherwise`. */
+const nameGiven = (stored: { name: string | null } | undefined, otherwise: boolean, name: string | null | undefined) => (
+  stored && !otherwise && name && !sameSpelling(name, stored.name) && key(name) === key(stored.name) ? undefined : name);
 const key = nameKey;
+/** The records of a name: those written exactly so, else those of its key. */
+const named = <T extends { name: string | null }>(records: T[], name: string | null | undefined) => (
+  [...exactFirst(records.filter((record) => key(record.name) === key(name)), name ?? '', (record) => record.name ?? '')]);
 const sorted = (ids: readonly string[] | null | undefined) => [...(ids ?? [])].sort();
 const same = (stored: unknown, next: unknown) => (Array.isArray(stored) || Array.isArray(next)
   ? sameStoredValue(sorted(stored as string[]), sorted(next as string[]))
@@ -282,7 +288,7 @@ class FileClassifier {
   private company(column: InterfaceFileColumn, designation: InterfaceFileDesignation | null, text: string): string {
     if (!designation) refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is not a company.`, { value: text });
     const found = 'number' in designation ? this.state.companies.filter((company) => company.item_number === designation.number)
-      : this.state.companies.filter((company) => key(company.name) === key(designation.text));
+      : [...rowsDesignated(this.state.companies, designation.text)];
     return (this.pick(found, column, text, (company) => `COMP-${company.item_number}`) ?? this.notFound(column, text)).id;
   }
   private deployment(column: InterfaceFileColumn): string | undefined {
@@ -291,8 +297,8 @@ class FileClassifier {
         ?? refuse('INTERFACE_FILE_VALUE_INVALID', column, `"${text}" is not a deployment: APP-n, then environment[/name][:Company 1|Company 2].`, { value: text });
       const app = this.application(column, { number: read.application }, text);
       const companies = sorted(read.companies.map((designation) => this.company(column, designation, text)));
-      const found = this.state.deployments.filter((d) => d.application_id === app && d.environment === read.environment
-        && key(d.name) === key(read.name) && same(d.company_ids, companies));
+      const found = named(this.state.deployments.filter((d) => d.application_id === app && d.environment === read.environment
+        && same(d.company_ids, companies)), read.name);
       const companyOf = (companyId: string) => this.state.companies.find((company) => company.id === companyId)!;
       return (this.pick(found, column, text, (d) => writeDeploymentDesignation(`APP-${read.application}`, d.environment, d.name,
         d.company_ids.map((companyId) => ({ name: '', item_number: companyOf(companyId).item_number, homonym: true })))) ?? this.notFound(column, text)).id;
@@ -382,8 +388,7 @@ class FileClassifier {
       .map((designation) => this.application('middleware_applications', designation, text))));
     const matched = !stored;
     const byCode = code ? this.state.interfaces.filter((i) => i.business_code === code) : [];
-    const byName = name && source && target ? this.state.interfaces.filter((i) => key(i.name) === key(name)
-      && i.source_application_id === source && i.target_application_id === target) : [];
+    const byName = name && source && target ? named(this.state.interfaces.filter((i) => i.source_application_id === source && i.target_application_id === target), name) : [];
     // A new code on the name and applications of an interface without code: that one, or a new one? The row says it by its ref.
     const uncoded = !stored && code && !byCode.length ? byName.filter((i) => !i.business_code) : [];
     if (uncoded.length) {
@@ -399,7 +404,7 @@ class FileClassifier {
     }
     const taken = code && code !== stored?.business_code ? code : undefined;
     const register = (handle: string) => { if (code) this.codes.set(code, handle); };
-    const fields: Field[] = [['business_code', stored?.business_code, code, true], ['name', stored?.name, name],
+    const fields: Field[] = [['business_code', stored?.business_code, code, true], ['name', stored?.name, nameGiven(stored, !matched || !!code, name)],
       ['business_purpose', stored?.business_purpose, this.next('business_purpose')],
       ['interface_type', stored?.interface_type, this.next('interface_type'), true], ['data_category', stored?.data_category, this.next('data_category'), true],
       ['lifecycle', stored?.lifecycle, this.next('lifecycle')]];
@@ -440,9 +445,8 @@ class FileClassifier {
       this.keep('INTERFACE_FILE_REF_MISMATCH', 'interface', byId.interface_id, iface);
       this.keep('INTERFACE_FILE_ATTACHMENT_CHANGED', 'environment', byId.environment, env);
     }
-    const stored = byId ?? this.pick(iface && env ? this.state.instances.filter((p) => p.interface_id === iface && p.environment === env
-      && key(p.name) === key(name)) : [], 'ref', name ?? env ?? '', (p) => p.id);
-    const all: Field[] = [['name', stored?.name, name, true], ['lifecycle', undefined, stored ? undefined : this.value('lifecycle')],
+    const stored = byId ?? this.pick(iface && env ? named(this.state.instances.filter((p) => p.interface_id === iface && p.environment === env), name) : [], 'ref', name ?? env ?? '', (p) => p.id);
+    const all: Field[] = [['name', stored?.name, nameGiven(stored, !!byId, name), true], ['lifecycle', undefined, stored ? undefined : this.value('lifecycle')],
       ['companies', stored?.company_ids, this.resolved('companies', (text) => readDesignationList('company', text).map((d) => this.company('companies', d, text))), true]];
     const fields = this.changes(all);
     if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields, given: givenOf(all), of: { interface: stored.interface_id } };
@@ -457,14 +461,14 @@ class FileClassifier {
   private jobRow(): Classified {
     const { label, stored: byId } = this.own(this.state.jobs);
     const [name, place] = [this.value('name'), this.place()];
-    const stored = byId ?? (name && place ? this.state.jobs.find((job) => key(job.name) === key(name) && jobPlace(job) === place) : undefined);
+    const stored = byId ?? this.pick(name && place ? named(this.state.jobs.filter((job) => jobPlace(job) === place), name) : [], 'ref', name ?? '', (job) => job.id);
     const roles = this.resolved('roles', (text) => {
       const read = text.split('|').map((one) => one.trim().toLowerCase()).filter(Boolean);
       const unknown = read.find((role) => !JOB_ROLES.some((known) => known === role));
       if (unknown) refuse('INTERFACE_FILE_VALUE_INVALID', 'roles', `"${unknown}" is not a role: extract, transform or load.`, { value: unknown });
       return JOB_ROLES.filter((role) => read.includes(role));
     });
-    const all: Field[] = [['name', stored?.name, name], ['runs_on', stored && (jobPlace(stored) || null), place, true], ['roles', stored?.roles, roles, true],
+    const all: Field[] = [['name', stored?.name, nameGiven(stored, !!byId, name)], ['runs_on', stored && (jobPlace(stored) || null), place, true], ['roles', stored?.roles, roles, true],
       ...JOB_VALUES.map((column): Field => [column, stored?.[column],
         column.endsWith('_addresses') ? this.resolved(column, (text) => addressLines(text).join('\n') || null) : this.next(column), true])];
     if (stored) return { id: stored.id, name: stored.name, matched: !byId, key: stored.id, fields: this.changes(all), given: givenOf(all) };

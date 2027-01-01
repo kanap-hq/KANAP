@@ -210,6 +210,7 @@ describe('LoginPage', () => {
   const consentPath = '/oauth/authorize?client_id=https%3A%2F%2Fclaude.ai%2Fmeta&state=abc&code_challenge=x';
 
   it.each([
+    ['ENTRA_NOT_ALLOWED', 'auth:login.externalNotAllowed'],
     ['ENTRA_ACCOUNT_LINKED', 'auth:login.ssoAccountLinked'],
     ['ENTRA_LINK_NEEDS_EMAIL', 'auth:login.ssoLinkNeedsEmail'],
     ['ENTRA_LINK_INVALID', 'auth:login.ssoLinkInvalid'],

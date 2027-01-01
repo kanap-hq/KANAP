@@ -69,7 +69,7 @@ Si vous quittez l'application autrement, elle est conservée. Supprimez-la comme
 
 ### Noms uniques { #unique-names }
 
-Deux applications ne peuvent pas porter le même nom. La comparaison ignore les majuscules et les minuscules, ainsi que les espaces au début et à la fin du nom : `CRM` et ` crm ` sont le même nom. Quand le nom est déjà pris, le message nomme l'application qui le porte, avec sa référence (`APP-12`). La règle s'applique quand vous créez, renommez, copiez ou importez une application, et quand vous créez une nouvelle version.
+Deux applications ne peuvent pas porter le même nom. La comparaison ignore les majuscules et les minuscules, ainsi que les espaces en trop, aux extrémités ou entre deux mots : `CRM Ventes` et ` crm  ventes ` sont le même nom. Quand le nom est déjà pris, le message nomme l'application qui le porte, avec sa référence (`APP-12`). La règle s'applique quand vous créez, renommez, copiez ou importez une application, et quand vous créez une nouvelle version.
 
 Les applications qui portaient déjà le même nom avant cette règle restent modifiables. Leur nom n'est vérifié que lorsqu'il change.
 
@@ -863,7 +863,7 @@ Une catégorie, un cycle de vie ou une méthode d'accès dont la case **Ne plus 
 
 ### Correspondance et mises à jour
 
-Les applications sont identifiées par **nom**, sans tenir compte des majuscules et des minuscules ni des espaces au début et à la fin. Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs. Le nom, l'`id`, le cycle de vie, la catégorie, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` et les autres champs obligatoires ne peuvent pas être effacés : `-` y fait refuser la ligne, et le message nomme la colonne. Une nouvelle application reçoit les valeurs par défaut.
+Les applications sont identifiées par **nom**, sans tenir compte des majuscules et des minuscules ni des espaces en trop. Voir [Noms des fiches](csv-files.md#names-of-records). Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs. Le nom, l'`id`, le cycle de vie, la catégorie, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` et les autres champs obligatoires ne peuvent pas être effacés : `-` y fait refuser la ligne, et le message nomme la colonne. Une nouvelle application reçoit les valeurs par défaut.
 
 Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur le nom. Quand deux applications existantes portent le nom d'une ligne, la ligne est refusée : ajoutez la colonne `id` pour choisir laquelle.
 

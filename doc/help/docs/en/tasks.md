@@ -616,15 +616,20 @@ The system normalizes values automatically during import. A status or a priority
 
 ### Matching and updates
 
-Tasks are matched by **title + related_object_id** (case-insensitive). When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values.
+Tasks are matched by **title + related object**, ignoring upper and lower case and extra spaces. When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values.
 
+- A row finds the task of that title linked to the record it names: two projects may each have a "Kickoff", in the workspace as in the file. A title found only on tasks of other records creates a new task.
+- A row whose related object cells are empty finds the standalone task of that title. When there is none, the title alone finds the task, which keeps its related object, unless another row of the file names that task. When no task is found, the row creates a standalone one.
+- When the file has no related object column, the title alone finds the task.
+- When the title alone counts and several tasks have it, the row is refused and names them: fill in the related object, or the `id`.
+- To move a task to another record, give its `id`.
 - `-` clears the phase, the source, the category, the stream, the company, the assignee and the labels.
-- `-` in the related object columns detaches the task, as choosing **Standalone** in **Related to** does on screen.
+- `-` in the related object columns detaches the task, as choosing **Standalone** in **Related to** does on screen. Without an `id`, the title must belong to one task only.
 - The title, the `id`, the status and the priority cannot be cleared: `-` there refuses the row, and the message names the column.
 
 A new task gets the default values.
 
-If you include the `id` column with a valid UUID, matching uses ID first, then falls back to title + related object.
+If you include the `id` column with a valid UUID, matching uses ID first, then falls back to title + related object. When `related_object_id` designates no record of your workspace, `related_object_name` finds the object.
 
 **Note**: If you provide `related_object_name` instead of `related_object_id`, the system resolves the name to the ID before matching. This means you can use human-readable names throughout your import file. For a contract, `related_object_name` also takes its reference, such as `CTR-12`. The name and the phase are found whatever the case, and the accents too for a project, a contract or a budget line you can read. See [Names of records](csv-files.md#names-of-records). **Preflight** refuses a row whose related object is not found or names several records. It also refuses a row that links a task to a type of record your role does not read; a row that keeps the related object of its task passes. It also refuses a phase that several phases of the project answer, or that only another project has. When a row gives both, the id wins. A task moved to another project without a phase in the file keeps its phase when that project has one of the same name; otherwise **Preflight** clears it and says so. A task moved out of a project loses its phase the same way, and its source, category, stream and company too when it moves to a budget line, a contract or an incident; a phase or a classification the file gives a task that cannot have it is not imported, and **Preflight** says so on its cell. An incident you cannot see is not found, whether the row gives its reference (`INC-4`) or its id.
 

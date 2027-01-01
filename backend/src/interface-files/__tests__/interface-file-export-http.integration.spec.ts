@@ -45,6 +45,7 @@ import { User } from '../../users/user.entity';
 import { UsersService } from '../../users/users.service';
 import { INTERFACE_FILE_HEADERS, type InterfaceFileColumn, type InterfaceFileRowType } from '../interface-file-columns';
 import { nameKey } from '../interface-file-classify';
+import { foldedNameSql } from '../../common/name-matching';
 import { InterfaceFileExportService } from '../interface-file-export';
 import { InterfaceFileLoadService } from '../interface-file-load';
 import { InterfaceFilesController } from '../interface-files.controller';
@@ -441,9 +442,9 @@ async function answerShape() {
     { name: 'Notes', headers: ['note'], rows: [] }] });
   assert.deepEqual(await upload('/interface-files/import', w.member, book, 'interfaces.xlsx'),
     check(1, { unchanged: 1 }, [], { notices: { dates: null, amounts: null, firstSheetOnly: 'Interfaces' } }));
-  // Natural keys compare names as SQL does: outer spaces only, then lower case.
-  const samples = [' Orders ', '\tOrders', 'Orders\u00a0', '  Café  Bar '];
-  const keys = await seed(w.tenantId, (runner) => runner.query('SELECT lower(btrim(x)) AS k FROM unnest($1::text[]) WITH ORDINALITY AS t(x, n) ORDER BY n', [samples]));
+  // Natural keys compare names as SQL reads them: case and spaces aside, non-breaking ones included, and nothing else.
+  const samples = [' Orders ', 'Orders\tNorth', '  Café  Bar ', '\tOrders\u00a0\u202fNorth\ufeff', 'CO\u00b2', 'O\\n'];
+  const keys = await seed(w.tenantId, (runner) => runner.query(`SELECT ${foldedNameSql('x', 't')} AS k FROM unnest($1::text[]) WITH ORDINALITY AS t(x, n) ORDER BY n`, [samples]));
   assert.deepEqual(keys.map((row: any) => row.k), samples.map(nameKey));
 }
 

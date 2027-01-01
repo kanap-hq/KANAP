@@ -46,13 +46,14 @@ export function ssoFailureReason(error: unknown): AuthEventReason {
   if (message.includes('ENTRA_EMAIL_UNVERIFIED')) return 'email_unverified';
   if (message.includes('ENTRA_TENANT_MISMATCH')) return 'tenant_mismatch';
   if (message.includes('SSO_NOT_CONFIGURED')) return 'sso_not_configured';
+  if (message.includes('ENTRA_NOT_ALLOWED')) return 'not_allowed';
   if (message.includes('Invalid Entra state')) return 'invalid_state';
   if (message.includes('Invalid Entra login session')) return 'invalid_token';
   return 'sso_failed';
 }
 
 const ENTRA_CODES: ExternalProviderCodes = {
-  notAllowed: 'Entra user is not allowed to sign in',
+  notAllowed: 'ENTRA_NOT_ALLOWED',
   linked: 'ENTRA_ACCOUNT_LINKED',
   needsEmail: 'ENTRA_LINK_NEEDS_EMAIL',
   linkInvalid: 'ENTRA_LINK_INVALID',
@@ -391,7 +392,7 @@ export class EntraController {
       return;
     }
     // End-user facing: a short code only, never provider internals.
-    const known = ['ENTRA_EMAIL_UNVERIFIED', 'ENTRA_TENANT_MISMATCH', 'SSO_NOT_CONFIGURED', 'ENTRA_ACCOUNT_LINKED', 'ENTRA_LINK_NEEDS_EMAIL'];
+    const known = ['ENTRA_EMAIL_UNVERIFIED', 'ENTRA_TENANT_MISMATCH', 'SSO_NOT_CONFIGURED', 'ENTRA_NOT_ALLOWED', 'ENTRA_ACCOUNT_LINKED', 'ENTRA_LINK_NEEDS_EMAIL'];
     const code = known.find((k) => message.includes(k)) ?? 'SSO_FAILED';
     res.redirect(`${base}/login?ssoError=${encodeURIComponent(code)}`);
   }
@@ -620,7 +621,8 @@ export class EntraController {
   ) {
     const oid = (claims as any)?.oid as string | undefined;
     const emailRaw = (claims as any)?.email || (claims as any)?.preferred_username;
-    const email = typeof emailRaw === 'string' ? emailRaw.trim().toLowerCase() : '';
+    const address = typeof emailRaw === 'string' ? emailRaw.trim() : '';
+    const email = address.toLowerCase();
     if (!oid) {
       throw new BadRequestException('Entra object id (oid) is missing');
     }
@@ -666,7 +668,7 @@ export class EntraController {
       }
       const account = await openExternalAccount({ users: this.users, audit: this.audit }, manager, {
         tenantId,
-        identity: { provider: 'entra', subject: oid, email },
+        identity: { provider: 'entra', subject: oid, address },
         codes: ENTRA_CODES,
         newAccount: {
           first_name: firstName || null,

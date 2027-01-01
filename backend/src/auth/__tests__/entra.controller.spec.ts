@@ -108,7 +108,7 @@ async function testHandleLoginCallbackRedirectsToTenantSessionHandoff() {
     createQueryBuilder: () => ({
       leftJoinAndSelect: () => repo.createQueryBuilder(),
       where: async () => existingUser,
-      getOne: async () => existingUser,
+      getMany: async () => (existingUser ? [existingUser] : []),
     }),
   };
 
@@ -495,8 +495,8 @@ async function testRefusedSsoSessionsAreRecorded() {
   const handoff = { verifyLoginHandoff: () => ({ tenantId: 'tenant-1', userId: 'user-7', redirectTo: '/' }) };
   const disabled = ssoController(handoff, { findOne: async () => ({ id: 'user-7', status: 'disabled', role: { role_name: 'Member' } }) });
   authEvents.length = 0;
-  await assert.rejects(() => disabled.completeLoginSession({ handoff: 'h' }, { ...browser, tenant: { id: 'tenant-1' } }, noCookies), /not allowed/);
-  assert.deepEqual(await recordedEvents(), [{ tenantId: 'tenant-1', event: { action: 'sso_login_failed', reason: 'sso_failed', userId: 'user-7' } }]);
+  await assert.rejects(() => disabled.completeLoginSession({ handoff: 'h' }, { ...browser, tenant: { id: 'tenant-1' } }, noCookies), /ENTRA_NOT_ALLOWED/);
+  assert.deepEqual(await recordedEvents(), [{ tenantId: 'tenant-1', event: { action: 'sso_login_failed', reason: 'not_allowed', userId: 'user-7' } }]);
 
   // A hand-off of another tenant, on a host with single sign-on: the host's tenant gets the
   // refusal, without that tenant's account.

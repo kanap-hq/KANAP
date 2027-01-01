@@ -230,12 +230,11 @@ async function testRestrictedIncident() {
 }
 
 // Point 1 of fixes E: accents aside, two records of the same name are two, for a task's related object
-// (named by their references) and its phase; exactly, the first one read is still taken.
+// (named by their references) and its phase, written exactly so or not.
 async function testSameNameAccentsAside() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'task-csv-fix-e-names');
-    const first = await seedProject(runner, tenantId, 'Projet Été', 1);
-    const second = await seedProject(runner, tenantId, 'Projet Été', 2);
+    for (const number of [1, 2]) await seedProject(runner, tenantId, 'Projet Été', number);
     const solo = await seedProject(runner, tenantId, 'Projet Solo', 3);
     await runner.query(
       `INSERT INTO portfolio_project_phases (tenant_id, project_id, name) VALUES ($1, $2, 'Récette'), ($1, $2, 'Récette')`,
@@ -250,15 +249,12 @@ async function testSameNameAccentsAside() {
     const check = await importCsv(runner.manager, tenantId, csv, {});
     assert.deepEqual(codes(check), [
       [2, 'related_object_name', 'CSV_NAME_AMBIGUOUS_AMONG'],
+      [3, 'related_object_name', 'CSV_NAME_AMBIGUOUS_AMONG'],
       [4, 'phase_name', 'CSV_NAME_AMBIGUOUS_AMONG'],
     ]);
     // The records named are listed in the order they are read: compared as a set.
     const named = (value: unknown) => String(value).split(', ').sort().join(', ');
-    assert.deepEqual(check.errors.map((e) => named(e.params?.names)), ['PRJ-1, PRJ-2', 'Récette, Récette']);
-    const exact = await importCsv(runner.manager, tenantId, csv.split('\n').filter((_, i) => i === 0 || i === 2).join('\n'), { dryRun: false });
-    assert.equal(exact.ok, true, JSON.stringify(exact.errors));
-    const [task] = await runner.query(`SELECT related_object_id FROM tasks WHERE tenant_id = $1`, [tenantId]);
-    assert.ok([first, second].includes(task.related_object_id), 'exactly: the first project read, as before');
+    assert.deepEqual(check.errors.map((e) => named(e.params?.names)), ['PRJ-1, PRJ-2', 'PRJ-1, PRJ-2', 'Récette, Récette']);
   });
 }
 

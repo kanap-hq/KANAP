@@ -69,7 +69,7 @@ Verlassen Sie die Anwendung auf andere Weise, bleibt sie bestehen. Löschen Sie 
 
 ### Eindeutige Namen { #unique-names }
 
-Zwei Anwendungen können nicht denselben Namen tragen. Der Vergleich ignoriert Groß- und Kleinschreibung sowie Leerzeichen am Anfang und Ende des Namens: `CRM` und ` crm ` sind derselbe Name. Ist der Name vergeben, nennt die Meldung die Anwendung, die ihn trägt, mit ihrer Referenz (`APP-12`). Die Regel gilt, wenn Sie eine Anwendung erstellen, umbenennen, kopieren oder importieren, und wenn Sie eine neue Version erstellen.
+Zwei Anwendungen können nicht denselben Namen tragen. Der Vergleich ignoriert Groß- und Kleinschreibung sowie überzählige Leerzeichen, am Rand oder zwischen zwei Wörtern: `CRM Vertrieb` und ` crm  vertrieb ` sind derselbe Name. Ist der Name vergeben, nennt die Meldung die Anwendung, die ihn trägt, mit ihrer Referenz (`APP-12`). Die Regel gilt, wenn Sie eine Anwendung erstellen, umbenennen, kopieren oder importieren, und wenn Sie eine neue Version erstellen.
 
 Anwendungen, die schon vor dieser Regel denselben Namen trugen, bleiben bearbeitbar. Ihr Name wird erst geprüft, wenn er sich ändert.
 
@@ -863,7 +863,7 @@ Eine Kategorie, ein Lebenszyklus oder eine Zugriffsmethode, bei der **Nicht mehr
 
 ### Abgleich und Updates
 
-Anwendungen werden nach **Name** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf Leerzeichen am Anfang und Ende. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte. Name, `id`, Lebenszyklus, Kategorie, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` und die anderen Pflichtfelder können nicht geleert werden: `-` führt dort zur Ablehnung der Zeile, und die Meldung nennt die Spalte. Eine neue Anwendung erhält die Standardwerte.
+Anwendungen werden nach **Name** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen. Siehe [Namen von Datensätzen](csv-files.md#names-of-records). Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte. Name, `id`, Lebenszyklus, Kategorie, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` und die anderen Pflichtfelder können nicht geleert werden: `-` führt dort zur Ablehnung der Zeile, und die Meldung nennt die Spalte. Eine neue Anwendung erhält die Standardwerte.
 
 Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf den Namen zurück. Tragen zwei vorhandene Anwendungen den Namen einer Zeile, wird die Zeile abgelehnt: Fügen Sie die Spalte `id` hinzu, um eine auszuwählen.
 

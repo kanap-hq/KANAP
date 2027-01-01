@@ -36,6 +36,8 @@ export type OidcClaims = Record<string, unknown> & { sub: string };
 export type OidcPerson = {
   subject: string;
   email: string;
+  /** The address as the server writes it. */
+  address: string;
   firstName: string | null;
   lastName: string | null;
   name: string | null;
@@ -104,7 +106,8 @@ const EMAIL = /^[^\s@,;<>"]{1,64}@[^\s@,;<>"]{1,255}$/;
 /** The person of a sign-in, by the settings; refused without a usable address. */
 export function personOf(claims: OidcClaims, settings: Pick<OidcClientSettings, 'emailClaim' | 'requireVerifiedEmail'>): OidcPerson {
   const raw = Object.prototype.hasOwnProperty.call(claims, settings.emailClaim) ? claims[settings.emailClaim] : undefined;
-  const email = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  const address = typeof raw === 'string' ? raw.trim() : '';
+  const email = address.toLowerCase();
   if (!email) throw new OidcFailure('oidc_email_missing', settings.emailClaim);
   if (!EMAIL.test(email)) throw new OidcFailure('oidc_email_invalid', settings.emailClaim);
   if (settings.requireVerifiedEmail) {
@@ -122,7 +125,7 @@ export function personOf(claims: OidcClaims, settings: Pick<OidcClientSettings, 
     firstName = parts[0] ?? null;
     lastName = parts.slice(1).join(' ') || null;
   }
-  return { subject: claims.sub, email, firstName, lastName, name, username: claimText(claims.preferred_username) };
+  return { subject: claims.sub, email, address, firstName, lastName, name, username: claimText(claims.preferred_username) };
 }
 
 /**

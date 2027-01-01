@@ -106,7 +106,7 @@
     "turnoverFxExcludedPair_other": "{{currency}} {{year}} ({{count}} Unternehmen)",
     "export": "Unternehmen exportieren",
     "import": "Unternehmen importieren",
-    "importHint": "Gelesene Kennzahlen: {{years}}, nach dem Jahr der Liste. Jedes Jahr ist optional. Zulässige Werte für Status: enabled oder disabled.",
+    "importHint": "Gelesene Kennzahlen: {{years}}, nach dem Jahr der Liste. Jedes Jahr ist optional.\nStatus: enabled oder disabled.",
     "previous": "Vorheriges Unternehmen",
     "next": "Nächstes Unternehmen",
     "fields": {
@@ -416,7 +416,7 @@
     "selectExisting": "Vorhandenen Lieferanten auswählen",
     "export": "Lieferanten exportieren",
     "import": "Lieferanten importieren",
-    "importHint": "Zulässige Werte für Status: enabled oder disabled. Die Spalte „Deaktiviert am“ enthält das Gültigkeitsende. Die Kontaktspalten enthalten die E-Mail-Adresse eines Kontakts, der unter Kontakte bereits existiert.",
+    "importHint": "Status: enabled oder disabled.\nDeaktiviert am: das Gültigkeitsende.\nKontaktspalten: die E-Mail-Adresse eines Kontakts, der unter Kontakte bereits existiert.",
     "fields": {
       "name": "Name",
       "erpSupplierId": "ERP-Lieferanten-ID",

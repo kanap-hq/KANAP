@@ -1,3 +1,4 @@
+import { accountOfAddress, addressKey } from '../../users/account-address';
 import { keepStoredEndOfValidity, matchCode, type CsvLanguage } from '../../common/csv-sheet';
 import {
   ANALYTICS_NAME_CHARACTERS_MESSAGE,
@@ -1332,7 +1333,7 @@ function resolveOwners(
       miss(bag, 'users', cell.text);
       continue;
     }
-    const current = (owner.stored ?? '').toLowerCase() === user.email.toLowerCase();
+    const current = findUser(input.catalog.users, owner.stored)?.id === user.id;
     if (user.status !== 'enabled' && !current) {
       fail(owner.id, `${owner.id} '${cell.text}' is not an active user.`, 'BUDGET_FILE_USER_NOT_ACTIVE', { value: cell.text });
       continue;
@@ -1965,7 +1966,7 @@ const centerCode = (center: CatalogCostCenter): string => center.code;
 const foldedCenterCode = (center: CatalogCostCenter): string => center.code.trim().toLowerCase();
 const erpId = (supplier: CatalogSupplier): string => (supplier.erpId ?? '').trim();
 const foldedErpId = (supplier: CatalogSupplier): string => erpId(supplier).toLowerCase();
-const userEmail = (user: CatalogUser): string => user.email.trim().toLowerCase();
+const userEmail = (user: CatalogUser): string => addressKey(user.email);
 
 function accountsOfChart(catalog: PreflightInput['catalog'], chartId: string | null): readonly CatalogAccount[] {
   return rowsWithKey(catalog.accounts, chartOfAccount, chartId ?? '');
@@ -2120,8 +2121,9 @@ function matchErp(rows: CatalogSupplier[], cell: string): { kind: 'none' } | { k
   return { kind: 'none' };
 }
 
-function findUser(users: CatalogUser[], email: string): CatalogUser | null {
-  return rowsWithKey(users, userEmail, email.trim().toLowerCase())[0] ?? null;
+/** The account an address names, looked up in one step (`accountOfAddress`). */
+function findUser(users: CatalogUser[], email: string | null | undefined): CatalogUser | null {
+  return accountOfAddress(rowsWithKey(users, userEmail, addressKey(email)), email);
 }
 
 function parseProject(text: string): number | null {

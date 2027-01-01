@@ -537,8 +537,8 @@ async function suffixLanguage() {
   await inRolledBackTransaction(async (runner) => {
     const { actor, apps, route, query, version } = await setup(runner, 'language');
     await query("UPDATE interfaces SET name = 'Orders', interface_id = 'ORD' WHERE tenant_id = $1 AND id = $2", route.id);
-    // One name taken in each language by another person's copy.
-    for (const name of ['Orders (new version)', 'Orders (nouvelle version)', 'Orders (über Relay 2)']) {
+    // One name taken in several languages by another person's copy, one of them written with other spaces.
+    for (const name of ['Orders (new version)', 'Orders (nouvelle version)', 'Orders  (nueva  versión)', 'Orders (über Relay 2)']) {
       await query(`INSERT INTO interfaces (tenant_id, name, business_purpose, source_application_id, target_application_id, data_category, integration_route_type, lifecycle)
         VALUES ($1, $3, 'Copy', $2, $2, 'operational', 'direct', 'active') RETURNING id`, apps.hub, name);
     }
@@ -552,7 +552,7 @@ async function suffixLanguage() {
     assert.deepEqual(await names('en', source, 'Shop en'), ['Orders (new version) (2)', 'ORD (new version)']);
     assert.deepEqual(await names('fr', source, 'Shop fr'), ['Orders (nouvelle version) (2)', 'ORD (nouvelle version)']);
     assert.deepEqual(await names('de', source, 'Shop de'), ['Orders (neue Version)', 'ORD (neue Version)']);
-    assert.deepEqual(await names('es', source, 'Shop es'), ['Orders (nueva versión)', 'ORD (nueva versión)']);
+    assert.deepEqual(await names('es', source, 'Shop es'), ['Orders (nueva versión) (2)', 'ORD (nueva versión)']);
     assert.deepEqual(await names('de', apps.hub, 'Relay 2'), ['Orders (über Relay 2) (2)', 'ORD (über Relay 2)']);
   });
 }

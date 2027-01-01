@@ -26,6 +26,10 @@ import { StatusState, STATUS_STATES, deriveStatusFromDisabledAt, resolveLifecycl
 import { csvItemLifecycle, csvLifecycleConflict } from '../spend/item-write.util';
 import { DepartmentUpsertDto } from './dto/department.dto';
 import { duplicateNameException } from '../common/duplicate-name';
+import type { CsvCallerAccess } from '../common/csv/csv-field.types';
+import { hasLevel } from '../common/relations/relations-access';
+import { FiledNames, ImportTargets, matchedNameWarning, recordsById, sameSpelling, sharedTargetError } from '../common/import-targets';
+import { namedSql } from '../common/name-matching';
 import { assertMemberMoveAllowed, memberMoveRefusal, memberMoveUsages } from '../common/record-membership-moves';
 import {
   cellOf,
@@ -46,7 +50,6 @@ import {
   ImportReportError,
   keepsStoredValue,
   MasterDataImportResult,
-  nameMatchedWarning,
   referenceMoveWarning,
   referenceRenameWarning,
   readMasterDataFile,
@@ -274,27 +277,28 @@ export class DepartmentsService {
   }
 
   /**
-   * Department names are unique in their company whatever their case ("FINANCE" when "Finance"
-   * exists): refused with the same answer as the database's unique key (409 `duplicate`).
+   * Department names are unique in their company whatever their case and their runs of inner spaces
+   * ("FINANCE" when "Finance" exists): refused with the same answer as the database's unique key (409
+   * `duplicate`). An import checked the names of its file already (`namesChecked`).
    */
   private async assertNameFree(manager: EntityManager, companyId: string, name: string, exceptId?: string) {
     const rows: Array<{ id: string }> = await manager.query(
       `SELECT id FROM departments
-        WHERE tenant_id = app_current_tenant() AND company_id = $1 AND lower(name) = lower($2) AND ($3::uuid IS NULL OR id <> $3)
+        WHERE tenant_id = app_current_tenant() AND company_id = $1 AND ${namedSql('name', '$2')} AND ($3::uuid IS NULL OR id <> $3)
         LIMIT 1`,
-      [companyId, name, exceptId ?? null],
+      [companyId, [name], exceptId ?? null],
     );
     if (rows.length > 0) throw duplicateNameException('Another department of this company already has this name.');
   }
 
-  async create(body: DepartmentUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async create(body: DepartmentUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const compRepo = this.getCompanyRepo(opts?.manager);
     if (!body.company_id) throw new BadRequestException('company_id is required');
     if (!body.name) throw new BadRequestException('name is required');
     const comp = await compRepo.findOne({ where: { id: body.company_id as string } });
     if (!comp) throw new BadRequestException('company_id is invalid');
-    await this.assertNameFree(repo.manager, body.company_id as string, body.name as string);
+    if (!opts?.namesChecked) await this.assertNameFree(repo.manager, body.company_id as string, body.name as string);
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
     const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
     const entity = repo.create({
@@ -322,7 +326,7 @@ export class DepartmentsService {
     return saved;
   }
 
-  async update(id: string, body: DepartmentUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
+  async update(id: string, body: DepartmentUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const compRepo = this.getCompanyRepo(opts?.manager);
     const existing = await this.get(id, { manager: opts?.manager });
@@ -336,7 +340,7 @@ export class DepartmentsService {
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
     const nextCompany = (rest.company_id ?? existing.company_id) as string;
     const nextName = (rest.name ?? existing.name) as string;
-    if (nextCompany !== before.company_id || nextName !== before.name) {
+    if (!opts?.namesChecked && (nextCompany !== before.company_id || !sameSpelling(nextName, before.name))) {
       await this.assertNameFree(repo.manager, nextCompany, nextName, id);
     }
     Object.assign(existing, rest);
@@ -588,6 +592,7 @@ export class DepartmentsService {
       language,
       dateOrder,
       decimalMark,
+      access,
       mode = 'replace',
     }: {
       file: Express.Multer.File;
@@ -596,6 +601,8 @@ export class DepartmentsService {
       language?: CsvLanguage;
       dateOrder?: CsvDateOrder;
       decimalMark?: DecimalMark;
+      /** The person's rights: several companies of a name are named to a reader of the companies. */
+      access?: CsvCallerAccess;
       /** What a row does to a department it updates (`CsvImportMode`); without it, `replace`. */
       mode?: CsvImportMode;
     },
@@ -626,17 +633,11 @@ export class DepartmentsService {
     // Lookup companies by name once
     const repo = this.getRepo(opts?.manager);
     const companyRepo = this.getCompanyRepo(opts?.manager);
-    const companyCache = new Map<string, Company | null>();
-    const findCompanyByName = async (name: string): Promise<Company | null> => {
-      const key = name.toLowerCase();
-      if (companyCache.has(key)) return companyCache.get(key) ?? null;
-      // Company names are unique whatever their case (`uq_companies_tenant_name_ci`): one match at most.
-      const c = await companyRepo.createQueryBuilder('c')
-        .where('c.tenant_id = app_current_tenant() AND lower(c.name) = lower(:name)', { name })
-        .getOne();
-      companyCache.set(key, c ?? null);
-      return c ?? null;
-    };
+    // Companies are read once and found by their name: written exactly so, else the only one of that name, case and spaces aside.
+    type StoredCompany = { id: string; name: string; item_number: number };
+    const companies = new ImportTargets<StoredCompany>(
+      await repo.manager.query(`SELECT id, name, item_number FROM companies WHERE tenant_id = app_current_tenant()`), (company) => company.name,
+    );
     // The name of a company by id, for the warning of a department that moves.
     const companyNames = new Map<string, string>();
     const companyNameOf = async (id: string): Promise<string> => {
@@ -713,12 +714,19 @@ export class DepartmentsService {
       // '': the company of the department the reference names.
       let companyId = '';
       if (company_name) {
-        const comp = await findCompanyByName(company_name);
-        if (!comp) {
+        const comp = companies.find(company_name);
+        if (comp.kind === 'many') {
+          const names = comp.rows.map((row) => `COMP-${row.item_number}`).join(', ');
+          errors.push(access && hasLevel(access, 'companies', 'reader')
+            ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Company '${company_name}' may designate several records: ${names}`, { value: company_name, names })
+            : rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS', `Company '${company_name}' may designate several records.`, { value: company_name }));
+          continue;
+        }
+        if (comp.kind === 'none') {
           errors.push(rowError(line, 'company_name', 'CSV_REFERENCE_NOT_FOUND', `Unknown company '${company_name}'`, { value: company_name }));
           continue;
         }
-        companyId = comp.id;
+        companyId = comp.row.id;
       } else if (reference === null) continue;
       const item = {
         company_id: companyId,
@@ -756,12 +764,19 @@ export class DepartmentsService {
     // The stored descriptions the rows clear with `-` (a `-` on an empty one is not counted).
     let cleared = 0;
     const toWrite: Array<{ item: Partial<(typeof unique)[number]> & Pick<(typeof unique)[number], 'lifecycle'>; existing: Department | null }> = [];
-    // Otherwise a row matches the company's department of the same name whatever its case
-    // ("FINANCE" updates "Finance"): the stored spelling stays, and the report says which
-    // department the row matched.
+    // Otherwise a row matches the company's department of its name: written exactly so, else the only one
+    // of that name, case and spaces aside ("FINANCE" updates "Finance"). The stored spelling stays, and
+    // the report says which department the row matched; a name several may be refuses the row.
+    const targets = new ImportTargets<{ id: string; name: string; company_id: string; item_number: number }>(
+      await repo.manager.query(`SELECT id, name, company_id, item_number FROM departments WHERE tenant_id = app_current_tenant()`),
+      (department) => department.name,
+      (department) => department.company_id,
+    );
+    const departmentById = await recordsById(repo, unique.flatMap((item) => (
+      referenceOf.has(item) ? [] : targets.named(item.name, item.company_id).map(({ id }) => id))));
     const warnings: ImportReportError[] = [];
     const firstLineOfDepartment = new Map<string, number>();
-    const firstLineOfName = new Map<string, number>();
+    const filedNames = new FiledNames();
     // The departments the rows move to another company: refused below while records carry them.
     const moves: Array<{ id: string; parentId: string; line: number; name: string }> = [];
     for (const fileItem of unique) {
@@ -782,14 +797,15 @@ export class DepartmentsService {
       }
       const companyId = fileItem.company_id || byRef!.company_id;
       const fileName = fileItem.name || byRef!.name;
-      const sameName = await repo.createQueryBuilder('d')
-        .where('d.company_id = :companyId AND lower(d.name) = lower(:name)', { companyId, name: fileName })
-        .getOne();
-      let existing: Department | null = sameName;
+      let existing: Department | null = null;
+      // Whether the row leaves the department's own name: its duplicates in the file are then its own rows only.
+      let keepsName = false;
       if (byRef) {
         existing = byRef;
-        if (sameName && sameName.id !== existing.id) {
-          errors.push(rowError(line, 'name', 'CSV_VALUE_TAKEN', `"${fileName}" already belongs to DEPT-${sameName.item_number}.`, { value: fileName, reference: `DEPT-${sameName.item_number}` }));
+        keepsName = existing.company_id === companyId && sameSpelling(fileName, existing.name);
+        const holder = targets.takenBy(fileName, existing, companyId);
+        if (holder) {
+          errors.push(rowError(line, 'name', 'CSV_VALUE_TAKEN', `"${fileName}" already belongs to DEPT-${holder.item_number}.`, { value: fileName, reference: `DEPT-${holder.item_number}` }));
           continue;
         }
         const ref = `DEPT-${existing.item_number}`;
@@ -807,8 +823,15 @@ export class DepartmentsService {
           });
           if (moved) warnings.push(moved);
         }
-      } else if (existing) {
-        const warning = nameMatchedWarning(line, 'name', fileName, existing.name);
+      } else {
+        const target = targets.find(fileName, companyId);
+        if (target.kind === 'many') {
+          errors.push(sharedTargetError(line, 'name', fileName, target.rows.map((row) => numberedReference('DEPT', row.item_number)), 'reference'));
+          continue;
+        }
+        existing = target.kind === 'one' ? departmentById.get(target.row.id) ?? null : null;
+        keepsName = target.kind === 'one' && target.exact;
+        const warning = existing ? matchedNameWarning(line, 'name', fileName, existing.name) : null;
         if (warning) warnings.push(warning);
       }
       if (existing) {
@@ -819,15 +842,13 @@ export class DepartmentsService {
         }
         firstLineOfDepartment.set(existing.id, line);
       }
-      // Each company and name the file writes, whatever the case, takes one row: a new department, a
+      // Each company and name the file writes, case and runs of spaces aside, takes one row: a new department, a
       // rename or a move by reference onto the company and name of another row are refused.
-      const key = `${companyId}|${fileName.toLowerCase()}`;
-      const firstNameRow = firstLineOfName.get(key);
+      const firstNameRow = filedNames.repeats(fileName, line, keepsName ? existing!.id : null, companyId);
       if (firstNameRow !== undefined) {
         errors.push(rowError(line, 'name', 'CSV_DUPLICATE_KEY', `Same company and name as row ${firstNameRow}.`, { columns: 'company_name, name', firstRow: firstNameRow }));
         continue;
       }
-      firstLineOfName.set(key, line);
       // A stored department takes only the values the row writes: an absent column, or a blank cell
       // when completing, keeps the stored value. The stored end of validity's day keeps its time
       // of day: the export writes the day only.
@@ -888,10 +909,10 @@ export class DepartmentsService {
         ...withClearedEndOfValidity(csvItemLifecycle(written.status, written.disabled_at, !!existing), !!existing && clearsEnd),
       };
       if (existing) {
-        const saved = await this.update(existing.id, body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        const saved = await this.update(existing.id, body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
         if (saved) processed += 1;
       } else {
-        const saved = await this.create(body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit });
+        const saved = await this.create(body, userId ?? undefined, { manager: opts?.manager, audit: opts?.audit, namesChecked: true });
         if (saved) processed += 1;
       }
     }

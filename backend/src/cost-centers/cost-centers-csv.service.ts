@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isActiveAt, resolveLifecycleState, StatusState } from '../common/status';
@@ -212,11 +213,11 @@ export class CostCentersCsvService {
     const emails = Array.from(new Set(rows.map((row) => cellOf(row, 'owner_email').toLowerCase()).filter(Boolean)));
     const users: Array<{ id: string; email: string; status: string }> = emails.length
       ? await ctx.manager.query(
-        `SELECT id, email, status FROM users WHERE tenant_id = $1 AND lower(email) = ANY($2::text[])`,
+        `SELECT id, email, status FROM users WHERE tenant_id = $1 AND lower(btrim(email)) = ANY($2::text[])`,
         [ctx.tenantId, emails],
       )
       : [];
-    const usersByEmail = new Map(users.map((user) => [user.email.toLowerCase(), user]));
+    const accounts = new AccountsByAddress(users);
 
     // Pass 1: every row on its own.
     const errors: CostCenterImportResult['errors'] = [];
@@ -267,14 +268,14 @@ export class CostCentersCsvService {
         // one name answers (two refuse the row, as before), else accents aside for a person who reads the
         // companies and has not undone that match.
         const proposed = proposedRecord(state, {
-          proposals, unmatched, column: 'company_name', value: companyName, line, rows: companies, reads: readsCompanies, caseBlind: false, ref: companyRef,
+          proposals, unmatched, column: 'company_name', value: companyName, line, rows: companies, reads: readsCompanies, ref: companyRef,
         });
         const beyondCase = readsCompanies && !undoneMatch(unmatched, 'company_name', companyName);
         const found = proposed?.kind === 'one'
           ? { kind: 'one' as const, row: proposed.row, how: 'exact' as const }
           : proposed?.kind === 'many'
             ? { kind: 'many' as const, level: 'accents' as const, names: proposed.names }
-            : findRecordByName(companies, companyName, { beyondCase, caseBlind: false, label: companyRef });
+            : findRecordByName(companies, companyName, { beyondCase, label: companyRef });
         const company = found.kind === 'one' ? found.row : undefined;
         if (found.kind === 'one' && found.how === 'accents') {
           noteNameMatch(matches, {
@@ -283,7 +284,7 @@ export class CostCentersCsvService {
           }, line);
         }
         if (!company) {
-          rowErrors.push(found.kind === 'many' && found.level === 'case'
+          rowErrors.push(found.kind === 'many' && !readsCompanies
             ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS', `Company name '${companyName}' matches several companies.`, { value: companyName })
             : found.kind === 'many'
               ? rowError(line, 'company_name', 'CSV_NAME_AMBIGUOUS_AMONG', `Company '${companyName}' may designate several companies: ${found.names.join(', ')}`, { value: companyName, names: found.names.join(', ') })
@@ -298,8 +299,9 @@ export class CostCentersCsvService {
       let ownerId: string | null = keeps('owner_email') ? existing!.owner_user_id : null;
       const ownerEmail = keeps('owner_email') ? '' : cellText(raw, 'owner_email', mode);
       if (ownerEmail) {
-        const user = usersByEmail.get(ownerEmail.toLowerCase());
-        if (!user) rowErrors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `Unknown budget holder email '${ownerEmail}'.`, { value: ownerEmail }));
+        const user = accounts.find(ownerEmail);
+        if (accounts.isShared(ownerEmail)) rowErrors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${ownerEmail}'.`, { value: ownerEmail }));
+        else if (!user) rowErrors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `Unknown budget holder email '${ownerEmail}'.`, { value: ownerEmail }));
         else if (user.id !== existing?.owner_user_id && user.status !== 'enabled') {
           rowErrors.push(rowError(line, 'owner_email', 'CSV_USER_NOT_ACTIVE', `Budget holder '${ownerEmail}' is not an active user.`, { value: ownerEmail }));
         } else ownerId = user.id;

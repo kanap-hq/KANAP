@@ -6,6 +6,7 @@ import type { AuthEventReason } from '../audit/security-events';
 import type { SecurityEventsService } from '../audit/security-events.service';
 import { clientAddress } from '../common/client-address';
 import { isExampleRecipient, maskEmailAddresses } from '../email/email.service';
+import { accountOfAddress, addressKey } from '../users/account-address';
 import { User } from '../users/user.entity';
 import type { UsersService } from '../users/users.service';
 import type { AuthService } from './auth.service';
@@ -41,7 +42,8 @@ export type ExternalProviderCodes = {
   linkInvalid: string;
 };
 
-export type ExternalIdentity = { provider: ExternalProvider; subject: string; email: string };
+/** `address`: the person's address as the provider writes it. */
+export type ExternalIdentity = { provider: ExternalProvider; subject: string; address: string };
 
 /** Statuses of an account that may be linked to an external identity and sign in with it. */
 const LINKABLE_STATUSES = new Set(['enabled', 'invited']);
@@ -85,9 +87,10 @@ export async function openExternalAccount(
   },
 ): Promise<{ user: User; created: boolean } | null> {
   const { tenantId, codes } = input;
-  const { provider, subject, email } = input.identity;
+  const { provider, subject, address } = input.identity;
+  const email = addressKey(address);
   const repo = manager.getRepository(User);
-  const linkedWhere = { external_auth_provider: provider as any, external_subject: subject };
+  const linkedWhere = { tenant_id: tenantId, external_auth_provider: provider as any, external_subject: subject };
 
   // Sign-ins of one address run one after the other: the second return of a person who signs in
   // for the first time finds the account the first one made or linked.
@@ -106,14 +109,21 @@ export async function openExternalAccount(
   }
 
   if (!found) {
-    const accountOfAddress = () => repo
-      .createQueryBuilder('u')
-      .leftJoinAndSelect('u.role', 'role')
-      .leftJoinAndSelect('u.company', 'company')
-      .leftJoinAndSelect('u.department', 'department')
-      .where('LOWER(u.email) = :email', { email })
-      .getOne();
-    let local = await accountOfAddress();
+    // The account the address names (`accountOfAddress`): of two that differ by case alone, the one
+    // written as the provider writes it, else neither.
+    const localAccount = async () => {
+      const accounts = await repo
+        .createQueryBuilder('u')
+        .leftJoinAndSelect('u.role', 'role')
+        .leftJoinAndSelect('u.company', 'company')
+        .leftJoinAndSelect('u.department', 'department')
+        .where('u.tenant_id = :tenantId AND lower(btrim(u.email)) = :email', { tenantId, email })
+        .getMany();
+      const named = accountOfAddress(accounts, address);
+      if (!named && accounts.length > 0) throw new BadRequestException(codes.notAllowed);
+      return named;
+    };
+    let local = await localAccount();
 
     // An account linked to another identity keeps that link: only an administrator removes it.
     if (local?.external_auth_provider) {
@@ -129,7 +139,7 @@ export async function openExternalAccount(
       // The account is saved whole at the end: read again now that nobody else writes it, so that
       // a change made meanwhile (role, address, status) stays. An address given to another person
       // no longer leads to this account.
-      const current = await accountOfAddress();
+      const current = await localAccount();
       if (current?.id !== local.id) throw new BadRequestException(codes.notAllowed);
       local = current;
     }

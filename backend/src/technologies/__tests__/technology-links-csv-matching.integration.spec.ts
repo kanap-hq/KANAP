@@ -185,8 +185,8 @@ async function testSameNameTwice() {
 // Lot N2: a run of inner spaces is one space, as the catalogs fold it and `foldKey` takes it. A cell
 // written `Serveur  Compta` finds the server `Serveur Compta`, exactly or case aside, in the server
 // column and in the technology one, and for a person who reads no family (the case step needs no
-// right). Two records whose names differ only by their spaces are one name written twice: refused,
-// as two equal names are.
+// right). Of two records whose names differ only by their spaces, the one written exactly as the cell
+// is taken; another spelling is refused, as two equal names are.
 async function testDoubledInnerSpaces() {
   await inRolledBackTransaction(async (runner) => {
     const tenantId = await seedTenant(runner, 'links-csv-inner-spaces');
@@ -219,14 +219,16 @@ async function testDoubledInnerSpaces() {
 
     await asset(runner, tenantId, 'Serveur  Compta');
     await technology(runner, tenantId, 2, 'Pilote  Reseau');
-    for (const cell of ['Serveur Compta', 'Serveur  Compta', 'SERVEUR   Compta']) {
-      assert.deepEqual(await run(`,${cell},,Pilote Reseau,,,`, { dryRun: true }), [['asset_name', 'CSV_NAME_AMBIGUOUS', null]], cell);
+    for (const cell of ['Serveur Compta', 'Serveur  Compta']) {
+      assert.deepEqual(await run(`,${cell},,Pilote Reseau,,,`, { dryRun: true }), [], `${cell}: the server written exactly so`);
     }
-    // The technology column, on a server of its own: the same name written twice there.
+    assert.deepEqual(await run(',SERVEUR   Compta,,Pilote Reseau,,,', { dryRun: true }), [['asset_name', 'CSV_NAME_AMBIGUOUS', null]]);
+    // The technology column, on a server of its own: the same rule.
     await asset(runner, tenantId, 'Poste');
-    for (const cell of ['Pilote Reseau', 'Pilote  Reseau', 'PILOTE   reseau']) {
-      assert.deepEqual(await run(`,Poste,,${cell},,,`, { dryRun: true }), [['technology_name', 'CSV_NAME_AMBIGUOUS', null]], cell);
+    for (const cell of ['Pilote Reseau', 'Pilote  Reseau']) {
+      assert.deepEqual(await run(`,Poste,,${cell},,,`, { dryRun: true }), [], `${cell}: the technology written exactly so`);
     }
+    assert.deepEqual(await run(',Poste,,PILOTE   reseau,,,', { dryRun: true }), [['technology_name', 'CSV_NAME_AMBIGUOUS', null]]);
   });
 }
 

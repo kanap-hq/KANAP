@@ -23,3 +23,25 @@ export function accountOfAddress<T extends { email: string }>(accounts: readonly
   const same = accounts.filter((account) => addressKey(account.email) === key);
   return same.length === 1 ? same[0] : null;
 }
+
+/** `accountOfAddress` for the many addresses of a file: the accounts are grouped by address once. */
+export class AccountsByAddress<T extends { email: string }> {
+  private readonly groups = new Map<string, T[]>();
+
+  constructor(accounts: Iterable<T>) {
+    for (const account of accounts) {
+      const group = this.groups.get(addressKey(account.email));
+      if (group) group.push(account);
+      else this.groups.set(addressKey(account.email), [account]);
+    }
+  }
+
+  find(address: unknown): T | null {
+    return accountOfAddress(this.groups.get(addressKey(address)) ?? [], address);
+  }
+
+  /** Whether several accounts have this address and none is written exactly so: a refusal then says it. */
+  isShared(address: unknown): boolean {
+    return !this.find(address) && (this.groups.get(addressKey(address))?.length ?? 0) > 1;
+  }
+}

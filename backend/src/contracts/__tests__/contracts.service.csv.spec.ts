@@ -44,12 +44,12 @@ function createMockManager() {
       if (/FROM suppliers/i.test(sql)) return suppliers;
       if (/FROM companies/i.test(sql)) return companies;
       if (/FROM users/i.test(sql)) return users;
+      if (/^SELECT id, name, supplier_id, item_number FROM contracts/.test(sql)) return contracts;
       return [];
     },
     getRepository: () => ({
       find: async () => contracts,
-      findOne: async ({ where }: any) =>
-        contracts.find((c) => c.name === where.name && c.supplier_id === where.supplier_id) ?? null,
+      findOne: async ({ where }: any) => contracts.find((c) => c.id === where.id) ?? null,
     }),
   } as any;
 }

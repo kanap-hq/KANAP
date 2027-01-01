@@ -1,3 +1,4 @@
+import { accountOfAddress, addressKey } from '../../users/account-address';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { Features } from '../../config/features';
@@ -250,10 +251,11 @@ export class TrialMailsService implements OnModuleInit {
     const [state]: StateRow[] = await manager.query(`SELECT * FROM trial_mails WHERE tenant_id = $1`, [row.id]);
     if (!state) return null;
 
-    const [user]: Array<{ first_name: string | null; email: string; status: string; last_login_at: Date | null }> = await manager.query(
-      `SELECT first_name, email, status, last_login_at FROM users WHERE tenant_id = $1 AND lower(email) = lower($2)`,
-      [row.id, row.email],
+    const people: Array<{ first_name: string | null; email: string; status: string; last_login_at: Date | null }> = await manager.query(
+      `SELECT first_name, email, status, last_login_at FROM users WHERE tenant_id = $1 AND lower(btrim(email)) = $2`,
+      [row.id, addressKey(row.email)],
     );
+    const user = accountOfAddress(people, row.email);
     let firstLoginAt = state.first_login_at;
     if (trialing && !firstLoginAt && user?.last_login_at) {
       firstLoginAt = user.last_login_at;

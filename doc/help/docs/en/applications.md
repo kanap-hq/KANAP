@@ -69,7 +69,7 @@ Leaving the application any other way keeps it. Delete it like any other applica
 
 ### Unique names { #unique-names }
 
-Two applications cannot share a name. The comparison ignores upper and lower case, and the spaces at the start and end of the name: `CRM` and ` crm ` are the same name. When the name is taken, the message names the application that has it, with its reference (`APP-12`). The rule applies when you create, rename, copy or import an application, and when you create a new version.
+Two applications cannot share a name. The comparison ignores upper and lower case, and extra spaces, at either end or between two words: `CRM Sales` and ` crm  sales ` are the same name. When the name is taken, the message names the application that has it, with its reference (`APP-12`). The rule applies when you create, rename, copy or import an application, and when you create a new version.
 
 Applications that already shared a name before this rule stay editable. Their name is checked only when it changes.
 
@@ -863,7 +863,7 @@ A category, a lifecycle or an access method with **Stop offering** ticked is ref
 
 ### Matching and updates
 
-Applications are matched by **name**, ignoring upper and lower case and the spaces at the start and end. When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values. The name, the `id`, the lifecycle, the category, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` and other required fields cannot be cleared: `-` there refuses the row, and the message names the column. A new application gets the default values.
+Applications are matched by **name**, ignoring upper and lower case and extra spaces. See [Names of records](csv-files.md#names-of-records). When a match is found, an empty cell keeps the stored value, and `-` clears it. Columns left out of the file keep their values. The name, the `id`, the lifecycle, the category, `is_suite`, `external_facing`, `etl_enabled`, `contains_pii` and other required fields cannot be cleared: `-` there refuses the row, and the message names the column. A new application gets the default values.
 
 If you include the `id` column with a valid UUID, matching uses ID first, then falls back to name. When two existing applications share the name of a row, the row is refused: add the `id` column to choose one.
 

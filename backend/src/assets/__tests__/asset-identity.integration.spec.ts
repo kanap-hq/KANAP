@@ -160,13 +160,14 @@ async function run() {
         { ...params, dryRun: false },
         opts,
       );
-      assert.equal(touched.ok, true, JSON.stringify(touched.errors));
-      const notes = await runner.query(
-        `SELECT notes FROM assets WHERE tenant_id = $1 AND lower(btrim(name)) = 'nyc-sw-01'`,
+      // Two assets of this name: the row updates neither, and names both.
+      assert.equal(touched.ok, false);
+      assert.deepEqual(touched.errors.map((error) => [error.row, error.column, error.code]), [[2, 'name', 'CSV_UPDATE_TARGET_SHARED']]);
+      const [written] = await runner.query(
+        `SELECT count(*)::int AS count FROM assets WHERE tenant_id = $1 AND notes = 'from csv'`,
         [tenantId],
       );
-      assert.equal(notes.length, 2);
-      assert.equal(notes.filter((row: { notes: string | null }) => row.notes === 'from csv').length, 1);
+      assert.equal(written.count, 0);
     });
   } finally {
     await dataSource.destroy();

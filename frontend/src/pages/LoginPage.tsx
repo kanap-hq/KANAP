@@ -93,6 +93,7 @@ export default function LoginPage() {
       ENTRA_EMAIL_UNVERIFIED: 'ssoEmailUnverified',
       ENTRA_TENANT_MISMATCH: 'ssoTenantMismatch',
       SSO_NOT_CONFIGURED: 'ssoNotConfigured',
+      ENTRA_NOT_ALLOWED: 'externalNotAllowed',
       ENTRA_ACCOUNT_LINKED: 'ssoAccountLinked',
       ENTRA_LINK_NEEDS_EMAIL: 'ssoLinkNeedsEmail',
       ENTRA_LINK_INVALID: 'ssoLinkInvalid',

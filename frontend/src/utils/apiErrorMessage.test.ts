@@ -485,7 +485,7 @@ describe('getApiErrorMessage', () => {
     const lifecycle = { response: { status: 400, data: { code: 'lifecycle_invalid', message: 'server words', params: { value: 'Bogus', allowed: 'active (Active), retired (Retired)' } } } };
     expect(getApiErrorMessage(lifecycle, i18n.getFixedT('de'), 'fallback')).toBe('Unbekannter Lebenszyklus: Bogus. Verwenden Sie einen Lebenszyklus aus der Liste, mit Namen oder Code. Mögliche Werte: active (Active), retired (Retired).');
     expect(getApiErrorMessage(lifecycle, i18n.getFixedT('es'), 'fallback')).toBe('Ciclo de vida desconocido: Bogus. Use un ciclo de vida de la lista, por su nombre o su código. Valores posibles: active (Active), retired (Retired).');
-    for (const code of ['name_required', 'name_ambiguous', 'name_too_long', 'lifecycle_invalid', 'category_invalid', 'classification_unknown', 'duration_invalid', 'dates_inconsistent', 'suite_has_children', 'suite_cycle']) {
+    for (const code of ['name_required', 'name_too_long', 'lifecycle_invalid', 'category_invalid', 'classification_unknown', 'duration_invalid', 'dates_inconsistent', 'suite_has_children', 'suite_cycle']) {
       for (const language of ['en', 'fr', 'de', 'es']) {
         const text = getApiErrorMessage({ response: { status: 400, data: { code, message: 'server words', params: { value: 'v', name: 'n', count: 2, max: 200, field: 'rto_minutes', allowed: 'active (Active)' } } } }, i18n.getFixedT(language), 'fallback');
         expect(text, `${code} in ${language}`).not.toBe('server words');

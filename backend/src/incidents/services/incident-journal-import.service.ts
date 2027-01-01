@@ -1,3 +1,4 @@
+import { AccountsByAddress, addressKey } from '../../users/account-address';
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { parseString } from '@fast-csv/parse';
 import { EntityManager } from 'typeorm';
@@ -125,12 +126,12 @@ export class IncidentJournalImportService {
       opts.tenantId,
       [...new Set(rawRows.map((row) => row.ref))],
     );
-    const authorByEmail = await this.loadAuthors(
+    const authors = await this.loadAuthors(
       opts.manager,
       opts.tenantId,
       [...new Set(rawRows.map((row) => row.authorEmail))],
     );
-    const entries = rawRows.map((row) => this.toEntry(row, incidentByNumber, authorByEmail));
+    const entries = rawRows.map((row) => this.toEntry(row, incidentByNumber, authors));
 
     let imported = 0;
     let skipped = 0;
@@ -239,7 +240,7 @@ export class IncidentJournalImportService {
         ref: this.parseRef(cell('incident_ref'), rowNumber),
         title: cell('incident_title'),
         occurredAt: this.parseOccurredAt(cell('occurred_at'), timeZone, rowNumber),
-        authorEmail: cell('author_email').toLowerCase(),
+        authorEmail: cell('author_email'),
         kind: kind as ImportableKind,
         content: cell('content'),
         statusFrom: cell('status_from').toLowerCase(),
@@ -269,20 +270,20 @@ export class IncidentJournalImportService {
     manager: EntityManager,
     tenantId: string,
     emails: string[],
-  ): Promise<Map<string, string>> {
+  ): Promise<AccountsByAddress<{ id: string; email: string }>> {
     const rows: Array<{ id: string; email: string }> = await manager.query(
-      `SELECT id, lower(email) AS email
+      `SELECT id, email
          FROM users
-        WHERE tenant_id = $1 AND lower(email) = ANY($2::text[])`,
-      [tenantId, emails],
+        WHERE tenant_id = $1 AND lower(btrim(email)) = ANY($2::text[])`,
+      [tenantId, emails.map(addressKey)],
     );
-    return new Map(rows.map((row) => [row.email, row.id]));
+    return new AccountsByAddress(rows);
   }
 
   private toEntry(
     row: RawRow,
     incidentByNumber: Map<number, { id: string; title: string }>,
-    authorByEmail: Map<string, string>,
+    authors: AccountsByAddress<{ id: string; email: string }>,
   ): ParsedEntry {
     const incident = incidentByNumber.get(row.ref);
     if (!incident) {
@@ -293,7 +294,10 @@ export class IncidentJournalImportService {
         `Row ${row.rowNumber}: INC-${row.ref} is "${incident.title}", not "${row.title}".`,
       );
     }
-    const authorId = authorByEmail.get(row.authorEmail);
+    const authorId = authors.find(row.authorEmail)?.id;
+    if (authors.isShared(row.authorEmail)) {
+      throw new BadRequestException(`Row ${row.rowNumber}: several people of this workspace use the address "${row.authorEmail}".`);
+    }
     if (!authorId) {
       throw new BadRequestException(
         `Row ${row.rowNumber}: author "${row.authorEmail}" is not a user of this workspace.`,

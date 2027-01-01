@@ -616,15 +616,20 @@ El sistema normaliza automáticamente los valores durante la importación. Un es
 
 ### Coincidencia y actualizaciones
 
-Las tareas se emparejan por **título + related_object_id** (sin distinción de mayúsculas). Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
+Las tareas se emparejan por **título + objeto relacionado**, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más. Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
 
+- Una fila encuentra la tarea de ese título vinculada al registro que nombra: dos proyectos pueden tener cada uno un «Kickoff», en el espacio como en el archivo. Un título que solo tienen tareas de otros registros crea una tarea nueva.
+- Una fila con las celdas del objeto relacionado vacías encuentra la tarea independiente de ese título. Si no hay ninguna, el título solo encuentra la tarea, que conserva su objeto relacionado, salvo que otra fila del archivo designe esa tarea. Si no se encuentra ninguna tarea, la fila crea una independiente.
+- Cuando el archivo no tiene ninguna columna del objeto relacionado, el título solo encuentra la tarea.
+- Cuando solo cuenta el título y varias tareas lo tienen, la fila se rechaza y las nombra: indique el objeto relacionado, o el `id`.
+- Para mover una tarea a otro registro, indique su `id`.
 - `-` borra la fase, el origen, la categoría, el flujo, la empresa, el asignado y las etiquetas.
-- `-` en las columnas del objeto relacionado desvincula la tarea, como al elegir **Independiente** en **Relacionado con** en la pantalla.
+- `-` en las columnas del objeto relacionado desvincula la tarea, como al elegir **Independiente** en **Relacionado con** en la pantalla. Sin `id`, solo una tarea debe tener ese título.
 - El título, el `id`, el estado y la prioridad no se pueden borrar: `-` en ellos rechaza la fila, y el mensaje nombra la columna.
 
 Una tarea nueva recibe los valores predeterminados.
 
-Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego recurre a título + objeto relacionado.
+Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego recurre a título + objeto relacionado. Cuando `related_object_id` no designa ningún registro de su espacio, el objeto se encuentra por `related_object_name`.
 
 **Nota**: Si proporciona `related_object_name` en lugar de `related_object_id`, el sistema resuelve el nombre al ID antes de la coincidencia. Esto significa que puede usar nombres legibles en todo su archivo de importación. Para un contrato, `related_object_name` también acepta su referencia, como `CTR-12`. El nombre y la fase se encuentran sin distinguir mayúsculas de minúsculas, y tampoco acentos para un proyecto, un contrato o una línea de presupuesto que usted puede leer. Vea [Nombres de registros](csv-files.md#names-of-records). La **Verificación previa** rechaza una fila cuyo objeto vinculado no se encuentra o nombra varios registros. También rechaza una fila que vincula una tarea a un tipo de registro que su rol no lee; una fila que conserva el objeto vinculado de su tarea se acepta. También rechaza una fase a la que responden varias fases del proyecto, o que solo tiene otro proyecto. Si una fila da ambos, prevalece el ID. Una tarea trasladada a otro proyecto sin fase en el archivo conserva su fase si ese proyecto tiene una con el mismo nombre; si no, la **Verificación previa** la vacía y lo indica. Una tarea que sale de un proyecto pierde su fase de la misma manera, y también su origen, su categoría, su flujo y su empresa cuando pasa a una línea presupuestaria, un contrato o un incidente; una fase o una clasificación que el archivo da a una tarea que no puede tenerla no se importa, y la **Verificación previa** lo indica en su celda. Un incidente que usted no ve no se encuentra, tanto si la fila da su referencia (`INC-4`) como su id.
 

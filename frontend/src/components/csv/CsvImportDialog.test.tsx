@@ -326,9 +326,11 @@ describe('CsvImportDialog', () => {
     expect(screen.queryByText(/csv\.ignoredColumns/)).not.toBeInTheDocument();
   });
 
-  it('shows the accepted values the page gives, under the description', () => {
+  it('keeps the accepted values the page gives in a tooltip beside the template', () => {
     render(<CsvImportDialog open onClose={() => undefined} endpoint="/suppliers" hint="status: enabled or disabled." />);
-    expect(screen.getByText('status: enabled or disabled.')).toBeInTheDocument();
+    expect(screen.queryByText('status: enabled or disabled.')).not.toBeInTheDocument();
+    const hint = screen.getByRole('img', { name: 'status: enabled or disabled.' });
+    expect(hint.parentElement).toBe(screen.getByRole('button', { name: 'csv.downloadTemplate' }).parentElement);
   });
 
   it('shows an introduction and one line per rule', () => {

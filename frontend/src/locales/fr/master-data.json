@@ -106,7 +106,7 @@
     "turnoverFxExcludedPair_other": "{{currency}} {{year}} ({{count}} sociétés)",
     "export": "Exporter les sociétés",
     "import": "Importer les sociétés",
-    "importHint": "Métriques lues : {{years}}, d'après l'année de la liste. Chaque année est facultative. Valeurs acceptées pour Statut : enabled ou disabled.",
+    "importHint": "Métriques lues : {{years}}, d'après l'année de la liste. Chaque année est facultative.\nStatut : enabled ou disabled.",
     "previous": "Société précédente",
     "next": "Société suivante",
     "fields": {
@@ -416,7 +416,7 @@
     "selectExisting": "Sélectionner le fournisseur existant",
     "export": "Exporter les fournisseurs",
     "import": "Importer les fournisseurs",
-    "importHint": "Valeurs acceptées pour Statut : enabled ou disabled. La colonne « Désactivé le » prend la fin de validité. Les colonnes de contact prennent l'e-mail d'un contact qui existe déjà dans Contacts.",
+    "importHint": "Statut : enabled ou disabled.\nDésactivé le : la fin de validité.\nColonnes de contact : l'e-mail d'un contact qui existe déjà dans Contacts.",
     "fields": {
       "name": "Nom",
       "erpSupplierId": "ID fournisseur ERP",

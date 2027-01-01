@@ -43,7 +43,7 @@ test('a sign-in: code flow with PKCE, state and nonce, then the person', async (
   assert.equal(query.get('response_type'), 'code');
   assert.equal(query.get('code_challenge_method'), 'S256');
   assert.ok(query.get('state')!.length > 20 && query.get('nonce')!.length > 20);
-  assert.deepEqual(person, { subject: 'alice-sub', email: 'alice@example.test', firstName: 'Alice', lastName: 'Martin', name: null, username: null });
+  assert.deepEqual(person, { subject: 'alice-sub', email: 'alice@example.test', address: 'alice@example.test', firstName: 'Alice', lastName: 'Martin', name: null, username: null });
   assert.ok(server.requests.includes('/certs'), 'the signature is checked with the published keys');
   assert.ok(!server.requests.includes('/userinfo'), 'nothing more is asked when the token says it all');
 });

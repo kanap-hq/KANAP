@@ -2389,7 +2389,7 @@ async function testQueryExecutorNormalizesTaskAssigneeEmailFilter() {
   const context = {
     ...createContext(),
     manager: {
-      query: async () => ([{ display_name: 'Franck BONGAY' }]),
+      query: async () => ([{ id: 'user-1', email: 'John.Smith@example.com', display_name: 'Franck BONGAY' }]),
     } as any,
   };
 
@@ -2518,7 +2518,7 @@ async function testAggregateExecutorNormalizesTaskAssigneeEmailFilter() {
   const context = {
     ...createContext(),
     manager: {
-      query: async () => ([{ display_name: 'Franck BONGAY' }]),
+      query: async () => ([{ id: 'user-1', email: 'John.Smith@example.com', display_name: 'Franck BONGAY' }]),
     } as any,
   };
 

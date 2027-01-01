@@ -112,9 +112,9 @@ export default function CsvImportDialog({
    * registers) leave this off.
    */
   flexibleFormat?: boolean;
-  /** The values the file's columns accept, when the template's titles do not say it, under the description. */
+  /** The values the file's columns accept, when the template's titles do not say it: a tooltip beside the template. */
   hint?: string;
-  /** The same note as a short list: one introduction, then one line per rule. */
+  /** Rules to read before filling the file, as a short list under the description: one introduction, then one line per rule. */
   hintList?: { intro: string; items: string[] };
   /** The import's example file, offered next to the template. */
   example?: ImportExampleKey;
@@ -323,7 +323,6 @@ export default function CsvImportDialog({
             ? (workbook ? 'csv.uploadDescriptionFlexibleWorkbook' : 'csv.uploadDescriptionFlexible')
             : (workbook ? 'csv.uploadDescriptionWorkbook' : 'csv.uploadDescription'))}
         </Typography>
-        {hint && <Typography variant="body2" sx={{ mb: 2 }}>{hint}</Typography>}
         {hintList && hintList.items.length > 0 && (
           <Box sx={{ mb: 2 }}>
             {hintList.intro ? <Typography variant="body2" sx={{ mb: 0.5 }}>{hintList.intro}</Typography> : null}
@@ -343,6 +342,7 @@ export default function CsvImportDialog({
           >
             {t('csv.downloadTemplate')}
           </Button>
+          {hint && <InfoHint text={hint} />}
           {example && <ImportExampleButton example={example} onError={setRequestError} />}
         </Box>
         <Divider sx={{ mb: 2 }} />

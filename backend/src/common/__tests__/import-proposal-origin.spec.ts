@@ -2,7 +2,7 @@ import * as assert from 'node:assert/strict';
 import { proposedRecord, takeProposal, type ImportMatchState } from '../name-matching';
 
 // Lot I6b of 26.12.1: the two shared functions that check Kad's proposal for a value of a file
-// (`proposedRecord`, and `takeProposal` for the imports that keep the first record of a name). Kad
+// (`proposedRecord`, and `takeProposal` for those that refuse a proposal naming several records). Kad
 // proposing the record the value finds alone (exactly, case or accents aside) is no proposal: nothing
 // is taken, listed or refused, and the value follows its import's own rule. Kad proposing another
 // record, or a record the value does not find alone, is Kad's match; a proposal that names nothing,
@@ -17,11 +17,11 @@ const ROWS: Row[] = [
   { name: 'Cegid', ref: 'R-2' },
 ];
 
-function propose(value: string, proposal: string, options: { caseBlind?: boolean; take?: boolean; reads?: boolean; undone?: boolean } = {}) {
+function propose(value: string, proposal: string, options: { take?: boolean; reads?: boolean; undone?: boolean } = {}) {
   const state: ImportMatchState = { matches: new Map(), refused: new Map() };
   const args = {
     proposals: { column: { [value]: proposal } }, unmatched: options.undone ? [{ column: 'column', value }] : [], column: 'column', value, line: 2,
-    rows: ROWS, reads: options.reads ?? true, caseBlind: options.caseBlind ?? false, ref: (row: Row) => row.ref,
+    rows: ROWS, reads: options.reads ?? true, ref: (row: Row) => row.ref,
   };
   const taken = options.take ? takeProposal(state, args) : proposedRecord(state, args);
   const row = taken && 'row' in taken ? taken.row : (taken as Row | undefined);
@@ -59,7 +59,7 @@ const CASES: Array<{ label: string; value: string; proposal: string; options?: P
 ];
 
 function testEveryCase() {
-  for (const variant of [{}, { caseBlind: true, take: true }]) {
+  for (const variant of [{ take: false }, { take: true }]) {
     for (const entry of CASES) {
       const label = `${entry.label}${variant.take ? ' (takeProposal)' : ''}`;
       assert.deepEqual(propose(entry.value, entry.proposal, { ...entry.options, ...variant }), entry.expected, label);

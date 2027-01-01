@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { escapeLikePattern } from '../common/ag-grid-filtering';
+import { foldedNameSql, foldKey, namedSql } from '../common/name-matching';
 
 /** The longest application name the API and the import accept. */
 export const APPLICATION_NAME_MAX = 200;
@@ -66,14 +67,14 @@ export function normalizeApplicationName(value: unknown): string {
 
 export type ApplicationNameHolder = { id: string; name: string; ref: string };
 
-/** The applications of the tenant that carry this name (any case, outer spaces ignored), except `excludeId`. */
+/** The applications of the tenant that carry this name (any case, a run of spaces being one space, outer spaces ignored), except `excludeId`. */
 export async function applicationsNamed(manager: any, tenantId: string, name: string, excludeId?: string | null): Promise<ApplicationNameHolder[]> {
   const rows: Array<{ id: string; name: string; sequential_id: string | null }> = await manager.query(
     `SELECT id::text AS id, name, sequential_id
        FROM applications
-      WHERE tenant_id = $1 AND lower(btrim(name)) = $2 AND ($3::uuid IS NULL OR id <> $3::uuid)
+      WHERE tenant_id = $1 AND ${namedSql('name', '$2')} AND ($3::uuid IS NULL OR id <> $3::uuid)
       ORDER BY created_at ASC, id ASC`,
-    [tenantId, applicationNameKey(name), excludeId ?? null],
+    [tenantId, [name], excludeId ?? null],
   );
   return rows.map((row) => ({ id: row.id, name: row.name, ref: row.sequential_id || row.name }));
 }
@@ -135,13 +136,13 @@ export async function freeApplicationName(manager: any, tenantId: string, reques
   // Every variant starts with this much of the head, however much a long number cuts it.
   const prefix = applicationNameKey(head.slice(0, Math.max(0, APPLICATION_NAME_MAX - 24)));
   const rows: Array<{ name: string }> = await manager.query(
-    `SELECT name FROM applications WHERE tenant_id = $1 AND lower(btrim(name)) LIKE $2 ESCAPE '\\'`,
-    [tenantId, `${escapeLikePattern(prefix)}%`],
+    `SELECT name FROM applications WHERE tenant_id = $1 AND ${foldedNameSql('name')} LIKE $2`,
+    [tenantId, `${escapeLikePattern(foldKey(prefix))}%`],
   );
-  const taken = new Set(rows.map((row) => applicationNameKey(row.name)));
-  if (!taken.has(applicationNameKey(requested))) return requested;
+  const taken = new Set(rows.map((row) => foldKey(row.name)));
+  if (!taken.has(foldKey(requested))) return requested;
   for (let n = 2; ; n += 1) {
-    if (!taken.has(applicationNameKey(variant(n)))) return normalizeApplicationName(variant(n));
+    if (!taken.has(foldKey(variant(n)))) return normalizeApplicationName(variant(n));
   }
 }
 

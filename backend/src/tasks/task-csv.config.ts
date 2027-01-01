@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { refuseWrongDateOrder, TASK_DATES } from '../common/date-order';
 import {
   ArrayStrategy,
@@ -21,7 +22,8 @@ import { contractReference, contractReferenceNumber } from '../contracts/contrac
 import type { CsvLanguage } from '../common/csv-sheet';
 import type { CsvCallerAccess, CsvImportParams } from '../common/csv';
 import { hasLevel } from '../common/relations/relations-access';
-import { findRecordByName, foldKey, foldedNameSql, noteNameMatch, noteRefusedProposal, proposalFor, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
+import { rowsWithKey } from '../common/list-index';
+import { findRecordByName, foldKey, namedSql, noteNameMatch, noteRefusedProposal, proposalFor, rowsDesignated, takeProposal, undoneMatch, type MatchHow } from '../common/name-matching';
 import { budgetLineReference } from '../spend/budget-nature';
 import { numberedReference } from '../common/csv-sheet/master-data';
 import { shownTaskClassification } from './task-shown-classification';
@@ -231,7 +233,7 @@ export type RelatedObjectLookup =
 /**
  * The record each name of a related object of one type finds: a contract is also named by its
  * reference (`CTR-12`), as the task list shows it, and the reference wins over a contract that
- * would carry it as its name. Else by its name case aside (the first record read wins, as before),
+ * would carry it as its name. Else by its name: written exactly so, else the only one of that name case and spaces aside,
  * then accents aside when `beyondCase` says so for that name (a family named by its name: not an
  * incident's `INC-n`); several names there are an ambiguity. The rows are read in the person's
  * transaction: for a person limited by data access, a contract or a line outside their access is no
@@ -256,13 +258,12 @@ export async function relatedObjectsByName(
   // on both sides of the comparison, or a stored `Serveur  Compta` would never come back to meet the
   // cell `Serveur Compta`. An incident is named by its reference (`INC-4`), an expression that holds
   // no space: it stays a plain `LOWER`.
-  const byNameColumn = type !== 'incident';
-  const compared = byNameColumn ? foldedNameSql(nameColumn) : `LOWER(${nameColumn})`;
-  const keys = byNameColumn ? names.map((name) => foldKey(name)) : names.map((name) => name.toLowerCase());
   const params: unknown[] = [tenantId];
   const byName = names.some(beyondCase)
     ? ''
-    : ` AND ${compared} = ANY($${params.push(keys)})`;
+    : type === 'incident'
+      ? ` AND LOWER(${nameColumn}) = ANY($${params.push(names.map((name) => name.toLowerCase()))})`
+      : ` AND ${namedSql(nameColumn, `$${params.push(names)}`)}`;
   const visible = type === 'incident' ? incidentVisibilitySql(table, incidentViewerForSql(options.viewer), params) : '';
   const read: Array<{ id: string; name: string | null; item_number?: unknown }> = await manager.query(
     `SELECT id, ${nameColumn} AS name${itemNumber} FROM ${table} WHERE tenant_id = $1${byName}${visible}`,
@@ -285,7 +286,7 @@ export async function relatedObjectsByName(
     const reference = type === 'contract' ? contractReferenceNumber(name) : null;
     const byReference = reference !== null ? idByNumber.get(reference) : undefined;
     if (byReference) return { kind: 'one', id: byReference, how: 'exact', target: name, ref: contractReference(reference) };
-    const found = findRecordByName(rows, name, { beyondCase: beyondCase(name), caseBlind: true, label: refOf });
+    const found = findRecordByName(rows, name, { beyondCase: beyondCase(name), label: refOf });
     if (found.kind === 'one') return { kind: 'one', id: found.row.id, how: found.how, target: found.row.name, ref: refOf(found.row) };
     return found.kind === 'many' ? { kind: 'many', names: found.names } : { kind: 'none' };
   };
@@ -381,6 +382,47 @@ function givesRelatedObjectId(row: CsvImportRow): boolean {
 }
 
 /**
+ * An id that names no object the person sees here (a file of another workspace), beside a name: the row is
+ * read by its name, as with a blank id. The id a stored task has stays its own.
+ */
+async function nameObjectsOfUnknownIds(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
+  const giving = rows.filter((row) => row.errors.length === 0 && !skippedByOperation(row, context.params.operation)
+    && givesRelatedObjectId(row) && cellText(row, 'related_object_name')
+    && cellText(row, 'related_object_id').toLowerCase() !== String(row.existingEntity?.related_object_id ?? '').toLowerCase());
+  for (const [type, { table }] of Object.entries(RELATED_OBJECT_TABLES)) {
+    const idOf = (row: CsvImportRow) => cellText(row, 'related_object_id').toLowerCase();
+    const typed = giving.filter((row) => importedObjectType(row) === type);
+    if (typed.length === 0) continue;
+    const params: unknown[] = [context.tenantId, [...new Set(typed.map(idOf).filter((id) => TASK_UUID_RE.test(id)))]];
+    const visible = type === 'incident' ? incidentVisibilitySql('o', incidentViewerForSql(context.viewer), params) : '';
+    const read: Array<{ id: string }> = await context.manager.query(
+      `SELECT o.id::text AS id FROM ${table} o WHERE o.tenant_id = $1 AND o.id = ANY($2::uuid[])${visible}`, params,
+    );
+    const known = new Set(read.map(({ id }) => id));
+    for (const row of typed) {
+      if (known.has(idOf(row))) continue;
+      row.raw = { ...row.raw, related_object_id: '' };
+      row.parsed.related_object_id = row.existingEntity?.related_object_id ?? null;
+    }
+  }
+}
+
+type ObjectsRead = { names: Set<string>; lookup: Awaited<ReturnType<typeof relatedObjectsByName>> };
+const objectsRead = new WeakMap<object, Map<string, ObjectsRead>>();
+
+/** `relatedObjectsByName`, read once by an import: the object that finds a row's task (`objectsOfRows`) is the one the row links it to. */
+async function objectsReadOnce(context: CsvImportContext, type: string, names: string[], beyondCase?: (name: string) => boolean): Promise<ObjectsRead['lookup']> {
+  const reads = objectsRead.get(context.resolverCache) ?? new Map<string, ObjectsRead>();
+  objectsRead.set(context.resolverCache, reads);
+  const key = `${type}:${beyondCase ? 'names' : 'proposals'}`;
+  const known = reads.get(key);
+  if (known && names.every((name) => known.names.has(name))) return known.lookup;
+  const lookup = await relatedObjectsByName(context.manager, context.tenantId, type, names, { beyondCase, viewer: context.viewer });
+  reads.set(key, { names: new Set(names), lookup });
+  return lookup;
+}
+
+/**
  * The related object a row names by its name (lot I3 of 26.11.9), found at the check as at the load,
  * as `relatedObjectsByName` finds it: case aside, then accents aside for a person who reads its
  * family. A match beyond case is listed; a name nothing finds, or several, refuses the row. A row
@@ -406,7 +448,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
   for (const [type, typeRows] of byType) {
     const beyondCase = relatedObjectBeyondCase(context.access, context.params.unmatched, 'related_object_name', RELATED_OBJECT_TABLES[type]?.module);
     const names = typeRows.map((row) => String(row.parsed._related_object_name).trim());
-    const lookup = await relatedObjectsByName(context.manager, context.tenantId, type, names, { beyondCase, viewer: context.viewer });
+    const lookup = await objectsReadOnce(context, type, names, beyondCase);
     if (!lookup) continue;
     const proposalOf = (name: string) => (undoneMatch(context.params.unmatched, 'related_object_name', name)
       ? undefined
@@ -414,7 +456,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
     const proposals = [...new Set(names.map(proposalOf).filter((proposal): proposal is string => proposal !== undefined))];
     const module = RELATED_OBJECT_TABLES[type]?.module ?? RELATED_OBJECT_TABLES[type]?.reader;
     const reads = !!module && !!context.access && hasLevel(context.access, module, 'reader');
-    const proposed = proposals.length > 0 && reads ? await relatedObjectsByName(context.manager, context.tenantId, type, proposals, { viewer: context.viewer }) : null;
+    const proposed = proposals.length > 0 && reads ? await objectsReadOnce(context, type, proposals) : null;
     for (const row of typeRows) {
       const name = String(row.parsed._related_object_name).trim();
       const proposal = proposalOf(name);
@@ -452,11 +494,41 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
         continue;
       }
       const names = found.kind === 'many' ? found.names.join(', ') : '';
-      row.errors.push(found.kind === 'many'
+      // The records of a family the person does not read are not named.
+      const hidden = !!module && !!context.access && !reads;
+      row.errors.push(found.kind === 'many' && hidden
+        ? { row: row.rowNumber, column: 'related_object_name', message: `"${name}" may designate several records`, code: 'CSV_NAME_AMBIGUOUS', params: { value: name } }
+        : found.kind === 'many'
         ? { row: row.rowNumber, column: 'related_object_name', message: `"${name}" may designate several records: ${names}`, code: 'CSV_NAME_AMBIGUOUS_AMONG', params: { value: name, names } }
         : { row: row.rowNumber, column: 'related_object_name', message: `"${name}" was not found.`, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: name } });
     }
   }
+}
+
+/**
+ * The object each row names, by its id ('' when its cells are blank), found before the row's task as the check
+ * finds it after (`resolveRelatedObjects`, the matches and refusals noted there alone). Null when the title
+ * alone names the task: no object column in the file, a `-` (it detaches the task), or an object the row
+ * does not name (a type alone, a name nothing finds, the label of a hidden contract).
+ */
+async function objectsOfRows(rows: Array<{ raw: Record<string, string>; rowNumber: number }>, context: CsvImportContext): Promise<Array<string | null>> {
+  if (!rows.some(({ raw }) => RELATED_OBJECT_COLUMNS.some((column) => column in raw))) return rows.map(() => null);
+  const named = rows.map(({ raw, rowNumber }): CsvImportRow => {
+    const row: CsvImportRow = { rowNumber, raw, parsed: {}, isInsert: true, errors: [], warnings: [] };
+    row.parsed = {
+      related_object_type: cellText(row, 'related_object_type'),
+      related_object_id: cellText(row, 'related_object_id'),
+      _related_object_name: cellText(row, 'related_object_name'),
+    };
+    return row;
+  });
+  const quiet: CsvImportContext = { ...context, params: { ...context.params, operation: 'upsert' }, nameMatches: undefined, refusedProposals: undefined };
+  await nameObjectsOfUnknownIds(named, quiet);
+  await resolveRelatedObjects(named, quiet);
+  return named.map((row, i) => {
+    if (RELATED_OBJECT_COLUMNS.every((column) => importCell(rows[i].raw, column).kind === 'blank')) return '';
+    return String(row.parsed.related_object_id ?? '').toLowerCase() || null;
+  });
 }
 
 /** The related object type a row's task has once imported, as a code (`incident`, `project`...); '' for none. */
@@ -599,15 +671,17 @@ async function anchorPhases(rows: CsvImportRow[], context: CsvImportContext): Pr
       if (missing) row.warnings.splice(row.warnings.indexOf(missing), 1);
     };
     const proposed = takeProposal(state, {
-      proposals: params.proposals, unmatched: params.unmatched, column: 'phase_name', value: cell, line: row.rowNumber, rows: own, reads, caseBlind: true,
+      proposals: params.proposals, unmatched: params.unmatched, column: 'phase_name', value: cell, line: row.rowNumber, rows: own, reads,
     });
     if (proposed) {
       take(proposed);
       continue;
     }
-    if (!missing && phaseById.get(String(row.parsed.phase_id ?? '').toLowerCase())?.project_id.toLowerCase() === projectId) continue;
     const beyondCase = relatedObjectBeyondCase(context.access, params.unmatched, 'phase_name', 'portfolio_projects')(cell);
-    const found = findRecordByName(own, cell, { beyondCase, caseBlind: true });
+    // The phase the task has, when the cell names it, whatever others of its name the project has.
+    const stored = rowsDesignated(own, cell)
+      .find((phase) => phase.id.toLowerCase() === String(row.existingEntity?.phase_id ?? '').toLowerCase());
+    const found = stored ? { kind: 'one' as const, row: stored, how: 'exact' as const } : findRecordByName(own, cell, { beyondCase });
     if (found.kind === 'one') {
       take(found.row);
       if (found.how === 'accents') {
@@ -652,7 +726,7 @@ const LOOKUP_MISSES = new Set(['CSV_REFERENCE_NOT_FOUND_CLEARED', 'CSV_REFERENCE
  * the commit always did; otherwise it is cleared and said not found in that project
  * (`CSV_REFERENCE_NOT_FOUND_CLEARED`, the rule of `clearKeptReferencesOfChangedOwners`). The load no
  * longer fails on it. Each stored value a move clears is counted (`noteCleared`); a `-` cell is the
- * shared import's clear, never a value given.
+ * shared import's clear, never a value given. Several phases of that name there refuse the row.
  */
 async function followTaskObjects(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
   const clears: Array<{ row: CsvImportRow; key: string; column: string; projectId: string | null }> = [];
@@ -703,10 +777,13 @@ async function followTaskObjects(rows: CsvImportRow[], context: CsvImportContext
     const storedRecord = byId.get(String(row.existingEntity[key]).toLowerCase());
     if (projectId) {
       if (!storedRecord || storedRecord.project_id?.toLowerCase() === projectId) continue;
-      const name = storedRecord.name.toLowerCase();
-      const same = named.find((record) => record.project_id?.toLowerCase() === projectId && record.name.toLowerCase() === name);
-      if (same) {
-        row.parsed[key] = same.id;
+      const same = rowsDesignated(rowsWithKey(named, projectOfPhase, projectId), storedRecord.name);
+      if (same.length === 1) {
+        row.parsed[key] = same[0].id;
+        continue;
+      }
+      if (same.length > 1) {
+        row.errors.push({ row: row.rowNumber, column, code: 'CSV_NAME_AMBIGUOUS', message: `Several phases of the new project are named "${storedRecord.name}".`, params: { value: storedRecord.name } });
         continue;
       }
     }
@@ -722,6 +799,9 @@ async function followTaskObjects(rows: CsvImportRow[], context: CsvImportContext
   }
 }
 
+
+/** The project of a phase, as `followTaskObjects` looks its phases up. */
+const projectOfPhase = (phase: { project_id: string | null }): string => phase.project_id?.toLowerCase() ?? '';
 
 /** A task's stored list of people (jsonb) names the same people as the file, in any order. */
 function samePeople(stored: unknown, next: string[]): boolean {
@@ -744,7 +824,8 @@ function keepsStoredPeople(warnings: ReadonlyArray<{ row: number; column?: strin
  * task has, in any order, is left as it is; each person a list loses is counted (`noteCleared`). An
  * e-mail nothing finds is said at the check as at the load: on a row that updates a task, the stored
  * list is kept whole (`CSV_REFERENCE_NOT_FOUND_KEPT`); on a new task the e-mail is skipped
- * (`CSV_REFERENCE_NOT_FOUND_SKIPPED`). The people are read once, by the file's e-mails.
+ * (`CSV_REFERENCE_NOT_FOUND_SKIPPED`). An e-mail two accounts have, neither written so, refuses the row.
+ * The people are read once, by the file's e-mails.
  */
 async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
   const checked = rows.filter((row) => row.errors.length === 0 && !skippedByOperation(row, context.params.operation));
@@ -754,13 +835,17 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
   // The people the updated tasks have, to say what the row changes.
   const storedPeople = [...new Set(checked.flatMap((row) => PEOPLE_LISTS.flatMap(({ prefix, key }): string[] => (row.isInsert || !hasColumns(row.raw, prefix) ? [] : row.existingEntity?.[key] ?? [])).filter(Boolean)))];
   const known: Array<{ id: string; email: string }> = cells.length + storedPeople.length === 0 ? [] : await context.manager.query(
-    `SELECT id::text AS id, lower(email) AS email FROM users WHERE tenant_id = $1 AND (lower(email) = ANY($2::text[]) OR id = ANY($3::uuid[]))`,
+    `SELECT id::text AS id, email FROM users WHERE tenant_id = $1 AND (lower(btrim(email)) = ANY($2::text[]) OR id = ANY($3::uuid[]))`,
     [context.tenantId, [...new Set(cells.map((cell) => cell.value.toLowerCase()))], storedPeople],
   );
   const emailOf = new Map(known.map((user) => [user.id, user.email]));
-  const userByEmail = new Map(known.map((user) => [user.email, user.id]));
+  const accounts = new AccountsByAddress(known);
   for (const { row, column, value } of cells) {
-    if (userByEmail.has(value.toLowerCase())) continue;
+    if (accounts.find(value)) continue;
+    if (accounts.isShared(value)) {
+      row.errors.push({ row: row.rowNumber, column, code: 'CSV_NAME_AMBIGUOUS', message: `users "${value}" may designate several records`, params: { value } });
+      continue;
+    }
     const keep = !row.isInsert;
     row.warnings.push({
       row: row.rowNumber,
@@ -776,7 +861,7 @@ async function importPeople(rows: CsvImportRow[], context: CsvImportContext): Pr
       const emails = csvEmails(row.raw, prefix);
       if (emails.length === 0 && (row.isInsert || !clearsPeople(row.raw, prefix))) continue;
       const ids = emails.flatMap((email) => {
-        const id = userByEmail.get(email.toLowerCase());
+        const id = accounts.find(email)?.id;
         return id ? [id] : [];
       });
       if (!row.isInsert && samePeople(row.existingEntity?.[key], ids)) continue;
@@ -817,8 +902,9 @@ export const taskCsvConfig: CsvEntityConfig = {
   sheetNames: { en: 'Tasks', fr: 'Tâches', de: 'Aufgaben', es: 'Tareas' },
   tableName: 'tasks',
   displayName: 'Tasks',
-  // For linked tasks: title + related_object_id. For standalone: title alone (matched via id).
+  // The title and the object the task is linked to; blank object cells: the standalone task, else the title alone.
   upsertKey: ['title'],
+  keyWithin: { columns: ['related_object_id'], ofRows: objectsOfRows, ofRecord: (task) => String(task.related_object_id ?? '').toLowerCase() },
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: numberedReference('T', entity.item_number), name: String(entity.title ?? '') }),
   // A task may have more than four viewers or owners: the export writes them all.
@@ -1109,38 +1195,8 @@ export const taskCsvConfig: CsvEntityConfig = {
     },
   ],
 
-  /**
-   * A row that names a task by id must not reach a task of a restricted incident the
-   * importer cannot see: the id reads as nonexistent, so update-only refuses the row
-   * and upsert never overwrites the hidden record.
-   */
-  beforeValidate: async (rows, context) => {
-    const viewer = context.viewer;
-    if (!viewer || viewer.isAdmin) return;
-    const ids = Array.from(new Set(rows
-      .map((row) => cellText(row, 'id'))
-      .filter((id) => TASK_UUID_RE.test(id))));
-    if (ids.length === 0) return;
-    const params: unknown[] = [context.tenantId, ids];
-    const visible = taskIncidentVisibilitySql('t', viewer, params).replace(/^\s*AND\s+/, '');
-    if (!visible) return;
-    const hiddenRows: Array<{ id: string }> = await context.manager.query(
-      `SELECT t.id::text AS id
-       FROM tasks t
-       WHERE t.tenant_id = $1
-         AND t.id = ANY($2::uuid[])
-         AND NOT (${visible})`,
-      params,
-    );
-    if (hiddenRows.length === 0) return;
-    const hidden = new Set(hiddenRows.map((row) => row.id.toLowerCase()));
-    for (const row of rows) {
-      const id = cellText(row, 'id').toLowerCase();
-      if (hidden.has(id)) {
-        row.errors.push({ row: row.rowNumber, column: 'id', message: 'Task not found' });
-      }
-    }
-  },
+  /** A task of a restricted incident the importer cannot see is no task: found neither by its name nor by its id, never named. */
+  visibleSql: (alias, context, params) => taskIncidentVisibilitySql(alias, context.viewer, params),
 
   /**
    * `-` on the related object makes the task standalone (`detachTasks`).
@@ -1151,6 +1207,7 @@ export const taskCsvConfig: CsvEntityConfig = {
    */
   afterValidate: async (rows, context) => {
     detachTasks(rows, context.params.operation);
+    await nameObjectsOfUnknownIds(rows, context);
     keepObjectsOutsideAccess(rows, context.params.operation);
     await refuseUnreadObjects(rows, context);
     await checkIncidentIds(rows, context);

@@ -2,6 +2,7 @@ import * as assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { applicationCsvConfig } from '../../applications/application-csv.config';
+import { namedSql } from '../../common/name-matching';
 import { ApplicationsCrudService } from '../../applications/services/applications-crud.service';
 import { InterfacesCrudService } from '../../interfaces/services/interfaces-crud.service';
 import { DEFAULT_CLASSIFICATION_CATALOG } from '../../it-ops-settings/classification-catalog';
@@ -46,8 +47,8 @@ async function outcomeOf(work: () => Promise<unknown>): Promise<string> {
 function applicationsService(existing: Record<string, unknown>) {
   const manager: any = {
     transaction: (fn: (m: unknown) => Promise<unknown>) => fn(manager),
-    // No other application holds the name (the name check reads `lower(btrim(name))`).
-    query: async (sql: string) => (sql.includes('lower(btrim(name))') ? [] : [{ id: applicationId, tenant_id: tenantId }]),
+    // No other application holds the name (the name check reads `namedSql`).
+    query: async (sql: string) => (sql.includes(namedSql('name', '$2')) ? [] : [{ id: applicationId, tenant_id: tenantId }]),
     getRepository: () => ({
       findOne: async () => ({ ...existing }),
       create: () => { throw new PastTheSizeCheck(); },

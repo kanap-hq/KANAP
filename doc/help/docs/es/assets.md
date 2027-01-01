@@ -25,7 +25,7 @@ Cuando su espacio de trabajo tiene una sola ubicación, **Ubicación** ya está 
 
 Mientras el activo no tenga su nombre, su tipo y su ubicación, no se guarda nada. Hacer clic en **Cancelar** o salir de la página no crea nada entonces y no pregunta nada. Un nombre rechazado se muestra bajo el título, una ubicación rechazada en el campo **Ubicación**.
 
-**Nombres únicos**: dos activos no pueden tener el mismo nombre ni el mismo FQDN. Las mayúsculas y los espacios al principio o al final no cuentan. Kadratis rechaza el duplicado e indica el activo que ya tiene el valor (`AST-12`). Los duplicados registrados antes siguen siendo editables mientras no cambie ese valor.
+**Nombres únicos**: dos activos no pueden tener el mismo nombre ni el mismo FQDN. Las mayúsculas y los espacios de más no cuentan. Kadratis rechaza el duplicado e indica el activo que ya tiene el valor (`AST-12`). Los duplicados registrados antes siguen siendo editables mientras no cambie ese valor.
 
 **Consejo**: Use convenciones de nomenclatura coherentes que incluyan información de entorno y rol (p. ej., `prod-web-01`, `dev-db-master`). Al crear un nuevo activo, el nombre de host se deriva automáticamente del nombre que escriba.
 
@@ -535,7 +535,7 @@ El sistema normaliza automáticamente los valores durante la importación, por l
 - `-` saca el activo de todos los clústeres.
 - Una celda vacía conserva los clústeres del activo.
 
-**Verificación previa** señala un error en la fila cuando un nombre no corresponde a ningún activo, corresponde a varios clústeres o designa un activo que no es un clúster. También rechaza una fila que se nombra a sí misma, una fila que es o pasa a ser un clúster, y un clúster que tiene sistema operativo: la importación nunca quita uno. Las columnas `is_cluster` y `operating_system` siguen las reglas de [Clústeres](#clusteres).
+**Verificación previa** señala un error en la fila cuando un nombre no corresponde a ningún activo, corresponde a varios clústeres o designa un activo que no es un clúster. También rechaza una fila que se nombra a sí misma, una fila que es o pasa a ser un clúster, y un clúster que tiene sistema operativo: la importación nunca quita uno. Cuando varios clústeres tienen el mismo nombre, un servidor que ya pertenece a uno de ellos permanece en él. Las columnas `is_cluster` y `operating_system` siguen las reglas de [Clústeres](#clusteres).
 
 ### Coincidencia y actualizaciones
 
@@ -549,7 +549,7 @@ Los activos se emparejan por **nombre** (sin distinguir mayúsculas). Cuando se 
 
 Un activo nuevo recibe los valores predeterminados.
 
-Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego el nombre como respaldo.
+Si incluye la columna `id` con un UUID válido, la coincidencia usa primero el ID, luego el nombre como respaldo. Cuando varios activos tienen el nombre de una fila, la fila se rechaza: añada la columna `id` para elegir uno.
 
 ### Campos derivados
 

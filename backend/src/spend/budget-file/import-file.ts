@@ -1,3 +1,4 @@
+import { foldKey } from '../../common/name-matching';
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import type { FreezeService } from '../../freeze/freeze.service';
@@ -506,7 +507,7 @@ function lineBody(
 ): Record<string, unknown> {
   const body: Record<string, unknown> = { ...plan.body };
   if (plan.newSupplier) {
-    const id = supplierIds.get(plan.newSupplier.name.toLowerCase());
+    const id = supplierIds.get(foldKey(plan.newSupplier.name));
     if (!id) throw new BadRequestException(`Supplier '${plan.newSupplier.name}' was not created.`);
     body.supplier_id = id;
   }
@@ -944,7 +945,8 @@ async function createSuppliers(
   const byName = new Map<string, { name: string; erpId: string | null }>();
   for (const plan of plans) {
     if (!plan.newSupplier) continue;
-    const key = plan.newSupplier.name.toLowerCase();
+    // Two spacings of one new name, on lines with different ERP ids, are one supplier.
+    const key = foldKey(plan.newSupplier.name);
     if (!byName.has(key)) byName.set(key, plan.newSupplier);
   }
   const created = new Map<string, string>();
@@ -967,7 +969,7 @@ async function createSuppliers(
     `SELECT id::text AS id, name FROM suppliers WHERE tenant_id = $1 AND lower(name) = ANY($2::text[])`,
     [tenantId, rows.map((row) => row.name.toLowerCase())],
   );
-  for (const row of found) created.set(row.name.toLowerCase(), row.id);
+  for (const row of found) created.set(foldKey(row.name), row.id);
   for (const row of inserted) {
     audits.push({ table: 'suppliers', recordId: row.id, action: 'create', before: null, after: row });
   }

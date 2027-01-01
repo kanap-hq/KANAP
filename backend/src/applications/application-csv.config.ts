@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { middlewareUseErrors } from '../interfaces/middleware-eligibility';
 import type { CsvLanguage } from '../common/csv-sheet';
 import { catalogFromMetadata, catalogToMetadata } from '../it-ops-settings/classification-catalog';
@@ -17,6 +18,7 @@ import { importCell, noteChange, noteCleared, refuseClear, removedEntries } from
 import { numberedColumns } from '../common/csv/csv-numbered-lists';
 import { VULNERABILITY_CSV_HEADERS, vulnerabilityCsvFields } from '../vulnerabilities/vulnerability-list-column';
 import { richTextCell } from '../common/csv/rich-text-cell';
+import { foldKey, namedSql } from '../common/name-matching';
 import { sameApplicationDescription } from './application-description';
 import { sameStoredValue, sameStoredValues } from '../common/csv-sheet/unchanged';
 import { ItOpsSettings } from '../it-ops-settings/it-ops-settings.service';
@@ -58,7 +60,7 @@ function ownerCells(raw: Record<string, string>): Map<'business' | 'it', { email
     if (columns.length === 0) continue;
     const read = columns.map((column) => importCell(raw, column));
     cells.set(ownerType, {
-      emails: read.flatMap((cell) => (cell.kind === 'value' ? [cell.text.toLowerCase()] : [])),
+      emails: read.flatMap((cell) => (cell.kind === 'value' ? [cell.text] : [])),
       clear: read.some((cell) => cell.kind === 'clear'),
     });
   }
@@ -73,7 +75,7 @@ function ownerCells(raw: Record<string, string>): Map<'business' | 'it', { email
  */
 export function csvOwnerKeys(
   raw: Record<string, string>,
-  userByEmail: Map<string, string>,
+  userByEmail: Pick<PeopleByEmail, 'get'>,
   stored: string[] = [],
 ): string[] {
   const cells = ownerCells(raw);
@@ -93,10 +95,17 @@ export function csvOwnerKeys(
   return keys;
 }
 
-/** The tenant's users by lower-case email. */
-export async function usersByEmail(manager: any, tenantId: string): Promise<Map<string, string>> {
-  const users = await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1`, [tenantId]);
-  return new Map<string, string>(users.map((u: any) => [String(u.email).toLowerCase(), u.id]));
+/** The tenant's users: the id an address names (`accountOfAddress`), the address of an id. */
+export type PeopleByEmail = { get(email: string): string | undefined; isShared(email: string): boolean; emailOf: ReadonlyMap<string, string> };
+
+export async function usersByEmail(manager: any, tenantId: string): Promise<PeopleByEmail> {
+  const users: Array<{ id: string; email: string }> = await manager.query(`SELECT id, email FROM users WHERE tenant_id = $1`, [tenantId]);
+  const accounts = new AccountsByAddress(users);
+  return {
+    get: (email) => accounts.find(email)?.id,
+    isShared: (email) => accounts.isShared(email),
+    emailOf: new Map(users.map((user) => [user.id, user.email])),
+  };
 }
 
 /**
@@ -112,15 +121,15 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     const cell = importCell(row.raw, column);
     return cell.kind === 'value' ? cell.text : '';
   };
-  const keys = [...new Set(rows.map((row) => applicationNameKey(cellText(row, 'name'))).filter(Boolean))];
-  const holders: Array<{ id: string; name: string; sequential_id: string | null; key: string }> = keys.length === 0 ? [] : await context.manager.query(
-    `SELECT id::text AS id, name, sequential_id, lower(btrim(name)) AS key
-       FROM applications WHERE tenant_id = $1 AND lower(btrim(name)) = ANY($2)
+  const keys = [...new Set(rows.map((row) => cellText(row, 'name')).filter(Boolean))];
+  const holders: Array<{ id: string; name: string; sequential_id: string | null }> = keys.length === 0 ? [] : await context.manager.query(
+    `SELECT id::text AS id, name, sequential_id
+       FROM applications WHERE tenant_id = $1 AND ${namedSql('name', '$2')}
       ORDER BY created_at ASC, id ASC`,
     [context.tenantId, keys],
   );
   const holdersByKey = new Map<string, typeof holders>();
-  for (const holder of holders) holdersByKey.set(holder.key, [...(holdersByKey.get(holder.key) ?? []), holder]);
+  for (const holder of holders) holdersByKey.set(foldKey(holder.name), [...(holdersByKey.get(foldKey(holder.name)) ?? []), holder]);
   const unchecked = rows.filter((row) => row.existingEntity?.etl_enabled && row.parsed.etl_enabled === false);
   const inUse = await middlewareUseErrors(context.manager, context.tenantId, unchecked.map((row) => row.existingEntity.id), !!context.access?.isAdmin);
   for (const row of unchecked) {
@@ -137,7 +146,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
   for (const row of rows) {
     const name = cellText(row, 'name');
     const existing = row.existingEntity;
-    const named = holdersByKey.get(applicationNameKey(name)) ?? [];
+    const named = holdersByKey.get(foldKey(name)) ?? [];
     if (name.length > APPLICATION_NAME_MAX) {
       fail(row, 'name_too_long', `name must be at most ${APPLICATION_NAME_MAX} characters`, { max: APPLICATION_NAME_MAX }, 'name');
     } else if (name && !existing && named.length) {
@@ -145,9 +154,7 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
     } else if (name && existing) {
       const matchedById = cellText(row, 'id') === String(existing.id);
       const others = named.filter((holder) => holder.id !== String(existing.id));
-      if (!matchedById && named.length > 1) {
-        fail(row, 'name_ambiguous', `${named.length} applications are named "${name}"; add the id column to choose one`, { name, count: named.length }, 'name');
-      } else if (matchedById && others.length && applicationNameKey(name) !== applicationNameKey(existing.name)) {
+      if (matchedById && others.length && applicationNameKey(name) !== applicationNameKey(existing.name)) {
         fail(row, 'name_taken', `Another application is already named "${others[0].name}"`, { name: others[0].name, ref: others[0].sequential_id || others[0].name }, 'name');
       }
     }
@@ -183,7 +190,8 @@ async function validateApplicationRows(rows: CsvImportRow[], context: CsvImportC
 
     for (const ownerType of OWNER_TYPES) {
       for (const email of ownerCells(row.raw).get(ownerType)?.emails ?? []) {
-        if (!userByEmail.has(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
+        if (userByEmail.isShared(email)) fail(row, 'CSV_NAME_AMBIGUOUS', `users "${email}" may designate several records`, { value: email });
+        else if (!userByEmail.get(email)) fail(row, 'owner_email_unknown', `No user with the email ${email}`, { email });
       }
     }
 
@@ -461,8 +469,6 @@ export const applicationCsvConfig: CsvEntityConfig = {
   upsertKey: ['name'],
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: entity.sequential_id || null, name: String(entity.name ?? '') }),
-  // Same rule as the unique names: `lower(btrim(name))`.
-  upsertKeyIgnoresOuterSpaces: true,
   fields: [
     // === IDENTITY ===
     {
@@ -925,9 +931,8 @@ export const applicationCsvConfig: CsvEntityConfig = {
       `SELECT application_id, country_iso FROM application_data_residency WHERE tenant_id = $1 AND application_id = ANY($2)`,
       [context.tenantId, ids],
     );
-    const users = ids.length === 0 ? [] : await usersByEmail(context.manager, context.tenantId);
-    const userByEmail = users as unknown as Map<string, string>;
-    const emailOf = new Map([...userByEmail].map(([email, id]) => [id, email]));
+    const userByEmail: PeopleByEmail = ids.length === 0 ? { get: () => undefined, isShared: () => false, emailOf: new Map() } : await usersByEmail(context.manager, context.tenantId);
+    const { emailOf } = userByEmail;
     const ownersById = groupKeys(owners, (o: any) => o.application_id, (o: any) => `${o.owner_type}:${o.user_id}`);
     const residencyById = groupKeys(residency, (r: any) => r.application_id, (r: any) => String(r.country_iso).trim().toUpperCase());
 

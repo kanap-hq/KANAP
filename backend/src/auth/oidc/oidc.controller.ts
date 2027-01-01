@@ -218,7 +218,7 @@ export class OidcController {
       if (current.revision !== connection.revision) throw new OidcFailure('oidc_settings_changed');
       const opened = await openExternalAccount({ users: this.users, audit: this.audit }, manager, {
         tenantId: workspace.id,
-        identity: { provider: 'oidc', subject: person.subject, email: person.email },
+        identity: { provider: 'oidc', subject: person.subject, address: person.address },
         codes: OIDC_CODES,
         newAccount: { first_name: person.firstName, last_name: person.lastName },
         waitForOwner: async (local) => {

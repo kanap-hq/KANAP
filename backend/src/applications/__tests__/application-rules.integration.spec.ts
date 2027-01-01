@@ -214,8 +214,8 @@ async function testNames() {
     // The import finds an application by its name as the uniqueness rule compares it: an older
     // name with spaces around it (` Spaced`) is updated by `Spaced`, by id or not.
     const [{ id: spaced }] = await ctx.runner.query(`INSERT INTO applications (tenant_id, name) VALUES ($1, ' Spaced') RETURNING id::text AS id`, [ctx.tenantId]);
-    let result = await importCsv(ctx, ['id;name', ';Twin', ';spaced', `${nova};Atlas`, `;${'z'.repeat(201)}`], { dryRun: true });
-    assert.deepEqual(rowCodes(result), [[2, 'name_ambiguous'], [4, 'name_taken'], [5, 'name_too_long']]);
+    let result = await importCsv(ctx, ['id;name', ';TWIN', ';spaced', `${nova};Atlas`, `;${'z'.repeat(201)}`], { dryRun: true });
+    assert.deepEqual(rowCodes(result), [[2, 'CSV_UPDATE_TARGET_SHARED'], [4, 'name_taken'], [5, 'name_too_long']]);
     result = await importCsv(ctx, ['id;name;description', `${twinB};twin ;updated`, ';Spaced;trimmed']);
     assert.equal(result.ok, true, JSON.stringify(result.errors));
     assert.equal(result.inserted, 0, 'no second Spaced');

@@ -354,6 +354,19 @@ test('an existing account is linked by its owner only; an invited one without a 
   const paula = await account(w, 'paula@example.test');
   assert.deepEqual([paula.status, paula.provider], ['enabled', null]);
 
+  // Two accounts whose addresses differ by case alone: the one written as the server writes it, else
+  // neither. An address stored with spaces around it is the same one: no second account.
+  const sql = (text: string, values: unknown[]) => inTenant(w.id, (manager) => manager.query(text, values));
+  const [twin, upper, spaced] = [await person(w.id, 'twin', { password: false, status: 'invited' }), await person(w.id, 'upper', { password: false, status: 'invited' }), await person(w.id, 'spaced', { password: false, status: 'invited' })];
+  await sql(`UPDATE users SET email = 'TWIN@example.test' WHERE id = $1`, [upper]);
+  await sql(`UPDATE users SET email = ' spaced@example.test ' WHERE id = $1`, [spaced]);
+  const signsInAs = async (sub: string, email: string) => { server.claims = { sub, email, email_verified: true }; return signIn(w); };
+  assert.equal(refusal(await signsInAs('twin-sub', 'Twin@example.test')), 'SSO_NOT_ALLOWED');
+  for (const [id, sub, email] of [[upper, 'upper-sub', 'TWIN@example.test'], [twin, 'twin-sub', 'twin@example.test'], [spaced, 'spaced-sub', 'spaced@example.test']]) {
+    assert.equal((await session(w, await signsInAs(sub, email))).status, 201, email);
+    assert.deepEqual(await sql(`SELECT id FROM users WHERE tenant_id = $1 AND external_subject = $2`, [w.id, sub]), [{ id }], email);
+  }
+
   await person(w.id, 'gone', { status: 'disabled' });
   server.claims = { sub: 'gone-sub', email: 'gone@example.test', email_verified: true };
   assert.equal(refusal(await signIn(w)), 'SSO_NOT_ALLOWED');

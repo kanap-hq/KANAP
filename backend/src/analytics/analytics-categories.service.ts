@@ -8,6 +8,8 @@ import { AuditService } from '../audit/audit.service';
 import { compileAgFilterCondition, createParamNameGenerator, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BulkDeleteResult } from '../common/delete.types';
 import { takenRefusal } from '../common/duplicate-name';
+import { sameSpelling } from '../common/import-targets';
+import { namedSql } from '../common/name-matching';
 import { checkIds, lineUsages, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../common/record-in-use';
 import { parseExportPagination, parsePagination } from '../common/pagination';
 import { textSortKey, type TextSortKey } from '../common/list-sort';
@@ -339,8 +341,9 @@ export class AnalyticsCategoriesService {
     const name = normalizeAnalyticsName(body?.name);
     await assertLineContext(ctx.manager, ctx.tenantId, body);
     const [found] = await ctx.manager.query(
-      `SELECT id FROM analytics_categories WHERE tenant_id = $1 AND axis_id = $2 AND lower(name) = lower($3) ORDER BY created_at, id LIMIT 1`,
-      [ctx.tenantId, axis.id, name],
+      `SELECT id FROM analytics_categories WHERE tenant_id = $1 AND axis_id = $2 AND ${namedSql('name', '$3')}
+        ORDER BY (lower(name) = lower($4)) DESC, created_at, id LIMIT 1`,
+      [ctx.tenantId, axis.id, [name], name],
     );
     if (found) return { ...(await this.detail(ctx, found.id)), created: false };
     if (isReservedDimensionValueWrite(axis)) {
@@ -385,7 +388,7 @@ export class AnalyticsCategoriesService {
     if (!categoryValuesEqual(existing, values)) {
       const axis = await this.loadAxis(ctx, existing.axis_id);
       if (!axis) throw new NotFoundException('Dimension not found.');
-      await this.assertNameFree(ctx, values, axis, id);
+      if (!sameSpelling(values.name, existing.name)) await this.assertNameFree(ctx, values, axis, id);
       await this.persist(ctx, existing, values, axis);
     }
     return this.detail(ctx, id);
@@ -780,9 +783,9 @@ export class AnalyticsCategoriesService {
   ) {
     const [duplicate] = await ctx.manager.query(
       `SELECT id FROM analytics_categories
-        WHERE tenant_id = $1 AND axis_id = $2 AND lower(name) = lower($3) AND ($4::uuid IS NULL OR id <> $4::uuid)
+        WHERE tenant_id = $1 AND axis_id = $2 AND ${namedSql('name', '$3')} AND ($4::uuid IS NULL OR id <> $4::uuid)
         LIMIT 1`,
-      [ctx.tenantId, values.axis_id, values.name, id],
+      [ctx.tenantId, values.axis_id, [values.name], id],
     );
     if (duplicate) throw valueNameTaken(values.name, axis);
   }

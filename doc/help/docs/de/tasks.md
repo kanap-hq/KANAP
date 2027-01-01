@@ -616,15 +616,20 @@ Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Prio
 
 ### Abgleich und Updates
 
-Aufgaben werden nach **Titel + related_object_id** (Groß-/Kleinschreibung ignorierend) abgeglichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
+Aufgaben werden nach **Titel + verknüpftem Objekt** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
 
+- Eine Zeile findet die Aufgabe dieses Titels, die mit dem genannten Datensatz verknüpft ist: Zwei Projekte können je eine Aufgabe „Kickoff“ haben, im Arbeitsbereich wie in der Datei. Ein Titel, den nur Aufgaben anderer Datensätze tragen, legt eine neue Aufgabe an.
+- Eine Zeile mit leeren Zellen für das verknüpfte Objekt findet die eigenständige Aufgabe dieses Titels. Gibt es keine, findet der Titel allein die Aufgabe, die ihr verknüpftes Objekt behält, es sei denn, eine andere Zeile der Datei nennt diese Aufgabe. Wird keine Aufgabe gefunden, legt die Zeile eine eigenständige an.
+- Enthält die Datei keine Spalte für das verknüpfte Objekt, findet der Titel allein die Aufgabe.
+- Zählt der Titel allein und tragen ihn mehrere Aufgaben, wird die Zeile abgelehnt und nennt sie: Geben Sie das verknüpfte Objekt oder die `id` an.
+- Um eine Aufgabe zu einem anderen Datensatz zu verschieben, geben Sie ihre `id` an.
 - `-` leert die Phase, die Quelle, die Kategorie, den Stream, das Unternehmen, die zugewiesene Person und die Labels.
-- `-` in den Spalten des verknüpften Objekts löst die Aufgabe, so wie die Wahl von **Eigenständig** unter **Verknüpft mit** auf dem Bildschirm.
+- `-` in den Spalten des verknüpften Objekts löst die Aufgabe, so wie die Wahl von **Eigenständig** unter **Verknüpft mit** auf dem Bildschirm. Ohne `id` darf nur eine Aufgabe diesen Titel tragen.
 - Titel, `id`, Status und Priorität können nicht geleert werden: `-` führt dort zur Ablehnung der Zeile, und die Meldung nennt die Spalte.
 
 Eine neue Aufgabe erhält die Standardwerte.
 
-Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf Titel + verwandtes Objekt zurück.
+Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf Titel + verwandtes Objekt zurück. Bezeichnet `related_object_id` keinen Datensatz Ihres Arbeitsbereichs, wird das Objekt über `related_object_name` gefunden.
 
 **Hinweis**: Wenn Sie `related_object_name` anstelle von `related_object_id` angeben, löst das System den Namen vor dem Abgleich zur ID auf. Das bedeutet, Sie können in Ihrer Importdatei durchgehend für Menschen lesbare Namen verwenden. Für einen Vertrag nimmt `related_object_name` auch seine Referenz an, etwa `CTR-12`. Name und Phase werden unabhängig von Groß- und Kleinschreibung gefunden, und auch unabhängig von Akzenten bei einem Projekt, einem Vertrag oder einer Budgetzeile, die Sie lesen dürfen. Siehe [Namen von Datensätzen](csv-files.md#names-of-records). **Preflight** lehnt eine Zeile ab, deren verknüpftes Objekt nicht gefunden wird oder mehrere Datensätze nennt. Es lehnt auch eine Zeile ab, die eine Aufgabe mit einer Art von Datensatz verknüpft, die Ihre Rolle nicht liest; eine Zeile, die das verknüpfte Objekt ihrer Aufgabe behält, wird angenommen. Es lehnt auch eine Phase ab, auf die mehrere Phasen des Projekts passen oder die nur ein anderes Projekt hat. Gibt eine Zeile beides an, gilt die ID. Eine Aufgabe, die ohne Phase in der Datei in ein anderes Projekt verschoben wird, behält ihre Phase, wenn dieses Projekt eine gleichnamige hat; sonst leert **Preflight** sie und meldet es. Eine Aufgabe, die ein Projekt verlässt, verliert ihre Phase auf dieselbe Weise, und auch ihre Quelle, Kategorie, ihren Stream und ihr Unternehmen, wenn sie zu einer Budgetzeile, einem Vertrag oder einem Vorfall wechselt; eine Phase oder eine Klassifizierung, die die Datei einer Aufgabe gibt, die sie nicht haben kann, wird nicht importiert, und **Preflight** meldet es an ihrer Zelle. Ein Vorfall, den Sie nicht sehen, wird nicht gefunden, ob die Zeile seine Referenz (`INC-4`) oder seine ID angibt.
 

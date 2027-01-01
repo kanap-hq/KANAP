@@ -265,7 +265,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
     key: 'tasks',
     names: { en: 'Tasks', fr: 'Tâches', de: 'Aufgaben', es: 'Tareas' },
     ...AI_IMPORT_ACCESS.tasks,
-    about: 'One row per task, matched to a stored one by its title.',
+    about: 'One row per task, matched to a stored one by its title and the record it belongs to (by its title alone when the row names none).',
     // Its columns named as the import screen names them (`TASK_COLUMN_TITLES`).
     columns: () => withTitles(fromCsvConfig(taskCsvConfig, {
       ...owners('viewer_email'),

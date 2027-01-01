@@ -25,7 +25,7 @@ Wenn Ihr Arbeitsbereich nur einen Standort hat, ist **Standort** bereits ausgef�
 
 Solange das Asset nicht Namen, Typ und Standort hat, wird nichts gespeichert. Ein Klick auf **Abbrechen** oder das Verlassen der Seite erstellt dann nichts und fragt nichts. Ein abgelehnter Name erscheint unter dem Titel, ein abgelehnter Standort am Feld **Standort**.
 
-**Eindeutige Namen**: Zwei Assets können weder denselben Namen noch denselben FQDN haben. Groß- und Kleinschreibung sowie Leerzeichen am Anfang oder Ende zählen nicht. Kadratis lehnt das Duplikat ab und nennt das Asset, das den Wert bereits hat (`AST-12`). Früher erfasste Duplikate bleiben bearbeitbar, solange Sie diesen Wert nicht ändern.
+**Eindeutige Namen**: Zwei Assets können weder denselben Namen noch denselben FQDN haben. Groß- und Kleinschreibung sowie überzählige Leerzeichen zählen nicht. Kadratis lehnt das Duplikat ab und nennt das Asset, das den Wert bereits hat (`AST-12`). Früher erfasste Duplikate bleiben bearbeitbar, solange Sie diesen Wert nicht ändern.
 
 **Tipp**: Verwenden Sie konsistente Namenskonventionen, die Umgebungs- und Rolleninformationen enthalten (z. B. `prod-web-01`, `dev-db-master`). Beim Erstellen eines neuen Assets wird der Hostname automatisch aus dem eingegebenen Namen abgeleitet.
 
@@ -535,7 +535,7 @@ Das System normalisiert Werte automatisch beim Import, sodass `Virtual Machine`,
 - `-` nimmt das Asset aus jedem Cluster heraus.
 - Eine leere Zelle behält die Cluster des Assets.
 
-**Preflight** meldet einen Fehler in der Zeile, wenn ein Name zu keinem Asset passt, zu mehreren Clustern passt oder ein Asset nennt, das kein Cluster ist. Abgelehnt wird auch eine Zeile, die sich selbst nennt, eine Zeile, die ein Cluster ist oder wird, und ein Cluster mit Betriebssystem: Der Import entfernt nie eines. Die Spalten `is_cluster` und `operating_system` folgen den Regeln unter [Cluster](#cluster).
+**Preflight** meldet einen Fehler in der Zeile, wenn ein Name zu keinem Asset passt, zu mehreren Clustern passt oder ein Asset nennt, das kein Cluster ist. Abgelehnt wird auch eine Zeile, die sich selbst nennt, eine Zeile, die ein Cluster ist oder wird, und ein Cluster mit Betriebssystem: Der Import entfernt nie eines. Tragen mehrere Cluster denselben Namen, bleibt ein Server, der bereits zu einem davon gehört, in diesem. Die Spalten `is_cluster` und `operating_system` folgen den Regeln unter [Cluster](#cluster).
 
 ### Abgleich und Updates
 
@@ -549,7 +549,7 @@ Assets werden nach **Name** (Groß-/Kleinschreibung ignorierend) abgeglichen. We
 
 Ein neues Asset erhält die Standardwerte.
 
-Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf den Namen zurück.
+Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf den Namen zurück. Tragen mehrere Assets den Namen einer Zeile, wird die Zeile abgelehnt: Fügen Sie die Spalte `id` hinzu, um eines auszuwählen.
 
 ### Abgeleitete Felder
 

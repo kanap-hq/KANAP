@@ -365,7 +365,7 @@ async function testHomonymServers() {
         `${prodRef.toLowerCase()},,,SQL Server,2019,,,`,
         `AST-999999,web01,,SQL Server,,,,`,
         `${prodRef},db01,,SQL Server,,,,`,
-        `,web01,,SQL Server,,,,`,
+        `,Web01,,SQL Server,,,,`,
         `${testRef}, web01 ,,SQL Server,,,lower case name,`,
       ].join('\n')),
       dryRun: true,
@@ -374,7 +374,7 @@ async function testHomonymServers() {
     assert.deepEqual(codes(refused), [
       { row: 3, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: 'AST-999999' } },
       { row: 4, code: 'CSV_ASSET_REFERENCE_MISMATCH', params: { value: prodRef, name: 'web01' } },
-      { row: 5, code: 'CSV_NAME_AMBIGUOUS', params: { value: 'web01' } },
+      { row: 5, code: 'CSV_NAME_AMBIGUOUS', params: { value: 'Web01' } },
     ]);
   });
 }

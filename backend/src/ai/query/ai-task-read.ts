@@ -1,3 +1,4 @@
+import { accountOfAddress, addressKey } from '../../users/account-address';
 import { loadLinkedReads } from '../../common/relations/linked-reads';
 import type { TaskReadOptions } from '../../spend/tasks.service';
 import type { AiExecutionContextWithManager, AiQueryEntityType } from '../ai.types';
@@ -24,17 +25,15 @@ export async function normalizeTaskPersonFilters(
       if (entry === null) return [null];
       return typeof entry === 'string' && entry.trim() ? [entry.trim()] : [];
     });
-    const rows: Array<{ display_name: string | null }> = await context.manager.query(
-      `SELECT COALESCE((
-         SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email)
-         FROM users WHERE tenant_id = $1 AND (lower(email) = lower(input) OR id::text = input)
-         LIMIT 1
-       ), input) AS display_name
-       FROM unnest($2::text[]) WITH ORDINALITY AS lookup(input, position)
-       ORDER BY position`,
-      [context.tenantId, inputs],
+    const named = inputs.filter((input): input is string => input !== null);
+    const people: Array<{ id: string; email: string; display_name: string }> = await context.manager.query(
+      `SELECT id::text AS id, email, COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email) AS display_name
+         FROM users WHERE tenant_id = $1 AND (lower(btrim(email)) = ANY($2::text[]) OR id::text = ANY($3::text[]))`,
+      [context.tenantId, named.map(addressKey), named],
     );
-    normalized[field] = Array.isArray(value) ? rows.map((row) => row.display_name) : rows[0]?.display_name ?? value;
+    const names = inputs.map((input) => (
+      input === null ? null : (people.find((person) => person.id === input) ?? accountOfAddress(people, input))?.display_name ?? input));
+    normalized[field] = Array.isArray(value) ? names : names[0] ?? value;
   }
   return normalized;
 }

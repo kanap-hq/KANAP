@@ -526,7 +526,7 @@ Si vous pouvez ouvrir le projet mais n'avez pas les droits de consultation des c
 
 Le fichier contient les projets que la liste affiche, avec ses filtres, sa recherche et son tri. **Format** : **CSV** ou **Excel (.xlsx)**, choisi dans la fenêtre et mémorisé par votre navigateur. Le classeur contient les mêmes colonnes que le CSV sur une feuille, avec les nombres et les dates en valeurs qu'Excel sait trier et filtrer. L'import lit l'un ou l'autre ; dans un classeur, il lit la première feuille. Voir [Fichiers CSV et Excel](csv-files.md).
 
-**Colonnes** : le fichier commence par `id` et `reference` (`PRJ-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. L'import ignore `reference`.
+**Colonnes** : le fichier commence par `id` et `reference` (`PRJ-12`), puis les colonnes suivent l'espace de travail, onglet par onglet. L'import ignore `reference`. Quand plusieurs projets portent le nom d'une ligne, la colonne `id` en choisit un.
 
 Les exports prennent en charge :
 

@@ -25,7 +25,7 @@ When your workspace has a single location, **Location** is already filled in. An
 
 Until the asset has its name, its type and its location, nothing is saved. Clicking **Cancel** or leaving the page then creates nothing and asks nothing. A refused name shows under the title, a refused location on the **Location** field.
 
-**Unique names**: two assets cannot share a name or an FQDN. Letter case and spaces at either end do not count. Kadratis refuses the duplicate and names the asset that already has it (`AST-12`). Duplicates recorded earlier stay editable as long as you leave that value unchanged.
+**Unique names**: two assets cannot share a name or an FQDN. Letter case and extra spaces do not count. Kadratis refuses the duplicate and names the asset that already has it (`AST-12`). Duplicates recorded earlier stay editable as long as you leave that value unchanged.
 
 **Tip**: Use consistent naming conventions that include environment and role information (e.g., `prod-web-01`, `dev-db-master`). When creating a new asset, the hostname is automatically derived from the name you type.
 
@@ -535,7 +535,7 @@ The system automatically normalizes values during import, so `Virtual Machine`, 
 - `-` takes the asset out of every cluster.
 - An empty cell keeps the clusters of the asset.
 
-**Preflight** reports an error on the row when a name matches no asset, matches several clusters, or names an asset that is not a cluster. It also refuses a row that names itself, a row that is or becomes a cluster, and a cluster that has an operating system: the import never removes one. The `is_cluster` and `operating_system` columns follow the rules of [Clusters](#clusters).
+**Preflight** reports an error on the row when a name matches no asset, matches several clusters, or names an asset that is not a cluster. It also refuses a row that names itself, a row that is or becomes a cluster, and a cluster that has an operating system: the import never removes one. When several clusters have the same name, a server already in one of them stays in it. The `is_cluster` and `operating_system` columns follow the rules of [Clusters](#clusters).
 
 ### Matching and updates
 
@@ -549,7 +549,7 @@ Assets are matched by **name** (case-insensitive). When a match is found, an emp
 
 A new asset gets the default values.
 
-If you include the `id` column with a valid UUID, matching uses ID first, then falls back to name.
+If you include the `id` column with a valid UUID, matching uses ID first, then falls back to name. When several assets share the name of a row, the row is refused: add the `id` column to choose one.
 
 ### Derived fields
 

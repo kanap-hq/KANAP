@@ -162,6 +162,16 @@ describe('CsvImportDialog messages', () => {
     expect(await screen.findByText('Ligne 2, name : « sap » a été rapproché de « SAP ».')).toBeInTheDocument();
   });
 
+  it('names the one column that chooses among the records of a name', async () => {
+    check([{ row: 2, column: 'title', message: '', code: 'CSV_UPDATE_TARGET_SHARED', params: { value: 'Kickoff', names: 'T-4, T-9', columns: 'id' } }]);
+    expect(await screen.findByText(/T-4, T-9\. Remplissez la colonne id comme l'export l'écrit pour en choisir un/)).toBeInTheDocument();
+  });
+
+  it('says that a matched record keeps its name, without announcing an update', async () => {
+    check([], { ok: true, unchanged: 1, warnings: [{ row: 2, column: 'name', message: '', code: 'CSV_NAME_MATCHED_SPACES', params: { stored: 'Atlas CRM' } }] });
+    expect(await screen.findByText("Ligne 2, name : La ligne correspond à « Atlas CRM », qui garde son nom : le fichier l'écrit avec d'autres espaces.")).toBeInTheDocument();
+  });
+
   // D12 of 26.11.9: a file from another workspace names unrelated records by the same references.
   it('says which record a reference renames or moves, agreed with its family, and still loads', async () => {
     check([], {

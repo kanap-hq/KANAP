@@ -2,7 +2,8 @@ import { lockCopyOwners } from '../../interfaces/interface-copy';
 import { interfacesAtApplication, readBusinessSides, readEndColumns, type Header } from '../../interfaces/interface-business';
 import type { EntityManager } from 'typeorm';
 import { languageOf, type CsvLanguage } from '../../common/csv-sheet';
-import { applicationConflict, applicationNameKey } from '../application-rules';
+import { foldKey, foldedNameSql } from '../../common/name-matching';
+import { applicationConflict } from '../application-rules';
 
 /** What the name of a copied interface ends with, in the language of the person who creates the version. */
 const SUFFIXES: Record<CsvLanguage, { version: string; via: string }> = {
@@ -51,11 +52,11 @@ export async function versionInterfaces(mg: EntityManager, tenant: string, app: 
 
 /** Reserve the names used as natural keys on import, including earlier copies of this selection. */
 function reserve(values: string[]) {
-  const taken = new Set(values.map(applicationNameKey));
+  const taken = new Set(values.map(foldKey));
   return (base: string) => {
     let name = base;
-    for (let i = 2; taken.has(applicationNameKey(name)); i++) name = `${base} (${i})`;
-    taken.add(applicationNameKey(name));
+    for (let i = 2; taken.has(foldKey(name)); i++) name = `${base} (${i})`;
+    taken.add(foldKey(name));
     return name;
   };
 }
@@ -65,7 +66,7 @@ export async function versionNames(mg: EntityManager, tenantId: string, targetNa
   const suffixes = Object.values(SUFFIXES).flatMap(({ version, via }) => [`(${version})`, `(${via} ${targetName})`]);
   const used: { name: string; interface_id: string | null }[] = await mg.query(
     `SELECT name, interface_id FROM interfaces WHERE tenant_id = $1 AND EXISTS (SELECT 1 FROM unnest($2::text[]) AS s(suffix)
-       WHERE strpos(lower(name), lower(s.suffix)) > 0 OR strpos(lower(interface_id), lower(s.suffix)) > 0)`, [tenantId, suffixes],
+       WHERE strpos(${foldedNameSql('name')}, s.suffix) > 0 OR strpos(${foldedNameSql('interface_id')}, s.suffix) > 0)`, [tenantId, suffixes.map(foldKey)],
   );
   const { version, via } = SUFFIXES[await languageOf(mg, tenantId, userId, undefined)];
   return {

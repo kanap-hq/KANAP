@@ -1,3 +1,4 @@
+import { AccountsByAddress } from '../users/account-address';
 import { BadRequestException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { moduleRightRequired } from '../auth/module-right-required';
 import { BUDGET_LINE_TABLE, BUDGET_NATURES, linkedLineOf, naturesAnd } from '../spend/budget-nature';
@@ -39,6 +40,7 @@ import {
 import { syncSupplierContactsWithinUpdate } from '../contacts/contact-link-attach.util';
 import type { CsvCallerAccess } from '../common/csv/csv-field.types';
 import { hasLevel } from '../common/relations/relations-access';
+import { ImportTargets, lockImport, matchedNameWarning, sharedTargetError } from '../common/import-targets';
 import { findRecordByName, foldKey, ImportMatchState, ImportProposals, listedMatches, listedRefusedProposals, noteNameMatch, proposedRecord, rowsNamed, undoneMatch } from '../common/name-matching';
 import { rowsWithKey } from '../common/list-index';
 import { isYearBetween, yearRefusal } from '../common/year-range';
@@ -1593,6 +1595,8 @@ export class ContractsService {
     const rows = read.rows;
     if (rows.length === 0) return { ok: false, dryRun, total: 0, inserted: 0, updated: 0, unchanged: 0, errors: [{ row: 0, message: 'Empty CSV' }], ...report };
 
+    if (!dryRun) await lockImport(mg, 'contracts');
+
     // Preload reference maps by name/email for resolution
     type Named = { id: string; name: string; item_number?: number | string | null; code?: string | null };
     type Lasting = Named & { disabled_at: Date | null };
@@ -1603,7 +1607,7 @@ export class ContractsService {
     const enabledNodes = allNodes.filter((node) => node.status === 'enabled');
     const centerCell = costCenterCell(allNodes);
     const closedIds = new Set([...allCompanies, ...allSuppliers].filter((row) => !isActiveAt(row.disabled_at)).map((row) => row.id));
-    const uByEmail = new Map<string, any>(allUsers.map((r: any) => [r.email.toLowerCase(), r]));
+    const accounts = new AccountsByAddress<{ id: string; email: string }>(allUsers);
     // The record a name names, in each family (lot I3 of 26.11.9); its matches beyond case, for the result.
     const state: ImportMatchState = { matches: new Map(), refused: new Map() };
     const { matches } = state;
@@ -1643,11 +1647,11 @@ export class ContractsService {
       if (byCode) return byCode;
       const reads = !!access && hasLevel(access, family.module, 'reader');
       const proposed = proposedRecord<Named>(state, {
-        proposals, unmatched, column, value, line, rows, reads, caseBlind: false,
+        proposals, unmatched, column, value, line, rows, reads,
         ref: (row) => refOf(family.prefix, row), label: (row) => labelOf(family.prefix, row),
       });
       const beyondCase = !undoneMatch(unmatched, column, value) && reads;
-      const found = proposed ?? findRecordByName<Named>(rows, value, { beyondCase, caseBlind: false, label: (row) => labelOf(family.prefix, row) });
+      const found = proposed ?? findRecordByName<Named>(rows, value, { beyondCase, label: (row) => labelOf(family.prefix, row) });
       if (found.kind === 'one') {
         if ('how' in found && found.how === 'accents') {
           noteNameMatch(matches, {
@@ -1661,7 +1665,10 @@ export class ContractsService {
         errors.push(rowError(line, column, 'CSV_REFERENCE_DISABLED', `${family.label} '${value}' is disabled`, { value }));
         return null;
       }
-      errors.push(found.kind === 'many'
+      errors.push(found.kind === 'many' && !reads
+        // The records of a family the person does not read are not named.
+        ? rowError(line, column, 'CSV_NAME_AMBIGUOUS', `${family.label} '${value}' may designate several records.`, { value })
+        : found.kind === 'many'
         ? rowError(line, column, 'CSV_NAME_AMBIGUOUS_AMONG', `${family.label} '${value}' may designate several records: ${found.names.join(', ')}`, { value, names: found.names.join(', ') })
         : rowError(line, column, 'CSV_REFERENCE_NOT_FOUND', `${family.label} '${value}' not found`, { value }));
       return null;
@@ -1675,6 +1682,12 @@ export class ContractsService {
         .map((row) => [Number(row.item_number), row]),
     );
 
+    // A row without a reference updates the contract of its name with its supplier: written exactly so,
+    // else the only one of that name, case and spaces aside; a name several may be refuses the row.
+    const targets = new ImportTargets<{ id: string; name: string; supplier_id: string | null; item_number: number }>(
+      await mg.query(`SELECT id, name, supplier_id, item_number FROM contracts WHERE tenant_id = app_current_tenant() ORDER BY created_at DESC, id`),
+      (contract) => contract.name, (contract) => contract.supplier_id ?? '',
+    );
     // A row's values. A link the row leaves blank or clears with `-` is null: `keepsStoredValue`
     // tells a kept value from a cleared one on a stored contract.
     type ContractRow = {
@@ -1761,8 +1774,9 @@ export class ContractsService {
       const company = company_name ? recordOf('company_name', company_name, line, target?.company_id) : null;
       if (!supplier_name && !(target && keeps(r, 'supplier_name'))) errors.push(rowError(line, 'supplier_name', 'CSV_VALUE_REQUIRED', 'supplier_name is required'));
       const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
-      const exists = target
-        ?? (name && supplier ? await repo.findOne({ where: { tenant_id: sessionTenant(), name: name as any, supplier_id: supplier.id as any } }) : null);
+      const named = !target && name && supplier ? targets.find(name, supplier.id) : { kind: 'none' as const };
+      if (named.kind === 'many') errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number)), 'reference'));
+      const exists = target ?? (named.kind === 'one' ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: named.row.id } }) : null);
       // A disabled company or supplier stays on the contract that has it, and is refused on any other.
       if (company && company.id !== exists?.company_id && closedIds.has(company.id)) {
         errors.push(rowError(line, 'company_name', 'CSV_REFERENCE_DISABLED', `company '${company_name}' is disabled`, { value: company_name }));
@@ -1770,7 +1784,8 @@ export class ContractsService {
       if (supplier && supplier.id !== exists?.supplier_id && closedIds.has(supplier.id)) {
         errors.push(rowError(line, 'supplier_name', 'CSV_REFERENCE_DISABLED', `supplier '${supplier_name}' is disabled`, { value: supplier_name }));
       }
-      if (owner_email && !uByEmail.has(owner_email.toLowerCase())) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
+      if (owner_email && accounts.isShared(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_NAME_AMBIGUOUS', `Several people use the email '${owner_email}'.`, { value: owner_email }));
+      else if (owner_email && !accounts.find(owner_email)) errors.push(rowError(line, 'owner_email', 'CSV_REFERENCE_NOT_FOUND', `user '${owner_email}' not found`, { value: owner_email }));
       const costCenter = cost_center_name ? recordOf('cost_center', cost_center_name, line, exists?.cost_center_id) : null;
       for (const [column, months] of [['duration_months', duration], ['notice_period_months', notice]] as const) {
         if (months.tooLong && Number(exists?.[column]) !== months.value) {
@@ -1832,6 +1847,12 @@ export class ContractsService {
         });
         if (moved) warnings.push(moved);
       }
+      if (exists && !item.target && item.name !== exists.name) {
+        // Found by its name: the stored spelling stays, and the report says which contract the row updates.
+        const warning = matchedNameWarning(item.line, 'name', item.name, exists.name);
+        if (warning) warnings.push(warning);
+        item.name = exists.name;
+      }
       if (exists) {
         // One row per contract: a reference and a name may name the same one.
         const firstRow = firstLineOfContract.get(exists.id);
@@ -1848,8 +1869,8 @@ export class ContractsService {
           for (const column of missing) errors.push(rowError(item.line, column, 'CSV_VALUE_REQUIRED', `${column} is required`));
           continue;
         }
-        // A new contract takes one row: its name and supplier again, whatever the case, are refused.
-        const key = `${String(item.name).toLowerCase()}||${supplierId}`;
+        // A new contract takes one row: its name and supplier again, case and runs of spaces aside, are refused.
+        const key = `${foldKey(String(item.name))}||${supplierId}`;
         const firstRow = firstLineOfNewContract.get(key);
         if (firstRow !== undefined) {
           errors.push(rowError(item.line, 'name', 'CSV_DUPLICATE_KEY', `Same name and supplier as row ${firstRow}.`, { columns: 'name, supplier_name', firstRow }));
@@ -1861,7 +1882,7 @@ export class ContractsService {
       // row writes (`keepsStoredValue`): a row matched by its reference may rename the contract or
       // change its supplier.
       const writes = (column: string) => !exists || !keepsStoredValue(item.row, read.present, column, mode);
-      const owner = item.owner_email ? uByEmail.get(item.owner_email.toLowerCase()) : null;
+      const owner = item.owner_email ? accounts.find(item.owner_email) : null;
       const values: Partial<Record<keyof Contract, unknown>> = {
         ...(writes('name') ? { name: item.name } : {}),
         ...(writes('company_name') ? { company_id: item.company!.id } : {}),

@@ -128,13 +128,22 @@ export interface CsvEntityConfig {
   tableName: string;
   /** Human-readable display name (e.g., 'Tasks') */
   displayName: string;
-  /** Fields used for upsert matching (beyond id) */
+  /**
+   * Fields used for upsert matching (beyond id), compared as a reference's name is (`ImportTargets`):
+   * case and outer spaces aside, a run of inner spaces being one space.
+   */
   upsertKey: string[];
   /**
-   * Match the upsert key without the spaces around the stored value as well, as
-   * `lower(btrim(column))` (the uniqueness rule of application names). Off: `lower(column)`.
+   * What tells apart two records of one key, as a text (the object a task is linked to): `ofRows`, for each row
+   * of the file, null when its key alone names its record; `ofRecord`, for a stored record, read from `columns`.
+   * A row then finds, and repeats, only what shares it. A blank one ('') finds the record that has none, else,
+   * as with null, the key's only record, unless another row of the file names it. Without it, the key alone.
    */
-  upsertKeyIgnoresOuterSpaces?: boolean;
+  keyWithin?: {
+    columns: readonly string[];
+    ofRows: (rows: Array<{ raw: Record<string, string>; rowNumber: number }>, context: CsvImportContext) => Promise<Array<string | null>>;
+    ofRecord: (record: any) => string;
+  };
   /** Field definitions */
   fields: CsvFieldDefinition[];
   /**
@@ -159,6 +168,12 @@ export interface CsvEntityConfig {
   exportPresets?: CsvExportPreset[];
   /** Relation handlers for complex relationships */
   relationHandlers?: CsvRelationHandler[];
+  /**
+   * The records of the table `r` the importer may see, as an `AND ...` condition (its values pushed in
+   * `params`), empty when all are: a record outside it is never found, by its id or its name, and never
+   * named in a refusal.
+   */
+  visibleSql?: (alias: string, context: CsvImportContext, params: unknown[]) => string;
   /** Hook called before import validation */
   beforeValidate?: (rows: CsvImportRow[], context: CsvImportContext) => Promise<void>;
   /**

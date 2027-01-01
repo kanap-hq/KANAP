@@ -25,7 +25,7 @@ Quand votre espace de travail n'a qu'un site, **Site** est déjà rempli. Un act
 
 Tant que l'actif n'a pas son nom, son type et son site, rien n'est enregistré. Cliquer sur **Annuler** ou quitter la page ne crée alors rien et ne pose aucune question. Un nom refusé s'affiche sous le titre, un site refusé sur le champ **Site**.
 
-**Noms uniques** : deux actifs ne peuvent pas avoir le même nom ni le même FQDN. La casse et les espaces en début ou en fin ne comptent pas. Kadratis refuse le doublon et nomme l'actif qui porte déjà la valeur (`AST-12`). Les doublons enregistrés auparavant restent modifiables tant que vous ne changez pas cette valeur.
+**Noms uniques** : deux actifs ne peuvent pas avoir le même nom ni le même FQDN. La casse et les espaces en trop ne comptent pas. Kadratis refuse le doublon et nomme l'actif qui porte déjà la valeur (`AST-12`). Les doublons enregistrés auparavant restent modifiables tant que vous ne changez pas cette valeur.
 
 **Conseil** : Utilisez des conventions de nommage cohérentes incluant l'environnement et les informations de rôle (ex. : `prod-web-01`, `dev-db-master`). Lors de la création d'un nouvel actif, le nom d'hôte est automatiquement dérivé du nom que vous saisissez.
 
@@ -533,7 +533,7 @@ Le système normalise automatiquement les valeurs lors de l'import, donc `Virtua
 - `-` retire l'actif de tous ses clusters.
 - Une cellule vide garde les clusters de l'actif.
 
-**Vérification préalable** signale une erreur sur la ligne quand un nom ne correspond à aucun actif, correspond à plusieurs clusters ou désigne un actif qui n'est pas un cluster. Elle refuse aussi une ligne qui se nomme elle-même, une ligne qui est ou devient un cluster, et un cluster qui a un système d'exploitation : l'import n'en retire jamais. Les colonnes `is_cluster` et `operating_system` suivent les règles de [Clusters](#clusters).
+**Vérification préalable** signale une erreur sur la ligne quand un nom ne correspond à aucun actif, correspond à plusieurs clusters ou désigne un actif qui n'est pas un cluster. Elle refuse aussi une ligne qui se nomme elle-même, une ligne qui est ou devient un cluster, et un cluster qui a un système d'exploitation : l'import n'en retire jamais. Quand plusieurs clusters portent le même nom, un serveur déjà membre de l'un d'eux y reste. Les colonnes `is_cluster` et `operating_system` suivent les règles de [Clusters](#clusters).
 
 ### Correspondance et mises à jour
 
@@ -547,7 +547,7 @@ Les actifs sont identifiés par **nom** (insensible à la casse). Lorsqu'une cor
 
 Un nouvel actif reçoit les valeurs par défaut.
 
-Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur le nom.
+Si vous incluez la colonne `id` avec un UUID valide, la correspondance utilise d'abord l'ID, puis se rabat sur le nom. Quand plusieurs actifs portent le nom d'une ligne, la ligne est refusée : ajoutez la colonne `id` pour choisir lequel.
 
 ### Champs dérivés
 
