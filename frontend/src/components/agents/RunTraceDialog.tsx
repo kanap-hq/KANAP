@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import KanapDialog from '../design/KanapDialog';
 import { aiAgentControlApi, type AiAgentControlRunDetail } from '../../ai/aiApi';
-import { capabilityLabelFromName, formatDateTime, humanize, StatusText } from './agentControlPrimitives';
+import { capabilityLabelFromName, formatDateTime, humanize, StatusText, statusLabel, stringValue } from './agentControlPrimitives';
 import { useLocale } from '../../i18n/useLocale';
 
 function JsonPreview({ value, emptyLabel }: { value: unknown; emptyLabel: string }) {
@@ -36,6 +36,15 @@ function formatDuration(ms: number | null | undefined): string | null {
   return rest > 0 ? `${minutes} min ${rest} s` : `${minutes} min`;
 }
 
+// Why a tool left an item aside (`AdapterSkipReason` in the API).
+const SKIP_REASONS = ['not_linked', 'right_missing', 'gone', 'format', 'too_large'] as const;
+
+function skipReasonKey(metadata: Record<string, unknown> | null) {
+  const skipped = metadata?.skipped as { reason?: unknown } | undefined;
+  const reason = SKIP_REASONS.find((known) => known === skipped?.reason);
+  return reason ? (`activity.skipReasons.${reason}` as const) : null;
+}
+
 /**
  * Readable technical trace (when it ran → steps → tool calls → evidence), with
  * the raw JSON kept one layer down per the IA spec — never the default view.
@@ -47,11 +56,13 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
   const steps = detail.run_steps ?? [];
   const tools = detail.tool_executions ?? [];
   const evidence = detail.evidence ?? [];
+  // Kept from a reader the run's results are not given to, like the rest of its output.
+  const runError = stringValue(detail.run.output_summary?.error);
   const runDuration = formatDuration(durationMs(detail.run.started_at, detail.run.completed_at));
   return (
     <Stack spacing={1.5}>
       <Stack spacing={0.25}>
-        <Typography variant="body2">{t('activity.runStatus', { status: detail.run.status })}</Typography>
+        <Typography variant="body2">{t('activity.runStatus', { status: statusLabel(detail.run.status) })}</Typography>
         <Typography variant="caption" color="text.secondary">
           {t('activity.runStarted', { value: formatDateTime(detail.run.started_at ?? detail.run.created_at, locale) })}
           {detail.run.completed_at
@@ -59,6 +70,9 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
             : ''}
           {runDuration ? ` · ${t('activity.runDuration', { value: runDuration })}` : ''}
         </Typography>
+        {runError && (
+          <Typography sx={(theme) => ({ color: theme.palette.kanap.danger, fontSize: 13, fontWeight: 400, wordBreak: 'break-word' })}>{runError}</Typography>
+        )}
       </Stack>
       {steps.length > 0 && (
         <Box>
@@ -85,11 +99,15 @@ export function RunAuditDetail({ detail }: { detail: AiAgentControlRunDetail }) 
           <Stack spacing={0.5}>
             {tools.map((tool) => {
               const toolDuration = formatDuration(tool.duration_ms ?? durationMs(tool.started_at, tool.completed_at));
+              const skipReason = skipReasonKey(tool.metadata_json);
               return (
-                <Stack key={tool.id} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
-                  <Typography variant="caption">{capabilityLabelFromName(tool.capability_name)}{toolDuration ? ` · ${toolDuration}` : ''}</Typography>
-                  <StatusText status={tool.status} />
-                </Stack>
+                <Box key={tool.id}>
+                  <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+                    <Typography variant="caption">{capabilityLabelFromName(tool.capability_name)}{toolDuration ? ` · ${toolDuration}` : ''}</Typography>
+                    <StatusText status={tool.status} />
+                  </Stack>
+                  {skipReason && <Typography variant="caption" color="text.secondary" component="div">{t(skipReason)}</Typography>}
+                </Box>
               );
             })}
           </Stack>

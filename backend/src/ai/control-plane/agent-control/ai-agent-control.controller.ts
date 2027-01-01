@@ -443,10 +443,12 @@ export class AiAgentControlController {
     @Req() req: any,
     @Query('limit') limit?: string,
     @Query('status') status?: string,
+    @Query('offset') offset?: string,
   ) {
     const context = this.buildContext(req);
     return this.runRead(context, (tenantContext) => this.control.listActionRequests(tenantContext, {
       limit: parseLimit(limit, 50),
+      offset: parseLimit(offset, 0),
       status: status ?? 'pending',
     }));
   }
@@ -529,15 +531,6 @@ export class AiAgentControlController {
   ) {
     const context = this.buildContext(req);
     return this.revokeEmergencyPauseByScope(context, id);
-  }
-
-  @Get('queue/work-items/:id/helpdesk-context')
-  async getHelpdeskWorkItemContext(
-    @Req() req: any,
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
-    const context = this.buildContext(req);
-    return this.runRead(context, (tenantContext) => this.control.getHelpdeskWorkItemContext(tenantContext, id));
   }
 
   // Clearing a "Needs attention" row. Operator-gated like the approve/reject
@@ -629,15 +622,18 @@ export class AiAgentControlController {
     return this.runTransaction(context, 'operate', (tenantContext) => this.control.runTicketingRead(tenantContext, body ?? {}));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('uat/ticketing-triage')
   async runTicketingTriage(
     @Req() req: any,
     @Body() body: AgentControlTicketingTriageInput = {},
   ) {
     const context = this.buildContext(req);
-    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runTicketingTriage(tenantContext, body ?? {}));
+    return withoutHeldConnection(this.tenantExecutor, context, (manager) => this.assertAccess(context, manager, 'operate'), (outside) =>
+      this.control.runTicketingTriageByHand(outside, body ?? {}, (run) => this.runTransaction(context, 'operate', run)));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('helpdesk/glpi-ingestion/poll')
   async pollHelpdeskGlpiIngestion(
     @Req() req: any,
@@ -645,6 +641,7 @@ export class AiAgentControlController {
     return this.pollHelpdeskTicketingIngestion(req);
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('helpdesk/ticketing-ingestion/poll')
   async pollHelpdeskTicketingIngestion(
     @Req() req: any,
@@ -653,6 +650,7 @@ export class AiAgentControlController {
     return this.runTransaction(context, 'operate', (tenantContext) => this.ticketingIngestion.pollTenant(tenantContext));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('sre/monitoring-ingestion/poll')
   async pollSreMonitoringIngestion(
     @Req() req: any,
@@ -661,6 +659,7 @@ export class AiAgentControlController {
     return this.runTransaction(context, 'operate', (tenantContext) => this.monitoringIngestion.pollTenant(tenantContext));
   }
 
+  @OutsideCallLimit(RATE_LIMITS.outsideServerTest, { perPerson: true })
   @Post('agents/:id/monitoring-diagnosis/test')
   async testAgentMonitoringDiagnosis(
     @Req() req: any,
@@ -668,10 +667,9 @@ export class AiAgentControlController {
     @Body() body: Pick<AgentControlMonitoringDiagnosisInput, 'alert_id'> = {},
   ) {
     const context = this.buildContext(req);
-    return this.runTransaction(context, 'operate', (tenantContext) => this.control.runMonitoringDiagnosis(tenantContext, {
-      agent_definition_id: id,
-      alert_id: body?.alert_id ?? null,
-    }));
+    return withoutHeldConnection(this.tenantExecutor, context, (manager) => this.assertAccess(context, manager, 'operate'), (outside) =>
+      this.control.runMonitoringDiagnosisByHand(outside, { agent_definition_id: id, alert_id: body?.alert_id ?? null }, (run) =>
+        this.runTransaction(context, 'operate', run)));
   }
 
   @Get('agents/:id/monitoring-alerts/:targetRef/diagnoses')

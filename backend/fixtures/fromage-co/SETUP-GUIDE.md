@@ -3,7 +3,7 @@
 Fromage & Co is the Kadratis demo tenant: a European cheese group with four legal
 entities, ~50 applications, spend/CAPEX budgets, a project portfolio, an IT
 landscape with interfaces and connections, a Service Desk knowledge library,
-and a demo AI agent working mock helpdesk tickets.
+and, where the mock ticketing connection exists, a demo AI agent working mock helpdesk tickets.
 
 On a Kadratis cloud workspace you do not need the runner: an Administrator loads the same
 set from **Admin** → **Sample data** and erases it from the same page.
@@ -210,6 +210,11 @@ Flags: `--skip-relations`, `--skip-agents`, `--org`, `--country`, `--year`,
 `--shift-years`, `--today` (see "Dates and years"), `--language` (see "Languages"), `--activation-token` (see below), `--netbox-test-cases`,
 `--accept-included-model` (see "AI prerequisites"),
 `--contact-suppliers-only` (see "Linking the contacts to their suppliers").
+
+The demo agent of step 8 is created only on a connection that is set up, and a
+new workspace has no mock connection: the runner then says so, creates no agent,
+turns the assistant on and goes on. A workspace that already has the agent keeps
+it.
 
 ## Linking the contacts to their suppliers
 

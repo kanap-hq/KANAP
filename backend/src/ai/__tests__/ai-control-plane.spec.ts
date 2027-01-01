@@ -60,10 +60,10 @@ import { AiAgentLlmClient } from '../control-plane/agent-control/ai-agent-llm-cl
 import { AiAgentBuiltinQuotaService } from '../control-plane/agent/ai-agent-builtin-quota.service';
 import { AiKnowledgeSearchPlannerService } from '../control-plane/agent-control/ai-knowledge-search-planner.service';
 import { AiReplySynthesisService } from '../control-plane/agent-control/ai-reply-synthesis.service';
-import { AiTicketEvidenceExtractionService } from '../control-plane/agent-control/ai-ticket-evidence-extraction.service';
+import { AiTicketEvidenceExtractionService, TicketImageSkippedError } from '../control-plane/agent-control/ai-ticket-evidence-extraction.service';
 import { AiTicketNeedRepresentationService } from '../control-plane/agent-control/ai-ticket-need-representation.service';
 import { Tenant } from '../../tenants/tenant.entity';
-import { withdrawnReplySentence } from '../control-plane/agent-control/agent-control-timeline-synthesis.util';
+import { unreadImagesSentence, withdrawnReplySentence } from '../control-plane/agent-control/agent-control-timeline-synthesis.util';
 import { AiReadonlyDiagnosticWorkflowService } from '../control-plane/diagnostics/ai-readonly-diagnostic-workflow.service';
 import { AiAgentHelpdeskTicketingIngestionService } from '../control-plane/agent/ai-agent-helpdesk-ticketing-ingestion.service';
 import { AiAgentApprovalLifecycleSweeperService } from '../control-plane/agent/ai-agent-approval-lifecycle-sweeper.service';
@@ -115,6 +115,7 @@ import { AiApprovalPolicyResolverService } from '../control-plane/policy/ai-appr
 import { AiAutonomyCeilingService } from '../control-plane/policy/ai-autonomy-ceiling.service';
 import { AiAutonomyDemotionService } from '../control-plane/policy/ai-autonomy-demotion.service';
 import { AiAutonomyRoutineService } from '../control-plane/policy/ai-autonomy-routine.service';
+import { AiSettings } from '../ai-settings.entity';
 import { AiAdapterConfig } from '../control-plane/providers/adapter-config.entity';
 import { AiAdapterConfigService } from '../control-plane/providers/adapter-config.service';
 import { isAwxLiveDryRunGateEnabled, MockAutomationProvider } from '../control-plane/providers/mocks/mock-automation.provider';
@@ -408,6 +409,7 @@ function createMemoryManager() {
         const filters: Array<{ condition: string; params?: Record<string, any> }> = [];
         let order: { field: string; direction: 'ASC' | 'DESC' } | null = null;
         let takeValue: number | null = null;
+        let skipValue = 0;
         const builder: any = {
           where: (condition: string, params?: Record<string, any>) => {
             filters.length = 0;
@@ -426,11 +428,18 @@ function createMemoryManager() {
             takeValue = value;
             return builder;
           },
+          // The rows of one date keep the order they were stored in.
+          addOrderBy: () => builder,
+          skip: (value: number) => {
+            skipValue = value;
+            return builder;
+          },
           getMany: async () => {
             let result = rows.filter((row) => filters.every((filter) => matchesQueryCondition(row, filter.condition, filter.params)));
             if (order) {
               result = applyOrderAndTake(result, { order: { [order.field]: order.direction } });
             }
+            result = result.slice(skipValue);
             if (takeValue != null) {
               result = result.slice(0, takeValue);
             }
@@ -439,6 +448,18 @@ function createMemoryManager() {
           getOne: async () => {
             const result = await builder.getMany();
             return result[0] ?? null;
+          },
+          // The one grouped read of the services: a count per agent of the metadata.
+          select: () => builder,
+          addSelect: () => builder,
+          groupBy: () => builder,
+          getRawMany: async () => {
+            const counts = new Map<string | null, number>();
+            for (const row of await builder.getMany()) {
+              const agentId = row.metadata_json?.agent_definition_id ?? null;
+              counts.set(agentId, (counts.get(agentId) ?? 0) + 1);
+            }
+            return [...counts].map(([agent_definition_id, count]) => ({ agent_definition_id, count: String(count) }));
           },
           getCount: async () => {
             const result = await builder.getMany();
@@ -6882,24 +6903,29 @@ async function testTicketImageExtractionSkipsUnsupportedAndOversizedImages() {
   const refs = [
     { id: 'pdf', kind: 'file' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=10' },
     { id: 'huge', kind: 'image' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=11' },
+    { id: 'elsewhere', kind: 'image' as const, source: 'ticket_description' as const, target: '/front/document.send.php?docid=12' },
   ];
   const result = await extractor.extractImageEvidence(context, {
     ticket: { id: '52', attachments: refs },
     notes: [],
-    readAttachment: async (ref) => ({
-      attachment: ref,
-      filename: ref.id === 'pdf' ? 'file.pdf' : 'huge.png',
-      mimeType: ref.id === 'pdf' ? 'application/pdf' : 'image/png',
-      sizeBytes: ref.id === 'pdf' ? 100 : 99_000_000,
-      base64Data: Buffer.from('x').toString('base64'),
-    }),
+    readAttachment: async (ref) => {
+      if (ref.id === 'elsewhere') throw new TicketImageSkippedError('This image is not attached to the ticket.');
+      return {
+        attachment: ref,
+        filename: ref.id === 'pdf' ? 'file.pdf' : 'huge.png',
+        mimeType: ref.id === 'pdf' ? 'application/pdf' : 'image/png',
+        sizeBytes: ref.id === 'pdf' ? 100 : 99_000_000,
+        base64Data: Buffer.from('x').toString('base64'),
+      };
+    },
   });
   assert.equal(visionCalls, 0);
   assert.equal(result.evidence.length, 0);
-  // Images were readable but validation-filtered (MIME/size) — distinct from a call/read error.
+  // Left aside for a reason of their own (MIME, size, another ticket): distinct from a call/read error.
   assert.equal(result.skippedReason, 'image_evidence_unavailable');
   assert.match(result.warnings.join('\n'), /unsupported MIME type application\/pdf/);
   assert.match(result.warnings.join('\n'), /exceeds/);
+  assert.match(result.warnings.join('\n'), /not attached to the ticket/);
 }
 
 async function testStaleClosureWithdrawalOnReactivation() {
@@ -10679,6 +10705,22 @@ async function seedConversationPreviewActions(context: any, actions: AiActionReq
   return { witness, expiredAgent, preview, orphan, expired };
 }
 
+// The overview lists the latest checks, and every older one that still needs attention.
+async function testTheOverviewKeepsTheChecksThatNeedAttention() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const repo = manager.getRepository(AiAgentWorkItem);
+  const item = (id: string, status: string, ageMinutes: number, metadata: Record<string, unknown> = {}) => repo.save(repo.create({
+    id, tenant_id: context.tenantId, agent_definition_id: 'agent-1', status, metadata_json: metadata, updated_at: new Date(Date.now() - ageMinutes * 60_000),
+  }));
+  for (const [id, status] of [['new-1', 'completed'], ['new-2', 'failed'], ['new-3', 'completed']]) await item(id, status, 1);
+  await item('old-completed', 'completed', 60);
+  await item('old-seen', 'dead_letter', 60, { attention_acknowledged: { at: '2026-12-01T09:00:00.000Z' } });
+  await item('old-failed', 'dead_letter', 60);
+  const overview = await new AiAgentWorkQueueService().listOverview(context, { limit: 3 });
+  assert.deepEqual(overview.workItems.map((row: any) => row.id).sort(), ['new-1', 'new-2', 'new-3', 'old-failed']);
+}
+
 async function testConversationPreviewsStayOffTheAgentScreens() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
@@ -10698,8 +10740,10 @@ async function testConversationPreviewsStayOffTheAgentScreens() {
   assert.deepEqual(pending.items.map((item: any) => item.id), [seeded.witness.id]);
   const all = await service.listActionRequests(context, { status: 'all', limit: 50 });
   assert.deepEqual(new Set(all.items.map((item: any) => item.id)), new Set([seeded.witness.id, seeded.expiredAgent.id]));
-  assert.deepEqual(await service.getBadges(context), { pendingApprovals: 1 });
-  assert.deepEqual(await service.getAttentionSummary(context), { actions: 1, work_items: 0, total: 1 });
+  assert.deepEqual(await service.getBadges(context), { pendingApprovals: 1, pendingByAgent: { [String(seeded.witness.metadata_json?.agent_definition_id)]: 1 } });
+  assert.deepEqual(await service.getAttentionSummary(context), {
+    actions: 1, work_items: 0, total: 1, by_agent: { [String(seeded.expiredAgent.metadata_json?.agent_definition_id)]: 1 },
+  });
 
   const activity = await service.listActivity(context, { limit: 100 });
   const onConversation = activity.items.filter((entry) => entry.actionRequestId && conversationIds.has(entry.actionRequestId));
@@ -12726,56 +12770,6 @@ async function testQueuedTriageUsesWorkItemTicketingProviderBinding() {
     .filter((action: AiActionRequest) => action.run_id === 'run-stale-closure');
   assert.ok(prepared.length > 0, 'queued triage should prepare ticketing actions');
   assert.equal(prepared.every((action: AiActionRequest) => action.provider_key === 'mock'), true);
-}
-
-async function testHelpdeskWorkItemContextUsesWorkItemTicketingProviderBinding() {
-  const { manager } = createMemoryManager();
-  const context = createContext(manager);
-  const queue = new AiAgentWorkQueueService();
-  const definition = await enableHelpdeskNewTicketsOnly(context, queue, {
-    providerKey: 'mock',
-    categoryId: null,
-  });
-  const enqueued = await queue.enqueueTicketingScopedTicket(context, {
-    definition,
-    ticket: {
-      id: 'mock-ticket-1001',
-      createdAt: '2026-06-09T08:00:00.000Z',
-      updatedAt: '2026-06-09T09:00:00.000Z',
-      scope: { entityId: null, categoryId: null },
-    },
-    providerKind: 'ticketing',
-    providerKey: 'mock',
-  });
-
-  const calls: Array<{ capabilityName: string; providerKey: string | null }> = [];
-  const dispatcher = {
-    execute: async (_context: unknown, request: any) => {
-      calls.push({
-        capabilityName: request.capabilityName,
-        providerKey: typeof request.input?.provider_key === 'string' ? request.input.provider_key : null,
-      });
-      return {
-        run_id: 'run-context-read',
-        step_id: `step-${calls.length}`,
-        tool_execution_id: `tool-${calls.length}`,
-        output: { ok: true, data: {}, evidence: [] },
-      };
-    },
-  };
-  const service = new AiAgentControlService(
-    {} as any,
-    {} as any,
-    dispatcher as any,
-    {} as any,
-    {} as any,
-    queue,
-  );
-
-  const result = await service.getHelpdeskWorkItemContext(context, enqueued.workItem.id);
-  assert.equal(result.work_item.source_provider_key, 'mock');
-  assert.equal(calls.length, 4);
-  assert.equal(calls.every((call) => call.providerKey === 'mock'), true);
 }
 
 function isRecordLike(value: unknown): value is Record<string, unknown> {
@@ -14919,6 +14913,8 @@ async function runTriageWithSimulatedModel(input: {
   withoutNeed?: boolean;
   // The ticket description; the default one when undefined.
   description?: string;
+  // The account of the connection may not read documents.
+  documentsRefused?: boolean;
   // The lifecycle context of the ticket; no transition when undefined.
   lifecycle?: Record<string, unknown>;
   // An inactivity threshold in the targeting and the age of the ticket: the ticket may be closed
@@ -15034,6 +15030,9 @@ async function runTriageWithSimulatedModel(input: {
             output: { items: [], total: null, returned: 0, truncated: false, complete: true },
           };
         case TICKETING_TICKET_ATTACHMENT_READ_CAPABILITY: {
+          if (input.documentsRefused) {
+            return { ...ok(null), output: { ok: false, errorCode: 'forbidden', message: 'GLPI request failed (ERROR_RIGHT_MISSING).', retryable: false } };
+          }
           const note = input.notes.find((candidate) => candidate.id === request.input.source_note_id);
           const attachment = ((note?.attachments ?? []) as Array<Record<string, unknown>>)
             .find((candidate) => candidate.target === request.input.target);
@@ -15662,6 +15661,7 @@ async function runR3Triage(
   withInternalNotes = true,
   overrides: Record<string, R3Answer> = {},
   extra: {
+    documentsRefused?: boolean;
     lifecycle?: Record<string, unknown>;
     closeTargeting?: { inactivitySeconds: number; ticketAgeHours: number };
     tenantLanguage?: string;
@@ -15815,6 +15815,20 @@ async function testAWithdrawnReplyIsToldInTheNoteLanguage() {
     }
   }
   assert.equal(sentences.size, 4, 'one sentence per language');
+}
+
+// An account that may not read documents reads no image: the note says it, in its own language.
+async function testTheNoteSaysThatTheImagesWereNotRead() {
+  const plan: R3Answer = () => ({ actions: [{ action_type: 'internal_note', reason: 'Documenter.' }], rationale: 'Documenter.', confidence: 0.8 });
+  for (const language of ['en', 'fr', 'de', 'es'] as const) {
+    const sentence = unreadImagesSentence(language);
+    const refused = await runR3Triage(plan, 'used', true, {}, { tenantLanguage: language, documentsRefused: true });
+    assert.equal(refused.internalNote?.split(sentence).length, 2, `${language}: ${refused.internalNote}`);
+    const kept = JSON.stringify([...refused.stores.values()].map((rows) => rows));
+    assert.ok(kept.includes('ERROR_RIGHT_MISSING'), 'the reason of the refusal is kept');
+    const read = await runR3Triage(plan, 'used', true, {}, { tenantLanguage: language });
+    assert.ok(read.internalNote && !read.internalNote.includes(sentence), `${language}: the images were read`);
+  }
 }
 
 async function withEnv<T>(name: string, value: string, run: () => Promise<T>): Promise<T> {
@@ -18019,9 +18033,26 @@ async function testHelpdeskPollOnAgentlessTenantIsDisabled() {
 
 // The internal notes setting: written "used" on a new agent, kept by an update that does not
 // give it, and only "used" or "ignored".
+async function connectTicketing(context: any, providerKey = 'mock') {
+  const repo = context.manager.getRepository(AiAdapterConfig);
+  await repo.save(repo.create({
+    tenant_id: context.tenantId,
+    provider_kind: 'ticketing',
+    provider_key: providerKey,
+    implementation: 'mock',
+    environment: 'sandbox',
+    enabled: true,
+    credential_ref_json: { kind: 'none' },
+    live_test_safety: 'mock_only',
+    created_at: new Date(),
+    updated_at: new Date(),
+  }));
+}
+
 async function testTheInternalNotesSettingIsKeptUnlessAnUpdateGivesIt() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk reading notes' });
@@ -18071,6 +18102,7 @@ async function testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes(
   const LIBRARY_ID = '6f1c2b0e-8d4a-4c1e-9b7a-3e5d2c1f0a94';
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk kept sources' });
@@ -18095,6 +18127,7 @@ async function testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes(
 async function testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk kept closed' });
@@ -18127,6 +18160,7 @@ async function testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem() {
 async function testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabilities() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
+  await connectTicketing(context);
   const queue = new AiAgentWorkQueueService();
   const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, queue);
   const created = await service.createAgentDefinition(context, { name: 'Desk from defaults' });
@@ -18164,6 +18198,32 @@ async function testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabiliti
   );
 }
 
+async function testAHelpdeskAgentIsCreatedOnAConnectionThatIsSetUp() {
+  const { manager } = createMemoryManager();
+  const context = createContext(manager);
+  const service = new AiAgentControlService({} as any, {} as any, {} as any, {} as any, {} as any, new AiAgentWorkQueueService());
+  const glpi = { provider_bindings_json: { ticketing: { provider_kind: 'ticketing', provider_key: 'glpi' } } };
+  const refused = (error: any) => error?.getResponse?.()?.code === 'AGENT_TICKETING_CONNECTION_MISSING';
+  const boundTo = async (input: Record<string, unknown>) => {
+    const created = await service.createAgentDefinition(context, { name: 'Desk', ...input });
+    return (created.agent_definition.provider_bindings_json as any).ticketing.provider_key;
+  };
+
+  await assert.rejects(() => boundTo({}), refused, 'nothing is connected');
+  await assert.rejects(() => boundTo(glpi), refused, 'GLPI is not connected');
+  await connectTicketing(context, 'desk-a');
+  assert.equal(await boundTo({}), 'desk-a');
+  await assert.rejects(() => boundTo(glpi), refused);
+  await connectTicketing(context, 'desk-b');
+  await assert.rejects(() => boundTo({}), refused, 'two connections: the caller chooses');
+  const settings = manager.getRepository(AiSettings);
+  await settings.save(settings.create({
+    tenant_id: context.tenantId, glpi_enabled: true, glpi_url: 'https://glpi.example.invalid', glpi_user_token_encrypted: 'token',
+  }));
+  assert.equal(await boundTo({}), 'glpi', 'the GLPI connection of the settings is the default');
+  assert.equal(await boundTo(glpi), 'glpi');
+}
+
 async function testCreateSreAgentFromCodeDefaultsUsesA1AndCapabilities() {
   const { manager } = createMemoryManager();
   const context = createContext(manager);
@@ -18176,7 +18236,8 @@ async function testCreateSreAgentFromCodeDefaultsUsesA1AndCapabilities() {
     implementation: 'prtg',
     environment: 'sandbox',
     enabled: true,
-    credential_ref_json: { kind: 'none' },
+    base_url: 'https://prtg.example.invalid',
+    credential_ref_json: { kind: 'encrypted', ciphertext: 'v1.stored' },
     live_test_safety: 'mock_only',
     created_at: new Date(),
     updated_at: new Date(),
@@ -18755,6 +18816,7 @@ async function run() {
   await testListAgentDefinitionsOnVirginTenantStaysEmpty();
   await testHelpdeskPollOnAgentlessTenantIsDisabled();
   await testCreateHelpdeskAgentFromCodeDefaultsBindsProviderAndCapabilities();
+  await testAHelpdeskAgentIsCreatedOnAConnectionThatIsSetUp();
   await testAnAgentUpdateKeepsItsLibrariesUnlessItGivesThem();
   await testTheInternalNotesSettingIsKeptUnlessAnUpdateGivesIt();
   await testAScopePolicyWithoutAKnowledgeSourcesObjectKeepsTheStoredOnes();
@@ -18872,6 +18934,7 @@ async function run() {
   await testAgentControlQueueOverviewReturnsLinkedActionRequests();
   await testAgentControlActivityTimelineAndDailyMetrics();
   await testAgentActivityShowsTheReferenceOfTheTarget();
+  await testTheOverviewKeepsTheChecksThatNeedAttention();
   await testConversationPreviewsStayOffTheAgentScreens();
   await testAgentScreenDecisionsTreatAConversationPreviewAsUnknown();
   await testTheSweeperLeavesAQueuedConversationPreviewToItsConversation();
@@ -18919,6 +18982,7 @@ async function run() {
   await testTheTitleCodesReadTheWorkspaceApplicationsOnce();
   await testTheWebSearchReadsThePublicThreadOnly();
   await testAWithdrawnReplyIsToldInTheNoteLanguage();
+  await testTheNoteSaysThatTheImagesWereNotRead();
   await testTheBriefAndTheRewriteFailClosed();
   await testTheRewrittenReplyKeepsTheSafeguards();
   await testALongBriefIsCutAtASentence();
@@ -18947,7 +19011,6 @@ async function run() {
   await testGlpiTriageReranksKnowledgeAfterRequesterPreferenceChange();
   await testTicketingTriageProposalsShareOneApprovalWindow();
   await testQueuedTriageUsesWorkItemTicketingProviderBinding();
-  await testHelpdeskWorkItemContextUsesWorkItemTicketingProviderBinding();
   await testApprovalPolicyResolverDeniesByDefaultDisabledDraftAndMalformedPolicies();
   await testApprovalPolicyResolverScopeEvidenceAndEvaluationDenials();
   await testApprovalPolicyResolverMockOnlyAndStrictCeilings();

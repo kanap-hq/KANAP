@@ -99,7 +99,7 @@ Elle reconstitue le déroulement d'un même contrôle :
 
 - Quand l'exécution a **démarré** et **terminé**, et combien de temps elle a **duré** au total.
 - Les **étapes** numérotées suivies par l'agent, chacune avec son propre statut et sa durée.
-- Les **appels d'outils** qu'il a effectués, avec leur durée, utiles lorsqu'un contrôle a été lent ou a expiré.
+- Les **appels d'outils** qu'il a effectués, avec leur durée, utiles lorsqu'un contrôle a été lent ou a expiré. Un appel marqué **Ignoré** a laissé un fichier de côté, par exemple une capture d'écran que le compte connecté n'a pas le droit de lire : la ligne en dessous dit pourquoi, et le contrôle garde son résultat.
 - Les **sources** qu'il a rassemblées, présentées sous forme d'un bref résumé accompagné du type de source dont elles proviennent.
 
 Ces durées font tout l'intérêt de la boîte de dialogue : un contrôle qui a pris quatre minutes contient une étape lente, et c'est ici que vous la trouvez.

@@ -689,7 +689,8 @@ export class AiAgentHelpdeskTicketingIngestionService implements OnModuleInit {
         // item, not the whole cycle. Without this, a single failed triage aborts the
         // tenant transaction and takes the ticket detection (enqueue in pass 1) and the
         // cycle's own audit/state writes down with it.
-        await this.runTriageInSavepoint(context, triageContext, item.id);
+        await this.queue.runWorkItemInSavepoint(triageContext, item.id, () =>
+          this.control.runTicketingTriage(triageContext, { work_item_id: item.id }));
         summary.processed += 1;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -801,30 +802,6 @@ export class AiAgentHelpdeskTicketingIngestionService implements OnModuleInit {
       last_audit_event_id: event.id,
       last_error: message,
     });
-  }
-
-  // Run one work-item triage inside a SAVEPOINT so a failure rolls back only that item and
-  // leaves the surrounding cycle transaction usable. Falls back to a plain call when the
-  // manager exposes no raw query (e.g. the in-memory test manager).
-  private async runTriageInSavepoint(
-    context: AiExecutionContextWithManager,
-    triageContext: AiExecutionContextWithManager,
-    workItemId: string,
-  ): Promise<void> {
-    const query = (context.manager as { query?: (sql: string) => Promise<unknown> }).query;
-    if (typeof query !== 'function') {
-      await this.control.runTicketingTriage(triageContext, { work_item_id: workItemId });
-      return;
-    }
-    const savepoint = `triage_${workItemId.replace(/[^a-z0-9]/gi, '')}`;
-    await query.call(context.manager, `SAVEPOINT ${savepoint}`);
-    try {
-      await this.control.runTicketingTriage(triageContext, { work_item_id: workItemId });
-      await query.call(context.manager, `RELEASE SAVEPOINT ${savepoint}`);
-    } catch (error) {
-      await query.call(context.manager, `ROLLBACK TO SAVEPOINT ${savepoint}`);
-      throw error;
-    }
   }
 
   private async loadDefinitions(

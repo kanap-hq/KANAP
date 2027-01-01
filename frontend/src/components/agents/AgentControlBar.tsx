@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthContext';
 import KanapDialog from '../design/KanapDialog';
 import { compactSelectMenuProps, drawerMenuItemSx, drawerSelectSx, inlineControlSx } from '../../theme/formSx';
 import { LifecycleText, ReasonDialog } from './agentControlPrimitives';
+import { useCanOperateAgents } from './useCanOperateAgents';
 import { RUN_MODES, useAgentRunState, type RunModeKey } from './agentRunState';
 
 /**
@@ -30,6 +31,7 @@ export default function AgentControlBar({ agentKey, onTest }: { agentKey: string
   const { t } = useTranslation(['agents']);
   const navigate = useNavigate();
   const { hasLevel } = useAuth();
+  const canOperate = useCanOperateAgents();
   const state = useAgentRunState(agentKey);
   const data = state.data;
   const canAdmin = hasLevel('ai_agents', 'admin') || hasLevel('ai_settings', 'admin');
@@ -142,7 +144,7 @@ export default function AgentControlBar({ agentKey, onTest }: { agentKey: string
             <Button size="small" variant="action" onClick={() => navigate('/agents')}>{t('pause.managedForAll')}</Button>
           ) : null}
 
-          {!isArchived && (
+          {canOperate && !isArchived && (
             <Tooltip title={checkBlockedReason ?? checkLabel}>
               <span>
                 <Button
@@ -158,9 +160,11 @@ export default function AgentControlBar({ agentKey, onTest }: { agentKey: string
             </Tooltip>
           )}
 
-          <Button size="small" variant="action" startIcon={<ScienceOutlinedIcon />} onClick={onTest}>
-            {testLabel}
-          </Button>
+          {canOperate && (
+            <Button size="small" variant="action" startIcon={<ScienceOutlinedIcon />} onClick={onTest}>
+              {testLabel}
+            </Button>
+          )}
 
           {canAdmin && !agentPause && !tenantPause && !isArchived && (
             <Button

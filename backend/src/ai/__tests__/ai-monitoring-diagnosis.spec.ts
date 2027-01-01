@@ -1223,6 +1223,8 @@ async function testSreCreateAcceptsMonitoringCapabilitiesAndIsRunnable() {
   await repo.save(row);
   assert.doesNotThrow(() => queue.assertSreMonitoringDefinitionRunnable(row));
 
+  const adapterRepo = manager.getRepository(AiAdapterConfig);
+  await adapterRepo.save(adapterRepo.create({ tenant_id: context.tenantId, provider_kind: 'ticketing', provider_key: 'mock', implementation: 'mock', enabled: true }));
   // Cross-type capabilities fail closed in both directions.
   await assert.rejects(
     () => control.createAgentDefinition(context, {

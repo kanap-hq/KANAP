@@ -635,7 +635,7 @@ export const DATA_ACCESS_RESERVED_ROUTES: DataAccessReservedEntry[] = [
         'archiveSharedContextProfile', 'createAgent', 'createEmergencyPause', 'createHelpdeskEmergencyPause',
         'createSharedContextProfile', 'deleteAgentDefinition', 'dismissAction', 'getAgent', 'getAgentAutonomy',
         'getAgentEffectivePrompt', 'getAgentTargetingOptions', 'getAttentionSummary', 'getBadges',
-        'getHelpdeskEvaluationDaily', 'getHelpdeskWorkItemContext', 'getQueueOverview', 'getRun', 'listActions',
+        'getHelpdeskEvaluationDaily', 'getQueueOverview', 'getRun', 'listActions',
         'listActivity', 'listAgentMonitoringAlertDiagnoses', 'listAgents', 'listGlpiReadTargets', 'listRuns',
         'listSharedContextProfiles', 'listTicketingReadTargets', 'pollHelpdeskGlpiIngestion',
         'pollHelpdeskTicketingIngestion', 'pollSreMonitoringIngestion', 'previewAgentTargeting', 'rejectAction',

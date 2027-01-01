@@ -11,7 +11,7 @@ import { AiSecretCipherService } from '../ai-secret-cipher.service';
 import { AiSettings } from '../ai-settings.entity';
 import { AiSettingsService } from '../ai-settings.service';
 import { normalizeGlpiPathname } from './glpi-url';
-import { glpiApiErrorCode, glpiBadRequest, glpiTestFailureCode, type GlpiErrorCode } from './glpi-errors';
+import { GLPI_DOCUMENT_EMPTY, GLPI_DOCUMENT_TOO_LARGE, glpiApiErrorCode, glpiBadRequest, glpiItemRefusal, glpiTestFailureCode, type GlpiErrorCode } from './glpi-errors';
 import {
   GlpiConnectionOverrides,
   GlpiDocument,
@@ -34,12 +34,13 @@ import { findImgSourceValues, hasHtmlTag } from '../../common/text-scan';
 
 const GLPI_TIMEOUT_MS = 10_000;
 const GLPI_MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
-const GLPI_DOCUMENT_TOO_LARGE = 'GLPI image exceeds the 20 MB inline image limit.';
 // A JSON answer is one page of at most GLPI_TREE_PAGE_SIZE records: a page of 200
 // tickets or followups of 20 KB each is 4 MB. Same bound as the Netbox client.
 const GLPI_MAX_JSON_BYTES = 16 * 1024 * 1024;
 const GLPI_JSON_TOO_LARGE = 'GLPI response exceeds the 16 MB limit.';
 const GLPI_PAGE_SIZE = 50;
+// The items of a ticket that can hold a document, besides the ticket itself.
+const GLPI_TICKET_CHILD_TYPES = new Set(['ITILFollowup', 'TicketTask', 'ITILSolution']);
 // Tree catalogs (categories/entities) are fetched via the plain item-list endpoint
 // (no search engine), so larger pages are cheap; the row cap bounds pathological trees.
 const GLPI_TREE_PAGE_SIZE = 200;
@@ -1529,6 +1530,70 @@ export class GlpiService {
     };
   }
 
+  /**
+   * Whether the document an image address names belongs to a ticket: linked to the ticket itself,
+   * or to one of its follow-ups, tasks or solutions that the account of the connection can read.
+   * The links are read from the document (`Document_Item`), so the cost follows the images cited,
+   * whatever the number of follow-ups. GLPI keeps one document per identical file, so a signature
+   * logo has a link per message: the newest links are read. `citedByFollowup` is the follow-up of
+   * this ticket that shows the image, already read by the caller: its link is enough, private or
+   * not. Any other private item gives no access. An address without a document number belongs to
+   * no ticket.
+   */
+  async documentBelongsToTicket(
+    session: GlpiSession,
+    sourceUrl: string,
+    ticketId: number,
+    citedByFollowup: number | null = null,
+  ): Promise<boolean> {
+    let address: URL;
+    try {
+      address = this.resolveSameOriginUrl(session.baseUrl, sourceUrl);
+    } catch {
+      return false; // not an address of this GLPI
+    }
+    const documentId = this.documentIdFromUrl(address);
+    if (!documentId) return false;
+    const url = new URL(this.buildUrl(session.baseUrl, `apirest.php/Document/${documentId}/Document_Item`));
+    url.searchParams.set('range', `0-${GLPI_PAGE_SIZE - 1}`);
+    url.searchParams.set('order', 'DESC');
+    url.searchParams.set('expand_dropdowns', 'false');
+    url.searchParams.set('get_hateoas', 'false');
+    const links = await this.requestJson(url.toString(), { headers: this.buildSessionHeaders(session) });
+    if (!Array.isArray(links)) {
+      throw new BadRequestException('GLPI document links response was malformed.');
+    }
+    const items = links.map((link) => {
+      const record = link && typeof link === 'object' && !Array.isArray(link) ? link as Record<string, unknown> : {};
+      return { type: String(record.itemtype ?? ''), id: parsePositiveInteger(record.items_id) };
+    });
+    if (items.some((item) => item.type === 'Ticket' && item.id === ticketId)) return true;
+    if (citedByFollowup && items.some((item) => item.type === 'ITILFollowup' && item.id === citedByFollowup)) return true;
+    let failure: unknown = null;
+    for (const { type, id } of items) {
+      if (!id || !GLPI_TICKET_CHILD_TYPES.has(type)) continue;
+      let child: Record<string, unknown>;
+      try {
+        child = this.expectRecord(await this.requestJson(
+          this.buildUrl(session.baseUrl, `apirest.php/${type}/${id}`),
+          { headers: this.buildSessionHeaders(session) },
+        ), `GLPI ${type}`);
+      } catch (error) {
+        // The account cannot read this item: it gives no access to the document.
+        if (!glpiItemRefusal(error)) failure ??= error;
+        continue;
+      }
+      const parentId = type === 'TicketTask'
+        ? parsePositiveInteger(child.tickets_id)
+        : child.itemtype === 'Ticket' ? parsePositiveInteger(child.items_id) : null;
+      // A solution has no private mark.
+      if (parentId === ticketId && (type === 'ITILSolution' || !parseGlpiPrivateFlag(child.is_private))) return true;
+    }
+    // Without an answer of GLPI, nothing says that the document belongs elsewhere.
+    if (failure) throw failure;
+    return false;
+  }
+
   async fetchDocument(
     session: GlpiSession,
     sourceUrl: string,
@@ -1589,7 +1654,7 @@ export class GlpiService {
 
     const buffer = await this.readResponseBuffer(response, GLPI_MAX_DOCUMENT_BYTES, GLPI_DOCUMENT_TOO_LARGE);
     if (buffer.length === 0) {
-      throw new BadRequestException('GLPI image is empty.');
+      throw new BadRequestException(GLPI_DOCUMENT_EMPTY);
     }
 
     const mimeType = textOrNull(response.headers.get('content-type'))?.split(';')[0]?.trim().toLowerCase()
@@ -1917,7 +1982,7 @@ export class GlpiService {
     return resolved;
   }
 
-  private resolveDocumentDownloadUrl(baseUrl: string, sourceUrl: URL): string | null {
+  private documentIdFromUrl(sourceUrl: URL): number | null {
     const pathname = sourceUrl.pathname.toLowerCase();
     let documentId: number | null = null;
 
@@ -1930,7 +1995,12 @@ export class GlpiService {
       }
     }
 
-    if (!documentId || !Number.isFinite(documentId) || documentId <= 0) {
+    return documentId && Number.isFinite(documentId) && documentId > 0 ? documentId : null;
+  }
+
+  private resolveDocumentDownloadUrl(baseUrl: string, sourceUrl: URL): string | null {
+    const documentId = this.documentIdFromUrl(sourceUrl);
+    if (!documentId) {
       return null;
     }
 

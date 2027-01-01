@@ -9,7 +9,7 @@ Der Agent-Arbeitsbereich ist der Ort, an dem ein einzelner Agent lebt: Sie steue
 - **Arbeitsbereich:** KI-Agenten
 - **Pfad:** **KI-Agenten → Übersicht →** Karte eines Agenten öffnen
 - **Route:** `/agents/:agentKey`
-- **Berechtigung:** Zum Anzeigen ist die Rolle KI-Agenten-Leser (`ai_agents:reader`) erforderlich. Eine Prüfung starten, den Agenten testen und über Vorschläge entscheiden setzt die Stufe Mitwirkender (`ai_agents:contributor`) voraus. Den Betriebsmodus ändern, den Agenten pausieren und die Registerkarte **Einstellungen** erfordern die Stufe KI-Agenten-Administrator (`ai_agents:admin`); der KI-Einstellungen-Administrator (`ai_settings:admin`) schaltet ebenfalls alles davon frei.
+- **Berechtigung:** Zum Anzeigen ist die Rolle KI-Agenten-Leser (`ai_agents:reader`) erforderlich. Eine Prüfung starten, den Agenten testen und über Vorschläge entscheiden setzt die Stufe Mitwirkender (`ai_agents:contributor`) voraus; Leser sehen diese Schaltflächen nicht. Den Betriebsmodus ändern, den Agenten pausieren und die Registerkarte **Einstellungen** erfordern die Stufe KI-Agenten-Administrator (`ai_agents:admin`); der KI-Einstellungen-Administrator (`ai_settings:admin`) schaltet ebenfalls alles davon frei.
 - **Verfügbarkeit:** Der gesamte Bereich KI-Agenten setzt voraus, dass KI für die Instanz aktiviert ist. Wenn Sie einen Link zu einem Agenten öffnen, den es in Ihrem Arbeitsbereich nicht gibt, sehen Sie **Agent nicht gefunden** („Dieser Agent ist im aktuellen Arbeitsbereich nicht verfügbar.") mit einem Weg zurück zur Flotte.
 
 Die Registerkarten sind **Monitor**, **Freigaben**, **Leistung und Autonomie** und **Einstellungen**. Leser sehen die ersten drei; nur Administratoren sehen **Einstellungen**.
@@ -58,12 +58,14 @@ Der Abschnitt **Status** ist schreibgeschützt: Hier steht jetzt jede Tatsache �
 - **Letzte Prüfung**: das Ergebnis der jüngsten Prüfung.
 - **Nächste Prüfung**: **Alle N Minuten**, entsprechend der Einstellung **Prüfen alle (Minuten)**, solange der Agent überwacht. Andernfalls **Nicht gesetzt**, weil nichts geplant ist.
 - **Warteschlange**: *N wartend · N in Arbeit*: Vorschläge, die auf Ihre Entscheidung warten, und Tickets, an denen der Agent gerade arbeitet.
-- **N fehlgeschlagen**, in Rot, wenn etwas ins Stocken geraten ist und nicht von selbst erneut versucht wird. Das sind die Einträge, die Sie unter **Aufmerksamkeit erforderlich** in den [Freigaben](agents-approvals.md) wiederfinden.
+- **N fehlgeschlagen**, in Rot, wenn etwas ins Stocken geraten ist. Das sind die Einträge, die Sie unter **Aufmerksamkeit erforderlich** in den [Freigaben](agents-approvals.md) wiederfinden. Ein Ticket, dessen Prüfungen wiederholt fehlschlagen, wird einen Tag später erneut versucht oder sobald es sich ändert.
 - **Läufe heute**, **Tokens heute** und **Kosten heute**, jeweils als *verbraucht / Limit*. Das sind die täglichen Sicherheitsgrenzen aus den **Einstellungen**, und hier bemerken Sie einen Agenten, der bald für den Tag verstummt. (Nur bei Desk-Agenten; Überwachungs-Agenten werden nicht auf diese Weise gemessen, daher werden die Werte ausgeblendet statt als irreführende Nullen angezeigt.)
 
 ### An einem Ticket testen
 
 **An einem Ticket testen** lässt den Agenten einmal gegen ein einzelnes Ticket laufen, das Sie angeben: der schnellste Weg, um zu sehen, wie er sich verhält, bevor Sie ihn eigenständig überwachen lassen, oder um seine Argumentation an einem konkreten Fall zu prüfen. Geben Sie eine Ticketnummer ein (zum Beispiel `64`) und drücken Sie **Test starten**. Der Agent führt einen vollständigen Durchlauf nur für dieses Ticket aus; was auch immer er vorschlägt, landet wie jede andere Arbeit zur Prüfung auf der Registerkarte **Freigaben**. Ohne Freigabe wird nichts an den Anfragenden gesendet.
+
+Das Ticket muss zu denen gehören, die der Agent überwacht: Außerhalb seiner Zielauswahl wird der Test mit einer kurzen Erklärung abgelehnt. Ein Ticket, das der Agent bereits von sich aus aufgegriffen hat, lässt sich weiterhin erneut testen, auch wenn es nicht mehr zur Zielauswahl passt. Ein Agenten-Administrator kann den Agenten an jedem Ticket testen. **Analyse erneut starten** in den [Freigaben](agents-approvals.md) folgt denselben Regeln. Bei einem Überwachungs-Agenten muss der Alarm zum Zeitpunkt des Tests zur Zielauswahl passen, es sei denn, ein Agenten-Administrator startet den Test.
 
 Ein Überwachungs-Agent erhält stattdessen **An einem Alarm testen**: Geben Sie ihm eine Alarm-ID, und seine Diagnose erscheint darunter, im selben Dossier-Layout wie eine gespeicherte Diagnose.
 

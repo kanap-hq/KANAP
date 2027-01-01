@@ -68,7 +68,7 @@ Unterhalb des Dashboards zeigt der Bereich **Agentenflotte** eine Karte pro Agen
 - **Typ**: der Agententyp, z. B. **Helpdesk** oder **SRE**.
 - **Umgebung**: auf welche Verbindungsumgebung er zeigt: **Produktion**, **Staging**, **Sandbox**, **Labor** oder **Mock**. Dies ist Ihr Hinweis darauf, ob der Agent echte Tickets berührt.
 - **N offen**: Vorschläge dieses Agenten, die auf Ihre Entscheidung warten (hervorgehoben, wenn größer als null).
-- **N fehlgeschlagen**: Arbeit dieses Agenten, die ins Stocken geraten ist und geprüft werden muss (hervorgehoben, wenn größer als null). Diese erscheinen als **Aufmerksamkeit erforderlich** in der täglichen Warteschlange.
+- **N fehlgeschlagen**: Prüfungen und Vorschläge dieses Agenten, die ins Stocken geraten sind und angesehen werden müssen (hervorgehoben, wenn größer als null). Das sind seine Zeilen unter **Aufmerksamkeit erforderlich** in der täglichen Warteschlange.
 - **N automatisch** oder **Zuerst fragen**: entweder die Anzahl der auf automatisch hochgestuften Aktionstypen oder **Zuerst fragen**, wenn nichts hochgestuft wurde.
 
 **Bei einem Desk-Agenten** erscheinen vier Kennzahlen auf der Karte:
@@ -90,7 +90,7 @@ Administratoren erhalten oben rechts auf der Seite eine Schaltfläche **Neuer Ag
 
 - **Agententyp**: **Helpdesk** oder **Infrastruktur-Überwachung (SRE)**. Name und Beschreibung sind mit sinnvollen Standardwerten vorbelegt, die ausgetauscht werden, wenn Sie den Typ wechseln und sie nicht selbst bearbeitet haben.
 - **Name** und **Beschreibung**.
-- **Verbindung**: das Ticketsystem (**GLPI**) bei einem Helpdesk-Agenten oder das **Überwachungstool** bei einem SRE-Agenten. **Integrationen verwalten** springt zu **Administration → Integrationen**, falls die Verbindung noch nicht eingerichtet ist. Ist kein Überwachungstool verbunden, wird der Agent dennoch erstellt: er bleibt lediglich inaktiv, bis eines verbunden ist.
+- **Verbindung**: das Ticketsystem (**GLPI**) bei einem Helpdesk-Agenten oder das **Überwachungstool** bei einem SRE-Agenten. Aufgeführt sind nur die Verbindungen, die in Ihrem Arbeitsbereich eingerichtet sind. **Integrationen verwalten** springt zu **Administration → Integrationen**, falls die Verbindung noch nicht eingerichtet ist. Wenn Sie diese Seite nicht öffnen können, verweist Sie der Dialog an einen Administrator. Ein Helpdesk-Agent benötigt ein verbundenes Ticketsystem: Verbinden Sie zuerst eines und erstellen Sie dann den Agenten. Ist kein Überwachungstool verbunden, wird ein Überwachungs-Agent dennoch erstellt: Er bleibt lediglich inaktiv, bis eines verbunden ist.
 
 Überwachung, Zielauswahl und Limits werden hier nicht erfasst. **Erstellen** öffnet die Registerkarte **Einstellungen** des neuen Agenten in seinem [Arbeitsbereich](agents-workspace.md), wo Sie diese Einrichtung abschließen. Der Agent wird immer als **Nicht gestartet** erstellt: es läuft nichts, bevor Sie seinen Ausführungsmodus gesetzt haben. Der empfohlene Weg ist, die Einstellungen abzuschließen, den Agenten auf **Nur manuell** zu stellen und ihn an echten Tickets (oder Alarmen) zu testen und ihn erst dann auf **Beobachtung** zu setzen, wenn Sie seiner Ausgabe vertrauen.
 

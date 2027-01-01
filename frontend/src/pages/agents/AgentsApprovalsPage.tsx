@@ -6,7 +6,7 @@ import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined';
 import ManageSearchOutlinedIcon from '@mui/icons-material/ManageSearchOutlined';
 import ReplayOutlinedIcon from '@mui/icons-material/ReplayOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
 import KanapDialog from '../../components/design/KanapDialog';
@@ -24,6 +24,7 @@ import {
   actionIsTerminalStatus,
   actionLabel,
   actionNeedsAttention,
+  actionPendingNonExpired,
   actionUpdateSummary,
   buildTicketGroups,
   EmptyState,
@@ -46,6 +47,7 @@ import {
   aiAgentControlApi,
   type AiAgentControlActionRequest,
 } from '../../ai/aiApi';
+import { useCanOperateAgents } from '../../components/agents/useCanOperateAgents';
 import RunTraceDialog from '../../components/agents/RunTraceDialog';
 import { useLocale } from '../../i18n/useLocale';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
@@ -255,6 +257,7 @@ function ProposalRow({
   emptyLabel: string;
 }) {
   const body = proposalBody(action);
+  const canOperate = useCanOperateAgents();
   const { t } = useTranslation(['agents']);
   const terminal = actionIsTerminalStatus(action);
   const fallback = synthesisFallbackInfo(action, t);
@@ -268,7 +271,7 @@ function ProposalRow({
           </Typography>
           <StatusText status={action.status} />
         </Stack>
-        <ActionButtons action={action} busy={busy} onApprove={onApprove} onReject={onReject} onDismiss={onDismiss} />
+        {canOperate && <ActionButtons action={action} busy={busy} onApprove={onApprove} onReject={onReject} onDismiss={onDismiss} />}
       </Stack>
       <Box sx={{ maxHeight: 170, overflow: 'auto', border: '1px solid', borderColor: 'kanap.border.soft', borderRadius: 1, bgcolor: 'kanap.bg.composer', px: 1, py: 0.85 }}>
         {body ? (
@@ -321,7 +324,8 @@ function AttentionRowActions({
   onRerun: (row: CompactRow, rerun: AttentionRerun) => void;
 }) {
   const { t } = useTranslation(['agents']);
-  const rerun = attentionRerun(row.attention);
+  const canOperate = useCanOperateAgents();
+  const rerun = canOperate ? attentionRerun(row.attention) : null;
   return (
     <Stack direction="row" spacing={0.5} alignItems="center" sx={{ flexShrink: 0 }}>
       {row.attention?.agentExists === false && (
@@ -346,20 +350,22 @@ function AttentionRowActions({
           </span>
         </Tooltip>
       )}
-      <Tooltip title={t('approvals.acknowledgeHint')}>
-        <span>
-          <Button
-            size="small"
-            variant="text"
-            color="inherit"
-            startIcon={<DoneOutlinedIcon />}
-            sx={{ minHeight: 24, py: 0 }}
-            onClick={() => onAcknowledge(row)}
-          >
-            {t('approvals.acknowledge')}
-          </Button>
-        </span>
-      </Tooltip>
+      {canOperate && (
+        <Tooltip title={t('approvals.acknowledgeHint')}>
+          <span>
+            <Button
+              size="small"
+              variant="text"
+              color="inherit"
+              startIcon={<DoneOutlinedIcon />}
+              sx={{ minHeight: 24, py: 0 }}
+              onClick={() => onAcknowledge(row)}
+            >
+              {t('approvals.acknowledge')}
+            </Button>
+          </span>
+        </Tooltip>
+      )}
     </Stack>
   );
 }
@@ -446,6 +452,7 @@ function ApprovalReasonField({
 
 function DecisionGroup({
   group,
+  complete,
   locale,
   busyTicketKey,
   busyActionId,
@@ -457,6 +464,8 @@ function DecisionGroup({
   onDismissAll,
 }: {
   group: TicketWorkGroup;
+  /** Every proposal of the ticket is loaded: their number can be given. */
+  complete: boolean;
   locale: string;
   busyTicketKey: string | null;
   busyActionId: string | null;
@@ -470,9 +479,10 @@ function DecisionGroup({
   const { t } = useTranslation(['agents']);
   const pendingActions = group.pendingActions.filter((action) => action.status === 'pending');
   const decidedActions = group.pendingActions.filter((action) => action.status !== 'pending');
-  const executableCount = group.pendingActions.filter(actionCanExecute).length;
-  const rejectableCount = group.pendingActions.filter(actionCanReject).length;
-  const dismissableCount = group.pendingActions.filter(actionCanReject).length;
+  const canOperate = useCanOperateAgents();
+  const executableCount = canOperate ? group.pendingActions.filter(actionCanExecute).length : 0;
+  const rejectableCount = canOperate ? group.pendingActions.filter(actionCanReject).length : 0;
+  const dismissableCount = rejectableCount;
   return (
     <Box sx={{ p: 1.5 }}>
       <Stack spacing={1.25}>
@@ -480,10 +490,13 @@ function DecisionGroup({
           <Box sx={{ minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
               <TargetLabel targetType={group.targetType} targetRef={group.targetRef} href={group.targetUrl} />
-              <StatusText status={group.queueStatus} />
-              <Typography sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, fontSize: 12, fontWeight: 500 })}>
-                {t('approvals.proposalCount', { count: pendingActions.length })}
-              </Typography>
+              {/* The queue may no longer hold the ticket's check: its proposals still wait. */}
+              <StatusText status={group.workItem?.status ?? 'pending'} />
+              {complete && (
+                <Typography sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, fontSize: 12, fontWeight: 500 })}>
+                  {t('approvals.proposalCount', { count: pendingActions.length })}
+                </Typography>
+              )}
             </Stack>
             <Typography sx={(theme) => ({ color: theme.palette.kanap.text.secondary, fontSize: 12, fontWeight: 400, mt: 0.25 })}>
               {t('approvals.updated', { value: formatDateTime(group.updatedAt, locale) })}
@@ -658,6 +671,7 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
   const { t } = useTranslation(['agents']);
   const locale = useLocale();
   const data = useAgentControlData();
+  const canOperate = useCanOperateAgents();
   const [rejectGroup, setRejectGroup] = React.useState<TicketWorkGroup | null>(null);
   const [dismissGroup, setDismissGroup] = React.useState<TicketWorkGroup | null>(null);
   const [rejectReason, setRejectReason] = React.useState('');
@@ -695,7 +709,8 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
   const needsDecisionGroups = React.useMemo(() => grouped.groups.filter((group) => group.lifecycle === 'needs_decision'), [grouped.groups]);
   const inProgressRows = React.useMemo(() => buildInProgressRows(grouped.groups.filter((group) => group.lifecycle === 'in_progress'), t), [grouped.groups, t]);
   const allAttentionRows = React.useMemo(
-    () => buildAttentionRows(grouped.groups.filter((group) => group.lifecycle === 'needs_attention'), t, agentDefinition?.id ?? null),
+    // Every group: a failure stays listed beside a proposal of the same ticket, as the count has it.
+    () => buildAttentionRows(grouped.groups, t, agentDefinition?.id ?? null),
     [agentDefinition?.id, grouped.groups, t],
   );
   // Acknowledged rows leave the list immediately; the server-side stamp keeps
@@ -704,18 +719,22 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
     () => allAttentionRows.filter((row) => !acknowledgedIds.has(row.id)),
     [acknowledgedIds, allAttentionRows],
   );
-  // The queue only fetches its first 100 rows; the section count and the bulk
-  // acknowledgement speak for the whole backlog, so ask the server for it.
+  // The page loads its lists a page at a time; the counts and the bulk
+  // acknowledgement speak for the whole backlog, so they come from the server.
   const attentionScopeId = agentDefinition?.id ?? null;
-  const attentionSummaryQuery = useQuery({
-    queryKey: ['ai-agent-control-attention-summary', attentionScopeId],
-    queryFn: () => aiAgentControlApi.getAttentionSummary({ agent_definition_id: attentionScopeId }),
-    enabled: !agentKey || !!agentDefinition,
-    staleTime: 15_000,
-  });
-  const attentionTotal = attentionSummaryQuery.data?.total ?? null;
+  const hasMore = data.actionsQuery.hasNextPage;
+  const attention = data.attentionQuery.data;
+  const attentionTotal = agentKey ? attention && (attention.by_agent[attentionScopeId ?? ''] ?? 0) : attention?.total;
   const attentionCount = attentionTotal ?? attentionRows.length;
-  const attentionHiddenCount = attentionTotal === null ? 0 : Math.max(0, attentionTotal - attentionRows.length);
+  const attentionHiddenCount = hasMore ? Math.max(0, attentionCount - attentionRows.length) : 0;
+  const badges = data.badgesQuery.data;
+  const pendingTotal = agentKey ? badges && (badges.pendingByAgent[attentionScopeId ?? ''] ?? 0) : badges?.pendingApprovals;
+  const pendingLoaded = needsDecisionGroups.reduce((total, group) => (
+    total + group.pendingActions.filter((action) => actionPendingNonExpired(action, Date.now())).length
+  ), 0);
+  const pendingHiddenCount = hasMore ? Math.max(0, (pendingTotal ?? 0) - pendingLoaded) : 0;
+  // Without the server's count, what is not loaded yet may still hold proposals.
+  const pendingIncomplete = pendingHiddenCount > 0 || (hasMore && pendingTotal === undefined);
   const finishedRows = React.useMemo(() => buildFinishedRows(grouped.groups.filter((group) => group.lifecycle === 'finished'), t), [grouped.groups, t]);
   const visibleFinishedRows = finishedRows.slice(0, FINISHED_ROW_LIMIT);
   const hiddenFinishedCount = Math.max(0, finishedRows.length - visibleFinishedRows.length);
@@ -838,6 +857,19 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
     ? data.busyTicketKey === terminalApproval.group.key
     : !!terminalApproval?.actions[0] && data.busyActionId === terminalApproval.actions[0].id;
 
+  const loadMore = !loading && hasMore ? (
+    <Button
+      size="small"
+      variant="action"
+      disabled={data.actionsQuery.isFetchingNextPage}
+      startIcon={data.actionsQuery.isFetchingNextPage ? <CircularProgress size={14} /> : undefined}
+      onClick={() => { void data.actionsQuery.fetchNextPage(); }}
+      sx={{ alignSelf: 'flex-start' }}
+    >
+      {t('activity.loadMore')}
+    </Button>
+  ) : null;
+
   return (
     <OpenRunTraceContext.Provider value={setTraceRunId}>
     <Box sx={{ p: agentKey ? 0 : 2 }}>
@@ -848,12 +880,23 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
         </>
       )}
       <Stack spacing={2}>
-        {data.error && <Alert severity="error" onClose={() => data.setError(null)}>{data.error}</Alert>}
-        {data.message && <Alert severity="success" onClose={() => data.setMessage(null)}>{data.message}</Alert>}
+        {/* A long list is acted on far from the top: the answer stays in view. The shadow covers the page's own margin (16 px) above it. */}
+        {(data.error || data.message) && (
+          <Stack spacing={1} sx={{ position: 'sticky', top: 0, zIndex: 3, bgcolor: 'background.default', boxShadow: (theme) => `0 -16px 0 ${theme.palette.background.default}` }}>
+            {data.error && <Alert severity="error" onClose={() => data.setError(null)}>{data.error}</Alert>}
+            {data.message && <Alert severity="success" onClose={() => data.setMessage(null)}>{data.message}</Alert>}
+          </Stack>
+        )}
 
-        <Section title={t('approvals.needsDecision')} count={needsDecisionGroups.length}>
+        <Section
+          title={t('approvals.needsDecision')}
+          count={pendingTotal}
+          caption={pendingHiddenCount > 0 ? t('approvals.moreToShow', { count: pendingHiddenCount }) : undefined}
+        >
           {loading ? (
             <Box display="flex" justifyContent="center" py={4}><CircularProgress size={24} /></Box>
+          ) : needsDecisionGroups.length === 0 && pendingIncomplete ? (
+            <Box sx={{ p: 1.5 }}>{loadMore}</Box>
           ) : needsDecisionGroups.length === 0 ? (
             <EmptyState>{t('approvals.emptyDecision')}</EmptyState>
           ) : (
@@ -862,6 +905,7 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
                 <DecisionGroup
                   key={group.key}
                   group={group}
+                  complete={!pendingIncomplete}
                   locale={locale}
                   busyTicketKey={data.busyTicketKey}
                   busyActionId={data.busyActionId}
@@ -873,6 +917,7 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
                   onDismissAll={setDismissGroup}
                 />
               ))}
+              {pendingIncomplete && <Box sx={{ px: 1.5, pb: 1.5 }}>{loadMore}</Box>}
             </Stack>
           )}
         </Section>
@@ -893,9 +938,9 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
             title={t('approvals.needsAttention')}
             count={attentionCount}
             caption={attentionHiddenCount > 0
-              ? t('approvals.attentionShowing', { shown: attentionRows.length, total: attentionCount })
+              ? t('approvals.moreToShow', { count: attentionHiddenCount })
               : undefined}
-            actions={attentionCount > 0 ? (
+            actions={canOperate && attentionCount > 0 ? (
               <Button variant="action" onClick={() => setAcknowledgeAllOpen(true)}>
                 {t('approvals.acknowledgeAll')}
               </Button>
@@ -924,14 +969,14 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
         {finishedRows.length > 0 && (
           <Section
             title={t('approvals.recentlyFinished')}
-            count={finishedRows.length}
+            count={hasMore ? undefined : finishedRows.length}
             collapsible
             open={finishedOpen}
             onToggle={() => setFinishedOpen((current) => !current)}
           >
             <Stack>
               {visibleFinishedRows.map((row) => <CompactLifecycleRow key={row.id} row={row} locale={locale} timeMode="absolute" />)}
-              {hiddenFinishedCount > 0 && (
+              {!hasMore && hiddenFinishedCount > 0 && (
                 <Typography sx={(theme) => ({ color: theme.palette.kanap.text.tertiary, fontSize: 12, fontWeight: 400, px: 1.5, py: 0.75 })}>
                   {t('approvals.moreFinished', { count: hiddenFinishedCount })}
                 </Typography>
@@ -939,6 +984,8 @@ export default function AgentsApprovalsPage({ agentKey }: { agentKey?: string })
             </Stack>
           </Section>
         )}
+
+        {!pendingIncomplete && loadMore}
 
         <KanapDialog
           open={acknowledgeAllOpen}

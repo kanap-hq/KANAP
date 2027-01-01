@@ -7,7 +7,7 @@ Aprobaciones es la cola de revisión diaria para todo lo que sus agentes IA quie
 - Módulo: **Agentes IA**
 - Ruta: **Agentes IA → Aprobaciones**
 - Ruta URL: `/agents/approvals`
-- Permiso: requiere que la IA esté habilitada en la instancia y el rol Lector de Agentes IA (`ai_agents:reader`) para leer la cola. Decidir una propuesta, dar por vista una fila de atención y repetir un análisis requieren el nivel de colaborador (`ai_agents:contributor`).
+- Permiso: requiere que la IA esté habilitada en la instancia y el rol Lector de Agentes IA (`ai_agents:reader`) para leer la cola. Decidir una propuesta, dar por vista una fila de atención y repetir un análisis requieren el nivel de colaborador (`ai_agents:contributor`); los lectores ven la cola sin esos botones.
 - La misma cola aparece acotada a un solo agente en la pestaña **Aprobaciones** del [espacio de trabajo](agents-workspace.md) de ese agente. La página en `/agents/approvals` es la vista combinada de todos los agentes; la pestaña del espacio de trabajo muestra solo las propuestas del agente que está viendo. La disposición y los controles son idénticos.
 
 ---
@@ -27,15 +27,17 @@ Cada propuesta es una acción concreta que un agente quiere realizar sobre un ti
 | **Asignación** | Añade un grupo de técnicos **o** un técnico concreto al ticket, según la regla de enrutamiento escrita en las instrucciones del agente. No se quita a nadie que ya esté en el ticket. La propuesta muestra quién se añade y quién está asignado actualmente. |
 | **Observadores** | Añade un técnico o un grupo asignable como observador. El solicitante permanece igual, y las personas que ya siguen el ticket permanecen. |
 
-En el caso de una **Respuesta al solicitante** o una **Nota interna**, el cuerpo que ve es el mensaje redactado completo, exactamente como se publicaría. Léalo como lo haría el solicitante (o su equipo). Para los otros cinco tipos, el cuerpo es un breve resumen del cambio en lugar de texto libre (por ejemplo `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, o una comparación de clasificación campo por campo), a menudo seguido de una línea **Motivo** que explica por qué el agente lo propone.
+En el caso de una **Respuesta al solicitante** o una **Nota interna**, el cuerpo que ve es el mensaje redactado completo, exactamente como se publicaría. Léalo como lo haría el solicitante (o su equipo). Para los otros seis tipos, el cuerpo es un breve resumen del cambio en lugar de texto libre (por ejemplo `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, o una comparación de clasificación campo por campo), a menudo seguido de una línea **Motivo** que explica por qué el agente lo propone.
 
-Las propuestas se agrupan por ticket. Cada grupo está encabezado por el ticket (**Ticket n.º N**), su estado actual, un recuento como **3 propuestas** y cuándo se actualizó por última vez. Un ticket puede contener varias propuestas a la vez (por ejemplo, una respuesta, una reclasificación y un cambio de estado) y usted puede decidirlas individualmente o todas juntas.
+Las propuestas se agrupan por ticket. Cada grupo está encabezado por el ticket (**Ticket n.º N**), su estado actual, un recuento como **3 propuestas** (una vez cargadas todas las propuestas pendientes) y cuándo se actualizó por última vez. Un ticket puede contener varias propuestas a la vez (por ejemplo, una respuesta, una reclasificación y un cambio de estado) y usted puede decidirlas individualmente o todas juntas.
 
 ---
 
 ## Las cuatro secciones
 
 La cola está organizada en cuatro secciones según dónde se encuentre cada elemento en su ciclo de vida.
+
+La página se abre con las 100 propuestas más recientes, y **Cargar más** añade otras más antiguas a todas las secciones. Los números junto a **Requiere tu decisión** y **Requiere atención** abarcan todo el atraso. *N más por mostrar* indica cuántas quedan por cargar.
 
 ### Requiere tu decisión
 
@@ -53,7 +55,7 @@ Esta es la sección que hay que vigilar, y ya no es un callejón sin salida: con
 
 ### Finalizadas recientemente
 
-Un historial contraíble de los elementos completados más recientemente: aplicados, rechazados, descartados, omitidos o hechos. Permanece plegado hasta que lo abre, recuerda esa elección y muestra hasta 30 filas con una línea **+N más** que le indica cuántos elementos más antiguos existen. Úselo para confirmar que una aprobación realmente se realizó, o para comprobar qué hizo un agente mientras usted estaba ausente. Las filas que dio por vistas en **Requiere atención** también acaban aquí.
+Un historial contraíble de los elementos completados más recientemente: aplicados, rechazados, descartados, omitidos o hechos. Permanece plegado hasta que lo abre, recuerda esa elección y muestra hasta 30 filas. Una vez cargado todo, una línea **+N más** le indica cuántos elementos más antiguos existen. Úselo para confirmar que una aprobación realmente se realizó, o para comprobar qué hizo un agente mientras usted estaba ausente. Las filas que dio por vistas en **Requiere atención** también acaban aquí.
 
 ---
 
@@ -111,7 +113,7 @@ Antes, las filas de **Requiere atención** eran de solo lectura: veía que una p
 
 **Repetir el análisis** solo aparece donde repetir es realmente posible: la fila tiene que nombrar un ticket (o una alerta) que el agente todavía pueda alcanzar, y el propio agente tiene que seguir existiendo. Cuando no puede, se ofrece **Dar por visto** en solitario, que es el resultado honesto: no hay nada que reintentar, solo algo que cerrar. Las filas que dejó un agente eliminado desde entonces lo indican en lugar del botón: *El agente ya no existe*.
 
-Cuando el atraso es grande (una tanda de propuestas que caducaron antes de que nadie las revisara, por ejemplo), despejar las filas una a una no es la solución. Use en su lugar **Dar todo por visto** en la cabecera de la sección. Le pide confirmar con el número real, que abarca todo el atraso y no solo las filas en pantalla (la sección indica *Se muestran los N más recientes de M* cuando hay más), y después despeja de una vez todos los elementos caducados o fallidos, de forma definitiva o no. Las propuestas que aún se están ejecutando quedan intactas, y el lote se registra una sola vez en la cronología de [Actividad](agents-activity.md) como una **Decisión**. Eliminar un agente hace lo mismo automáticamente con sus propios restos, de modo que un agente que retire no deja una pila detrás.
+Cuando el atraso es grande (una tanda de propuestas que caducaron antes de que nadie las revisara, por ejemplo), despejar las filas una a una no es la solución. Use en su lugar **Dar todo por visto** en la cabecera de la sección. Le pide confirmar con el número real, que abarca todo el atraso y no solo las filas en pantalla, y después despeja de una vez todos los elementos caducados o fallidos, de forma definitiva o no. Las propuestas que aún se están ejecutando quedan intactas, y el lote se registra una sola vez en la cronología de [Actividad](agents-activity.md) como una **Decisión**. Eliminar un agente hace lo mismo automáticamente con sus propios restos, de modo que un agente que retire no deja una pila detrás.
 
 El emparejamiento es deliberado. **Repetir** es para «vuelve a intentarlo»; **Dar por visto** es para «lo he visto, está resuelto». Entre los dos, **Requiere atención** debería volver a quedarse vacía en lugar de crecer hasta convertirse en una lista que nadie lee.
 

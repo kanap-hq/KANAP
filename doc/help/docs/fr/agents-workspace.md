@@ -9,7 +9,7 @@ Ouvrez un agent en cliquant sur sa carte dans [Agents IA : Vue d'ensemble](agent
 - **Espace de travail :** Agents IA
 - **Chemin :** **Agents IA → Vue d'ensemble →** ouvrez la carte d'un agent
 - **Route :** `/agents/:agentKey`
-- **Autorisation :** la consultation nécessite le rôle Lecteur des Agents IA (`ai_agents:reader`). Lancer un contrôle, tester l'agent et décider des propositions nécessitent le niveau contributeur (`ai_agents:contributor`). Changer le mode de fonctionnement, mettre l'agent en pause et accéder à l'onglet **Paramètres** nécessitent le niveau Administrateur des Agents IA (`ai_agents:admin`) ; l'administrateur des Paramètres IA (`ai_settings:admin`) débloque également l'ensemble.
+- **Autorisation :** la consultation nécessite le rôle Lecteur des Agents IA (`ai_agents:reader`). Lancer un contrôle, tester l'agent et décider des propositions nécessitent le niveau contributeur (`ai_agents:contributor`) ; les lecteurs ne voient pas ces boutons. Changer le mode de fonctionnement, mettre l'agent en pause et accéder à l'onglet **Paramètres** nécessitent le niveau Administrateur des Agents IA (`ai_agents:admin`) ; l'administrateur des Paramètres IA (`ai_settings:admin`) débloque également l'ensemble.
 - **Disponibilité :** l'ensemble de l'espace Agents IA nécessite que l'IA soit activée sur l'instance. Si vous ouvrez un lien vers un agent qui n'existe pas dans votre espace de travail, vous verrez **Agent introuvable** (« Cet agent n'est pas disponible dans l'espace de travail actuel. »), avec un moyen de revenir au parc.
 
 Les onglets sont **Suivi**, **Approbations**, **Performance et autonomie** et **Paramètres**. Les lecteurs voient les trois premiers ; seuls les administrateurs voient **Paramètres**.
@@ -58,12 +58,14 @@ La section **État** est en lecture seule : c'est désormais là que se trouve, 
 - **Dernier contrôle** : le résultat du contrôle le plus récent.
 - **Prochain contrôle** : **Toutes les N minutes**, selon le réglage **Contrôler toutes les (minutes)**, tant que l'agent surveille. Sinon **Non renseigné**, puisque rien n'est planifié.
 - **File** : *N en attente · N en cours* : les propositions qui attendent votre décision, et les tickets sur lesquels l'agent travaille en ce moment.
-- **N en échec**, en rouge, lorsque quelque chose s'est bloqué et ne réessaiera pas de lui-même. Ce sont les éléments que vous retrouverez sous **Attention requise** dans les [Approbations](agents-approvals.md).
+- **N en échec**, en rouge, lorsque quelque chose s'est bloqué. Ce sont les éléments que vous retrouverez sous **Attention requise** dans les [Approbations](agents-approvals.md). Un ticket dont les contrôles échouent à répétition est repris un jour plus tard, ou dès qu'il change.
 - **Exécutions du jour**, **Tokens du jour** et **Coût du jour**, chacun sous la forme *utilisé / plafond*. Ce sont les limites de sécurité quotidiennes définies dans **Paramètres**, et c'est ici que vous remarquez un agent sur le point de devenir silencieux pour la journée. (Agents de support uniquement : les agents de supervision ne se mesurent pas ainsi, ces chiffres sont donc masqués plutôt qu'affichés comme des zéros trompeurs.)
 
 ### Tester sur un ticket
 
 **Tester sur un ticket** exécute l'agent une seule fois sur un ticket que vous désignez. C'est le moyen le plus rapide de voir comment il se comporte avant de le laisser surveiller de lui-même, ou de vérifier son raisonnement sur un cas précis. Saisissez un numéro de ticket (par exemple `64`) et cliquez sur **Lancer le test**. L'agent effectue une passe complète sur ce seul ticket ; tout ce qu'il propose arrive dans l'onglet **Approbations** pour votre examen, comme n'importe quel autre travail. Rien n'est envoyé au demandeur sans approbation.
+
+Le ticket doit faire partie de ceux que l'agent surveille : en dehors de son ciblage, le test est refusé avec une courte explication. Un ticket que l'agent a déjà pris en charge de lui-même peut toujours être testé à nouveau, même s'il ne correspond plus au ciblage. Un administrateur des agents peut tester l'agent sur n'importe quel ticket. **Relancer l'analyse**, dans les [Approbations](agents-approvals.md), suit les mêmes règles. Pour un agent de supervision, l'alerte doit correspondre au ciblage au moment du test, sauf si un administrateur des agents le lance.
 
 Un agent de supervision dispose à la place de **Tester sur une alerte** : donnez-lui un identifiant d'alerte et son diagnostic apparaît en dessous, dans la même présentation de dossier qu'un diagnostic enregistré.
 

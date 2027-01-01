@@ -6,26 +6,26 @@ import { AiAgentWorkItem } from '../entities/ai-agent-work-item.entity';
 
 /**
  * Server-side definition of a "Needs attention" row, mirroring the operator UI
- * predicate (`actionNeedsAttention` / `workItemNeedsAttention` in the frontend)
- * for terminal outcomes only: expired, failed, or dead-lettered proposals that
- * carry an explanation, and failed or dead-lettered checks. Rows already
- * acknowledged carry `metadata_json.attention_acknowledged` and are excluded.
+ * predicate (`actionNeedsAttention` / `workItemNeedsAttention` in the frontend):
+ * failed or dead-lettered proposals and checks, and expired or approved proposals
+ * that carry an explanation. Rows already acknowledged carry
+ * `metadata_json.attention_acknowledged` and are excluded.
  *
- * Approved proposals with a transient execution error are deliberately left
- * out: they are still being retried and must not be hidden in bulk.
+ * An approved proposal whose execution is queued is left out: it is still being
+ * retried and must not be hidden in bulk.
  */
 type Manager = AiExecutionContextWithManager['manager'];
 
 export type AttentionScope = { agentDefinitionId?: string | null };
 
-export type AttentionSummary = { actions: number; work_items: number; total: number };
+export type AttentionSummary = { actions: number; work_items: number; total: number; by_agent: Record<string, number> };
 
 export type AttentionStampInput = AttentionScope & {
   userId: string | null;
   reason?: string | null;
 };
 
-const ACTION_ATTENTION_STATUSES = ['expired', 'failed', 'dead_letter'];
+const ACTION_ATTENTION_STATUSES = ['expired', 'failed', 'dead_letter', 'approved'];
 const WORK_ITEM_ATTENTION_STATUSES = ['failed', 'dead_letter'];
 
 function record(value: unknown): Record<string, unknown> {
@@ -48,7 +48,15 @@ export function actionRowNeedsAttention(action: Pick<AiActionRequest, 'status' |
   if (isAcknowledged(metadata)) {
     return false;
   }
+  // A failure counts by its status alone, with or without a message, as on the screen.
+  if (action.status === 'failed' || action.status === 'dead_letter') {
+    return true;
+  }
   const batch = record(metadata.approved_batch_context);
+  // A queued execution is tried again by itself.
+  if (action.status === 'approved' && batch.execution_queued === true) {
+    return false;
+  }
   return nonEmpty(action.error_message)
     || nonEmpty(batch.dead_letter_reason)
     || nonEmpty(batch.last_execution_error)
@@ -83,7 +91,14 @@ export async function countAttention(manager: Manager, tenantId: string, scope: 
   // One after the other: the request's single connection runs its queries in turn anyway.
   const actions = await attentionActions(manager, tenantId, scope);
   const workItems = await attentionWorkItems(manager, tenantId, scope);
-  return { actions: actions.length, work_items: workItems.length, total: actions.length + workItems.length };
+  const byAgent: Record<string, number> = {};
+  for (const agentId of [
+    ...actions.map((action) => record(action.metadata_json).agent_definition_id),
+    ...workItems.map((workItem) => workItem.agent_definition_id),
+  ]) {
+    if (typeof agentId === 'string' && agentId) byAgent[agentId] = (byAgent[agentId] ?? 0) + 1;
+  }
+  return { actions: actions.length, work_items: workItems.length, total: actions.length + workItems.length, by_agent: byAgent };
 }
 
 /**

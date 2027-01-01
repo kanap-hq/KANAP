@@ -7,7 +7,7 @@ Les Approbations constituent la file de revue quotidienne de tout ce que vos age
 - Module : **Agents IA**
 - Chemin : **Agents IA → Approbations**
 - Route : `/agents/approvals`
-- Autorisation : nécessite que l'IA soit activée sur l'instance et le rôle Lecteur des Agents IA (`ai_agents:reader`) pour lire la file. Décider d'une proposition, prendre acte d'une ligne d'attention et relancer une analyse nécessitent le niveau contributeur (`ai_agents:contributor`).
+- Autorisation : nécessite que l'IA soit activée sur l'instance et le rôle Lecteur des Agents IA (`ai_agents:reader`) pour lire la file. Décider d'une proposition, prendre acte d'une ligne d'attention et relancer une analyse nécessitent le niveau contributeur (`ai_agents:contributor`) ; les lecteurs voient la file sans ces boutons.
 - La même file apparaît, limitée à un seul agent, dans l'onglet **Approbations** de l'[espace de l'agent](agents-workspace.md). La page `/agents/approvals` est la vue combinée de tous les agents ; l'onglet de l'espace n'affiche que les propositions de l'agent que vous consultez. La disposition et les commandes sont identiques.
 
 ---
@@ -27,15 +27,17 @@ Chaque proposition correspond à une action concrète qu'un agent souhaite effec
 | **Affectation** | Ajoute un groupe de techniciens **ou** un technicien nommé au ticket, selon la règle de routage écrite dans les instructions de l'agent. Personne déjà présent sur le ticket n'est retiré. La proposition indique qui est ajouté et qui est actuellement affecté. |
 | **Observateurs** | Ajoute un technicien ou un groupe affectable comme observateur. Le demandeur reste inchangé, et les personnes qui suivent déjà le ticket restent. |
 
-Pour une **Réponse demandeur** ou une **Note interne**, le corps que vous voyez est le message rédigé complet, exactement tel qu'il serait publié. Lisez-le comme le ferait le demandeur (ou votre équipe). Pour les cinq autres types, le corps est un bref résumé du changement plutôt qu'un texte libre, par exemple `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, ou un différentiel de classification champ par champ, souvent suivi d'une ligne **Motif** expliquant pourquoi l'agent le propose.
+Pour une **Réponse demandeur** ou une **Note interne**, le corps que vous voyez est le message rédigé complet, exactement tel qu'il serait publié. Lisez-le comme le ferait le demandeur (ou votre équipe). Pour les six autres types, le corps est un bref résumé du changement plutôt qu'un texte libre, par exemple `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, ou un différentiel de classification champ par champ, souvent suivi d'une ligne **Motif** expliquant pourquoi l'agent le propose.
 
-Les propositions sont regroupées par ticket. Chaque groupe a pour en-tête le ticket (**Ticket #N**), son statut actuel, un décompte tel que **3 propositions** et sa date de dernière mise à jour. Un ticket peut contenir plusieurs propositions à la fois (par exemple une réponse, une reclassification et un changement de statut), et vous pouvez les décider individuellement ou toutes ensemble.
+Les propositions sont regroupées par ticket. Chaque groupe a pour en-tête le ticket (**Ticket #N**), son statut actuel, un décompte tel que **3 propositions** (une fois toutes les propositions en attente chargées) et sa date de dernière mise à jour. Un ticket peut contenir plusieurs propositions à la fois (par exemple une réponse, une reclassification et un changement de statut), et vous pouvez les décider individuellement ou toutes ensemble.
 
 ---
 
 ## Les quatre sections
 
 La file est organisée en quatre sections selon la position de chaque élément dans son cycle de vie.
+
+La page s'ouvre sur les 100 propositions les plus récentes, et **Afficher plus** en ajoute de plus anciennes dans toutes les sections. Les nombres à côté de **Nécessite votre décision** et d'**Attention requise** couvrent tout l'arriéré. *Encore N à afficher* indique combien il en reste à charger.
 
 ### Nécessite votre décision
 
@@ -53,7 +55,7 @@ C'est la section à surveiller, et ce n'est plus une impasse : voir [Traiter une
 
 ### Récemment terminés
 
-Un historique repliable des éléments les plus récemment terminés : appliqués, rejetés, écartés, ignorés ou effectués. Il reste replié jusqu'à ce que vous l'ouvriez, mémorise ce choix, et affiche jusqu'à 30 lignes avec une ligne **+N autres** indiquant combien d'éléments plus anciens existent. Utilisez-le pour confirmer qu'une approbation a bien abouti, ou pour vérifier ce qu'un agent a fait pendant votre absence. Les lignes dont vous avez pris acte dans **Attention requise** aboutissent également ici.
+Un historique repliable des éléments les plus récemment terminés : appliqués, rejetés, écartés, ignorés ou effectués. Il reste replié jusqu'à ce que vous l'ouvriez, mémorise ce choix et affiche jusqu'à 30 lignes. Une fois tout chargé, une ligne **+N autres** indique combien d'éléments plus anciens existent. Utilisez-le pour confirmer qu'une approbation a bien abouti, ou pour vérifier ce qu'un agent a fait pendant votre absence. Les lignes dont vous avez pris acte dans **Attention requise** aboutissent également ici.
 
 ---
 
@@ -111,7 +113,7 @@ Les lignes d'**Attention requise** étaient auparavant en lecture seule : vous p
 
 **Relancer l'analyse** n'apparaît que là où une relance est réellement possible : la ligne doit désigner un ticket (ou une alerte) que l'agent peut encore atteindre, et l'agent lui-même doit encore exister. Là où ce n'est pas le cas, **Prendre acte** est proposé seul, ce qui est l'issue honnête : il n'y a rien à réessayer, seulement quelque chose à clore. Les lignes laissées par un agent supprimé depuis l'indiquent à la place du bouton : *L'agent n'existe plus*.
 
-Lorsque l'arriéré est important (une série de propositions expirées avant que quiconque les examine, par exemple), traiter les lignes une à une n'est pas la solution. Utilisez plutôt **Tout prendre en compte** dans l'en-tête de la section. Il vous demande de confirmer avec le nombre réel, qui couvre tout l'arriéré et pas seulement les lignes affichées (la section indique *Affichage des N plus récents sur M* lorsqu'il y en a davantage), puis efface d'un coup tous les éléments expirés ou en échec, définitif ou non. Les propositions encore en cours d'exécution ne sont pas touchées, et le lot est consigné une seule fois dans la chronologie de l'[Activité](agents-activity.md) sous forme de **Décision**. La suppression d'un agent fait de même automatiquement pour ses propres reliquats : un agent que vous retirez ne laisse pas de pile derrière lui.
+Lorsque l'arriéré est important (une série de propositions expirées avant que quiconque les examine, par exemple), traiter les lignes une à une n'est pas la solution. Utilisez plutôt **Tout prendre en compte** dans l'en-tête de la section. Il vous demande de confirmer avec le nombre réel, qui couvre tout l'arriéré et pas seulement les lignes affichées, puis efface d'un coup tous les éléments expirés ou en échec, définitif ou non. Les propositions encore en cours d'exécution ne sont pas touchées, et le lot est consigné une seule fois dans la chronologie de l'[Activité](agents-activity.md) sous forme de **Décision**. La suppression d'un agent fait de même automatiquement pour ses propres reliquats : un agent que vous retirez ne laisse pas de pile derrière lui.
 
 L'association est délibérée. **Relancer** signifie « essaie encore » ; **Prendre acte** signifie « j'ai vu, c'est traité ». Entre les deux, **Attention requise** devrait revenir à zéro plutôt que de gonfler en une liste que plus personne ne lit.
 

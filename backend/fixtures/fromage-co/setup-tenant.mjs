@@ -52,6 +52,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDemoAgent } from './sample-story.mjs';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
 import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
@@ -2384,6 +2385,9 @@ const AGENT = serviceDeskAgentTexts(t);
 const AGENT_NAME = AGENT.name;
 const SHARED_CONTEXT_NAME = AGENT.sharedContext.name;
 
+/** What the final summary says of the demo agent. */
+let demoAgentOutcome = 'not created, the agents of this workspace could not be read';
+
 async function ensureDemoAgent(serviceDeskLibrary) {
   info('Ensuring demo AI agent');
   const cp = '/ai/admin/control-plane';
@@ -2465,11 +2469,17 @@ async function ensureDemoAgent(serviceDeskLibrary) {
     agent = updated?.agent_definition ?? agent;
     ok(`Updated agent '${AGENT_NAME}'`);
   } else {
-    const created = await apiPost(`${cp}/agents`, agentBody);
-    agent = created?.agent_definition ?? created;
+    agent = await createDemoAgent(() => apiPost(`${cp}/agents`, agentBody));
+    if (!agent) {
+      info(`The mock ticketing tool is not connected in this workspace: '${AGENT_NAME}' is not created`);
+      demoAgentOutcome = 'not created, the mock ticketing tool is not connected in this workspace';
+      await turnAssistantOn();
+      return;
+    }
     ok(`Created agent '${AGENT_NAME}'`);
   }
 
+  demoAgentOutcome = `'${AGENT_NAME}' (mock ticketing) — check the Agents pages`;
   if (agent.status !== 'enabled') {
     await apiPost(`${cp}/agents/${agent.id}/status`, { status: 'enabled' });
     ok(`Agent '${AGENT_NAME}' enabled`);
@@ -3209,8 +3219,8 @@ async function main() {
     ? `  Demo users:   ${others}, password passed with --demo-password`
     : `  Demo users:   ${others}, no password set (--demo-password was empty)`);
   if (!options.skipAgents) {
-    console.log(`  Demo agent:   '${AGENT_NAME}' (mock ticketing) — check the Agents pages`);
-    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the demo tickets find their answers there`);
+    console.log(`  Demo agent:   ${demoAgentOutcome}`);
+    console.log(`  Knowledge:    '${SERVICE_DESK_LIBRARY}' library — the answers to the demo tickets`);
   }
 }
 

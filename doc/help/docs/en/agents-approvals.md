@@ -7,7 +7,7 @@ Approvals is the daily review queue for everything your AI Agents want to do. Be
 - Module: **AI Agents**
 - Path: **AI Agents → Approvals**
 - Route: `/agents/approvals`
-- Permission: requires AI to be enabled on the instance and the AI Agents Reader role (`ai_agents:reader`) to read the queue. Deciding a proposal, acknowledging an attention row, and re-running an analysis need the contributor level (`ai_agents:contributor`).
+- Permission: requires AI to be enabled on the instance and the AI Agents Reader role (`ai_agents:reader`) to read the queue. Deciding a proposal, acknowledging an attention row, and re-running an analysis need the contributor level (`ai_agents:contributor`); readers see the queue without those buttons.
 - The same queue appears scoped to a single agent on that agent's [workspace](agents-workspace.md) **Approvals** tab. The page at `/agents/approvals` is the combined view across every agent; the workspace tab shows only the proposals from the agent you are looking at. The layout and controls are identical.
 
 ---
@@ -27,15 +27,17 @@ Each proposal is one concrete action an agent wants to take on one ticket. There
 | **Assignment** | Adds a technician group **or** a named technician to the ticket, following the routing rule written in the agent's instructions. Nobody already on the ticket is removed. The proposal shows who is being added and who is currently assigned. |
 | **Observers** | Adds one technician or one assignable group as an observer. The requester stays unchanged, and people already watching the ticket stay. |
 
-For a **Requester reply** or **Internal note**, the body you see is the full drafted message, exactly as it would be posted. Read it as the requester (or your team) would. For the other five types, the body is a short change summary rather than free text, for example `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, or a per-field classification diff, often followed by a **Reason** line explaining why the agent proposes it.
+For a **Requester reply** or **Internal note**, the body you see is the full drafted message, exactly as it would be posted. Read it as the requester (or your team) would. For the other six types, the body is a short change summary rather than free text, for example `Status: New -> Pending`, `Assignee: Unassigned -> Jane`, or a per-field classification diff, often followed by a **Reason** line explaining why the agent proposes it.
 
-Proposals are grouped by ticket. Each group is headed by the ticket (**Ticket #N**), its current status, a count such as **3 proposals**, and when it was last updated. A ticket can hold several proposals at once (say a reply, a reclassification, and a status change), and you can decide them individually or all together.
+Proposals are grouped by ticket. Each group is headed by the ticket (**Ticket #N**), its current status, a count such as **3 proposals** (once every pending proposal is loaded), and when it was last updated. A ticket can hold several proposals at once (say a reply, a reclassification, and a status change), and you can decide them individually or all together.
 
 ---
 
 ## The four sections
 
 The queue is organized into four sections by where each item sits in its lifecycle.
+
+The page opens on the 100 most recent proposals, and **Load more** adds older ones to every section. The numbers beside **Needs your decision** and **Needs attention** cover the whole backlog. *N more to show* says how many are still to load.
 
 ### Needs your decision
 
@@ -53,7 +55,7 @@ This is the section to watch, and it is no longer a dead end: see [Clearing an a
 
 ### Recently finished
 
-A collapsible history of the most recently completed items: applied, rejected, dismissed, skipped, or done. It stays folded until you open it, remembers that choice, and shows up to 30 rows with a **+N more** line telling you how many older items exist. Use it to confirm that an approval actually went through, or to check what an agent did while you were away. Rows you acknowledged in **Needs attention** end up here too.
+A collapsible history of the most recently completed items: applied, rejected, dismissed, skipped, or done. It stays folded until you open it, remembers that choice, and shows up to 30 rows. Once everything is loaded, a **+N more** line tells you how many older items exist. Use it to confirm that an approval actually went through, or to check what an agent did while you were away. Rows you acknowledged in **Needs attention** end up here too.
 
 ---
 
@@ -111,7 +113,7 @@ Rows in **Needs attention** used to be read-only: you could see that a proposal 
 
 **Re-run analysis** only appears where a re-run is actually possible: the row has to name a ticket (or alert) the agent can still reach, and the agent itself has to still exist. Where it can't, **Acknowledge** is offered on its own, which is the honest outcome: there is nothing to retry, only something to close. Rows left behind by an agent that has since been deleted say so in place of the button: *Agent no longer exists*.
 
-When the backlog is large (a run of proposals that expired before anyone reviewed them, say), clearing rows one by one is not the answer. Use **Acknowledge all** in the section header instead. It asks you to confirm with the real count, which covers the whole backlog and not only the rows on screen (the section says *Showing the most recent N of M* when there are more), then clears every expired, failed, or dead-lettered item in one go. Proposals that are still being executed are left alone, and the batch is recorded once in the [Activity](agents-activity.md) timeline as a **Decision**. Deleting an agent does the same for its own leftovers automatically, so an agent you retire does not leave a pile behind.
+When the backlog is large (a run of proposals that expired before anyone reviewed them, say), clearing rows one by one is not the answer. Use **Acknowledge all** in the section header instead. It asks you to confirm with the real count, which covers the whole backlog and not only the rows on screen, then clears every expired, failed, or dead-lettered item in one go. Proposals that are still being executed are left alone, and the batch is recorded once in the [Activity](agents-activity.md) timeline as a **Decision**. Deleting an agent does the same for its own leftovers automatically, so an agent you retire does not leave a pile behind.
 
 The pairing is deliberate. **Re-run** is for "try that again"; **Acknowledge** is for "I've seen it, it's handled". Between them, **Needs attention** should return to empty rather than growing into a list nobody reads.
 

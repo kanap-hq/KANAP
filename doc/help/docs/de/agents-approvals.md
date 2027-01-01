@@ -7,7 +7,7 @@ Freigaben ist die tägliche Prüf-Warteschlange für alles, was Ihre KI-Agenten 
 - Modul: **KI-Agenten**
 - Pfad: **KI-Agenten → Freigaben**
 - Route: `/agents/approvals`
-- Berechtigung: Erfordert, dass KI für die Instanz aktiviert ist, sowie die Rolle KI-Agenten-Leser (`ai_agents:reader`), um die Warteschlange zu lesen. Über einen Vorschlag zu entscheiden, eine Zeile zur Kenntnis zu nehmen und eine Analyse erneut zu starten setzt die Stufe Mitwirkender (`ai_agents:contributor`) voraus.
+- Berechtigung: Erfordert, dass KI für die Instanz aktiviert ist, sowie die Rolle KI-Agenten-Leser (`ai_agents:reader`), um die Warteschlange zu lesen. Über einen Vorschlag zu entscheiden, eine Zeile zur Kenntnis zu nehmen und eine Analyse erneut zu starten setzt die Stufe Mitwirkender (`ai_agents:contributor`) voraus; Leser sehen die Warteschlange ohne diese Schaltflächen.
 - Dieselbe Warteschlange erscheint, auf einen einzelnen Agenten beschränkt, auf dem Tab **Freigaben** im [Arbeitsbereich](agents-workspace.md) dieses Agenten. Die Seite unter `/agents/approvals` ist die kombinierte Ansicht über alle Agenten hinweg; der Tab im Arbeitsbereich zeigt nur die Vorschläge des Agenten, den Sie gerade betrachten. Layout und Bedienelemente sind identisch.
 
 ---
@@ -27,15 +27,17 @@ Jeder Vorschlag ist eine konkrete Aktion, die ein Agent an einem Ticket ausführ
 | **Zuweisung** | Fügt dem Ticket eine Technikergruppe **oder** einen namentlich genannten Techniker hinzu, gemäß der in den Anweisungen des Agenten hinterlegten Weiterleitungsregel. Niemand, der bereits auf dem Ticket steht, wird entfernt. Der Vorschlag zeigt, wer hinzugefügt wird und wer aktuell zugewiesen ist. |
 | **Beobachter** | Fügt einen Techniker oder eine zuweisbare Gruppe als Beobachter hinzu. Der Anfragende bleibt unverändert, und die Personen, die das Ticket bereits verfolgen, bleiben. |
 
-Bei einer **Antwort an Anfragende** oder einer **Interne Notiz** ist der angezeigte Textkörper die vollständige entworfene Nachricht, genau so, wie sie veröffentlicht würde. Lesen Sie sie so, wie der Anfragende (oder Ihr Team) sie lesen würde. Bei den anderen fünf Typen ist der Textkörper eine kurze Änderungszusammenfassung statt Freitext (zum Beispiel `Status: New -> Pending`, `Assignee: Unassigned -> Jane` oder ein feldweiser Klassifizierungs-Diff), oft gefolgt von einer **Grund**-Zeile, die erläutert, warum der Agent sie vorschlägt.
+Bei einer **Antwort an Anfragende** oder einer **Interne Notiz** ist der angezeigte Textkörper die vollständige entworfene Nachricht, genau so, wie sie veröffentlicht würde. Lesen Sie sie so, wie der Anfragende (oder Ihr Team) sie lesen würde. Bei den anderen sechs Typen ist der Textkörper eine kurze Änderungszusammenfassung statt Freitext (zum Beispiel `Status: New -> Pending`, `Assignee: Unassigned -> Jane` oder ein feldweiser Klassifizierungs-Diff), oft gefolgt von einer **Grund**-Zeile, die erläutert, warum der Agent sie vorschlägt.
 
-Vorschläge sind nach Ticket gruppiert. Jede Gruppe wird angeführt vom Ticket (**Ticket #N**), seinem aktuellen Status, einer Anzahl wie **3 Vorschläge** und dem Zeitpunkt der letzten Aktualisierung. Ein Ticket kann mehrere Vorschläge gleichzeitig enthalten (etwa eine Antwort, eine Neuklassifizierung und eine Statusänderung) und Sie können sie einzeln oder alle zusammen entscheiden.
+Vorschläge sind nach Ticket gruppiert. Jede Gruppe wird angeführt vom Ticket (**Ticket #N**), seinem aktuellen Status, einer Anzahl wie **3 Vorschläge** (sobald alle ausstehenden Vorschläge geladen sind) und dem Zeitpunkt der letzten Aktualisierung. Ein Ticket kann mehrere Vorschläge gleichzeitig enthalten (etwa eine Antwort, eine Neuklassifizierung und eine Statusänderung) und Sie können sie einzeln oder alle zusammen entscheiden.
 
 ---
 
 ## Die vier Abschnitte
 
 Die Warteschlange ist in vier Abschnitte gegliedert, je nachdem, wo sich ein Element in seinem Lebenszyklus befindet.
+
+Die Seite öffnet sich mit den 100 neuesten Vorschlägen, und **Mehr laden** ergänzt ältere in allen Abschnitten. Die Zahlen neben **Benötigt Ihre Entscheidung** und **Aufmerksamkeit erforderlich** umfassen den gesamten Rückstand. *N weitere nicht angezeigt* gibt an, wie viele noch zu laden sind.
 
 ### Benötigt Ihre Entscheidung
 
@@ -53,7 +55,7 @@ Das ist der Abschnitt, den Sie im Auge behalten sollten, und er ist keine Sackga
 
 ### Kürzlich abgeschlossen
 
-Ein einklappbarer Verlauf der zuletzt abgeschlossenen Elemente: angewendet, abgelehnt, verworfen, übersprungen oder fertig. Er bleibt eingeklappt, bis Sie ihn öffnen, merkt sich diese Wahl und zeigt bis zu 30 Zeilen mit einer Zeile **+N weitere**, die Ihnen sagt, wie viele ältere Elemente es gibt. Nutzen Sie ihn, um zu bestätigen, dass eine Freigabe tatsächlich durchgelaufen ist, oder um zu prüfen, was ein Agent getan hat, während Sie abwesend waren. Zeilen, die Sie unter **Aufmerksamkeit erforderlich** zur Kenntnis genommen haben, landen ebenfalls hier.
+Ein einklappbarer Verlauf der zuletzt abgeschlossenen Elemente: angewendet, abgelehnt, verworfen, übersprungen oder fertig. Er bleibt eingeklappt, bis Sie ihn öffnen, merkt sich diese Wahl und zeigt bis zu 30 Zeilen. Sobald alles geladen ist, sagt Ihnen eine Zeile **+N weitere**, wie viele ältere Elemente es gibt. Nutzen Sie ihn, um zu bestätigen, dass eine Freigabe tatsächlich durchgelaufen ist, oder um zu prüfen, was ein Agent getan hat, während Sie abwesend waren. Zeilen, die Sie unter **Aufmerksamkeit erforderlich** zur Kenntnis genommen haben, landen ebenfalls hier.
 
 ---
 
@@ -111,7 +113,7 @@ Zeilen unter **Aufmerksamkeit erforderlich** waren früher schreibgeschützt: Si
 
 **Analyse erneut starten** erscheint nur dort, wo ein erneuter Lauf tatsächlich möglich ist: die Zeile muss ein Ticket (oder einen Alarm) benennen, das der Agent noch erreichen kann, und der Agent selbst muss noch existieren. Wo das nicht der Fall ist, wird **Zur Kenntnis nehmen** allein angeboten, und das ist das ehrliche Ergebnis: Es gibt nichts zu wiederholen, nur etwas abzuschließen. Zeilen, die ein inzwischen gelöschter Agent hinterlassen hat, sagen das anstelle der Schaltfläche: *Agent existiert nicht mehr*.
 
-Ist der Rückstand groß (etwa eine Reihe von Vorschlägen, die abgelaufen sind, bevor jemand sie geprüft hat), ist das Abarbeiten Zeile für Zeile nicht die Antwort. Nutzen Sie stattdessen **Alle zur Kenntnis nehmen** in der Kopfzeile des Abschnitts. Es bittet Sie um Bestätigung mit der tatsächlichen Anzahl, die den gesamten Rückstand umfasst und nicht nur die Zeilen auf dem Bildschirm (der Abschnitt zeigt *Die N neuesten von M werden angezeigt*, wenn es mehr gibt), und räumt dann alle abgelaufenen, fehlgeschlagenen oder endgültig gescheiterten Einträge auf einmal weg. Vorschläge, die noch ausgeführt werden, bleiben unberührt, und der Stapel wird einmal in der Zeitachse der [Aktivität](agents-activity.md) als **Entscheidung** festgehalten. Das Löschen eines Agenten erledigt dasselbe automatisch für seine eigenen Überbleibsel, sodass ein Agent, den Sie außer Dienst stellen, keinen Haufen hinterlässt.
+Ist der Rückstand groß (etwa eine Reihe von Vorschlägen, die abgelaufen sind, bevor jemand sie geprüft hat), ist das Abarbeiten Zeile für Zeile nicht die Antwort. Nutzen Sie stattdessen **Alle zur Kenntnis nehmen** in der Kopfzeile des Abschnitts. Es bittet Sie um Bestätigung mit der tatsächlichen Anzahl, die den gesamten Rückstand umfasst und nicht nur die Zeilen auf dem Bildschirm, und räumt dann alle abgelaufenen, fehlgeschlagenen oder endgültig gescheiterten Einträge auf einmal weg. Vorschläge, die noch ausgeführt werden, bleiben unberührt, und der Stapel wird einmal in der Zeitachse der [Aktivität](agents-activity.md) als **Entscheidung** festgehalten. Das Löschen eines Agenten erledigt dasselbe automatisch für seine eigenen Überbleibsel, sodass ein Agent, den Sie außer Dienst stellen, keinen Haufen hinterlässt.
 
 Die Paarung ist bewusst gewählt. **Analyse erneut starten** steht für „versuch das noch einmal", **Zur Kenntnis nehmen** für „ich habe es gesehen, es ist erledigt". Zusammen sollten sie **Aufmerksamkeit erforderlich** wieder auf leer bringen, statt es zu einer Liste anwachsen zu lassen, die niemand liest.
 

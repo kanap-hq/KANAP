@@ -3,6 +3,20 @@
 // dates of the project converted from the cave demand. Texts go through the runner's `t`, so the
 // translation generator reads them here (translations/fields.mjs, RUNNER_FILES).
 
+/**
+ * Creates the demo agent, or returns null in a workspace where its ticketing tool is not connected: the API
+ * creates a helpdesk agent on a connection that is set up only. `create` sends the creation.
+ */
+export async function createDemoAgent(create) {
+  try {
+    const created = await create();
+    return created?.agent_definition ?? created;
+  } catch (error) {
+    if (error.payload?.code !== 'AGENT_TICKETING_CONNECTION_MISSING') throw error;
+    return null;
+  }
+}
+
 /** The service desk agent and its shared context, as the agent pages show them. */
 export function serviceDeskAgentTexts(t) {
   return {
