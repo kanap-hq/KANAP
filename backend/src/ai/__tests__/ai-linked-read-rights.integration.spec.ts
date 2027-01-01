@@ -250,6 +250,7 @@ async function testContractOfALine(h: Harness, runner: QueryRunner, s: Seed) {
       }
       const hidden = await read('budgetOnly');
       assert.ok(!JSON.stringify(hidden).includes('Secret contract'), `${surface}: no name without the right`);
+      assert.ok(!('contract' in hidden.entity.metadata), `${surface}: no empty contract, which would read as "none"`);
       assert.equal(hidden.data.linked_contracts, null);
       assert.match(withheld(hidden)[0]?.reason ?? '', /does not mean there are none/, `${surface}: withheld is not "none"`);
     }

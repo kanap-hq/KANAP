@@ -10,7 +10,9 @@ import { SpendItemContractsController } from '../../contracts/spend-item-contrac
 import { budgetListAccess } from '../budget-list/budget-list.runtime';
 import { BudgetLinesController } from '../budget-lines.controller';
 import { budgetFileService } from './budget-file.fixtures';
-import { budgetReadService } from './budget-lines.fixtures';
+import { SpendItemsController } from '../spend-items.controller';
+import { budgetReadService, budgetService } from './budget-lines.fixtures';
+import { lineBody, refusal, seedCompany } from './cost-center.fixtures';
 import { realAllocationCalculator } from './oracle/oracle-deps';
 import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant } from './round-inputs.fixtures';
 
@@ -19,6 +21,8 @@ import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant } from 
 // contracts and the assistant. Three people read the same lines: with the right, without it, and an
 // administrator.
 // @database-spec: runSpecs opens the data-source, so run-ci-tests.js runs this file in its serial database lane.
+
+process.env.JWT_SECRET ||= 'budget-list-contract-read-spec-secret';
 
 const USER = '12345678-4321-1234-abcd-000000000001';
 const PEOPLE = {
@@ -42,10 +46,10 @@ async function seed(runner: QueryRunner): Promise<Fixture> {
   ))[0].id as string;
   const fixture = {
     tenantId,
-    alpha: await seedItem(runner, 'opex', tenantId, 1, 'Alpha'),
-    bravo: await seedItem(runner, 'capex', tenantId, 2, 'Bravo'),
-    charlie: await seedItem(runner, 'opex', tenantId, 3, 'Charlie'),
-    delta: await seedItem(runner, 'opex', tenantId, 4, 'Delta'),
+    alpha: await seedItem(runner, 'opex', tenantId, 901, 'Alpha'),
+    bravo: await seedItem(runner, 'capex', tenantId, 902, 'Bravo'),
+    charlie: await seedItem(runner, 'opex', tenantId, 903, 'Charlie'),
+    delta: await seedItem(runner, 'opex', tenantId, 904, 'Delta'),
     zephyr: await contract('Zephyr agreement'),
     aurora: await contract('Aurora agreement'),
   };
@@ -136,6 +140,83 @@ async function testExports(runner: QueryRunner, f: Fixture) {
   }
 }
 
+/** The routes of a line, on the services that write, as `person` calls them. */
+function lineRoutes(runner: QueryRunner, f: Fixture) {
+  const service = budgetService(runner) as any;
+  const neutral: any = new (BudgetLinesController as any)(service, {}, {});
+  const opex: any = new (SpendItemsController as any)(service.opexItems);
+  const ctx = (who: keyof typeof PEOPLE) => ({ ...PEOPLE[who], tenantId: f.tenantId, manager: runner.manager }) as any;
+  return { neutral, opex, ctx };
+}
+
+/** Charlie holds a contract of its own, Delta none. */
+async function testLineDetailAndPlainList(runner: QueryRunner, f: Fixture) {
+  const { neutral, opex, ctx } = lineRoutes(runner, f);
+  const reads: Array<[string, (id: string, who: keyof typeof PEOPLE) => Promise<any>]> = [
+    ['GET /budget-lines/:id', (id, who) => neutral.get(id, ctx(who))],
+    ['GET /spend-items/:id', (id, who) => opex.get(id, ctx(who))],
+    ['PATCH /budget-lines/:id', (id, who) => neutral.update(id, { notes: who }, ctx(who))],
+    ['PATCH /spend-items/:id', (id, who) => opex.update(id, { notes: who }, ctx(who))],
+    ['GET /spend-items', async (id, who) => (await opex.list({ limit: 100 }, ctx(who))).items.find((row: any) => row.id === id)],
+  ];
+  for (const [route, read] of reads) {
+    for (const who of WITH_RIGHT) {
+      const line = await read(f.charlie, who);
+      assert.deepEqual([line.contract_id, line.contract_hidden], [f.zephyr, undefined], `${who}: ${route}`);
+    }
+    const line = await read(f.charlie, 'none');
+    assert.deepEqual([line.contract_id, line.contract_hidden], [null, true], route);
+    assert.ok(!JSON.stringify(line).includes(f.zephyr), `${route}: no id anywhere`);
+    const without = await read(f.delta, 'none');
+    assert.deepEqual([without.contract_id, without.contract_hidden], [null, undefined], `${route}: a line without a contract`);
+  }
+  const names = async (who: keyof typeof PEOPLE, query: Record<string, unknown>) => (await opex.list({ limit: 100, ...query }, ctx(who))).items.map((row: any) => row.product_name);
+  for (const model of [{ filterType: 'set', values: [f.zephyr] }, { type: 'equals', filter: f.zephyr }]) {
+    const named = filters({ contract_id: model });
+    for (const who of WITH_RIGHT) assert.deepEqual(await names(who, named), ['Charlie'], who);
+    assert.deepEqual(await names('none', named), [], 'a filter on a contract finds nothing');
+  }
+  assert.deepEqual(await names('none', { sort: 'contract_id:ASC' }), await names('none', { sort: 'created_at:ASC' }), 'the sort falls to the default field');
+}
+
+/** The contract of a line is set, replaced and cleared by a reader of the contracts; the refusal says nothing of the id. */
+async function testWritesOfALineContract(runner: QueryRunner, f: Fixture) {
+  const { neutral, opex, ctx } = lineRoutes(runner, f);
+  const stored = async (id: string) => (await runner.query(`SELECT contract_id AS id FROM spend_items WHERE tenant_id = $1 AND id = $2 AND nature = 'opex'`, [f.tenantId, id]))[0].id;
+  const { companyId, accountId } = await seedCompany(runner, f.tenantId, 'Creation');
+  const body = (contractId?: unknown) => ({ nature: 'opex', ...lineBody('opex', 'Echo', { paying_company_id: companyId, account_id: accountId }), ...(contractId === undefined ? {} : { contract_id: contractId }) });
+  const unknown = randomUUID();
+  const answers: string[] = [];
+  const refused = async (label: string, write: () => Promise<unknown>) => {
+    const error = await refusal(runner, write) as any;
+    assert.equal(error.getStatus?.(), 403, `${label}: ${error.message}`);
+    answers.push(JSON.stringify(error.getResponse()));
+  };
+  for (const [route, controller] of [['/budget-lines', neutral], ['/spend-items', opex]] as const) {
+    for (const id of [f.charlie, f.delta]) {
+      for (const next of [null, f.zephyr, f.aurora, unknown]) {
+        await refused(`PATCH ${route} ${next}`, async () => controller.update(id, { contract_id: next }, ctx('none')));
+        // With a base that differs from the stored value: no conflict answer, which would hold it.
+        await refused(`PATCH ${route} ${next}, with a base`, async () => controller.update(id, { contract_id: next, base: { contract_id: f.aurora } }, ctx('none')));
+      }
+    }
+    for (const next of [f.zephyr, unknown]) await refused(`POST ${route} ${next}`, async () => controller.create(body(next), ctx('none')));
+    for (const next of [null, undefined]) {
+      const line = await controller.create(body(next), ctx('none'));
+      assert.deepEqual([line.contract_id, line.contract_hidden], [null, undefined], `POST ${route} ${next}`);
+    }
+    assert.equal(await stored(f.charlie), f.zephyr, 'the contract is kept');
+
+    for (const next of [f.aurora, null, f.zephyr]) {
+      const line = await controller.update(f.charlie, { contract_id: next }, ctx('reader'));
+      assert.deepEqual([line.contract_id, await stored(f.charlie)], [next, next], `PATCH ${route}`);
+    }
+    assert.equal((await controller.create(body(f.zephyr), ctx('reader'))).contract_id, f.zephyr, `POST ${route}`);
+  }
+  assert.equal(new Set(answers).size, 1, 'the same answer for every id');
+  assert.equal(JSON.parse(answers[0]).code, 'LINKED_MODULE_NOT_READABLE');
+}
+
 async function testContractsOfALine(runner: QueryRunner, f: Fixture) {
   const contracts: ContractsService = Object.create(ContractsService.prototype);
   const read = (controller: any, id: string, person: Person) => controller.list(id, { ...person, tenant: { id: f.tenantId }, queryRunner: runner });
@@ -179,6 +260,7 @@ async function testAssistant(runner: QueryRunner, f: Fixture) {
   const blind = await list(PEOPLE.none);
   assert.equal(blind.items.length, 4);
   assert.doesNotMatch(JSON.stringify(blind), NAMES);
+  assert.ok(blind.items.every((item: any) => !('contract' in item.metadata)), 'no empty contract, which would read as "none"');
   assert.ok(blind.fields_withheld.some((entry: any) => entry.field === 'contract' && /does not mean/.test(entry.reason)), 'the list says the contracts are not read');
   const filtered = await list(PEOPLE.none, { filters: { contract: ['Zephyr agreement'] } });
   assert.deepEqual([filtered.status, filtered.total, filtered.filters_ignored], ['invalid_filter', 0, ['contract']], 'a filter on a name tells nothing');
@@ -193,6 +275,8 @@ void runSpecs('budget-list-contract-read', [
   ['the rows name a contract to its readers, and say when one is not read', withFixture(testRows)],
   ['sort, filters, values and search', withFixture(testSortFilterValuesAndSearch)],
   ['the CSV and Excel files', withFixture(testExports)],
+  ['a line and the plain OPEX list', withFixture(testLineDetailAndPlainList)],
+  ['the writes of the contract of a line', withFixture(testWritesOfALineContract)],
   ['the contracts of a line', withFixture(testContractsOfALine)],
   ['the assistant', withFixture(testAssistant)],
 ]);

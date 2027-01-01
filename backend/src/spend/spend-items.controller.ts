@@ -73,7 +73,7 @@ export class SpendItemsController {
     @Query() query: ListSpendQueryInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.list(query, { manager: ctx.manager });
+    return this.svc.list(query, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -209,7 +209,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.getDetail(id, { manager: ctx.manager });
+    return this.svc.getDetail(id, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   /**
@@ -502,7 +502,7 @@ export class SpendItemsController {
     @Body() body: CreateSpendItemInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.create(body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager });
+    return this.svc.create(body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -514,7 +514,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager });
+    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @ReservedToUnscopedDataAccess()

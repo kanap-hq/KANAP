@@ -265,7 +265,7 @@ async function testEngineAccess(harness: Harness, runner: QueryRunner, seed: See
         assert.equal(scope, userId === seed.users.admin ? 'all' : undefined, `${who}: ${call.method} project scope`);
         // Only a person with the tasks right is given the latest task of a line.
         assert.equal(typeof tasks, userId === seed.users.admin ? 'function' : 'undefined', `${who}: ${call.method} tasks`);
-        assert.deepEqual(rest, { accounts }, `${who}: ${call.method} receives the person's access`);
+        assert.deepEqual(rest, { accounts, contracts: userId === seed.users.admin }, `${who}: ${call.method} receives the person's access`);
       }
       // Before the lot, the engine ran without the access: today's fields read the same.
       spy.state.strip = true;
@@ -381,7 +381,7 @@ async function testWithoutAccountsRight(harness: Harness, runner: QueryRunner, s
   const readerRegistry = await resolveAiEntityRegistry(context(runner, seed, seed.users.budgetAndAccounts), 'budget_lines',
     (entityType: any) => harness.policy.canReadEntityType(context(runner, seed, seed.users.budgetAndAccounts), entityType, runner.manager));
   assert.ok(readerRegistry.fields.consolidation_account, 'a reader of accounts has the field');
-  assert.equal(readerRegistry.withheldFields, undefined, 'and nothing withheld');
+  assert.deepEqual(readerRegistry.withheldFields?.map((entry) => entry.field), ['contract'], 'and only the contract withheld, which that person does not read either');
   console.log('ok - absent without the right on accounts, with the reason');
 }
 

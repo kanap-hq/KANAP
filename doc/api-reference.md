@@ -1578,6 +1578,12 @@ All three return `product_name` (title), `description`, `notes`, `item_number` (
 writing that key on a CAPEX line, including `null`, returns `400`. Writing `nature` in PATCH
 returns `400`: change the type through the existing `change-type` routes.
 
+Without `contracts:reader`, a line with a contract returns `contract_id: null` and
+`contract_hidden: true` (also on `/spend-items`, whose list then neither filters nor sorts on it).
+Writing `contract_id` is refused with 403 `LINKED_MODULE_NOT_READABLE`, whatever the value; only a
+new line may send `null`. `business_process_id` of an interface follows the same rule with
+`business_processes:reader` (`business_process_hidden`).
+
 Create and update delegate to the existing service for the line's nature with native column
 names. The same reference, account and required-dimension validations apply. PATCH uses the
 existing field conflict rules: optional `base` values are compared under the line lock;

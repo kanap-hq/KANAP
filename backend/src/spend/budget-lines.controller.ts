@@ -322,7 +322,7 @@ export class BudgetLinesController {
   @RequireLevel('budget', 'member')
   @Post()
   async create(@Body() body: unknown, @Tenant() ctx: TenantRequest) {
-    const created = await this.svc.create(body, ctx.userId || undefined, { manager: ctx.manager as EntityManager });
+    const created = await this.svc.create(body, ctx.userId || undefined, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
     return withCreationToken(BUDGET_LINE_CREATION, created, ctx);
   }
 
@@ -352,7 +352,7 @@ export class BudgetLinesController {
   @RequireLevel('budget', 'member')
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: unknown, @Tenant() ctx: TenantRequest) {
-    return this.svc.update(id, body, ctx.userId || undefined, { manager: ctx.manager as EntityManager });
+    return this.svc.update(id, body, ctx.userId || undefined, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
   }
 
   /**
@@ -474,7 +474,7 @@ export class BudgetLinesController {
   @RequireLevel('budget', 'reader')
   @Get(':ref')
   get(@Param('ref') ref: string, @Tenant() ctx: TenantRequest) {
-    return this.svc.get(ref, { manager: ctx.manager as EntityManager });
+    return this.svc.get(ref, { manager: ctx.manager as EntityManager, access: budgetListAccess(ctx) });
   }
 
 }

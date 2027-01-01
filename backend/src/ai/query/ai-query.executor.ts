@@ -551,7 +551,8 @@ function budgetItemMetadata(
     run_build: scalar(row.run_build),
     allocation_method: scalar(row.allocation_method_label),
     next_year_allocation_method: scalar(row.next_year_allocation_method_label),
-    contract: scalar(row.latest_contract_name),
+    // Left out when the person does not read it: an empty value would say the line has none.
+    ...(registry.fields.contract && (row.latest_contract_name || !row.contract_hidden) ? { contract: scalar(row.latest_contract_name) } : {}),
     currency: scalar(row.currency),
     effective_start: scalar(row.effective_start),
     end_of_validity: scalar(row.disabled_at),
@@ -4373,7 +4374,8 @@ export class AiQueryExecutor {
     if (entityType === 'budget_lines') {
       // The unified read engine resolves BL-n, a bare number, a UUID, or OPX-n / CPX-n (the line
       // number first, then the legacy number) and answers the line of either nature (`resolveBudgetLine`).
-      const row: any = await this.budgetLines.get(entityId, { manager: context.manager });
+      const access = await aiBudgetListAccess(this.policy, context);
+      const row: any = await this.budgetLines.get(entityId, { manager: context.manager, access });
       if (row.tenant_id && row.tenant_id !== context.tenantId) throw new NotFoundException('Budget line not found.');
       // The workspace's own read adds its picker references, its change-of-type lineage and, for a
       // limited person, whether the line is editable: none of them is part of the AI's detail.
@@ -4384,7 +4386,6 @@ export class AiQueryExecutor {
       const registry = await resolveAiEntityRegistry(context, entityType, this.readProbe(context));
       // The id, not the reference the caller may have given (`get` accepts both).
       Object.assign(row, await this.loadBudgetLineDeepDetail(context, row.id as string, row.nature, registry));
-      const access = await aiBudgetListAccess(this.policy, context);
       const consolidation = await this.consolidationLabels(context, [row], registry, access);
       return {
         ...this.toDetailResult(this.mapBudgetLine(row, registry, consolidation, await readAiScreenLanguage(context.manager, context.tenantId, context.userId)), row),
