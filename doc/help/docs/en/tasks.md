@@ -53,7 +53,7 @@ Pressing **Escape** in the title of a new task, clicking **Cancel** or leaving t
 - Permissions:
   - You need at least `tasks:reader` to view tasks
   - You need `tasks:member` to create tasks and edit tasks in standalone/OPEX/Contract/CAPEX contexts
-  - You need `portfolio_projects:contributor` to save a task when the target context is a project
+  - You need `portfolio_projects:contributor` to save a task when the target context is a project. Without it, the page of a project task is read-only
   - The page of a project, budget line, contract or incident shows its tasks only with `tasks:reader`
   - You need to read a budget line, contract or incident to link a task to it, and `contracts:member` to create or change a task from the page of a contract
   - You need `tasks:admin` for bulk deletion, import, and export

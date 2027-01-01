@@ -100,6 +100,8 @@ interface TaskData {
   related_object_name: string | null;
   /** A project task's project number, for the project's address (`PRJ-3`); null when the project is not read. */
   project_item_number?: number | null;
+  /** A project task: whether the reader may contribute to the project, as the task's routes check it. */
+  can_contribute?: boolean;
   /** The task names a budget line the person cannot read: `related_object_name` is its reference alone, without a link. */
   related_object_hidden?: boolean;
   /** A contract outside the access: it has no reference, the screen shows "Contract outside your access". */
@@ -339,7 +341,8 @@ export default function TaskWorkspacePage() {
   // The editors are keyed by task: the same key through the move from a legacy address to the reference.
   const editorKey = useRecordEditorKey('tasks', id);
   const isShowingPreviousTask = Boolean(task && !taskMatchesCurrentRoute);
-  const canManageCurrentTask = canManage && !isShowingPreviousTask;
+  // A project's task is changed with the project's right too: read only without it.
+  const canManageCurrentTask = canManage && !isShowingPreviousTask && task?.can_contribute !== false;
   const canDeleteCurrentTask = canDelete && !isShowingPreviousTask;
 
   // Track recently viewed
@@ -1594,7 +1597,8 @@ export default function TaskWorkspacePage() {
   const effectiveTask = (isCreate ? createDraft : displayedTask || task) as TaskData;
   const isProjectTask = effectiveTask.related_object_type === 'project';
   const hasConvertedRequest = Boolean(task?.converted_request_id || task?.converted_request_hidden);
-  const canConvertToRequest = canManageCurrentTask && canCreateRequest;
+  // The conversion creates a request and leaves the project alone: it asks for the tasks right.
+  const canConvertToRequest = canManage && !isShowingPreviousTask && canCreateRequest;
   const headerRelatedType = effectiveTask.related_object_type;
   const headerRelatedId = effectiveTask.related_object_id;
   const headerProjectAddress = headerRelatedType === 'project' && headerRelatedId ? relatedAddressOf('project', headerRelatedId) : null;

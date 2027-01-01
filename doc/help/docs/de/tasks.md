@@ -53,7 +53,7 @@ Wenn Sie auf **Neu** klicken, öffnet sich die Aufgabenseite mit einem leeren Ti
 - Berechtigungen:
   - Sie benötigen mindestens `tasks:reader`, um Aufgaben anzuzeigen
   - Sie benötigen `tasks:member`, um Aufgaben zu erstellen und Aufgaben in eigenständigen/OPEX/Vertrags-/CAPEX-Kontexten zu bearbeiten
-  - Sie benötigen `portfolio_projects:contributor`, um eine Aufgabe zu speichern, wenn der Zielkontext ein Projekt ist
+  - Sie benötigen `portfolio_projects:contributor`, um eine Aufgabe zu speichern, wenn der Zielkontext ein Projekt ist. Ohne dieses Recht ist die Seite einer Projektaufgabe schreibgeschützt
   - Die Seite eines Projekts, einer Budgetzeile, eines Vertrags oder eines Vorfalls zeigt die zugehörigen Aufgaben nur mit `tasks:reader`
   - Sie müssen eine Budgetzeile, einen Vertrag oder einen Vorfall lesen können, um eine Aufgabe damit zu verknüpfen, und benötigen `contracts:member`, um eine Aufgabe auf der Seite eines Vertrags zu erstellen oder zu ändern
   - Sie benötigen `tasks:admin` für Massenlöschung, Import und Export

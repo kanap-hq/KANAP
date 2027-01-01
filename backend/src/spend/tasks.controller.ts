@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -169,6 +170,17 @@ export class TasksController {
    */
   private targetReader(req: any): (type: TaskRecord) => void {
     return (type) => assertTaskRecordRight(req, type, 'read');
+  }
+
+  /** Whether the person may change the tasks of the project, as the project's task routes check it. */
+  private async canContributeToProject(projectId: string, req: any): Promise<boolean> {
+    try {
+      await this.ensureProjectTargetAccess(projectId, req);
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) return false;
+      throw error;
+    }
   }
 
   private async ensureProjectTargetAccess(projectId: string, req: any) {
@@ -402,7 +414,9 @@ export class TasksController {
       const { NotFoundException } = await import('@nestjs/common');
       throw new NotFoundException('Item not found');
     }
-    return res;
+    return res.related_object_type === 'project' && res.related_object_id
+      ? { ...res, can_contribute: await this.canContributeToProject(res.related_object_id, req) }
+      : res;
   }
 
   @UseGuards(PermissionGuard)

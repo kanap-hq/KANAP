@@ -53,7 +53,7 @@ Pulsar **Escape** en el título de una tarea nueva, hacer clic en **Cancelar** o
 - Permisos:
   - Necesita al menos `tasks:reader` para ver tareas
   - Necesita `tasks:member` para crear tareas y editar tareas en contextos independiente/OPEX/Contrato/CAPEX
-  - Necesita `portfolio_projects:contributor` para guardar una tarea cuando el contexto destino es un proyecto
+  - Necesita `portfolio_projects:contributor` para guardar una tarea cuando el contexto destino es un proyecto. Sin ese permiso, la página de una tarea de proyecto es de solo lectura
   - La página de un proyecto, una línea presupuestaria, un contrato o un incidente muestra sus tareas solo con `tasks:reader`
   - Necesita poder leer una línea presupuestaria, un contrato o un incidente para vincularle una tarea, y `contracts:member` para crear o modificar una tarea desde la página de un contrato
   - Necesita `tasks:admin` para eliminación masiva, importación y exportación
