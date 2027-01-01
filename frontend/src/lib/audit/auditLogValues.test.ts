@@ -20,6 +20,7 @@ import {
   auditSnapshot,
   formatAuditValue,
   sortAuditFields,
+  EXPORT_RESOURCE_COLUMN_KEYS,
   type AuditValueContext,
 } from './auditLogValues';
 
@@ -1236,6 +1237,25 @@ describe('values the screens write that the detail read raw', () => {
     const query = formatAuditValue({ sort: 'created_at:DESC' }, 'query', context({ table: 'export', resource: 'audit-logs' } as Partial<AuditValueContext>));
     expect(query.text).toMatch(/: .+, descending$/);
     expect(query.text).not.toContain('created_at');
+  });
+
+  it('names the sort of an exported list as its column header', () => {
+    const sort = (resource: string, field: string, options: { t?: typeof t; locale?: string } = {}) => formatAuditValue(
+      { sort: `${field}:ASC` }, 'query', context({ table: 'export', snapshot: { resource, path: `/${resource}/export` }, ...options } as Partial<AuditValueContext>),
+    ).text;
+    expect(sort('audit-logs', 'table_name')).toBe('Sort: Table, ascending');
+    expect(sort('audit-logs', 'created_at')).toBe('Sort: Date, ascending');
+    expect(sort('audit-logs', 'user_id')).toBe('Sort: User ID, ascending');
+    expect(sort('audit-logs', 'table_name', { t: tFr, locale: 'fr' })).toMatch(/^Tri\s: Table, croissant$/);
+    expect(sort('audit-logs', 'action', { t: tFr, locale: 'fr' })).toMatch(/^Tri\s: Action, croissant$/);
+    expect(sort('tasks', 'updated_at')).toBe('Sort: Last changed, ascending');
+    expect(sort('budget-lines/budget-file', 'cost_center_label')).toBe('Sort: Cost center, ascending');
+    expect(sort('companies', 'headcount_year')).toBe('Sort: Headcount, ascending');
+    // Every named column has a text: none falls back to its code.
+    for (const [resource, columns] of Object.entries(EXPORT_RESOURCE_COLUMN_KEYS)) {
+      for (const field of Object.keys(columns)) expect(sort(resource, field), `${resource} ${field}`).not.toMatch(new RegExp(`: ${field},|\\{\\{`));
+    }
+    expect(sort('audit-logs', 'unheard_of')).toBe('Sort: unheard_of, ascending');
   });
 });
 

@@ -2464,8 +2464,71 @@ const EXPORT_RESOURCE_CSV_FIELDS: Readonly<Record<string, string>> = {
   'technologies/application-links': 'technologies_application-links',
   'technologies/asset-links': 'technologies_asset-links',
 };
-const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string>>> = {
-  contracts: { next_due_date: 'ops:contracts.columns.nextDue' },
+export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string>>> = {
+  'analytics-categories': { updated_at: 'master-data:shared.columns.updated' },
+  applications: {
+    suites_count: 'it:pages.applications.columns.suites',
+    spend_count: 'it:pages.applications.columns.opexItems',
+    capex_count: 'it:pages.applications.columns.capexItems',
+    contracts_count: 'it:pages.applications.columns.contracts',
+    components_count: 'it:pages.applications.columns.components',
+  },
+  'audit-logs': {
+    created_at: 'auditLogs.columns.date',
+    table_name: 'auditLogs.columns.table',
+    action: 'auditLogs.columns.action',
+    source: 'auditLogs.columns.source',
+    record_id: 'auditLogs.columns.recordId',
+    user_email: 'auditLogs.columns.user',
+    user_id: 'auditLogs.columns.userId',
+    user_name: 'auditLogs.columns.userName',
+    source_ref: 'auditLogs.columns.sourceRef',
+    tenant_id: 'auditLogs.columns.tenantId',
+  },
+  'budget-lines/budget-file': {
+    account_display: 'ops:opex.columns.account',
+    allocation_label: 'ops:opex.columns.allocation',
+    budget_holder_name: 'ops:opex.columns.budgetHolder',
+    cost_center_label: 'ops:opex.columns.costCenter',
+    has_fte: 'ops:shared.fteDeclared',
+    latest_task_text: 'ops:opex.columns.task',
+    to_check: 'ops:shared.toCheck',
+    updated_at: 'ops:opex.columns.updated',
+  },
+  'business-processes': {
+    owner_name: 'master-data:businessProcesses.columns.processOwner',
+    updated_at: 'master-data:shared.columns.updated',
+  },
+  // The header of a yearly figure holds the year of the screen: the same figure is named without it.
+  companies: { headcount_year: 'auditLogs.fields.headcount', it_users_year: 'auditLogs.fields.it_users' },
+  contracts: {
+    next_due_date: 'ops:contracts.columns.nextDue',
+    budget_committed: 'ops:contracts.budget.coverage.columns.committed',
+    budget_linked: 'ops:contracts.tabs.budget',
+    budget_gap: 'ops:contracts.columns.gap',
+    budget_state: 'ops:contracts.columns.budgetState',
+    cancellation_deadline: 'ops:contracts.columns.cancelBy',
+    term_state: 'ops:contracts.columns.state',
+  },
+  'cost-centers': { owner_name: 'master-data:costCenters.columns.owner' },
+  departments: { headcount_year: 'auditLogs.fields.headcount' },
+  'portfolio/projects': {
+    involved_team_id: 'portfolio:reports.weekly.filters.team',
+    updated_at: 'portfolio:projects.columns.lastChanged',
+  },
+  'portfolio/requests': {
+    involved_team_id: 'portfolio:reports.weekly.filters.team',
+    linked_project_id: 'portfolio:reports.weekly.filters.project',
+    updated_at: 'portfolio:requests.columns.lastChanged',
+  },
+  tasks: {
+    assignee_name: 'portfolio:tasks.columns.assignee',
+    assignee_team_id: 'portfolio:reports.weekly.filters.team',
+    updated_at: 'portfolio:tasks.columns.lastChanged',
+  },
+  users: { account_type: 'admin:users.columns.accountType', data_access: 'admin:users.columns.dataAccess' },
+  vulnerabilities: { cvss_score: 'it:pages.vulnerabilities.columns.score' },
+  'working-day-profiles': { updated_at: 'master-data:workingDayCalendars.columns.updated' },
   'technologies/reports/end-of-support': {
     subject_type: 'it:pages.endOfSupport.columns.type',
     subject_name: 'it:pages.endOfSupport.columns.item',
