@@ -236,6 +236,15 @@ async function testSpacesUpdate() {
         assert.deepEqual(problems(result), []);
         assert.deepEqual([result.inserted, result.updated], [0, 1]);
         assert.deepEqual((result.warnings ?? []).map((w) => [w.row, w.column, w.code, w.params]), [[2, columnOf(family), code, { stored: 'Atlas CRM' }]]);
+        // The same words for a row that changes nothing: the name is matched and kept.
+        assert.match(result.warnings![0].message, /^The row matches "Atlas CRM", which keeps its name/);
+      }
+    }
+    if (family.shared) {
+      // An import that only adds leaves the row aside: nothing to say of its name.
+      for (const name of ['atlas crm', 'Atlas  CRM']) {
+        const added = await family.load(upload([family.header, family.row(name, 'Other')]), true, 'insert_only');
+        assert.deepEqual([problems(added), added.warnings ?? [], added.inserted], [[], [], 0]);
       }
     }
     assert.deepEqual(await namesOf(runner, family, tenantId), ['Atlas CRM'], 'the stored name stays');
@@ -285,7 +294,13 @@ async function testSeveralRecordsRefused() {
       const text = upload([family.header, family.row(file, 'Changed')]);
       const result = await family.load(text, true);
       assert.deepEqual(problems(result), [[2, columnOf(family), family.numbered ? 'CSV_UPDATE_TARGET_SHARED' : 'CSV_UPDATE_TARGET_SHARED_UNNUMBERED']], file);
-      if (family.numbered) assert.match(result.errors[0].params.names, /^[A-Z]+-\d+, [A-Z]+-\d+$/);
+      if (family.numbered) {
+        assert.match(result.errors[0].params.names, /^[A-Z]+-\d+, [A-Z]+-\d+$/);
+        // The refusal names the column this import reads to choose a record.
+        const column = family.shared ? 'id' : 'reference';
+        assert.equal(result.errors[0].params.columns, column);
+        assert.ok(result.errors[0].message.includes(`Fill in the ${column} column as the export writes it`), result.errors[0].message);
+      }
       else assert.equal(result.errors[0].params.total, 2);
       if (family.shared) {
         // An import that only adds leaves the row aside, in the check and the load.

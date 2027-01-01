@@ -1329,7 +1329,7 @@ export class CompaniesService {
       } else {
         const target = targets.find(name);
         if (target.kind === 'many') {
-          errors.push(sharedTargetError(item.line, 'name', name, target.rows.map((row) => numberedReference('COMP', row.item_number))));
+          errors.push(sharedTargetError(item.line, 'name', name, target.rows.map((row) => numberedReference('COMP', row.item_number)), 'reference'));
           continue;
         }
         existing = target.kind === 'one' ? companyById.get(target.row.id) ?? null : null;

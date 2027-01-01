@@ -583,7 +583,7 @@ export class SuppliersService {
       }
       const found = item.target ? { kind: 'none' as const } : targets.find(name);
       if (found.kind === 'many') {
-        errors.push(sharedTargetError(item.line, 'name', name, found.rows.map((row) => supplierReference(row.item_number))));
+        errors.push(sharedTargetError(item.line, 'name', name, found.rows.map((row) => supplierReference(row.item_number)), 'reference'));
         continue;
       }
       if (found.kind === 'one') {

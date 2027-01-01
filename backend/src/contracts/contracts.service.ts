@@ -1762,7 +1762,7 @@ export class ContractsService {
       if (!supplier_name && !(target && keeps(r, 'supplier_name'))) errors.push(rowError(line, 'supplier_name', 'CSV_VALUE_REQUIRED', 'supplier_name is required'));
       const supplier = supplier_name ? recordOf('supplier_name', supplier_name, line, target?.supplier_id) : null;
       const named = !target && name && supplier ? targets.find(name, supplier.id) : { kind: 'none' as const };
-      if (named.kind === 'many') errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number))));
+      if (named.kind === 'many') errors.push(sharedTargetError(line, 'name', name, named.rows.map((row) => contractReference(row.item_number)), 'reference'));
       const exists = target ?? (named.kind === 'one' ? await repo.findOne({ where: { tenant_id: sessionTenant(), id: named.row.id } }) : null);
       // A disabled company or supplier stays on the contract that has it, and is refused on any other.
       if (company && company.id !== exists?.company_id && closedIds.has(company.id)) {

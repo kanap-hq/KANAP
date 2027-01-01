@@ -407,6 +407,21 @@ async function nameObjectsOfUnknownIds(rows: CsvImportRow[], context: CsvImportC
   }
 }
 
+type ObjectsRead = { names: Set<string>; lookup: Awaited<ReturnType<typeof relatedObjectsByName>> };
+const objectsRead = new WeakMap<object, Map<string, ObjectsRead>>();
+
+/** `relatedObjectsByName`, read once by an import: the object that finds a row's task (`objectsOfRows`) is the one the row links it to. */
+async function objectsReadOnce(context: CsvImportContext, type: string, names: string[], beyondCase?: (name: string) => boolean): Promise<ObjectsRead['lookup']> {
+  const reads = objectsRead.get(context.resolverCache) ?? new Map<string, ObjectsRead>();
+  objectsRead.set(context.resolverCache, reads);
+  const key = `${type}:${beyondCase ? 'names' : 'proposals'}`;
+  const known = reads.get(key);
+  if (known && names.every((name) => known.names.has(name))) return known.lookup;
+  const lookup = await relatedObjectsByName(context.manager, context.tenantId, type, names, { beyondCase, viewer: context.viewer });
+  reads.set(key, { names: new Set(names), lookup });
+  return lookup;
+}
+
 /**
  * The related object a row names by its name (lot I3 of 26.11.9), found at the check as at the load,
  * as `relatedObjectsByName` finds it: case aside, then accents aside for a person who reads its
@@ -433,7 +448,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
   for (const [type, typeRows] of byType) {
     const beyondCase = relatedObjectBeyondCase(context.access, context.params.unmatched, 'related_object_name', RELATED_OBJECT_TABLES[type]?.module);
     const names = typeRows.map((row) => String(row.parsed._related_object_name).trim());
-    const lookup = await relatedObjectsByName(context.manager, context.tenantId, type, names, { beyondCase, viewer: context.viewer });
+    const lookup = await objectsReadOnce(context, type, names, beyondCase);
     if (!lookup) continue;
     const proposalOf = (name: string) => (undoneMatch(context.params.unmatched, 'related_object_name', name)
       ? undefined
@@ -441,7 +456,7 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
     const proposals = [...new Set(names.map(proposalOf).filter((proposal): proposal is string => proposal !== undefined))];
     const module = RELATED_OBJECT_TABLES[type]?.module ?? RELATED_OBJECT_TABLES[type]?.reader;
     const reads = !!module && !!context.access && hasLevel(context.access, module, 'reader');
-    const proposed = proposals.length > 0 && reads ? await relatedObjectsByName(context.manager, context.tenantId, type, proposals, { viewer: context.viewer }) : null;
+    const proposed = proposals.length > 0 && reads ? await objectsReadOnce(context, type, proposals) : null;
     for (const row of typeRows) {
       const name = String(row.parsed._related_object_name).trim();
       const proposal = proposalOf(name);
@@ -488,6 +503,32 @@ async function resolveRelatedObjects(rows: CsvImportRow[], context: CsvImportCon
         : { row: row.rowNumber, column: 'related_object_name', message: `"${name}" was not found.`, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: name } });
     }
   }
+}
+
+/**
+ * The object each row names, by its id ('' for a standalone task), found before the row's task as the check
+ * finds it after (`resolveRelatedObjects`, the matches and refusals noted there alone). Null when the title
+ * alone names the task: no object column in the file, a `-` (it detaches the task), or an object the row
+ * does not name (a type alone, a name nothing finds, the label of a hidden contract).
+ */
+async function objectsOfRows(rows: Array<{ raw: Record<string, string>; rowNumber: number }>, context: CsvImportContext): Promise<Array<string | null>> {
+  if (!rows.some(({ raw }) => RELATED_OBJECT_COLUMNS.some((column) => column in raw))) return rows.map(() => null);
+  const named = rows.map(({ raw, rowNumber }): CsvImportRow => {
+    const row: CsvImportRow = { rowNumber, raw, parsed: {}, isInsert: true, errors: [], warnings: [] };
+    row.parsed = {
+      related_object_type: cellText(row, 'related_object_type'),
+      related_object_id: cellText(row, 'related_object_id'),
+      _related_object_name: cellText(row, 'related_object_name'),
+    };
+    return row;
+  });
+  const quiet: CsvImportContext = { ...context, params: { ...context.params, operation: 'upsert' }, nameMatches: undefined, refusedProposals: undefined };
+  await nameObjectsOfUnknownIds(named, quiet);
+  await resolveRelatedObjects(named, quiet);
+  return named.map((row, i) => {
+    if (RELATED_OBJECT_COLUMNS.every((column) => importCell(rows[i].raw, column).kind === 'blank')) return '';
+    return String(row.parsed.related_object_id ?? '').toLowerCase() || null;
+  });
 }
 
 /** The related object type a row's task has once imported, as a code (`incident`, `project`...); '' for none. */
@@ -830,8 +871,9 @@ export const taskCsvConfig: CsvEntityConfig = {
   sheetNames: { en: 'Tasks', fr: 'Tâches', de: 'Aufgaben', es: 'Tareas' },
   tableName: 'tasks',
   displayName: 'Tasks',
-  // For linked tasks: title + related_object_id. For standalone: title alone (matched via id).
+  // The title and the object the task is linked to, a standalone task among the standalone ones.
   upsertKey: ['title'],
+  keyWithin: { columns: ['related_object_id'], ofRows: objectsOfRows, ofRecord: (task) => String(task.related_object_id ?? '').toLowerCase() },
   // How the check names a record a row updates (Q1 of 26.11.9).
   recordLabel: (entity) => ({ ref: numberedReference('T', entity.item_number), name: String(entity.title ?? '') }),
   // A task may have more than four viewers or owners: the export writes them all.

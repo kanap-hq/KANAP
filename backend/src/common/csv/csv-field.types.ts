@@ -133,6 +133,16 @@ export interface CsvEntityConfig {
    * case and outer spaces aside, a run of inner spaces being one space.
    */
   upsertKey: string[];
+  /**
+   * What tells apart two records of one key, as a text (the object a task is linked to): `ofRows`, for each row
+   * of the file, null when its key alone names its record; `ofRecord`, for a stored record, read from `columns`.
+   * A row then finds, and repeats, only what shares it. Without it, the key alone.
+   */
+  keyWithin?: {
+    columns: readonly string[];
+    ofRows: (rows: Array<{ raw: Record<string, string>; rowNumber: number }>, context: CsvImportContext) => Promise<Array<string | null>>;
+    ofRecord: (record: any) => string;
+  };
   /** Field definitions */
   fields: CsvFieldDefinition[];
   /**

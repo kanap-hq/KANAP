@@ -826,7 +826,7 @@ export class DepartmentsService {
       } else {
         const target = targets.find(fileName, companyId);
         if (target.kind === 'many') {
-          errors.push(sharedTargetError(line, 'name', fileName, target.rows.map((row) => numberedReference('DEPT', row.item_number))));
+          errors.push(sharedTargetError(line, 'name', fileName, target.rows.map((row) => numberedReference('DEPT', row.item_number)), 'reference'));
           continue;
         }
         existing = target.kind === 'one' ? departmentById.get(target.row.id) ?? null : null;

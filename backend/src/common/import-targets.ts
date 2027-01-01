@@ -121,25 +121,25 @@ export function isSharedTargetError(error: { code?: string }): boolean {
   return error.code === 'CSV_UPDATE_TARGET_SHARED' || error.code === 'CSV_UPDATE_TARGET_SHARED_UNNUMBERED';
 }
 
-/** The row error for a name several stored records share: it names them by their references and says what to do. */
-export function sharedTargetError(line: number, column: string, value: string, refs: ReadonlyArray<string | null>): ImportReportError {
+/** The row error for a name several stored records share: it names them by their references and the column this import reads to choose one (`chosenBy`). */
+export function sharedTargetError(line: number, column: string, value: string, refs: ReadonlyArray<string | null>, chosenBy?: 'id' | 'reference'): ImportReportError {
   const named = refs.filter((ref): ref is string => !!ref);
-  if (named.length < refs.length) {
+  if (!chosenBy || named.length < refs.length) {
     return rowError(line, column, 'CSV_UPDATE_TARGET_SHARED_UNNUMBERED',
       `${refs.length} records are named "${value}", spaces and case aside. Rename the extra ones, then import again.`, { value, total: refs.length });
   }
   const names = named.slice(0, AMBIGUOUS_NAMES_SHOWN).join(', ');
   return rowError(line, column, 'CSV_UPDATE_TARGET_SHARED',
-    `Several records are named "${value}", spaces and case aside: ${names}. Fill in the id or reference column to choose one, or rename the others.`, { value, names });
+    `Several records are named "${value}", spaces and case aside: ${names}. Fill in the ${chosenBy} column as the export writes it to choose one, or rename the others.`, { value, names, columns: chosenBy });
 }
 
-/** The warning of a row that updates a record whose name is written otherwise: in another case, with other spaces, or both. The stored name stays. */
+/** The warning of a row that names a record written otherwise: in another case, with other spaces, or both. The stored name stays, whether the row changes the record or not. */
 export function matchedNameWarning(line: number, column: string, fileName: string, storedName: string): ImportReportError | null {
   if (sameSpelling(fileName, storedName)) return nameMatchedWarning(line, column, fileName, storedName);
   const spaced = (name: string) => name.trim().replace(/\s+/g, ' ');
   const sameCase = spaced(fileName) === spaced(storedName);
   return {
     row: line, column, code: sameCase ? 'CSV_NAME_MATCHED_SPACES' : 'CSV_NAME_MATCHED_SPACES_CASE', params: { stored: storedName },
-    message: `This row updates "${storedName}": the file writes its name with other spaces${sameCase ? '' : ' and in another case'}.`,
+    message: `The row matches "${storedName}", which keeps its name: the file writes it with other spaces${sameCase ? '' : ' and in another case'}.`,
   };
 }
