@@ -20,9 +20,11 @@ the rule that a new spec runs without registration and the browser check stay in
   shell and `backend/.env` leave it empty. A value in the shell or in `backend/.env` is the one
   the process receives.
 - A new `backend/src/**/__tests__/*.spec.ts` runs in CI from its first commit, nothing to register
-  (`backend/scripts/run-ci-tests.js`). Specs that boot Nest or TypeORM (`NestFactory.create`,
-  `createTestingModule`, `TypeOrmModule`, `.initialize()`, `data-source`, or a `// @database-spec`
-  marker) run on the database lanes; the others run in parallel on every free slot.
+  (`backend/scripts/run-ci-tests.js`). Specs that open the database run on the database lanes; the
+  others run in parallel on every free slot. The runner recognises them by their source:
+  `NestFactory.create`, `createTestingModule`, `TypeOrmModule`, `.initialize()`, `data-source`, a
+  call of a shared `runSpecs(` helper, or the race harness. A spec that opens the database only
+  through another helper needs the `// @database-spec` marker.
 
 ## Database lanes
 
