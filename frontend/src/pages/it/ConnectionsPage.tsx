@@ -129,6 +129,16 @@ export default function ConnectionsPage() {
     return <ForbiddenPage resource="infrastructure" level="reader" />;
   }
 
+  // What the Criticality cell says: the level, then its notes. The cell and its tooltip both read it.
+  const criticalityParts = (row?: ConnectionRow) => {
+    const value = String((row?.risk_mode === 'derived' ? row.effective_criticality : row?.criticality) ?? '');
+    const level = classificationCatalog?.businessCriticalityLevels.find((item) => item.code === value)?.label || value || classificationText('Not set');
+    const notes: string[] = [];
+    if (row?.risk_mode === 'derived') notes.push(t('it:workspace.connection.metadata.derived'));
+    if (row?.classification_incomplete) notes.push(`(${classificationText('Incomplete inheritance')})`);
+    return { value, level, notes };
+  };
+
   const columns: EnhancedColDef<ConnectionRow>[] = [
     {
       headerName: t('pages.connections.columns.connectionReference'),
@@ -210,26 +220,21 @@ export default function ConnectionsPage() {
       headerName: t('pages.connections.columns.criticality'),
       field: 'criticality',
       width: 150,
+      tooltipValueGetter: (p) => {
+        const { level, notes } = criticalityParts(p.data);
+        return [level, ...notes].join(' ');
+      },
       cellRenderer: (params: ICellRendererParams<ConnectionRow>) => {
-        const row = params.data;
-        const value = String((row?.risk_mode === 'derived' ? row.effective_criticality : row?.criticality) ?? '');
-        const isDerived = row?.risk_mode === 'derived';
+        const { value, level, notes } = criticalityParts(params.data);
         const color = CRIT_DOT_COLORS[value] || '#9CA3AF';
         return (
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, ...levelCellSx }}>
             <StatusDot color={color} />
-            <Box component="span" sx={{ fontSize: 13 }}>
-              {classificationCatalog?.businessCriticalityLevels.find((item) => item.code === value)?.label || value || classificationText('Not set')}
-              {isDerived && (
-                <Box component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary', ml: 0.5 }}>
-                  {t('it:workspace.connection.metadata.derived')}
-                </Box>
-              )}
-              {row?.classification_incomplete && (
-                <Box component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary', ml: 0.5 }}>
-                  ({classificationText('Incomplete inheritance')})
-                </Box>
-              )}
+            <Box component="span" sx={{ fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {level}
+              {notes.map((note) => (
+                <Box key={note} component="span" sx={{ fontSize: 11, color: 'kanap.text.tertiary', ml: 0.5 }}>{note}</Box>
+              ))}
             </Box>
           </Box>
         );
