@@ -3377,7 +3377,7 @@
         "kind": "text"
       },
       "cluster": {
-        "kind": "text"
+        "kind": "payload"
       },
       "created_at": {
         "kind": "date"

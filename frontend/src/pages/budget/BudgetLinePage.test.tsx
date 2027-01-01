@@ -1726,7 +1726,7 @@ describe('BudgetLinePage edit conflicts (lot 3C)', () => {
 
 describe('BudgetLinePage others\' changes (lot 3G)', () => {
   const LINE = 'aaaaaaaa-0000-4000-8000-0000000000a1';
-  const YEAR = new Date().getFullYear();
+  const YEAR = CHANGES_DAY.getFullYear();
   // What the server holds: the line with its counter, who wrote it, and the year's version counter.
   let stored: Record<string, unknown> = {};
   let author: { id: string; name: string } | null = null;

@@ -198,7 +198,8 @@ export class BudgetReportExportService {
       }));
       table = topLinesTable({ year: params.year, metric: params.metric, measure: params.measure }, answer, tableLabels);
       sheet = labels.topLinesSheet;
-      fileBase = `top${table.rows.length}-${params.scope}-${params.year}-${params.metric}`;
+      // The lines written, or the number asked when there is none (as the screen's title).
+      fileBase = `top${table.rows.length || params.top}-${params.scope}-${params.year}-${params.metric}`;
       own = [
         [labels.year, String(params.year)],
         [labels.metric, columnName(params.metric)],
@@ -229,7 +230,7 @@ export class BudgetReportExportService {
       table = deltaTable({ source, destination, modes, measure: params.measure }, answers, tableLabels);
       sheet = labels.deltaSheet;
       const counts = modes.map((mode) => table.rows.filter((row) => row.direction === mode).length);
-      fileBase = `top${counts.join('-')}-${params.scope}-delta-${source.year}-${source.metric}-to-${destination.year}-${destination.metric}-${[...modes].sort().join('-')}`;
+      fileBase = `top${table.rows.length ? counts.join('-') : params.top}-${params.scope}-delta-${source.year}-${source.metric}-to-${destination.year}-${destination.metric}-${[...modes].sort().join('-')}`;
       own = [
         [labels.sourceYear, String(source.year)],
         [labels.sourceMetric, columnName(source.metric)],

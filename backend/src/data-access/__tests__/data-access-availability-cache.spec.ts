@@ -9,6 +9,8 @@ import { dataAccessAvailability, runDataAccessStartup } from '../data-access-ava
  *   again, and the startup routine keeps nothing either;
  * - concurrent reads share one check;
  * - a check that ran is kept.
+ * And the new tries of a startup sync that failed, whatever the error: in the background, until one
+ * passes or the delays are used up, each error logged; none once the pool is closed.
  */
 
 type Fake = { dataSource: DataSource; opened: () => number; setFailing: (failing: boolean) => void };
@@ -66,12 +68,71 @@ async function testFailedStartupNotKept(): Promise<void> {
   console.log('  failed startup check not kept: OK');
 }
 
+/** A database whose grants are missing until a sync passes; each sync takes the next code of `failures`. */
+function failingDataSource(failures: string[]) {
+  const state = { syncs: 0, synced: false };
+  const query = async (sql: string) => {
+    if (sql.includes('data_access_sync_policies()') && !sql.includes('grants_missing')) {
+      const code = failures[state.syncs];
+      state.syncs += 1;
+      if (code) throw Object.assign(new Error(`failure ${code}`), { driverError: { code } });
+      state.synced = true;
+    }
+    if (sql.includes('AS role_exists')) return [{ role_exists: true, schema_create_missing: false }];
+    if (sql.includes('AS grants_missing')) return [{ inherits: false, grants_missing: !state.synced, policies_missing: false, policies_different: false }];
+    return [];
+  };
+  const none = async () => undefined;
+  const dataSource = {
+    isInitialized: true,
+    createQueryRunner: () => ({ connect: none, release: none, startTransaction: none, commitTransaction: none, rollbackTransaction: none, isTransactionActive: true, query }),
+  };
+  return { state, dataSource: dataSource as unknown as DataSource, close: () => { dataSource.isInitialized = false; } };
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function testFailedSyncTriedAgain(): Promise<void> {
+  const start = async (failures: string[], delays: number[], close = false) => {
+    const fake = failingDataSource(failures);
+    const lines: string[] = [];
+    const logger = { log: (line: string) => lines.push(line), warn: (line: string) => lines.push(line) };
+    const first = await runDataAccessStartup(fake.dataSource, logger, delays);
+    const syncsAtStart = fake.state.syncs;
+    if (close) fake.close();
+    await pause(100);
+    return { first, syncsAtStart, syncs: fake.state.syncs, now: close ? null : await dataAccessAvailability(fake.dataSource), lines: lines.join('\n') };
+  };
+  const GRANTS = { available: false, missing: ['grants'] };
+  const AVAILABLE = { available: true, missing: [] };
+
+  const passed = await start(['55P03', 'XX000'], [5, 5, 5]);
+  assert.deepEqual([passed.first, passed.syncsAtStart], [GRANTS, 1], 'the start does not wait for the new tries');
+  assert.deepEqual([passed.now, passed.syncs], [AVAILABLE, 3], 'a lock timeout, then a row of the catalog changed meanwhile, then available without a new start');
+
+  const held = await start(['55P03', '55P03', '42501', '55P03'], [5, 5]);
+  assert.deepEqual([held.now, held.syncs], [GRANTS, 3], 'never passes: the tries are bounded');
+  assert.match(held.lines, /failure 42501\)\n[^\n]*unavailable[^\n]*\n[^\n]*synchronisation retried at next start$/, 'the last error, then no other try');
+
+  const unreachable = failingDataSource([]);
+  const connected = unreachable.dataSource.createQueryRunner;
+  unreachable.dataSource.createQueryRunner = () => { unreachable.dataSource.createQueryRunner = connected; throw new Error('no connection'); };
+  assert.deepEqual(await runDataAccessStartup(unreachable.dataSource, { log: () => undefined, warn: () => undefined }, [5]), { available: false, missing: [] });
+  await pause(100);
+  assert.deepEqual([await dataAccessAvailability(unreachable.dataSource), unreachable.state.syncs], [AVAILABLE, 1], 'no connection at the start: tried again too');
+
+  const closed = await start(['55P03'], [5], true);
+  assert.equal(closed.syncs, 1, 'the pool closed: nothing is tried');
+  console.log('  sync that failed tried again in the background, bounded: OK');
+}
+
 async function main(): Promise<void> {
   const warn = console.warn;
   console.warn = () => undefined;
   try {
     await testFailedCheckNotKept();
     await testFailedStartupNotKept();
+    await testFailedSyncTriedAgain();
   } finally {
     console.warn = warn;
   }

@@ -354,7 +354,14 @@ export function buildReviewBatch(rows: NetboxPlanRow[], limit: number): NetboxRe
 export function isWriteDeferred(row: NetboxPlanRow, reviewed: Set<string> | null): boolean {
   if (reviewed == null) return false;
   if (row.action !== 'create' && row.action !== 'update') return false;
+  // The person chose "New asset": the changes of the asset it has since were not on their screen.
+  if (wasSettledMeanwhile(row)) return true;
   return !reviewed.has(externalKey(row.external_type, row.external_id));
+}
+
+/** Whether "New asset" was chosen for an object that got its asset since the review was read. */
+export function wasSettledMeanwhile(row: Pick<NetboxPlanRow, 'warnings'>): boolean {
+  return row.warnings.some(({ code }) => code === 'object_settled_meanwhile');
 }
 
 /**
@@ -669,7 +676,24 @@ export function planNetboxSync(input: {
       decisions.push({ key, mapping, base, skip: mapping.skipReason, match: null });
       continue;
     }
-    const decided = decisionsByKey.get(key) ?? null;
+    // One predicate decides whether a record still binds its object to its
+    // asset: the asset must exist, and no OTHER object's live record may own
+    // it. A record that was flagged missing or failed, whose asset has since
+    // been taken over by another Netbox object, therefore goes back through
+    // the cascade — and since an owned asset is out of the index, it comes out
+    // as a create or an ambiguity rather than as a second owner.
+    const owner = link?.asset_id ? owners.get(link.asset_id) : undefined;
+    const boundAssetId = link?.asset_id
+      && assetsById.has(link.asset_id)
+      && (owner === undefined || owner === key)
+      ? link.asset_id
+      : null;
+    let decided = decisionsByKey.get(key) ?? null;
+    if (decided?.action === 'create' && link?.state === 'linked' && boundAssetId) {
+      // Settled since the review was read: the object keeps its asset and follows the ordinary path.
+      decided = null;
+      base.warnings = [...base.warnings, netboxNotice('object_settled_meanwhile', { value: mapping.object.name ?? '' })];
+    }
     if (decided?.action === 'ignore') {
       decisions.push({ key, mapping, base: { ...base, decision: 'ignore' }, skip: 'ignored', match: null });
       continue;
@@ -701,18 +725,6 @@ export function planNetboxSync(input: {
       continue;
     }
 
-    // One predicate decides whether a record still binds its object to its
-    // asset: the asset must exist, and no OTHER object's live record may own
-    // it. A record that was flagged missing or failed, whose asset has since
-    // been taken over by another Netbox object, therefore goes back through
-    // the cascade — and since an owned asset is out of the index, it comes out
-    // as a create or an ambiguity rather than as a second owner.
-    const owner = link?.asset_id ? owners.get(link.asset_id) : undefined;
-    const boundAssetId = link?.asset_id
-      && assetsById.has(link.asset_id)
-      && (owner === undefined || owner === key)
-      ? link.asset_id
-      : null;
     let match = matchNetboxObject(mapping, boundAssetId, index);
     // Its name says one asset, and its serial number not: a person's word, not the cascade's.
     if (newcomers.has(key) && match.assetId && match.matchedBy !== 'serial' && !sameText(usableSerial(mapping.object.serial), usableSerial(assetsById.get(match.assetId)?.serial_number))) {

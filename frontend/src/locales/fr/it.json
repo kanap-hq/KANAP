@@ -2648,6 +2648,7 @@
         "cluster_not_mapped": "Le cluster Netbox « {{value}} » n'a pas de correspondance avec un cluster, ses machines virtuelles n'ont donc été rattachées à aucun.",
         "cluster_match_invalid": "Le cluster Netbox « {{value}} » correspond à un actif supprimé, retiré ou qui n'est plus un cluster, ses machines virtuelles n'y ont donc pas été rattachées.",
         "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation a été conservée : retirez-la à la main si elle n'est plus à jour.",
+        "object_settled_meanwhile": "{{value}} a été traité entre-temps et a été laissé tel quel.",
         "os_held_by_glpi": "GLPI donne {{glpi_os}} et Netbox donne {{netbox_os}}. Le système d'exploitation lu par GLPI est conservé.",
         "os_taken_from_glpi": "GLPI ne lit plus ce serveur : le système d'exploitation vient maintenant de Netbox ({{netbox_os}} au lieu de {{glpi_os}}).",
         "missing_seen_by_glpi": "Cet objet n'est plus dans Netbox, mais GLPI voit toujours le serveur."
@@ -2668,7 +2669,8 @@
         "locations_unavailable": "Netbox n'a pas renvoyé ses emplacements. Les sous-sites seront laissés inchangés.",
         "cluster_not_mapped": "Le cluster Netbox « {{value}} » n'a pas de correspondance avec un cluster, ses machines virtuelles ne seront rattachées à aucun.",
         "cluster_match_invalid": "Le cluster Netbox « {{value}} » correspond à un actif supprimé, retiré ou qui n'est plus un cluster, ses machines virtuelles ne lui seront pas rattachées.",
-        "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation sera conservée : retirez-la à la main si elle n'est plus à jour."
+        "cluster_other_present": "La machine virtuelle « {{name}} » est aussi placée dans {{value}}. Cette relation sera conservée : retirez-la à la main si elle n'est plus à jour.",
+        "object_settled_meanwhile": "{{value}} a été traité entre-temps et sera laissé tel quel."
       },
       "netboxStatus": {
         "active": "Actif",

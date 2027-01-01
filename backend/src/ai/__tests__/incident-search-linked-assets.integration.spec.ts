@@ -29,7 +29,7 @@ function createEntityService(): AiEntityService {
       canReadKnowledge: async () => true,
       assertEntityTypeReadAccess: async () => undefined,
       adminFamiliesGap: async () => 'right',
-      canReadEntityType: async () => false,
+      canReadEntityType: async (_context: unknown, family: string) => family !== 'data_access',
     } as any,
   );
 }

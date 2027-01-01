@@ -2648,6 +2648,7 @@
         "cluster_not_mapped": "The Netbox cluster \"{{value}}\" is not matched with a cluster, so its virtual machines were not attached to one.",
         "cluster_match_invalid": "The Netbox cluster \"{{value}}\" is matched with an asset that is deleted, retired or no longer a cluster, so its virtual machines were not attached to it.",
         "cluster_other_present": "The virtual machine \"{{name}}\" is also placed in {{value}}. That relation was kept: remove it by hand if it is out of date.",
+        "object_settled_meanwhile": "{{value}} was settled meanwhile, so it was left as it is.",
         "os_held_by_glpi": "GLPI says {{glpi_os}} and Netbox says {{netbox_os}}. The operating system read by GLPI is kept.",
         "os_taken_from_glpi": "GLPI no longer reads this server: the operating system now comes from Netbox ({{netbox_os}} instead of {{glpi_os}}).",
         "missing_seen_by_glpi": "This object is no longer in Netbox, but GLPI still sees the server."
@@ -2668,7 +2669,8 @@
         "locations_unavailable": "Netbox did not return its locations. Sub-locations will be left unchanged.",
         "cluster_not_mapped": "The Netbox cluster \"{{value}}\" is not matched with a cluster, so its virtual machines will not be attached to one.",
         "cluster_match_invalid": "The Netbox cluster \"{{value}}\" is matched with an asset that is deleted, retired or no longer a cluster, so its virtual machines will not be attached to it.",
-        "cluster_other_present": "The virtual machine \"{{name}}\" is also placed in {{value}}. That relation will be kept: remove it by hand if it is out of date."
+        "cluster_other_present": "The virtual machine \"{{name}}\" is also placed in {{value}}. That relation will be kept: remove it by hand if it is out of date.",
+        "object_settled_meanwhile": "{{value}} was settled meanwhile, so it will be left as it is."
       },
       "netboxStatus": {
         "active": "Active",

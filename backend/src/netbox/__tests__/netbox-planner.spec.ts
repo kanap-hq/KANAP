@@ -915,6 +915,26 @@ function row(result: ReturnType<typeof plan>, externalId: string): NetboxPlanRow
   assert.equal(row(forced, '1').decision, 'create');
   assert.equal(forced.writes.get('device:1')?.assetId, null);
 
+  // Create, on an object somebody settled since the review was read: it keeps its asset, and says so.
+  const create = [{ external_type: 'device' as const, external_id: '1', action: 'create' as const }];
+  const record = (overrides: Partial<ExistingLink> = {}): ExistingLink => ({ id: 'l1', external_type: 'device', external_id: '1', asset_id: 'asset-1', state: 'linked', ...overrides });
+  const again = plan({ objects: [device()], assets: [asset()], links: [record()], decisions: create });
+  assert.equal(row(again, '1').action, 'unchanged');
+  assert.equal(row(again, '1').asset?.id, 'asset-1');
+  assert.equal(row(again, '1').decision, null, 'the choice is set aside');
+  assert.deepEqual(row(again, '1').warnings.map(({ code, params }) => [code, params]), [['object_settled_meanwhile', { value: 'par-esx-01.fromage.lan' }]]);
+  assert.equal(primaryNotice(row(again, '1').warnings), null, 'it concerns this run only: the record keeps nothing of it');
+  assert.equal(again.counts.create, 0);
+  assert.equal(again.writes.get('device:1')?.assetId, 'asset-1');
+  // Its asset was deleted, or it still waits for an answer: the asset is created, as chosen.
+  for (const link of [record({ asset_id: null }), record({ asset_id: 'deleted' }), record({ asset_id: null, state: 'ambiguous' })]) {
+    const created = plan({ objects: [device({ serial: '' })], assets: twins, links: [link], decisions: create });
+    assert.equal(row(created, '1').action, 'create');
+    assert.equal(row(created, '1').decision, 'create');
+    assert.deepEqual(row(created, '1').warnings, []);
+    assert.equal(created.writes.get('device:1')?.assetId, null);
+  }
+
   // A decision settles an ambiguity in favour of one candidate.
   const settled = plan({
     objects: [device({ serial: '' })],

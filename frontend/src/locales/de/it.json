@@ -2648,6 +2648,7 @@
         "cluster_not_mapped": "Der Netbox-Cluster „{{value}}“ ist keinem Cluster zugeordnet, daher wurden seine virtuellen Maschinen keinem Cluster zugewiesen.",
         "cluster_match_invalid": "Der Netbox-Cluster „{{value}}“ ist einem Asset zugeordnet, das gelöscht, ausgemustert oder kein Cluster mehr ist, daher wurden seine virtuellen Maschinen ihm nicht zugewiesen.",
         "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wurde beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist.",
+        "object_settled_meanwhile": "{{value}} wurde inzwischen bearbeitet und blieb daher unverändert.",
         "os_held_by_glpi": "GLPI nennt {{glpi_os}} und Netbox nennt {{netbox_os}}. Das von GLPI gelesene Betriebssystem bleibt erhalten.",
         "os_taken_from_glpi": "GLPI liest diesen Server nicht mehr: Das Betriebssystem kommt jetzt aus Netbox ({{netbox_os}} statt {{glpi_os}}).",
         "missing_seen_by_glpi": "Dieses Objekt ist nicht mehr in Netbox, aber GLPI sieht den Server noch."
@@ -2668,7 +2669,8 @@
         "locations_unavailable": "Netbox hat seine Locations nicht zurückgegeben. Die Unterstandorte werden unverändert bleiben.",
         "cluster_not_mapped": "Der Netbox-Cluster „{{value}}“ ist keinem Cluster zugeordnet, daher werden seine virtuellen Maschinen keinem Cluster zugewiesen.",
         "cluster_match_invalid": "Der Netbox-Cluster „{{value}}“ ist einem Asset zugeordnet, das gelöscht, ausgemustert oder kein Cluster mehr ist, daher werden seine virtuellen Maschinen ihm nicht zugewiesen.",
-        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wird beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist."
+        "cluster_other_present": "Die virtuelle Maschine „{{name}}“ ist auch {{value}} zugeordnet. Diese Beziehung wird beibehalten: Entfernen Sie sie manuell, wenn sie veraltet ist.",
+        "object_settled_meanwhile": "{{value}} wurde inzwischen bearbeitet und wird daher unverändert bleiben."
       },
       "netboxStatus": {
         "active": "Aktiv",

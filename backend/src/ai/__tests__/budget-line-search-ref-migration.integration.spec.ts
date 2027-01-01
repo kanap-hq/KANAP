@@ -12,6 +12,7 @@ import { AiEntityService } from '../ai-entity.service';
 const migration = new BudgetLineSearchRef1854020000000();
 const service = new AiEntityService({} as any, {
   listReadableEntityTypes: async (_context: unknown, requested: string[]) => requested,
+  canReadEntityType: async () => true,
 } as any);
 const bodies = (r: QueryRunner) => r.query(`SELECT proname, pg_get_functiondef(oid) AS body FROM pg_proc
   WHERE pronamespace = 'public'::regnamespace AND proname IN ('search_index_refresh_spend_items', 'search_index_refresh_capex_items') ORDER BY proname`);
