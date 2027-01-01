@@ -612,7 +612,7 @@ Pour **status**, **priority_level** et **related_object_type**, vous pouvez util
 
 Le système normalise les valeurs automatiquement lors de l'import. Un statut ou une priorité se lit aussi par le nom que l'écran affiche, dans chacune des quatre langues. Une valeur inconnue est refusée, et le message liste les noms acceptés.
 
-### Correspondance et mises à jour { #matching-and-updates }
+### Correspondance et mises à jour
 
 Les tâches sont identifiées par **titre + objet lié**, sans tenir compte des majuscules ni des espaces en trop. Lorsqu'une correspondance est trouvée, une cellule vide garde la valeur enregistrée, et `-` l'efface. Les colonnes absentes du fichier gardent leurs valeurs.
 

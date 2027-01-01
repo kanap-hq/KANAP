@@ -612,7 +612,7 @@ Para los campos **status**, **priority_level** y **related_object_type**, puede 
 
 El sistema normaliza automáticamente los valores durante la importación. Un estado o una prioridad también se lee por el nombre que muestra la pantalla, en cualquiera de los cuatro idiomas. Un valor desconocido se rechaza, y el mensaje lista los nombres aceptados.
 
-### Coincidencia y actualizaciones { #matching-and-updates }
+### Coincidencia y actualizaciones
 
 Las tareas se emparejan por **título + objeto relacionado**, sin distinguir mayúsculas de minúsculas e ignorando los espacios de más. Cuando se encuentra una coincidencia, una celda vacía conserva el valor guardado, y `-` lo borra. Las columnas que faltan en el archivo conservan sus valores.
 

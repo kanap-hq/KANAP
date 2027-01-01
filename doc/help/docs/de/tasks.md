@@ -612,7 +612,7 @@ Für **status**, **priority_level** und **related_object_type** können Sie entw
 
 Das System normalisiert Werte automatisch beim Import. Ein Status oder eine Priorität wird auch mit dem Namen gelesen, den der Bildschirm zeigt, in jeder der vier Sprachen. Ein unbekannter Wert wird abgelehnt, und die Meldung nennt die zulässigen Namen.
 
-### Abgleich und Updates { #matching-and-updates }
+### Abgleich und Updates
 
 Aufgaben werden nach **Titel + verknüpftem Objekt** abgeglichen, ohne Rücksicht auf Groß- und Kleinschreibung und auf überzählige Leerzeichen. Wenn ein Treffer gefunden wird, behält eine leere Zelle den gespeicherten Wert, und `-` leert ihn. Spalten, die in der Datei fehlen, behalten ihre Werte.
 
