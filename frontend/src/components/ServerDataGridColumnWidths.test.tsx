@@ -132,6 +132,21 @@ describe('ServerDataGrid optional columns', () => {
     { field: 'notes', headerName: 'Notes', width: 140, defaultHidden: true, initialHide: true },
   ];
 
+  it('writes the total in the first column on screen that has a field', async () => {
+    let gridApi: any = null;
+    const total = () => Array.from(document.querySelectorAll('.ag-floating-bottom .ag-cell')).map((cell) => [cell.getAttribute('col-id'), cell.textContent]);
+    view = render(
+      <MemoryRouter>
+        <ServerDataGrid<Row> columns={columns()} endpoint="/things" queryKey="things" columnPreferencesKey="total" showRowCount onGridApiReady={(api) => { gridApi = api; }} />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(total()).toEqual([['name', 'common:labels.totalWithCount']]));
+    act(() => gridApi.setColumnsVisible(['name'], false));
+    await waitFor(() => expect(total()).toEqual([['code', 'common:labels.totalWithCount']]));
+    act(() => gridApi.setColumnsVisible(['name'], true));
+    await waitFor(() => expect(total()).toEqual([['name', 'common:labels.totalWithCount']]));
+  });
+
   it('keeps a shown optional column shown when the page hands new column definitions, and reset hides it again', async () => {
     let gridApi: any = null;
     const onApi = (api: any) => { gridApi = api; };

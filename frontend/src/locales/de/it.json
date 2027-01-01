@@ -364,23 +364,13 @@
         "gaps": "Fehlende Daten"
       },
       "filters": {
-        "type": "Typ",
-        "allTypes": "Alle Typen",
         "horizon": "Zeitraum",
         "months_one": "{{count}} Monat",
-        "months_other": "{{count}} Monate",
-        "handling": "Bearbeitet durch",
-        "allHandling": "Alle"
+        "months_other": "{{count}} Monate"
       },
       "types": {
         "technology": "Technologie",
         "operating_system": "Betriebssystem",
-        "application": "Anwendung",
-        "hardware": "Hardware"
-      },
-      "typesShort": {
-        "technology": "Technologie",
-        "operating_system": "OS",
         "application": "Anwendung",
         "hardware": "Hardware"
       },
@@ -394,7 +384,8 @@
         "requested": "Anfrage offen",
         "late": "Endet zu spät",
         "planned": "Geplant",
-        "hidden": "Für Sie nicht sichtbar"
+        "hidden": "Für Sie nicht sichtbar",
+        "uncovered": "Nicht abgedeckte Server"
       },
       "extendedUntil": "bis {{date}}",
       "milestones": {
@@ -412,7 +403,12 @@
         "applications": "Anwendungen",
         "missing": "Fehlende Daten",
         "record": "Datensatz",
-        "linkedTo": "Verknüpft mit"
+        "linkedTo": "Verknüpft mit",
+        "extendedEnd": "Erweiterter Support bis",
+        "serverNames": "Servernamen",
+        "applicationNames": "Anwendungsnamen",
+        "latestEnd": "Spätestes geplantes Ende",
+        "recordType": "Datensatztyp"
       },
       "detail": {
         "servers": "Server",
@@ -444,8 +440,7 @@
       },
       "empty": {
         "deadlines": "In diesem Zeitraum erreicht nichts sein Supportende.",
-        "gaps": "Keine fehlenden Daten.",
-        "filtered": "Keine Frist entspricht diesem Filter."
+        "gaps": "Keine fehlenden Daten."
       },
       "actions": {
         "attach": "Projekt, Anfrage oder Aufgabe zuordnen",
@@ -477,7 +472,6 @@
       },
       "hiddenCount_one": "{{count}} Element, auf das Sie keinen Zugriff haben",
       "hiddenCount_other": "{{count}} Elemente, auf die Sie keinen Zugriff haben",
-      "uncovered": "Nicht abgedeckte Server",
       "uncoveredCount_one": "{{count}} Server nicht abgedeckt",
       "uncoveredCount_other": "{{count}} Server nicht abgedeckt",
       "dialog": {

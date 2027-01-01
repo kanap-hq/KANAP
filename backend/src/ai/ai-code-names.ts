@@ -526,7 +526,7 @@ export const AI_CODE_LISTS = {
   endOfSupportMilestone: fixed('it:pages.endOfSupport.milestones', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
     prefixed('milestone_', ['end_of_life', 'support_contract']))),
   endOfSupportAction: fixed('it:pages.endOfSupport.actionStates', fromExport(END_OF_SUPPORT_EXPORT_LABELS,
-    prefixed('action_', ACTION_STATES))),
+    prefixed('action_', [...ACTION_STATES, 'uncovered'] as const))),
   supportGap: fixed('it:pages.endOfSupport.gaps', fromExport(END_OF_SUPPORT_EXPORT_LABELS, prefixed('gap_', [
     'application_without_server', 'vm_without_host', 'technology_not_installed', 'technology_without_hosting_type',
     'database_server_without_dbms', 'sso_application_without_identity', 'link_without_version', 'version_without_end_date',

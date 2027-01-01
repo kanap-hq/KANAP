@@ -42,6 +42,14 @@ function testDeadlineFieldsAndSortsMatchTheRegistry() {
   assert.ok(DEADLINE_SORTS.has(supportDeadlinesRegistry.defaultSort.field), 'the default sort is one of them');
 }
 
+/** While extended support runs, `date` is the standard end: each field read as "when it ends" says where the real one is. */
+function testExtendedSupportIsNamed() {
+  const { date, end_of_support_year: year, action_state: state } = supportDeadlinesRegistry.fields;
+  for (const field of [date, year, state]) assert.match(field.description, /in extended support, .*`extended_support_end`/, field.ai);
+  assert.match(year.description, /technology_versions differs/);
+}
+
 testGapFieldsAndSortsMatchTheRegistry();
+testExtendedSupportIsNamed();
 testDeadlineFieldsAndSortsMatchTheRegistry();
 console.log('ai-support.contract.spec: ok');

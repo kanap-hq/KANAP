@@ -7,7 +7,7 @@ import { AiEntityFilterRegistry } from '../ai-filter.types';
  * `EndOfSupportService.gaps` (`technologies/reports/end-of-support.service.ts`) as the report's
  * Gaps tab shows it: one row per record to complete, with the report's `infrastructure` right and
  * the caller's application read scope. The service returns a complete, small list: the list is
- * filtered, grouped, sorted and paged in memory (`query/ai-support.query.ts`), never by a second
+ * filtered, grouped, sorted and paged in memory (`technologies/reports/end-of-support-rows.ts`), never by a second
  * SQL formula. The `aggregate` block is descriptive: `aggregate_entities` groups the same rows in
  * memory and never reads its empty base table.
  *
@@ -69,7 +69,7 @@ export const supportGapsRegistry: AiEntityFilterRegistry = {
       description: 'Family of the other end of a link without version: asset or application. Null for every other gap.',
       values: ['asset', 'application'],
       discoverable: true,
-      sortable: false,
+      sortable: true,
       groupable: false,
     },
     version: {
@@ -87,6 +87,7 @@ export const supportGapsRegistry: AiEntityFilterRegistry = {
     subject: 'subject',
     subject_name: 'subject_name',
     related: 'related',
+    related_type: 'related_type',
     version: 'version',
   },
   defaultSort: {

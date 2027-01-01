@@ -628,6 +628,13 @@ describe('formatAuditValue', () => {
     expect(projects({ rows: 'list', status: 'all' })).toContain('Status: All');
     expect(projects({ rows: 'list', status: 'all', filters: '{"status":null}' })).toContain('Status: All');
     expect(projects({ rows: 'list', status: 'active', filters: statuses }).filter((line) => line.startsWith('Status:')).length).toBe(2);
+    // A list whose columns are its own: they and their choices read as its screen names them.
+    const deadlines = { list: 'deadlines', filters: JSON.stringify({ action_state: { filterType: 'set', values: ['none', 'uncovered'] }, gap: { filterType: 'set', values: ['link_without_version'] } }) };
+    const said = formatAuditValue(deadlines, 'query', context({ table: 'export', snapshot: { resource: 'technologies/reports/end-of-support', query: deadlines } })).text;
+    expect(said).toContain('Handled by: Nothing planned, Servers not covered');
+    expect(said).toContain('Technology link without a version');
+    const missing = { list: 'gaps', filters: JSON.stringify({ subject_type: { filterType: 'set', values: ['asset', 'technology'] } }) };
+    expect(formatAuditValue(missing, 'query', context({ table: 'export', snapshot: { resource: 'technologies/reports/end-of-support', query: missing } })).text).toContain('Type: Asset, Technology');
     // A column with no name shows its name as sent.
     expect(sentParts(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }))).toBe('""');
     expect(read({ filters: { '': { filterType: 'text', type: 'equals', filter: 'abc' } } }).text).toBe('"": = abc');

@@ -650,15 +650,20 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   const sampleDataWork = useContext(SampleDataWorkContext);
   const waiting = sampleDataWork !== false;
 
-  // Determine which column gets the row-count label (first column with a field and without a
+  // Column state management
+  const columnStateManager = useColumnState(columnPreferencesKey, columns, requiredColumns, defaultHiddenColumns, tenantSlug ?? undefined, profile?.id, columnLayoutVersion, columnLayoutStamp);
+  const [currentColumnState, setCurrentColumnState] = useState<ColumnState[]>(() => columnStateManager.loadColumnState());
+
+  // Determine which column gets the row-count label (first column on screen with a field and without a
   // valueFormatter: a column without a field, a box column, would show no value)
   // The page's own pinned totals (per column): the total label then keeps to its column.
   const hasPinnedTotals = !!pinnedBottomRowData && pinnedBottomRowData.length > 0;
   const rowCountField = useMemo(() => {
     if (!showRowCount) return '';
-    const col = columns.find(c => c.field && !c.valueFormatter) || columns[0];
+    const shown = currentColumnState.map(({ colId, hide }) => (hide ? undefined : columns.find(c => columnId(c) === colId)));
+    const col = shown.find(c => c?.field && !c.valueFormatter) || columns[0];
     return col?.field || col?.colId || '';
-  }, [showRowCount, columns]);
+  }, [showRowCount, columns, currentColumnState]);
 
   const localeText = useAgGridLocaleText();
 
@@ -713,14 +718,15 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
       }
 
       // The total row's label spans the row from its column (when the page has no totals of its
-      // own there): its text never depends on that column's width.
-      if (showRowCount && field === rowCountField && !hasPinnedTotals) {
+      // own there): its text never depends on that column's width. Found among the columns on screen
+      // (as `rowCountField` is): the grid asks again as soon as one is hidden or moved.
+      if (showRowCount && !hasPinnedTotals) {
         const origSpan = agGridCol.colSpan;
         agGridCol.colSpan = (params: any) => {
           if (params.node?.rowPinned === 'bottom') {
             const shown = params.api?.getAllDisplayedColumns?.() ?? [];
-            const at = shown.indexOf(params.column);
-            return at >= 0 ? Math.max(shown.length - at, 1) : 1;
+            const at = shown.findIndex((column: any) => column.getColDef().field && !column.getColDef().valueFormatter);
+            return at >= 0 && shown[at] === params.column ? shown.length - at : 1;
           }
           return typeof origSpan === 'function' ? origSpan(params) : 1;
         };
@@ -849,9 +855,6 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // Set once the page requests' column parameters can be compared (see pageParams).
   const pageParamsChangedRef = useRef<() => void>(() => undefined);
 
-  // Column state management
-  const columnStateManager = useColumnState(columnPreferencesKey, columns, requiredColumns, defaultHiddenColumns, tenantSlug ?? undefined, profile?.id, columnLayoutVersion, columnLayoutStamp);
-  const [currentColumnState, setCurrentColumnState] = useState<ColumnState[]>(() => columnStateManager.loadColumnState());
   // Columns shown for this visit only, because a link's filter narrows them (`showFilteredColumns`):
   // the saved layout keeps them hidden until the user shows one in the chooser.
   const revealedColumnsRef = useRef<Set<string>>(new Set());

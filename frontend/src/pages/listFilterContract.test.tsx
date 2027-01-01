@@ -107,6 +107,9 @@ const PAGES: Page[] = [
   { name: 'UtilitiesPage', load: () => import('./it/UtilitiesPage') },
   // Its first tab shows the updates to make.
   { name: 'VulnerabilitiesPage', load: () => import('./it/VulnerabilitiesPage'), at: '/?view=list' },
+  // Two lists, one per tab.
+  { name: 'EndOfSupportReportPage', load: () => import('./it/EndOfSupportReportPage') },
+  { name: 'EndOfSupportReportPage', load: () => import('./it/EndOfSupportReportPage'), at: '/?view=gaps' },
   { name: 'AdministrationViewPage', load: () => import('./it/AdministrationViewPage') },
   { name: 'BudgetListPage', load: () => import('./budget/BudgetListPage') },
   { name: 'AuditLogsPage', load: () => import('./admin/AuditLogsPage') },
@@ -155,7 +158,7 @@ function gridScreens(): string[] {
 describe('list filter contract', () => {
   it('covers every screen with a server list', () => {
     expect(gridScreens().filter((name) => name !== 'ServerDataGrid').sort())
-      .toEqual([...PAGES.map((page) => page.name), ...NOT_IN_CONTRACT].sort());
+      .toEqual([...new Set(PAGES.map((page) => page.name)), ...NOT_IN_CONTRACT].sort());
   });
 
   it('derives the filterable columns of every list screen', async () => {
