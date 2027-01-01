@@ -706,6 +706,40 @@ describe('WeeklyReport status reached and company', () => {
   });
 });
 
+describe('WeeklyReport without the tasks right', () => {
+  const DENIED = 'You do not have access to tasks.';
+
+  it('leaves the tasks section out and says why, never an empty list', async () => {
+    mockApi(report({ tasks: null, projects: { ...emptyLists(), created: [projectRow()] } }));
+    renderReport();
+    expect(await screen.findByText(DENIED)).toBeTruthy();
+    expect(screen.getByText('Requests')).toBeTruthy();
+    expect(screen.queryByText('Tasks')).toBeNull();
+    expect(screen.queryByText(/Tasks 0 created/)).toBeNull();
+  });
+
+  it('says so in the by-person reading too, not that nobody did anything', async () => {
+    mockApi(report({ tasks: null }));
+    renderReport('/portfolio/reports/weekly?groupBy=person');
+    expect(await screen.findByText(DENIED)).toBeTruthy();
+    expect(screen.queryByText(i18n.t('portfolio:reports.weekly.byPerson.empty'))).toBeNull();
+  });
+
+  it('does not speak of the tasks when the report does not cover them', async () => {
+    mockApi(report({ tasks: null }));
+    renderReport('/portfolio/reports/weekly?entities=request');
+    expect(await screen.findByText(/Requests 0 created/)).toBeTruthy();
+    expect(screen.queryByText(DENIED)).toBeNull();
+  });
+
+  it('names no origin task the person does not read', async () => {
+    const fields = [{ key: 'origin_task_id', before: '', after: null, kind: 'ref', taskHidden: true }];
+    mockApi(report({ tasks: null, requests: { ...emptyLists(), modified: [requestRow({ changes: { statusChain: [], fields } })] } }));
+    renderReport();
+    expect(await screen.findByText('Origin task: a task → empty')).toBeTruthy();
+  });
+});
+
 describe('WeeklyReport by person', () => {
   const personReport = () =>
     report({

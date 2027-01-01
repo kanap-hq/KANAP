@@ -66,3 +66,11 @@ describe.each([
     expect(screen.getByRole('button', { name: /actions\.delete$/ })).toBeInTheDocument();
   });
 });
+
+it('keeps the time of a task the person does not read, says "a task" and offers no button', async () => {
+  auth.levels = { portfolio_projects: 'contributor', tasks: 'member' };
+  vi.mocked(api.get).mockResolvedValue({ data: [{ ...ENTRY, source_label: null, task_id: null }] } as never);
+  show(<ContributorTimeLog contributorId="contributor-1" />);
+  expect(await screen.findByText('portfolio:reports.hiddenTask')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /actions\.(edit|delete)$/ })).toBeNull();
+});

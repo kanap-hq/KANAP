@@ -30,7 +30,7 @@ async function run() {
       streamIds: [],
       taskTypeIds: [],
     },
-    { manager },
+    { tasks: {}, manager },
   );
 
   assert.equal(calls.length, 3, 'one statement per entity, no query per item');
@@ -75,7 +75,7 @@ async function run() {
   };
   await svc.list(
     { tenantId, startDate: '2026-08-01', endDate: '2026-08-31', timeZone: 'Europe/Paris' },
-    { manager: plainManager },
+    { tasks: {}, manager: plainManager },
   );
   for (const call of plain) {
     assert.ok(!call.sql.includes('source_id::text = ANY('));
@@ -106,7 +106,7 @@ async function run() {
       timeZone: 'Europe/Paris',
       statuses: ['done', ' cancelled ', 'done', ''],
     },
-    { manager: statusManager },
+    { tasks: {}, manager: statusManager },
   );
   assert.equal(statusCalls.length, 3);
   for (const call of statusCalls) {
@@ -160,11 +160,11 @@ async function run() {
   };
   const withCompany = await svc.list(
     { tenantId, startDate: '2026-08-01', endDate: '2026-08-31', timeZone: 'Europe/Paris' },
-    { manager: companyManager },
+    { tasks: {}, manager: companyManager },
   );
   assert.equal(withCompany.requests.created[0].company, 'Fromage & Co SA');
   assert.equal(withCompany.projects.created[0].company, 'Fromage & Co SA');
-  assert.equal(withCompany.tasks.created[0].company, null);
+  assert.equal(withCompany.tasks!.created[0].company, null);
   const [reqSql, prjSql, taskSql] = companyCalls.map((call) => call.sql);
   assert.ok(reqSql.includes('LEFT JOIN companies co ON co.id = r.company_id AND co.tenant_id = r.tenant_id'));
   assert.ok(prjSql.includes('LEFT JOIN companies co ON co.id = p.company_id AND co.tenant_id = p.tenant_id'));
@@ -187,7 +187,7 @@ async function run() {
     },
   };
   const periodOnly = { tenantId, startDate: '2026-08-01', endDate: '2026-08-31', timeZone: 'Europe/Paris' };
-  const projectsOnly = await svc.list({ ...periodOnly, entities: ['project'] }, { manager: typeManager });
+  const projectsOnly = await svc.list({ ...periodOnly, entities: ['project'] }, { tasks: {}, manager: typeManager });
   assert.equal(typeCalls.length, 1, 'one statement: the projects');
   assert.ok(typeCalls[0].sql.includes('JOIN portfolio_projects p ON p.id = a.record_id'));
   assert.equal(projectsOnly.projects.created.length, 1);
@@ -195,20 +195,20 @@ async function run() {
   assert.deepEqual(projectsOnly.tasks, { created: [], modified: [], closed: [] });
 
   typeCalls.length = 0;
-  const csv = await svc.exportCsv({ ...periodOnly, entities: ['request', 'task'] }, { manager: typeManager });
+  const csv = await svc.exportCsv({ ...periodOnly, entities: ['request', 'task'] }, { tasks: {}, manager: typeManager });
   assert.equal(typeCalls.length, 2);
   assert.ok(csv.content.includes('Requests created'));
   assert.ok(csv.content.includes('Tasks created'));
   assert.ok(!csv.content.includes('Projects created'), 'no block for an object left out');
 
-  const xlsx = await svc.exportXlsx({ ...periodOnly, entities: ['task'] }, null, { manager: typeManager });
+  const xlsx = await svc.exportXlsx({ ...periodOnly, entities: ['task'] }, null, { tasks: {}, manager: typeManager });
   const workbook = new AdmZip(xlsx.content).readAsText('xl/workbook.xml');
   assert.ok(workbook.includes('name="Tasks"'));
   assert.ok(!workbook.includes('name="Requests"') && !workbook.includes('name="Projects"'), 'one sheet only');
 
   // No object named reads as all three.
   typeCalls.length = 0;
-  await svc.list({ ...periodOnly, entities: [] }, { manager: typeManager });
+  await svc.list({ ...periodOnly, entities: [] }, { tasks: {}, manager: typeManager });
   assert.equal(typeCalls.length, 3);
 
   // The query string: unknown values are dropped, duplicates too, nothing left means all.

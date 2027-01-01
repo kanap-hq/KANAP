@@ -40,6 +40,7 @@ import {
   requestsPath,
   tasksPath,
 } from './components/portfolioListLinks';
+import TasksDenied from './components/TasksDenied';
 
 /* ------------------------------------------------------------------ */
 /*  Contract                                                          */
@@ -75,7 +76,8 @@ type ByStatusTable = {
   thresholdDays: number;
   rows: ByStatusRow[];
   total: ByStatusRow;
-  items: StuckItem[];
+  /** The stuck items the person reads; null for the tasks without the tasks right. */
+  items: StuckItem[] | null;
 };
 type LeadTime = { closedCount: number; measuredCount: number; medianDays: number | null };
 type LeadTimeByType = { taskTypeId: string | null; taskTypeName: string | null; taskTypeCode?: string | null } & LeadTime;
@@ -236,6 +238,10 @@ const entityListPath = (key: EntityKey, extra: FilterModel = {}, scope: ProjectT
 /* ------------------------------------------------------------------ */
 /*  Stat tile                                                         */
 /* ------------------------------------------------------------------ */
+
+/** The items behind one stuck figure: of one status, or of all of them (`null`). */
+const itemsBehind = (table: ByStatusTable, status: string | null): StuckItem[] =>
+  (table.items ?? []).filter((item) => status == null || item.status === status);
 
 /**
  * The open stock of the last periods, as a bare 12-point line. It carries the shape of the
@@ -916,9 +922,7 @@ export default function FlowReport() {
   /** The items behind one stuck cell: the list the report opens is that very list. */
   const panelItems = useMemo<StuckItem[]>(() => {
     if (!panel || !data) return [];
-    return data.byStatus[panel.entity].items.filter(
-      (item) => panel.status == null || item.status === panel.status,
-    );
+    return itemsBehind(data.byStatus[panel.entity], panel.status);
   }, [data, panel]);
 
   const byStatusColumns = useCallback(
@@ -946,8 +950,9 @@ export default function FlowReport() {
         const row = params.data;
         if (!row) return null;
         const weight = row.isTotal ? 500 : 400;
-        if (row.stuck === 0) return <span style={{ fontWeight: weight }}>{row.stuck}</span>;
         const status = row.isTotal ? null : row.status;
+        // The figure counts every item; it opens the ones the person reads, when there is one.
+        if (!data || itemsBehind(data.byStatus[key], status).length === 0) return <span style={{ fontWeight: weight }}>{row.stuck}</span>;
         const active = panel?.entity === key && panel.status === status;
         return (
           <Box
@@ -1478,6 +1483,8 @@ export default function FlowReport() {
             </Box>
           ))}
         </Box>
+
+        {data?.byStatus.tasks.items === null && data.byStatus.tasks.total.stuck > 0 && <Box sx={{ mt: 1.5 }}><TasksDenied /></Box>}
 
         {panel && (
           <Box

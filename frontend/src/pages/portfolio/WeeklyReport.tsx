@@ -58,12 +58,14 @@ import {
   type WeeklyChangeKind,
   type WeeklyReportEntity,
 } from './components/WeeklyReportChangeLabels';
+import TasksDenied from './components/TasksDenied';
 
 type WeeklyFieldChange = {
   key: string;
   before: string | null;
   after: string | null;
   kind: WeeklyChangeKind;
+  taskHidden?: true;
 };
 
 type WeeklyChangeSummary = {
@@ -152,7 +154,8 @@ type WeeklyGroupBy = 'type' | 'person';
 type WeeklyReportResponse = {
   requests: WeeklyLists<WeeklyRequestRow>;
   projects: WeeklyLists<WeeklyProjectRow> & { roadmapValidations?: { day: string; projectCount: number }[] };
-  tasks: WeeklyLists<WeeklyTaskRow>;
+  /** Null for a person who does not read the tasks. */
+  tasks: WeeklyLists<WeeklyTaskRow> | null;
   byPerson?: WeeklyByPerson;
 };
 
@@ -759,6 +762,7 @@ export default function WeeklyReport() {
   const requests = reportData?.requests ?? EMPTY_REQUESTS;
   const projects = reportData?.projects ?? EMPTY_PROJECTS;
   const tasks = reportData?.tasks ?? EMPTY_TASKS;
+  const tasksDenied = reportData?.tasks === null;
   const byPerson = reportData?.byPerson ?? EMPTY_BY_PERSON;
 
   const allRows = useMemo<WeeklyRowCommon[]>(
@@ -1459,7 +1463,7 @@ export default function WeeklyReport() {
             {[
               shows('requests') ? summaryFor(t('reports.weekly.sections.requests'), requests) : null,
               shows('projects') ? summaryFor(t('reports.weekly.sections.projects'), projects) : null,
-              shows('tasks') ? summaryFor(t('reports.weekly.sections.tasks'), tasks) : null,
+              shows('tasks') && !tasksDenied ? summaryFor(t('reports.weekly.sections.tasks'), tasks) : null,
             ]
               .filter(Boolean)
               .join('  |  ')}
@@ -1467,7 +1471,9 @@ export default function WeeklyReport() {
           {(isLoading || isFetching) && <CircularProgress size={14} />}
         </Stack>
 
-        {groupBy === 'person' ? (
+        {tasksDenied && shows('tasks') && <TasksDenied />}
+
+        {groupBy === 'person' ? tasksDenied ? null : (
           <>
             <Typography sx={{ fontSize: 13, fontWeight: 400, color: 'kanap.text.secondary' }}>
               <Trans
@@ -1603,7 +1609,7 @@ export default function WeeklyReport() {
         </WeeklyReportSection>
         )}
 
-        {shows('tasks') && (
+        {shows('tasks') && !tasksDenied && (
         <WeeklyReportSection
           title={t('reports.weekly.sections.tasks')}
           counts={countsFor(tasks)}

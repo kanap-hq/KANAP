@@ -8,6 +8,7 @@ Navegue a **Portafolio > Informes** para abrir el centro de informes.
 
 **Permisos**:
 - Necesita al menos `portfolio_reports:reader` para acceder a los informes del portafolio.
+- Los informes solo nombran las tareas con `tasks:reader`. Sin ese permiso, **Balance del periodo** (también sus exportaciones), **Actividad por persona** y **Próximamente** indican que no tiene acceso a las tareas, y **Flujo y antigüedad** mantiene sus cifras de tareas sin la lista que abren. Un Colaborador de negocio encuentra las tareas en las que participa.
 
 Si no ve Informes en el menú, solicite a su administrador que le otorgue acceso.
 

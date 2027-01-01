@@ -6,6 +6,7 @@ import { moduleRightRequired, requestContextMissing } from '../auth/module-right
 import { PermissionGuard } from '../auth/permission.guard';
 import { PermissionLevel, RequireLevel } from '../auth/require-level.decorator';
 import { hasLevel } from '../common/relations/relations-access';
+import { incidentViewerFromContext, taskIncidentVisibilitySql, type IncidentViewer } from '../incidents/incident-visibility';
 import type { TenantRequest } from '../common/decorators/tenant.decorator';
 
 /**
@@ -96,11 +97,29 @@ export async function recordTasksScope(caller: RecordTasksCaller, action: Record
   );
 }
 
-/** What a record's page shows of its tasks: `null` without the tasks right, which is not "none". */
-export type RecordTasksRead = { scope?: ParticipationAccessScope } | null;
+/**
+ * What a record's page shows of its tasks: `null` without the tasks right, which is not "none".
+ * `viewer`: for the reads that cross every record (`taskReadCondition`), the tasks of a
+ * confidential incident.
+ */
+export type RecordTasksRead = { scope?: ParticipationAccessScope; viewer?: IncidentViewer } | null;
 
 export async function recordTasksRead(caller: RecordTasksCaller): Promise<RecordTasksRead> {
-  return hasLevel(caller, 'tasks', 'reader') ? { scope: await recordTasksScope(caller, 'read') } : null;
+  if (!hasLevel(caller, 'tasks', 'reader')) return null;
+  const viewer = incidentViewerFromContext({ ...caller, userId: caller.userId ?? caller.user?.sub });
+  return { scope: await recordTasksScope(caller, 'read'), viewer };
+}
+
+/**
+ * SQL: the person reads the task of `alias`, as on the Tasks page. Binds the person to `params`
+ * when their participation or a confidential incident decides.
+ */
+export function taskReadCondition(tasks: RecordTasksRead, alias: string, params: unknown[]): string {
+  if (!tasks) return 'FALSE';
+  const confidentiality = taskIncidentVisibilitySql(alias, tasks.viewer, params);
+  if (!tasks.scope) return `(TRUE${confidentiality})`;
+  params.push(tasks.scope.userId);
+  return `(${taskParticipantCondition(alias, `$${params.length}`)}${confidentiality})`;
 }
 
 /** The task is one of the record's (a task without a record is one of none). */

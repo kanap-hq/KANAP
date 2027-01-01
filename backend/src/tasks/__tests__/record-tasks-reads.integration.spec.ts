@@ -3,11 +3,12 @@ import 'reflect-metadata';
 import * as assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { NestFactory } from '@nestjs/core';
+import AdmZip = require('adm-zip');
 import { DataSource, QueryRunner } from 'typeorm';
 import { REFRESH_TOKEN_COOKIE_NAME } from '../../auth/auth-cookie.util';
 
-// What a record tells of its tasks outside their own routes: the latest task of a contract or a
-// budget line, the count of an incident, the title in a project's activity, the decision task of a
+// What a record or a report tells of the tasks outside their own routes: the time of a contributor,
+// the portfolio reports, the latest task of a contract or a budget line, the count of an incident, the title in a project's activity, the decision task of a
 // renewal, a task's images, and what the assistant reads and writes. Without the tasks
 // right the value is absent or null, and the assistant says that it is withheld; a Business
 // Contributor gets the tasks they take part in. The assistant writes a task on a record with the
@@ -39,6 +40,16 @@ async function run() {
   const { DashboardController } = require('../../dashboard/dashboard.controller');
   const { PortfolioProjectsController } = require('../../portfolio/portfolio-projects.controller');
   const { TasksController } = require('../../spend/tasks.controller');
+  const { TeamMemberConfigController } = require('../../portfolio/team-member-config.controller');
+  const { PortfolioWeeklyReportController } = require('../../portfolio/portfolio-weekly-report.controller');
+  const { PortfolioUpcomingReportController } = require('../../portfolio/portfolio-upcoming-report.controller');
+  const { PortfolioFlowReportController } = require('../../portfolio/portfolio-flow-report.controller');
+  const { PortfolioSteeringSummaryController } = require('../../portfolio/portfolio-steering-summary.controller');
+  const { PortfolioAssigneeAttentionController } = require('../../portfolio/portfolio-assignee-attention.controller');
+  const { PortfolioClassificationGapsController } = require('../../portfolio/portfolio-classification-gaps.controller');
+  const { PortfolioTimeLoggedReportController } = require('../../portfolio/portfolio-time-logged-report.controller');
+  const { PortfolioCapacityReportController } = require('../../portfolio/portfolio-capacity-report.controller');
+  const { PortfolioReportFilterValuesController } = require('../../portfolio/portfolio-report-filter-values.controller');
   const { renewalSourceRef } = require('../../contracts/contract-renewal');
   const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
   // The surface checks (tenant AI settings, provider, subscription) are not what this spec tests.
@@ -239,6 +250,136 @@ async function run() {
     assert.ok(!/(Mine|Latest) project/.test(JSON.stringify(withheldProject)), 'assistant, project: no task without the tasks right');
     assert.ok(withheldProject.fields_withheld?.some((note: { field: string }) => note.field === 'project_tasks'), 'assistant, project: said withheld');
     console.log('  the assistant reads the tasks of a record with the tasks right, and says when it does not: OK');
+
+    // Whether the page of a project's task may change it, as the project's task routes check it.
+    const projectsReader = await person('Projects reader', { portfolio_projects: 'reader', tasks: 'member' });
+    const changes = async (who: Person, title: string) => {
+      const [row] = await runner.query(`SELECT id FROM tasks WHERE tenant_id = $1 AND title = $2`, [tenantId, title]);
+      return (await app.get(TasksController).getOne(row.id, req(who))).can_contribute;
+    };
+    assert.deepEqual([await changes(both, 'Mine project'), await changes(contributor, 'Mine project')], [true, true], 'page of a project task: its contributors');
+    assert.equal(await changes(projectsReader, 'Mine project'), false, 'page of a project task: a reader of the projects');
+    // Given a task of a project they take no part in, a Business Contributor reads it.
+    await runner.query(`UPDATE tasks SET assignee_user_id = $2 WHERE tenant_id = $1 AND title = 'Latest project'`, [tenantId, outside.id]);
+    assert.equal(await changes(outside, 'Latest project'), false, 'page of a project task: a Business Contributor outside the project');
+    await runner.query(`UPDATE tasks SET assignee_user_id = NULL WHERE tenant_id = $1 AND title = 'Latest project'`, [tenantId]);
+    assert.equal(await changes(both, 'Standalone'), undefined, 'page of a task without a project: the tasks right decides');
+    console.log('  the page of a project task follows the right on the project: OK');
+
+    // The time a contributor logged: kept with its project, the task named to its readers.
+    const member = await insertId(runner, `INSERT INTO portfolio_team_member_configs (tenant_id, item_number, user_id) VALUES ($1, 1, $2)`, [tenantId, both.id]);
+    const taskIds: Record<string, string> = Object.fromEntries((await runner.query(`SELECT title, id FROM tasks WHERE tenant_id = $1`, [tenantId])).map((row: { title: string; id: string }) => [row.title, row.id]));
+    for (const title of ['Mine project', 'Standalone']) {
+      await runner.query(
+        `INSERT INTO task_time_entries (tenant_id, task_id, user_id, logged_by_id, hours, category, logged_at) VALUES ($1, $2, $3, $3, 2, 'it', now())`,
+        [tenantId, taskIds[title], both.id]);
+    }
+    const time = async (who: Person) => (await app.get(TeamMemberConfigController).listTimeEntries(member, req(who)))
+      .map((row: any) => [row.source_label, row.task_id !== null, row.project_id === project, Number(row.hours)])
+      .sort((a: any[], b: any[]) => Number(b[2]) - Number(a[2]));
+    assert.deepEqual(await time(both), [['Mine project', true, true, 2], ['Standalone', true, false, 2]], 'time: a reader of the tasks');
+    assert.deepEqual(await time(contributor), [['Mine project', true, true, 2], [null, false, false, 2]], 'time: a Business Contributor');
+    assert.deepEqual(await time(recordsOnly), [[null, false, true, 2], [null, false, false, 2]], 'time: without the tasks right, the time and the project');
+    // A task of a confidential incident is named to the people who see the incident.
+    await runner.query('SAVEPOINT confidential');
+    await runner.query(`UPDATE incidents SET confidential = true WHERE id = $1`, [incident]);
+    await runner.query(`UPDATE task_time_entries SET task_id = $2 WHERE tenant_id = $1 AND task_id = $3`, [tenantId, taskIds['Latest incident'], taskIds.Standalone]);
+    assert.deepEqual((await time(both))[1], [null, false, false, 2], 'time: a task of a confidential incident');
+    await runner.query(`UPDATE incidents SET owner_user_id = $2 WHERE id = $1`, [incident, both.id]);
+    assert.deepEqual((await time(both))[1], ['Latest incident', true, false, 2], 'time: to the owner of the incident');
+    await runner.query('ROLLBACK TO SAVEPOINT confidential');
+    console.log('  the time of a contributor names the tasks to their readers: OK');
+
+    // The portfolio reports: the tasks of the period, those falling due, those that stopped moving.
+    // In the project, a Business Contributor takes part in every task; outside it, in none.
+    await runner.query(`UPDATE tasks SET due_date = current_date + 1 WHERE tenant_id = $1 AND title IN ('Mine project', 'Standalone')`, [tenantId]);
+    await runner.query(`SAVEPOINT reports`);
+    const named = (read: unknown) => ['Mine project', 'Standalone'].filter((title) => JSON.stringify(read).includes(title));
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const period = { startDate: '2025-12-01', endDate: day(1), tz: 'UTC' };
+    for (const title of ['Mine project', 'Standalone']) {
+      await runner.query(
+        `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, user_id, created_at) VALUES ($1, 'tasks', $2, 'create', NULL, '{"status":"open"}'::jsonb, $3, '2026-01-01')`,
+        [tenantId, taskIds[title], both.id]);
+    }
+    // A request whose origin task changed over the period, and one whose origin task was deleted.
+    const request = await insertId(runner, `INSERT INTO portfolio_requests (tenant_id, item_number, name, requestor_id) VALUES ($1, $3, 'Request', $2)`, [tenantId, both.id, ++number]);
+    await runner.query(
+      `INSERT INTO audit_log (tenant_id, table_name, record_id, action, before_json, after_json, user_id, created_at)
+       VALUES ($1, 'portfolio_requests', $2, 'update', jsonb_build_object('origin_task_id', $3::text, 'origin_task', 'T-99: Deleted'), '{"origin_task_id":null,"origin_task":null}'::jsonb, $4, now())`,
+      [tenantId, request, taskIds.Standalone, both.id]);
+
+    const weekly = app.get(PortfolioWeeklyReportController);
+    const review = (who: Person, query: object = {}) => weekly.list({ ...period, ...query }, ctx(who));
+    const file = async (who: Person, query: object) => {
+      let content: any;
+      await weekly.export({ ...period, language: 'en', ...query }, ctx(who), req(who), { setHeader: () => undefined, send: (sent: unknown) => { content = sent; } } as any);
+      if (typeof content === 'string') return content;
+      return new AdmZip(content).getEntries().filter((entry: any) => entry.entryName.endsWith('.xml')).map((entry: any) => entry.getData().toString('utf8')).join('\n');
+    };
+    const denied = 'You do not have access to tasks.';
+    for (const query of [{}, { groupBy: 'person' }, { entities: 'task' }]) {
+      const label = JSON.stringify(query);
+      assert.deepEqual(named((await review(both, query)).tasks), ['Mine project', 'Standalone'], `review ${label}: a reader of the tasks`);
+      assert.deepEqual(named((await review(contributor, query)).tasks), ['Mine project'], `review ${label}: a Business Contributor`);
+      const without = await review(recordsOnly, query);
+      assert.deepEqual([without.tasks, 'byPerson' in without, named(without)], [null, false, []], `review ${label}: without the tasks right, no tasks section`);
+      for (const format of ['csv', 'xlsx']) {
+        assert.deepEqual(named(await file(both, { ...query, format })), ['Mine project', 'Standalone'], `review ${label}, ${format}: a reader of the tasks`);
+        assert.ok(!(await file(both, { ...query, format })).includes(denied), `review ${label}, ${format}: nothing withheld`);
+        assert.deepEqual(named(await file(contributor, { ...query, format })), ['Mine project'], `review ${label}, ${format}: a Business Contributor`);
+        const withheld = await file(recordsOnly, { ...query, format });
+        assert.deepEqual([named(withheld), withheld.includes(denied), withheld.includes('Tasks created')], [[], true, false], `review ${label}, ${format}: without the tasks right, one sentence`);
+      }
+    }
+    assert.ok(!(await file(recordsOnly, { entities: 'request', format: 'csv' })).includes(denied), 'review: a file without the tasks does not speak of them');
+    const origins = async (who: Person) => [named((await review(who, { entities: 'request' })).requests), (await file(who, { entities: 'request', format: 'csv' })).match(/Origin task: [^;"\n]*/g)];
+    assert.deepEqual(await origins(both), [['Standalone'], ['Origin task: T-99: Deleted → empty', 'Origin task: Standalone → empty']], 'review, origin task: a reader of the tasks');
+    for (const [name, who] of Object.entries({ contributor, recordsOnly })) {
+      assert.deepEqual(await origins(who), [[], ['Origin task: a task → empty', 'Origin task: a task → empty']], `review, origin task: ${name}`);
+    }
+    console.log('  the review of the period names the tasks to their readers, and says when it does not: OK');
+
+    const upcoming = async (who: Person) => (await app.get(PortfolioUpcomingReportController).getUpcoming({ tz: 'UTC' }, ctx(who))).tasks;
+    assert.deepEqual(named(await upcoming(both)), ['Mine project', 'Standalone'], 'deadlines: a reader of the tasks');
+    assert.deepEqual(named(await upcoming(contributor)), ['Mine project'], 'deadlines: a Business Contributor');
+    assert.equal(await upcoming(recordsOnly), null, 'deadlines: without the tasks right, no tasks block');
+    const flow = async (who: Person) => (await app.get(PortfolioFlowReportController).getFlowReport({ tz: 'UTC' }, ctx(who))).byStatus.tasks;
+    const [all, own, counted2] = [await flow(both), await flow(contributor), await flow(recordsOnly)];
+    assert.deepEqual([named(all.items), named(own.items), counted2.items], [['Mine project', 'Standalone'], ['Mine project'], null], 'flow: the stuck tasks named to their readers');
+    assert.deepEqual([own.total, counted2.total], [all.total, all.total], 'flow: the figures count every task');
+    console.log('  the deadlines and the flow name the tasks to their readers: OK');
+
+    // The other reports give figures only: no task is named, whoever reads them.
+    const sent = async (write: (res: any) => Promise<unknown>) => {
+      const parts: string[] = [];
+      const keep = (part: unknown) => { parts.push(String(part)); };
+      await write({ setHeader: () => undefined, set: () => undefined, write: keep, send: keep, end: (part?: unknown) => part && keep(part) });
+      return parts.join('');
+    };
+    const as = ctx(recordsOnly);
+    const capacity = app.get(PortfolioCapacityReportController);
+    const logged = app.get(PortfolioTimeLoggedReportController);
+    const figures: Record<string, () => unknown> = {
+      'steering-summary': () => app.get(PortfolioSteeringSummaryController).getSteeringSummary({ tz: 'UTC' }, as),
+      'attention-by-assignee': () => app.get(PortfolioAssigneeAttentionController).getAttentionByAssignee({ tz: 'UTC' }, as),
+      'classification-gaps': () => app.get(PortfolioClassificationGapsController).getClassificationGaps(as),
+      'time-logged': () => logged.getTimeLogged({ tz: 'UTC' }, as),
+      'time-logged/export': () => sent((res) => logged.exportTimeLogged({ tz: 'UTC', format: 'csv', language: 'en' }, as, res)),
+      'capacity-heatmap': () => capacity.getCapacityHeatmap(undefined, undefined, undefined, undefined, req(recordsOnly)),
+      'capacity-heatmap/contributor/:contributorId': () => capacity.getContributorBreakdown(both.id, undefined, req(recordsOnly)),
+      'capacity-heatmap/export': () => sent((res) => capacity.exportCapacityHeatmap({ format: 'csv', language: 'en' }, as, res)),
+      'filter-values': () => app.get(PortfolioReportFilterValuesController).list(as),
+      'weekly/filter-values': () => weekly.listFilterValues(as),
+    };
+    for (const [name, read] of Object.entries(figures)) {
+      const answer = await read();
+      const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+      assert.ok(text.length > 10, `${name} answers`);
+      assert.ok(!/(Mine|Latest) (project|contract)|Standalone|\bT-\d/.test(text), `${name}: figures, no task named`);
+    }
+    await runner.query(`ROLLBACK TO SAVEPOINT reports`);
+    console.log('  the other reports name no task: OK');
 
     // The task a request came from, as the request's page shows it.
     const origin = async (who: Person, task: { id: string; item_number: number }) => {

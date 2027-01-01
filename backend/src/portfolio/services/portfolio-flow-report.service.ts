@@ -22,6 +22,7 @@ import {
   ProjectDoneLeadTime,
   STUCK_THRESHOLD_DAYS,
   StuckItem,
+  TaskStatusTable,
 } from '../dto/flow-report.dto';
 import {
   normalizeIdList,
@@ -31,6 +32,8 @@ import {
   taskProjectTeamPredicates,
 } from './portfolio-report-filters';
 import { CLOSED_STATUSES } from './portfolio-weekly-report.service';
+import { idsInScope } from '../portfolio-linked-reads';
+import { RecordTasksRead } from '../../tasks/record-tasks-access';
 
 /**
  * Tasks only count when they are standalone or hang off a project, exactly like the steering
@@ -305,7 +308,8 @@ export class PortfolioFlowReportService {
       projectIds?: string[];
       teamIds?: string[];
     },
-    opts: { manager?: EntityManager },
+    /** `tasks`: what the person reads of the tasks. Left out, the tasks are counted, none is named. */
+    opts: { manager?: EntityManager; tasks?: RecordTasksRead },
   ): Promise<FlowReportResponse> {
     const manager = opts.manager;
     if (!manager) throw new Error('A tenant-bound EntityManager is required');
@@ -359,7 +363,9 @@ export class PortfolioFlowReportService {
     const taskAge = await this.taskAge(manager, tenantId, timeZone, endDate, filters);
     const requestAge = await this.createdAge(manager, 'requests', tenantId, timeZone, endDate, filters);
     const projectAge = await this.createdAge(manager, 'projects', tenantId, timeZone, endDate, filters);
-    const taskStatuses = await this.byStatus(manager, 'tasks', tenantId, timeZone, endDate, filters);
+    const taskStatuses = await this.readableItems(
+      manager, await this.byStatus(manager, 'tasks', tenantId, timeZone, endDate, filters), opts.tasks ?? null,
+    );
     const requestStatuses = await this.byStatus(manager, 'requests', tenantId, timeZone, endDate, filters);
     const projectStatuses = await this.byStatus(manager, 'projects', tenantId, timeZone, endDate, filters);
 
@@ -860,6 +866,13 @@ export class PortfolioFlowReportService {
     }
 
     return { rows: [...byStatus.values()], total };
+  }
+
+  /** The stuck tasks are named to the people who read them; the figures count every task. */
+  private async readableItems(manager: EntityManager, table: ByStatusTable, tasks: RecordTasksRead): Promise<TaskStatusTable> {
+    if (!tasks) return { ...table, items: null };
+    const readable = await idsInScope(manager, 'tasks', table.items.map((item) => item.id), tasks.scope);
+    return { ...table, items: table.items.filter((item) => readable.has(item.id)) };
   }
 
   /**

@@ -73,7 +73,7 @@ async function run() {
   const report = await svc.getReport(
     tenantId,
     { taskDays: 7, projectDays: 60, requestDays: 14, timeZone: 'Pacific/Auckland' },
-    { manager: plain.manager },
+    { tasks: {}, manager: plain.manager },
   );
   const expectedAsOf = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Auckland',
@@ -84,8 +84,8 @@ async function run() {
   assert.equal(report.asOf, expectedAsOf, 'today is read in the viewer zone');
   assert.equal(plain.calls.size, 5, 'one statement per block');
 
-  assert.equal(report.tasks.horizonDays, 7);
-  assert.equal(daysBetween(report.asOf, report.tasks.until), 7);
+  assert.equal(report.tasks!.horizonDays, 7);
+  assert.equal(daysBetween(report.asOf, report.tasks!.until), 7);
   assert.equal(report.projectEnds.horizonDays, 60);
   assert.equal(daysBetween(report.asOf, report.projectEnds.until), 60);
   assert.equal(report.projectStarts.until, report.projectEnds.until, 'starts share the project horizon');
@@ -104,7 +104,7 @@ async function run() {
   assert.deepEqual(tasks.params.slice(1, 4), [
     ['open', 'in_progress', 'pending', 'in_testing'],
     report.asOf,
-    report.tasks.until,
+    report.tasks!.until,
   ]);
   assert.ok(tasks.sql.includes('t.due_date BETWEEN $3::date AND $4::date'), 'due days are an inclusive window');
   assert.ok(tasks.sql.includes('s.due_date < $3::date'), 'late tasks are those due before today');
@@ -150,7 +150,7 @@ async function run() {
   await svc.getReport(
     tenantId,
     { timeZone: 'Europe/Paris', projectIds: ['p-1'], teamIds: ['team-1'] },
-    { manager: filtered.manager },
+    { tasks: {}, manager: filtered.manager },
   );
   const ft = filtered.calls.get('tasks')!;
   assert.ok(ft.sql.includes("t.related_object_type = 'project' AND t.related_object_id::text = ANY($5::text[])"));
@@ -220,16 +220,16 @@ async function run() {
       },
     ],
   });
-  const full = await svc.getReport(tenantId, { timeZone: 'Europe/Paris' }, { manager: withRows.manager });
-  assert.equal(full.tasks.overdueCount, 4);
-  assert.deepEqual(full.tasks.rows.map((row) => row.ref), ['T-12', 'T-13']);
-  assert.equal(full.tasks.rows[0].itemPath, '/portfolio/tasks/T-12/overview');
-  assert.deepEqual(full.tasks.rows[0].project, {
+  const full = await svc.getReport(tenantId, { timeZone: 'Europe/Paris' }, { tasks: {}, manager: withRows.manager });
+  assert.equal(full.tasks!.overdueCount, 4);
+  assert.deepEqual(full.tasks!.rows.map((row) => row.ref), ['T-12', 'T-13']);
+  assert.equal(full.tasks!.rows[0].itemPath, '/portfolio/tasks/T-12/overview');
+  assert.deepEqual(full.tasks!.rows[0].project, {
     ref: 'PRJ-3',
     name: 'Cellar probes',
     itemPath: '/portfolio/projects/PRJ-3/summary',
   });
-  assert.equal(full.tasks.rows[1].project, null);
+  assert.equal(full.tasks!.rows[1].project, null);
   assert.equal(full.projectEnds.passedCount, 2);
   assert.deepEqual(full.projectEnds.rows, []);
   assert.equal(full.pendingRequests.rows[0].ref, 'REQ-7');

@@ -10,8 +10,9 @@ import { TaskReachScan } from './task-reach';
 
 // The tasks of a record are read and changed with two rights, the record's and the tasks'
 // (`record-tasks-access.ts`). A route serves them when its address names tasks, when it calls a
-// service of the tasks, or when a read under a record's address queries them (`task-reach.ts`),
-// whatever its name. The Tasks page's own routes (`/tasks`) are left out. Such a route either
+// service of the tasks, or when a read queries them (`task-reach.ts`), whatever its name. Every
+// portfolio report is checked too, as reports speak of all the work. The Tasks page's own routes
+// (`/tasks`) are left out. Such a route either
 // - carries `@RecordTasksRoute(record, action)`: the record of its address, `read` for a GET only,
 //   and `recordTasksScope` for the tasks it finds (a creation finds none);
 // - or shows them within the record itself, on what `recordTasksRead` says the person reads;
@@ -27,9 +28,20 @@ const EXEMPT: Array<{ route: RegExp; reason: string }> = [
   { route: / \/(applications|assets)\/:id\/(relations(\/|$)|relations-tab$)/, reason: 'the Relations tab: a section per module the person reads, in their participation (`buildRelationsAccess`)' },
   { route: / \/\S+\/:id\/knowledge-context$/, reason: 'the documents of the linked records, each family on its own right' },
   { route: / \/\S+\/:id\/integrated-documents\/:slotKey$/, reason: 'a document: its links follow the right of each family' },
-  { route: / \/portfolio\/projects\/:id\/costs$/, reason: 'amounts computed from the time spent, which name no task' },
+  { route: / \/portfolio\/(projects|requests)\/:id\/costs$/, reason: 'amounts computed from the time spent, which name no task' },
   { route: / \/(budget-lines|spend-items)\/:id\/change-type\/check$/, reason: 'the number of tasks a change of type carries, shown before the change' },
+  { route: / \/portfolio\/reports\/(steering-summary|attention-by-assignee|classification-gaps)$/, reason: 'figures: numbers of tasks, none named' },
+  { route: / \/portfolio\/reports\/time-logged(\/export)?$/, reason: 'figures: the hours per person and month, no task named' },
+  { route: / \/portfolio\/reports\/capacity-heatmap(\/|$)/, reason: 'the load of the projects: no task is read' },
+  { route: / \/portfolio\/reports\/(weekly\/)?filter-values$/, reason: 'the values of the filters: projects, teams and settings' },
+  { route: / \/dashboard\/(my-contribution-projects|time-summary)$/, reason: 'figures: the number of tasks and the hours of the person, per project' },
+  { route: / \/portfolio\/requests\/:id$/, reason: 'the origin task, on the tasks right and in the participation (`linked.reads.tasks`, `taskScope`)' },
+  { route: / \/knowledge\/(relation-options\/:entity|:idOrRef)$/, reason: 'the links of a document: each family on its own right (`unreadableRelationFamilies`)' },
+  { route: / \/audit-logs(\/|$)/, reason: 'the audit log, on its own right: the query only leaves out the tasks of confidential incidents' },
 ];
+
+/** The portfolio reports. */
+const REPORT = /^\/portfolio\/reports\//;
 
 /** The records whose tasks a route may serve, by the start of the address. */
 const RECORDS: Array<[RegExp, TaskRecord]> = [
@@ -52,6 +64,8 @@ const SERVED = [
   // Found by what they do, not by their address.
   'GET /contracts', 'GET /contracts/:id', 'GET /contracts/:id/renewal', 'POST /contracts/:id/renewal/renew',
   'GET /incidents', 'GET /incidents/:id', 'GET /incidents/:id/report',
+  'GET /portfolio/team-members/:id/time-entries',
+  'GET /portfolio/reports/weekly', 'GET /portfolio/reports/weekly/export', 'GET /portfolio/reports/upcoming', 'GET /portfolio/reports/flow',
 ];
 
 const namesTasks = (address: string) => /\/[^/]*\btasks?\b[^/]*/i.test(address);
@@ -72,7 +86,7 @@ function run() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const target = require(backendPath('src', file))[className]?.prototype?.[method];
     const meta: RecordTasksMeta | undefined = target && Reflect.getMetadata(RECORD_TASKS_KEY, target);
-    const serves = namesTasks(address) || !!meta || reach?.by === 'service' || (reach?.by === 'query' && verb === 'GET' && !!record);
+    const serves = namesTasks(address) || !!meta || reach?.by === 'service' || (verb === 'GET' && (reach?.by === 'query' || REPORT.test(address)));
     if (!serves) continue;
     found.add(route);
     const exempt = EXEMPT.filter((entry) => entry.route.test(route));
@@ -84,7 +98,7 @@ function run() {
     const text = scan.ownText(className, method);
     if (!meta) {
       if (namesTasks(address)) refuse('without @RecordTasksRoute');
-      else if (!/\brecordTasksRead\s*\(/.test(text)) refuse(`reaches the tasks (${reach?.last}) without @RecordTasksRoute or recordTasksRead`);
+      else if (!/\brecordTasksRead\s*\(/.test(text)) refuse(`reaches the tasks (${reach?.last ?? 'a report'}) without @RecordTasksRoute or recordTasksRead`);
       continue;
     }
     const guards: unknown[] = Reflect.getMetadata(GUARDS_METADATA, target) ?? [];

@@ -15,6 +15,7 @@ import {
 } from './portfolio-report-filters';
 import { HTML_TAGS } from '../../common/text-scan';
 import { hoursToDays } from '../utils/time-units';
+import { RecordTasksRead, taskReadCondition } from '../../tasks/record-tasks-access';
 
 export type WeeklyReportQuery = {
   tenantId: string;
@@ -69,13 +70,15 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
  * `true` / `false`, a list as its item count, a text in plain words cut at 60 characters, and a
  * reference as the name of what it points to (`''` when that record no longer exists). `null`
  * is an empty value. A coded column (`CODED_VALUES`) travels as a text holding its code: the
- * screen and the export each put it in words.
+ * screen and the export each put it in words. A task the person does not read is not named:
+ * `taskHidden`, and the values that are not empty read "a task".
  */
 export type WeeklyFieldChange = {
   key: string;
   before: string | null;
   after: string | null;
   kind: WeeklyChangeKind;
+  taskHidden?: true;
 };
 
 /** What changed on an item during the period, for the "modified" lists. */
@@ -188,7 +191,8 @@ type ProjectLists = WeeklyLists<WeeklyProjectRow> & { roadmapValidations?: Roadm
 export type WeeklyReportResult = {
   requests: WeeklyLists<WeeklyRequestRow>;
   projects: ProjectLists;
-  tasks: WeeklyLists<WeeklyTaskRow>;
+  /** `null`: the person does not read the tasks, which is not "none". */
+  tasks: WeeklyLists<WeeklyTaskRow> | null;
   byPerson?: WeeklyByPerson;
 };
 
@@ -199,7 +203,8 @@ export type WeeklyFilterValues = {
   taskTypes: Array<{ id: string; name: string; code: string | null }>;
 };
 
-type ServiceOpts = { manager?: EntityManager };
+/** `tasks`: what the person reads of the tasks (`recordTasksRead`). Left out, no task is named. */
+type ServiceOpts = { manager?: EntityManager; tasks?: RecordTasksRead };
 
 type ExportResult<TContent> = {
   filename: string;
@@ -295,6 +300,9 @@ const REF_TABLES: Record<string, RefTable> = {
   converted_to_project_id: namedTable('portfolio_projects'),
   converted_to_request_id: namedTable('portfolio_requests'),
 };
+
+/** The label of a request's origin task, written beside the request when that task is deleted. */
+const DELETED_ORIGIN_TASK_KEY = 'origin_task';
 
 /** The words and the language of one export: the screen's (`WEEKLY_EXPORT_LABELS`). */
 type ExportWords = {
@@ -437,9 +445,10 @@ const exportFigure = (value: string, language: CsvLanguage): string =>
  * yes or no, a count of items, a day or a quantity the language's way, a code in words (as stored when unknown),
  * a task type as its own column shows it.
  */
-const formatExportChangeValue = ({ key, kind }: WeeklyFieldChange, value: string | null, words: ExportWords): string => {
+const formatExportChangeValue = ({ key, kind, taskHidden }: WeeklyFieldChange, value: string | null, words: ExportWords): string => {
   const { labels, language } = words;
   if (value === null) return labels.values.empty;
+  if (taskHidden) return labels.values.task;
   if (kind === 'ref' && value === '') return labels.values.unknown;
   if (key === 'task_type_id') {
     return taskTypeCell({ taskTypeName: value, taskTypeCode: words.taskTypeCodes.get(value) ?? null }, words) ?? value;
@@ -627,16 +636,16 @@ export class PortfolioWeeklyReportService {
     const projects: ProjectLists = covers(query, 'project')
       ? await this.fetchProjectLists(query, opts)
       : emptyLists<WeeklyProjectRow>();
-    const { lists: tasks, entries } = covers(query, 'task')
-      ? await this.fetchTaskLists(query, opts)
-      : { lists: emptyLists<WeeklyTaskRow>(), entries: [] as TaskEntry[] };
+    const entries: TaskEntry[] = [];
+    let tasks: WeeklyReportResult['tasks'] = opts?.tasks ? emptyLists<WeeklyTaskRow>() : null;
+    if (tasks && covers(query, 'task')) tasks = await this.fetchTaskLists(query, entries, opts);
     // The by-person lists share these row objects: resolving here names them there too.
     await this.resolveChangeRefs(
       query.tenantId,
-      [...requests.modified, ...projects.modified, ...tasks.modified],
+      [...requests.modified, ...projects.modified, ...(tasks?.modified ?? [])],
       opts,
     );
-    if (query.groupBy !== 'person') return { requests, projects, tasks };
+    if (query.groupBy !== 'person' || !tasks) return { requests, projects, tasks };
 
     const byPerson = await this.buildByPerson(query, entries, opts);
     return { requests, projects, tasks, byPerson };
@@ -742,7 +751,7 @@ export class PortfolioWeeklyReportService {
    */
   async exportCsv(query: WeeklyReportQuery, opts?: ServiceOpts & { language?: CsvLanguage }): Promise<ExportResult<string>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
-    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks?.modified ?? [], opts));
     const { labels, language } = words;
     const listIndex = { created: 0, modified: 1, closed: 2 } as const;
 
@@ -785,6 +794,9 @@ export class PortfolioWeeklyReportService {
 
     if (!covers(query, 'task')) {
       // No task block at all.
+    } else if (!tasks) {
+      if (lines.length > 0) lines.push('');
+      addRow([labels.tasksDenied]);
     } else if (byPerson) {
       addBlock(
         labels.tasksByPerson,
@@ -814,12 +826,14 @@ export class PortfolioWeeklyReportService {
   ): Promise<ExportResult<Buffer>> {
     const { requests, projects, tasks, byPerson } = await this.list(query, opts);
     // The words and the days of the screen language, as in the CSV.
-    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks.modified, opts));
+    const words = wordsOf(opts?.language, await this.fetchTaskTypeCodes(query.tenantId, tasks?.modified ?? [], opts));
     const { labels } = words;
     const eventLabel = labels.lists;
     const listKeys = ['created', 'modified', 'closed'] as const;
 
-    const taskSheet: XlsxSheetConfig = byPerson
+    const taskSheet: XlsxSheetConfig = !tasks
+      ? { name: labels.sheets.task, headers: [labels.tasksDenied], rows: [] }
+      : byPerson
       ? {
           name: labels.sheets.task,
           headers: this.personTaskHeaders(words),
@@ -1387,12 +1401,14 @@ export class PortfolioWeeklyReportService {
     return lists;
   }
 
+  /** The tasks the person reads, by list; `entries` receives each row with who carried it. */
   private async fetchTaskLists(
     query: WeeklyReportQuery,
+    entries: TaskEntry[],
     opts?: ServiceOpts,
-  ): Promise<{ lists: WeeklyLists<WeeklyTaskRow>; entries: TaskEntry[] }> {
+  ): Promise<WeeklyLists<WeeklyTaskRow>> {
     const mg = opts?.manager;
-    if (!mg) return { lists: { created: [], modified: [], closed: [] }, entries: [] };
+    if (!mg) return emptyLists<WeeklyTaskRow>();
 
     const byPerson = query.groupBy === 'person';
     const sqlParams = this.baseParams(query, CLOSED_STATUSES.tasks);
@@ -1411,6 +1427,7 @@ export class PortfolioWeeklyReportService {
       [
         `(t.related_object_type IS NULL OR t.related_object_type = 'project')`,
         ...taskProjectTeamPredicates(sqlParams, 't', query),
+        taskReadCondition(opts?.tasks ?? null, 't', sqlParams),
       ],
     );
 
@@ -1477,8 +1494,7 @@ export class PortfolioWeeklyReportService {
       sqlParams,
     );
 
-    const entries: TaskEntry[] = [];
-    const lists = this.bucket(rows, (row, listKey) => {
+    return this.bucket(rows, (row, listKey) => {
       const built: WeeklyTaskRow = {
         taskId: row.record_id,
         ...this.commonFields(row, listKey, 'T', '/portfolio/tasks', 'overview', timeZone),
@@ -1490,8 +1506,6 @@ export class PortfolioWeeklyReportService {
       entries.push({ row: built, listKey, raw: row });
       return built;
     });
-
-    return { lists, entries };
   }
 
   /* ---------------------------------------------------------------- */
@@ -1702,15 +1716,23 @@ export class PortfolioWeeklyReportService {
   /**
    * Swap the ids of the changed references for names. The ids are collected per table over
    * every row, then each table is read once: one statement per table, never one per row. An id
-   * whose record is gone reads as `''`, which the screen and the export show as unknown.
+   * whose record is gone reads as `''`, which the screen and the export show as unknown. A task
+   * the person does not read is not named, nor a deleted one unless they read every task.
    */
   private async resolveChangeRefs(
     tenantId: string,
     rows: WeeklyRowCommon[],
     opts?: ServiceOpts,
   ): Promise<void> {
-    const refs = rows
-      .flatMap((row) => row.changes?.fields ?? [])
+    const fields = rows.flatMap((row) => row.changes?.fields ?? []);
+    const hideTask = (field: WeeklyFieldChange) => {
+      field.taskHidden = true;
+      if (field.before !== null) field.before = '';
+      if (field.after !== null) field.after = '';
+    };
+    const reads = opts?.tasks ?? null;
+    if (!reads || reads.scope) fields.filter((field) => field.key === DELETED_ORIGIN_TASK_KEY).forEach(hideTask);
+    const refs = fields
       .filter((field) => field.kind === 'ref' && REF_TABLES[field.key]);
     if (refs.length === 0) return;
 
@@ -1728,24 +1750,31 @@ export class PortfolioWeeklyReportService {
 
     const mg = opts?.manager;
     const names = new Map<RefTable, Map<string, string>>();
+    const hiddenTasks = new Set<string>();
     // One connection in the request's transaction: the reference reads run one after the other.
     for (const [table, ids] of idsByTable) {
       const byId = new Map<string, string>();
       names.set(table, byId);
       if (!mg || ids.size === 0) continue;
-      const found: Array<{ id: string; name: string | null }> = await mg.query(
+      const params: unknown[] = [tenantId, Array.from(ids)];
+      const isTask = table === REF_TABLES.origin_task_id;
+      const found: Array<{ id: string; name: string | null; readable?: boolean }> = await mg.query(
         `
-        SELECT r.id::text AS id, ${table.nameSql('r')} AS name
+        SELECT r.id::text AS id, ${table.nameSql('r')} AS name${isTask ? `, ${taskReadCondition(reads, 'r', params)} AS readable` : ''}
         FROM ${table.table} r
         WHERE r.tenant_id = $1
           AND r.id::text = ANY($2::text[])
         `,
-        [tenantId, Array.from(ids)],
+        params,
       );
-      found.forEach((row) => byId.set(row.id, row.name ?? ''));
+      found.forEach((row) => {
+        byId.set(row.id, row.name ?? '');
+        if (isTask && row.readable !== true) hiddenTasks.add(row.id);
+      });
     }
 
     refs.forEach((field) => {
+      if (hiddenTasks.has(field.before ?? '') || hiddenTasks.has(field.after ?? '')) return hideTask(field);
       const byId = names.get(REF_TABLES[field.key]);
       if (field.before) field.before = byId?.get(field.before) ?? '';
       if (field.after) field.after = byId?.get(field.after) ?? '';

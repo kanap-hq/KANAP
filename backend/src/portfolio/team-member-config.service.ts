@@ -15,6 +15,7 @@ import { UsersService } from '../users/users.service';
 import { givenMembership, type MembershipPair, settleRecordMembership } from '../common/record-membership';
 import { deletePersonRate } from './portfolio-cost-rates.service';
 import { hoursToDays } from './utils/time-units';
+import { RecordTasksRead, taskReadCondition } from '../tasks/record-tasks-access';
 
 /** A contributor's default stream belongs to their default category (`common/record-membership.ts`). */
 const DEFAULT_STREAM_PAIR: MembershipPair = { kind: 'stream', child: 'default_stream_id', parent: 'default_category_id' };
@@ -633,22 +634,28 @@ export class TeamMemberConfigService {
     };
   }
 
-  async listTimeEntries(id: string, opts?: { manager?: EntityManager }) {
+  /**
+   * The time a contributor logged. `tasks`: what the person reads of the tasks; the time of another
+   * task keeps its project and says neither its title nor its id (`source_label` null).
+   */
+  async listTimeEntries(id: string, opts?: { manager?: EntityManager; tasks?: RecordTasksRead }) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(TeamMemberConfig);
 
     const config = await repo.findOne({ where: { id } });
     if (!config) throw new NotFoundException('Team member config not found');
 
+    const params: unknown[] = [config.tenant_id, config.user_id];
+    const taskRead = taskReadCondition(opts?.tasks ?? null, 't', params);
     const rows = await mg.query(
       `SELECT *
        FROM (
          SELECT
            tte.id,
            'task'::text AS source_type,
-           tte.task_id,
+           CASE WHEN ${taskRead} THEN tte.task_id END AS task_id,
            CASE WHEN t.related_object_type = 'project' THEN t.related_object_id ELSE NULL END AS project_id,
-           COALESCE(NULLIF(t.title, ''), 'Task') AS source_label,
+           CASE WHEN ${taskRead} THEN COALESCE(NULLIF(t.title, ''), 'Task') END AS source_label,
            tte.category,
            tte.hours,
            tte.user_id,
@@ -660,7 +667,7 @@ export class TeamMemberConfigService {
            tte.notes,
            tte.logged_at
          FROM task_time_entries tte
-         JOIN tasks t ON t.id = tte.task_id
+         JOIN tasks t ON t.id = tte.task_id AND t.tenant_id = tte.tenant_id
          LEFT JOIN users u ON u.id = tte.user_id
          LEFT JOIN users lb ON lb.id = tte.logged_by_id
          WHERE tte.tenant_id = $1
@@ -692,7 +699,7 @@ export class TeamMemberConfigService {
            AND pte.user_id = $2
        ) all_entries
        ORDER BY all_entries.logged_at DESC, all_entries.id DESC`,
-      [config.tenant_id, config.user_id],
+      params,
     );
 
     return rows;
