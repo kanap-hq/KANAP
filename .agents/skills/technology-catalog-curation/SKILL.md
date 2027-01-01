@@ -251,8 +251,5 @@ this skill. Subagents return it as text: the lead saves it.
   trains up to 8.2 carry their extended dates on every row: map that row directly.
 - **Oracle:** Lifetime Support Policy PDFs per product family; month only; GA can be a range;
   footnotes override cells. A new edition can shorten a published date (WebLogic 15.x, December 2026).
-- **KEV coverage:** `kev-coverage.mjs` stops when CVE.org answers 404 for a CVE that CISA lists before
-  its record is published. Download the KEV file, remove that CVE, pass the file with `--kev`, and give
-  the figure with the CVE left out.
 - **IBM WebSphere:** one support page per version; no planned end for 8.5 and 9.0; Liberty has no
   end date by policy.

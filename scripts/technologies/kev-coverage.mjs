@@ -15,8 +15,9 @@
 // CVE therefore come from two public sources, without a database: the NVD, which returns every KEV
 // CVE in one page (`hasKev`), then CVE.org for the CVE whose CPE products are not in the catalog.
 // `--kev` and `--nvd` read a file already downloaded. Set NVD_API_KEY to send it to the NVD; it is
-// never logged. A CVE.org record that cannot be read stops the run: a missing name would lower the
-// figure in silence. `--no-cve-org` measures on the CPE alone, and the output says so.
+// never logged. CISA can list a CVE before its record is published (CVE.org answers 404): it is left
+// out of the figure, and the output names it. Any other CVE.org record that cannot be read stops the
+// run: a missing name would lower the figure in silence. `--no-cve-org` measures on the CPE alone, and the output says so.
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -126,7 +127,7 @@ async function readJson(url, headers = {}) {
     try {
       const response = await fetch(url, { headers: { accept: 'application/json', ...headers }, signal: AbortSignal.timeout(120_000) });
       if (response.ok) return await response.json();
-      failure = new Error(`${url}: HTTP ${response.status}`);
+      failure = Object.assign(new Error(`${url}: HTTP ${response.status}`), { status: response.status });
       if (response.status < 500 && ![403, 408, 429].includes(response.status)) attempt = 3;
     } catch (error) {
       failure = error;
@@ -136,9 +137,28 @@ async function readJson(url, headers = {}) {
   }
 }
 
+/** The CVE.org names of each CVE, and the CVE whose record is not published yet (404). */
+async function readCveOrg(ids) {
+  const names = new Map();
+  const unpublished = [];
+  const queue = [...ids];
+  await Promise.all(Array.from({ length: CVE_ORG_PARALLEL }, async () => {
+    for (let id = queue.shift(); id; id = queue.shift()) {
+      try {
+        names.set(id, cveOrgNames(await readJson(`${CVE_ORG_URL}/${id}`)));
+      } catch (error) {
+        if (error?.status !== 404) throw error;
+        unpublished.push(id);
+      }
+    }
+  }));
+  return { names, unpublished: unpublished.sort() };
+}
+
 const readFile = (file) => JSON.parse(readFileSync(resolve(file), 'utf8'));
 
-async function main(argv) {
+/** Measures the coverage and returns the text to print. */
+export async function main(argv) {
   const value = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const since = value('--since') ?? '2024';
   const { products } = readFile(value('--catalog') ?? CATALOG);
@@ -151,29 +171,30 @@ async function main(argv) {
   for (const { cveID } of kev) if (!found.has(cveID)) found.set(cveID, { cpe: [], names: [] });
 
   const cveOrg = !argv.includes('--no-cve-org');
+  let unpublished = [];
   if (cveOrg) {
     const index = catalogIndex(products);
-    const queue = kev.map((item) => item.cveID).filter((id) => !index.entriesOf(found.get(id)).length);
-    await Promise.all(Array.from({ length: CVE_ORG_PARALLEL }, async () => {
-      for (let id = queue.shift(); id; id = queue.shift()) found.get(id).names = cveOrgNames(await readJson(`${CVE_ORG_URL}/${id}`));
-    }));
+    const read = await readCveOrg(kev.map((item) => item.cveID).filter((id) => !index.entriesOf(found.get(id)).length));
+    for (const [id, names] of read.names) found.get(id).names = names;
+    unpublished = read.unpublished;
   }
 
-  const result = coverage(kev, products, found);
+  const result = coverage(kev.filter((item) => !unpublished.includes(item.cveID)), products, found);
   if (argv.includes('--json')) {
-    process.stdout.write(`${JSON.stringify({ since, cve_org: cveOrg, entries: products.length, ...result }, null, 2)}\n`);
-    return;
+    return `${JSON.stringify({ since, cve_org: cveOrg, entries: products.length, unpublished: unpublished.length, unpublished_cves: unpublished, ...result }, null, 2)}\n`;
   }
   const top = Number(value('--top') ?? 50);
-  process.stdout.write(`${result.covered} of ${result.total} exploited vulnerabilities since ${since} concern a product of the catalog: ${result.percent} % (${products.length} entries${cveOrg ? '' : ', CPE only'}).\n`);
-  process.stdout.write(`${result.missing.length} products are missing${result.missing.length > top ? `, the first ${top}` : ''}:\n`);
+  let text = `${result.covered} of ${result.total} exploited vulnerabilities since ${since} concern a product of the catalog: ${result.percent} % (${products.length} entries${cveOrg ? '' : ', CPE only'}).\n`;
+  if (unpublished.length) text += `Left out, no record published at CVE.org yet: ${unpublished.length} (${unpublished.join(', ')}).\n`;
+  text += `${result.missing.length} products are missing${result.missing.length > top ? `, the first ${top}` : ''}:\n`;
   for (const row of result.missing.slice(0, top)) {
-    process.stdout.write(`${String(row.cves.length).padStart(4)}  ${row.vendor} | ${row.product}  [${row.cpe.slice(0, 3).join(' ')}]\n`);
+    text += `${String(row.cves.length).padStart(4)}  ${row.vendor} | ${row.product}  [${row.cpe.slice(0, 3).join(' ')}]\n`;
   }
+  return text;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).catch((error) => {
+  main(process.argv.slice(2)).then((text) => process.stdout.write(text)).catch((error) => {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n`);
     process.exit(1);
   });
