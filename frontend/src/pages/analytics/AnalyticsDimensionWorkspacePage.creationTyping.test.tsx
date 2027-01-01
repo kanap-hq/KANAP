@@ -187,4 +187,27 @@ describe('AnalyticsDimensionWorkspacePage typing while the dimension is created'
     await until(() => { if (updatesWith('code', 'nature-2').length === 0) throw new Error(`updates: ${JSON.stringify(mocked.updateAnalyticsAxis.mock.calls)}`); });
     expect(updatesWith('code', 'nature-2')).toHaveLength(1);
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the dimension is written, and saves the rest', async () => {
+    mocked.updateAnalyticsAxis.mockImplementation(async (_id: string, body: object) => {
+      if ('code' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'code' } } };
+      server = { ...server, ...body };
+      return server;
+    });
+    const { finish } = await startWrite();
+    const other = screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD });
+    pressInto(other);
+    fireEvent.change(other, { target: { value: 'What the money buys' } });
+    fireEvent.blur(other);
+    const field = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD });
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'nature-2' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('analytics.fields.code', { selector: PAGE_FIELD });
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('nature-2');
+    expect(screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD })).toHaveValue('What the money buys');
+  });
 });

@@ -42,4 +42,22 @@ describe('saveEditsSince', () => {
       save: async () => { throw new Error('refused'); },
     })).rejects.toThrow('refused');
   });
+
+  it('saves each field alone when the record refuses them together, and names the one it refuses', async () => {
+    const sent: Form = { name: 'Paris', city: null, note: null };
+    const saved: unknown[] = [];
+    const refused: unknown[] = [];
+    await saveEditsSince({
+      sent,
+      now: () => ({ name: 'Taken', city: 'Lyon', note: 'x' }),
+      fields: ['name', 'city', 'note'],
+      save: async (edits) => {
+        if (edits.name === 'Taken') throw new Error('taken');
+        saved.push(edits);
+      },
+      refuse: (error, field) => { refused.push([field, (error as Error).message]); },
+    });
+    expect(refused).toEqual([['name', 'taken']]);
+    expect(saved).toEqual([{ city: 'Lyon' }, { note: 'x' }]);
+  });
 });

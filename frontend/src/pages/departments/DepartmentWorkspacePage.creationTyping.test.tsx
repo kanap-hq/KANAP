@@ -152,5 +152,23 @@ describe('DepartmentWorkspacePage typing while the department is created', () =>
     fireEvent.click(screen.getByRole('button', { name: 'pick company' }));
     expect(markedLabels()).toEqual([]);
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the department is written', async () => {
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('description' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'description' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { finish } = await startWrite();
+    const field = screen.getByLabelText('departments.fields.description', { selector: PAGE_FIELD });
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'Accounting' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('departments.fields.description', { selector: PAGE_FIELD });
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('Accounting');
+  });
 });
 

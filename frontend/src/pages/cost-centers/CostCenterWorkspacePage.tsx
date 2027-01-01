@@ -109,10 +109,12 @@ export default function CostCenterWorkspacePage() {
   const [pendingKind, setPendingKind] = React.useState<CostCenterKind | null>(null);
 
   React.useEffect(() => {
+    // The draft's refusals stay on the record it became.
+    if (fromDraft) return;
     setErrors({});
     setPageError(null);
     setPendingKind(null);
-  }, [id]);
+  }, [fromDraft, id]);
 
   const listContext = React.useMemo(() => {
     const sp = new URLSearchParams();
@@ -148,6 +150,14 @@ export default function CostCenterWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['cost-centers-ids'] });
   }, [queryClient]);
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: CostCenterField | 'status') => {
+    const message = getApiErrorMessage(e, t, t('costCenters.messages.saveFailed'));
+    const target = refusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    if (target === 'name') setPageError(message);
+    else setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: CostCenterPatch, field: CostCenterField): Promise<boolean> => {
       if (isCreate) {
@@ -167,10 +177,7 @@ export default function CostCenterWorkspacePage() {
           return true;
         } catch (e) {
           if (currentIdRef.current !== recordId) return false;
-          const message = getApiErrorMessage(e, t, t('costCenters.messages.saveFailed'));
-          const target = refusalField(e) ?? field;
-          if (target === 'name') setPageError(message);
-          else setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
           return false;
         }
       };
@@ -178,7 +185,7 @@ export default function CostCenterWorkspacePage() {
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [afterWrite, canEdit, data?.id, isCreate, queryClient, t],
+    [afterWrite, canEdit, data?.id, isCreate, queryClient, showRefusal],
   );
 
   const effectiveKind: CostCenterKind | undefined = pendingKind ?? data?.kind;
@@ -340,19 +347,18 @@ export default function CostCenterWorkspacePage() {
         // draft was sent (the next field, while the cost center was written): saved on the cost center.
         const createdKey = ['cost-centers', 'detail', created.id] as const;
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => getCostCenter(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent: form,
-            now: draftAsSent,
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              queryClient.setQueryData(createdKey, await updateCostCenter(created.id, edits));
-              afterWrite();
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('costCenters.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent: form,
+          now: draftAsSent,
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            // A type is saved with its company.
+            const withCompany = 'kind' in edits ? { company_id: draftAsSent().company_id } : {};
+            queryClient.setQueryData(createdKey, await updateCostCenter(created.id, { ...edits, ...withCompany }));
+            afterWrite();
+          },
+          refuse: showRefusal,
+        });
         return { id: created.id, token: created.creation_token, path: `${LIST_PATH}/${created.id}/overview${listContext ? `?${listContext}` : ''}` };
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('costCenters.messages.createFailed'));
@@ -506,7 +512,7 @@ function DescriptionField({
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled ? undefined : ''}>
       <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 }}>

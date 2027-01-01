@@ -85,4 +85,14 @@ describe('useFieldDraft', () => {
     act(() => { result.current.onBlur(); });
     expect(result.current.draft).toBe('ab');
   });
+
+  it('keeps the text of a draft the record refused, and follows another record again', () => {
+    const { result, rerender } = renderHook(({ value, refused }) => useFieldDraft(value, undefined, refused), {
+      initialProps: { value: 'typed', refused: true },
+    });
+    rerender({ value: 'stored', refused: true });
+    expect(result.current.draft).toBe('typed');
+    rerender({ value: 'of another record', refused: true });
+    expect(result.current.draft).toBe('of another record');
+  });
 });

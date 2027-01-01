@@ -21,7 +21,7 @@ export default function AnalyticsDescriptionField({
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled || !takesCreationCursor ? undefined : ''}>
       <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 }}>

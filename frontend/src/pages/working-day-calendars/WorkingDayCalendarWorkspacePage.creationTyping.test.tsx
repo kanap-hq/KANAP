@@ -173,4 +173,27 @@ describe('WorkingDayCalendarWorkspacePage typing while the calendar is created',
       expect(sent[0][1]).toEqual({ days_by_year: { [String(Y)]: days } });
     });
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the calendar is written, and saves the rest', async () => {
+    mocked.updateWorkingDayProfile.mockImplementation(async (_id: string, body: object) => {
+      if ('code' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'code' } } };
+      server = { ...server, ...body };
+      return server;
+    });
+    const { finish } = await startWrite();
+    const other = screen.getByLabelText('workingDayCalendars.fields.description', { selector: PAGE_FIELD });
+    pressInto(other);
+    fireEvent.change(other, { target: { value: 'Contract staff' } });
+    fireEvent.blur(other);
+    const field = screen.getByLabelText('workingDayCalendars.fields.code');
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'CAL-03' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('workingDayCalendars.fields.code');
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('CAL-03');
+    expect(screen.getByLabelText('workingDayCalendars.fields.description', { selector: PAGE_FIELD })).toHaveValue('Contract staff');
+  });
 });

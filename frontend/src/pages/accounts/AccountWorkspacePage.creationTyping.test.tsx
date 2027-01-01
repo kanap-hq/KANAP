@@ -134,4 +134,27 @@ describe('AccountWorkspacePage typing while the account is created', () => {
     fireEvent.blur(shown);
     await until(() => { if (patchesWith('description', 'Hosting costs').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the account is written, and saves the rest', async () => {
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('account_number' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'account_number' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { finish } = await startWrite();
+    const other = screen.getByLabelText('accounts.fields.nativeName');
+    pressInto(other);
+    fireEvent.change(other, { target: { value: 'Hébergement' } });
+    fireEvent.blur(other);
+    const field = screen.getByLabelText('accounts.fields.accountNumber');
+    pressInto(field);
+    fireEvent.change(field, { target: { value: '606400' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('accounts.fields.accountNumber');
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('606400');
+    expect(screen.getByLabelText('accounts.fields.nativeName')).toHaveValue('Hébergement');
+  });
 });

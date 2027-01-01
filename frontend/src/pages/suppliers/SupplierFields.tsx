@@ -135,7 +135,7 @@ export function SupplierTextRow({
   error?: string;
   onCommit: (next: string | null) => void;
 }) {
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <PropertyRow label={label}>
       <TextField
@@ -176,7 +176,7 @@ export function SupplierNotes({
   onCommit: () => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled ? undefined : ''}>
       <Typography sx={sectionLabelSx}>{t('suppliers.fields.notes')}</Typography>

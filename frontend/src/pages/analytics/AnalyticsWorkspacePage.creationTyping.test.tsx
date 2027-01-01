@@ -149,4 +149,22 @@ describe('AnalyticsWorkspacePage typing while the value is created', () => {
     await until(() => { if (updatesWith('applies_to', 'capex').length === 0) throw new Error(`updates: ${JSON.stringify(mocked.updateAnalyticsValue.mock.calls)}`); });
     expect(updatesWith('applies_to', 'capex')).toHaveLength(1);
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the value is written', async () => {
+    mocked.updateAnalyticsValue.mockImplementation(async (_id: string, body: object) => {
+      if ('description' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'description' } } };
+      server = { ...server, ...body };
+      return server;
+    });
+    const { finish } = await startWrite();
+    const field = screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD });
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'Servers' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD });
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('Servers');
+  });
 });
