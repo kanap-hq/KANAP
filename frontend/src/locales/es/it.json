@@ -2654,6 +2654,7 @@
         "cluster_not_mapped": "El clúster de Netbox «{{value}}» no tiene correspondencia con un clúster, así que sus máquinas virtuales no se vincularon a ninguno.",
         "cluster_match_invalid": "El clúster de Netbox «{{value}}» corresponde a un activo eliminado, retirado o que ya no es un clúster, así que sus máquinas virtuales no se vincularon a él.",
         "cluster_other_present": "La máquina virtual «{{name}}» también está situada en {{value}}. Esa relación se conservó: elimínela a mano si está desactualizada.",
+        "object_settled_meanwhile": "{{value}} se ha tratado mientras tanto, así que se dejó como está.",
         "os_held_by_glpi": "GLPI indica {{glpi_os}} y Netbox indica {{netbox_os}}. Se conserva el sistema operativo leído por GLPI.",
         "os_taken_from_glpi": "GLPI ya no lee este servidor: el sistema operativo viene ahora de Netbox ({{netbox_os}} en lugar de {{glpi_os}}).",
         "missing_seen_by_glpi": "Este objeto ya no está en Netbox, pero GLPI sigue viendo el servidor."
@@ -2674,7 +2675,8 @@
         "locations_unavailable": "Netbox no ha devuelto sus ubicaciones. Las sub-ubicaciones se dejarán sin cambios.",
         "cluster_not_mapped": "El clúster de Netbox «{{value}}» no tiene correspondencia con un clúster, así que sus máquinas virtuales no se vincularán a ninguno.",
         "cluster_match_invalid": "El clúster de Netbox «{{value}}» corresponde a un activo eliminado, retirado o que ya no es un clúster, así que sus máquinas virtuales no se vincularán a él.",
-        "cluster_other_present": "La máquina virtual «{{name}}» también está situada en {{value}}. Esa relación se conservará: elimínela a mano si está desactualizada."
+        "cluster_other_present": "La máquina virtual «{{name}}» también está situada en {{value}}. Esa relación se conservará: elimínela a mano si está desactualizada.",
+        "object_settled_meanwhile": "{{value}} se ha tratado mientras tanto, así que se dejará como está."
       },
       "netboxStatus": {
         "active": "Activo",

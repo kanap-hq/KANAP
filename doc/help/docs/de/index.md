@@ -31,16 +31,6 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 
 - [Dashboard](my-dashboard.md): Persönliche Übersicht mit konfigurierbaren Kacheln und dem Bereich Budget (klicken Sie auf das Kadratis-Logo)
 
-### Portfolio-Management
-
-- [Aufgaben](tasks.md): Aktionspunkte und Folgemaßnahmen verfolgen
-- [Anfragen](portfolio-requests.md): Eingehende Initiativen erfassen und bewerten
-- [Projekte](portfolio-projects.md): Genehmigte Projekte durchgängig verwalten
-- [Planung](portfolio-planning.md): Projekttermine und Auslastung vergleichen
-- [Mitwirkende](portfolio-team-members.md): Fähigkeiten, Teams und Kapazität verfolgen
-- [Berichte](portfolio-reporting.md): Berichte zu Kapazität und Auslastung
-- [Einstellungen](portfolio-settings.md): Kriterien, Teams und Bewertung konfigurieren
-
 ### IT-Landschaft
 
 **Anwendungen**
@@ -70,6 +60,16 @@ Zehn Minuten je Pfad, mit dem Beispiel Fromage & Co oder mit Ihren eigenen Daten
 - [Inventarimport](inventory-import.md): Die Software Ihrer Server mit der genauen Version übernehmen, einige Fragen beantworten und dann Kadratis aktualisieren
 - [IT-Landschaft-Einstellungen](it-ops-settings.md): Dropdown-Werte und Kataloge konfigurieren
 - [Netbox-Synchronisierung](netbox.md): Ihre Assets im Einklang mit Ihrem Netbox-Inventar halten, geprüft im **Inventarimport**
+
+### Portfolio-Management
+
+- [Aufgaben](tasks.md): Aktionspunkte und Folgemaßnahmen verfolgen
+- [Anfragen](portfolio-requests.md): Eingehende Initiativen erfassen und bewerten
+- [Projekte](portfolio-projects.md): Genehmigte Projekte durchgängig verwalten
+- [Planung](portfolio-planning.md): Projekttermine und Auslastung vergleichen
+- [Mitwirkende](portfolio-team-members.md): Fähigkeiten, Teams und Kapazität verfolgen
+- [Berichte](portfolio-reporting.md): Berichte zu Kapazität und Auslastung
+- [Einstellungen](portfolio-settings.md): Kriterien, Teams und Bewertung konfigurieren
 
 ### Wissen
 

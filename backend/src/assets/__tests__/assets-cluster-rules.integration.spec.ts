@@ -141,6 +141,12 @@ async function testSwitch() {
       tenantId, null, opts,
     );
     assert.equal(created.is_cluster, true);
+
+    // A `cluster` text sent with an asset is ignored: the clusters write their members.
+    const before = await members(runner, tenantId, cluster);
+    const sent = await crud.update(plain, { cluster: 'aaa-cluster', notes: 'Rack 4' } as any, tenantId, null, opts);
+    assert.deepEqual([sent.notes, 'cluster' in sent], ['Rack 4', false]);
+    assert.deepEqual(await members(runner, tenantId, cluster), before);
     assert.equal(created.operating_system, 'Ubuntu 22.04 LTS');
   });
 }

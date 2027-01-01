@@ -1,4 +1,3 @@
-import { endNamesSql } from '../interfaces/interface-business';
 import { interfacesWithJob } from '../interfaces/interface-jobs';
 import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { effectiveAssignmentsSql } from '../app-asset-assignments/effective-assignments';
@@ -36,7 +35,7 @@ import {
   AiKnowledgeContextDto,
   AiSearchEntityType,
 } from './ai.types';
-import { incidentRelatedLabelSql, incidentRelatedTitleSql, incidentVisibilitySql, resolveIncidentViewer, taskIncidentVisibilitySql } from '../incidents/incident-visibility';
+import { incidentRelatedLabelSql, taskIncidentVisibilitySql } from '../incidents/incident-visibility';
 import { contractTermFields } from '../contracts/contract-terms';
 import { readDecisionWindowDays } from '../contracts/contract-settings.service';
 import { readRenewalDecisions, renewalDecisionOf } from '../contracts/contract-renewal.service';
@@ -51,9 +50,9 @@ import { loadContractCoverage, type ContractCoveredFamily } from './query/ai-con
 import { operatingSystemLabelSql, operatingSystemNumberSql } from '../technologies/operating-system-codes';
 import { catalogEntryName, catalogKeysNameContaining } from '../technologies/catalog/technology-catalog.service';
 import { TechnologyLinksService } from '../technologies/technology-links.service';
-import { assetInServiceSql, type ReachedApplication, TechnologyReachService } from '../technologies/technology-reach.service';
-import { INCIDENT_REVIEW_SLOT } from '../knowledge/integrated-document.constants';
+import { assetInServiceSql, type ReachedApplication, TechnologyReachService, withoutJit } from '../technologies/technology-reach.service';
 import { AiPolicyService } from './ai-policy.service';
+import { readableSearch } from './search-index/search-index-readable-vector';
 import { buildRef, entityNotFound, resolveAiEntityReference } from './ai-entity-reference.util';
 import {
   participantConditionForAiEntity,
@@ -67,7 +66,8 @@ import { classificationLabels } from '../applications/services/application-class
 import { readClassificationCatalog } from './ai-classification-catalog.util';
 import { AiQueryExecutor } from './query/ai-query.executor';
 import { AiRecordCostsService, type AiCostFamily, type AiRecordCostBlock } from './ai-record-costs.service';
-import { AI_TASK_CONVERTED_REQUEST_WITHHELD } from './query/ai-linked-read-notes.util';
+import type { AiWithheldField } from './query/ai-filter.types';
+import { AI_TASK_CONVERTED_REQUEST_WITHHELD, mergeFieldNotes } from './query/ai-linked-read-notes.util';
 import {
   asksForUnreadFamily,
   notSearchedFamiliesAskedBy,
@@ -80,7 +80,7 @@ import {
   type AiUnreadFamiliesReach,
   type AiScreenLanguage,
 } from './ai-unread-families';
-import { kindAnd, RECORD_KINDS, softwareReferenceSql, type RecordKind } from '../technologies/software-kind';
+import { kindAnd, RECORD_KINDS, type RecordKind } from '../technologies/software-kind';
 import { applicationEndOfSupportSql, applicationSoftwareNameSql, applicationSoftwareStateSql, applicationVersionSql } from '../applications/application-software';
 
 const ASSET_OS_LABEL = operatingSystemLabelSql('a');
@@ -88,8 +88,8 @@ const ASSET_OS_LABEL = operatingSystemLabelSql('a');
 /**
  * The LIKE pattern of an entity search. The typed value is read as it is: `\`, `%` and `_` are
  * characters of it, escaped with the escape character LIKE uses by default, so they never act as
- * wildcards of the pattern. A reference the query names whole or starts with goes through
- * `parseNumericPrefix`, which yields digits only, and keeps its own pattern.
+ * wildcards of the pattern. A reference the query names whole or starts with is read as digits
+ * only, and keeps its own pattern.
  */
 const searchPattern = (value: string) => `%${escapeLikePattern(value)}%`;
 
@@ -234,24 +234,6 @@ function buildProjectSummarySql(alias: string): string {
 
 function buildUserNameSql(alias: string): string {
   return `COALESCE(NULLIF(TRIM(CONCAT(${alias}.first_name, ' ', ${alias}.last_name)), ''), ${alias}.email)`;
-}
-
-function buildContributorNamesSql(
-  entityAlias: string,
-  teamTable: 'portfolio_project_team' | 'portfolio_request_team',
-  teamAlias: string,
-  entityColumn: 'project_id' | 'request_id',
-): string {
-  return `COALESCE((
-    SELECT string_agg(contributor.name, ', ' ORDER BY contributor.name)
-    FROM (
-      SELECT DISTINCT ${buildUserNameSql('u_tm')} AS name
-      FROM ${teamTable} ${teamAlias}
-      JOIN users u_tm ON u_tm.id = ${teamAlias}.user_id AND u_tm.tenant_id = ${entityAlias}.tenant_id
-      WHERE ${teamAlias}.${entityColumn} = ${entityAlias}.id
-        AND ${teamAlias}.tenant_id = ${entityAlias}.tenant_id
-    ) contributor
-  ), '')`;
 }
 
 function buildApplicationOwnerNamesSql(alias: string, ownerType: 'business' | 'it'): string {
@@ -492,16 +474,6 @@ function toIntegratedDocumentSummary(row: any): AiEntitySummaryDto {
 /** The families whose reference is text on the record (`INT-3`, `LOC-2`, `CONN-4`), with its prefix in the search index. */
 const TEXT_REFERENCE_PREFIXES: Readonly<Partial<Record<string, string>>> = { interfaces: 'INT', locations: 'LOC', connections: 'CONN' };
 
-/**
- * Feature flag for the unified `search_index` path (Phase B of
- * planning/search-revamp.md). Defaults to enabled; set
- * AI_SEARCH_INDEX_ENABLED=false to fall back to the legacy per-entity-type
- * SQL searches for one release while the new path soaks in QA.
- */
-function aiSearchIndexEnabled(): boolean {
-  return process.env.AI_SEARCH_INDEX_ENABLED !== 'false';
-}
-
 // BL numbers are native; OPX/CPX (and the former SI alias) name persisted legacy references.
 const INDEXED_REF_QUERY_RE = /^(PRJ|REQ|T|DOC|APP|AST|CONN|INT|LOC|CTR|MEM|BL|CPX|SI|OPX|COMP|CTCT|DEPT|SUP|BP|INC|TEC|UTI)-?(\d+)$/i;
 
@@ -516,9 +488,8 @@ const PARTICIPATION_SCOPE_SOURCE_TABLE: Record<ParticipationScopedAiEntityType, 
   tasks: 'tasks',
 };
 
-// Per-type metadata DTO shape on the indexed path — mirrors the inline
-// metadata objects the legacy searchXxx() helpers build, sourced from
-// search_index.extra_json. Types absent here return metadata: null.
+// Per-type metadata DTO shape, sourced from search_index.extra_json. Types absent here return
+// metadata: null.
 // Budget lines: `analytics` is "Nature de coût: Matériel; Récurrence: Récurrent", the values they
 // hold on the enabled dimensions of their type (migration 1853940000000), null when none.
 const SEARCH_INDEX_METADATA_KEYS: Partial<Record<AiSearchEntityType, string[]>> = {
@@ -637,19 +608,6 @@ export class AiEntityService {
     if (!recordCosts) this.logger.warn('AiRecordCostsService is not injected: the project and request contexts carry no cost block.');
   }
 
-  private parseNumericRef(query: string): number | null {
-    return parseItemNumber(this.parseNumericPrefix(query));
-  }
-
-  private parseNumericPrefix(query: string): string | null {
-    const trimmed = String(query || '').trim();
-    if (!trimmed) return null;
-    const match = trimmed.match(/^(?:(PRJ|REQ|T|DOC|APP|AST|CONN|INT|LOC|CTR|MEM|CPX|SI|COMP|CTCT|DEPT|SUP|BP|INC)-?)?(\d+)$/i);
-    if (!match || isPaddedReferenceNumber(match[1], match[2])) return null;
-    const digits = match[2];
-    return digits && Number.isSafeInteger(Number(digits)) ? digits : null;
-  }
-
   private async listRecentActivity(
     manager: AiExecutionContextWithManager['manager'],
     params: {
@@ -745,1259 +703,6 @@ export class AiEntityService {
     );
 
     return rows.map((row) => toIntegratedDocumentSummary(row));
-  }
-
-  private async searchApplications(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const businessOwnerNamesSql = buildApplicationOwnerNamesSql('a', 'business');
-    const itOwnerNamesSql = buildApplicationOwnerNamesSql('a', 'it');
-    const params: unknown[] = [numericPrefix, like, context.tenantId];
-    const accessScope = await resolveAiParticipationAccessScope(context, 'applications');
-    const accessScopeSql = appendParticipationScopeSql('applications', 'a', params, accessScope);
-    params.push(limit);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT a.id,
-              a.sequential_id AS item_ref,
-              a.name AS label,
-              ${applicationDescriptionSql('a')} AS summary,
-              a.status,
-              a.updated_at,
-              a.lifecycle,
-              a.criticality, a.cyber_criticality, a.recovery_wave, a.rto_minutes, a.rpo_minutes,
-              a.category,
-              a.hosting_model,
-              a.data_class,
-              a.version,
-              s.name AS supplier_name,
-              ${businessOwnerNamesSql} AS business_owner_names,
-              ${itOwnerNamesSql} AS it_owner_names,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::text IS NOT NULL AND UPPER(COALESCE(a.sequential_id, '')) = 'APP-' || $1 THEN 4
-                WHEN $1::text IS NOT NULL AND COALESCE(a.sequential_id, '') ILIKE 'APP-' || $1 || '%' THEN 3.5
-                WHEN a.name ILIKE $2 THEN 3
-                ELSE 1
-              END AS score
-       FROM applications a
-       LEFT JOIN suppliers s ON s.id = a.supplier_id AND s.tenant_id = $3
-       WHERE a.tenant_id = $3
-         AND (
-           ($1::text IS NOT NULL AND UPPER(COALESCE(a.sequential_id, '')) = 'APP-' || $1)
-           OR ($1::text IS NOT NULL AND COALESCE(a.sequential_id, '') ILIKE 'APP-' || $1 || '%')
-           OR COALESCE(a.sequential_id, '') ILIKE $2
-           OR a.name ILIKE $2
-           -- The description is no search field (migration 1856300000000): its words find its
-           -- document, as in the indexed search.
-           OR COALESCE(a.editor, '') ILIKE $2
-           OR COALESCE(a.notes, '') ILIKE $2
-           OR COALESCE(a.support_notes, '') ILIKE $2
-           OR COALESCE(a.licensing, '') ILIKE $2
-           OR COALESCE(a.version, '') ILIKE $2
-           OR COALESCE(a.category, '') ILIKE $2
-           OR COALESCE(a.lifecycle, '') ILIKE $2
-           OR COALESCE(a.criticality, '') ILIKE $2
-           OR COALESCE(a.status::text, '') ILIKE $2
-           OR COALESCE(a.data_class, '') ILIKE $2
-           OR COALESCE(a.hosting_model, '') ILIKE $2
-           OR COALESCE(s.name, '') ILIKE $2
-           OR ${businessOwnerNamesSql} ILIKE $2
-           OR ${itOwnerNamesSql} ILIKE $2
-         )
-         ${accessScopeSql}
-       ORDER BY score DESC,
-                CASE
-                  WHEN $1::text IS NOT NULL
-                    AND COALESCE(a.sequential_id, '') ILIKE 'APP-' || $1 || '%'
-                    AND COALESCE(a.sequential_id, '') ~ '^APP-[0-9]+$'
-                  THEN NULLIF(regexp_replace(a.sequential_id, '^APP-', ''), '')::int
-                  ELSE NULL
-                END ASC NULLS LAST,
-                a.updated_at DESC,
-                a.name ASC
-       LIMIT $${params.length}`,
-      params,
-    );
-
-    // Once for the call: the labels and ranks the application detail already sends.
-    const catalog = rows.length > 0 ? await readClassificationCatalog(context) : null;
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('applications', {
-          ...row,
-          metadata: {
-            lifecycle: row.lifecycle ?? null,
-            criticality: row.criticality ?? null,
-            cyber_criticality: row.cyber_criticality ?? null,
-            recovery_wave: row.recovery_wave ?? null,
-            rto_minutes: row.rto_minutes ?? null,
-            rpo_minutes: row.rpo_minutes ?? null,
-            category: row.category ?? null,
-            hosting_model: row.hosting_model ?? null,
-            data_class: row.data_class ?? null,
-            version: row.version ?? null,
-            supplier: row.supplier_name ?? null,
-            business_owner: row.business_owner_names || null,
-            it_owner: row.it_owner_names || null,
-            ...(catalog ? classificationLabels(row, catalog) : {}),
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchAssets(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT a.id,
-              a.asset_reference AS item_ref,
-              a.name AS label,
-              COALESCE(a.fqdn, a.hostname, a.notes) AS summary,
-              a.status,
-              a.updated_at,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::text IS NOT NULL AND UPPER(COALESCE(a.asset_reference, '')) = 'AST-' || $1 THEN 4
-                WHEN $1::text IS NOT NULL AND COALESCE(a.asset_reference, '') ILIKE 'AST-' || $1 || '%' THEN 3.5
-                WHEN a.name ILIKE $2 THEN 3
-                WHEN COALESCE(a.fqdn, '') ILIKE $2 OR COALESCE(a.hostname, '') ILIKE $2 THEN 2
-                ELSE 1
-              END AS score
-       FROM assets a
-       WHERE a.tenant_id = $3
-         AND (
-           ($1::text IS NOT NULL AND UPPER(COALESCE(a.asset_reference, '')) = 'AST-' || $1)
-           OR ($1::text IS NOT NULL AND COALESCE(a.asset_reference, '') ILIKE 'AST-' || $1 || '%')
-           OR COALESCE(a.asset_reference, '') ILIKE $2
-           OR a.name ILIKE $2
-           OR COALESCE(a.fqdn, '') ILIKE $2
-           OR COALESCE(a.hostname, '') ILIKE $2
-           OR COALESCE(a.notes, '') ILIKE $2
-           OR COALESCE(a.domain, '') ILIKE $2
-           OR COALESCE(a.cluster, '') ILIKE $2
-           OR COALESCE(${ASSET_OS_LABEL}, '') ILIKE $2
-           OR COALESCE(a.kind, '') ILIKE $2
-           OR COALESCE(a.provider, '') ILIKE $2
-           OR COALESCE(a.environment, '') ILIKE $2
-           OR COALESCE(a.region, '') ILIKE $2
-           OR COALESCE(a.zone, '') ILIKE $2
-           OR COALESCE(a.status::text, '') ILIKE $2
-           OR EXISTS (SELECT 1 FROM unnest(a.aliases) AS alias WHERE alias ILIKE $2)
-         )
-       ORDER BY score DESC,
-                CASE
-                  WHEN $1::text IS NOT NULL
-                    AND COALESCE(a.asset_reference, '') ILIKE 'AST-' || $1 || '%'
-                    AND COALESCE(a.asset_reference, '') ~ '^AST-[0-9]+$'
-                  THEN NULLIF(regexp_replace(a.asset_reference, '^AST-', ''), '')::int
-                  ELSE NULL
-                END ASC NULLS LAST,
-                a.updated_at DESC,
-                a.name ASC
-       LIMIT $4`,
-      [numericPrefix, like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row) => ({ ...toSummary('assets', row, row.summary), _score: row.score ?? 1 })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchContracts(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT c.id,
-              NULL::int AS item_number,
-              c.name AS label,
-              COALESCE(NULLIF(c.notes, ''), NULLIF(CONCAT_WS(' | ', comp.name, sup.name), '')) AS summary,
-              c.status,
-              c.updated_at,
-              comp.name AS company_name,
-              sup.name AS supplier_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN c.name ILIKE $1 THEN 3
-                WHEN COALESCE(comp.name, '') ILIKE $1 OR COALESCE(sup.name, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM contracts c
-       LEFT JOIN companies comp ON comp.id = c.company_id AND comp.tenant_id = c.tenant_id
-       LEFT JOIN suppliers sup ON sup.id = c.supplier_id AND sup.tenant_id = c.tenant_id
-       WHERE c.tenant_id = $2
-         AND (
-           c.name ILIKE $1
-           OR COALESCE(c.notes, '') ILIKE $1
-           OR COALESCE(comp.name, '') ILIKE $1
-           OR COALESCE(sup.name, '') ILIKE $1
-           OR COALESCE(c.currency, '') ILIKE $1
-           OR COALESCE(c.billing_frequency, '') ILIKE $1
-         )
-       ORDER BY score DESC, c.updated_at DESC, c.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('contracts', {
-          ...row,
-          metadata: {
-            company: row.company_name ?? null,
-            supplier: row.supplier_name ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchCompanies(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT c.id,
-              NULL::int AS item_number,
-              c.name AS label,
-              NULLIF(CONCAT_WS(', ', c.city, c.country_iso), '') AS summary,
-              c.status,
-              c.updated_at,
-              c.base_currency,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN c.name ILIKE $1 THEN 3
-                WHEN COALESCE(c.city, '') ILIKE $1 OR COALESCE(c.country_iso, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM companies c
-       WHERE c.tenant_id = $2
-         AND (
-           c.name ILIKE $1
-           OR COALESCE(c.country_iso, '') ILIKE $1
-           OR COALESCE(c.city, '') ILIKE $1
-           OR COALESCE(c.address1, '') ILIKE $1
-           OR COALESCE(c.address2, '') ILIKE $1
-           OR COALESCE(c.postal_code, '') ILIKE $1
-           OR COALESCE(c.reg_number, '') ILIKE $1
-           OR COALESCE(c.vat_number, '') ILIKE $1
-           OR COALESCE(c.base_currency, '') ILIKE $1
-           OR COALESCE(c.notes, '') ILIKE $1
-         )
-       ORDER BY score DESC, c.updated_at DESC, c.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('companies', {
-          ...row,
-          metadata: {
-            base_currency: row.base_currency ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchSuppliers(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT s.id,
-              NULL::int AS item_number,
-              s.name AS label,
-              COALESCE(NULLIF(s.notes, ''), s.erp_supplier_id) AS summary,
-              s.status,
-              s.updated_at,
-              s.erp_supplier_id,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN s.name ILIKE $1 THEN 3
-                WHEN COALESCE(s.erp_supplier_id, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM suppliers s
-       WHERE s.tenant_id = $2
-         AND (
-           s.name ILIKE $1
-           OR COALESCE(s.erp_supplier_id, '') ILIKE $1
-           OR COALESCE(s.notes, '') ILIKE $1
-         )
-       ORDER BY score DESC, s.updated_at DESC, s.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('suppliers', {
-          ...row,
-          metadata: {
-            erp_supplier_id: row.erp_supplier_id ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchDepartments(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT d.id,
-              NULL::int AS item_number,
-              d.name AS label,
-              COALESCE(NULLIF(d.description, ''), comp.name) AS summary,
-              d.status,
-              d.updated_at,
-              comp.name AS company_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN d.name ILIKE $1 THEN 3
-                WHEN COALESCE(comp.name, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM departments d
-       LEFT JOIN companies comp ON comp.id = d.company_id AND comp.tenant_id = d.tenant_id
-       WHERE d.tenant_id = $2
-         AND (
-           d.name ILIKE $1
-           OR COALESCE(d.description, '') ILIKE $1
-           OR COALESCE(comp.name, '') ILIKE $1
-           OR COALESCE(d.status::text, '') ILIKE $1
-         )
-       ORDER BY score DESC, d.updated_at DESC, d.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('departments', {
-          ...row,
-          metadata: {
-            company: row.company_name ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchLocations(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT ranked.id,
-              ranked.ref,
-              ranked.label,
-              ranked.summary,
-              ranked.status,
-              ranked.updated_at,
-              ranked.score,
-              COUNT(*) OVER()::int AS total_count
-       FROM (
-         SELECT DISTINCT ON (l.id) l.id,
-                l.location_reference AS ref,
-                l.location_reference || ' · ' || l.name AS label,
-                COALESCE(NULLIF(l.city, ''), l.country_iso) AS summary,
-                NULL::text AS status,
-                l.updated_at,
-                CASE
-                  WHEN l.name ILIKE $1 THEN 3
-                  WHEN l.location_reference ILIKE $1 THEN 3
-                  WHEN COALESCE(l.city, '') ILIKE $1 THEN 2
-                  WHEN sl.name IS NOT NULL THEN 2
-                  ELSE 1
-                END AS score
-         FROM locations l
-         LEFT JOIN location_sub_items sl
-           ON sl.location_id = l.id AND sl.tenant_id = l.tenant_id
-           AND (sl.name ILIKE $1 OR COALESCE(sl.description, '') ILIKE $1)
-         WHERE l.tenant_id = $2
-           AND (
-             l.location_reference ILIKE $1
-             OR l.name ILIKE $1
-             OR COALESCE(l.city, '') ILIKE $1
-             OR COALESCE(l.country_iso, '') ILIKE $1
-             OR COALESCE(l.provider, '') ILIKE $1
-             OR COALESCE(l.hosting_type, '') ILIKE $1
-             OR sl.id IS NOT NULL
-           )
-         ORDER BY l.id, score DESC
-       ) ranked
-       ORDER BY ranked.score DESC, ranked.updated_at DESC, ranked.label ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row) => ({ ...toSummary('locations', row, row.summary), _score: row.score ?? 1 })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchProjects(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const ref = this.parseNumericRef(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const summarySql = buildProjectSummarySql('p');
-    const contributorNamesSql = buildContributorNamesSql('p', 'portfolio_project_team', 'pt', 'project_id');
-    const params: unknown[] = [ref, numericPrefix, like, context.tenantId];
-    const accessScope = await resolveAiParticipationAccessScope(context, 'projects');
-    const accessScopeSql = appendParticipationScopeSql('projects', 'p', params, accessScope);
-    params.push(limit);
-    const limitRef = `$${params.length}`;
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT p.id,
-              p.item_number,
-              p.name AS label,
-              ${summarySql} AS summary,
-              p.status,
-              p.updated_at,
-              ${buildUserNameSql('u_bl')} AS business_lead_name,
-              ${buildUserNameSql('u_il')} AS it_lead_name,
-              ${contributorNamesSql} AS contributor_names,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::int IS NOT NULL AND p.item_number = $1 THEN 4
-                WHEN $2::text IS NOT NULL AND p.item_number::text LIKE $2 || '%' THEN 3.5
-                WHEN p.name ILIKE $3 THEN 3
-                ELSE 1
-              END AS score
-       FROM portfolio_projects p
-       LEFT JOIN portfolio_categories pc ON pc.id = p.category_id AND pc.tenant_id = $4
-       LEFT JOIN portfolio_streams ps ON ps.id = p.stream_id AND ps.tenant_id = $4
-       LEFT JOIN companies co ON co.id = p.company_id AND co.tenant_id = $4
-       LEFT JOIN departments dep ON dep.id = p.department_id AND dep.tenant_id = $4
-       LEFT JOIN users u_bs ON u_bs.id = p.business_sponsor_id AND u_bs.tenant_id = p.tenant_id
-       LEFT JOIN users u_bl ON u_bl.id = p.business_lead_id AND u_bl.tenant_id = p.tenant_id
-       LEFT JOIN users u_is ON u_is.id = p.it_sponsor_id AND u_is.tenant_id = p.tenant_id
-       LEFT JOIN users u_il ON u_il.id = p.it_lead_id AND u_il.tenant_id = p.tenant_id
-       WHERE p.tenant_id = $4
-         ${accessScopeSql}
-         AND (
-           ($1::int IS NOT NULL AND p.item_number = $1)
-           OR ($2::text IS NOT NULL AND p.item_number::text LIKE $2 || '%')
-           OR p.name ILIKE $3
-           OR COALESCE(p.origin, '') ILIKE $3
-           OR COALESCE(p.status::text, '') ILIKE $3
-           OR COALESCE(p.override_justification, '') ILIKE $3
-           OR COALESCE(pc.name, '') ILIKE $3
-           OR COALESCE(ps.name, '') ILIKE $3
-           OR COALESCE(co.name, '') ILIKE $3
-           OR COALESCE(dep.name, '') ILIKE $3
-           OR ${buildUserNameSql('u_bs')} ILIKE $3
-           OR ${buildUserNameSql('u_bl')} ILIKE $3
-           OR ${buildUserNameSql('u_is')} ILIKE $3
-           OR ${buildUserNameSql('u_il')} ILIKE $3
-           OR EXISTS (
-             SELECT 1
-             FROM portfolio_project_team pt
-             JOIN users u_tm ON u_tm.id = pt.user_id AND u_tm.tenant_id = p.tenant_id
-             WHERE pt.project_id = p.id
-               AND pt.tenant_id = p.tenant_id
-               AND ${buildUserNameSql('u_tm')} ILIKE $3
-           )
-         )
-       ORDER BY score DESC,
-                CASE WHEN $2::text IS NOT NULL AND p.item_number::text LIKE $2 || '%' THEN p.item_number ELSE NULL END ASC NULLS LAST,
-                p.updated_at DESC,
-                p.name ASC
-       LIMIT ${limitRef}`,
-      params,
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('projects', {
-          ...row,
-          metadata: {
-            business_lead: row.business_lead_name || null,
-            it_lead: row.it_lead_name || null,
-            contributors: row.contributor_names || null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchRequests(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const ref = this.parseNumericRef(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const summarySql = buildRequestSummarySql('r');
-    const contributorNamesSql = buildContributorNamesSql('r', 'portfolio_request_team', 'rt', 'request_id');
-    const params: unknown[] = [ref, numericPrefix, like, context.tenantId];
-    const accessScope = await resolveAiParticipationAccessScope(context, 'requests');
-    const accessScopeSql = appendParticipationScopeSql('requests', 'r', params, accessScope);
-    params.push(limit);
-    const limitRef = `$${params.length}`;
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT r.id,
-              r.item_number,
-              r.name AS label,
-              ${summarySql} AS summary,
-              r.status,
-              r.updated_at,
-              ${buildUserNameSql('u_req')} AS requestor_name,
-              ${buildUserNameSql('u_bl')} AS business_lead_name,
-              ${buildUserNameSql('u_il')} AS it_lead_name,
-              ${contributorNamesSql} AS contributor_names,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::int IS NOT NULL AND r.item_number = $1 THEN 4
-                WHEN $2::text IS NOT NULL AND r.item_number::text LIKE $2 || '%' THEN 3.5
-                WHEN r.name ILIKE $3 THEN 3
-                ELSE 1
-              END AS score
-       FROM portfolio_requests r
-       LEFT JOIN portfolio_categories pc ON pc.id = r.category_id AND pc.tenant_id = $4
-       LEFT JOIN portfolio_streams ps ON ps.id = r.stream_id AND ps.tenant_id = $4
-       LEFT JOIN companies co ON co.id = r.company_id AND co.tenant_id = $4
-       LEFT JOIN departments dep ON dep.id = r.department_id AND dep.tenant_id = $4
-       LEFT JOIN users u_req ON u_req.id = r.requestor_id AND u_req.tenant_id = r.tenant_id
-       LEFT JOIN users u_bs ON u_bs.id = r.business_sponsor_id AND u_bs.tenant_id = r.tenant_id
-       LEFT JOIN users u_bl ON u_bl.id = r.business_lead_id AND u_bl.tenant_id = r.tenant_id
-       LEFT JOIN users u_is ON u_is.id = r.it_sponsor_id AND u_is.tenant_id = r.tenant_id
-       LEFT JOIN users u_il ON u_il.id = r.it_lead_id AND u_il.tenant_id = r.tenant_id
-       WHERE r.tenant_id = $4
-         ${accessScopeSql}
-         AND (
-           ($1::int IS NOT NULL AND r.item_number = $1)
-           OR ($2::text IS NOT NULL AND r.item_number::text LIKE $2 || '%')
-           OR r.name ILIKE $3
-           OR COALESCE(r.current_situation, '') ILIKE $3
-           OR COALESCE(r.expected_benefits, '') ILIKE $3
-           OR COALESCE(r.status::text, '') ILIKE $3
-           OR COALESCE(r.override_justification, '') ILIKE $3
-           OR COALESCE(pc.name, '') ILIKE $3
-           OR COALESCE(ps.name, '') ILIKE $3
-           OR COALESCE(co.name, '') ILIKE $3
-           OR COALESCE(dep.name, '') ILIKE $3
-           OR ${buildUserNameSql('u_req')} ILIKE $3
-           OR ${buildUserNameSql('u_bs')} ILIKE $3
-           OR ${buildUserNameSql('u_bl')} ILIKE $3
-           OR ${buildUserNameSql('u_is')} ILIKE $3
-           OR ${buildUserNameSql('u_il')} ILIKE $3
-           OR EXISTS (
-             SELECT 1
-             FROM portfolio_request_team rt
-             JOIN users u_tm ON u_tm.id = rt.user_id AND u_tm.tenant_id = r.tenant_id
-             WHERE rt.request_id = r.id
-               AND rt.tenant_id = r.tenant_id
-               AND ${buildUserNameSql('u_tm')} ILIKE $3
-           )
-         )
-       ORDER BY score DESC,
-                CASE WHEN $2::text IS NOT NULL AND r.item_number::text LIKE $2 || '%' THEN r.item_number ELSE NULL END ASC NULLS LAST,
-                r.updated_at DESC,
-                r.name ASC
-       LIMIT ${limitRef}`,
-      params,
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('requests', {
-          ...row,
-          metadata: {
-            requestor: row.requestor_name || null,
-            business_lead: row.business_lead_name || null,
-            it_lead: row.it_lead_name || null,
-            contributors: row.contributor_names || null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchTasks(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const ref = this.parseNumericRef(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const params: unknown[] = [ref, numericPrefix, like, context.tenantId];
-    const accessScope = await resolveAiParticipationAccessScope(context, 'tasks');
-    const accessScopeSql = appendParticipationScopeSql('tasks', 't', params, accessScope);
-    // A task of an incident the reader cannot see never enters search (empty for incidents:admin).
-    const incidentVisibilitySql = taskIncidentVisibilitySql('t', await resolveAiIncidentViewer(context), params);
-    // The name of the object a task belongs to matches only for a reader of its module, and a
-    // Business Contributor's project only inside their participation.
-    const relatedNameSql: string[] = [];
-    if (await this.canReadType(context, 'projects')) {
-      const projectScopeSql = appendParticipationScopeSql('projects', 'rel_proj', params, await resolveAiParticipationAccessScope(context, 'projects'));
-      relatedNameSql.push(`(COALESCE(rel_proj.name, '') ILIKE $3 ${projectScopeSql})`);
-    }
-    if (await this.canReadType(context, 'budget_lines')) {
-      relatedNameSql.push(`COALESCE(rel_si.product_name, '') ILIKE $3`);
-    }
-    if (await this.canReadType(context, 'contracts')) relatedNameSql.push(`COALESCE(${contractLabelSql('rel_ct')}, '') ILIKE $3`);
-    if (await this.canReadType(context, 'incidents')) relatedNameSql.push(`COALESCE(${incidentRelatedTitleSql('rel_inc')}, '') ILIKE $3`);
-    params.push(limit);
-    const limitRef = `$${params.length}`;
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT t.id,
-              t.item_number,
-              COALESCE(t.title, 'Untitled task') AS label,
-              t.description AS summary,
-              t.status,
-              t.updated_at,
-              ${buildUserNameSql('u_assign')} AS assignee_name,
-              ${buildUserNameSql('u_creator')} AS creator_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::int IS NOT NULL AND t.item_number = $1 THEN 4
-                WHEN $2::text IS NOT NULL AND t.item_number::text LIKE $2 || '%' THEN 3.5
-                WHEN COALESCE(t.title, '') ILIKE $3 THEN 3
-                ELSE 1
-              END AS score
-       FROM tasks t
-       LEFT JOIN users u_assign ON u_assign.id = t.assignee_user_id AND u_assign.tenant_id = t.tenant_id
-       LEFT JOIN users u_creator ON u_creator.id = t.creator_id AND u_creator.tenant_id = t.tenant_id
-       LEFT JOIN portfolio_task_types tt ON tt.id = t.task_type_id AND tt.tenant_id = $4
-       LEFT JOIN companies co ON co.id = t.company_id AND co.tenant_id = $4
-       LEFT JOIN portfolio_categories pc ON pc.id = t.category_id AND pc.tenant_id = $4
-       LEFT JOIN portfolio_streams ps ON ps.id = t.stream_id AND ps.tenant_id = $4
-       LEFT JOIN portfolio_projects rel_proj ON rel_proj.id = t.related_object_id AND t.related_object_type = 'project' AND rel_proj.tenant_id = $4
-       LEFT JOIN spend_items rel_si ON rel_si.id = t.related_object_id AND t.related_object_type = 'spend_item' AND rel_si.tenant_id = $4
-       LEFT JOIN contracts rel_ct ON rel_ct.id = t.related_object_id AND t.related_object_type = 'contract' AND rel_ct.tenant_id = $4
-       LEFT JOIN incidents rel_inc ON rel_inc.id = t.related_object_id AND t.related_object_type = 'incident' AND rel_inc.tenant_id = $4
-       WHERE t.tenant_id = $4
-         ${accessScopeSql}
-         ${incidentVisibilitySql}
-         AND (
-           ($1::int IS NOT NULL AND t.item_number = $1)
-           OR ($2::text IS NOT NULL AND t.item_number::text LIKE $2 || '%')
-           OR COALESCE(t.title, '') ILIKE $3
-           OR COALESCE(t.description, '') ILIKE $3
-           OR COALESCE(t.status::text, '') ILIKE $3
-           OR COALESCE(t.priority_level, '') ILIKE $3
-           OR COALESCE(t.related_object_type, '') ILIKE $3
-           OR ${buildUserNameSql('u_assign')} ILIKE $3
-           OR ${buildUserNameSql('u_creator')} ILIKE $3
-           OR COALESCE(tt.name, '') ILIKE $3
-           OR COALESCE(co.name, '') ILIKE $3
-           OR COALESCE(pc.name, '') ILIKE $3
-           OR COALESCE(ps.name, '') ILIKE $3
-           ${relatedNameSql.map((sql) => `OR ${sql}`).join('\n           ')}
-           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(t.labels) AS lbl WHERE lbl ILIKE $3)
-         )
-       ORDER BY score DESC,
-                CASE WHEN $2::text IS NOT NULL AND t.item_number::text LIKE $2 || '%' THEN t.item_number ELSE NULL END ASC NULLS LAST,
-                t.updated_at DESC,
-                t.created_at DESC
-       LIMIT ${limitRef}`,
-      params,
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('tasks', {
-          ...row,
-          metadata: {
-            assignee: row.assignee_name || null,
-            creator: row.creator_name || null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchUsers(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const exact = String(query || '').trim();
-    const like = searchPattern(exact);
-    const displayNameSql = buildUserNameSql('u');
-    const expertiseSql = `COALESCE((
-      SELECT string_agg(DISTINCT area.value, ', ' ORDER BY area.value)
-      FROM jsonb_array_elements_text(COALESCE(tmc.areas_of_expertise, '[]'::jsonb)) area(value)
-    ), '')`;
-    // The administration fields find a person for their readers only; the others search the name
-    // and the email, as the users list.
-    const matches = [`${displayNameSql} ILIKE $2`, 'u.email ILIKE $2'];
-    if (await this.usersAdminView(context)) {
-      matches.push(
-        `COALESCE(u.job_title, '') ILIKE $2`,
-        `COALESCE(r.role_name, '') ILIKE $2`,
-        `COALESCE(c.name, '') ILIKE $2`,
-        `COALESCE(d.name, '') ILIKE $2`,
-        `COALESCE(pt.name, '') ILIKE $2`,
-        `${expertiseSql} ILIKE $2`,
-      );
-    }
-    const summarySql = `NULLIF(CONCAT_WS(' | ',
-      CASE WHEN ${displayNameSql} <> u.email THEN u.email ELSE NULL END,
-      NULLIF(u.job_title, ''),
-      NULLIF(pt.name, ''),
-      NULLIF(c.name, '')
-    ), '')`;
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT u.id,
-              NULL::int AS item_number,
-              ${displayNameSql} AS label,
-              ${summarySql} AS summary,
-              u.status,
-              u.updated_at,
-              u.email,
-              u.job_title,
-              u.locale,
-              r.role_name AS primary_role_name,
-              c.name AS company_name,
-              d.name AS department_name,
-              pt.name AS team_name,
-              CASE WHEN tmc.id IS NULL THEN 'not_configured' ELSE 'configured' END AS contributor_profile,
-              tmc.project_availability,
-              ${expertiseSql} AS areas_of_expertise,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN LOWER(u.email) = LOWER($1) THEN 5
-                WHEN ${displayNameSql} ILIKE $2 THEN 4
-                WHEN u.email ILIKE $2 THEN 3
-                ELSE 1
-              END AS score
-       FROM users u
-       LEFT JOIN roles r ON r.id = u.role_id AND r.tenant_id = u.tenant_id
-       LEFT JOIN companies c ON c.id = u.company_id AND c.tenant_id = u.tenant_id
-       LEFT JOIN departments d ON d.id = u.department_id AND d.tenant_id = u.tenant_id
-       LEFT JOIN portfolio_team_member_configs tmc ON tmc.user_id = u.id AND tmc.tenant_id = u.tenant_id
-       LEFT JOIN portfolio_teams pt ON pt.id = tmc.team_id AND pt.tenant_id = u.tenant_id
-       WHERE u.tenant_id = $3
-         AND (${matches.join(' OR ')})
-       ORDER BY score DESC, u.last_name ASC NULLS LAST, u.first_name ASC NULLS LAST, u.email ASC
-       LIMIT $4`,
-      [exact, like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('users', {
-          ...row,
-          metadata: {
-            email: row.email ?? null,
-            job_title: row.job_title ?? null,
-            primary_role: row.primary_role_name ?? null,
-            company: row.company_name ?? null,
-            department: row.department_name ?? null,
-            locale: row.locale ?? null,
-            team: row.team_name ?? null,
-            contributor_profile: row.contributor_profile ?? null,
-            project_availability: toNullableNumber(row.project_availability),
-            areas_of_expertise: row.areas_of_expertise || null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchIncidents(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const ref = this.parseNumericRef(query);
-    const numericPrefix = this.parseNumericPrefix(query);
-    const viewer = await resolveIncidentViewer(context.manager, context.userId, context.tenantId);
-    const params: unknown[] = [ref, numericPrefix, like, context.tenantId, limit];
-    const visibility = incidentVisibilitySql('i', viewer, params);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT i.id,
-              i.item_number,
-              i.title AS label,
-              i.description AS summary,
-              i.status,
-              i.updated_at,
-              i.severity,
-              i.category,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN $1::int IS NOT NULL AND i.item_number = $1 THEN 4
-                WHEN $2::text IS NOT NULL AND i.item_number::text LIKE $2 || '%' THEN 3.5
-                WHEN i.title ILIKE $3 THEN 3
-                ELSE 1
-              END AS score
-       FROM incidents i
-       LEFT JOIN integrated_document_bindings review_b
-         ON review_b.tenant_id = i.tenant_id
-        AND review_b.source_entity_type = '${INCIDENT_REVIEW_SLOT.sourceEntityType}'
-        AND review_b.source_entity_id = i.id
-        AND review_b.slot_key = '${INCIDENT_REVIEW_SLOT.slotKey}'
-       LEFT JOIN documents review_d
-         ON review_d.id = review_b.document_id
-        AND review_d.tenant_id = review_b.tenant_id
-       WHERE i.tenant_id = $4
-         ${visibility}
-         AND (
-           ($1::int IS NOT NULL AND i.item_number = $1)
-           OR ($2::text IS NOT NULL AND i.item_number::text LIKE $2 || '%')
-           OR i.title ILIKE $3
-           OR COALESCE(i.description, '') ILIKE $3
-           OR COALESCE(review_d.content_plain, '') ILIKE $3
-           OR COALESCE(i.source_ref, '') ILIKE $3
-           OR COALESCE(i.severity, '') ILIKE $3
-           OR COALESCE(i.status, '') ILIKE $3
-           OR COALESCE(i.category, '') ILIKE $3
-           -- Names and references of linked assets, applications and technologies,
-           -- the same text the search index stores at weight C. The row is the incident.
-           OR EXISTS (
-             SELECT 1 FROM incident_assets ia
-             JOIN assets a ON a.id = ia.asset_id AND a.tenant_id = ia.tenant_id
-             WHERE ia.incident_id = i.id AND ia.tenant_id = i.tenant_id
-               AND (
-                 a.name ILIKE $3
-                 OR COALESCE(a.asset_reference, '') ILIKE $3
-                 OR COALESCE(a.hostname, '') ILIKE $3
-                 OR COALESCE(a.fqdn, '') ILIKE $3
-               )
-           )
-           OR EXISTS (
-             SELECT 1 FROM incident_applications iap
-             JOIN applications app ON app.id = iap.application_id AND app.tenant_id = iap.tenant_id
-             WHERE iap.incident_id = i.id AND iap.tenant_id = i.tenant_id
-               AND (
-                 app.name ILIKE $3
-                 OR COALESCE(app.sequential_id, '') ILIKE $3
-               )
-           )
-           OR EXISTS (
-             SELECT 1 FROM incident_technologies it
-             JOIN technologies tec ON tec.id = it.technology_id AND tec.tenant_id = it.tenant_id${kindAnd('tec', RECORD_KINDS)}
-             WHERE it.incident_id = i.id AND it.tenant_id = i.tenant_id
-               AND (
-                 tec.name ILIKE $3
-                 OR ${softwareReferenceSql('tec')} ILIKE $3
-               )
-           )
-         )
-       ORDER BY score DESC,
-                CASE WHEN $2::text IS NOT NULL AND i.item_number::text LIKE $2 || '%' THEN i.item_number ELSE NULL END ASC NULLS LAST,
-                i.updated_at DESC,
-                i.title ASC
-       LIMIT $5`,
-      params,
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('incidents', {
-          ...row,
-          metadata: {
-            severity: row.severity ?? null,
-            category: row.category ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchAccounts(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT a.id,
-              NULL::int AS item_number,
-              NULLIF(TRIM(CONCAT_WS(' - ', a.account_number, a.account_name)), '') AS label,
-              COALESCE(NULLIF(a.description, ''), NULLIF(a.native_name, ''), coa.code) AS summary,
-              a.status,
-              a.updated_at,
-              coa.code AS coa_code,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN a.account_number::text ILIKE $1 OR a.account_name ILIKE $1 THEN 3
-                WHEN COALESCE(coa.code, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM accounts a
-       LEFT JOIN chart_of_accounts coa ON coa.id = a.coa_id AND coa.tenant_id = a.tenant_id
-       WHERE a.tenant_id = $2
-         AND (
-           a.account_number::text ILIKE $1
-           OR a.account_name ILIKE $1
-           OR COALESCE(a.native_name, '') ILIKE $1
-           OR COALESCE(a.description, '') ILIKE $1
-           OR COALESCE(a.consolidation_account_name, '') ILIKE $1
-           OR COALESCE(a.consolidation_account_description, '') ILIKE $1
-           OR COALESCE(coa.code, '') ILIKE $1
-         )
-       ORDER BY score DESC, a.updated_at DESC, a.account_name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('accounts', {
-          ...row,
-          metadata: {
-            coa_code: row.coa_code ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchChartOfAccounts(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT coa.id,
-              NULL::int AS item_number,
-              NULLIF(TRIM(CONCAT_WS(' - ', coa.code, coa.name)), '') AS label,
-              NULLIF(CONCAT_WS(' | ', coa.scope, coa.country_iso), '') AS summary,
-              NULL::text AS status,
-              coa.updated_at,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN coa.code ILIKE $1 THEN 3
-                WHEN coa.name ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM chart_of_accounts coa
-       WHERE coa.tenant_id = $2
-         AND (
-           coa.code ILIKE $1
-           OR coa.name ILIKE $1
-           OR COALESCE(coa.country_iso, '') ILIKE $1
-           OR COALESCE(coa.scope, '') ILIKE $1
-         )
-       ORDER BY score DESC, coa.updated_at DESC, coa.code ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row) => ({ ...toSummary('chart_of_accounts', row, row.summary), _score: row.score ?? 1 })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchAnalyticsCategories(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT ac.id,
-              NULL::int AS item_number,
-              ac.name AS label,
-              ac.description AS summary,
-              ac.status,
-              ac.updated_at,
-              COUNT(*) OVER()::int AS total_count,
-              CASE WHEN ac.name ILIKE $1 THEN 3 ELSE 1 END AS score
-       FROM analytics_categories ac
-       WHERE ac.tenant_id = $2
-         AND (
-           ac.name ILIKE $1
-           OR COALESCE(ac.description, '') ILIKE $1
-           OR COALESCE(ac.status::text, '') ILIKE $1
-         )
-       ORDER BY score DESC, ac.updated_at DESC, ac.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row) => ({ ...toSummary('analytics_categories', row, row.summary), _score: row.score ?? 1 })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchBusinessProcesses(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT bp.id,
-              NULL::int AS item_number,
-              bp.name AS label,
-              COALESCE(NULLIF(bp.description, ''), NULLIF(bp.notes, '')) AS summary,
-              bp.status,
-              bp.updated_at,
-              bp.process_type,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN bp.name ILIKE $1 THEN 3
-                ELSE 1
-              END AS score
-       FROM business_processes bp
-       WHERE bp.tenant_id = $2
-         AND (
-           bp.name ILIKE $1
-           OR COALESCE(bp.description, '') ILIKE $1
-           OR COALESCE(bp.notes, '') ILIKE $1
-           OR COALESCE(bp.status::text, '') ILIKE $1
-           OR COALESCE(bp.process_type, '') ILIKE $1
-         )
-       ORDER BY score DESC, bp.updated_at DESC, bp.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('business_processes', {
-          ...row,
-          metadata: {
-            process_type: row.process_type ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchContacts(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const labelSql = `NULLIF(TRIM(CONCAT_WS(' ', c.first_name, c.last_name)), '')`;
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT c.id,
-              NULL::int AS item_number,
-              COALESCE(${labelSql}, c.email) AS label,
-              NULLIF(CONCAT_WS(' | ', c.job_title, sup.name, c.country), '') AS summary,
-              CASE WHEN c.active THEN 'active' ELSE 'inactive' END AS status,
-              c.updated_at,
-              sup.name AS supplier_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN ${labelSql} ILIKE $1 OR c.email ILIKE $1 THEN 3
-                WHEN COALESCE(sup.name, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM contacts c
-       LEFT JOIN suppliers sup ON sup.id = c.supplier_id AND sup.tenant_id = c.tenant_id
-       WHERE c.tenant_id = $2
-         AND (
-           COALESCE(${labelSql}, '') ILIKE $1
-           OR c.email ILIKE $1
-           OR COALESCE(c.job_title, '') ILIKE $1
-           OR COALESCE(c.phone, '') ILIKE $1
-           OR COALESCE(c.mobile, '') ILIKE $1
-           OR COALESCE(c.country, '') ILIKE $1
-           OR COALESCE(c.notes, '') ILIKE $1
-           OR COALESCE(sup.name, '') ILIKE $1
-         )
-       ORDER BY score DESC, c.updated_at DESC, label ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('contacts', {
-          ...row,
-          metadata: {
-            supplier: row.supplier_name ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchInterfaces(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT i.id,
-              NULL::int AS item_number,
-              i.interface_reference AS ref,
-              NULLIF(TRIM(CONCAT_WS(' - ', i.interface_reference, i.name)), '') AS label,
-              COALESCE(NULLIF(i.business_purpose, ''), NULLIF(CONCAT_WS(' | ', sa.name, ta.name), '')) AS summary,
-              i.lifecycle AS status,
-              i.updated_at,
-              sa.name AS source_application_name,
-              ta.name AS target_application_name,
-              bp.name AS business_process_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN i.interface_reference ILIKE $1 OR i.interface_id ILIKE $1 OR i.name ILIKE $1 THEN 3
-                WHEN COALESCE(sa.name, '') ILIKE $1 OR COALESCE(ta.name, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM interfaces i
-       CROSS JOIN LATERAL (SELECT ${endNamesSql('source')} AS name) sa
-       CROSS JOIN LATERAL (SELECT ${endNamesSql('target')} AS name) ta
-       LEFT JOIN business_processes bp ON bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id
-       WHERE i.tenant_id = $2
-         AND (
-           i.interface_reference ILIKE $1
-           OR i.interface_id ILIKE $1
-           OR i.name ILIKE $1
-           OR COALESCE(i.business_purpose, '') ILIKE $1
-           OR COALESCE(i.overview_notes, '') ILIKE $1
-           OR COALESCE(i.lifecycle, '') ILIKE $1
-           OR COALESCE(i.criticality, '') ILIKE $1
-           OR COALESCE(i.data_category, '') ILIKE $1
-           OR COALESCE(i.data_class, '') ILIKE $1
-           OR EXISTS (SELECT 1 FROM interface_legs l WHERE l.tenant_id = i.tenant_id AND l.interface_id = i.id AND l.flow_label ILIKE $1)
-           OR i.id = ANY($4::uuid[])
-           OR COALESCE(sa.name, '') ILIKE $1
-           OR COALESCE(ta.name, '') ILIKE $1
-           OR COALESCE(bp.name, '') ILIKE $1
-         )
-       ORDER BY score DESC, i.updated_at DESC, i.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit, await interfacesWithJob(context.manager, like)],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('interfaces', {
-          ...row,
-          metadata: {
-            source_application: row.source_application_name ?? null,
-            target_application: row.target_application_name ?? null,
-            business_process: row.business_process_name ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
-  }
-
-  private async searchConnections(
-    context: AiExecutionContextWithManager,
-    query: string,
-    limit: number,
-  ): Promise<RankedSearchResult> {
-    const like = searchPattern(query);
-    const rows = await context.manager.query<SearchRow[]>(
-      `SELECT cn.id,
-              NULL::int AS item_number,
-              cn.connection_reference AS ref,
-              NULLIF(TRIM(CONCAT_WS(' - ', cn.connection_reference, cn.name)), '') AS label,
-              COALESCE(NULLIF(cn.description, ''), NULLIF(CONCAT_WS(' | ', src.name, dst.name), '')) AS summary,
-              cn.lifecycle AS status,
-              cn.updated_at,
-              src.name AS source_asset_name,
-              dst.name AS destination_asset_name,
-              COUNT(*) OVER()::int AS total_count,
-              CASE
-                WHEN cn.connection_reference ILIKE $1 OR cn.name ILIKE $1 THEN 3
-                WHEN COALESCE(src.name, '') ILIKE $1 OR COALESCE(dst.name, '') ILIKE $1 THEN 2
-                ELSE 1
-              END AS score
-       FROM connections cn
-       LEFT JOIN assets src ON src.id = cn.source_asset_id AND src.tenant_id = cn.tenant_id
-       LEFT JOIN assets dst ON dst.id = cn.destination_asset_id AND dst.tenant_id = cn.tenant_id
-       WHERE cn.tenant_id = $2
-         AND (
-           cn.connection_reference ILIKE $1
-           OR cn.name ILIKE $1
-           OR COALESCE(cn.description, '') ILIKE $1
-           OR COALESCE(cn.topology, '') ILIKE $1
-           OR COALESCE(cn.lifecycle, '') ILIKE $1
-           OR COALESCE(cn.criticality, '') ILIKE $1
-           OR COALESCE(cn.data_class, '') ILIKE $1
-           OR COALESCE(src.name, '') ILIKE $1
-           OR COALESCE(dst.name, '') ILIKE $1
-           OR EXISTS (
-             SELECT 1
-             FROM connection_protocols cp
-             WHERE cp.connection_id = cn.id
-               AND cp.tenant_id = cn.tenant_id
-               AND cp.connection_type_code ILIKE $1
-           )
-         )
-       ORDER BY score DESC, cn.updated_at DESC, cn.name ASC
-       LIMIT $3`,
-      [like, context.tenantId, limit],
-    );
-
-    return {
-      items: rows.map((row: any) => ({
-        ...toSummary('connections', {
-          ...row,
-          metadata: {
-            source: row.source_asset_name ?? null,
-            destination: row.destination_asset_name ?? null,
-          },
-        }, row.summary),
-        _score: row.score ?? 1,
-      })),
-      total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
-    };
   }
 
   private async listApplications(context: AiExecutionContextWithManager) {
@@ -2205,11 +910,9 @@ export class AiEntityService {
       : [...AI_SEARCH_ENTITY_TYPES] as AiSearchEntityType[];
     const reference: AiSearchReferenceEntityType[] = named ? named.filter(isReference) : [...AI_SEARCH_REFERENCE_ENTITY_TYPES];
     const hits = await this.searchReferenceFamilies(context, reference, input.query);
-    const result = aiSearchIndexEnabled()
-      ? await this.searchAllIndexed(context, input, indexed, hits)
-      : await this.searchAllLegacy(context, input, indexed, hits);
-    // The index holds only the value's name. Identify homonyms on both search paths using
-    // the same metadata as query_entities, only for the values the person may read.
+    const result = await this.searchAllIndexed(context, input, indexed, hits);
+    // The index holds only the value's name. Identify homonyms using the same metadata as
+    // query_entities, only for the values the person may read.
     const values = result.items.filter((item) => item.type === 'analytics_categories');
     if (values.length) {
       const rows = await context.manager.query<Array<{ id: string; axis: string; axis_code: string; applies_to: string | null }>>(
@@ -2292,8 +995,7 @@ export class AiEntityService {
 
   /**
    * Unified search over the trigger-maintained `search_index` table: a single
-   * indexed query (GIN tsvector + pg_trgm) replaces the legacy sequential
-   * per-entity-type scans, with one comparable score scale across types.
+   * indexed query (GIN tsvector + pg_trgm) with one comparable score scale across types.
    * Participation scope and the documents library ACL are enforced query-time
    * (never baked into the index).
    */
@@ -2317,9 +1019,9 @@ export class AiEntityService {
     const limit = Math.min(Math.max(Number(input.limit) || 100, 1), 100);
     const offset = Math.min(Math.max(Number(input.offset) || 0, 0), 5000);
 
-    const { rows, total: indexTotal } = allowed.length > 0
+    const { rows, total: indexTotal, withheld } = allowed.length > 0
       ? await this.runSearchIndexQuery(context, allowed, input.query, limit, offset)
-      : { rows: [] as any[], total: 0 };
+      : { rows: [], total: 0 };
     const scored = rows.map((row) => this.searchIndexRowToSummary(row));
     // The reference data joins the first page, at its rank among the index's rows.
     const page = offset === 0 ? mergeByScore(scored, hits.items).slice(0, limit) : scored;
@@ -2341,6 +1043,7 @@ export class AiEntityService {
       entity_types: [...allowed, ...hits.types] as AiSearchAllEntityType[],
       failed_entity_types: hits.failed.map((entry) => entry.type) as AiSearchAllEntityType[],
       warnings: this.referenceSearchWarnings(hits),
+      fields_withheld: withheld,
     };
   }
 
@@ -2350,7 +1053,7 @@ export class AiEntityService {
     query: string,
     limit: number,
     offset: number,
-  ): Promise<{ rows: any[]; total: number }> {
+  ): Promise<{ rows: any[]; total: number; withheld?: AiWithheldField[] }> {
     // The AI family `budget_lines` reads the two index types of the budget lines (one per
     // nature); every other family reads its own type (`ai.types.ts`).
     const indexEntityTypes = Array.from(new Set(entityTypes.flatMap((type) => searchIndexEntityTypesFor(type))));
@@ -2375,11 +1078,9 @@ export class AiEntityService {
       return `$${params.length}`;
     };
 
-    // Lexeme-prefix fallback: the legacy path substring-ILIKEd every indexed
-    // field, so "admin" used to match a user through the "Administrator" role
-    // name. websearch_to_tsquery only matches whole stems; AND-ing the query
-    // tokens as :* prefixes keeps that recall (such matches score in the same
-    // bottom tier the legacy CASE gave them).
+    // Lexeme-prefix fallback: websearch_to_tsquery only matches whole stems; AND-ing the query
+    // tokens as :* prefixes also finds the start of a word ("admin" a user through the
+    // "Administrator" role name), in the bottom tier of the scores.
     const prefixTokens = (prefixed || bare ? [] : q.split(/[^\p{L}\p{N}]+/u))
       .filter((token) => token.length >= 3)
       .slice(0, 4);
@@ -2401,9 +1102,7 @@ export class AiEntityService {
 
     // Participation scope (CRITICAL — security): scoped users only see the
     // applications/projects/requests/tasks they participate in. Resolved once
-    // per type (cached on the context) and replicated with the exact same
-    // participantCondition SQL as the legacy per-type searches, via EXISTS
-    // against the source tables.
+    // per type (cached on the context) and applied via EXISTS against the source tables.
     const scopeClauses: string[] = [];
     for (const type of ['applications', 'projects', 'requests', 'tasks'] as ParticipationScopedAiEntityType[]) {
       if (!indexEntityTypes.includes(type)) continue;
@@ -2488,18 +1187,26 @@ export class AiEntityService {
       }
     }
 
-    // A person is found by a word of an administration field (job, role, company, team...) only by
-    // the readers of those fields (`usersAdminView`); the others find them by the name and the
-    // email, as the users list: the label, the email and the A-weighted part of the users vector
-    // (`search_index_tsv('A', name, email)`, migration 1853000000000).
-    if (indexEntityTypes.includes('users') && !(await this.usersAdminView(context))) {
-      scopeClauses.push(`AND (search_index.entity_type <> 'users'
+    // What matches the record by its reference or its title, whoever searches.
+    const identityHit = `(${legacyRefParam}::text IS NOT NULL AND extra_json->>'legacy_number' = ${legacyRefParam})
+            OR (${refRef}::int IS NOT NULL AND ref_number = ${refRef})
+            OR (${numPrefixRef}::text IS NOT NULL AND ref_number::text LIKE ${numPrefixRef} || '%')
             OR label ILIKE ${likeRef}
-            OR similarity(label, ${qRef}) > 0.35
-            OR COALESCE(extra_json->>'email', '') ILIKE ${likeRef}
-            OR ts_filter(search_vector, '{a}') @@ ${tsq}
-            OR (${prefixRef}::text IS NOT NULL AND ts_filter(search_vector, '{a}') @@ ${prefixTsq}))`);
+            OR similarity(label, ${qRef}) > 0.35`;
+
+    // The words a person searches in, for the families whose entry holds names they do not read: the
+    // records linked to a task, an incident, a budget line or an interface (`readableSearch`), and
+    // the administration fields of a person (job, role, company, team...), for others than their
+    // readers. The others find a person by the name and the email, as the users list: the label, the
+    // email and the A-weighted part of the users vector (migration 1853000000000).
+    const { vectors: readable, candidate, withheld } = await readableSearch(
+      context, indexEntityTypes, (family) => this.canReadType(context, family), push, `${tsq} || COALESCE(${prefixTsq}, ''::tsquery)`,
+    );
+    if (indexEntityTypes.includes('users') && !(await this.usersAdminView(context))) {
+      readable.set('users', `ts_filter(search_index.search_vector, '{a}')`);
     }
+    const readableTypesRef = readable.size ? push([...readable.keys()]) : null;
+    const vector = readable.size ? 'readable.vector' : 'search_vector';
 
     // A technology adopted from the catalog is also found by the name of its catalog entry, which
     // the index does not hold (it holds the record's own name): the entries are matched in memory,
@@ -2514,6 +1221,14 @@ export class AiEntityService {
     const jobOwners: string[] = indexEntityTypes.includes('interfaces') && !prefixed && !bare && q.length >= 3
       ? await interfacesWithJob(context.manager, searchPattern(q)) : [];
     const jobHit = jobOwners.length ? `(entity_type = 'interfaces' AND entity_id = ANY(${push(jobOwners)}::uuid[]))` : null;
+    if (readable.size) {
+      scopeClauses.push(`AND (search_index.entity_type <> ALL(${readableTypesRef}::text[])
+            OR ${identityHit}
+            OR COALESCE(extra_json->>'email', '') ILIKE ${likeRef}
+            OR ${vector} @@ ${tsq}
+            OR (${prefixRef}::text IS NOT NULL AND ${vector} @@ ${prefixTsq})
+            ${jobHit ? `OR ${jobHit}` : ''})`);
+    }
     const catalogKey = searchesTechnologies
       ? `CASE WHEN entity_type IN ('technologies', 'utilities') THEN (
            SELECT ct.catalog_key FROM technologies ct WHERE ct.tenant_id = search_index.tenant_id AND ct.id = search_index.entity_id${kindAnd('ct', RECORD_KINDS)}) END`
@@ -2522,8 +1237,7 @@ export class AiEntityService {
     const limitRef = push(limit);
     const offsetRef = push(offset);
 
-    const rows = await context.manager.query(
-      `SELECT entity_type, entity_id, ref_prefix, ref_number, label,
+    const sql = `SELECT entity_type, entity_id, ref_prefix, ref_number, label,
               -- An application's entry carries no description (migration 1856300000000): the
               -- description shown is its document's text, else its seed (decision P14 of 26.12.1).
               CASE WHEN entity_type = 'applications'
@@ -2544,18 +1258,20 @@ export class AiEntityService {
                 WHEN label ILIKE ${likeRef} THEN 3
                 ${catalogHit ? `WHEN ${catalogHit} THEN 3` : ''}
                 WHEN similarity(label, ${qRef}) > 0.35 THEN 2.5
-                ELSE 1 + LEAST(ts_rank(search_vector, ${tsq}), 0.99)
+                ELSE 1 + LEAST(ts_rank(${vector}, ${tsq}), 0.99)
               END AS score
        FROM search_index
+       ${readable.size ? `CROSS JOIN LATERAL (SELECT CASE search_index.entity_type
+         ${[...readable].map(([type, sql]) => `WHEN '${type}' THEN ${sql}`).join('\n         ')}
+         ELSE search_index.search_vector END AS vector OFFSET 0) readable` : ''}
        WHERE tenant_id = ${tenantRef}
          AND entity_type = ANY(${typesRef}::text[])
          AND (
-               (${legacyRefParam}::text IS NOT NULL AND extra_json->>'legacy_number' = ${legacyRefParam})
-            OR (${refRef}::int IS NOT NULL AND ref_number = ${refRef})
-            OR (${numPrefixRef}::text IS NOT NULL AND ref_number::text LIKE ${numPrefixRef} || '%')
-            OR label ILIKE ${likeRef}
-            OR similarity(label, ${qRef}) > 0.35
+               ${identityHit}
             OR search_vector @@ ${tsq}
+            ${readable.size ? `-- An unread name may hold a word the query excludes, or stand between two it wants side by
+            -- side: those rows are judged on \`readable\`.
+            OR (${candidate} AND entity_type = ANY(${readableTypesRef}::text[]))` : ''}
             OR (${prefixRef}::text IS NOT NULL AND search_vector @@ ${prefixTsq})
             OR LOWER(COALESCE(extra_json->>'email', '')) = LOWER(${qRef})
             ${catalogHit ? `OR ${catalogHit}` : ''}
@@ -2566,13 +1282,17 @@ export class AiEntityService {
                 CASE WHEN ${numPrefixRef}::text IS NOT NULL THEN ref_number END ASC NULLS LAST,
                 source_updated_at DESC NULLS LAST,
                 label ASC
-       LIMIT ${limitRef} OFFSET ${offsetRef}`,
-      params,
-    );
+       LIMIT ${limitRef} OFFSET ${offsetRef}`;
+    // With the readable words the plan passes the cost where PostgreSQL compiles it: 700 ms for a query of 110.
+    const rows: any[] = readable.size
+      ? await withoutJit(context.manager, sql, params)
+      : await context.manager.query(sql, params);
 
+    for (const row of rows) row.withheld = withheld.get(row.entity_type)?.field;
     return {
       rows,
       total: rows.length > 0 ? Math.max(Number(rows[0].total_count) || 0, rows.length) : 0,
+      withheld: mergeFieldNotes([...withheld].filter(([type]) => rows.some((row) => row.entity_type === type)).map(([, note]) => note)),
     };
   }
 
@@ -2668,6 +1388,8 @@ export class AiEntityService {
     if (metadataKeys || type === 'budget_lines') {
       metadata = {};
       for (const key of metadataKeys ?? []) {
+        // A linked record the person does not read is left out, never given as null, which reads as "none".
+        if (key === row.withheld) continue;
         const value = extra ? extra[key] : null;
         metadata[key] = key === 'project_availability'
           ? toNullableNumber(value)
@@ -2693,125 +1415,6 @@ export class AiEntityService {
       match_context: summary,
       metadata,
       _score: Number(row.score) || 1,
-    };
-  }
-
-  private async searchAllLegacy(
-    context: AiExecutionContextWithManager,
-    input: {
-      query: string;
-      limit?: number;
-      offset?: number;
-    },
-    requested: AiSearchEntityType[],
-    hits: ReferenceSearchHits,
-  ) {
-    const allowed = requested.length > 0
-      ? await this.policy.listReadableEntityTypes(context, requested, context.manager) as AiSearchEntityType[]
-      : [];
-    if (allowed.length === 0 && hits.types.length === 0 && hits.failed.length === 0) {
-      return { items: [], total: 0, complete: false, entity_types: [] as AiSearchAllEntityType[] };
-    }
-
-    const limit = Math.min(Math.max(Number(input.limit) || 100, 1), 100);
-    const offset = Math.min(Math.max(Number(input.offset) || 0, 0), 5000);
-    const fetchLimit = Math.min(limit + offset, 5000);
-    const failedEntityTypes: Array<{ type: AiSearchEntityType; message: string }> = [];
-    // Isolate each per-entity-type search in its own PostgreSQL SAVEPOINT so a
-    // single broken query (e.g. a SQL operator-mismatch in one of the searchXxx
-    // helpers) doesn't poison the surrounding transaction and cascade-fail every
-    // sibling search with "current transaction is aborted, commands ignored".
-    // SAVEPOINT is the only way to recover from a query error inside an open tx
-    // — try/catch on its own catches the JS exception but the tx stays poisoned.
-    const empty: RankedSearchResult = { items: [], total: 0 };
-    let savepointCounter = 0;
-    const safeRun = async (
-      type: AiSearchEntityType,
-      run: () => Promise<RankedSearchResult>,
-    ): Promise<RankedSearchResult> => {
-      // Unique name per savepoint — Promise.all dispatches all of these and PG
-      // serializes them on a single connection, but using distinct names is cheap
-      // and removes any ambiguity if savepoints ever interleave. The name is a
-      // fixed prefix and a counter only: an SQL identifier never takes a value
-      // from the request.
-      const sp = `search_sp_${++savepointCounter}`;
-      try {
-        await context.manager.query(`SAVEPOINT ${sp}`);
-      } catch (err) {
-        const message = (err as Error).message;
-        failedEntityTypes.push({ type, message });
-        this.logger.warn(`searchAll: ${type} could not start savepoint: ${message}`);
-        return empty;
-      }
-      try {
-        const result = await run();
-        await context.manager.query(`RELEASE SAVEPOINT ${sp}`);
-        return result;
-      } catch (err) {
-        // Roll back to the savepoint so the outer tx stays usable for the
-        // remaining sibling searches.
-        try {
-          await context.manager.query(`ROLLBACK TO SAVEPOINT ${sp}`);
-          await context.manager.query(`RELEASE SAVEPOINT ${sp}`);
-        } catch {
-          // ignore — best-effort cleanup
-        }
-        const message = (err as Error).message;
-        failedEntityTypes.push({ type, message });
-        this.logger.warn(`searchAll: ${type} failed for query "${input.query}": ${message}`);
-        return empty;
-      }
-    };
-
-    // SAVEPOINTs only isolate failures correctly when the surrounding queries are
-    // serialized — Promise.all interleaves SAVEPOINT/RELEASE/ROLLBACK statements
-    // and PG ends up rejecting many of them ("savepoint does not exist", "current
-    // transaction is aborted"). Run sequentially so each savepoint completes its
-    // SAVEPOINT → query → RELEASE/ROLLBACK cycle before the next one starts.
-    // The per-search latency hit is small (each is a single LIMIT-bounded query)
-    // and the autocomplete is debounced 150ms client-side anyway.
-    const results: RankedSearchResult[] = [];
-    for (const type of allowed) {
-      const r = await safeRun(type, () => this.runEntityTypeSearch(context, type, input.query, fetchLimit));
-      results.push(r);
-    }
-
-    // The reference data, ranked with the others.
-    results.push({ items: hits.items, total: hits.total });
-    const total = results.reduce((sum, result) => sum + (result.total || 0), 0);
-    const items = results
-      .flatMap((result) => result.items)
-      .sort((left: any, right: any) => {
-        if ((right._score ?? 0) !== (left._score ?? 0)) {
-          return (right._score ?? 0) - (left._score ?? 0);
-        }
-        const leftTime = new Date(left.updated_at || 0).getTime();
-        const rightTime = new Date(right.updated_at || 0).getTime();
-        return rightTime - leftTime;
-      })
-      .slice(offset, offset + limit)
-      .map(({ _score, ...item }: any) => item);
-
-    const truncated = offset + items.length < total;
-    const failedTypeNames = failedEntityTypes.map((entry) => entry.type);
-
-    return {
-      items,
-      total,
-      offset,
-      limit,
-      returned: items.length,
-      truncated,
-      complete: !truncated && failedEntityTypes.length === 0 && hits.failed.length === 0,
-      entity_types: [...allowed, ...hits.types] as AiSearchAllEntityType[],
-      failed_entity_types: [...failedTypeNames, ...hits.failed.map((entry) => entry.type)] as AiSearchAllEntityType[],
-      warnings: [
-        ...failedEntityTypes.map((entry) => ({
-          entity_type: entry.type as AiSearchAllEntityType,
-          message: `Search failed for ${entry.type}: ${entry.message}`,
-        })),
-        ...this.referenceSearchWarnings(hits),
-      ],
     };
   }
 
@@ -2947,12 +1550,10 @@ export class AiEntityService {
     query: string,
     fetchLimit: number,
   ): Promise<RankedSearchResult> {
-    // Indexed path: single-type query over search_index. Documents keep the
-    // KnowledgeService path below so per-type callers (the @-mention picker)
-    // retain ts_headline snippets and item-ref prefix ordering.
-    // Technologies and utilities have no legacy search: they are found through the index only.
-    // Budget lines exist in the index only (their legacy per-type search was removed).
-    if ((aiSearchIndexEnabled() || type === 'technologies' || type === 'utilities' || type === 'budget_lines') && type !== 'documents') {
+    // A single-type query over search_index. Documents keep the KnowledgeService path below so
+    // per-type callers (the @-mention picker) retain ts_headline snippets and item-ref prefix
+    // ordering.
+    if (type !== 'documents') {
       const { rows, total } = await this.runSearchIndexQuery(
         context,
         [type as AiSearchEntityType],
@@ -2967,31 +1568,6 @@ export class AiEntityService {
         ),
         total,
       };
-    }
-    if (type === 'accounts') return this.searchAccounts(context, query, fetchLimit);
-    if (type === 'analytics_categories') return this.searchAnalyticsCategories(context, query, fetchLimit);
-    if (type === 'applications') return this.searchApplications(context, query, fetchLimit);
-    if (type === 'assets') return this.searchAssets(context, query, fetchLimit);
-    if (type === 'business_processes') return this.searchBusinessProcesses(context, query, fetchLimit);
-    if (type === 'chart_of_accounts') return this.searchChartOfAccounts(context, query, fetchLimit);
-    if (type === 'companies') return this.searchCompanies(context, query, fetchLimit);
-    if (type === 'connections') return this.searchConnections(context, query, fetchLimit);
-    if (type === 'contacts') return this.searchContacts(context, query, fetchLimit);
-    if (type === 'contracts') return this.searchContracts(context, query, fetchLimit);
-    if (type === 'departments') return this.searchDepartments(context, query, fetchLimit);
-    if (type === 'incidents') return this.searchIncidents(context, query, fetchLimit);
-    if (type === 'interfaces') return this.searchInterfaces(context, query, fetchLimit);
-    if (type === 'locations') return this.searchLocations(context, query, fetchLimit);
-    if (type === 'projects') return this.searchProjects(context, query, fetchLimit);
-    if (type === 'requests') return this.searchRequests(context, query, fetchLimit);
-    if (type === 'suppliers') return this.searchSuppliers(context, query, fetchLimit);
-    if (type === 'tasks') return this.searchTasks(context, query, fetchLimit);
-    if (type === 'users') {
-      const result = await this.searchUsers(context, query, fetchLimit);
-      return { ...result, items: await this.withUserLookupOnly(context, result.items) };
-    }
-    if (type !== 'documents') {
-      throw new BadRequestException('Unsupported entity type.');
     }
     const search = await this.knowledge.search(
       { q: query, limit: fetchLimit, offset: 0 },

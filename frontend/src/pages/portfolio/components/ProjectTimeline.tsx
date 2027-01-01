@@ -1,33 +1,37 @@
 import TextTooltip from '../../../components/workspace/TextTooltip';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box,
   Checkbox,
   Dialog,
   FormControlLabel,
   IconButton,
+  Paper,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
   Typography,
+  useTheme,
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import BarChartIcon from '@mui/icons-material/BarChart';
 import CloseIcon from '@mui/icons-material/Close';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import ImageIcon from '@mui/icons-material/Image';
 import { useTranslation } from 'react-i18next';
-import { Gantt } from '@svar-ui/react-gantt';
+import { Gantt, WillowDark } from '@svar-ui/react-gantt';
 import type { IApi } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import api from '../../../api';
-import LightModeIsland from '../../../components/LightModeIsland';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { useKanapDialogs } from '../../../components/design';
 import { getDotColor, MILESTONE_STATUS_COLORS, PHASE_STATUS_COLORS } from '../../../utils/statusColors';
 import { useLocale } from '../../../i18n/useLocale';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
+import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
+import { GANTT_LIBRARY_SX } from './gantt-library-sx';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 
 interface ProjectPhase {
@@ -58,24 +62,37 @@ interface Props {
   tableView: React.ReactNode; // The existing table view to render
 }
 
-// Bar colors derive from the centralized status palette (utils/statusColors.ts).
-// The gantt renders inside a LightModeIsland, so the light-mode hexes apply.
-const STATUS_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(PHASE_STATUS_COLORS).map(([status, mui]) => [status, getDotColor(mui, 'light')]),
-);
+// Colors derive from the centralized status palette (utils/statusColors.ts).
+const phaseColor = (status: string, mode: 'light' | 'dark'): string =>
+  getDotColor(PHASE_STATUS_COLORS[status] ?? PHASE_STATUS_COLORS.pending, mode);
 
-const MILESTONE_COLORS: Record<string, string> = Object.fromEntries(
-  Object.entries(MILESTONE_STATUS_COLORS).map(([status, mui]) => [status, getDotColor(mui, 'light')]),
-);
+const milestoneColor = (status: string, mode: 'light' | 'dark'): string =>
+  getDotColor(MILESTONE_STATUS_COLORS[status] ?? MILESTONE_STATUS_COLORS.pending, mode);
+
+const CHART_SURFACE_SX = { p: 0, bgcolor: 'background.default', borderRadius: 1, overflow: 'hidden' } as const;
 
 // Shared chart container styling — used both inline and in the fullscreen dialog.
 const GANTT_CONTAINER_SX = {
   height: '100%',
   minHeight: 0,
   overflow: 'hidden',
+  ...GANTT_LIBRARY_SX,
+  // The task template paints the status. The dark theme's blue layer would show under it.
+  '& .wx-gantt .wx-bar.wx-task, & .wx-gantt .wx-bar.wx-task .wx-progress-percent': {
+    background: 'transparent',
+  },
   // Constrain the SVAR Gantt root to the container so its internal chart area is
   // bounded and renders its own horizontal scrollbar (mirrors PortfolioGantt).
   '& .wx-gantt, & [class*="gantt"]': { height: '100%' },
+  // The chart's stylesheet leaves out the layout of its table: without these rules the names
+  // do not follow the scroll of the bars, and the bars show through the header.
+  '--wx-background': (theme: Theme) => theme.palette.background.paper,
+  '& .wx-table .wx-grid .wx-body': { position: 'relative' },
+  '& .wx-table .wx-grid .wx-header': {
+    position: 'relative',
+    zIndex: 1,
+    backgroundColor: 'background.paper',
+  },
   // Slightly smaller chart typography, matching the roadmap (PortfolioGantt) Gantt.
   '& .wx-table .wx-grid .wx-body .wx-cell': { fontSize: '12px' },
   '& .wx-table .wx-grid .wx-header .wx-cell': { fontSize: '11px' },
@@ -96,6 +113,10 @@ const GANTT_CONTAINER_SX = {
   '& .wx-gantt-tooltip': {
     display: 'none !important',
   },
+  // Progress, links and deletion are not edited in this chart.
+  '& .wx-progress-marker, & .wx-link, & .wx-delete-button': {
+    display: 'none !important',
+  },
 } as const;
 
 // Date formatting helpers — locale-aware via Intl
@@ -110,12 +131,6 @@ const formatYearOnly = (date: Date): string => String(date.getFullYear());
 const formatDayNumber = (date: Date): string => String(date.getDate());
 
 // Range-snapping helpers — snap to the top scale unit so the chart frames the data cleanly.
-const startOfWeekMonday = (date: Date): Date => {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d;
-};
 const endOfWeekSunday = (date: Date): Date => {
   const d = startOfWeekMonday(date);
   d.setDate(d.getDate() + 6);
@@ -126,10 +141,15 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   const { t } = useTranslation(['portfolio', 'errors']);
   const dialogs = useKanapDialogs();
   const locale = useLocale();
+  const theme = useTheme();
+  const mode = theme.palette.mode;
+  const ChartTheme = mode === 'dark' ? WillowDark : Fragment;
   const [viewMode, setViewMode] = useState<'table' | 'gantt'>('table');
   const [zoom, setZoom] = useState<ZoomLevel>('week');
   const [showMilestones, setShowMilestones] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  // Mounts the chart again: it keeps a dropped bar in place when the tasks have not changed.
+  const [chartVersion, setChartVersion] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const apiRef = useRef<IApi | null>(null);
 
@@ -137,7 +157,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   const milestoneItems = useMemo(() => (milestones
     .map((m) => {
       const dateStr = m.target_date || phases.find((p) => p.id === m.phase_id)?.planned_end || null;
-      return dateStr ? { id: m.id, name: m.name, status: m.status, date: new Date(dateStr) } : null;
+      return dateStr ? { id: m.id, name: m.name, status: m.status, date: ganttDay(dateStr) } : null;
     })
     .filter(Boolean) as Array<{ id: string; name: string; status: string; date: Date }>),
   [milestones, phases]);
@@ -150,8 +170,8 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       .map((p) => ({
         id: p.id,
         text: p.name,
-        start: new Date(p.planned_start!),
-        end: new Date(p.planned_end!),
+        start: ganttDay(p.planned_start!),
+        end: ganttDay(p.planned_end!, 1),
         progress: p.status === 'completed' ? 1 : p.status === 'in_progress' ? 0.5 : 0,
         type: 'task' as const,
         _status: p.status,
@@ -220,11 +240,12 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
 
   // Derive the visible range from phase + milestone dates, always folding in "today"
   // so the today marker is in range even for fully past/future-dated projects.
-  const { startDate, endDate } = useMemo(() => {
+  // `endDate` is the last visible day, `chartEnd` the exclusive end the chart expects.
+  const { startDate, endDate, chartEnd } = useMemo(() => {
     const times: number[] = [];
     phases.forEach((p) => {
-      if (p.planned_start) times.push(new Date(p.planned_start).getTime());
-      if (p.planned_end) times.push(new Date(p.planned_end).getTime());
+      if (p.planned_start) times.push(ganttDay(p.planned_start).getTime());
+      if (p.planned_end) times.push(ganttDay(p.planned_end).getTime());
     });
     if (showMilestones) milestoneItems.forEach((m) => times.push(m.date.getTime()));
     const today = new Date();
@@ -258,7 +279,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
         end = new Date(max.getFullYear(), 11, 31);
         break;
     }
-    return { startDate: start, endDate: end };
+    return { startDate: start, endDate: end, chartEnd: ganttDay(localTodayYmd(end), 1) };
   }, [phases, milestoneItems, showMilestones, zoom]);
 
   // Handle task update in Gantt (after drag ends) — single update path.
@@ -275,16 +296,21 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     if (String(id).startsWith('milestone-')) return;
     if (!task.start || !task.end) return;
 
+    const plannedStart = localTodayYmd(task.start);
+    const plannedEnd = lastDayOf(task.end);
+    const phase = phases.find((p) => p.id === String(id));
+    if (phase?.planned_start?.slice(0, 10) === plannedStart && phase?.planned_end?.slice(0, 10) === plannedEnd) return;
     // Validate end >= start
-    if (task.end < task.start) {
+    if (plannedEnd < plannedStart) {
       await dialogs.alert(t('workspace.project.timeline.messages.invalidDateRange'));
+      setChartVersion((current) => current + 1);
       onUpdate();
       return;
     }
     try {
       await api.patch(`/portfolio/projects/${projectId}/phases/${id}`, {
-        planned_start: localTodayYmd(task.start),
-        planned_end: localTodayYmd(task.end),
+        planned_start: plannedStart,
+        planned_end: plannedEnd,
       });
       onUpdate();
     } catch (e: any) {
@@ -292,9 +318,10 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
         message: getApiErrorMessage(e, t, t('workspace.project.timeline.messages.updatePhaseFailed')),
         intent: 'danger',
       });
+      setChartVersion((current) => current + 1);
       onUpdate();
     }
-  }, [canManage, dialogs, onUpdate, projectId, t]);
+  }, [canManage, dialogs, onUpdate, phases, projectId, t]);
 
   // --- Today marker (overlay line + scale highlight), ported from PortfolioGantt ---
   const getTodayChartPosition = useCallback(() => {
@@ -303,22 +330,17 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     const area = root?.querySelector('.wx-area') as HTMLDivElement | null;
     if (!chart || !area) return null;
 
-    const startMs = startDate.getTime();
-    const endMs = endDate.getTime();
-    const totalMs = endMs - startMs;
-    if (!Number.isFinite(totalMs) || totalMs <= 0) return null;
-
-    const state = apiRef.current?.getState();
-    const totalWidth = area.scrollWidth || chart.scrollWidth || (state as any)?._scales?.width || 0;
+    // The scroll width comes last: the line itself widens it when it stands near the end.
+    const drawn = apiRef.current?.getState()._scales;
+    const totalWidth = drawn?.width || area.scrollWidth || chart.scrollWidth || 0;
     if (!Number.isFinite(totalWidth) || totalWidth <= 0) return null;
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const rawRatio = (today.getTime() - startMs) / totalMs;
+    const rawRatio = todayRatio(drawn, startDate, chartEnd);
+    if (!Number.isFinite(rawRatio)) return null;
     const ratio = Math.min(1, Math.max(0, rawRatio));
 
-    return { chart, area, x: ratio * totalWidth, totalWidth, inRange: rawRatio >= 0 && rawRatio <= 1 };
-  }, [startDate, endDate]);
+    return { chart, area, x: ratio * totalWidth, totalWidth, inRange: rawRatio >= 0 && rawRatio < 1 };
+  }, [startDate, chartEnd]);
 
   const syncTodayLine = useCallback(() => {
     const root = containerRef.current;
@@ -370,9 +392,10 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     return isToday ? 'today-highlight' : '';
   }, []);
 
-  // init only captures the api ref and primes the today marker — no update logic here.
+  // init captures the api ref, keeps milestones still and primes the today marker — no update logic here.
   const handleInit = useCallback((ganttApi: IApi) => {
     apiRef.current = ganttApi;
+    ganttApi.intercept('drag-task', (ev: { id: string | number }) => !String(ev.id).startsWith('milestone-'));
     window.setTimeout(syncTodayLine, 0);
     window.setTimeout(syncTodayLine, 140);
     window.setTimeout(scrollTodayIntoView, 0);
@@ -380,6 +403,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   }, [scrollTodayIntoView, syncTodayLine]);
 
   // Keep the line synchronized on reflow (zoom / data / resize changes).
+  // A change of theme mounts the chart again: the observer follows the new one.
   useEffect(() => {
     if (viewMode !== 'gantt') return undefined;
     const timers: number[] = [];
@@ -402,14 +426,14 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       timers.forEach((timer) => window.clearTimeout(timer));
       observer?.disconnect();
     };
-  }, [viewMode, zoom, ganttTasks.length, scrollTodayIntoView, syncTodayLine]);
+  }, [viewMode, mode, zoom, ganttTasks.length, scrollTodayIntoView, syncTodayLine]);
 
   // Custom task template for phase bars (status colors) and milestone diamonds.
   const taskTemplate = useCallback(({ data }: { data: any }) => {
     if (!data) return null;
 
     if (data.type === 'milestone') {
-      const color = MILESTONE_COLORS[data._status] || MILESTONE_COLORS.pending;
+      const color = milestoneColor(data._status, mode);
       return (
         <TextTooltip asChild title={data.text}>
           <div
@@ -419,8 +443,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       );
     }
 
-    const status = data._status || 'pending';
-    const color = STATUS_COLORS[status] || STATUS_COLORS.pending;
+    const color = phaseColor(data._status, mode);
     return (
       <div
         style={{
@@ -430,7 +453,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
           display: 'flex',
           alignItems: 'center',
           paddingLeft: '8px',
-          color: '#fff',
+          color: theme.palette.getContrastText(color),
           fontSize: '11px',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
@@ -440,10 +463,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
         {data.text}
       </div>
     );
-  }, []);
+  }, [mode, theme]);
 
   // Export the chart as PNG by redrawing the current rows over the displayed
   // range (period + milestone setting), independent of the on-screen viewport.
+  // The image keeps its light drawing whatever the theme.
   const handleExportPng = useCallback(async () => {
     if (ganttTasks.length === 0) return;
     const rows = ganttTasks.map((task) => ({
@@ -453,8 +477,8 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
       end: task.end,
       type: task.type,
       color: task.type === 'milestone'
-        ? (MILESTONE_COLORS[(task as any)._status] || MILESTONE_COLORS.pending)
-        : (STATUS_COLORS[(task as any)._status] || STATUS_COLORS.pending),
+        ? milestoneColor((task as any)._status, 'light')
+        : phaseColor((task as any)._status, 'light'),
     }));
     try {
       await exportProjectTimelineGanttAsPng({
@@ -485,26 +509,29 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
     }
     return (
       <Box ref={attachRef ? containerRef : undefined} sx={GANTT_CONTAINER_SX}>
-        <Gantt
-          tasks={ganttTasks}
-          scales={scales}
-          start={startDate}
-          end={endDate}
-          cellWidth={cellWidth}
-          cellHeight={38}
-          autoScale={false}
-          columns={[
-            // No flexgrow: a growing grid column squeezes the chart to a sliver and
-            // hides its horizontal scroll. Fixed width keeps the chart usable (mirrors
-            // PortfolioGantt).
-            { id: 'text', header: t('workspace.project.fields.phase'), width: 200 },
-          ]}
-          highlightTime={highlightTime}
-          taskTemplate={taskTemplate}
-          readonly={!canManage}
-          onupdatetask={handleGanttUpdate}
-          init={handleInit}
-        />
+        <ChartTheme>
+          <Gantt
+            key={chartVersion}
+            tasks={ganttTasks}
+            scales={scales}
+            start={startDate}
+            end={chartEnd}
+            cellWidth={cellWidth}
+            cellHeight={38}
+            autoScale={false}
+            columns={[
+              // No flexgrow: a growing grid column squeezes the chart to a sliver and
+              // hides its horizontal scroll. Fixed width keeps the chart usable (mirrors
+              // PortfolioGantt).
+              { id: 'text', header: t('workspace.project.fields.phase'), width: 200 },
+            ]}
+            highlightTime={highlightTime}
+            taskTemplate={taskTemplate}
+            readonly={!canManage}
+            onUpdateTask={handleGanttUpdate}
+            init={handleInit}
+          />
+        </ChartTheme>
       </Box>
     );
   };
@@ -580,11 +607,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
 
       {/* Gantt View */}
       {viewMode === 'gantt' && (
-        <LightModeIsland sx={{ p: 0 }}>
+        <Paper variant="outlined" sx={CHART_SURFACE_SX}>
           <Box sx={{ height: 400 }}>
             {renderGanttSurface(!fullscreen)}
           </Box>
-        </LightModeIsland>
+        </Paper>
       )}
 
       {/* Fullscreen Gantt — same chart at the current period and display settings. */}
@@ -613,11 +640,11 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
               </IconButton>
             </Tooltip>
           </Box>
-          <LightModeIsland sx={{ p: 0, flex: 1, minHeight: 0 }}>
+          <Paper variant="outlined" sx={{ ...CHART_SURFACE_SX, flex: 1, minHeight: 0 }}>
             <Box sx={{ height: '100%' }}>
               {renderGanttSurface(fullscreen)}
             </Box>
-          </LightModeIsland>
+          </Paper>
         </Box>
       </Dialog>
     </Box>

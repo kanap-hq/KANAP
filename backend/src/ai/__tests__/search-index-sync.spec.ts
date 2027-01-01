@@ -5,10 +5,9 @@ import dataSource from '../../data-source';
 import { AiEntityService } from '../ai-entity.service';
 
 /**
- * Integration coverage for the unified search_index path (Phase B of
- * planning/search-revamp.md): trigger sync, reindex freshness backstop,
- * RLS, participation scope, document library ACL, ranking/typo/accent
- * behavior and the AI_SEARCH_INDEX_ENABLED=false legacy fallback.
+ * Integration coverage of the search over search_index: trigger sync, reindex
+ * freshness backstop, RLS, participation scope, document library ACL and
+ * ranking/typo/accent behavior.
  * Runs against a real PostgreSQL with migrations applied.
  */
 
@@ -343,23 +342,13 @@ async function testSearchAllIndexedBehavior() {
     });
     assert.equal(accentSearch.items.some((item: any) => item.id === accentTask), true);
 
-    // Legacy fallback flag routes to the old per-type path and still works.
-    const previousFlag = process.env.AI_SEARCH_INDEX_ENABLED;
-    process.env.AI_SEARCH_INDEX_ENABLED = 'false';
-    try {
-      const legacySearch = await service.searchAll(context as any, {
-        query: 'Audit annuel',
-        entity_types: ['tasks'],
-        limit: 10,
-      });
-      assert.equal(legacySearch.items.some((item: any) => item.id === refTask), true);
-    } finally {
-      if (previousFlag === undefined) {
-        delete process.env.AI_SEARCH_INDEX_ENABLED;
-      } else {
-        process.env.AI_SEARCH_INDEX_ENABLED = previousFlag;
-      }
-    }
+    // Two words of the label.
+    const wordsSearch = await service.searchAll(context as any, {
+      query: 'Audit annuel',
+      entity_types: ['tasks'],
+      limit: 10,
+    });
+    assert.equal(wordsSearch.items.some((item: any) => item.id === refTask), true);
   } finally {
     await runner.rollbackTransaction();
     await runner.release();

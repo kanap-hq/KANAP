@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import { QueryRunner } from 'typeorm';
 import { ClusterMembershipFromLegacyText1855000000000 as Migration } from '../../migrations/1855000000000-cluster-membership-from-legacy-text';
+import { AssetClusterTextAuthIndexGrantLock1856940000000 } from '../../migrations/1856940000000-asset-cluster-text-auth-index-grant-lock';
 import { assert, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from '../../spend/__tests__/round-inputs.fixtures';
 import { asset, installed, member, technology } from '../../technologies/__tests__/technologies.fixtures';
 
@@ -9,6 +10,7 @@ import { asset, installed, member, technology } from '../../technologies/__tests
 // becomes real memberships when a name is exactly one cluster of the tenant; ambiguous, unknown,
 // refused names (asset is a cluster, itself, cluster with an operating system) keep the text. It
 // runs without app.current_tenant, never doubles a membership, and a second run writes nothing.
+// The column went with migration 1856940000000, undone first.
 
 const migration = new Migration();
 
@@ -53,6 +55,7 @@ async function captureLogs(fn: () => Promise<void>): Promise<string[]> {
 
 async function testMigration() {
   await inRolledBackTransaction(async (runner) => {
+    await new AssetClusterTextAuthIndexGrantLock1856940000000().down(runner);
     const first = await seedTenant(runner, 'cmlt-a');
     const esx = await asset(runner, first, 'ESX-PAR', true);
     await asset(runner, first, 'dup', true);

@@ -117,6 +117,8 @@ Cuando modifica un usuario, la ventana tiene dos pestañas: **Identidad**, con l
 
 **Enviar invitación**, **Invitar** y **Guardar e invitar** envían a la persona una invitación por correo, tras una confirmación.
 
+Una persona puede enviar hasta 500 invitaciones por hora. En la nube, un espacio de trabajo puede enviar hasta 1.000. Cuando se alcanza el límite, **Invitar** indica cuántas personas se han invitado y nombra a las demás. Siguen seleccionadas: haga clic de nuevo en **Invitar** una hora más tarde.
+
 En un espacio de trabajo sin inicio de sesión único, la invitación contiene un enlace para definir una contraseña. El enlace es válido durante 7 días por defecto; una nueva invitación envía un enlace nuevo.
 
 En un espacio de trabajo donde [Microsoft Entra ID](authentication.md#microsoft-entra-id) está conectado, u [OpenID Connect](authentication.md#openid-connect) activado, la confirmación también pregunta cómo iniciará sesión la persona:

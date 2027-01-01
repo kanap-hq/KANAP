@@ -67,6 +67,7 @@ import {
   planNetboxSync,
   resolveSubLocation,
   subLocationUpkeepNotices,
+  wasSettledMeanwhile,
 } from './netbox-planner';
 import { NetboxApiError, NetboxConnection, NetboxLocation, NetboxLocationIndex, NetboxObject, NetboxObjectType } from './netbox.types';
 import { LocationsService, SubItemExternal } from '../locations/locations.service';
@@ -301,6 +302,8 @@ type IgnoredObject = Pick<NetboxPlanRow, 'external_type' | 'external_id' | 'exte
 
 type ApplyOutcome =
   | { action: 'create' | 'update' | 'unchanged'; assetId: string }
+  /** Another person, or a run, settled the object first: nothing was written. */
+  | { action: 'settled' }
   | { action: 'error'; notice: NetboxNotice };
 
 // `cluster` is not a field of the asset row: applyRow adds the relation itself.
@@ -1490,6 +1493,9 @@ export class NetboxSyncService {
       }
     }
 
+    const recordsByKey = new Map(local.links.map((link) => [externalKey(link.external_type, link.external_id), link]));
+    /** The assets this run has given to an object: `dropStaleRecords` removed the missing records that held them. */
+    const taken = new Set<string>();
     let consecutiveFailures = 0;
     for (const row of plan.rows) {
       const key = externalKey(row.external_type, row.external_id);
@@ -1516,6 +1522,8 @@ export class NetboxSyncService {
       }
       const write = plan.writes.get(key);
       if (!write) continue;
+      const settledMeanwhile = netboxNotice('object_settled_meanwhile', { value: row.external_name ?? '' });
+      if (wasSettledMeanwhile(row)) warnings.push(settledMeanwhile);
       // A manual run writes only what its preview listed. Anything else is left
       // exactly as it is and comes back in the next preview: a creation nobody
       // read is how a duplicate gets in, and KANAP never deletes one.
@@ -1524,8 +1532,16 @@ export class NetboxSyncService {
         continue;
       }
 
-      const outcome = await this.applyRow(tenantId, row, write, local.defaultEnvironment);
-      if (outcome.action === 'error') {
+      // "New asset" on an object that waited for an answer: another person may give it since the plan.
+      const record = row.decision === 'create' ? recordsByKey.get(key) : undefined;
+      const asRead = record && record.state !== 'linked' && !(record.state === 'missing' && record.asset_id && taken.has(record.asset_id))
+        ? { id: record.id, state: record.state, assetId: record.asset_id }
+        : undefined;
+      const outcome = await this.applyRow(tenantId, row, write, local.defaultEnvironment, asRead);
+      if (outcome.action === 'settled') {
+        counts.unchanged += 1;
+        warnings.push(settledMeanwhile);
+      } else if (outcome.action === 'error') {
         counts.error += 1;
         consecutiveFailures += 1;
         if (consecutiveFailures >= CONSECUTIVE_FAILURE_LIMIT) {
@@ -1538,6 +1554,7 @@ export class NetboxSyncService {
         }
       } else {
         consecutiveFailures = 0;
+        taken.add(outcome.assetId);
         counts[outcome.action] += 1;
       }
     }
@@ -1657,7 +1674,7 @@ export class NetboxSyncService {
         return { action, assetId } as ApplyOutcome;
       });
     } catch (error) {
-      if (error instanceof RecordChangedMeanwhile) throw netboxBadRequest('netbox_record_changed');
+      if (error instanceof RecordChangedMeanwhile) return { action: 'settled' };
       this.logRecordFailure(row, error);
       const notice = objectFailureNotice(error);
       await this.upsertLink(tenantId, row, {
@@ -2233,6 +2250,7 @@ export class NetboxSyncService {
     ));
     if (!applied.result.ok) throw applied.result.error;
     const outcome = applied.result.value;
+    if (outcome.action === 'settled') throw netboxBadRequest('netbox_record_changed');
     if (outcome.action === 'error') {
       throw new BadRequestException(outcome.notice.text);
     }

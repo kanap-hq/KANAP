@@ -1505,6 +1505,9 @@
     "blockStyle": "Absatzformat",
     "outline": "Inhalt",
     "placeholder": "Beginnen Sie zu schreiben…",
+    "imagesRefusedTitle_one": "Bild nicht hinzugefügt",
+    "imagesRefusedTitle_other": "{{count}} Bilder nicht hinzugefügt",
+    "imageRefused": "Das Bild konnte nicht hinzugefügt werden.",
     "mdx": {
       "admonitions": {
         "caution": "Vorsicht",
