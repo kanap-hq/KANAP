@@ -88,6 +88,44 @@ describe('ConnectionsPage filters', () => {
   });
 });
 
+describe('ConnectionsPage criticality', () => {
+  const column = () => {
+    render(<MemoryRouter><ConnectionsPage /></MemoryRouter>);
+    const { columns } = grid.mock.calls[grid.mock.calls.length - 1][0] as { columns: any[] };
+    return columns.find((c) => c.field === 'criticality');
+  };
+  const derived = 'it:workspace.connection.metadata.derived';
+  const rows = [
+    { name: 'the level alone when entered by hand', data: { risk_mode: 'manual', criticality: 'low' }, parts: ['Low'] },
+    {
+      name: 'the effective level and "derived" when derived',
+      data: { risk_mode: 'derived', criticality: 'low', effective_criticality: 'business_critical' },
+      parts: ['Critical', derived],
+    },
+    {
+      name: 'the level and both notes when the inheritance is incomplete',
+      data: { risk_mode: 'derived', criticality: 'low', effective_criticality: 'business_critical', classification_incomplete: true },
+      parts: ['Critical', derived, '(it:classification.incomplete_inheritance)'],
+    },
+    { name: '"Not set" without a level', data: { risk_mode: 'manual', criticality: null }, parts: ['it:classification.not_set'] },
+  ];
+
+  it.each(rows)('gives in the tooltip the whole text of the cell: $name', ({ data, parts }) => {
+    const { tooltipValueGetter, cellRenderer: Cell } = column();
+    expect(tooltipValueGetter({ data })).toBe(parts.join(' '));
+    const { container } = render(<Cell data={data} />);
+    expect(container.textContent).toBe(parts.join(''));
+  });
+
+  it('ends a text that does not fit with an ellipsis', () => {
+    const { cellRenderer: Cell } = column();
+    const { getByText } = render(<Cell data={rows[2].data} />);
+    const style = window.getComputedStyle(getByText('Critical'));
+    expect(style.overflow).toBe('hidden');
+    expect(style.textOverflow).toBe('ellipsis');
+  });
+});
+
 describe('ConnectionsPage delete', () => {
   it('names connections in the dialog and the message once done, in the four languages', async () => {
     render(<MemoryRouter><ConnectionsPage /></MemoryRouter>);
