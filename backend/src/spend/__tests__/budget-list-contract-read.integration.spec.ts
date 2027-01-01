@@ -4,9 +4,12 @@ import type { QueryRunner } from 'typeorm';
 import { AiAggregateExecutor } from '../../ai/query/ai-aggregate.executor';
 import { AiQueryExecutor } from '../../ai/query/ai-query.executor';
 import { BudgetLineContractsController } from '../../contracts/budget-line-contracts.controller';
+import { readXlsxGrid } from '../../common/xlsx/read';
 import { ContractsService } from '../../contracts/contracts.service';
 import { SpendItemContractsController } from '../../contracts/spend-item-contracts.controller';
 import { budgetListAccess } from '../budget-list/budget-list.runtime';
+import { BudgetLinesController } from '../budget-lines.controller';
+import { budgetFileService } from './budget-file.fixtures';
 import { budgetReadService } from './budget-lines.fixtures';
 import { realAllocationCalculator } from './oracle/oracle-deps';
 import { assert, inRolledBackTransaction, runSpecs, seedItem, seedTenant } from './round-inputs.fixtures';
@@ -110,6 +113,29 @@ async function testSortFilterValuesAndSearch(runner: QueryRunner, f: Fixture) {
   assert.deepEqual(await values(PEOPLE.none), [null]);
 }
 
+/**
+ * The files of the list, CSV and Excel, on the filter and the sort an address or the tab keeps. The
+ * file has no contract column: the lines it holds and their order could tell a name.
+ */
+async function testExports(runner: QueryRunner, f: Fixture) {
+  const routes: BudgetLinesController = new (BudgetLinesController as any)(budgetReadService(), budgetFileService(), {});
+  const lines = async (person: Person, format: string, query: Record<string, string>) => {
+    let body: any = null;
+    const res = { setHeader: () => undefined, send: (sent: unknown) => { body = sent; } };
+    await routes.exportBudgetFile({ language: 'en', format, ...query }, undefined, res as any, { ...person, tenantId: f.tenantId, manager: runner.manager } as any);
+    const text = format === 'xlsx' ? JSON.stringify(readXlsxGrid(body)) : String(body);
+    assert.doesNotMatch(text, NAMES, `${format}: no contract name in the file`);
+    return [...new Set(text.match(/\b(Alpha|Bravo|Charlie|Delta)\b/g) ?? [])];
+  };
+  const named = filters({ contract_name: { filterType: 'set', values: ['Zephyr agreement'] } });
+  for (const format of ['csv', 'xlsx']) {
+    for (const who of WITH_RIGHT) assert.deepEqual(await lines(PEOPLE[who], format, named), ['Alpha'], `${who}, ${format}: the filter`);
+    assert.deepEqual(await lines(PEOPLE.none, format, named), [], `${format}: a filter on a name tells nothing`);
+    assert.deepEqual(await lines(PEOPLE.none, format, { sort: 'contract_name:ASC' }), await lines(PEOPLE.none, format, { sort: 'contract_name:DESC' }), `${format}: nor does a sort`);
+    assert.equal((await lines(PEOPLE.none, format, { sort: 'contract_name:ASC' })).length, 4);
+  }
+}
+
 async function testContractsOfALine(runner: QueryRunner, f: Fixture) {
   const contracts: ContractsService = Object.create(ContractsService.prototype);
   const read = (controller: any, id: string, person: Person) => controller.list(id, { ...person, tenant: { id: f.tenantId }, queryRunner: runner });
@@ -166,6 +192,7 @@ async function testAssistant(runner: QueryRunner, f: Fixture) {
 void runSpecs('budget-list-contract-read', [
   ['the rows name a contract to its readers, and say when one is not read', withFixture(testRows)],
   ['sort, filters, values and search', withFixture(testSortFilterValuesAndSearch)],
+  ['the CSV and Excel files', withFixture(testExports)],
   ['the contracts of a line', withFixture(testContractsOfALine)],
   ['the assistant', withFixture(testAssistant)],
 ]);

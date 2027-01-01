@@ -42,13 +42,13 @@ function LocationProbe() {
 const rowCalls = () => mocked.get.mock.calls.filter(([url]) => url === '/things');
 const paramsOf = (call: unknown[]) => (call[1] as Config).params;
 
-function Grid(props: { url?: string; onGridApiReady?: (api: any) => void; pageParams?: (state: any[]) => Record<string, string | undefined>; context?: boolean; endpoint?: string; defaultFilterModel?: Record<string, unknown> | null }) {
+function Grid(props: { url?: string; onGridApiReady?: (api: any) => void; pageParams?: (state: any[]) => Record<string, string | undefined>; context?: boolean; endpoint?: string; defaultFilterModel?: Record<string, unknown> | null; withheld?: boolean }) {
   return (
     <MemoryRouter initialEntries={[props.url ?? '/things']}>
       <ServerDataGrid<{ id: string; name: string }>
         columns={[
           { field: 'name', headerName: 'Name' },
-          { field: 'supplier', headerName: 'Supplier' },
+          { field: 'supplier', headerName: 'Supplier', ...(props.withheld ? { withheld: true, filter: false, sortable: false } : {}) },
           { field: 'fte_x', headerName: 'FTE', hide: true } as any,
         ]}
         endpoint={props.endpoint ?? '/things'}
@@ -86,6 +86,24 @@ describe('ServerDataGrid list contexts and page parameters', () => {
     cleanup();
     await flushAgGridTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('drops the filter a link or a saved context carries on a withheld column, and keeps the others', async () => {
+    const supplier = { filterType: 'text', type: 'contains', filter: 'Zephyr' };
+    const name = { filterType: 'text', type: 'contains', filter: 'A' };
+    for (const [filters, sent] of [[{ supplier, name }, JSON.stringify({ name })], [{ supplier }, undefined]] as const) {
+      render(<Grid withheld url={`/things?${new URLSearchParams({ filters: JSON.stringify(filters) })}`} />);
+      await waitFor(() => expect(rowCalls()).not.toHaveLength(0));
+      for (const call of rowCalls()) expect(paramsOf(call).filters).toEqual(sent);
+      cleanup();
+      mocked.get.mockClear();
+    }
+    render(<Grid withheld url={`/things?ctx=${ID}`} />);
+    await waitFor(() => expect(rowCalls()).not.toHaveLength(0));
+    for (const call of rowCalls()) {
+      expect(paramsOf(call).filters).toBeUndefined();
+      expect(paramsOf(call).ctx).toBeUndefined();
+    }
   });
 
   it('a 31 KB filter goes as ctx (saved once), a short one inline', async () => {

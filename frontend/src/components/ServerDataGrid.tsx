@@ -120,6 +120,11 @@ export type EnhancedColDef<T> = ColDef<T> & {
    * which would apply again each time the page hands its columns to the grid.
    */
   unused?: boolean;
+  /**
+   * The person does not read the names of this column, which the page neither filters nor sorts: a
+   * filter on it in a link or a saved context is dropped, where it would empty the list unseen.
+   */
+  withheld?: boolean;
 };
 
 export type ServerDataGridProps<T> = {
@@ -710,7 +715,7 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
   // Process columns to move custom properties to context to avoid AG Grid warnings
   const processedColumns = useMemo(() => {
     return columns.map(col => {
-      const { required, defaultHidden, category, unused, ...agGridCol } = col;
+      const { required, defaultHidden, category, unused, withheld, ...agGridCol } = col;
 
       const field = col.field || col.colId || '';
 
@@ -1166,16 +1171,21 @@ export default function ServerDataGrid<T extends { id?: string | number }>({
 
   /**
    * A status filter in a starting model (an address written before the status column followed the
-   * Show scope) becomes the scope; the model goes on without it. Other models pass unchanged.
+   * Show scope) becomes the scope; the model goes on without it, and without the filters of the
+   * withheld columns. Other models pass unchanged.
    */
-  const adoptStatusFilter = useCallback(<M,>(model: M): M => {
+  const withheldColumnsKey = columns.filter((col) => col.withheld).map(columnId).join(',');
+  const adoptStatusFilter = useCallback(<M,>(given: M): M => {
+    const withheld = withheldColumnsKey.split(',');
+    const model = given && typeof given === 'object' && withheld.some((colId) => colId in given)
+      ? Object.fromEntries(Object.entries(given).filter(([colId]) => !withheld.includes(colId))) as M : given;
     const filters = model as Record<string, unknown> | null | undefined;
     if (!scopeColumnField || !filters || typeof filters !== 'object' || !(scopeColumnField in filters)) return model;
     const { [scopeColumnField]: statusModel, ...rest } = filters;
     const scope = scopeOfStatusModel(statusModel, offeredScopesKey.split(',') as StatusScope[]);
     if (scope && scope !== statusScopeRef.current) handleStatusScopeChange(scope);
     return rest as M;
-  }, [scopeColumnField, offeredScopesKey, handleStatusScopeChange]);
+  }, [scopeColumnField, offeredScopesKey, handleStatusScopeChange, withheldColumnsKey]);
 
   const statusScopeState = useMemo(
     () => ({ scope: statusScope, scopes: offeredScopes, setScope: handleStatusScopeChange }),

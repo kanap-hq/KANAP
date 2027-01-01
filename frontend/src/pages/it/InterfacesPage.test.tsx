@@ -85,7 +85,7 @@ describe('InterfacesPage', () => {
     try {
       render(<MemoryRouter><InterfacesPage /></MemoryRouter>);
       const column = lastProps().columns.find((c) => c.field === 'business_process_id') as any;
-      expect(column).toMatchObject({ filter: false, sortable: false });
+      expect(column).toMatchObject({ filter: false, sortable: false, withheld: true });
       expect(column.valueFormatter({ data: { business_process_hidden: true } })).toBe('common:selects.valueUnavailable');
       expect(column.valueFormatter({ data: {} })).toBe('');
       expect(column.valueFormatter({ data: { business_process_name: 'Billing' } })).toBe('Billing');

@@ -3829,7 +3829,7 @@ export class AiQueryExecutor {
         entryChecks: checks,
         linkedValues: linked,
       },
-      { manager: context.manager, access: { accounts: access.accounts, tasks: access.tasks } },
+      { manager: context.manager, access: { accounts: access.accounts, tasks: access.tasks, contracts: access.contracts } },
     );
     // Null, not absent, without the tasks right: the detail then says that it is withheld.
     if (row && !access.tasks) (row as { latest_task: null }).latest_task = null;
@@ -4094,7 +4094,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * What a detail says of its linked lists of applications, projects or tasks, so that the answer never
+   * What a detail says of its linked lists of applications, contracts, projects or tasks, so that the answer never
    * turns a missing read into "none": `fields_withheld` for a list left null (the family is not
    * read), `fields_partial` for a Business Contributor, whose list holds their participation only.
    * Said whatever the list holds, so that it tells nothing of the records left out.
@@ -4102,7 +4102,7 @@ export class AiQueryExecutor {
   private async linkedListNotes(
     context: AiExecutionContextWithManager,
     row: Record<string, unknown>,
-    lists: Array<{ field: string; family: 'applications' | 'projects' | 'tasks' }>,
+    lists: Array<{ field: string; family: 'applications' | 'contracts' | 'projects' | 'tasks' }>,
   ): Promise<{ fields_withheld?: AiWithheldField[]; fields_partial?: AiWithheldField[] }> {
     const withheld: AiWithheldField[] = [];
     const partial: AiWithheldField[] = [];
@@ -4390,6 +4390,7 @@ export class AiQueryExecutor {
         ...this.toDetailResult(this.mapBudgetLine(row, registry, consolidation, await readAiScreenLanguage(context.manager, context.tenantId, context.userId)), row),
         ...await this.linkedListNotes(context, row, [
           { field: 'linked_applications', family: 'applications' },
+          { field: 'linked_contracts', family: 'contracts' },
           { field: 'projects', family: 'projects' },
           ...(access.tasks ? [] : [{ field: 'latest_task', family: 'tasks' as const }]),
         ]),

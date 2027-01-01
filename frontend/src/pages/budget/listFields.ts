@@ -12,11 +12,14 @@ export const RETIRED_LIST_FIELDS: ReadonlySet<string> = new Set([
   'ppe_type', 'investment_type', 'priority', 'account_warning', 'entry_check', 'analytics_category_name', 'analytics_category_id',
 ]);
 
+/** The contract of a line: neither sorted nor filtered for a person who does not read the contracts. */
+const CONTRACT_LIST_FIELDS: ReadonlySet<string> = new Set(['contract_name', 'contract_id', 'latest_contract_name', 'latest_contract_id']);
+
 /**
- * The fields the budget list builds: no retired field, and a dimension field only for the given
- * dimensions (the enabled ones).
+ * The fields the budget list builds: no retired field, a dimension field only for the given
+ * dimensions (the enabled ones), and the contract's for the readers of the contracts.
  */
-export function budgetListFieldPredicate(columnDimensionIds: Iterable<string>): ListFieldPredicate {
+export function budgetListFieldPredicate(columnDimensionIds: Iterable<string>, canReadContracts: boolean): ListFieldPredicate {
   const isDimensionField = dimensionFieldPredicate(columnDimensionIds);
-  return (colId) => !RETIRED_LIST_FIELDS.has(colId) && isDimensionField(colId);
+  return (colId) => !RETIRED_LIST_FIELDS.has(colId) && isDimensionField(colId) && (canReadContracts || !CONTRACT_LIST_FIELDS.has(colId));
 }

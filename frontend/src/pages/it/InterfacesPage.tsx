@@ -416,7 +416,7 @@ export default function InterfacesPage() {
         filter: CheckboxSetFilter,
         floatingFilterComponent: CheckboxSetFloatingFilter,
         filterParams: { getValues: getBusinessProcessValues },
-      } : { filter: false, sortable: false }),
+      } : { filter: false, sortable: false, withheld: true }),
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
     },

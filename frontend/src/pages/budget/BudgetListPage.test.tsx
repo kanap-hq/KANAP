@@ -813,6 +813,23 @@ describe('BudgetListPage', () => {
     expect(column('contract_name')).toMatchObject({ filter: false, sortable: false });
   });
 
+  it('opens whole for a person who does not read the contracts when the address or the tab keeps a filter and a sort on them', async () => {
+    auth.contracts = false;
+    const filters = JSON.stringify({ contract_name: { filterType: 'set', values: ['Zephyr'] }, currency: { filterType: 'set', values: ['EUR'] } });
+    const kept = { currency: { filterType: 'set', values: ['EUR'] } };
+    await renderPage(`/ops/budget?${new URLSearchParams({ sort: 'contract_name:ASC', filters })}`);
+    const address = () => new URLSearchParams(location.search);
+    expect(address().get('sort')).toBeNull();
+    expect(JSON.parse(address().get('filters')!)).toEqual(kept);
+    expect(lastProps().initialState?.filter?.filterModel).toEqual(kept);
+    cleanup();
+    grid.mockClear();
+    window.sessionStorage.setItem('budget-list-context', JSON.stringify({ sort: 'latest_contract_name:DESC', filters: JSON.stringify({ contract_name: { filterType: 'set', values: ['Zephyr'] } }) }));
+    await renderPage();
+    expect(address().get('sort')).toBeNull();
+    expect(address().get('filters')).toBeNull();
+  });
+
   it('translates the allocation column and its filter, and keeps the server values', async () => {
     await renderPage();
     const allocation = column('allocation_label')!;

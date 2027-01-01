@@ -324,9 +324,10 @@ function BudgetListPageView() {
   const budgetColumnsRef = useRef(budgetColumns);
   budgetColumnsRef.current = budgetColumns;
   // The dimension columns the list builds: a sort or filter on another dimension falls back like a hidden amount column.
+  const canReadContracts = hasLevel('contracts', 'reader');
   const isListField = useMemo(
-    () => budgetListFieldPredicate(analyticsAxes.enabled.map((axis) => axis.id)),
-    [analyticsAxes],
+    () => budgetListFieldPredicate(analyticsAxes.enabled.map((axis) => axis.id), canReadContracts),
+    [analyticsAxes, canReadContracts],
   );
   const isListFieldRef = useRef(isListField);
   isListFieldRef.current = isListField;
@@ -446,7 +447,6 @@ function BudgetListPageView() {
   // Changing lines in bulk: whoever may change a line, a limited person included (their lines only).
   const canEdit = hasLevel('budget', 'member');
   const canReadTasks = hasLevel('tasks', 'reader');
-  const canReadContracts = hasLevel('contracts', 'reader');
   // "Align linked values": beside "Change the selection", when the workspace has a linked field
   // whose dimension filled is enabled (a disabled one is neither written nor flagged).
   const { data: linkedFields = [] } = useQuery({
