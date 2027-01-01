@@ -1013,7 +1013,7 @@
         "unit": "j",
         "limit": "Le disponible de {{amount}} ne suffit pas pour couvrir ces jours.",
         "shareImpact": "Part du projet sur {{ref}} en {{year}} · {{from}} → {{to}}",
-        "onlyShare": "Seule la part de ce projet change pour cet exercice. Le montant n'est pas repris les années suivantes. Le contrat, les autres projets et les temps saisis restent inchangés.",
+        "onlyShare": "Seule la part de ce projet change pour cet exercice. Les années suivantes gardent leur part. Le contrat, les autres projets et les temps saisis restent inchangés.",
         "amounts": "Détail des montants en {{currency}}",
         "inTime": "Déjà dans le temps prévu",
         "extra": "En plus du prévu",

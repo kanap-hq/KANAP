@@ -1013,7 +1013,7 @@
         "unit": "d",
         "limit": "The available {{amount}} cannot cover these days.",
         "shareImpact": "Project share of {{ref}} in {{year}} · {{from}} → {{to}}",
-        "onlyShare": "Only this project’s share for this year changes. The amount is not carried over to later years. The contract, other projects and time entries stay the same.",
+        "onlyShare": "Only this project’s share for this year changes. Later years keep their share. The contract, other projects and time entries stay the same.",
         "amounts": "Amounts in {{currency}}",
         "inTime": "In planned effort",
         "extra": "Beyond planned effort",

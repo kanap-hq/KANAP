@@ -648,7 +648,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     // One recomputes the other.
     expect(amount).toHaveValue('80,000');
     fireEvent.click(within(dialog).getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, pct: 40 }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, pct: 40 }, expect.anything()));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     put.mockClear();
@@ -658,7 +658,7 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     typeInto(within(again).getByRole('textbox', { name: /lineDialog\.amountOf/ }), '1 234');
     expect(within(again).getByRole('textbox', { name: /lineDialog\.pctOf/ })).toHaveValue('0.62');
     fireEvent.click(within(again).getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, amount: 1234 }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/portfolio/projects/rec-1/costs/lines/l1/shares', { year: YEAR, amount: 1234 }, expect.anything()));
     expect(put).toHaveBeenCalledTimes(1);
   });
 
@@ -692,7 +692,25 @@ describe('CostsTab: budget lines, covered members and entered costs', () => {
     expect([taken(YEAR), taken(next), hints(YEAR)]).toEqual([['100', '10,000'], ['100', '12,000'], 0]);
     typeInto(pct(YEAR), '20');
     fireEvent.click(dialog.getByRole('button', { name: 'buttons.save' }));
-    await waitFor(() => expect(put.mock.calls.map(([, body]) => body)).toEqual([{ year: YEAR, pct: 20 }, { year: next }]));
+    await waitFor(() => expect(put.mock.calls.map(([, body]) => body)).toEqual([{ year: next }, { year: YEAR, pct: 20 }]));
+  });
+
+  it('keeps the percentage of the later years when an amount replaces it, and saves the emptied years first', async () => {
+    rights.current = { portfolio_costs: 'member' };
+    const next = YEAR + 1;
+    renderTab('projects', { ...WITH_LINES, lines: [{ ...LINES[0], years: [
+      lineYear(10000, { pct: 5 }, 5, 500),
+      { ...lineYear(12000, { pct: 100 }, 100, 12000), year: next },
+    ] }] });
+    fireEvent.click(await screen.findByRole('button', { name: /lines\.edit/ }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const field = (name: string, year: number) => dialog.getByRole('textbox', { name: new RegExp(`lineDialog\\.${name} .*"year":${year}`) });
+    typeInto(field('amountOf', YEAR), '3000');
+    typeInto(field('pctOf', next), '');
+    expect([field('pctOf', next).getAttribute('placeholder'), field('amountOf', next).getAttribute('placeholder')]).toEqual(['5', '600']);
+    fireEvent.click(dialog.getByRole('button', { name: 'buttons.save' }));
+    await waitFor(() => expect(put.mock.calls.map(([, body]) => body)).toEqual([{ year: next }, { year: YEAR, amount: 3000 }]));
+    expect(put.mock.calls[0][2]).toEqual({ params: { tz: expect.any(String) } });
   });
 
   it('marks a person covered by a line the reader reads with its reference, and one covered out of view without a name', async () => {

@@ -16,6 +16,7 @@ import NoBudgetLines from '../../../components/workspace/relations/NoBudgetLines
 import { searchBudgetLines } from '../../../components/workspace/relations/sections';
 import { formatAmount, formatDecimal } from '../../../i18n/formatters';
 import { useLocale } from '../../../i18n/useLocale';
+import { viewerTimeZone } from '../../../lib/viewerTimeZone';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
 import { parseAmount } from '../../contracts/contractForm';
 import { effortTabSx } from './project/effortTabSx';
@@ -315,15 +316,18 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
     setDrafts((current) => ({ ...current, [year]: field === 'pct' ? { pct: text, amount: other, last: 'pct' } : { pct: other, amount: text, last: 'amount' } }));
   };
 
-  /** What a year left empty counts with, as the fields stand: the percentage and the year it comes from. */
+  /**
+   * What a year left empty counts with, as the fields stand: the percentage and the year it comes
+   * from. An amount typed over a percentage changes its year only: the later years keep the percentage.
+   */
   const carriedOver = (year: number): { pct: number; from?: number } => {
     for (const entry of [...line.years].reverse()) {
       if (entry.year >= year) continue;
       const draft = drafts[entry.year];
       const own = ownShare(entry);
-      const pct = draft.last
-        ? (draft.last === 'pct' ? parseAmount(draft.pct, locale) : null)
-        : own && 'pct' in own ? own.pct : null;
+      const pct = draft.last === 'pct'
+        ? parseAmount(draft.pct, locale)
+        : (draft.last === null || draft.amount.trim()) && own && 'pct' in own ? own.pct : null;
       if (pct != null) return { pct, from: entry.year };
     }
     return { pct: 100 };
@@ -347,7 +351,10 @@ function LineShareDialog({ kind, base, line, data, columnLabel, typeName, onClos
     const coveredChanged = !!team && ([...covered].sort().join() !== initialCovered.join() || ratesChanged);
     setSaving(true);
     try {
-      for (const body of shares) await api.put(`${base}/${line.id}/shares`, body);
+      // The emptied years first: a year emptied here keeps the percentage that an amount of this save replaces.
+      const emptied = (body: (typeof shares)[number]) => body.pct === undefined && body.amount === undefined;
+      const ordered = [...shares.filter(emptied), ...shares.filter((body) => !emptied(body))];
+      for (const body of ordered) await api.put(`${base}/${line.id}/shares`, body, { params: { tz: viewerTimeZone() } });
       if (coveredChanged) await api.put(`${base}/${line.id}/covered`, { user_ids: covered, rate_rows: rateRows });
       await onSaved();
     } catch (failure) {

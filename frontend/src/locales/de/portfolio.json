@@ -1013,7 +1013,7 @@
         "unit": "T.",
         "limit": "Die verfügbaren {{amount}} reichen für diese Tage nicht aus.",
         "shareImpact": "Projektanteil an {{ref}} im Jahr {{year}} · {{from}} → {{to}}",
-        "onlyShare": "Nur der Anteil dieses Projekts für dieses Jahr ändert sich. Der Betrag wird nicht in spätere Jahre übernommen. Vertrag, andere Projekte und Zeiteinträge bleiben gleich.",
+        "onlyShare": "Nur der Anteil dieses Projekts für dieses Jahr ändert sich. Spätere Jahre behalten ihren Anteil. Vertrag, andere Projekte und Zeiteinträge bleiben gleich.",
         "amounts": "Beträge in {{currency}}",
         "inTime": "Im Planaufwand enthalten",
         "extra": "Zusätzlich zum Planaufwand",
