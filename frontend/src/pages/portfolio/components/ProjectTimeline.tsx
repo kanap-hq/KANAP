@@ -20,7 +20,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import ImageIcon from '@mui/icons-material/Image';
 import { useTranslation } from 'react-i18next';
-import { Gantt, WillowDark } from '@svar-ui/react-gantt';
+import { Gantt } from '@svar-ui/react-gantt';
 import type { IApi, TMethodsConfig } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import api from '../../../api';
@@ -31,7 +31,7 @@ import { useLocale } from '../../../i18n/useLocale';
 import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
 import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
-import { GANTT_LIBRARY_SX } from './gantt-library-sx';
+import { GANTT_LIBRARY_SX, GanttDarkTheme } from './gantt-library-sx';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 
 interface ProjectPhase {
@@ -103,7 +103,8 @@ const GANTT_CONTAINER_SX = {
     bottom: 0,
     width: '2px',
     backgroundColor: 'error.main',
-    zIndex: 8,
+    // Over the bars, under the header (5), which stays in view.
+    zIndex: 4,
     pointerEvents: 'none',
   },
   '& .today-highlight': {
@@ -143,7 +144,7 @@ export function ProjectTimeline({ projectId, phases, milestones = [], onUpdate, 
   const locale = useLocale();
   const theme = useTheme();
   const mode = theme.palette.mode;
-  const ChartTheme = mode === 'dark' ? WillowDark : Fragment;
+  const ChartTheme = mode === 'dark' ? GanttDarkTheme : Fragment;
   const [viewMode, setViewMode] = useState<'table' | 'gantt'>('table');
   const [zoom, setZoom] = useState<ZoomLevel>('week');
   const [showMilestones, setShowMilestones] = useState(true);

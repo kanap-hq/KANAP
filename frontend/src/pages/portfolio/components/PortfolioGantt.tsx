@@ -1,7 +1,7 @@
 import { labelled } from '../../../i18n/formatters';
 import { Fragment, useCallback, useEffect, useImperativeHandle, type Ref, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gantt, WillowDark } from '@svar-ui/react-gantt';
+import { Gantt } from '@svar-ui/react-gantt';
 import type { ITask, IApi } from '@svar-ui/react-gantt';
 import { Box, Typography, useTheme } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ import { formatQuarterLabel, formatWeekLabel } from '../../../lib/isoWeek';
 import { localTodayYmd } from '../../../lib/datetime';
 import { ganttDay, lastDayOf, startOfWeekMonday, todayRatio } from '../../../lib/ganttDates';
 import { alpha } from '@mui/material/styles';
-import { GANTT_LIBRARY_SX } from './gantt-library-sx';
+import { GANTT_LIBRARY_SX, GanttDarkTheme } from './gantt-library-sx';
 import { exportProjectTimelineGanttAsPng } from './project-timeline-png';
 import { useKanapDialogs } from '../../../components/design';
 
@@ -140,7 +140,7 @@ export function PortfolioGantt({
   const locale = useLocale();
   const theme = useTheme();
   const mode = theme.palette.mode;
-  const ChartTheme = mode === 'dark' ? WillowDark : Fragment;
+  const ChartTheme = mode === 'dark' ? GanttDarkTheme : Fragment;
   const projectStatusHex = useCallback(
     (status: string) => getDotColor(PROJECT_STATUS_COLORS[status] ?? 'default', mode),
     [mode],
@@ -868,7 +868,8 @@ export function PortfolioGantt({
           bottom: 0,
           width: '2px',
           backgroundColor: 'error.main',
-          zIndex: 8,
+          // Over the bars, under the header (5), which stays in view.
+          zIndex: 4,
           pointerEvents: 'none',
         },
         // Hide SVAR's default progress tooltip (shows "0", "0.5", etc.)
