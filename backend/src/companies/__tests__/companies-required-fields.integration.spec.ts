@@ -77,9 +77,12 @@ void runSpecs('companies required fields', [
       assert.deepStrictEqual((await svc.list({ filters }, list)).items.map((item: { id: string }) => item.id), [created.id]);
       assert.deepStrictEqual((await svc.listIds({ filters }, list)).ids, [created.id]);
       assert.deepStrictEqual((await svc.listIds({ sort: 'city:ASC' }, list)).ids, [paris.id, created.id], 'the blank last');
-      const search = new AiEntityService({} as any, {} as any) as any;
-      const found = await search.searchCompanies({ manager: runner.manager, tenantId }, 'Acme', 5);
-      assert.deepStrictEqual(found.items.map((item: { summary: string | null }) => item.summary), ['FR']);
+      const search = new AiEntityService({} as any, { listReadableEntityTypes: async (_context: unknown, types: string[]) => types } as any);
+      const summaries = async (query: string) => (await search.searchByEntityTypes(
+        { manager: runner.manager, tenantId } as any, { query, entity_types: ['companies'], limitPerType: 5 },
+      )).groups.flatMap((group) => group.items.map((item) => [item.summary, item.match_context]));
+      assert.deepStrictEqual(await summaries('Acme'), [['FR', 'FR']]);
+      assert.deepStrictEqual(await summaries('Zed'), [['Paris, FR', 'Paris, FR']]);
       // An update that sends the empty city back leaves it so, and writes the rest.
       const update = (body: Record<string, unknown>) => svc.update(created.id, body, undefined, { manager: runner.manager });
       for (const city of [null, '', ' ']) await update({ city, notes: `Sent ${JSON.stringify(city)}` });
