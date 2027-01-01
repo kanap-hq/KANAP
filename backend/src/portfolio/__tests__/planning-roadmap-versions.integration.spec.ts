@@ -624,14 +624,16 @@ async function seedDates(runner: QueryRunner) {
   const e = await project(runner, tenantId, { item: 1, name: 'Fin inconnue', status: 'planned', mode: 'independent', effort: 4, lead: x, score: 50, start: '2026-01-05', end: '2026-02-27' });
   await runner.query(`INSERT INTO portfolio_project_team (tenant_id, project_id, user_id, role) VALUES ($1, $2, $3, 'it_team')`, [tenantId, e, z]);
   // F, in progress, planned to start after the end the calculation gives it.
-  const f = await project(runner, tenantId, { item: 2, name: 'Debut futur', status: 'in_progress', progress: 50, effort: 2, lead: x, score: 90, start: '2027-09-06', end: '2027-12-31' });
+  const nextYear = new Date().getFullYear() + 1;
+  const futureStart = `${nextYear}-09-06`;
+  const f = await project(runner, tenantId, { item: 2, name: 'Debut futur', status: 'in_progress', progress: 50, effort: 2, lead: x, score: 90, start: futureStart, end: `${nextYear}-12-31` });
   // G, first by score on a person of its own, may not start before the Monday of week 6.
   const w = await user(runner, tenantId, 'Gwenn', 'Pasavant', [tasks]);
   await runner.query(`INSERT INTO portfolio_team_member_configs (tenant_id, user_id, project_availability, item_number) VALUES ($1, $2, 10, 2)`, [tenantId, w]);
   const g = await project(runner, tenantId, { item: 3, name: 'Pas avant', status: 'waiting_list', effort: 2, lead: w, score: 99 });
   const notBefore = weekMonday(6, todayIn('Europe/Paris'));
   await runner.query(`UPDATE portfolio_projects SET not_before = $2 WHERE tenant_id = $3 AND id = $1`, [g, notBefore, tenantId]);
-  return { tenantId, admin, e, f, g, notBefore };
+  return { tenantId, admin, e, f, g, notBefore, futureStart };
 }
 
 async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
@@ -646,7 +648,7 @@ async function testDates(h: Harness, runner: QueryRunner, s: Seed) {
     await call(h, runner, d.tenantId, d.admin, 'validatePlanningRoadmap', validationOf(proposed));
     assert.deepEqual(await storedDates(runner, d.e), { start: e.start, end: null }, 'an unknown end: the start written, the former end cleared');
     const f = byId(proposed, d.f)!;
-    assert.ok(f.end && f.end < '2027-09-06', 'F ends before its planned start');
+    assert.ok(f.end && f.end < d.futureStart, 'F ends before its planned start');
     assert.deepEqual(await storedDates(runner, d.f), { start: f.start, end: f.end }, 'a started project whose start falls after its end gets the start calculated');
     const g = byId(proposed, d.g)!;
     assert.equal(g.notBefore, d.notBefore, 'the response carries the "not before" date read from the project');
