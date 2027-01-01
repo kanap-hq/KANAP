@@ -4,7 +4,7 @@
     "url": "https://endoflife.date",
     "license": "MIT",
     "copyright": "Copyright 2020 endoflife.date contributors",
-    "retrieved_on": "2026-12-29",
+    "retrieved_on": "2027-01-01",
     "script": "scripts/technologies/build-catalog.mjs"
   },
   "products": [
@@ -5016,7 +5016,7 @@
           "cpe_version": "9.0",
           "build_prefixes": [],
           "source_url": "https://www.ibm.com/support/pages/websphere-application-server90x",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": true
         },
         {
@@ -5028,7 +5028,7 @@
           "cpe_version": "8.5",
           "build_prefixes": [],
           "source_url": "https://www.ibm.com/support/pages/websphere-application-server85x",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": true
         }
       ]
@@ -5385,15 +5385,6 @@
           "release_date": "2024-01-09",
           "standard_support_end": "2024-06-13",
           "extended_support_end": null
-        },
-        {
-          "key": "4.4",
-          "label": "4.4",
-          "cpe_version": null,
-          "build_prefixes": [],
-          "release_date": "2022-06-27",
-          "standard_support_end": "2024-01-09",
-          "extended_support_end": "2026-12-31"
         }
       ]
     },
@@ -5631,7 +5622,7 @@
           "cpe_version": "26",
           "build_prefixes": [],
           "source_url": "https://www.oracle.com/us/assets/lifetime-support-middleware-069163.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -5643,7 +5634,7 @@
           "cpe_version": "15",
           "build_prefixes": [],
           "source_url": "https://www.oracle.com/us/assets/lifetime-support-middleware-069163.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -5655,7 +5646,7 @@
           "cpe_version": "14.1",
           "build_prefixes": [],
           "source_url": "https://www.oracle.com/us/assets/lifetime-support-middleware-069163.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -5667,7 +5658,7 @@
           "cpe_version": "12.2",
           "build_prefixes": [],
           "source_url": "https://www.oracle.com/us/assets/lifetime-support-middleware-069163.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -5679,7 +5670,7 @@
           "cpe_version": "12.1",
           "build_prefixes": [],
           "source_url": "https://www.oracle.com/us/assets/lifetime-support-middleware-069163.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -7225,7 +7216,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7237,7 +7228,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7249,7 +7240,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7261,7 +7252,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7273,7 +7264,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7285,7 +7276,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7297,7 +7288,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7309,7 +7300,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7321,7 +7312,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7333,7 +7324,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7345,7 +7336,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7357,7 +7348,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7369,7 +7360,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7381,7 +7372,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7395,7 +7386,7 @@
             "8.1.2.1"
           ],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7409,7 +7400,7 @@
             "8.1.1"
           ],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7421,7 +7412,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7433,7 +7424,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -7448,7 +7439,7 @@
             "7.7.2"
           ],
           "source_url": "https://sort.veritas.com/cohesity/eosl/show_matrix",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -7870,6 +7861,15 @@
       "source_url": "https://endoflife.date/zerto",
       "versions": [
         {
+          "key": "10.10",
+          "label": "10.10",
+          "cpe_version": null,
+          "build_prefixes": [],
+          "release_date": "2026-12-08",
+          "standard_support_end": "2027-12-08",
+          "extended_support_end": "2028-12-08"
+        },
+        {
           "key": "10.9",
           "label": "10.9",
           "cpe_version": null,
@@ -7931,15 +7931,6 @@
           "release_date": "2024-05-15",
           "standard_support_end": "2024-08-06",
           "extended_support_end": "2026-05-15"
-        },
-        {
-          "key": "10.0_u3",
-          "label": "10.0 Update 3",
-          "cpe_version": "10.0",
-          "build_prefixes": [],
-          "release_date": "2024-02-12",
-          "standard_support_end": "2024-05-15",
-          "extended_support_end": "2026-02-12"
         }
       ]
     },
@@ -16134,15 +16125,6 @@
           "release_date": "2021-03-17",
           "standard_support_end": "2023-07-19",
           "extended_support_end": "2024-01-19"
-        },
-        {
-          "key": "3.6",
-          "label": "3.6",
-          "cpe_version": null,
-          "build_prefixes": [],
-          "release_date": "2020-02-25",
-          "standard_support_end": "2022-03-07",
-          "extended_support_end": "2022-12-30"
         }
       ]
     },
@@ -20666,7 +20648,7 @@
           "cpe_version": "10.6\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/ios-nx-os-software/nx-os-software/guide_c07-658595.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20678,7 +20660,7 @@
           "cpe_version": "10.5\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/ios-nx-os-software/nx-os-software/guide_c07-658595.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20690,7 +20672,7 @@
           "cpe_version": "10.4\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/ios-nx-os-software/nx-os-software/guide_c07-658595.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20702,7 +20684,7 @@
           "cpe_version": "10.3\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/ios-nx-os-software/nx-os-software/guide_c07-658595.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20714,7 +20696,7 @@
           "cpe_version": "10.2\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/nexus-3000-9000-releases-10-2-x-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20726,7 +20708,7 @@
           "cpe_version": "10.1\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/nexus-3000-9000-releases-10-1-x-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20738,7 +20720,7 @@
           "cpe_version": "9.3\\(16\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/nexus-3000-9000-releases-9-3-16-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20750,7 +20732,7 @@
           "cpe_version": "9.3\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/nexus-3000-9000-releases-9-3x-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20762,7 +20744,7 @@
           "cpe_version": "9.2\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-744378.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20774,7 +20756,7 @@
           "cpe_version": "7.0\\(3\\)i7\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/n3k-9k-releases.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20786,7 +20768,7 @@
           "cpe_version": "7.0\\(3\\)i5\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-741754.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20798,7 +20780,7 @@
           "cpe_version": "7.0\\(3\\)i4\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-742582.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20810,7 +20792,7 @@
           "cpe_version": "7.0\\(3\\)i2\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-741290.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20822,7 +20804,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-743017.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -20834,7 +20816,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/switches/nexus-9000-series-switches/eos-eol-notice-c51-742176.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -21067,7 +21049,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21079,7 +21061,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21091,7 +21073,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21103,7 +21085,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21115,7 +21097,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21127,7 +21109,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21139,7 +21121,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21151,7 +21133,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21163,7 +21145,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21175,7 +21157,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21187,7 +21169,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21199,7 +21181,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21211,7 +21193,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21223,7 +21205,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21235,7 +21217,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21247,7 +21229,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21259,7 +21241,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21271,7 +21253,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21283,7 +21265,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21295,7 +21277,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21307,7 +21289,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21319,7 +21301,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21331,7 +21313,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21343,7 +21325,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21355,7 +21337,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21367,7 +21349,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21379,7 +21361,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.juniper.net/support/eol/software/junos/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -21599,7 +21581,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.citrix.com/support/product-lifecycle/product-matrix.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21611,7 +21593,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.citrix.com/support/product-lifecycle/product-matrix.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21623,7 +21605,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.citrix.com/support/product-lifecycle/legacy-product-matrix.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21635,7 +21617,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.citrix.com/support/product-lifecycle/legacy-product-matrix.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -21945,7 +21927,7 @@
           "cpe_version": "r82.20",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21957,7 +21939,7 @@
           "cpe_version": "r82.10",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21969,7 +21951,7 @@
           "cpe_version": "r82",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21981,7 +21963,7 @@
           "cpe_version": "r81.20",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -21993,7 +21975,7 @@
           "cpe_version": "r81.10",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22005,7 +21987,7 @@
           "cpe_version": "r81",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22017,7 +21999,7 @@
           "cpe_version": "r80.40",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22029,7 +22011,7 @@
           "cpe_version": "r80.20",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22041,7 +22023,7 @@
           "cpe_version": "r80",
           "build_prefixes": [],
           "source_url": "https://www.checkpoint.com/support-services/support-life-cycle-policy/",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -22128,7 +22110,7 @@
           "cpe_version": "9.24\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/asa/compatibility/asamatrx.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22140,7 +22122,7 @@
           "cpe_version": "9.23\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/asa-release-9-23-asav-asdm-release-7-23-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22152,7 +22134,7 @@
           "cpe_version": "9.22\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/asa/compatibility/asamatrx.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22164,7 +22146,7 @@
           "cpe_version": "9.20\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/asa/compatibility/asamatrx.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22176,7 +22158,7 @@
           "cpe_version": "9.19\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/asa-asav-asdm-release-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22188,7 +22170,7 @@
           "cpe_version": "9.18\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/asa-9-18-asav-asdm-release-7-18-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22200,7 +22182,7 @@
           "cpe_version": "9.17\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/adaptive-security-appliance-9-17x-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22212,7 +22194,7 @@
           "cpe_version": "9.16\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/asa-9-16-asav-asdm-release-7-16-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22224,7 +22206,7 @@
           "cpe_version": "9.15\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-744625.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22236,7 +22218,7 @@
           "cpe_version": "9.14\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/adaptive-security-appliance-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22248,7 +22230,7 @@
           "cpe_version": "9.13\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-743796.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22260,7 +22242,7 @@
           "cpe_version": "9.12\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/adaptive-security-appliance-9-12x-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22272,7 +22254,7 @@
           "cpe_version": "9.10\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-742275.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22284,7 +22266,7 @@
           "cpe_version": "9.9\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-743169.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22296,7 +22278,7 @@
           "cpe_version": "9.8\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/adaptive-security-eol.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22308,7 +22290,7 @@
           "cpe_version": "9.7\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-738646.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22320,7 +22302,7 @@
           "cpe_version": "9.6\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-742130.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22332,7 +22314,7 @@
           "cpe_version": "9.2\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-738647.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22344,7 +22326,7 @@
           "cpe_version": "9.1\\(x\\)",
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/products/collateral/security/asa-firepower-services/eos-eol-notice-c51-738645.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -22419,7 +22401,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22431,7 +22413,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22443,7 +22425,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22455,7 +22437,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22467,7 +22449,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22479,7 +22461,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22491,7 +22473,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22503,7 +22485,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22515,7 +22497,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22527,7 +22509,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22539,7 +22521,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22551,7 +22533,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22563,7 +22545,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22575,7 +22557,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22587,7 +22569,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22599,7 +22581,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22611,7 +22593,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22623,7 +22605,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -22635,7 +22617,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/compatibility/firepower-compatibility.html",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -22829,15 +22811,6 @@
           "build_prefixes": [],
           "release_date": "2025-02-02",
           "standard_support_end": "2025-11-23",
-          "extended_support_end": null
-        },
-        {
-          "key": "7.9.103-ce",
-          "label": "7.9.103-ce",
-          "cpe_version": "7.9.103",
-          "build_prefixes": [],
-          "release_date": "2024-11-11",
-          "standard_support_end": "2026-12-31",
           "extended_support_end": null
         }
       ]
@@ -23421,7 +23394,7 @@
           "cpe_version": "25.1.4",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23433,7 +23406,7 @@
           "cpe_version": "25.1.3",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23445,7 +23418,7 @@
           "cpe_version": "25.1.2",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23457,7 +23430,7 @@
           "cpe_version": "25.1.1",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23469,7 +23442,7 @@
           "cpe_version": "25.1.0",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23481,7 +23454,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23493,7 +23466,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23505,7 +23478,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23517,7 +23490,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23529,7 +23502,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23541,7 +23514,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23553,7 +23526,7 @@
           "cpe_version": "9.1",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23565,7 +23538,7 @@
           "cpe_version": "9.1",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -23577,7 +23550,7 @@
           "cpe_version": "9.1",
           "build_prefixes": [],
           "source_url": "https://hub.ivanti.com/s/article/Granular-Software-Release-EOL-Timelines-and-Support-Matrix?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -24337,7 +24310,7 @@
           "cpe_version": "23.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24349,7 +24322,7 @@
           "cpe_version": "22.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24361,7 +24334,7 @@
           "cpe_version": "22.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24373,7 +24346,7 @@
           "cpe_version": "22.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24385,7 +24358,7 @@
           "cpe_version": "21.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24397,7 +24370,7 @@
           "cpe_version": "21.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24409,7 +24382,7 @@
           "cpe_version": "21.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24421,7 +24394,7 @@
           "cpe_version": "21.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24433,7 +24406,7 @@
           "cpe_version": "20.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24445,7 +24418,7 @@
           "cpe_version": "20.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24457,7 +24430,7 @@
           "cpe_version": "20.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24469,7 +24442,7 @@
           "cpe_version": "19.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24481,7 +24454,7 @@
           "cpe_version": "19.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24493,7 +24466,7 @@
           "cpe_version": "19.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24505,7 +24478,7 @@
           "cpe_version": "19.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24517,7 +24490,7 @@
           "cpe_version": "19.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24529,7 +24502,7 @@
           "cpe_version": "18.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24541,7 +24514,7 @@
           "cpe_version": "18.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24553,7 +24526,7 @@
           "cpe_version": "18.5",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24565,7 +24538,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -24577,7 +24550,7 @@
           "cpe_version": "17.0",
           "build_prefixes": [],
           "source_url": "https://support.sophos.com/support/s/article/KBA-000003353?language=en_US",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]
@@ -32328,15 +32301,6 @@
           "release_date": "2019-09-30",
           "standard_support_end": "2021-12-31",
           "extended_support_end": "2029-06-30"
-        },
-        {
-          "key": "5.1",
-          "label": "5.1",
-          "cpe_version": null,
-          "build_prefixes": [],
-          "release_date": "2018-09-30",
-          "standard_support_end": "2020-12-31",
-          "extended_support_end": "2022-12-31"
         }
       ]
     },
@@ -34262,7 +34226,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -34276,7 +34240,7 @@
             "7.3"
           ],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -34288,7 +34252,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -34302,7 +34266,7 @@
             "7.1"
           ],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -34314,7 +34278,7 @@
           "cpe_version": null,
           "build_prefixes": [],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         },
         {
@@ -34328,7 +34292,7 @@
             "6.2"
           ],
           "source_url": "https://global.download.synology.com/download/Document/Software/WhitePaper/Os/DSM/All/enu/Software_Life_Cycle_Policy_enu.pdf",
-          "checked_on": "2026-12-26",
+          "checked_on": "2027-01-01",
           "no_planned_end": false
         }
       ]

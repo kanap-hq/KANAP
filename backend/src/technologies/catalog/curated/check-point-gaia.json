@@ -20,7 +20,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"September 2026\", \"September 2030\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"December 2025\", \"June 2030\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"October 2024\", \"April 2029\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"November 2022\", \"May 2027\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -88,7 +88,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"July 2021\", \"March 2026\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -105,7 +105,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"October 2020\", \"October 2024\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -122,7 +122,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"January 2020\", \"April 2024\"): release date set to the first day of the month, end date to the last day."
     },
     {
@@ -141,7 +141,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"September 2018\", \"September 2022\"): release date set to the first day of the month, end date to the last day. Row also covers R80.30 (column \"Affected Versions\": R80.20, R80.30***). R80.30 in FIPS mode is supported until June 2024 (footnote ***)."
     },
     {
@@ -160,7 +160,7 @@
         "standard_support_end": "Support Until",
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Vendor gives months only (\"May 2017\", \"January 2022\"): release date set to the first day of the month, end date to the last day. Row \"Check Point R80*\" also covers R80.10 (column \"Affected Versions\": R80, R80.10). Footnote * gives other end dates for Cloud Firewall Gateways and Management (31/5/2021) and Cloud Firewall VMware for NSX-V (31/1/2022)."
     }
   ]

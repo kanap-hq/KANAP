@@ -20,7 +20,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "No end-of-life announcement for this train on the vendor listing as of checked_on; the train appears in the ASA compatibility guide."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2026-09-29. End of Vulnerability/Security Support 2027-09-29."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "No end-of-life announcement for this train on the vendor listing as of checked_on; the train appears in the ASA compatibility guide."
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "No end-of-life announcement for this train on the vendor listing as of checked_on; the train appears in the ASA compatibility guide."
     },
     {
@@ -88,7 +88,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2025-11-18. End of Vulnerability/Security Support 2026-05-18."
     },
     {
@@ -105,7 +105,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2025-11-18. End of Vulnerability/Security Support 2026-11-18."
     },
     {
@@ -122,7 +122,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -139,7 +139,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2025-11-18. End of Vulnerability/Security Support 2026-11-18."
     },
     {
@@ -156,7 +156,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -173,7 +173,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -190,7 +190,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -207,7 +207,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -224,7 +224,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2019-10-09."
     },
     {
@@ -241,7 +241,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2020-05-22."
     },
     {
@@ -258,7 +258,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2022-02-04."
     },
     {
@@ -275,7 +275,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2017-08-25. The notice names the train \"Software Release 9.7\"."
     },
     {
@@ -292,7 +292,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2019-09-13."
     },
     {
@@ -309,7 +309,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2017-08-25. The notice names the train \"Software Release 9.2\"."
     },
     {
@@ -326,7 +326,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "End-of-Sale 2017-08-25. The notice names the train \"Software Release 9.1\"."
     }
   ]

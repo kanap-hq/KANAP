@@ -20,7 +20,7 @@
         "standard_support_end": "EoSWM Date",
         "extended_support_end": "EoVSS/LDoS"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "EoSWM Date",
         "extended_support_end": "EoVSS/LDoS"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train."
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "EoSWM Date",
         "extended_support_end": "EoVSS/LDoS"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train."
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": "EoSWM Date",
         "extended_support_end": "EoVSS/LDoS"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. Footnote: 10.3(x) is extended for EX platforms until their hardware Last Date of Support."
     },
     {
@@ -88,7 +88,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2025-02-28. The lifecycle statement shows \"Feb 28 2025/Aug 31 2025\" in its EoVSS/LDoS column."
     },
     {
@@ -105,7 +105,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2025-02-28."
     },
     {
@@ -122,7 +122,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. Separate notice for release 9.3(16). The notice gives End of Vulnerability/Security Support as August 31 2025, before its End of SW Maintenance date."
     },
     {
@@ -139,7 +139,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2025-04-10. Release 9.3(16) has its own notice."
     },
     {
@@ -156,7 +156,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2024-04-10."
     },
     {
@@ -173,7 +173,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2022-05-07."
     },
     {
@@ -192,7 +192,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS trains. One notice covers 7.0(3)I5(x) and 7.0(3)I6(x). End of Vulnerability/Security Support 2022-06-20."
     },
     {
@@ -209,7 +209,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS train. End of Vulnerability/Security Support 2022-12-31."
     },
     {
@@ -228,7 +228,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS trains. One notice covers 7.0(3)I2(x) and 7.0(3)I3(1). End of Vulnerability/Security Support 2022-02-28."
     },
     {
@@ -245,7 +245,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS releases 7.0(3)F3(3) to F3(5). The notice gives no End of Vulnerability/Security Support date."
     },
     {
@@ -264,7 +264,7 @@
         "standard_support_end": "End of SW Maintenance Releases Date",
         "extended_support_end": "Last Date of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Nexus 3000/9000 NX-OS releases. One notice covers NX-OS-7.0(3)F1/2(x) and NX-OS-7.0(3)F3(1-2). The notice gives no End of Vulnerability/Security Support date."
     }
   ]
