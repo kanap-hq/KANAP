@@ -437,15 +437,6 @@ nav:
 
   - Dashboard: my-dashboard.md
 
-  - Portfolio Management:
-    - Tasks: tasks.md
-    - Requests: portfolio-requests.md
-    - Projects: portfolio-projects.md
-    - Planning: portfolio-planning.md
-    - Contributors: portfolio-team-members.md
-    - Reporting: portfolio-reporting.md
-    - Settings: portfolio-settings.md
-
   - IT Landscape:
     - Applications:
       - Applications: applications.md
@@ -466,6 +457,15 @@ nav:
     - Inventory import: inventory-import.md
     - Settings: it-ops-settings.md
     - "Netbox synchronisation": netbox.md
+
+  - Portfolio Management:
+    - Tasks: tasks.md
+    - Requests: portfolio-requests.md
+    - Projects: portfolio-projects.md
+    - Planning: portfolio-planning.md
+    - Contributors: portfolio-team-members.md
+    - Reporting: portfolio-reporting.md
+    - Settings: portfolio-settings.md
 
   - Knowledge:
     - Knowledge: knowledge.md
