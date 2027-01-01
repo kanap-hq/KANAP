@@ -388,12 +388,14 @@ Dans **Source**, sélectionnez une référence pour voir par exercice la part du
 
 La colonne lue se choisit dans [Colonnes budgétaires](budget-operations.md#colonnes-budgetaires). Par défaut, c'est la colonne par défaut du budget, et elle suit cette colonne quand elle change. Les montants sont dans la devise de reporting. Une icône d'avertissement signale une année sans taux de change pour la devise de la ligne : ce montant n'est pas compté.
 
-Une ligne compte en entier tant qu'aucune part n'est saisie. La part se saisit par année, en pourcentage ou en montant, et les deux s'affichent ensemble : saisir l'un calcule l'autre. La dernière valeur saisie est celle qui est retenue :
+Une ligne compte en entier tant qu'aucune part n'est saisie, et les années d'avant la première part restent entières. La part se saisit par année, en pourcentage ou en montant, et les deux s'affichent ensemble : saisir l'un calcule l'autre. La dernière valeur saisie est celle qui est retenue :
 
-- **Un pourcentage** suit la ligne : révisez la ligne, et le coût du projet change avec elle
-- **Un montant** reste fixe, quoi qu'il arrive à la ligne
+- **Un pourcentage** suit la ligne : révisez la ligne, et le coût du projet change avec elle. Il vaut aussi pour les années suivantes qui n'ont pas leur propre part
+- **Un montant** reste fixe, quoi qu'il arrive à la ligne. Il ne vaut que pour son année
 
-Videz le champ pour compter de nouveau la ligne entière. Une année où la ligne n'a pas de montant compte zéro, même avec une part en montant.
+Une année sans part reprend le dernier pourcentage saisi pour une année antérieure. Par exemple, avec 5 % pour 2026 et rien pour 2027, le projet compte aussi 5 % de la ligne en 2027. La fenêtre de la part affiche ce pourcentage en gris, et l'icône d'information à côté de l'année dit de quelle année il vient. Si 2027 porte un montant, 2028 revient aux 5 % de 2026.
+
+Videz le champ pour reprendre ce pourcentage antérieur. Pour compter la ligne entière à partir d'une année, saisissez 100 %. Une année où la ligne n'a pas de montant compte zéro, même avec une part en montant.
 
 Une ligne qui nomme le projet dans le fichier budgétaire compte en entier. Une icône d'information le dit, et sa part ne peut pas être changée ici : modifiez plutôt le fichier budgétaire.
 

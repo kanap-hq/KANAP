@@ -277,7 +277,7 @@ The estimate takes the IT and business effort chosen in the time estimation crit
 
 The **Reader** level sees the amount by contract type. From **Detailed reader** up, the tab also shows the IT and business lines, with their days and the daily cost applied.
 
-The budget lines linked to the request and the costs entered by hand add to the estimate, as on a [project](portfolio-projects.md#costs): the share of each line per year, in percent or in amount, the lines outside your access on one row, and the entered costs grouped by the **Cost pool** dimension. They count on the current fiscal year, and on the years a share or an amount was entered for. A request has no members covered by a line: its effort is valued at a single daily cost.
+The budget lines linked to the request and the costs entered by hand add to the estimate, as on a [project](portfolio-projects.md#costs): the share of each line per year, in percent or in amount, the lines outside your access on one row, and the entered costs grouped by the **Cost pool** dimension. They count on the current fiscal year, and on the years a share or an amount was entered for. A year without a share takes the last percentage entered for an earlier year (see [Budget lines](portfolio-projects.md#budget-lines)). A request has no members covered by a line: its effort is valued at a single daily cost.
 
 When the request becomes a project, its links with their shares and its entered costs follow into the project, where they count from the planned dates. Only the links that the person who converts can read are carried over.
 

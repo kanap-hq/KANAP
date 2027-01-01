@@ -277,7 +277,7 @@ L'estimation reprend la charge IT et métier choisie dans les critères d'estima
 
 Le niveau **Lecteur** voit le montant par type de contrat. À partir de **Lecteur détaillé**, l'onglet montre aussi les lignes IT et métier, avec leurs jours et le coût journalier appliqué.
 
-Les lignes budgétaires liées à la demande et les coûts saisis à la main s'ajoutent à l'estimation, comme sur un [projet](portfolio-projects.md#costs) : la part de chaque ligne par année, en pourcentage ou en montant, les lignes hors de votre accès sur une seule ligne du tableau, et les coûts saisis regroupés par la dimension **Nature de coût**. Ils comptent sur l'exercice en cours, et sur les années pour lesquelles une part ou un montant a été saisi. Une demande n'a pas de membres couverts par une ligne : sa charge est valorisée à un seul coût journalier.
+Les lignes budgétaires liées à la demande et les coûts saisis à la main s'ajoutent à l'estimation, comme sur un [projet](portfolio-projects.md#costs) : la part de chaque ligne par année, en pourcentage ou en montant, les lignes hors de votre accès sur une seule ligne du tableau, et les coûts saisis regroupés par la dimension **Nature de coût**. Ils comptent sur l'exercice en cours, et sur les années pour lesquelles une part ou un montant a été saisi. Une année sans part reprend le dernier pourcentage saisi pour une année antérieure (voir [Lignes budgétaires](portfolio-projects.md#lignes-budgetaires)). Une demande n'a pas de membres couverts par une ligne : sa charge est valorisée à un seul coût journalier.
 
 Quand la demande devient un projet, ses liens avec leurs parts et ses coûts saisis passent dans le projet, où ils comptent à partir des dates prévues. Seuls les liens que la personne qui convertit peut lire sont repris.
 
