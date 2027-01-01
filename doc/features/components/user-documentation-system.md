@@ -1,6 +1,6 @@
 # User Documentation System
 
-This document describes the user documentation infrastructure for KANAP, including content creation, publishing workflow, and in-app integration.
+This document describes the user documentation infrastructure for Kadratis, including content creation, publishing workflow, and in-app integration.
 
 ## Overview
 

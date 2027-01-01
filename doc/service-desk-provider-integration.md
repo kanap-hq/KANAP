@@ -1,6 +1,6 @@
 # Adding a Service Desk Provider to the Agentic Control Plane
 
-Audience: the engineer (or AI agent) tasked with connecting a new service desk tool — Freshdesk, Jira Service Management, Zammad, … — to KANAP's provider-agnostic Helpdesk agent. Freshdesk is used as the worked example throughout; substitute your provider key everywhere `freshdesk` appears.
+Audience: the engineer (or AI agent) tasked with connecting a new service desk tool — Freshdesk, Jira Service Management, Zammad, … — to Kadratis's provider-agnostic Helpdesk agent. Freshdesk is used as the worked example throughout; substitute your provider key everywhere `freshdesk` appears.
 
 Scope: after this integration, the existing Helpdesk agent (triage, ingestion/watching, sourced replies, approval-gated writes, targeting, evaluation) runs against the new tool with **zero changes to the control plane**. The work is one adapter class, one registration entry, one tenant configuration row, and tests.
 
@@ -217,7 +217,7 @@ A profile without read access to users or group membership still gets group rout
 
 - **Group membership reads.** The bare `Group_User` listing is the cheap path and a restricted profile often refuses it. The client falls back to one `Group/<id>/Group_User` read per group, and every list read is paginated. Keep the pagination: a group with more than one page of members silently loses technicians otherwise.
 - **Dropdown expansion.** With `expand_dropdowns=true`, GLPI replaces `users_id` with the user's login string, so the numeric id is not in the response. Read raw ids first (`expand_dropdowns=false`). Use the expanded read only as a second, best-effort pass to attach a human label.
-- **Time zones.** `date_mod` is a naive local-time string in the GLPI server's time zone, while the API runs in UTC. Never compare it with a KANAP timestamp. Only a value that carries an explicit zone offset may be compared. The freshness guard identifies a ticket we just wrote by value: after each write, the action stores `post_write_ticket_baseline` (ticket hash and update time), and a sibling action in the same batch compares against it.
+- **Time zones.** `date_mod` is a naive local-time string in the GLPI server's time zone, while the API runs in UTC. Never compare it with a Kadratis timestamp. Only a value that carries an explicit zone offset may be compared. The freshness guard identifies a ticket we just wrote by value: after each write, the action stores `post_write_ticket_baseline` (ticket hash and update time), and a sibling action in the same batch compares against it.
 - **HTML entities.** GLPI 10 stores `&`, `<` and `>` as numeric entities, including the `>` separator in category paths. Decode at the provider boundary with `decodeNumericHtmlEntities` (`backend/src/common/html-entities.ts`).
 - **Catalogue limits.** The agent's group catalogue is cached for 5 minutes per GLPI instance and acting account. The prompt exposes at most 200 groups, but the cache keeps the whole list so that a technician whose only group falls beyond the cap is still found.
 - **Ambiguous labels.** When an instruction names a group or technician by label and two entries share it, the assignment is dropped with the reason `assignment_target_ambiguous`. A key match always wins over a label match.

@@ -48,7 +48,7 @@ Settings are kept inside `Tenant.metadata` rather than a separate table:
 type ItOpsEnumOption = {
   code: string;        // canonical value persisted in DB
   label: string;       // human label shown in the UI
-  builtin?: boolean;   // true for KANAP defaults
+  builtin?: boolean;   // true for Kadratis defaults
   deprecated?: boolean;// true = do not use for new records
   locked?: boolean;    // true = code cannot be changed/deleted
   category?: string;   // Hosting Types use 'on_prem' | 'cloud'; free-form for Connection Types

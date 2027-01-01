@@ -1,6 +1,6 @@
 # Performance bench (perf plan, step 0)
 
-Scripts to build a large tenant and measure KANAP under load. No dependencies, Node 20 or later.
+Scripts to build a large tenant and measure Kadratis under load. No dependencies, Node 20 or later.
 
 | File | Role |
 |---|---|

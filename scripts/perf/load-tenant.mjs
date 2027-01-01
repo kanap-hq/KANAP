@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Loads the perf dataset (scripts/perf/generate-dataset.mjs) into a KANAP
+// Loads the perf dataset (scripts/perf/generate-dataset.mjs) into a Kadratis
 // tenant through the public API and the real CSV import endpoints, and times
 // every step. Same sequence as backend/fixtures/fromage-co/setup-tenant.mjs, without
 // the AI agent, the knowledge library and the IT landscape.

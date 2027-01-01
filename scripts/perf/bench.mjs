@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// KANAP load benchmark (step 0.2 of the perf plan). No dependencies.
+// Kadratis load benchmark (step 0.2 of the perf plan). No dependencies.
 //
 // Replays the request patterns of the OPEX list and the OPEX workspace as the
 // browser sends them (parallel requests in parallel, waterfalls in sequence,
