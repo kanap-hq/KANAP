@@ -20,7 +20,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -54,7 +54,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -71,7 +71,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -88,7 +88,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -105,7 +105,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 21: End of Engineering extended to 2029-09-15 and End of Support to 2031-09-15 for MX2008 SKUs listed in TSB106476."
     },
     {
@@ -122,7 +122,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -139,7 +139,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release), not EEOL."
     },
     {
@@ -156,7 +156,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 19: End of Support extended to 2028-10-22 for PTX1000 and PTX10002-60C, to 2029-04-03 for PTX10008/PTX10016 and some line cards; FIPS mode 22.4R3 extended to 2026-12-31 (TSB107107)."
     },
     {
@@ -173,7 +173,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release). Footnote 20: FIPS mode 22.3R3 extended to 2026-12-31 (TSB107107)."
     },
     {
@@ -190,7 +190,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 16: per-platform extensions (EX9200 to 2027-03-31, some SRX SKUs to 2028-03-15, 22.2R3 on shipping QFX and EX4400 to 2027-12, FIPS mode 22.2R3 to 2026-12-31)."
     },
     {
@@ -207,7 +207,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release), not EEOL."
     },
     {
@@ -224,7 +224,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 12: per-platform extensions (SRX5k 2nd generation EOE 2025-09-15 and EOS 2027-09-15; EX4300-48MP mixed VC and EX4300-P/T EOE 2027-03-31 and EOS 2029-03-31; QFX5100 SKUs EOS 2027-07-01 or 2027-12-31 per TSB17913 and TSB69612)."
     },
     {
@@ -241,7 +241,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release), not EEOL."
     },
     {
@@ -258,7 +258,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 14: EOS extended to 2026-06-30 for MX5/10/40/80 and MX chassis affected by TSB17733; EOE 2025-12-31 and EOS 2028-03-15 for MX104."
     },
     {
@@ -275,7 +275,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release). Footnote 17: EOS extended to 2026-10-15 for QFX5200-48Y."
     },
     {
@@ -292,7 +292,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 13: EOS extended to 2027-03-31 for PTX3000BASE."
     },
     {
@@ -309,7 +309,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release), not EEOL."
     },
     {
@@ -326,7 +326,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 15: FIPS mode 20.2R3 EOE and EOS extended to 2026-12-30 (TSB70153)."
     },
     {
@@ -343,7 +343,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Release type EOL (short-lived release), not EEOL."
     },
     {
@@ -360,7 +360,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 15: FIPS mode 19.4R3 EOE and EOS extended to 2025-09-30 (TSB70153); 19.4R2-S2 on ACX6360-OR EOE 2023-06-22 and EOS 2027-09-01."
     },
     {
@@ -377,7 +377,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 15: FIPS mode 19.3R3 EOE and EOS extended to 2026-09-30 (TSB70153)."
     },
     {
@@ -394,7 +394,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 15: FIPS mode 19.2R3 EOE and EOS extended to 2026-09-30 (TSB70153)."
     },
     {
@@ -411,7 +411,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 15: FIPS mode 19.1R3 EOE and EOS extended to 2026-09-30 (TSB70153)."
     },
     {
@@ -428,7 +428,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Footnote 18: 18.4R1-S8 on ACX6360-OX EOE 2022-06-22 and EOS 2027-09-01."
     },
     {
@@ -445,7 +445,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": null
     },
     {
@@ -462,7 +462,7 @@
         "standard_support_end": "End of Engineering",
         "extended_support_end": "End of Support"
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "Security device release (SRX), footnotes 1, 2 and 4: EOS extended to 2022-12-31 for SRX5K SKUs (TSB17796), to 2023-12-01 for SRX1400/3400/3600 and to 2024-11-30 for SRX100/200/500/600."
     }
   ]

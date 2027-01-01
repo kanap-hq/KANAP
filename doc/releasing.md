@@ -81,7 +81,8 @@ node scripts/technologies/kev-coverage.mjs --since 2024
 It prints the share of the CISA KEV catalog whose product is in the shipped catalog, then the missing
 products, most exploited first. Add the server, network and security products at the top of that list
 (`PRODUCTS` in `scripts/technologies/build-catalog.mjs`). It reads the KEV file, the NVD and CVE.org,
-and needs no database. `NVD_API_KEY` is optional. A figure lower than at the previous version means
+and needs no database. A CVE that CISA lists before CVE.org publishes its record is left out of the
+share, and the output names it. `NVD_API_KEY` is optional. A figure lower than at the previous version means
 the catalog has fallen behind.
 
 `prepare` also warns once per Dockerfile pin whose digest differs from the digest its tag resolves

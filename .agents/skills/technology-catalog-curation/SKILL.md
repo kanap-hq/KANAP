@@ -194,9 +194,11 @@ Commit the curated files together with `technologies.catalog.json` and `technolo
 ### Products waiting for a public source
 
 Keep them in the report's "Without public source" list with what was found, and re-check them at
-each refresh: Rubrik CDM, Cohesity DataProtect (support portal), Paessler PRTG (rolling rule),
-HPE Aruba AOS-CX (portal since 2026-02-23), Pure Storage Purity//FA (Everpure portal), HPE Alletra
-5000/6000 NimbleOS (InfoSight).
+each refresh: Rubrik CDM (the public "CDM release table" page of docs.rubrik.com describes the
+columns and gives no dates), Cohesity DataProtect (support portal), Paessler PRTG (rolling rule),
+HPE Aruba AOS-CX (portal since 2026-02-23; release notes give a five-year rule), Pure Storage Purity//FA (Everpure portal), HPE Alletra
+5000/6000 NimbleOS (InfoSight), Trellix Endpoint Security HX (end-of-life page closed to scripts), GLPI
+(rule only: the two latest major versions).
 
 ## Report
 
@@ -219,7 +221,9 @@ this skill. Subagents return it as text: the lead saves it.
   as ASA (`9.16(x)`, here `10.4(x)`): a number typed `10.4(3)` is that whole train.
 - **Arista:** EOS Life Cycle Policy page; the table is a PNG; CAPTCHA for scripts, WebFetch passes;
   older trains have their own notices under advisories-notices/end-of-support (curl gets an
-  empty body, WebFetch works; on 2026-12-26 the policy page answered neither); "Last Updated" is printed inside the image; the image downloads
+  empty body, WebFetch works; on 2026-12-26 the policy page answered neither;
+  on 2027-01-01 the policy page and the notices answer WebFetch and headless Chromium with a CAPTCHA: a
+  person must open them in a browser); "Last Updated" is printed inside the image; the image downloads
   with a Referer header.
 - **Sophos:** KBA-000003353 (Salesforce, headless browser); end of life set per maintenance release;
   DD-MON-YYYY; `N/D` means no end declared.
@@ -230,13 +234,15 @@ this skill. Subagents return it as text: the lead saves it.
   FIPS extensions.
 - **NetScaler:** citrix.com Product Matrix and Legacy Product Matrix (static HTML, dd-Mon-yy, GA in
   the version cell); EOS there means end of sale. The tables load apart, from
-  `citrix.com/fragments/table-fragments/netscaler-adc-formerly-citrix-adc.plain.html`.
+  `citrix.com/fragments/table-fragments/netscaler-adc-formerly-citrix-adc.plain.html`. The legacy tables
+  need headless Chromium on the legacy page (`--virtual-time-budget=45000`): their fragment path answers 404.
 - **Dell:** KB 000185734 links three public xlsx (Hardware, Software, Operating Environment),
   refreshed about monthly; Excel serials; duplicates and typos happen: cross-check product KBs
   (PowerStoreOS Matrix 000175213). EOSL equals EOSS by Dell's definition. PowerStore is named by
   model in CVE.org: a new model needs a new name in `CVE_NAMES` (`scripts/technologies/build-catalog.mjs`). Data Domain: the Software xlsx has "Data Domain DD OS" rows per build
   with RTS and EOSS (use it), KB 000081247 (LTS ranges) as cross-check. KB pages need headless
-  Chromium (curl gets 403, and headless Chromium too on 2026-12-26); the xlsx download with curl
+  Chromium (curl gets 403, and headless Chromium too on 2026-12-26, WebFetch too on 2027-01-01: whether a newer xlsx has replaced
+  the cited one cannot be checked then, so keep `checked_on`); the xlsx download with curl
   from the `source_url` of the curated files.
 - **Synology:** Software Life Cycle Policy PDF on global.download.synology.com; month only; mixes
   DSM Enterprise and DSM UC.

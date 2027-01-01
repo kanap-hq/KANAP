@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coverage, cpeProductOf, cveOrgNames, kevSince, nvdProducts } from '../kev-coverage.mjs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { coverage, cpeProductOf, cveOrgNames, kevSince, main, nvdProducts } from '../kev-coverage.mjs';
 
 const catalog = [
   { key: 'gateway', cpe_products: ['a:acme:gateway'], cve_names: [{ vendor: 'Acme, Inc.', product: 'Gateway', version: null }] },
@@ -49,4 +52,43 @@ test('reads the vulnerable products of the NVD and the names of every CVE.org co
     cna: { affected: [{ vendor: 'n/a', product: 'Router' }] },
     adp: [{ title: 'no block' }, { affected: [{ vendor: 'acme', product: 'router' }] }],
   } }), [{ vendor: 'n/a', product: 'Router' }, { vendor: 'acme', product: 'router' }]);
+});
+
+/** Runs the script on local files; `statuses` gives what CVE.org answers per CVE, 200 otherwise. */
+async function runWith(t, statuses, ...options) {
+  const dir = mkdtempSync(join(tmpdir(), 'kev-coverage-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = (name, content) => {
+    writeFileSync(join(dir, name), JSON.stringify(content));
+    return join(dir, name);
+  };
+  const asked = [];
+  t.mock.method(globalThis, 'setTimeout', (done) => setImmediate(done));
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    const id = url.split('/').pop();
+    asked.push(id);
+    return new Response('{}', { status: statuses[id] ?? 200 });
+  });
+  const nvd = { totalResults: 1, vulnerabilities: [{ cve: { id: 'CVE-2024-3', configurations: [{ nodes: [{ cpeMatch: [{ vulnerable: true, criteria: 'cpe:2.3:a:acme:gateway:1:*' }] }] }] } }] };
+  const run = main(['--catalog', file('catalog.json', { products: catalog }), '--kev', file('kev.json', { vulnerabilities: kev }), '--nvd', file('nvd.json', nvd), ...options]);
+  return { run, asked };
+}
+
+test('a CVE whose record is not published yet (404) is left out of the figure and named', async (t) => {
+  const text = await (await runWith(t, { 'CVE-2024-6': 404 })).run;
+  assert.match(text, /^1 of 4 exploited .* 25 %/);
+  assert.match(text, /Left out, no record published at CVE\.org yet: 1 \(CVE-2024-6\)\./);
+  assert.doesNotMatch(text, /Zeta/);
+  t.mock.restoreAll();
+  const json = JSON.parse(await (await runWith(t, { 'CVE-2024-6': 404 }, '--json')).run);
+  assert.deepEqual([json.total, json.covered, json.unpublished, json.unpublished_cves], [4, 1, 1, ['CVE-2024-6']]);
+});
+
+test('any other CVE.org error stops the run after its attempts', async (t) => {
+  for (const status of [403, 429, 500]) {
+    const { run, asked } = await runWith(t, { 'CVE-2024-6': status });
+    await assert.rejects(run, new RegExp(`CVE-2024-6: HTTP ${status}`));
+    assert.equal(asked.filter((id) => id === 'CVE-2024-6').length, 3);
+    t.mock.restoreAll();
+  }
 });

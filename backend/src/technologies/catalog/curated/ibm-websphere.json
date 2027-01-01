@@ -20,7 +20,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "General Availability 24-Jun-2016 (announcement 216-264), same date on the Network Deployment page. IBM states: 'There is no planned end-of-support date for WebSphere Application Server 8.5 and 9.0.' The lifecycle page lists no End of Support date (policy 'Other (O)'). Fix packs are eligible for iFixes for two years after release (see the Recommended updates page). Extended support for Solaris and HP-UX on 8.5.5 and 9.0.5 ran 01-Oct-2022 through 30-Sep-2025."
     },
     {
@@ -37,7 +37,7 @@
         "standard_support_end": null,
         "extended_support_end": null
       },
-      "checked_on": "2026-12-26",
+      "checked_on": "2027-01-01",
       "note": "General Availability 13-Jul-2012 (announcement 212-109) , same date on the Network Deployment 8.5.x page. IBM states: 'There is no planned end-of-support date for WebSphere Application Server 8.5 and 9.0.' The lifecycle page lists no End of Support date (policy 'Other (O)'). Fix packs are eligible for iFixes for two years after release (see the Recommended updates page). Extended support for Solaris and HP-UX on 8.5.5 and 9.0.5 ran 01-Oct-2022 through 30-Sep-2025. Java 7 and 7.1 on 8.5.5 were discontinued after July 2022."
     }
   ]
