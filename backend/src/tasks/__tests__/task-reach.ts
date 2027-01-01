@@ -20,8 +20,15 @@ const TASK_SERVICES = new Set([
   'TasksUnifiedService', 'TasksService', 'TasksDeleteService', 'TasksCsvService',
   'TaskTimeEntriesService', 'TaskActivitiesService', 'TaskAttachmentsService', 'SpendTasksService',
 ]);
-/** Functions that read the table without telling anything of a task: the id behind a reference (`T-4`). */
-const SILENT = new Set(['resolveToUuid']);
+/**
+ * Functions that read the table without telling anything of a task:
+ * - the id behind a reference (`T-4`);
+ * - the condition that leaves the rows of a confidential incident out of the audit log and out of
+ *   the history of a record: it reads the ids of the tasks of those incidents to hide their rows,
+ *   and gives nothing back. The tasks a history names go through the task family of
+ *   `audit/record-history/families.ts` (`record-tasks-reads.integration.spec.ts`).
+ */
+const SILENT = new Set(['resolveToUuid', 'auditLogIncidentVisibilitySql']);
 const TASKS_QUERY = /\b(FROM|JOIN|INTO|UPDATE)\s+tasks\b/;
 
 type ScannedClass = { props: Map<string, string>; methods: Map<string, string>; base: string | null };
@@ -46,6 +53,7 @@ export class TaskReachScan {
         if (ts.isClassDeclaration(statement) && statement.name) this.classes.set(statement.name.text, this.scanClass(statement, source));
       }
     }
+    for (const name of SILENT) if (!this.functions.has(name)) throw new Error(`task-reach: no function ${name}, left out of the scan`);
   }
 
   private scanClass(node: ts.ClassDeclaration, source: ts.SourceFile): ScannedClass {

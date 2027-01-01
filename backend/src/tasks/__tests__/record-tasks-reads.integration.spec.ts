@@ -10,7 +10,7 @@ import { REFRESH_TOKEN_COOKIE_NAME } from '../../auth/auth-cookie.util';
 
 // What a record or a report tells of the tasks outside their own routes: the time of a contributor,
 // the portfolio reports, the latest task of a contract or a budget line, the count of an incident, the title in a project's activity, the decision task of a
-// renewal, a task's images, and what the assistant reads and writes. Without the tasks
+// renewal, a task's images, the history of a record, and what the assistant reads and writes. Without the tasks
 // right the value is absent or null, and the assistant says that it is withheld; a Business
 // Contributor gets the tasks they take part in. The assistant writes a task on a record with the
 // record's right too.
@@ -32,6 +32,9 @@ async function run() {
   const { AiQueryExecutor } = require('../../ai/query/ai-query.executor');
   const { AiEntityService } = require('../../ai/ai-entity.service');
   const { AiPolicyService } = require('../../ai/ai-policy.service');
+  const { AiRecordHistoryService } = require('../../ai/ai-record-history.service');
+  const { RecordHistoryService } = require('../../audit/record-history.service');
+  const { writeAuditLog } = require('../../audit/audit.service');
   const { CreateTaskAiMutationOperation } = require('../../ai/mutation/operations/create-task.ai-mutation-operation');
   const { UpdateTaskFieldsAiMutationOperation } = require('../../ai/mutation/operations/update-task-fields.ai-mutation-operation');
   const { ContractsController } = require('../../contracts/contracts.controller');
@@ -251,6 +254,47 @@ async function run() {
     assert.ok(!/(Mine|Latest) project/.test(JSON.stringify(withheldProject)), 'assistant, project: no task without the tasks right');
     assert.ok(withheldProject.fields_withheld?.some((note: { field: string }) => note.field === 'project_tasks'), 'assistant, project: said withheld');
     console.log('  the assistant reads the tasks of a record with the tasks right, and says when it does not: OK');
+
+    // The history of a record: the tasks that were created on it, came from another record, went to
+    // another one, were detached or deleted since, on its page and for the assistant.
+    await runner.query('SAVEPOINT history');
+    const histories = [['contracts', 'contracts', contract], ['spend_items', 'budget_lines', line], ['incidents', 'incidents', incident], ['portfolio_projects', 'projects', project]] as const;
+    const places = [['contract', contract], ['spend_item', line], ['incident', incident], ['project', project]] as const;
+    const moved: Array<{ title: string; id: string; reference: string }> = [];
+    for (let start = 0; start < places.length; start += 1) {
+      for (const [title, assignee] of [['Moved own', contributor.id], ['Moved other', null], ['Moved deleted', null]] as const) {
+        const id = await task(null, null, title, '2026-01-01', assignee);
+        moved.push({ title, id, reference: `T-${number}` });
+        const [{ row }] = await runner.query(`SELECT to_jsonb(t) AS row FROM tasks t WHERE t.id = $1`, [id]);
+        const steps = [places[start], places[(start + 1) % places.length], places[start], [null, null] as const]
+          .map(([type, related]) => ({ ...row, related_object_type: type, related_object_id: related }));
+        const write = (action: 'create' | 'update' | 'delete', before: unknown, after: unknown) => writeAuditLog(runner.manager, { table: 'tasks', recordId: id, action, before, after, userId: both.id });
+        await write('create', null, steps[0]);
+        for (let i = 1; i < steps.length; i += 1) await write('update', steps[i - 1], steps[i]);
+        if (title !== 'Moved deleted') continue;
+        await write('delete', steps[0], null);
+        await runner.query(`DELETE FROM tasks WHERE id = $1`, [id]);
+      }
+    }
+    const inHistory = (read: unknown) => {
+      const text = JSON.stringify(read);
+      return [...new Set(moved.filter(({ title, id, reference }) => text.includes(title) || text.includes(id) || new RegExp(`${reference}\\b`).test(text)).map(({ title }) => title))];
+    };
+    for (const [table, type, id] of histories) {
+      for (const [name, who, named] of [['a reader of the tasks', both, ['Moved own', 'Moved other']], ['a Business Contributor', contributor, ['Moved own']], ['without the tasks right', recordsOnly, []]] as const) {
+        const page = await app.get(RecordHistoryService).list(ctx(who), table, id, { limit: '100' });
+        assert.deepEqual(inHistory(page), named, `history, ${table}: ${name}`);
+        assert.ok(JSON.stringify(page).includes('{"hidden":true,"kind":"task"'), `history, ${table}: ${name}, a task`);
+        assert.deepEqual(inHistory(await app.get(AiRecordHistoryService).getRecordHistory(ai(who), { entity_type: type, entity_id: id, limit: 50 })), named, `assistant, history, ${table}: ${name}`);
+      }
+    }
+    await runner.query(`UPDATE tasks SET related_object_type = 'contract', related_object_id = $2 WHERE tenant_id = $1 AND title = 'Moved other'`, [tenantId, contract]);
+    await runner.query(`UPDATE users SET data_access_mode = 'limited' WHERE id = $1`, [both.id]);
+    assert.equal(await applyDataAccess(runner, both.id), 'limited');
+    assert.deepEqual(inHistory(await app.get(RecordHistoryService).list(ctx(both), 'portfolio_projects', project, { limit: '100' })), ['Moved own'], 'history: a task gone to a contract outside the data access');
+    await runner.query('ROLLBACK TO SAVEPOINT history');
+    assert.equal(await applyDataAccess(runner, both.id), 'all');
+    console.log('  the history of a record names the tasks to their readers: OK');
 
     // Whether the page of a project's task may change it, as the project's task routes check it.
     const projectsReader = await person('Projects reader', { portfolio_projects: 'reader', tasks: 'member' });

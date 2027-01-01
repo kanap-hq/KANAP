@@ -37,7 +37,6 @@ const EXEMPT: Array<{ route: RegExp; reason: string }> = [
   { route: / \/dashboard\/(my-contribution-projects|time-summary)$/, reason: 'figures: the number of tasks and the hours of the person, per project' },
   { route: / \/portfolio\/requests\/:id$/, reason: 'the origin task, on the tasks right and in the participation (`linked.reads.tasks`, `taskScope`)' },
   { route: / \/knowledge\/(relation-options\/:entity|:idOrRef)$/, reason: 'the links of a document: each family on its own right (`unreadableRelationFamilies`)' },
-  { route: / \/audit-logs(\/|$)/, reason: 'the audit log, on its own right: the query only leaves out the tasks of confidential incidents' },
 ];
 
 /** The portfolio reports. */
