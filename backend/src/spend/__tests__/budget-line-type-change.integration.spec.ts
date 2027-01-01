@@ -244,7 +244,7 @@ async function testRoundTrip() {
     }
     assert.deepEqual((await c.opexSvc.list({ includeDisabled: 'true' }, { manager: runner.manager })).items.map((i: any) => i.id), [], 'not in the OPEX list');
     assert.deepEqual((await c.capexSvc.list({ includeDisabled: 'true' }, { manager: runner.manager })).items.map((i: any) => i.id), [line.id], 'in the CAPEX list');
-    const capexTasks = await c.lineTasks.list(line.id, { queryRunner: runner });
+    const capexTasks = await c.lineTasks.list(line.id, { user: { sub: member }, tenant: { id: tenantId }, queryRunner: runner });
     assert.deepEqual(capexTasks.map((t: any) => t.id), [line.taskId], 'the task shows on the CAPEX line');
     assert.equal(await chargebackTotal(runner, tenantId, 2026), 0, 'the CAPEX line leaves the OPEX chargeback');
     assert.equal(await chargebackTotal(runner, tenantId, 2026, 'capex'), 1200, 'it is charged back on CAPEX');
