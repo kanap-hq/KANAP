@@ -20,6 +20,7 @@ import InterfaceCompaniesField from './InterfaceCompaniesField';
 import { companyLabels, servedApart } from '../components/servedCompanies';
 import type { CountryOption } from '../../../constants/isoOptions';
 import { filterCountryOptions, useCountryOptions } from '../../../i18n/countries';
+import { useFieldDraft } from '../../../hooks/useFieldDraft';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { drawerFieldValueSx } from '../../../theme/formSx';
 import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
@@ -41,10 +42,15 @@ type TeamMemberValue = {
   email?: string;
 };
 
+/** The refusals of the texts of the panel, by field. */
+export type InterfaceTextRefusals = Partial<Record<'interface_id' | 'pii_description', string>>;
+
 type Props = {
   canManage: boolean;
   data: InterfaceDetail | null;
   isCreate: boolean;
+  /** What the interface refused of its draft, by field: said under the texts it holds. */
+  refusals?: InterfaceTextRefusals;
   onPatch: (patch: Partial<InterfaceDetail>) => Promise<void>;
   onReplaceCompanies: (companyIds: string[]) => Promise<void>;
   onReplaceDataResidency: (codes: string[]) => Promise<void>;
@@ -63,6 +69,7 @@ export default function InterfacePropertyPanel({
   canManage,
   data,
   isCreate,
+  refusals,
   onPatch,
   onReplaceCompanies,
   onReplaceDataResidency,
@@ -73,8 +80,8 @@ export default function InterfacePropertyPanel({
   const locale = useLocale();
   const { byField } = useItOpsEnumOptions();
   const [panelError, setPanelError] = React.useState<string | null>(null);
-  const [interfaceIdDraft, setInterfaceIdDraft] = React.useState(data?.interface_id || '');
-  const [piiDescriptionDraft, setPiiDescriptionDraft] = React.useState(data?.pii_description || '');
+  const code = useFieldDraft(data?.interface_id || '', undefined, !!refusals?.interface_id);
+  const piiDescription = useFieldDraft(data?.pii_description || '', undefined, !!refusals?.pii_description);
   const owners = (data?.owners || []) as InterfaceOwner[];
   const residency = (data?.data_residency || []) as InterfaceDataResidency[];
   const disabled = !canManage;
@@ -92,14 +99,6 @@ export default function InterfacePropertyPanel({
   });
   for (const user of ownerHydration.items) knownOwnersRef.current.set(user.id, user);
   const unavailableOwners = ownerHydration.unavailable;
-
-  React.useEffect(() => {
-    setInterfaceIdDraft(data?.interface_id || '');
-  }, [data?.id, data?.interface_id]);
-
-  React.useEffect(() => {
-    setPiiDescriptionDraft(data?.pii_description || '');
-  }, [data?.id, data?.pii_description]);
 
   const runPersist = React.useCallback(async (action: () => Promise<void>) => {
     setPanelError(null);
@@ -182,23 +181,27 @@ export default function InterfacePropertyPanel({
         <PropertyRow label={t('it:workspace.interface.fields.interfaceCode')}>
           <TextField
             fullWidth
-            value={interfaceIdDraft}
+            value={code.draft}
             onChange={(event) => {
               const nextValue = event.target.value;
-              setInterfaceIdDraft(nextValue);
+              code.setDraft(nextValue);
               if (isCreate) {
                 void onPatch({ interface_id: nextValue });
               }
             }}
+            onFocus={code.onFocus}
             onBlur={() => {
-              if (!disabled && !isCreate && interfaceIdDraft !== (data?.interface_id || '')) {
-                void runPersist(() => onPatch({ interface_id: interfaceIdDraft }));
+              code.onBlur();
+              if (!disabled && !isCreate && code.draft !== (data?.interface_id || '')) {
+                void runPersist(() => onPatch({ interface_id: code.draft }));
               }
             }}
             variant="standard"
             sx={drawerFieldValueSx}
             placeholder={t('it:workspace.interface.fields.interfaceCodePlaceholder')}
             disabled={disabled}
+            error={!!refusals?.interface_id}
+            helperText={refusals?.interface_id}
           />
         </PropertyRow>
         {!isCreate && (
@@ -351,23 +354,27 @@ export default function InterfacePropertyPanel({
           <PropertyRow label={t('it:workspace.interface.fields.piiDescription')}>
             <TextField
               fullWidth
-              value={piiDescriptionDraft}
+              value={piiDescription.draft}
               onChange={(event) => {
                 const next = event.target.value;
-                setPiiDescriptionDraft(next);
+                piiDescription.setDraft(next);
                 if (isCreate) {
                   void onPatch({ pii_description: next });
                 }
               }}
+              onFocus={piiDescription.onFocus}
               onBlur={() => {
-                if (!disabled && !isCreate && piiDescriptionDraft !== (data?.pii_description || '')) {
-                  void runPersist(() => onPatch({ pii_description: piiDescriptionDraft || null }));
+                piiDescription.onBlur();
+                if (!disabled && !isCreate && piiDescription.draft !== (data?.pii_description || '')) {
+                  void runPersist(() => onPatch({ pii_description: piiDescription.draft || null }));
                 }
               }}
               variant="standard"
               sx={drawerFieldValueSx}
               placeholder={t('it:workspace.interface.fields.piiPlaceholder')}
               disabled={disabled}
+              error={!!refusals?.pii_description}
+              helperText={refusals?.pii_description}
               multiline
               minRows={2}
             />

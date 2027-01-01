@@ -9,5 +9,5 @@ export { followCreationFields, useCreationFieldFocus, clearCreationFieldFocus, f
 export { default as useCreationLeave } from './useCreationLeave';
 export { default as useDraftCreation, type DraftCreated } from './useDraftCreation';
 export { default as useCreatedFromDraft } from './useCreatedFromDraft';
-export { changedFields, saveEditsSince } from './draftEdits';
+export { changedFields, joinRefusals, saveEditsSince } from './draftEdits';
 export { default as useMissingMarks } from './useMissingMarks';

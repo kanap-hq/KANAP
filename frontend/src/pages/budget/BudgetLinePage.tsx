@@ -53,7 +53,7 @@ import { invalidateBudgetLists } from '../../components/finance/budgetFile';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import BudgetMetadataBar from './workspace/BudgetMetadataBar';
 import BudgetPropertiesDrawer, { RunBuild } from './workspace/BudgetPropertiesDrawer';
-import { CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import { lineRefusalField, refusedValueName } from '../../components/finance/lineFieldRefusal';
 import type { BudgetTabHandle } from '../../components/finance/BudgetTab';
@@ -1183,24 +1183,22 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     const detailKey = budgetLineDetailQuery(lineReference).queryKey;
     queryClient.setQueryData(detailKey, line);
     invalidateBudgetLists(queryClient);
-    try {
-      await saveEditsSince({
-        sent,
-        now: titledDraft,
-        fields: DRAFT_FIELDS,
-        save: async (edits) => {
-          const res = await api.patch(`/budget-lines/${line.id}`, normalizePatch(edits));
-          if (res?.data) queryClient.setQueryData(detailKey, res.data);
-        },
-      });
-    } catch (e) {
-      setSaveError(getApiErrorMessage(e, t, t('opex.editor.failedToSave')));
-    }
+    await saveEditsSince({
+      sent,
+      now: titledDraft,
+      fields: DRAFT_FIELDS,
+      save: async (edits) => {
+        const res = await api.patch(`/budget-lines/${line.id}`, normalizePatch(edits));
+        if (res?.data) queryClient.setQueryData(detailKey, res.data);
+      },
+      // As for a change of the line: the stored value shows again, and the page says why.
+      refuse: (e) => setSaveError((prev) => joinRefusals(prev, getApiErrorMessage(e, t, t('opex.editor.failedToSave')))),
+    });
     // Opened from a record's "Add": the line is linked to it.
     const linkPath = ownerLinkPath(searchParams.get(OWNER_PARAM));
     if (linkPath) {
       await api.post(linkPath, { id: line.id })
-        .catch((e) => setSaveError(getApiErrorMessage(e, t, t('it:messages.saveRelationsFailed'))));
+        .catch((e) => setSaveError((prev) => joinRefusals(prev, getApiErrorMessage(e, t, t('it:messages.saveRelationsFailed')))));
     }
     const sp = buildListContextParams();
     sp.delete('nature');

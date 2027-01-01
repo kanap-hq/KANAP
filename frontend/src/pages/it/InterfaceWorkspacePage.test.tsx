@@ -398,6 +398,24 @@ describe('InterfaceWorkspacePage (draft)', () => {
     patch.mockReset();
   });
 
+  it('saves the category given with a type the interface refuses', async () => {
+    patch.mockReset();
+    patch.mockImplementation(async (url: string, body?: unknown) => {
+      if (url === '/interfaces/int-9' && 'interface_type' in (body as object)) throw { response: { status: 400, data: { message: 'Type refused' } } };
+      return { data: {} } as never;
+    });
+    let answer: (value: unknown) => void = () => undefined;
+    post.mockImplementation((url: string) => (url === '/interfaces' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve({ data: {} })));
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
+    await act(async () => { answer({ data: CREATED }); });
+    await waitFor(() => expect(screen.getByTestId('workspace-notices')).toHaveTextContent('Type refused'));
+    expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { data_category: 'orders' });
+    patch.mockReset();
+  });
+
   it('leaves the draft it is writing alone when the person opens another interface', async () => {
     patch.mockReset();
     let answer: (value: unknown) => void = () => undefined;

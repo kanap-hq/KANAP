@@ -264,4 +264,28 @@ describe('InterfacePropertyPanel', () => {
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(screen.getByRole('combobox', { name: 'it:workspace.interface.fields.companies' }).textContent).toBe('it:workspace.interface.fields.companiesAutomatic · Kaas BV');
   });
+
+  it('keeps the code of a draft the interface refused, with the reason under it', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (isCreate: boolean, code: string) => (
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <InterfacePropertyPanel
+            canManage
+            isCreate={isCreate}
+            refusals={{ interface_id: 'This code is taken' }}
+            data={{ id: isCreate ? '' : 'int-1', interface_id: code, owners: [], companies: [], data_residency: [] } as never}
+            onPatch={async () => undefined}
+            onReplaceCompanies={async () => undefined}
+            onReplaceDataResidency={async () => undefined}
+            onReplaceOwners={async () => undefined}
+          />
+        </ThemeProvider>
+      </QueryClientProvider>
+    );
+    const page = render(view(true, 'INT-X'));
+    page.rerender(view(false, ''));
+    expect(screen.getByDisplayValue('INT-X')).toBeInvalid();
+    expect(screen.getByText('This code is taken')).toBeTruthy();
+  });
 });

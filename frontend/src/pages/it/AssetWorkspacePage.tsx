@@ -71,7 +71,7 @@ import { deleteFailureReason } from '../../utils/deleteRefusal';
 import { isValidHostname, sanitizeHostname } from '../../utils/hostname';
 import { KanapDialog, PropertyGroup, PropertyRow, useKanapDialogs } from '../../components/design';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { CreationActions, CreationPreview, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
@@ -493,6 +493,8 @@ function AssetWorkspaceRoute() {
   const setValidationError = React.useCallback((kind: AssetBannerError['kind'], message: string) => {
     setErrorState({ message, kind });
   }, []);
+  // A refusal of what was given while the draft was written, kept across the load of the asset.
+  const carriedErrorRef = React.useRef<string | null>(null);
   // The HTTP status of the last failed read of the asset (0 without a response), null once read.
   const [loadFailure, setLoadFailure] = React.useState<number | null>(null);
   // A support or hardware save that runs after the panel has left reports here. While the panel
@@ -565,6 +567,8 @@ function AssetWorkspaceRoute() {
       shownAssetIdRef.current = result.data.id;
       setData(result.data);
       setCanonicalAssetId(result.data.id);
+      if (carriedErrorRef.current) setError(carriedErrorRef.current);
+      carriedErrorRef.current = null;
       return;
     }
     if (result.status === 404) assetLoadNotFound.set(url, result);
@@ -1658,14 +1662,22 @@ function AssetWorkspaceRoute() {
         });
         void queryClient.invalidateQueries({ queryKey: ['assets'] });
         // What was given while the asset was written (another name, another site) is saved on it.
+        const fieldsOf = (name: string, { kind, environment, status, isCluster, locationId }: typeof draft) => (
+          { name, kind, environment, status, is_cluster: isCluster, location_id: locationId });
         await saveEditsSince({
-          sent: { name: assetName, location_id: draft.locationId },
-          now: () => ({ name: title.current().trim().slice(0, ASSET_NAME_MAX) || assetName, location_id: draftRef.current.locationId }),
-          fields: ['name', 'location_id'] as const,
+          sent: fieldsOf(assetName, draft),
+          now: () => fieldsOf(title.current().trim().slice(0, ASSET_NAME_MAX) || assetName, draftRef.current),
+          fields: ['name', 'kind', 'environment', 'status', 'is_cluster', 'location_id'] as const,
           save: async (edits) => {
             await api.patch(`/assets/${written.id}`, 'location_id' in edits ? { ...edits, sub_location_id: null } : edits);
           },
-        }).catch((e) => setError(getApiErrorMessage(e, t, t('messages.saveAssetFailed'))));
+          refuse: (e, field) => {
+            const message = getApiErrorMessage(e, t, t('messages.saveAssetFailed'));
+            if (field === 'location_id') setSiteError(message);
+            else if (field === 'kind') setKindError(message);
+            else carriedErrorRef.current = joinRefusals(carriedErrorRef.current, message);
+          },
+        });
         return {
           id: written.id,
           token: written.creation_token,

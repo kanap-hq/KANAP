@@ -19,6 +19,11 @@ export function changedFields<T extends object, K extends keyof T>(
   return any ? changed : null;
 }
 
+/** Several refusals said in one notice: each message once, one after the other. */
+export function joinRefusals(shown: string | null, message: string): string {
+  return !shown || shown.includes(message) ? shown || message : `${shown} ${message}`;
+}
+
 /**
  * Saves, on the record the draft has just created, what changed in the draft since it was sent,
  * and looks again until nothing is left: a field edited while a save is under way is saved as

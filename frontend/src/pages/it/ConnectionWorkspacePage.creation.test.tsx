@@ -492,4 +492,31 @@ describe('Connection born complete', () => {
     await waitFor(() => expect(location()).toBe('/start'));
     expect(mocked.delete).not.toHaveBeenCalled();
   });
+
+  it('saves the protocol given with an end the connection refuses', async () => {
+    await typeName();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('destination_asset_id' in (body as object)) {
+        throw { response: { status: 400, data: { code: 'connection_same_endpoint', message: 'The source and the destination are the same asset.' } } };
+      }
+      return { data: { ...detail, ...(body as object), absorbed: [] } } as never;
+    });
+    click('workspace.connection.layers.source web');
+    click('workspace.connection.layers.destination internet');
+    click('add https');
+    await waitFor(() => expect(connectionPosts()).toHaveLength(1));
+    click('workspace.connection.layers.destination web');
+    click('add ssh');
+    await settle();
+    answer({ data: { ...created } });
+    await waitFor(() => expect(location()).toBe('/it/connections/CONN-7/overview'));
+    await settle();
+    expect(mocked.patch).toHaveBeenCalledWith('/connections/conn-new', {
+      protocols: [{ code: 'https', port_override: '8443' }, { code: 'ssh', port_override: null }],
+    });
+    const destination = screen.getByRole('textbox', { name: 'workspace.connection.layers.destination' }).closest('[data-creation-field]') as HTMLElement;
+    expect(within(destination).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+  });
 });

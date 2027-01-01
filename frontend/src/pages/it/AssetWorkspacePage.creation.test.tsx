@@ -81,6 +81,7 @@ vi.mock('../../components/fields/LocationSelect', () => ({
     <>
       <input aria-label="site" value={value ?? ''} readOnly />
       <button type="button" onClick={() => onChange('loc-1')}>pick-location</button>
+      <button type="button" onClick={() => onChange('loc-2')}>pick-other-location</button>
       {helperText ? <span>{helperText}</span> : null}
     </>
   ),
@@ -613,5 +614,29 @@ describe('An asset born complete', () => {
       await waitFor(() => expect(assetPosts()).toHaveLength(1));
       expect(assetPosts()[0][1]).toMatchObject({ environment: 'prod', location_id: 'loc-1' });
     });
+  });
+
+  it('saves on the asset what was given while it was written, and keeps on it the reason of what it refuses', async () => {
+    await startNewAsset();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('name' in (body as object)) throw { response: { status: 409, data: { message: 'This name is taken' } } };
+      if ('location_id' in (body as object)) throw { response: { status: 400, data: { message: 'This site is refused' } } };
+      return { data: { ...detail, ...(body as object) } } as never;
+    });
+    await typeTitle('Web 1');
+    await pickType();
+    pickSite();
+    await waitFor(() => expect(assetPosts()).toHaveLength(1));
+    await typeTitle('Web 2');
+    await pickType('Physical server');
+    fireEvent.click(screen.getByRole('button', { name: 'pick-other-location' }));
+    answer({ data: { ...created } });
+    await waitFor(() => expect(location()).toBe('/it/assets/AST-7/overview'));
+    await waitFor(() => expect(screen.getByText(/This name is taken/)).toBeTruthy());
+    expect(siteLabel().closest('[data-required-field]')?.textContent).toMatch(/This site is refused/);
+    expect(screen.getByLabelText('site')).toHaveValue('loc-1');
+    expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { kind: 'physical_server' });
   });
 });

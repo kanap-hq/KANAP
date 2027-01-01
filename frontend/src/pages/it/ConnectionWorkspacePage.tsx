@@ -34,7 +34,7 @@ import { connectionDeleteUsageMessage } from './connectionDeleteMessage';
 import { useConnectionInterfaceLinks } from './components/connection-interface-links/connectionInterfaceLinks';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 
 type TabKey = 'overview' | 'path' | typeof RECORD_HISTORY_TAB_KEY;
@@ -222,7 +222,7 @@ export default function ConnectionWorkspacePage() {
   const [createDirty, setCreateDirty] = React.useState(false);
   // The server refused the draft (no id) or what was given while it was written (the written id):
   // said on that field, on the draft or on that connection, until the field changes.
-  const [refusal, setRefusal] = React.useState<{ field: string; message: string; id: string | null } | null>(null);
+  const [refusal, setRefusal] = React.useState<{ fields: Record<string, string>; id: string | null } | null>(null);
   // A refusal no field names, kept across the load of the connection just written.
   const carriedErrorRef = React.useRef<string | null>(null);
 
@@ -408,28 +408,27 @@ export default function ConnectionWorkspacePage() {
         setLegs([]);
         // What the person gave while the connection was written (a second protocol, another end)
         // is saved on it before the page moves to it.
-        try {
-          await saveEditsSince<ConnectionDetail, (typeof DRAFT_FIELDS)[number]>({
-            sent: { ...sent, name },
-            now: () => ({ ...draftRef.current, name: title.current().trim() || name }),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const patched = await api.patch<ConnectionDetail & { absorbed?: AbsorbedAsset[] }>(
-                `/connections/${saved.id}`,
-                patchOfEdits(edits, draftRef.current),
-              );
-              const { absorbed: absorbedNow, ...connection } = patched.data;
-              notifyAbsorbed(absorbedNow);
-              setData(connection);
-            },
-          });
-        } catch (e) {
+        await saveEditsSince<ConnectionDetail, (typeof DRAFT_FIELDS)[number]>({
+          sent: { ...sent, name },
+          now: () => ({ ...draftRef.current, name: title.current().trim() || name }),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const patched = await api.patch<ConnectionDetail & { absorbed?: AbsorbedAsset[] }>(
+              `/connections/${saved.id}`,
+              patchOfEdits(edits, draftRef.current),
+            );
+            const { absorbed: absorbedNow, ...connection } = patched.data;
+            notifyAbsorbed(absorbedNow);
+            setData(connection);
+          },
           // Said on the connection the page moves to: under the field the refusal names, else above it.
-          const message = getApiErrorMessage(e, t, t('messages.saveConnectionFailed'));
-          const field = refusedField(e);
-          if (field) setRefusal({ field, message, id: saved.id });
-          else carriedErrorRef.current = message;
-        }
+          refuse: (e) => {
+            const message = getApiErrorMessage(e, t, t('messages.saveConnectionFailed'));
+            const field = refusedField(e);
+            if (field) setRefusal((prev) => ({ fields: { ...prev?.fields, [field]: message }, id: saved.id }));
+            else carriedErrorRef.current = joinRefusals(carriedErrorRef.current, message);
+          },
+        });
         setCreateDirty(false);
         draftRef.current = EMPTY_CONNECTION;
         setDraft(EMPTY_CONNECTION);
@@ -439,7 +438,7 @@ export default function ConnectionWorkspacePage() {
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('messages.saveConnectionFailed'));
         const field = refusedField(e);
-        if (field) setRefusal({ field, message, id: null });
+        if (field) setRefusal({ fields: { [field]: message }, id: null });
         else setError(message);
         return null;
       }
@@ -847,7 +846,7 @@ export default function ConnectionWorkspacePage() {
       canUnlink={canManage && hasLevel('applications', 'member')}
       derivedInterfaceCount={shownDerivedCount ?? 0}
       missingFields={creation.marked}
-      refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? { [refusal.field]: refusal.message } : undefined}
+      refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? refusal.fields : undefined}
       descriptionFlushRef={connection.id ? descriptionFlushRef : undefined}
       protocolsFlushRef={protocolsFlushRef}
       onDescriptionSaved={(next, savedId) => setData((prev) => (prev && prev.id === savedId ? { ...prev, description: next } : prev))}
