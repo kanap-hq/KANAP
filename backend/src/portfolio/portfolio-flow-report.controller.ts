@@ -4,6 +4,7 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { FlowReportResponse } from './dto/flow-report.dto';
+import { recordTasksRead } from '../tasks/record-tasks-access';
 import { parseCsvIds } from './services/portfolio-report-filters';
 import { PortfolioFlowReportService } from './services/portfolio-flow-report.service';
 
@@ -15,7 +16,7 @@ export class PortfolioFlowReportController {
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_reports', 'reader')
   @Get('flow')
-  getFlowReport(@Query() query: any, @Tenant() ctx: TenantRequest): Promise<FlowReportResponse> {
+  async getFlowReport(@Query() query: any, @Tenant() ctx: TenantRequest): Promise<FlowReportResponse> {
     return this.svc.getReport(
       ctx.tenantId,
       {
@@ -27,7 +28,7 @@ export class PortfolioFlowReportController {
         projectIds: parseCsvIds(query?.projectIds),
         teamIds: parseCsvIds(query?.teamIds),
       },
-      { manager: ctx.manager },
+      { manager: ctx.manager, tasks: await recordTasksRead(ctx) },
     );
   }
 }

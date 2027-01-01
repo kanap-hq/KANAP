@@ -428,7 +428,7 @@ export class ContractRenewalService implements OnModuleInit {
         await this.tasks.updateForTarget(
           { type: 'contract', id: after.id, payload: { id: openTaskId, title: text.title, due_date: end.deadline } as any },
           userId ?? undefined,
-          { manager: mg, tenantId },
+          { manager: mg, tenantId, accessScope: undefined },
         );
         await this.updateTask(mg, openTaskId, tenantId, userId, { reason: stopRenewalComment(language, endDate) });
         if (endTaskId !== openTaskId) await this.logTaskRow(mg, after, end, openTaskId, null);
@@ -490,7 +490,7 @@ export class ContractRenewalService implements OnModuleInit {
         await this.tasks.updateForTarget(
           { type: 'contract', id: after.id, payload: { id: endTaskId, title: text.title, due_date: next.term.deadline } as any },
           userId ?? undefined,
-          { manager: mg, tenantId },
+          { manager: mg, tenantId, accessScope: undefined },
         );
         await this.updateTask(mg, endTaskId, tenantId, userId, { reason });
         if (nextTaskId !== endTaskId) await this.logTaskRow(mg, after, next.term, endTaskId, null);

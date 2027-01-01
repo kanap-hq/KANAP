@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
 
 const grid = vi.hoisted(() => ({ props: null as null | Record<string, any> }));
-const auth = vi.hoisted(() => ({ level: 'admin' as 'admin' | 'reader' }));
+const auth = vi.hoisted(() => ({ level: 'admin' as 'admin' | 'reader', tasks: true }));
 
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;
@@ -18,7 +18,7 @@ vi.mock('react-i18next', () => {
 });
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
-    hasLevel: (_resource: string, level: string) => auth.level === 'admin' || level === 'reader',
+    hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && (auth.level === 'admin' || level === 'reader'),
     profile: { id: 'me' },
   }),
 }));
@@ -74,6 +74,16 @@ describe('IncidentsPage empty list', () => {
     const empty = showEmpty();
     expect(empty.textContent).toContain('pages.incidents.empty');
     expect(empty.querySelector('button')?.textContent).toBe('pages.incidents.newIncident');
+  });
+
+  it('counts the tasks of an incident for a reader of the tasks only', () => {
+    const fields = () => (grid.props?.columns as Array<{ field?: string }>).map((column) => column.field);
+    renderPage();
+    expect(fields()).toContain('task_count');
+    auth.tasks = false;
+    renderPage();
+    expect(fields()).not.toContain('task_count');
+    auth.tasks = true;
   });
 
   it('leaves the creation out of the empty list for a reader', () => {

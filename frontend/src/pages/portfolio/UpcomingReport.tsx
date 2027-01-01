@@ -35,6 +35,7 @@ import {
   requestsPath,
   tasksPath,
 } from './components/portfolioListLinks';
+import TasksDenied from './components/TasksDenied';
 
 type ProjectLink = { ref: string; name: string; itemPath: string };
 
@@ -70,7 +71,8 @@ type HorizonBlock<TRow> = { horizonDays: number; until: string; rows: TRow[] };
 
 export type UpcomingReportData = {
   asOf: string;
-  tasks: HorizonBlock<UpcomingTaskRow> & { overdueCount: number };
+  /** Null for a person who does not read the tasks. */
+  tasks: (HorizonBlock<UpcomingTaskRow> & { overdueCount: number }) | null;
   projectEnds: HorizonBlock<UpcomingProjectRow> & { passedCount: number };
   projectStarts: HorizonBlock<UpcomingProjectRow>;
   pendingRequests: { thresholdDays: number; createdBefore: string; rows: UpcomingRequestRow[] };
@@ -391,7 +393,7 @@ export default function UpcomingReport() {
     if (teamParam) flowParams.set('teamIds', teamParam);
     const flowQuery = flowParams.toString();
     return {
-      tasks: tasksPath({ due_date: dateInRange(data.asOf, data.tasks.until) }, scope),
+      tasks: data.tasks ? tasksPath({ due_date: dateInRange(data.asOf, data.tasks.until) }, scope) : '',
       overdue: tasksPath({ due_date: { filterType: 'date', type: 'lessThan', dateFrom: data.asOf } }, scope),
       projectEnds: projectsPath({ planned_end: dateInRange(data.asOf, data.projectEnds.until) }, scope),
       // The passed ends stay in the flow report, where the open projects are read by status.
@@ -671,6 +673,7 @@ export default function UpcomingReport() {
               {grid(data.requestDeliveries.rows, columns.requestDeliveries)}
             </UpcomingSection>
 
+            {!data.tasks ? <TasksDenied /> : (
             <UpcomingSection
               section="tasks"
               title={t('reports.upcoming.sections.tasks')}
@@ -695,6 +698,7 @@ export default function UpcomingReport() {
             >
               {grid(data.tasks.rows, columns.tasks)}
             </UpcomingSection>
+            )}
           </>
         )}
       </Stack>

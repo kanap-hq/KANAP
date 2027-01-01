@@ -34,9 +34,12 @@ export interface ServiceOpts {
   applicationScope?: ParticipationAccessScope;
   /**
    * The caller reads the tasks module. The complete record (`IncidentRecordService.load`) then
-   * lists the incident's tasks; without it, the tasks section is absent from the record.
+   * lists the incident's tasks and the counts count them (`task_count`, `counts.tasks`), inside
+   * `taskScope` when the caller is a Business Contributor; without it, the tasks section is absent
+   * from the record and the counts are null.
    */
   tasks?: boolean;
+  taskScope?: ParticipationAccessScope;
   /**
    * The audit entry's source: the screen leaves it out (`user`), Plaid names its preview
    * (`{ source: 'ai_chat', sourceRef: preview.id }`), as `TasksUnifiedService` does.

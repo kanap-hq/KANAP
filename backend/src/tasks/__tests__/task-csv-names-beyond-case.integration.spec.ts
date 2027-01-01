@@ -109,7 +109,7 @@ async function testProjectBeyondAccents() {
       [2, 'related_object_name', 'CSV_REFERENCE_NOT_FOUND', { value: 'Deploiement reseau' }],
     ]);
     assert.deepEqual(await refused('Unread;project;Deploiement reseau', {}, { permissions: { tasks: 'admin' } }), [
-      [2, 'related_object_name', 'CSV_REFERENCE_NOT_FOUND', { value: 'Deploiement reseau' }],
+      [2, 'related_object_name', 'CSV_TASK_OBJECT_NOT_READABLE', undefined],
     ]);
     assert.deepEqual(await refused('Ghost;project;Projet fantome', {}), [
       [2, 'related_object_name', 'CSV_REFERENCE_NOT_FOUND', { value: 'Projet fantome' }],

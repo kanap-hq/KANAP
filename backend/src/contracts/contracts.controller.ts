@@ -34,6 +34,7 @@ import { parseExportFormat } from '../common/xlsx/format';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { creationContextOf, readCreationChanges, withCreationToken } from '../common/creation/creation-routes';
 import { resolveToUuid } from '../common/resolve-item-id';
+import { recordTasksRead, RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 
 /**
  * The list's `covered_application` filter, for a reader of the applications only (a Business
@@ -59,7 +60,7 @@ export class ContractsController {
   @Get()
   async list(@Query() query: any, @Req() req: any) {
     // `budget_year` and `budget_column` add the budget figures for a reader of the budget (contract-budget.ts).
-    return this.svc.list(query, { manager: req?.queryRunner?.manager, budgetAccess: canReadContractBudget(req), coveredApplications: await coveredApplications(req) });
+    return this.svc.list(query, { manager: req?.queryRunner?.manager, budgetAccess: canReadContractBudget(req), coveredApplications: await coveredApplications(req), tasks: await recordTasksRead(req) });
   }
 
   // The list's footer and quick filter counts, for the same search, filters and status scope.
@@ -72,6 +73,7 @@ export class ContractsController {
       tenantId: req?.tenant?.id,
       budgetAccess: canReadContractBudget(req),
       coveredApplications: await coveredApplications(req),
+      tasks: await recordTasksRead(req),
     });
   }
 
@@ -79,7 +81,7 @@ export class ContractsController {
   @RequireLevel('contracts', 'reader')
   @Get('ids')
   async listIds(@Query() query: any, @Req() req: any) {
-    return this.svc.listIds(query, { manager: req?.queryRunner?.manager, budgetAccess: canReadContractBudget(req), coveredApplications: await coveredApplications(req) });
+    return this.svc.listIds(query, { manager: req?.queryRunner?.manager, budgetAccess: canReadContractBudget(req), coveredApplications: await coveredApplications(req), tasks: await recordTasksRead(req) });
   }
 
   // Picker search (`q`) and hydration of chosen values (`ids`); see common/lookup.
@@ -103,6 +105,7 @@ export class ContractsController {
       manager: req?.queryRunner?.manager,
       budgetAccess: canReadContractBudget(req),
       coveredApplications: await coveredApplications(req),
+      tasks: await recordTasksRead(req),
       language,
       listQuery: exportListQuery(query),
       format,
@@ -122,6 +125,7 @@ export class ContractsController {
       manager,
       budgetAccess: canReadContractBudget(req),
       coveredApplications: await coveredApplications(req),
+      tasks: await recordTasksRead(req),
       format,
     });
     res.send(await csvExportBody(res, file));
@@ -179,7 +183,7 @@ export class ContractsController {
   async get(@Param('id') idOrRef: string, @Req() req: any) {
     // The record read alone takes the reference (CTR-2); the other routes keep the uuid (plan R4).
     // Resolved under the request's data access: a contract out of a limited person's reach is not found.
-    return this.svc.get(await resolveToUuid(idOrRef, 'contract', req?.queryRunner?.manager), { manager: req?.queryRunner?.manager });
+    return this.svc.get(await resolveToUuid(idOrRef, 'contract', req?.queryRunner?.manager), { manager: req?.queryRunner?.manager, tasks: await recordTasksRead(req) });
   }
 
   @ShareRateLimit()
@@ -392,13 +396,13 @@ export class ContractsController {
   }
 
   // Tasks for contract
-  @UseGuards(PermissionGuard)
-  @RequireLevel('contracts', 'reader')
+  @RecordTasksRoute('contract', 'read')
   @Get(':id/tasks')
-  listTasks(@Param('id') id: string, @Req() req: any) { return this.svc.listTasks(id, { manager: req?.queryRunner?.manager }); }
+  async listTasks(@Param('id') id: string, @Req() req: any) {
+    return this.svc.listTasks(id, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id, accessScope: await recordTasksScope(req, 'read') });
+  }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('contracts', 'member')
+  @RecordTasksRoute('contract', 'write')
   @Post(':id/tasks')
   async createTask(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const created = await this.svc.createTask(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId: req?.tenant?.id });
@@ -406,12 +410,11 @@ export class ContractsController {
     return withCreationToken('tasks', created, creationContextOf(req));
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('contracts', 'member')
+  @RecordTasksRoute('contract', 'write')
   @Patch(':id/tasks')
-  updateTask(@Param('id') id: string, @Body() body: any, @Req() req: any) {
+  async updateTask(@Param('id') id: string, @Body() body: any, @Req() req: any) {
     const tenantId = req?.tenant?.id ?? '';
-    return this.svc.updateTask(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId });
+    return this.svc.updateTask(id, body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager, tenantId, accessScope: await recordTasksScope(req, 'write') });
   }
 
   // Contacts

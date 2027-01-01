@@ -387,6 +387,7 @@ export default function ContractsPage() {
   // The budget year and column of the budget columns (kept per user, shared with the contract page);
   // only for a reader of the budget, the API ignores them otherwise.
   const canReadBudget = hasLevel('budget', 'reader');
+  const canReadTasks = hasLevel('tasks', 'reader');
   const budgetChoice = useContractBudgetChoice();
   const budgetParams = useMemo<Record<string, string>>(
     (): Record<string, string> => (canReadBudget ? { budget_year: String(budgetChoice.year), budget_column: budgetChoice.column } : {}),
@@ -563,10 +564,10 @@ export default function ContractsPage() {
     { field: 'end_date', headerName: t('contracts.columns.end'), width: 120, defaultHidden: true, ...DATE_COLUMN_FILTER, valueFormatter: (p) => formatShortDate(p.value, locale) },
     { field: 'cancellation_deadline', headerName: t('contracts.columns.cancelBy'), width: 140, defaultHidden: true, ...DATE_COLUMN_FILTER, valueFormatter: (p) => formatShortDate(p.value, locale) },
     { field: 'billing_frequency', headerName: t('contracts.columns.billing'), width: 120, defaultHidden: true },
-    { colId: 'latest_task_text', headerName: t('contracts.columns.task'), flex: 1, minWidth: 200, defaultHidden: true, sortable: false, valueGetter: (p) => {
+    ...(canReadTasks ? [{ colId: 'latest_task_text', headerName: t('contracts.columns.task'), flex: 1, minWidth: 200, defaultHidden: true, sortable: false, valueGetter: (p) => {
       const t = p.data?.latest_task; if (!t) return ''; const s = t.status || ''; const d = (t.description || '').toString(); const short = d.length > 40 ? `${d.slice(0,40)}…` : d; return s ? `${s}: ${short}` : short;
-    } },
-  ], [linkCell, locale, t, canReadBudget, budgetChoice.year]);
+    } } satisfies EnhancedColDef<ContractRow>] : []),
+  ], [linkCell, locale, t, canReadBudget, canReadTasks, budgetChoice.year]);
 
   const pinnedTotals = useMemo(() => {
     const data = totals.data;

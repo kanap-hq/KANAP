@@ -631,6 +631,19 @@ describe('FlowReport', { timeout: 20_000 }, () => {
     expect(screen.queryByText('Item REQ-3')).toBeNull();
   });
 
+  it('keeps the figure of the stuck tasks without the tasks right, opens no list and says why', async () => {
+    const data = report();
+    mockApi({ ...data, byStatus: { ...data.byStatus, tasks: { ...data.byStatus.tasks, items: null } } });
+    renderReport();
+
+    await waitFor(() => expect(screen.getAllByText('Pending review').length).toBeGreaterThan(0));
+    const tasks = gridUnder('Tasks by status');
+    expect(within(tasks).getAllByText('3').length).toBeGreaterThan(0);
+    expect(within(tasks).queryAllByRole('button', { name: /^[23]$/ })).toHaveLength(0);
+    expect(screen.getByText('You do not have access to tasks.')).toBeTruthy();
+    expect(figureButtons('2', gridUnder('Projects by status')).length).toBeGreaterThan(0);
+  });
+
   it('breaks the median time to close down by outcome and by completion', async () => {
     mockApi(report());
     renderReport();

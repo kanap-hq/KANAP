@@ -403,9 +403,12 @@ export default function ProjectEffortTab({
                 <Box component="span" className="kanap-ov-val">
                   {t('workspace.project.effort.values.actualOfEstimated', { actual: formatFigure(totalActual, locale, 1), estimated: formatFigure(totalEstimated, locale, 1) })}
                 </Box>
-                <Box component="span" className="kanap-ov-sub">
-                  {t('workspace.project.effort.values.actualSplit', { project: formatFigure(projectTimeMd, locale, 1), task: formatFigure(taskTimeMd, locale, 1) })}
-                </Box>
+                {/* Absent without the tasks right: the time of the tasks is not read, which is not zero. */}
+                {taskTimeSummary && (
+                  <Box component="span" className="kanap-ov-sub">
+                    {t('workspace.project.effort.values.actualSplit', { project: formatFigure(projectTimeMd, locale, 1), task: formatFigure(taskTimeMd, locale, 1) })}
+                  </Box>
+                )}
               </Box>
               <Box component="span" className="kanap-ov-source">{t('workspace.project.effort.overview.fromTimeLog')}</Box>
             </Box>

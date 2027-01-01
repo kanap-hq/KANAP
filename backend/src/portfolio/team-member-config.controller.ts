@@ -23,6 +23,7 @@ import { PermissionLevel, PermissionsService } from '../permissions/permissions.
 import { ContributorProfileActor, TeamMemberConfigService } from './team-member-config.service';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { reportExportBody, reportExportRequest, writeReportExport } from '../common/report-export';
+import { recordTasksRead } from '../tasks/record-tasks-access';
 import { PortfolioSkillsService } from './portfolio-skills.service';
 import { PortfolioTeamsService } from './portfolio-teams.service';
 import {
@@ -206,7 +207,7 @@ export class TeamMemberConfigController {
   @Get(':id/time-entries')
   async listTimeEntries(@Param('id') idOrRef: string, @Req() req: any) {
     const id = await this.resolveId(idOrRef, req);
-    return this.svc.listTimeEntries(id, { manager: req?.queryRunner?.manager });
+    return this.svc.listTimeEntries(id, { manager: req?.queryRunner?.manager, tasks: await recordTasksRead(req) });
   }
 
   @UseGuards(PermissionGuard)

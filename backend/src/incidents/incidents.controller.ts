@@ -27,6 +27,7 @@ import { OutsideCallLimit, RateLimitGuard } from '../common/rate-limit.guard';
 import { StorageService } from '../common/storage/storage.service';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { canReadResource } from '../common/record-usages';
+import { recordTasksRead } from '../tasks/record-tasks-access';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { parseTargetId } from '../common/relations/relation-target';
 import { resolveBusinessContributorScopeForUser } from '../auth/business-contributor-scope';
@@ -97,10 +98,11 @@ export class IncidentsController {
   /**
    * The detail, the list routes (list, ids, filter-values, export) and the Relations tab. A
    * Business Contributor who reads applications is limited to the applications they take part
-   * in, the journal too. The note and attachment routes stay on `opts`.
+   * in, the journal too, and to the tasks they take part in. The note and attachment routes stay on `opts`.
    */
   private async viewOpts(ctx: TenantRequest) {
-    const base = this.opts(ctx);
+    const tasks = ctx.manager ? await recordTasksRead(ctx) : null;
+    const base = { ...this.opts(ctx), ...(tasks ? { taskScope: tasks.scope } : {}) };
     if (!base.applications || !ctx.manager) return base;
     const applicationScope = await resolveBusinessContributorScopeForUser(
       { manager: ctx.manager, userId: ctx.userId || '', tenantId: ctx.tenantId, isAdmin: ctx.isAdmin },

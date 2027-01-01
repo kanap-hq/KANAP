@@ -45,7 +45,7 @@ async function testSpendTasksDoNotAudit() {
   service.audit = audit;
 
   const body = { title: 'Chase the invoice' };
-  const opts = { manager: MANAGER as any, tenantId: 'tenant-1' };
+  const opts = { manager: MANAGER as any, tenantId: 'tenant-1', accessScope: undefined };
   const created = await service.createForItem(ITEM_ID, body, USER_ID, opts);
   assert.equal(created, saved, 'createForItem returns the task from the unified service');
   assert.deepEqual(calls[0], {
@@ -74,7 +74,7 @@ async function testContractTasksDoNotAudit() {
   const service = new ContractsService(none, none, none, none, audit as any, unified as any, none, none, none, none);
 
   const body = { title: 'Renew the contract' };
-  const opts = { manager: MANAGER as any, tenantId: 'tenant-1' };
+  const opts = { manager: MANAGER as any, tenantId: 'tenant-1', accessScope: undefined };
   const created = await service.createTask(CONTRACT_ID, body, USER_ID, opts);
   assert.equal(created, saved, 'createTask returns the task from the unified service');
   assert.deepEqual(calls[0], {

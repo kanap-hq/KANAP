@@ -653,7 +653,7 @@ Validation/behavior:
   - Assets [Requires: infrastructure:member]: the screen writes a new asset once, when it has its name, its type and its site, with POST `/assets` (`name`, `kind`, `environment`, `status`, `is_cluster`, `hostname`, `location_id`; no `provider`, which the site gives), which returns the asset with its `asset_reference` plus `creation_token`. The site stays required (`asset_location_required`), and an update still refuses to clear a site the asset holds. `GET /assets/:id/creation?token=` counts the history of the asset (`assets` inventory), with `document` (managed documents whose content changed) and `attachment`. `DELETE /assets/:id/creation` with `{ token }` locks the asset FOR UPDATE, refuses with 403 `CREATION_CANCEL_EXPIRED` an asset another person wrote on, then deletes it as `DELETE /assets/:id` does, without its admin level.
   - Connections [Requires: infrastructure:member]: the screen fills a draft and writes it with POST `/connections` (its full rules, below) once it has its name, its ends (or two servers) and a protocol; the route returns the connection with its `connection_reference` plus `creation_token`. A connection created at its title before 26.11.9 may lack a protocol, an end (an asset or an entity) or, for a multi-server connection, two servers: an update may leave it lacking (`connections/connection-creation.ts`); once it has them all, every update keeps them. `GET /connections/:id/creation?token=` counts the history of the connection (`connections` inventory), with `protocol` the protocols it holds once it was updated since its creation (those given with the creation are no change). `DELETE /connections/:id/creation` with `{ token }` locks the connection, refuses with 403 `CREATION_CANCEL_EXPIRED` a connection another person wrote on, then deletes it as `DELETE /connections/:id` does, without its admin level.
   - Interfaces [Requires: applications:member]: the screen fills a draft and writes it with POST `/interfaces` once it has its name, both applications and its data category; the route returns the interface plus `creation_token`. `GET /interfaces/:id/creation?token=` counts the history of the interface (`interfaces` inventory), with `document` (the specification, when its content changed) and `attachment`. `DELETE /interfaces/:id/creation` with `{ token }` locks the interface, refuses with 403 `CREATION_CANCEL_EXPIRED` an interface another person wrote on, then deletes it as `DELETE /interfaces/:id` does with `deleteRelatedBindings`, without its admin level. `:id` is the uuid.
-  - Tasks [Requires: tasks:member]: every create route of a task (`POST /tasks/standalone`, `/portfolio/projects/:id/tasks`, `/spend-items/:id/tasks`, `/budget-lines/:id/tasks`, `/contracts/:id/tasks`, `/incidents/:id/tasks`) returns the task plus `creation_token` (one family, `tasks`); `GET /tasks/:id/creation?token=` and `DELETE /tasks/:id/creation` with `{ token }` serve them all (`tasks/task-creation.ts`). A project task also has the pair under its project, `GET` and `DELETE /portfolio/projects/:id/tasks/:taskId/creation` [Requires: portfolio_projects:contributor], which checks the token first, then the project and the task under the person's access (a task of another project: 400). `changes` counts the history of the task (`tasks` inventory: fields, description, applications, assets), with `attachment` and `time_entry` as they stand and `comment` the comments and decisions of its activity feed. The delete is `DELETE /tasks/:id`'s (`TasksDeleteService.delete`: the refusal of a task a request came from, 409 `TASK_REQUEST_ORIGIN`, its history and audit entry), without its admin level. A person whose data access is limited cancels under the limited role: the `tasks` DELETE policy and `assertTaskDeletable` let them delete a task whose line or contract they may modify, which they could to create it. The project's "task created" activity stays.
+  - Tasks [Requires: tasks:member]: every create route of a task (`POST /tasks/standalone`, `/portfolio/projects/:id/tasks`, `/spend-items/:id/tasks`, `/budget-lines/:id/tasks`, `/contracts/:id/tasks`, `/incidents/:id/tasks`) returns the task plus `creation_token` (one family, `tasks`); `GET /tasks/:id/creation?token=` and `DELETE /tasks/:id/creation` with `{ token }` serve them all (`tasks/task-creation.ts`). A project task also has the pair under its project, `GET` and `DELETE /portfolio/projects/:id/tasks/:taskId/creation` [Requires: portfolio_projects:contributor and tasks:member], which checks the token first, then the project and the task under the person's access (a task of another project: 404). `changes` counts the history of the task (`tasks` inventory: fields, description, applications, assets), with `attachment` and `time_entry` as they stand and `comment` the comments and decisions of its activity feed. The delete is `DELETE /tasks/:id`'s (`TasksDeleteService.delete`: the refusal of a task a request came from, 409 `TASK_REQUEST_ORIGIN`, its history and audit entry), without its admin level. A person whose data access is limited cancels under the limited role: the `tasks` DELETE policy and `assertTaskDeletable` let them delete a task whose line or contract they may modify, which they could to create it. The project's "task created" activity stays.
   - Documents [Requires: knowledge:member]: `POST /knowledge` returns the document plus `creation_token` (family `documents`); `GET /knowledge/:idOrRef/creation?token=` and `DELETE /knowledge/:idOrRef/creation` with `{ token }` take the uuid or `DOC-n` (`knowledge/document-creation.ts`). `changes` counts the history of the document (`documents` inventory: its fields, the body included, without `revision` and `current_version_number`, which move with every save), with the fields its draft changes, `attachment` as they stand, `comment` the comments of its activity, and the numbered versions (`document_version`), relations (`relation`), classifications (`classification`) and contributors (`contributor`) written after the creation: the template's content, the relations of the address and the owner given at the creation are no change. The delete is `DELETE /knowledge/:idOrRef`'s (`KnowledgeService.remove`: the library's write rule, the refusal of a managed document, the audit entry), without its admin level. It reads no edit lock, so the creator's own lock does not stand in the way; the lock row goes with the document.
 - The software an application is (`backend/src/applications/services/application-software.service.ts`; `applications:reader` to read, `applications:member` to write, no right on the infrastructure needed). An application follows one software at most; several applications may share it.
   - GET `/applications/:id/software` → `{ state: 'tracked'|'suggested'|'untracked'|'in_house', software: { id, name, editor, catalog_key, cpe_products, cve_names, vulnerability_alerts, shared_with: [{ id, reference, name }], shared_with_hidden }|null, suggestion: { target, name, editor }|null, versions: [{ link_id, asset: { id, reference, name }|null, technology_version_id, label, installed_version, source, source_ref, observed_at, standard_support_end, extended_support_end, vulnerabilities: { open, severe, may_be_fixed }|null }], servers: [{ id, reference, name }], same_product: { kind, id, reference, name, servers }|null, close_products }`. `close_products`: while the software has no identifier, the closest products (as `close` in GET `/technologies/:id/catalog-suggestion`; `record` null without `infrastructure:reader`), whose identifiers PUT `/applications/:id/software/identifiers` writes. `same_product`: the technology or the utility that is the same product as the software and that no other application declares, with the number of servers in service it is on; `null` without one, and without `infrastructure:reader`. The suggestion comes from the recognition rules of the software inventory, on the name and the publisher of the application. `asset: null` is the version written on the application itself. `vulnerabilities` is `null` with the feed off. `servers`: the deployment servers a version can be added on. `shared_with_hidden`: how many other applications the caller cannot see are this software too. Every write below returns the same answer.
@@ -1701,7 +1701,7 @@ An asset is written from the line with the asset's audit shape. The table is `as
 - Versions: GET, POST and PATCH `/budget-lines/:id/versions`, with the bodies and rules of `/spend-items/:id/versions` (above)
 - Amounts: GET `/budget-lines/versions/:id/amounts?year=` and POST `/budget-lines/versions/:id/amounts/bulk-upsert`, with the payloads, responses and round inputs of the OPEX amounts (`budget:member` to write); a CAPEX line's amounts are audited as `capex_amounts`
 - Allocations: GET and PUT `/budget-lines/versions/:id/allocations`, POST `/budget-lines/versions/:id/allocations/bulk-upsert`, as the OPEX allocations
-- Tasks: GET, POST and PATCH `/budget-lines/:id/tasks`, the unified tasks model of OPEX and contracts; a task names a line of either nature `spend_item`
+- Tasks: GET [Requires: budget:reader and tasks:reader], POST and PATCH [Requires: budget:reader and tasks:member] `/budget-lines/:id/tasks`, the unified tasks model of OPEX and contracts; a task names a line of either nature `spend_item`
 - Contracts: GET `/budget-lines/:id/contracts` → `{ items: [{ id, name }] }`, POST `/budget-lines/:id/contracts/bulk-replace` with `{ contract_ids: uuid[] }`
 - Projects and applications: POST `/budget-lines/:id/projects/bulk-replace` and `/budget-lines/:id/applications/bulk-replace` (`budget` member) with `{ project_ids: uuid[] }` or `{ application_ids: uuid[] }` → replaces the whole set, returns the new list; the line's linked records are read through its Relations tab, `GET /budget-lines/:id/relations`
   - `400` "One or more applications not found" when an id is not an application of the tenant
@@ -1844,7 +1844,8 @@ A POST that replaces the links to records of another module, even with an empty 
 - `/spend-items/:id/applications/bulk-replace` and `/budget-lines/:id/applications/bulk-replace`: `applications`.
 
 ### Contract tasks, URLs, attachments
-- Tasks: GET `/contracts/:id/tasks`, POST `/contracts/:id/tasks`, PATCH `/contracts/:id/tasks`
+- Tasks: GET `/contracts/:id/tasks` [Requires: contracts:reader and tasks:reader], POST and PATCH `/contracts/:id/tasks` [Requires: contracts:member and tasks:member]
+  - The tasks of a record follow one rule on every route that serves them through it (`tasks/record-tasks-access.ts`, decorator `@RecordTasksRoute`): the right of the record and the right of the tasks (reader to read, member to write). A Business Contributor gets the tasks they take part in, as on the Tasks page. A task that is not of the record in the address (standalone, or of another record) is a `404`. Records: projects, contracts, budget lines, `spend-items`, incidents; the related tasks of an application or an asset. `latest_task` (contracts, budget lines) is absent and `task_count` (incidents) `null` without the tasks right.
 - URLs: GET `/contracts/:id/links`, POST `/contracts/:id/links`, PATCH `/contracts/:id/links/:linkId`
 - Attachments: GET `/contracts/:id/attachments`, POST `/contracts/:id/attachments`; download GET `/contracts/attachments/:attachmentId`, delete PATCH `/contracts/attachments/:attachmentId/delete`
 
@@ -1935,13 +1936,14 @@ The title, summary and content of a `published` document, or of one that already
 - PATCH `/tasks/:id/move` — context-only convenience move **[Requires: tasks:member]**
   - Body: `{ related_object_type: 'spend_item'|'contract'|null, related_object_id: string|null }`
   - Same pair validation as `PATCH /tasks/:id`; `project` target is not allowed.
-- PATCH `/portfolio/projects/:projectId/tasks/:taskId` — update task and force/move context to the specified project **[Requires: portfolio_projects:contributor]**
+  - A new target asks for the right to read its record (contracts, budget, incidents), on both routes.
+- PATCH `/portfolio/projects/:projectId/tasks/:taskId` — update task and force/move context to the specified project **[Requires: portfolio_projects:contributor and tasks:member]**
   - Use this route for any save where the target context is a project.
   - Body uses the same editable task fields as `PATCH /tasks/:id`; project context comes from the path.
 - GET `/tasks/:id/activities` — list task activity feed (comments + changes) **[Requires: tasks:reader]**
-- GET `/portfolio/projects/:projectId/tasks/:taskId/activities` — list task activity feed in project context **[Requires: portfolio_projects:reader]**
+- GET `/portfolio/projects/:projectId/tasks/:taskId/activities` — list task activity feed in project context **[Requires: portfolio_projects:reader and tasks:reader]**
 - POST `/tasks/:id/activities` — create task activity **[Requires: tasks:member]**
-- POST `/portfolio/projects/:projectId/tasks/:taskId/activities` — create task activity in project context **[Requires: portfolio_projects:contributor]**
+- POST `/portfolio/projects/:projectId/tasks/:taskId/activities` — create task activity in project context **[Requires: portfolio_projects:contributor and tasks:member]**
   - Supported payloads:
     - Comment: `{ type: 'comment', content: string, context?: string }` (any `changed_fields` is dropped)
     - Any other `type` (`change`, `decision`) answers 400: change rows are written by the server alone, from the changes it makes.
@@ -1955,7 +1957,7 @@ The title, summary and content of a `published` document, or of one that already
         - `in_testing`: set `done` or `in_progress`
         - `done`: set `open`
 - PATCH `/tasks/:id/activities/:activityId` — edit task comment (author-only) **[Requires: tasks:member]**
-- PATCH `/portfolio/projects/:projectId/tasks/:taskId/activities/:activityId` — edit task comment (author-only) **[Requires: portfolio_projects:contributor]**
+- PATCH `/portfolio/projects/:projectId/tasks/:taskId/activities/:activityId` — edit task comment (author-only) **[Requires: portfolio_projects:contributor and tasks:member]**
   - History notes:
     - Task field changes are also auto-written as `type='change'` activity rows during normal task saves (`PATCH /tasks/:id` and `PATCH /portfolio/projects/:projectId/tasks/:taskId`).
     - `changed_fields` uses historical snapshots with human-readable FK values (not UUIDs) where possible.
@@ -1972,11 +1974,11 @@ The title, summary and content of a `published` document, or of one that already
 - POST `/tasks/:id/time-entries` — create time entry **[Requires: tasks:member]**
 - PATCH `/tasks/:id/time-entries/:entryId` — update time entry **[Requires: tasks:member]**
 - DELETE `/tasks/:id/time-entries/:entryId` — delete time entry **[Requires: tasks:member]**
-- GET `/portfolio/projects/:projectId/tasks/:taskId/time-entries` — list project-task time entries **[Requires: portfolio_projects:reader]**
-- GET `/portfolio/projects/:projectId/tasks/:taskId/time-entries/sum` — get total logged hours for a project task **[Requires: portfolio_projects:reader]**
-- POST `/portfolio/projects/:projectId/tasks/:taskId/time-entries` — create project-task time entry **[Requires: portfolio_projects:contributor]**
-- PATCH `/portfolio/projects/:projectId/tasks/:taskId/time-entries/:entryId` — update project-task time entry **[Requires: portfolio_projects:contributor]**
-- DELETE `/portfolio/projects/:projectId/tasks/:taskId/time-entries/:entryId` — delete project-task time entry **[Requires: portfolio_projects:contributor]**
+- GET `/portfolio/projects/:projectId/tasks/:taskId/time-entries` — list project-task time entries **[Requires: portfolio_projects:reader and tasks:reader]**
+- GET `/portfolio/projects/:projectId/tasks/:taskId/time-entries/sum` — get total logged hours for a project task **[Requires: portfolio_projects:reader and tasks:reader]**
+- POST `/portfolio/projects/:projectId/tasks/:taskId/time-entries` — create project-task time entry **[Requires: portfolio_projects:contributor and tasks:member]**
+- PATCH `/portfolio/projects/:projectId/tasks/:taskId/time-entries/:entryId` — update project-task time entry **[Requires: portfolio_projects:contributor and tasks:member]**
+- DELETE `/portfolio/projects/:projectId/tasks/:taskId/time-entries/:entryId` — delete project-task time entry **[Requires: portfolio_projects:contributor and tasks:member]**
 - A time entry is changed by the address of its own project or task: PATCH and DELETE of `/portfolio/projects/:id/time-entries/:entryId` and of `/portfolio/projects/:projectId/tasks/:taskId/time-entries/:entryId` answer `404` for an entry of another project or task, and change nothing.
 - DELETE `/tasks/bulk` — bulk delete `{ ids: string[] }` → `{ deleted: string[], failed: { id, name, reason }[] }` **[Requires: tasks:admin]**
 
@@ -2219,14 +2221,14 @@ The cost of the time of a project or a request, recomputed at each read (nothing
 - GET `/tasks/:id/creation?token=` and DELETE `/tasks/:id/creation` with `{ token }` — what was written since the creation, and its cancel by its creator **[Requires: tasks:member]**; see the creation routes under [Applications (IT Landscape)](#applications-it-landscape)
 
 ### OPEX Task Management
-- GET `/spend-items/:id/tasks` → list tasks for specific OPEX item (sorted by creation date DESC) **[Requires: tasks:reader]**
-- POST `/spend-items/:id/tasks` → create task **[Requires: tasks:member]**
+- GET `/spend-items/:id/tasks` → list tasks for specific OPEX item (sorted by creation date DESC) **[Requires: tasks:reader and budget:reader]**
+- POST `/spend-items/:id/tasks` → create task **[Requires: tasks:member and budget:reader]**
   - Body: `{ title: string, description?: string, status?: string, due_date?: string (YYYY-MM-DD), assignee_user_id?: string }`
   - `title` is required and cannot be empty
   - `description` is optional (nullable)
   - Status defaults to `open` if not provided
   - Note: Tasks are independent objects; budget permissions alone do not grant task create/edit rights
-- PATCH `/spend-items/:id/tasks` → update task **[Requires: tasks:member]**
+- PATCH `/spend-items/:id/tasks` → update task **[Requires: tasks:member and budget:reader]**
   - Body: `{ id: string, title?: string, description?: string, status?: string, due_date?: string, assignee_user_id?: string }`
   - Requires task `id` in body; validates task belongs to specified item
   - `title` cannot be empty if provided
@@ -2234,9 +2236,9 @@ The cost of the time of a project or a request, recomputed at each read (nothing
   - Note: budget permissions alone do not grant task create/edit rights
 
 ### Contracts Task Management
-- GET `/contracts/:id/tasks` → list tasks for specific Contract (sorted by creation date DESC) **[Requires: tasks:reader]**
-- POST `/contracts/:id/tasks` → create task **[Requires: tasks:member]**
-- PATCH `/contracts/:id/tasks` → update task **[Requires: tasks:member]**
+- GET `/contracts/:id/tasks` → list tasks for specific Contract (sorted by creation date DESC) **[Requires: tasks:reader and contracts:reader]**
+- POST `/contracts/:id/tasks` → create task **[Requires: tasks:member and contracts:member]**
+- PATCH `/contracts/:id/tasks` → update task **[Requires: tasks:member and contracts:member]**
   - Same body/validation semantics as OPEX tasks (title required, description optional, unified statuses)
 
 ### Contracts CSV

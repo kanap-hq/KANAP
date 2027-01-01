@@ -164,7 +164,14 @@ export class PortfolioProjectsController {
   /** What the project detail may name of other portfolio records (`include=source_requests`). */
   private async projectLinkedReads(ctx: TenantRequest): Promise<PortfolioLinkedReads> {
     const { requestScope, applicationScope } = await this.projectRelationsContext(ctx);
-    return { reads: linkedReadsFromContext(ctx), requestScope, applicationScope };
+    return {
+      reads: linkedReadsFromContext(ctx),
+      requestScope,
+      applicationScope,
+      taskScope: await resolveBusinessContributorScopeForUser(
+        { manager: this.requireManager(ctx), userId: ctx.userId, tenantId: ctx.tenantId }, 'tasks', 'reader',
+      ),
+    };
   }
 
   // ==================== CRUD ====================

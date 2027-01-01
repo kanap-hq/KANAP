@@ -486,6 +486,37 @@ function requireRelatedObject(rows: CsvImportRow[], operation: string): void {
 }
 
 /**
+ * A row that gives its task another related object, of a module the person does not read, is refused
+ * by the same words whether that object exists or not. A row that names the object the task has, by
+ * its id or its name, keeps it: an export reads back. Without `access` (a call that is not a
+ * person's import), nothing is refused.
+ */
+async function refuseUnreadObjects(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
+  for (const row of rows) {
+    if (!context.access || row.errors.length > 0 || skippedByOperation(row, context.params.operation)) continue;
+    const type = importedObjectType(row);
+    const module = RELATED_OBJECT_TABLES[type]?.module ?? RELATED_OBJECT_TABLES[type]?.reader;
+    if (!module || hasLevel(context.access, module, 'reader')) continue;
+    const name = String(row.parsed._related_object_name ?? '').trim();
+    const byId = givesRelatedObjectId(row);
+    const stored = row.existingEntity;
+    if (stored?.related_object_id && stored.related_object_type === type) {
+      if (!byId && !name) continue;
+      const given = byId
+        ? cellText(row, 'related_object_id')
+        : (await relatedObjectIdsByName(context.manager, context.tenantId, type, [name], { viewer: context.viewer }))?.(name);
+      if (given?.toLowerCase() === String(stored.related_object_id).toLowerCase()) continue;
+    }
+    row.errors.push({
+      row: row.rowNumber,
+      column: byId ? 'related_object_id' : name ? 'related_object_name' : 'related_object_type',
+      message: 'Your role does not give access to this type of record: the task cannot be linked to it.',
+      code: 'CSV_TASK_OBJECT_NOT_READABLE',
+    });
+  }
+}
+
+/**
  * A row that gives an incident by its id (lot I3 of 26.11.9, fixes E): the incident must be one the
  * person sees, as by its `INC-n` (`relatedObjectsByName`). A restricted incident the `viewer` does not
  * see (neither incidents:admin, its reporter nor its owner) is refused as not found, like an id that
@@ -1121,6 +1152,7 @@ export const taskCsvConfig: CsvEntityConfig = {
   afterValidate: async (rows, context) => {
     detachTasks(rows, context.params.operation);
     keepObjectsOutsideAccess(rows, context.params.operation);
+    await refuseUnreadObjects(rows, context);
     await checkIncidentIds(rows, context);
     await resolveRelatedObjects(rows, context);
     requireRelatedObject(rows, context.params.operation);

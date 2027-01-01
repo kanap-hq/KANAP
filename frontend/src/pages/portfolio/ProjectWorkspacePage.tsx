@@ -134,7 +134,11 @@ export default function ProjectWorkspacePage() {
   const canViewCosts = hasLevel('portfolio_costs', 'reader');
   // The roadmap shows a project to whoever reads the planning and the projects, in a status it reads.
   const canSeeRoadmap = hasLevel('portfolio_planning', 'reader') && hasLevel('portfolio_projects', 'reader');
-  const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey) && (rawRouteTab !== 'costs' || canViewCosts)
+  // The Tasks tab, the tasks' time and their count ask for the tasks right too.
+  const canReadTasks = hasLevel('tasks', 'reader');
+  const routeTab: TabKey = PROJECT_TAB_KEYS.includes(rawRouteTab as TabKey)
+    && (rawRouteTab !== 'costs' || canViewCosts)
+    && (rawRouteTab !== 'tasks' || canReadTasks)
     ? (rawRouteTab as TabKey)
     : 'summary';
   // `/team` (a former address, and the roadmap's link to complete a team) opens the summary with
@@ -146,7 +150,7 @@ export default function ProjectWorkspacePage() {
   const projectInclude = React.useMemo(() => getProjectWorkspaceInclude(routeTab), [routeTab]);
   const tabs = React.useMemo<Array<{ key: TabKey; label: string }>>(() => [
     { key: 'summary', label: t('portfolio:labels.summary') },
-    { key: 'tasks', label: t('portfolio:labels.tasks') },
+    ...(canReadTasks ? [{ key: 'tasks' as const, label: t('portfolio:labels.tasks') }] : []),
     { key: 'timeline', label: t('portfolio:labels.timeline') },
     { key: 'effort', label: t('portfolio:labels.progress') },
     ...(canViewCosts ? [{ key: 'costs' as const, label: t('portfolio:labels.costs') }] : []),
@@ -154,7 +158,7 @@ export default function ProjectWorkspacePage() {
     { key: 'relations', label: t('portfolio:labels.relations') },
     { key: 'knowledge', label: t('portfolio:labels.knowledge') },
     { key: RECORD_HISTORY_TAB_KEY, label: t('portfolio:labels.history') },
-  ], [canViewCosts, t]);
+  ], [canReadTasks, canViewCosts, t]);
   const statusOptions = React.useMemo(() => getProjectStatusOptions(t), [t]);
   const originLabels = React.useMemo<Record<string, string>>(() => ({
     standard: t('portfolio:workspace.project.origin.standard'),
@@ -254,7 +258,7 @@ export default function ProjectWorkspacePage() {
       const res = await api.get(`/portfolio/projects/${loadedProjectId}/tasks/time-summary`);
       return res.data as { it_hours: number; business_hours: number; total_hours: number };
     },
-    enabled: !!loadedProjectId && routeTab === 'effort',
+    enabled: canReadTasks && !!loadedProjectId && routeTab === 'effort',
   });
 
   // Fetch task time entries for Time Log display
@@ -264,7 +268,7 @@ export default function ProjectWorkspacePage() {
       const res = await api.get(`/portfolio/projects/${loadedProjectId}/tasks/time-entries`);
       return res.data as any[];
     },
-    enabled: !!loadedProjectId && routeTab === 'effort',
+    enabled: canReadTasks && !!loadedProjectId && routeTab === 'effort',
   });
 
   // Fetch effort allocations for IT
@@ -323,7 +327,7 @@ export default function ProjectWorkspacePage() {
   const projectTasksCountQuery = useQuery({
     queryKey: ['project-workspace-tasks-count', form?.id],
     queryFn: () => fetchProjectTasksCount(form.id),
-    enabled: !isCreate && !!form?.id,
+    enabled: canReadTasks && !isCreate && !!form?.id,
   });
   const relationsBadge = usePortfolioRelationsBadge('project', !isCreate ? form?.id : undefined, projectDependenciesCount);
   const projectKnowledgeContextQuery = useQuery<{ total?: number }>({

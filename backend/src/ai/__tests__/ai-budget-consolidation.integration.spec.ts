@@ -260,9 +260,11 @@ async function testEngineAccess(harness: Harness, runner: QueryRunner, seed: See
       const methods = new Set(spy.calls.map((call) => call.method));
       assert.deepEqual([...methods].sort(), [...ENGINE_METHODS].sort(), `${who}: every engine method is called`);
       for (const call of spy.calls) {
-        const { projects, ...rest } = call.access;
+        const { projects, tasks, ...rest } = call.access;
         const scope = await projects?.(runner.manager, seed.tenantId);
         assert.equal(scope, userId === seed.users.admin ? 'all' : undefined, `${who}: ${call.method} project scope`);
+        // Only a person with the tasks right is given the latest task of a line.
+        assert.equal(typeof tasks, userId === seed.users.admin ? 'function' : 'undefined', `${who}: ${call.method} tasks`);
         assert.deepEqual(rest, { accounts }, `${who}: ${call.method} receives the person's access`);
       }
       // Before the lot, the engine ran without the access: today's fields read the same.

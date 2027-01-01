@@ -10,6 +10,7 @@ import { resolveBusinessContributorScopeForUser } from '../auth/business-contrib
 import { existingRecentItems, type RecentItemRef } from './recent-items';
 import { incidentViewerFromContext } from '../incidents/incident-visibility';
 import { linkedReadsFromContext } from '../common/relations/linked-reads';
+import { hasLevel } from '../common/relations/relations-access';
 
 /** Query numbers come in as strings; keep them inside the bounds the tiles offer (a negative LIMIT is a 500). */
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -158,7 +159,7 @@ export class DashboardController {
       ctx.userId!,
       clampInt(limit, 5, 1, 10),
       clampInt(days, 7, 1, 30),
-      { manager: ctx.manager },
+      { manager: ctx.manager, readsTasks: hasLevel(ctx, 'tasks', 'reader') },
     );
   }
 

@@ -148,16 +148,17 @@ export type WeeklyChangeKind = 'text' | 'date' | 'number' | 'boolean' | 'list' |
  * a day as `YYYY-MM-DD`, a boolean as `true` / `false`, a list as its item count, a reference
  * as a name (`''` when the record is gone) and `null` for an empty value. A quantity reads as on
  * the project page, with the two decimals the columns may hold. A code reads with its word, or as
- * stored when it is unknown. The export writes the same rules in the screen language on the
+ * stored when it is unknown. A task the person does not read is "a task" (`taskHidden`). The export writes the same rules in the screen language on the
  * server (`formatExportChangeValue`).
  */
 export function formatChangeValue(
-  { key, kind }: { key: string; kind: WeeklyChangeKind },
+  { key, kind, taskHidden }: { key: string; kind: WeeklyChangeKind; taskHidden?: true },
   value: string | null,
   t: TFunction,
   locale: string,
 ): string {
   if (value === null) return t('reports.weekly.changeValues.empty');
+  if (taskHidden) return t('reports.hiddenTask');
   if (kind === 'ref' && value === '') return t('reports.weekly.changeValues.unknown');
   if (kind === 'boolean') return value === 'true' ? t('activity.history.values.yes') : t('activity.history.values.no');
   if (kind === 'list') return t('reports.weekly.changeValues.items', { count: Number(value) || 0 });

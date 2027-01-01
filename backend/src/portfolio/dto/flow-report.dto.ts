@@ -111,6 +111,9 @@ export type ByStatusTable = {
   items: StuckItem[];
 };
 
+/** The tasks' own: the stuck ones the person reads, `null` without the tasks right, which is not "none". */
+export type TaskStatusTable = Omit<ByStatusTable, 'items'> & { items: StuckItem[] | null };
+
 /** How long it took to close, over the window of the entity's own grain. */
 export type LeadTime = {
   /** Closings of the window, the weekly report's rule. */
@@ -159,7 +162,7 @@ export type FlowReportResponse = {
     projects: CreatedAgeTable;
   };
   /** Where the open work sits, and what has not moved out of its status. */
-  byStatus: { tasks: ByStatusTable; requests: ByStatusTable; projects: ByStatusTable };
+  byStatus: { tasks: TaskStatusTable; requests: ByStatusTable; projects: ByStatusTable };
   leadTime: {
     tasks: LeadTime;
     tasksByType: LeadTimeByType[];

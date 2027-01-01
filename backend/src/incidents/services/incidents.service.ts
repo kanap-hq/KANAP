@@ -21,7 +21,7 @@ import { parseCreateIncident, parseListIncidentsQuery, parseUpdateIncident, Upda
 import { IncidentsBaseService, ServiceOpts, incidentRef, userNameSql } from './incidents-base.service';
 import { unreadableLinkChangeFamilies } from './incident-entries.service';
 import { IncidentViewer, incidentVisibilitySql, isFrozenIncidentStatus } from '../incident-visibility';
-import { applicationParticipantCondition } from '../../auth/business-contributor-scope';
+import { applicationParticipantCondition, taskParticipantCondition } from '../../auth/business-contributor-scope';
 import { binder } from '../../common/relations/related-objects';
 import { assertSetFilterModes } from '../../common/ag-grid-filtering';
 import { resolveOfferedCatalogCode } from '../../it-ops-settings/catalog-resolve';
@@ -211,27 +211,39 @@ type IncidentWhere = {
   applications?: boolean;
   /** A Business Contributor's applications, for the application filter and its values. */
   applicationScope?: ServiceOpts['applicationScope'];
+  /** The reader reads the tasks (`task_count`), those of `taskScope` for a Business Contributor. */
+  tasks: boolean;
+  taskScope?: ServiceOpts['taskScope'];
 };
 
 /** The list fields that name or count another module's records, with the flag that reads it. */
-const LINKED_FIELD_READS: Record<string, 'technologies' | 'applications'> = {
+const LINKED_FIELD_READS: Record<string, 'technologies' | 'applications' | 'tasks'> = {
   linked_assets: 'technologies',
   linked_technologies: 'technologies',
   asset_count: 'technologies',
   linked_applications: 'applications',
   application_count: 'applications',
+  task_count: 'tasks',
 };
 
 /**
  * Incident CRUD, AG-Grid list, ids/filter-values, lifecycle transitions and the closure lock.
  */
 
-/** A row's `asset_count` and `application_count`, each null for a reader without its module. */
+/** The incident's tasks the reader sees, with a Business Contributor's id pushed into `params`. */
+function taskCountExpression(params: unknown[], scope?: ServiceOpts['taskScope']): string {
+  if (!scope) return COUNT_EXPRESSIONS.task_count;
+  return `(SELECT COUNT(*) FROM tasks t WHERE t.related_object_type = 'incident' AND t.related_object_id = i.id
+    AND t.tenant_id = i.tenant_id AND ${taskParticipantCondition('t', binder(params)(scope.userId))})::int`;
+}
+
+/** A row's `asset_count`, `application_count` and `task_count`, each null for a reader without its module. */
 function withReadableCounts<T extends Record<string, unknown>>(row: T, opts?: ServiceOpts): T {
   return {
     ...row,
     ...('asset_count' in row && opts?.technologies !== true ? { asset_count: null } : {}),
     ...('application_count' in row && opts?.applications !== true ? { application_count: null } : {}),
+    ...('task_count' in row && opts?.tasks !== true ? { task_count: null } : {}),
   };
 }
 @Injectable()
@@ -278,6 +290,7 @@ export class IncidentsService extends IncidentsBaseService {
     const { where, params } = this.buildWhere({
       filters, q, tenantId, assetId: asset_id, applicationId: application_id, viewer: opts?.viewer,
       technologies: opts?.technologies, applications: opts?.applications, applicationScope: opts?.applicationScope,
+      tasks: opts?.tasks === true, taskScope: opts?.taskScope,
     });
 
     const countRows: Array<{ count: number }> = await mg.query(`SELECT COUNT(*)::int AS count ${BASE_FROM} WHERE ${where}`, params);
@@ -286,7 +299,7 @@ export class IncidentsService extends IncidentsBaseService {
     const items = await mg.query(
       `SELECT ${ROW_COLUMNS} ${BASE_FROM}
        WHERE ${where}
-       ORDER BY ${this.orderBy(sort, await textSortKey(mg), params, opts?.applicationScope)}
+       ORDER BY ${this.orderBy(sort, await textSortKey(mg), params, opts)}
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, skip],
     );
@@ -304,6 +317,10 @@ export class IncidentsService extends IncidentsBaseService {
         row.application_count = counts.get(String(row.id)) ?? 0;
       }
     }
+    if (opts?.tasks === true && opts.taskScope) {
+      const counts = await this.taskCountsInScope(mg, tenantId, readable.map((row: Record<string, unknown>) => String(row.id)), opts.taskScope);
+      for (const row of readable) row.task_count = counts.get(String(row.id)) ?? 0;
+    }
     return { items: readable, total, page, limit };
   }
 
@@ -318,6 +335,7 @@ export class IncidentsService extends IncidentsBaseService {
     const { where, params } = this.buildWhere({
       filters, q, tenantId, assetId: asset_id, applicationId: application_id, viewer: opts?.viewer,
       technologies: opts?.technologies, applications: opts?.applications, applicationScope: opts?.applicationScope,
+      tasks: opts?.tasks === true, taskScope: opts?.taskScope,
     });
 
     const countRows: Array<{ count: number }> = await mg.query(`SELECT COUNT(*)::int AS count ${BASE_FROM} WHERE ${where}`, params);
@@ -327,7 +345,7 @@ export class IncidentsService extends IncidentsBaseService {
     const rows: Array<{ id: string; item_number: number }> = await mg.query(
       `SELECT i.id, i.item_number ${BASE_FROM}
        WHERE ${where}
-       ORDER BY ${this.orderBy(sort, await textSortKey(mg), params, opts?.applicationScope)}
+       ORDER BY ${this.orderBy(sort, await textSortKey(mg), params, opts)}
        LIMIT $${params.length + 1}`,
       [...params, limit],
     );
@@ -347,8 +365,9 @@ export class IncidentsService extends IncidentsBaseService {
     const { where, params } = this.buildWhere({
       filters, q, tenantId, assetId: asset_id, applicationId: application_id, viewer: opts?.viewer,
       technologies: opts?.technologies, applications: opts?.applications, applicationScope: opts?.applicationScope,
+      tasks: opts?.tasks === true, taskScope: opts?.taskScope,
     });
-    const orderBy = this.orderBy(sort, await textSortKey(mg), params, opts?.applicationScope);
+    const orderBy = this.orderBy(sort, await textSortKey(mg), params, opts);
     return { where, params, orderBy };
   }
 
@@ -376,6 +395,7 @@ export class IncidentsService extends IncidentsBaseService {
       const { where, params } = this.buildWhere({
         filters, q, tenantId, skipField: field, assetId: asset_id, applicationId: application_id, viewer: opts?.viewer,
         technologies: opts?.technologies, applications: opts?.applications, applicationScope: opts?.applicationScope,
+        tasks: opts?.tasks === true, taskScope: opts?.taskScope,
       });
       if (LINK_FILTERS[field]) {
         results[field] = await this.listLinkedFilterValues(mg, field, where, params, opts);
@@ -425,12 +445,17 @@ export class IncidentsService extends IncidentsBaseService {
     sort: Sort,
     textKey: TextSortKey,
     params: unknown[] = [],
-    applicationScope?: { userId: string },
+    opts?: Pick<ServiceOpts, 'applicationScope' | 'tasks' | 'taskScope'>,
   ): string {
     let raw = FIELD_EXPRESSIONS[sort.field] || FIELD_EXPRESSIONS.detected_at;
+    const applicationScope = opts?.applicationScope;
     // A Business Contributor sorts on the applications they take part in only.
     if (sort.field === 'application_count' && applicationScope) {
       raw = this.applicationCountExpression(params, applicationScope);
+    }
+    // The tasks the reader sees, or the default order without the tasks right.
+    if (sort.field === 'task_count') {
+      raw = opts?.tasks === true ? taskCountExpression(params, opts.taskScope) : FIELD_EXPRESSIONS.detected_at;
     }
     const expression = INCIDENT_TEXT_SORTS.has(sort.field) ? textKey(raw) : raw;
     return `${expression} ${sort.direction} NULLS LAST, i.item_number ${sort.direction}`;
@@ -457,7 +482,9 @@ export class IncidentsService extends IncidentsBaseService {
       if (LINKED_FIELD_READS[field] && input[LINKED_FIELD_READS[field]] === false) continue;
       const expression = field === 'application_count' && input.applicationScope
         ? this.applicationCountExpression(params, input.applicationScope)
-        : FIELD_EXPRESSIONS[field];
+        : field === 'task_count'
+          ? taskCountExpression(params, input.taskScope)
+          : FIELD_EXPRESSIONS[field];
       if (!expression || !model || typeof model !== 'object') continue;
 
       if (LINK_FILTERS[field]) {
@@ -739,8 +766,14 @@ export class IncidentsService extends IncidentsBaseService {
       : opts.applicationScope
         ? await this.applicationCountInScope(mg, tenantId, id, opts.applicationScope.userId)
         : incident.application_count;
+    const taskCount = !opts?.tasks
+      ? null
+      : opts.taskScope
+        ? (await this.taskCountsInScope(mg, tenantId, [id], opts.taskScope)).get(id) ?? 0
+        : incident.task_count;
     return {
       ...withReadableCounts(incident, opts),
+      task_count: taskCount,
       // A Business Contributor counts the applications they may see, as `counts.applications`.
       application_count: applicationCount,
       counts: {
@@ -749,7 +782,7 @@ export class IncidentsService extends IncidentsBaseService {
         assets: opts?.technologies ? incident.asset_count : null,
         applications: applicationCount,
         technologies: opts?.technologies ? technology_count : null,
-        tasks: incident.task_count,
+        tasks: taskCount,
         documents: document_count,
         attachments: attachment_count,
       },
@@ -769,6 +802,22 @@ export class IncidentsService extends IncidentsBaseService {
       params,
     );
     return Number(row?.n ?? 0);
+  }
+
+  /** The tasks of each incident a Business Contributor takes part in, in one query. */
+  private async taskCountsInScope(
+    mg: EntityManager, tenantId: string, incidentIds: string[], scope: NonNullable<ServiceOpts['taskScope']>,
+  ): Promise<Map<string, number>> {
+    if (incidentIds.length === 0) return new Map();
+    const rows: Array<{ incident_id: string; n: number }> = await mg.query(
+      `SELECT t.related_object_id::text AS incident_id, COUNT(*)::int AS n
+         FROM tasks t
+        WHERE t.tenant_id = $1 AND t.related_object_type = 'incident' AND t.related_object_id = ANY($2::uuid[])
+          AND ${taskParticipantCondition('t', '$3')}
+        GROUP BY t.related_object_id`,
+      [tenantId, incidentIds, scope.userId],
+    );
+    return new Map(rows.map((row) => [row.incident_id, Number(row.n)]));
   }
 
   /** The same count for a page of the list, in one query. */
@@ -806,6 +855,7 @@ export class IncidentsService extends IncidentsBaseService {
       applications: opts?.applications,
       applicationScope: opts?.applicationScope,
       tasks: opts?.tasks,
+      taskScope: opts?.taskScope,
       audit: opts?.audit,
     };
   }

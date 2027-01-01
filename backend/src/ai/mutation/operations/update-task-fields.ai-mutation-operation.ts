@@ -9,7 +9,7 @@ import { Task, TASK_STATUSES, TaskStatus } from '../../../tasks/task.entity';
 import { RelatedType, TasksUnifiedService } from '../../../tasks/tasks-unified.service';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiPolicyService } from '../../ai-policy.service';
-import { assertRecordInWriteScope } from '../ai-write-levels';
+import { assertRecordInWriteScope, assertTaskTargetRight } from '../ai-write-levels';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import {
   AiMutationOperation,
@@ -272,7 +272,8 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
         throw new ConflictException(`${label} changed after the preview was created.`);
       }
     }
-    // A move to a project: checked again when the preview runs, as when it was asked.
+    // A move to a record: checked again when the preview runs, as when it was asked.
+    await assertTaskTargetRight(this.policy, context, fields.related_object_type as string | undefined, 'read');
     if (fields.related_object_type === 'project') {
       await this.assertProjectTarget(context, textOrNull(fields.related_object_id));
     }
@@ -400,6 +401,7 @@ export class UpdateTaskFieldsAiMutationOperation implements AiMutationOperation<
         ? currentMode
         : normalizeRelationType(relationPatch.relation_type);
       const relationRef = relationPatch.relation_ref === undefined ? task.related_object_id : textOrNull(relationPatch.relation_ref);
+      await assertTaskTargetRight(this.policy, context, mode, 'read');
       const relation = mode === 'contract'
         ? await this.resolveContractRelation(context, relationRef)
         : mode === 'incident'

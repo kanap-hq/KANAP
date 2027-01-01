@@ -13,10 +13,10 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'test' }) }));
-const auth = vi.hoisted(() => ({ level: 'admin', limited: false }));
+const auth = vi.hoisted(() => ({ level: 'admin', limited: false, tasks: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({
   profile: { id: 'u-1' },
-  hasLevel: (_resource: string, level: string) => ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
+  hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
   dataAccess: auth.limited ? { available: true, mode: 'limited', nodes: [], modules: ['budget'] } : null,
 }) }));
 const header = vi.hoisted(() => ({ props: null as any }));
@@ -193,6 +193,7 @@ describe('BudgetListPage', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key), clear: () => values.clear() });
     auth.level = 'admin';
     auth.limited = false;
+    auth.tasks = true;
     dialogs.bulk = dialogs.import = dialogs.export = dialogs.edit = dialogs.align = null;
     grid.mockReset();
     get.mockReset();
@@ -235,6 +236,16 @@ describe('BudgetListPage', () => {
     expect(column('run_build')!.filterParams!.labelFormatter!('build')).toBe('opex.runBuild.build');
     expect(column('has_fte')!.filterParams!.labelFormatter!('yes')).toBe('shared.fteDeclaredYes');
     expect(column('has_fte')!.filterParams!.labelFormatter!(null)).toBe('shared.fteDeclaredNo');
+  });
+
+  it('offers the latest task column to a reader of the tasks only', async () => {
+    await renderPage();
+    expect(column('latest_task_text')).toBeDefined();
+    cleanup();
+    grid.mockClear();
+    auth.tasks = false;
+    await renderPage();
+    expect(column('latest_task_text')).toBeUndefined();
   });
 
   it('shows project names, not an id', async () => {

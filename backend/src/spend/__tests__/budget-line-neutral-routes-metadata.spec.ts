@@ -78,6 +78,8 @@ function snapshot(controller: any, handlerName: string): Snapshot {
 }
 
 const AUTH = ['JwtAuthGuard', 'PermissionGuard'];
+/** The tasks right, then the budget's (`tasks/record-tasks-access.ts`). */
+const TASK_GUARDS = [...AUTH, 'RecordTasksGuard'];
 const SHARE_GUARDS = ['JwtAuthGuard', 'PermissionGuard', 'ShareRateLimitGuard'];
 const SHARE_LIMIT = ['THROTTLER:KEY_GENERATORdefault=fn:shareLinkRateLimitKey', 'THROTTLER:LIMITdefault=30', 'THROTTLER:TTLdefault=3600000'];
 const BUDGET_FILE = ['BudgetFileSizeInterceptor', 'file:file:FILE_SIZE'];
@@ -137,9 +139,9 @@ const ROUTES: Route[] = [
   route(V, 'putAllocations', { method: 'PUT', path: '/budget-lines/versions/:versionId/allocations', level: 'budget:member' }),
   route(V, 'listAllocations', { method: 'GET', path: '/budget-lines/versions/:versionId/allocations', level: 'budget:reader' }),
   route(V, 'listAmounts', { method: 'GET', path: '/budget-lines/versions/:versionId/amounts', level: 'budget:reader' }),
-  route(BudgetLineTasksController, 'list', { method: 'GET', path: '/budget-lines/:id/tasks', level: 'tasks:reader' }),
-  route(BudgetLineTasksController, 'create', { method: 'POST', path: '/budget-lines/:id/tasks', level: 'tasks:member' }),
-  route(BudgetLineTasksController, 'update', { method: 'PATCH', path: '/budget-lines/:id/tasks', level: 'tasks:member' }),
+  route(BudgetLineTasksController, 'list', { method: 'GET', path: '/budget-lines/:id/tasks', level: 'tasks:reader', guards: TASK_GUARDS }),
+  route(BudgetLineTasksController, 'create', { method: 'POST', path: '/budget-lines/:id/tasks', level: 'tasks:member', guards: TASK_GUARDS }),
+  route(BudgetLineTasksController, 'update', { method: 'PATCH', path: '/budget-lines/:id/tasks', level: 'tasks:member', guards: TASK_GUARDS }),
   route(BudgetLineContractsController, 'list', { method: 'GET', path: '/budget-lines/:id/contracts', level: 'budget:reader' }),
   route(BudgetLineContractsController, 'bulkReplace', { method: 'POST', path: '/budget-lines/:id/contracts/bulk-replace', level: 'budget:member' }),
   route(ApplicationsController, 'listLinkedBudgetLines', { method: 'GET', path: '/applications/:id/budget-lines', level: 'applications:reader' }),

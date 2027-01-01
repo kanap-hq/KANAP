@@ -87,6 +87,11 @@ describe('ContractRenewalDecision', () => {
     expect(mocked.get).toHaveBeenCalledWith('/contracts/c-1/renewal');
   });
 
+  it.each([['awaited', PENDING], ['taken', decided('renew')]])('says nothing of a task the server does not give, decision %s', async (_name, state) => {
+    renderBox({ ...state, task: null });
+    expect(await screen.findByTestId('contract-renewal-decision')).not.toHaveTextContent(/contracts\.renewal\.task|T-\d/);
+  });
+
   it('renews with the justification, then shows the decision on one line', async () => {
     mocked.post.mockResolvedValue({ data: decided('renew') });
     const onDecided = renderBox(PENDING);

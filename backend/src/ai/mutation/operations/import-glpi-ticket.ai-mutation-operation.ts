@@ -17,7 +17,7 @@ import { TaskActivitiesService } from '../../../tasks/task-activities.service';
 import { TaskAttachmentsService } from '../../../tasks/task-attachments.service';
 import { TasksUnifiedService } from '../../../tasks/tasks-unified.service';
 import { AiPolicyService } from '../../ai-policy.service';
-import { assertRecordInWriteScope } from '../ai-write-levels';
+import { assertRecordInWriteScope, assertTaskTargetRight } from '../ai-write-levels';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager, AiMutationWriteToolName, AiWritePreviewCapabilityDto } from '../../ai.types';
 import {
@@ -635,7 +635,6 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
     relation: AiTaskCreateTarget,
   ): Promise<void> {
     if (relation.mode === 'project') {
-      await this.policy.assertBusinessPermission(context, 'portfolio_projects', 'contributor', context.manager);
       // The project in the scope of the screen route that adds a task to it (contributor, lot D11).
       await assertRecordInWriteScope(context, 'projects', relation.id, 'contributor');
     }
@@ -732,6 +731,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
     input: TInput,
   ): Promise<AiPreparedMutationPreview> {
     const requestor = await this.support.resolveCurrentUser(context);
+    await assertTaskTargetRight(this.policy, context, input.relation_type, 'write');
     const relation = await this.support.resolveCreateTarget(context, input.relation_type, input.relation_ref);
     await this.assertRelationAccess(context, relation);
 
@@ -1030,6 +1030,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
     preview: AiMutationPreview,
   ): Promise<void> {
     const mutation = preview.mutation_input ?? {};
+    await assertTaskTargetRight(this.policy, context, mutation.relation_type as string | undefined, 'write');
     const relation = await this.support.resolveStoredCreateTarget(
       context,
       (mutation.relation_type as TicketImportRelationType | undefined) ?? 'standalone',

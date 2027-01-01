@@ -4,6 +4,8 @@ import { PermissionLevel } from '../../permissions/permissions.service';
 import { AiExecutionContextWithManager } from '../ai.types';
 import { participantConditionForAiEntity, ParticipationScopedAiEntityType } from '../query/ai-query-scope.util';
 import { aiImportAccess } from '../import/ai-import-access';
+import type { AiPolicyService } from '../ai-policy.service';
+import { taskRecordRight, type TaskRecord } from '../../tasks/record-tasks-access';
 
 /**
  * The level each Plaid write needs: the level of the screen route that makes the same change
@@ -251,4 +253,26 @@ export async function assertRecordInWriteScope(
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new NotFoundException(`${scoped.label} not found.`);
   }
+}
+
+/** The record a task is written on, as the assistant names it (`relation_type`) or as the task stores it. */
+const TASK_TARGET_RECORDS: Record<string, TaskRecord> = {
+  project: 'project', contract: 'contract', budget_line: 'spend_item', spend_item: 'spend_item', incident: 'incident',
+};
+
+/**
+ * The right on the record a task is created on (`write`) or given to (`read`), the one of the
+ * record's screen (`tasks/record-tasks-access.ts`). Asked before the record is searched, so that a
+ * refusal names none, and again when the preview runs. Nothing for a task of no record.
+ */
+export async function assertTaskTargetRight(
+  policy: Pick<AiPolicyService, 'assertBusinessPermission'>,
+  context: AiExecutionContextWithManager,
+  target: string | null | undefined,
+  action: 'read' | 'write',
+): Promise<void> {
+  const record = target ? TASK_TARGET_RECORDS[target] : undefined;
+  if (!record) return;
+  const { resource, level } = taskRecordRight(record, action);
+  await policy.assertBusinessPermission(context, resource, level, context.manager);
 }

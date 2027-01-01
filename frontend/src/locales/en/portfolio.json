@@ -1650,6 +1650,8 @@
   },
   "reports": {
     "title": "Portfolio reporting",
+    "tasksDenied": "You do not have access to tasks.",
+    "hiddenTask": "a task",
     "sections": {
       "past": "What happened",
       "current": "What is in progress",

@@ -54,10 +54,11 @@ type HorizonBlock<TRow> = { horizonDays: number; until: string; rows: TRow[] };
 export type UpcomingReportResponse = {
   /** Today in the viewer's zone, `YYYY-MM-DD`. */
   asOf: string;
-  tasks: HorizonBlock<UpcomingTaskRow> & {
+  /** `null`: the person does not read the tasks, which is not "none". */
+  tasks: (HorizonBlock<UpcomingTaskRow> & {
     /** Open tasks whose due day is already past, the steering strip's rule. */
     overdueCount: number;
-  };
+  }) | null;
   projectEnds: HorizonBlock<UpcomingProjectRow> & {
     /** Open projects whose planned end is already past. */
     passedCount: number;

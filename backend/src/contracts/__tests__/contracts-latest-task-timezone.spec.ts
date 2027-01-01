@@ -71,7 +71,7 @@ async function checkZone(): Promise<void> {
   const manager = managerOver() as any;
   const service = Object.create(ContractsService.prototype) as ContractsService;
 
-  const response: any = await service.get(CONTRACT_ID, { manager });
+  const response: any = await service.get(CONTRACT_ID, { manager, tasks: {} });
 
   const latest = response.latest_task;
   assert.ok(latest, 'the detail carries the latest task');

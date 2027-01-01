@@ -5,6 +5,7 @@ import { RequireLevel } from '../auth/require-level.decorator';
 import { ContractRenewalService, type ContractRenewalView } from './contract-renewal.service';
 import { contractRelationsAccess } from './contract-relations';
 import { idsInScope } from '../portfolio/portfolio-linked-reads';
+import { recordTasksRead } from '../tasks/record-tasks-access';
 
 type ReasonBody = { reason?: string | null };
 /** A termination's end (`YYYY-MM-DD`); absent, the proposed one. */
@@ -13,7 +14,8 @@ type EndBody = { reason?: string | null; end_date?: string | null };
 /**
  * The renewal decision of a contract (`contract-renewal.service.ts`): read with the contract, decided
  * by those who edit contracts. One route per action, each in the request's transaction. Every answer
- * names, in what a termination changes, only the applications and assets the caller reads
+ * names the decision task to a reader of the contract's tasks and, in what a termination changes,
+ * only the applications and assets the caller reads
  * (`followRights`).
  */
 @UseGuards(JwtAuthGuard)
@@ -80,13 +82,22 @@ export class ContractRenewalController {
     return this.followRights(await this.svc.act(id, 'undo', body, req.user?.sub ?? null, { manager: req?.queryRunner?.manager }), req);
   }
 
+  /** The decision task, for a reader of the contract's tasks (`tasks/record-tasks-access.ts`); without it, no task is named. */
+  private async withReadableTask(view: ContractRenewalView, req: any): Promise<ContractRenewalView> {
+    if (!view.task) return view;
+    const tasks = await recordTasksRead(req);
+    const shown = tasks !== null && (await idsInScope(req?.queryRunner?.manager, 'tasks', [view.task.id], tasks.scope)).has(view.task.id);
+    return shown ? view : { ...view, task: null };
+  }
+
   /**
    * What a termination changes names a linked record only to a reader of its module, as the
    * Relations tab: the applications for a reader of the applications (a Business Contributor's:
    * those they take part in), the assets for a reader of the infrastructure. The others are left
    * out, with no counter.
    */
-  private async followRights(view: ContractRenewalView, req: any): Promise<ContractRenewalView> {
+  private async followRights(answer: ContractRenewalView, req: any): Promise<ContractRenewalView> {
+    const view = await this.withReadableTask(answer, req);
     if (!view.impact) return view;
     const access = await contractRelationsAccess(req);
     const applications = access.applications

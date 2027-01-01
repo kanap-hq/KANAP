@@ -95,10 +95,10 @@ async function run() {
     portfolio_task_types: [{ id: 'tt-bug', name: 'Bug' }],
   });
   const svc = new PortfolioWeeklyReportService();
-  const result = await svc.list(query, { manager });
+  const result = await svc.list(query, { tasks: {}, manager });
 
-  const [t1, t2, t3] = result.tasks.modified;
-  assert.equal(result.tasks.modified.length, 3);
+  const [t1, t2, t3] = result.tasks!.modified;
+  assert.equal(result.tasks!.modified.length, 3);
 
   // The whole chain, in order.
   assert.deepEqual(t1.changes?.statusChain, ['open', 'in_progress', 'in_testing', 'done']);
@@ -158,7 +158,7 @@ async function run() {
     portfolio_task_types: [{ id: 'tt-bug', name: 'Bug' }],
   };
   const lineIn = async (language: 'en' | 'fr' | 'de' | 'es') => {
-    const csv = await svc.exportCsv(query, { manager: stub(rows, refs).manager, language });
+    const csv = await svc.exportCsv(query, { tasks: {}, manager: stub(rows, refs).manager, language });
     const line = csv.content.split('\n').find((entry) => /^"?T-1[,;]/.test(entry));
     assert.ok(line, `${language}: the modified task has its line`);
     return line!;
@@ -192,7 +192,7 @@ async function run() {
 /**
  * A request whose origin task went with a deleted budget line: the audit row carries the
  * task's label under `origin_task` (the id under a technical `__` key the SQL drops), so the
- * line names the task instead of "unknown".
+ * line names the task instead of "unknown", for a person who reads every task.
  */
 async function runOriginTask() {
   const requestRow = taskRow({
@@ -205,6 +205,7 @@ async function runOriginTask() {
   delete (requestRow as any).priority;
   delete (requestRow as any).task_type_id;
   delete (requestRow as any).task_type_name;
+  const everyTask = { viewer: { userId: null, isAdmin: true } };
   const requestStub = () => {
     const manager: any = {
       query: async (sql: string) => (sql.includes('JOIN portfolio_requests r ON r.id = a.record_id') ? [requestRow] : []),
@@ -213,14 +214,14 @@ async function runOriginTask() {
   };
   const requestQuery = { ...query, entities: ['request' as const] };
   const svc = new PortfolioWeeklyReportService();
-  const result = await svc.list(requestQuery, { manager: requestStub() });
+  const result = await svc.list(requestQuery, { tasks: everyTask, manager: requestStub() });
   assert.deepEqual(result.requests.modified[0].changes?.fields, [
     { key: 'origin_task', before: 'T-12: Tune the cellar probes', after: null, kind: 'text' },
   ]);
-  const csv = await svc.exportCsv(requestQuery, { manager: requestStub(), language: 'en' });
+  const csv = await svc.exportCsv(requestQuery, { tasks: everyTask, manager: requestStub(), language: 'en' });
   const line = csv.content.split('\n').find((entry) => /^"?REQ-12,/.test(entry));
   assert.ok(line?.includes('Origin task: T-12: Tune the cellar probes → empty'), line);
-  const french = await svc.exportCsv(requestQuery, { manager: requestStub(), language: 'fr' });
+  const french = await svc.exportCsv(requestQuery, { tasks: everyTask, manager: requestStub(), language: 'fr' });
   const frenchLine = french.content.split('\n').find((entry) => entry.startsWith('REQ-12;'));
   assert.ok(frenchLine?.includes("Tâche d'origine : T-12: Tune the cellar probes → vide"), frenchLine);
 
@@ -231,7 +232,7 @@ async function runOriginTask() {
     taskRow({ record_id: 't9', item_number: 9, task_type_id: 'tt-problem', task_type_name: 'Problem', task_type_code: 'problem' }),
   ];
   const typedCsv = async (language: 'en' | 'fr' | 'de' | 'es') =>
-    (await svc.exportCsv(query, { manager: stub(typed, {}).manager, language })).content.split('\n');
+    (await svc.exportCsv(query, { tasks: {}, manager: stub(typed, {}).manager, language })).content.split('\n');
   const cellsOf = (lines: string[], ref: string) => lines.find((entry) => entry.startsWith(`${ref};`) || entry.startsWith(`${ref},`))?.split(/[;,]/);
   const fr = await typedCsv('fr');
   assert.equal(cellsOf(fr, 'T-7')?.[2], 'Tâche', fr.join('\n'));

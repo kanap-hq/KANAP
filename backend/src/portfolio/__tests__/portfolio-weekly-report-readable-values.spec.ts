@@ -91,7 +91,7 @@ function reportOf(entity: ReportEntity, fieldChanges: FieldChange[]) {
   const manager: any = {
     query: async (sql: string, params: any[]) => {
       if (sql.includes(ENTITIES[entity].join)) return [row];
-      if (/ANY\(\$2::text\[\]\)/.test(sql)) return params[1].map((id: string) => ({ id, name: `Name of ${id}` }));
+      if (/ANY\(\$2::text\[\]\)/.test(sql)) return params[1].map((id: string) => ({ id, name: `Name of ${id}`, readable: true }));
       return [];
     },
   };
@@ -107,7 +107,7 @@ function reportOf(entity: ReportEntity, fieldChanges: FieldChange[]) {
 
 async function exportedLine(entity: ReportEntity, language: Language, change: FieldChange): Promise<string> {
   const { svc, query, manager } = reportOf(entity, [change]);
-  const csv = await svc.exportCsv(query, { manager, language });
+  const csv = await svc.exportCsv(query, { tasks: {}, manager, language });
   const line = csv.content.split('\n').find((entry) => entry.startsWith(ENTITIES[entity].ref));
   assert.ok(line, `${entity} ${change.key} ${language}: the modified row has its line`);
   return line;
@@ -158,7 +158,7 @@ async function testNumbers() {
   }
   assert.deepEqual(columnsOf('task', 'numeric'), []);
   const { svc, query, manager } = reportOf('project', [{ key: 'estimated_effort_it', before: '7.50', after: '1250.00' }]);
-  const xlsx = await svc.exportXlsx(query, null, { manager, language: 'fr' });
+  const xlsx = await svc.exportXlsx(query, null, { tasks: {}, manager, language: 'fr' });
   const cells = new AdmZip(xlsx.content).getEntries().map((entry) => entry.getData().toString('utf8')).join('');
   assert.ok(plainSpaces(cells).includes(' 7,5 → 1 250<'), 'the Excel file writes the same numbers');
   for (const [entity, key] of [['project', 'name'], ['request', 'name'], ['task', 'title'], ['task', 'description']] as const) {
@@ -200,8 +200,8 @@ async function testEveryIdColumn() {
     const keys = [...columnsOf(entity, 'uuid'), ...EXTRA_IDS[entity]];
     assert.ok(keys.length > 0);
     const { svc, query, manager } = reportOf(entity, keys.map((key) => ({ key, before: null, after: `id-${key}` })));
-    const result = await svc.list(query, { manager });
-    const rows = { request: result.requests, project: result.projects, task: result.tasks }[entity].modified;
+    const result = await svc.list(query, { tasks: {}, manager });
+    const rows = { request: result.requests, project: result.projects, task: result.tasks! }[entity].modified;
     for (const field of rows[0].changes!.fields) {
       assert.deepEqual([field.kind, field.after], ['ref', `Name of id-${field.key}`], `${entity}.${field.key}`);
     }
@@ -246,7 +246,7 @@ async function testTaskTypeChange() {
         return rows.filter((row) => !params[1] || params[1].includes(row.id));
       },
     };
-    const csv = await svc.exportCsv(query, { manager: reads, language });
+    const csv = await svc.exportCsv(query, { tasks: {}, manager: reads, language });
     const line = csv.content.split('\n').find((entry) => entry.startsWith('T-1'));
     return line!.replace(/"$/, '');
   };

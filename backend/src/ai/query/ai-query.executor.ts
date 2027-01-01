@@ -69,6 +69,7 @@ import {
   resolveAiDocumentIncidentViewer,
   resolveAiIncidentViewer,
   resolveAiParticipationAccessScope,
+  resolveAiRecordTasks,
 } from './ai-query-scope.util';
 import {
   AiAdaptedFilters,
@@ -2779,6 +2780,7 @@ export class AiQueryExecutor {
         applicationScope: readsApplications
           ? await resolveAiParticipationAccessScope(context, 'applications')
           : undefined,
+        ...await resolveAiRecordTasks(context, reads),
       });
       const resultPage = result.page ?? page;
       const resultLimit = result.limit ?? limit;
@@ -3826,8 +3828,10 @@ export class AiQueryExecutor {
         entryChecks: checks,
         linkedValues: linked,
       },
-      { manager: context.manager },
+      { manager: context.manager, access: { accounts: access.accounts, tasks: access.tasks } },
     );
+    // Null, not absent, without the tasks right: the detail then says that it is withheld.
+    if (row && !access.tasks) (row as { latest_task: null }).latest_task = null;
     const summary = withDetailAiKeys(row, registry);
 
     // One after the other: the request's single connection runs its queries in turn anyway.
@@ -3976,7 +3980,10 @@ export class AiQueryExecutor {
     const linkedCapexItems = reads.budget
       ? await this.contracts.listLinkedCapexItems(contractId, { manager: context.manager }).catch(() => ({ items: [] }))
       : null;
-    const tasks = await this.contracts.listTasks(contractId, { manager: context.manager }).catch(() => []);
+    const { tasks: readsTasks, taskScope } = await resolveAiRecordTasks(context, probe);
+    const tasks = readsTasks
+      ? await this.contracts.listTasks(contractId, { manager: context.manager, tenantId: context.tenantId, accessScope: taskScope }).catch(() => [])
+      : null;
     // The contract's budget lines, both natures in one list: the OPEX lines come with the contract
     // (`contracts.get`), the CAPEX lines from their own link read. Null without the budget right,
     // which is not "none".
@@ -4086,7 +4093,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * What a detail says of its linked lists of applications or projects, so that the answer never
+   * What a detail says of its linked lists of applications, projects or tasks, so that the answer never
    * turns a missing read into "none": `fields_withheld` for a list left null (the family is not
    * read), `fields_partial` for a Business Contributor, whose list holds their participation only.
    * Said whatever the list holds, so that it tells nothing of the records left out.
@@ -4094,13 +4101,13 @@ export class AiQueryExecutor {
   private async linkedListNotes(
     context: AiExecutionContextWithManager,
     row: Record<string, unknown>,
-    lists: Array<{ field: string; family: 'applications' | 'projects' }>,
+    lists: Array<{ field: string; family: 'applications' | 'projects' | 'tasks' }>,
   ): Promise<{ fields_withheld?: AiWithheldField[]; fields_partial?: AiWithheldField[] }> {
     const withheld: AiWithheldField[] = [];
     const partial: AiWithheldField[] = [];
     for (const { field, family } of lists) {
       if (row[field] === null) {
-        withheld.push({ field, reason: `This person does not read ${family}: the linked ${family} are withheld (null), which does not mean there are none.` });
+        withheld.push({ field, reason: `This person does not read ${family}: the ${family} linked to this record are withheld, which does not mean there are none.` });
       } else if (await resolveAiParticipationAccessScope(context, family)) {
         partial.push({ field, reason: `This person reads only the ${family} they take part in (Business Contributor): the list names those, and the record may be linked to others.` });
       }
@@ -4376,12 +4383,14 @@ export class AiQueryExecutor {
       const registry = await resolveAiEntityRegistry(context, entityType, this.readProbe(context));
       // The id, not the reference the caller may have given (`get` accepts both).
       Object.assign(row, await this.loadBudgetLineDeepDetail(context, row.id as string, row.nature, registry));
-      const consolidation = await this.consolidationLabels(context, [row], registry, await aiBudgetListAccess(this.policy, context));
+      const access = await aiBudgetListAccess(this.policy, context);
+      const consolidation = await this.consolidationLabels(context, [row], registry, access);
       return {
         ...this.toDetailResult(this.mapBudgetLine(row, registry, consolidation, await readAiScreenLanguage(context.manager, context.tenantId, context.userId)), row),
         ...await this.linkedListNotes(context, row, [
           { field: 'linked_applications', family: 'applications' },
           { field: 'projects', family: 'projects' },
+          ...(access.tasks ? [] : [{ field: 'latest_task', family: 'tasks' as const }]),
         ]),
       };
     }
@@ -4394,7 +4403,10 @@ export class AiQueryExecutor {
       delete row.linked_spend_items;
       Object.assign(row, await this.loadContractDeepDetail(context, entityId, linkedSpendItems));
       const coveredApplications = row.linked_applications ? coveredRecordsText(row.linked_applications.items) : null;
-      return this.toDetailResult(this.mapContract(row, coveredApplications), row);
+      return {
+        ...this.toDetailResult(this.mapContract(row, coveredApplications), row),
+        ...await this.linkedListNotes(context, row, [{ field: 'tasks', family: 'tasks' }]),
+      };
     }
 
     if (entityType === 'companies') {
@@ -4578,7 +4590,6 @@ export class AiQueryExecutor {
       // One after the other: the request's single connection runs its queries in turn anyway.
       const readsInfrastructure = await this.policy?.canReadEntityType(context, 'technologies', context.manager) ?? false;
       const readsApplications = await this.policy?.canReadEntityType(context, 'applications', context.manager) ?? false;
-      const readsTasks = await this.policy?.canReadEntityType(context, 'tasks', context.manager) ?? false;
       const applicationScope = readsApplications
         ? await resolveAiParticipationAccessScope(context, 'applications')
         : undefined;
@@ -4589,8 +4600,8 @@ export class AiQueryExecutor {
         viewer,
         technologies: readsInfrastructure,
         applications: readsApplications,
-        tasks: readsTasks,
         applicationScope,
+        ...await resolveAiRecordTasks(context, this.readProbe(context)),
       });
       // The four narrative columns are gone: the review document carries them
       // now (planning/incident-review-document.md §3.6). The record service
@@ -4610,7 +4621,11 @@ export class AiQueryExecutor {
       if (record.applications !== null) detail.applications = record.applications;
       if (record.technologies !== null) detail.technologies = record.technologies;
       if (record.tasks !== null) detail.tasks = record.tasks;
-      return this.toDetailResult(this.mapIncident(record.incident), detail);
+      // The tasks: said to be unread, so that the answer never says there are none.
+      return {
+        ...this.toDetailResult(this.mapIncident(record.incident), detail),
+        ...await this.linkedListNotes(context, { tasks: record.tasks }, [{ field: 'tasks', family: 'tasks' }]),
+      };
     }
 
     throw new BadRequestException('Unsupported entity type.');
@@ -5348,6 +5363,7 @@ export class AiQueryExecutor {
         applicationScope: readsApplications
           ? await resolveAiParticipationAccessScope(context, 'applications')
           : undefined,
+        ...await resolveAiRecordTasks(context, reads),
       }) as any;
     }
 

@@ -34,7 +34,8 @@ interface ContributorTimeEntry {
   source_type: TimeSourceType;
   task_id: string | null;
   project_id: string | null;
-  source_label: string;
+  /** Null for a task the person does not read. */
+  source_label: string | null;
   category: TimeEntryCategory;
   hours: number;
   user_id: string | null;
@@ -56,7 +57,8 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
   const queryClient = useQueryClient();
   const { hasLevel, profile } = useAuth();
   const canManageStandaloneTaskEntries = hasLevel('tasks', 'member');
-  const canManageProjectTaskEntries = hasLevel('portfolio_projects', 'contributor');
+  // The time of a project's task asks for the tasks right besides the project's.
+  const canManageProjectTaskEntries = canManageStandaloneTaskEntries && hasLevel('portfolio_projects', 'contributor');
   const canManageProjectEntries = hasLevel('portfolio_projects', 'contributor');
   const isStandaloneTaskAdmin = hasLevel('tasks', 'admin');
   const isProjectTaskAdmin = hasLevel('portfolio_projects', 'admin');
@@ -230,11 +232,12 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
             <TableBody>
               {entries.map((entry) => {
                 const editable = canEditEntry(entry);
+                const label = entry.source_label ?? t('portfolio:reports.hiddenTask');
                 return (
                   <TableRow key={`${entry.source_type}-${entry.id}`} hover>
                     <TableCell>{formatShortDate(entry.logged_at, locale, { empty: '-' })}</TableCell>
                     <TableCell>
-                      <TextTooltip asChild title={entry.source_label}>
+                      <TextTooltip asChild title={label}>
                         <Typography
                           variant="body2"
                           sx={{
@@ -244,7 +247,7 @@ export default function ContributorTimeLog({ contributorId }: ContributorTimeLog
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {entry.source_label}
+                          {label}
                         </Typography>
                       </TextTooltip>
                     </TableCell>

@@ -617,7 +617,9 @@ function SortablePhaseRow({
   const [addMenuAnchor, setAddMenuAnchor] = React.useState<null | HTMLElement>(null);
   /** The name as it was when the field took the focus, given back if it is left empty. */
   const savedName = React.useRef<string>(phase.name);
-  const canCreateTask = hasLevel('tasks', 'member');
+  // The tasks of a phase ask for the tasks right besides the project's.
+  const canReadTasks = hasLevel('tasks', 'reader');
+  const canChangeTasks = canManage && hasLevel('tasks', 'member');
   const {
     attributes,
     listeners,
@@ -673,7 +675,7 @@ function SortablePhaseRow({
           </Box>
         </TableCell>
         <TableCell className="kanap-phase-expand">
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
+          {canReadTasks && <Box sx={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
             <IconButton
               size="small"
               aria-label={expanded
@@ -715,7 +717,7 @@ function SortablePhaseRow({
                 </Box>
               </TextTooltip>
             )}
-          </Box>
+          </Box>}
         </TableCell>
       <TableCell>
         <TextField
@@ -840,7 +842,7 @@ function SortablePhaseRow({
           <TextTooltip asChild title={t('workspace.project.timeline.actions.addTaskToPhase')}>
             <IconButton
               size="small"
-              disabled={!canManage}
+              disabled={!canChangeTasks}
               sx={{ p: '2px' }}
               aria-label={t('workspace.project.timeline.actions.addTaskToPhase')}
               onClick={(event) => setAddMenuAnchor(event.currentTarget)}
@@ -855,18 +857,16 @@ function SortablePhaseRow({
             anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
             transformOrigin={{ vertical: 'top', horizontal: 'right' }}
           >
-            {canCreateTask && (
-              <MenuItem
-                onClick={() => {
-                  setAddMenuAnchor(null);
-                  // The project's page adds the project, by its reference, and the way back.
-                  onNavigateToTask(`/portfolio/tasks/new/overview?phaseId=${phase.id}`);
-                }}
-              >
-                <ListItemIcon><NoteAddIcon fontSize="small" /></ListItemIcon>
-                <ListItemText>{t('workspace.project.timeline.actions.newTaskInPhase', { defaultValue: 'New task' })}</ListItemText>
-              </MenuItem>
-            )}
+            <MenuItem
+              onClick={() => {
+                setAddMenuAnchor(null);
+                // The project's page adds the project, by its reference, and the way back.
+                onNavigateToTask(`/portfolio/tasks/new/overview?phaseId=${phase.id}`);
+              }}
+            >
+              <ListItemIcon><NoteAddIcon fontSize="small" /></ListItemIcon>
+              <ListItemText>{t('workspace.project.timeline.actions.newTaskInPhase', { defaultValue: 'New task' })}</ListItemText>
+            </MenuItem>
             <MenuItem
               onClick={() => {
                 setAddMenuAnchor(null);
@@ -950,7 +950,7 @@ function SortablePhaseRow({
             <CompactPhaseDateField
               valueYmd={task.start_date || ''}
               locale={locale}
-              disabled={!canManage}
+              disabled={!canChangeTasks}
               onChangeYmd={(value) => onTaskUpdate(task.id, { start_date: value || null })}
             />
           </TableCell>
@@ -958,7 +958,7 @@ function SortablePhaseRow({
             <CompactPhaseDateField
               valueYmd={task.due_date || ''}
               locale={locale}
-              disabled={!canManage}
+              disabled={!canChangeTasks}
               onChangeYmd={(value) => onTaskUpdate(task.id, { due_date: value || null })}
             />
           </TableCell>
@@ -968,7 +968,7 @@ function SortablePhaseRow({
               value={task.status || 'open'}
               fullWidth
               variant="standard"
-              disabled={!canManage}
+              disabled={!canChangeTasks}
               renderValue={(value) => <TaskStatusValue status={String(value)} />}
               onChange={(event) => onTaskUpdate(task.id, { status: String(event.target.value) })}
               sx={[tableCellTextFieldSx, statusSelectSx]}
@@ -1001,6 +1001,7 @@ export default function ProjectTimelineTab({
   const dialogs = useKanapDialogs();
   const locale = useLocale();
   const { hasLevel } = useAuth();
+  const canReadTasks = hasLevel('tasks', 'reader');
   const [phaseTemplates, setPhaseTemplates] = React.useState<any[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = React.useState('');
   const [replaceConfirmOpen, setReplaceConfirmOpen] = React.useState(false);
@@ -1025,7 +1026,7 @@ export default function ProjectTimelineTab({
       const res = await api.get<any[]>(`/portfolio/projects/${projectId}/tasks`);
       return res.data;
     },
-    enabled: !!projectId,
+    enabled: canReadTasks && !!projectId,
   });
 
   const doneGuard = useDoneRequiresTime();
@@ -1361,7 +1362,7 @@ export default function ProjectTimelineTab({
                     <TableRow>
                       <TableCell style={{ width: PHASE_COLUMNS.index }}>#</TableCell>
                       <TableCell style={{ width: PHASE_COLUMNS.expand }}>
-                        <Tooltip
+                        {canReadTasks && <Tooltip
                           title={allExpanded
                             ? t('workspace.project.timeline.actions.collapseAll', { defaultValue: 'Collapse all' })
                             : t('workspace.project.timeline.actions.expandAll', { defaultValue: 'Expand all' })}
@@ -1376,7 +1377,7 @@ export default function ProjectTimelineTab({
                           >
                             {allExpanded ? <UnfoldLessIcon sx={{ fontSize: 18 }} /> : <UnfoldMoreIcon sx={{ fontSize: 18 }} />}
                           </IconButton>
-                        </Tooltip>
+                        </Tooltip>}
                       </TableCell>
                       <TableCell style={{ width: phaseColumns.name }}>{t('workspace.project.timeline.fields.name')}</TableCell>
                       <TableCell style={{ width: PHASE_COLUMNS.start }}>{t('workspace.project.timeline.fields.start')}</TableCell>

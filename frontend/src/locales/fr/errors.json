@@ -172,6 +172,7 @@
   "CSV_REFERENCE_NOT_FOUND_SKIPPED": "« {{value}} » est introuvable et n'est pas importé.",
   "CSV_REFERENCE_NOT_FOUND_CLEARED": "« {{value}} » est introuvable : le champ reste vide.",
   "CSV_REFERENCE_NOT_FOUND_KEPT": "« {{value}} » est introuvable : la valeur actuelle est gardée.",
+  "CSV_TASK_OBJECT_NOT_READABLE": "Votre rôle ne donne pas accès à ce type de fiche : la tâche ne peut pas y être liée.",
   "CSV_TASK_PHASE_OUTSIDE_PROJECT": "« {{value}} » n'est pas importé : seule une tâche de projet a une phase.",
   "CSV_TASK_CLASSIFICATION_NOT_ALLOWED": "« {{value}} » n'est pas importé : seule une tâche autonome ou de projet a une classification.",
   "CSV_TASK_PHASE_CLEARED_OUTSIDE_PROJECT": "« {{value}} » est retiré : seule une tâche de projet a une phase.",

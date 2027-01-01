@@ -8,6 +8,7 @@ Naviguez vers **Portefeuille > Rapports** pour ouvrir le hub de reporting.
 
 **Autorisations** :
 - Vous avez besoin au minimum de `portfolio_reports:reader` pour accéder aux rapports du portefeuille.
+- Les rapports ne nomment les tâches qu'avec `tasks:reader`. Sans ce droit, **Bilan de la période** (ses exports aussi), **Activité par personne** et **À venir** disent que vous n'avez pas accès aux tâches, et **Flux et ancienneté** garde ses chiffres de tâches sans la liste qu'ils ouvrent. Un Contributeur métier y trouve les tâches auxquelles il participe.
 
 Si vous ne voyez pas Rapports dans le menu, demandez à votre administrateur de vous accorder l'accès.
 

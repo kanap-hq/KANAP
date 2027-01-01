@@ -5,7 +5,7 @@ import { validate as isUuid } from 'uuid';
 import { normalizeMarkdownRichText } from '../../../common/markdown-worker';
 import { textOrNull } from '../../../common/text-or-null';
 import { AiPolicyService } from '../../ai-policy.service';
-import { assertRecordInWriteScope } from '../ai-write-levels';
+import { assertRecordInWriteScope, assertTaskTargetRight } from '../ai-write-levels';
 import { AiMutationPreview } from '../../ai-mutation-preview.entity';
 import { AiExecutionContextWithManager } from '../../ai.types';
 import { AiMutationOperation, AiMutationPreviewPresentation, AiPreparedMutationPreview } from '../ai-mutation-operation.types';
@@ -219,7 +219,6 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     relation: AiTaskCreateTarget,
   ): Promise<void> {
     if (relation.mode === 'project') {
-      await this.policy.assertBusinessPermission(context, 'portfolio_projects', 'contributor', context.manager);
       // The project in the scope of the screen route that adds a task to it (contributor, lot D11).
       await assertRecordInWriteScope(context, 'projects', relation.id, 'contributor');
     }
@@ -234,9 +233,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
       throw new BadRequestException('Task title is required.');
     }
 
-    if (input.relation_type === 'contract') {
-      await this.policy.assertBusinessPermission(context, 'contracts', 'member', context.manager);
-    }
+    await assertTaskTargetRight(this.policy, context, input.relation_type, 'write');
     const requestor = await this.support.resolveCurrentUser(context);
     const relation = await this.support.resolveCreateTarget(context, input.relation_type, input.relation_ref);
     await this.assertRelationAccess(context, relation);
@@ -438,9 +435,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
     preview: AiMutationPreview,
   ): Promise<void> {
     const mutation = preview.mutation_input ?? {};
-    if (mutation.relation_type === 'contract') {
-      await this.policy.assertBusinessPermission(context, 'contracts', 'member', context.manager);
-    }
+    await assertTaskTargetRight(this.policy, context, mutation.relation_type as string | undefined, 'write');
     const relation = await this.support.resolveStoredCreateTarget(
       context,
       (mutation.relation_type as CreateTaskRelationType | undefined) ?? 'standalone',

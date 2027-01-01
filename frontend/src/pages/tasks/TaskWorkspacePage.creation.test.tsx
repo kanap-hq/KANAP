@@ -65,6 +65,7 @@ vi.mock('../../components/workspace/MetadataUserPicker', () => ({
 vi.mock('../../components/history/RecordHistoryTab', () => ({ default: () => null }));
 
 const mocked = vi.mocked(api);
+let client: QueryClient;
 const TITLE = 'common:buttons.editTitle';
 const PROJECT = { id: 'project-a', name: 'Project A', source_id: 'src-p', category_id: 'cat-p', stream_id: 'str-p', company_id: 'co-p' };
 const created = { id: 'task-new', item_number: 9, title: 'Order cheese', status: 'open', priority_level: 'normal', priority_score: 0, creation_token: 'token-1' };
@@ -126,6 +127,8 @@ function renderPage(
     projectExtra?: Record<string, unknown>;
     /** Strict mode cancels the init effect and runs it again, as on dev. */
     strict?: boolean;
+    /** How long a read stays fresh: none by default, 30 seconds in the app. */
+    staleTime?: number;
   } = {},
 ) {
   const changes = options.changes ?? { fields: 0, children: {} };
@@ -149,8 +152,9 @@ function renderPage(
   mocked.post.mockImplementation(async () => ({ data: created }) as never);
   mocked.patch.mockResolvedValue({ data: {} } as never);
   mocked.delete.mockResolvedValue({ data: undefined } as never);
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: options.staleTime ?? 0 } } });
   const tree = (
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <ThemeProvider theme={createAppTheme('light')}>
         <KanapDialogProvider>
           <MemoryRouter initialEntries={entries}>
@@ -366,6 +370,31 @@ describe('Task creation at the title', () => {
     expect(mocked.post.mock.calls[0][0]).toBe('/contracts/contract-2/tasks');
     // The new task keeps the contract's reference in its address.
     await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview?contractId=CTR-2&originTab=overview'));
+  });
+
+  it.each([
+    ['contract', 'contractId=contract-2', ['contract-tasks', 'contract-2']],
+    ['spend_item', 'spendItemId=line-1', ['spend_item-tasks', 'line-1']],
+    ['incident', 'incidentId=incident-3', ['incident-tasks', 'incident-3']],
+    ['project', 'projectId=project-a', ['project-tasks', 'project-a']],
+  ] as const)('reads the task list of the %s again once its task is created', async (type, origin, list) => {
+    renderPage([`/portfolio/tasks/new/overview?${origin}`], { relation: { type, id: list[1], name: 'Record' }, staleTime: 30_000 });
+    // The list as the record's page has just read it, without the new task.
+    client.setQueryData([...list], []);
+    const reads = () => mocked.get.mock.calls.filter(([url]) => String(url).endsWith(`/${list[1]}/tasks`)).length;
+    expect(reads()).toBe(0);
+    await createOrderCheese(`/portfolio/tasks/T-9/overview?${origin}`);
+    await waitFor(() => expect(reads()).toBeGreaterThan(0));
+  });
+
+  it.each([
+    ['project', 'projectId=project-a', 'project-a', ['project-workspace-tasks-count', 'project-a']],
+    ['incident', 'incidentId=incident-3', 'incident-3', ['incident', 'INC-3']],
+  ] as const)('counts the tasks of the %s again once its task is created', async (type, origin, id, count) => {
+    renderPage([`/portfolio/tasks/new/overview?${origin}`], { relation: { type, id, name: 'Record' }, staleTime: 30_000 });
+    client.setQueryData([...count], 0);
+    await createOrderCheese(`/portfolio/tasks/T-9/overview?${origin}`);
+    await waitFor(() => expect(client.getQueryState([...count])?.isInvalidated).toBe(true));
   });
 
   it('cancels a creation with only its title at once, and goes back where it started', async () => {

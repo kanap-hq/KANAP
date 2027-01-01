@@ -11,6 +11,7 @@ import { isCalendarDate } from '../common/report-period';
 import { resolveAppBaseUrl, resolveConfiguredAppBaseUrl, resolveTenantAppBaseUrl } from '../common/url';
 import { parseExportFormat } from '../common/xlsx/format';
 import { Features } from '../config/features';
+import { recordTasksRead } from '../tasks/record-tasks-access';
 import { parseCsvIds as parseCsv } from './services/portfolio-report-filters';
 import {
   PortfolioWeeklyReportService,
@@ -27,11 +28,11 @@ export class PortfolioWeeklyReportController {
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_reports', 'reader')
   @Get('weekly')
-  list(
+  async list(
     @Query() query: any,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.list(this.parseQuery(query, ctx), { manager: ctx.manager });
+    return this.svc.list(this.parseQuery(query, ctx), { manager: ctx.manager, tasks: await recordTasksRead(ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -53,6 +54,7 @@ export class PortfolioWeeklyReportController {
     @Res() res: Response,
   ) {
     const parsed = this.parseQuery(query, ctx);
+    const tasks = await recordTasksRead(ctx);
     const format = parseExportFormat(query?.format);
     const tenantSlug = String(req?.tenant?.slug || '').trim().toLowerCase() || null;
     // The screen's language (the user's own when the screen sends none): the words, days and
@@ -61,7 +63,7 @@ export class PortfolioWeeklyReportController {
 
     if (format === 'xlsx') {
       const appBaseUrl = this.resolveExportBaseUrl(req, tenantSlug);
-      const result = await this.svc.exportXlsx(parsed, appBaseUrl, { manager: ctx.manager, language });
+      const result = await this.svc.exportXlsx(parsed, appBaseUrl, { manager: ctx.manager, tasks, language });
       res.setHeader(
         'Content-Type',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -71,7 +73,7 @@ export class PortfolioWeeklyReportController {
       return;
     }
 
-    const result = await this.svc.exportCsv(parsed, { manager: ctx.manager, language });
+    const result = await this.svc.exportCsv(parsed, { manager: ctx.manager, tasks, language });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', contentDisposition(result.filename));
     res.send(result.content);

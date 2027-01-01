@@ -140,7 +140,7 @@ async function run() {
   const weekly = recorder((sql) => (sql.includes('JOIN tasks t ON t.id = a.record_id') ? [taskRow] : []));
   await new PortfolioWeeklyReportService().list(
     { ...weeklyBase, projectIds: [P1, P1, ' '], teamIds: [T1], sourceIds: ['s1'] },
-    { manager: weekly.manager },
+    { tasks: {}, manager: weekly.manager },
   );
   assert.equal(weekly.calls.length, 5, 'three entities, the time, the people');
   const [wRequests, wProjects, wTasks, wTime, wPeople] = weekly.calls;
@@ -196,7 +196,7 @@ async function run() {
 
   // Without the filters, none of it.
   const plainWeekly = recorder((sql) => (sql.includes('JOIN tasks t ON t.id = a.record_id') ? [taskRow] : []));
-  await new PortfolioWeeklyReportService().list(weeklyBase, { manager: plainWeekly.manager });
+  await new PortfolioWeeklyReportService().list(weeklyBase, { tasks: {}, manager: plainWeekly.manager });
   for (const call of plainWeekly.calls) {
     assert.ok(!call.sql.includes('portfolio_team_member_configs tmc'), 'no team predicate');
     assert.ok(!call.sql.includes('related_object_id::text = ANY('), 'no project predicate');
@@ -207,7 +207,7 @@ async function run() {
 
   // One filter alone: the team only leaves the project out.
   const teamOnly = recorder();
-  await new PortfolioWeeklyReportService().list({ ...weeklyBase, groupBy: 'type', teamIds: [T1] }, { manager: teamOnly.manager });
+  await new PortfolioWeeklyReportService().list({ ...weeklyBase, groupBy: 'type', teamIds: [T1] }, { tasks: {}, manager: teamOnly.manager });
   for (const call of teamOnly.calls) {
     assert.ok(call.sql.includes('portfolio_team_member_configs tmc'));
     assert.ok(!call.sql.includes('related_object_id::text = ANY('));
@@ -223,7 +223,7 @@ async function run() {
   const flowReport = await new PortfolioFlowReportService().getReport(
     TENANT,
     { weeks: 8, months: 6, timeZone: 'Europe/Paris', projectIds: [P1, ' '], teamIds: [T1, T1] },
-    { manager: flow.manager },
+    { tasks: {}, manager: flow.manager },
   );
   assert.deepEqual(flowReport.projectIds, [P1], 'echoed, normalised');
   assert.deepEqual(flowReport.teamIds, [T1]);
@@ -245,7 +245,7 @@ async function run() {
     assert.equal(call.params[0], TENANT);
   }
   const plainFlow = recorder();
-  const plainFlowReport = await new PortfolioFlowReportService().getReport(TENANT, { weeks: 8, months: 6 }, { manager: plainFlow.manager });
+  const plainFlowReport = await new PortfolioFlowReportService().getReport(TENANT, { weeks: 8, months: 6 }, { tasks: {}, manager: plainFlow.manager });
   assert.deepEqual(plainFlowReport.projectIds, []);
   assert.deepEqual(plainFlowReport.teamIds, []);
   for (const call of plainFlow.calls) {

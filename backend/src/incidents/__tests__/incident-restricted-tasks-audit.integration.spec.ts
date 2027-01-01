@@ -459,12 +459,12 @@ async function testTaskReads(): Promise<void> {
     // The incident's own task list keeps the same rule.
     const readerIncidentTasks = await unified.listForTarget(
       { type: 'incident', id: s.restrictedIncidentId },
-      { manager: runner.manager, tenantId: s.tenantId, viewer: viewer(s.readerId, false) },
+      { manager: runner.manager, tenantId: s.tenantId, viewer: viewer(s.readerId, false), accessScope: undefined },
     );
     assert.equal(readerIncidentTasks.length, 0);
     const reporterIncidentTasks = await unified.listForTarget(
       { type: 'incident', id: s.restrictedIncidentId },
-      { manager: runner.manager, tenantId: s.tenantId, viewer: viewer(s.reporterId, false) },
+      { manager: runner.manager, tenantId: s.tenantId, viewer: viewer(s.reporterId, false), accessScope: undefined },
     );
     assert.equal(reporterIncidentTasks.length, 1);
 

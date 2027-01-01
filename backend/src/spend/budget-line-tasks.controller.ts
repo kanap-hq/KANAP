@@ -1,16 +1,15 @@
 import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
-import { PermissionGuard } from '../auth/permission.guard';
-import { RequireLevel } from '../auth/require-level.decorator';
 import { creationContextOf, withCreationToken } from '../common/creation/creation-routes';
 import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
+import { RecordTasksRoute, recordTasksScope } from '../tasks/record-tasks-access';
 import { TasksUnifiedService } from '../tasks/tasks-unified.service';
 
 /**
  * The tasks of a budget line of either nature (`/budget-lines/:id/tasks`), the line named by its
- * UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`): the same service and levels as
- * `/spend-items/:id/tasks`.
+ * UUID or a reference (`BL-n`, `OPX-n`, `CPX-n`): the same service and rights as
+ * `/spend-items/:id/tasks` (`record-tasks-access.ts`).
  */
 @UseGuards(JwtAuthGuard)
 @Controller('budget-lines/:id/tasks')
@@ -25,16 +24,14 @@ export class BudgetLineTasksController {
     return { type: 'spend_item', id: line.id };
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'reader')
+  @RecordTasksRoute('spend_item', 'read')
   @Get()
   async list(@Param('id') ref: string, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
-    return this.unified.listForTarget(await this.target(ref, req), { manager });
+    return this.unified.listForTarget(await this.target(ref, req), { manager, tenantId: req?.tenant?.id, accessScope: await recordTasksScope(req, 'read') });
   }
 
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('spend_item', 'write')
   @Post()
   async create(@Param('id') ref: string, @Body() body: any, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
@@ -44,11 +41,12 @@ export class BudgetLineTasksController {
   }
 
   // PATCH expects body.id of the task to update
-  @UseGuards(PermissionGuard)
-  @RequireLevel('tasks', 'member')
+  @RecordTasksRoute('spend_item', 'write')
   @Patch()
   async update(@Param('id') ref: string, @Body() body: any, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
-    return this.unified.updateForTarget({ ...(await this.target(ref, req, true)), payload: body }, req.user?.sub ?? null, { manager, tenantId: req?.tenant?.id ?? '' });
+    return this.unified.updateForTarget({ ...(await this.target(ref, req, true)), payload: body }, req.user?.sub ?? null, {
+      manager, tenantId: req?.tenant?.id ?? '', accessScope: await recordTasksScope(req, 'write'),
+    });
   }
 }

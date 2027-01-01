@@ -245,7 +245,7 @@ async function testQuickSearchAndFilterValues(kind: Kind) {
 
 async function testTaskFilterKeepsTotalsAndIdsAligned(kind: Kind) {
   await withFixture(kind, async (runner, { ids }, svc) => {
-    const opts = { manager: runner.manager };
+    const opts = { manager: runner.manager, access: budgetListAccess({ isAdmin: true }) };
     const query = { ...ALL, filters: filters({ latest_task_text: { filterType: 'text', type: 'contains', filter: 'renew' } }) };
     const page = await svc.summary(query, opts);
     assert.deepEqual(page.items.map((row: any) => row.id), [ids.bravo], `${kind}: the task filter keeps Bravo`);
