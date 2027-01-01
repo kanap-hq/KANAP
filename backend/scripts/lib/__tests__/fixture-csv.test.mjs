@@ -14,7 +14,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DATASET_YEAR,
+  INCIDENTS_LAST_DAY,
   PORTFOLIO_ANCHOR_DAY,
+  datasetYears,
   parseCsv,
   portfolioWeekShift,
   shiftCsvText,
@@ -53,6 +55,31 @@ test('shiftIsoDate moves the year and keeps the day', () => {
   assert.equal(shiftIsoDate('2027-02-28', 1), '2028-02-28');
   assert.equal(shiftIsoDate('2026-02-30', 1), null, 'not a date');
   assert.equal(shiftIsoDate('26-01-01', 1), null);
+});
+
+test('without a shift the dataset loads in the year of the load', () => {
+  const on = (loadDay, more) => datasetYears({ loadDay, ...more });
+  assert.deepEqual(on('2026-12-31'), { years: 0, budgetYear: 2026, incidentYears: 0 });
+  assert.deepEqual(on('2027-01-01'), { years: 1, budgetYear: 2027, incidentYears: 0 }, 'the incidents of October 2026');
+  assert.deepEqual(on('2030-10-19'), { years: 4, budgetYear: 2030, incidentYears: 3 }, 'their last day is not past yet');
+  assert.deepEqual(on('2030-10-20'), { years: 4, budgetYear: 2030, incidentYears: 4 });
+  assert.deepEqual(on('2030-06-10', { shift: 0 }), { years: 0, budgetYear: 2026, incidentYears: 0 }, 'the dates as written');
+  assert.deepEqual(on('2027-01-01', { shift: 3 }), { years: 3, budgetYear: 2029, incidentYears: 0 }, 'no incident in the future');
+  assert.deepEqual(on('2028-03-01', { today: '2027-01-01' }), { years: 2, budgetYear: 2028, incidentYears: 0 }, 'a load day given ahead');
+});
+
+test('the costed lines are in the year of the budget, and no incident is after its last day', () => {
+  for (const day of ['2026-12-31', '2027-01-01', '2030-06-10']) {
+    const { years, budgetYear, incidentYears } = datasetYears({ loadDay: day });
+    const costed = new Set(rowsOf('30-costed-lines.csv', years).map((row) => Number(row.year)));
+    assert.deepEqual([...costed].sort(), [budgetYear - 1, budgetYear], day);
+    assert.deepEqual([...new Set(rowsOf('29-budget-rows.csv', years).map((row) => Number(row.year)))], [budgetYear], day);
+    for (const name of ['31-incidents.csv', '32-incident-journal.csv']) {
+      const dates = JSON.stringify(rowsOf(name, incidentYears)).match(/\d{4}-\d{2}-\d{2}/g).sort();
+      assert.ok(dates.at(-1) < day, `${name}: ${dates.at(-1)} is before ${day}`);
+      assert.ok(dates.at(-1) <= shiftIsoDate(INCIDENTS_LAST_DAY, incidentYears), name);
+    }
+  }
 });
 
 test('shiftCsvText keeps quotes, line ends and other cells', () => {

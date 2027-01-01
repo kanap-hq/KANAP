@@ -1,7 +1,8 @@
 // CSV reading for the Fromage & Co fixture (backend/fixtures/fromage-co), with
 // the uniform year shift applied at load time.
 //
-// The dataset is written for DATASET_YEAR. Loading it for another year moves
+// The dataset is written for DATASET_YEAR and loads in the year of the load, unless
+// a shift is given (datasetYears). Loading it for another year moves
 // every date by the same number of years: each `YYYY-MM-DD` in a cell (a whole
 // cell or a date inside a text), each value of a column named `year`, and each
 // header ending in `_YYYY` (the metric columns of 01-companies.csv,
@@ -21,6 +22,9 @@ export const DATASET_YEAR = 2026;
 
 /** The Monday the portfolio dates are written for. */
 export const PORTFOLIO_ANCHOR_DAY = '2026-12-07';
+
+/** The last day of the incidents, as written in their files. */
+export const INCIDENTS_LAST_DAY = '2026-10-19';
 
 /** The files whose dates move by whole weeks: the portfolio, and every task with it. */
 const PORTFOLIO_FILES = new Set([
@@ -77,6 +81,19 @@ export function portfolioWeekShift(loadDay) {
   if (day === null) throw new Error(`The day of the load must be a date YYYY-MM-DD (got ${loadDay}).`);
   const monday = day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
   return Math.round((monday - utcDay(PORTFOLIO_ANCHOR_DAY)) / (7 * DAY_MS));
+}
+
+/**
+ * The years a load works with. `years`: added to every date of the dataset, `shift` when one is
+ * given, else from DATASET_YEAR to the year of `loadDay`. `budgetYear`: the year the relative
+ * `y_*` budget columns are read against. `incidentYears`: the same as `years`, or less when that
+ * would date the incidents, which are past events, on `today` or later.
+ */
+export function datasetYears({ loadDay, today = loadDay, shift = null }) {
+  const years = shift ?? Number(loadDay.slice(0, 4)) - DATASET_YEAR;
+  const thisYear = Number(today.slice(0, 4)) - DATASET_YEAR;
+  const lastPast = shiftIsoDate(INCIDENTS_LAST_DAY, thisYear) < today ? thisYear : thisYear - 1;
+  return { years, budgetYear: DATASET_YEAR + years, incidentYears: Math.min(years, lastPast) };
 }
 
 function normalizeValue(value) {

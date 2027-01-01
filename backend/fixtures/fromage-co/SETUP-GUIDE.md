@@ -78,8 +78,8 @@ its own: load the current dataset on a new tenant instead.
    projects. The runner imports it after the conversion of Cave Climate Digital
    Twin, so that project stays `PRJ-16` and these are `PRJ-17` to `PRJ-22`.
    Add a new project at the end of this file.
-   The companies import is pinned to `--year` (default 2026) because year
-   columns are relative to the import year.
+   The companies import is pinned to `--year` (default 2026, moved like the
+   other dates) because year columns are relative to the import year.
    **Charts of accounts**: one local chart per company (France PCG,
    Netherlands RGS, Italy PDC, US GAAP). The runner sets the three chart
    roles: each local chart is the default chart of its country (proposed for
@@ -291,13 +291,18 @@ supplier or account calls for (`CLASSIFY_LINE`).
 
 ## Dates and years
 
-The dataset is written for 2026. `--shift-years N` moves every date by N
-years when the files are loaded (for 2027, pass `--shift-years 1`): each
-`YYYY-MM-DD` in a cell, each `year` value (files 28 to 30), the metric columns
-of `01-companies.csv` and the companies import year, the project phases, and
-the year the relative `y_*` budget columns are read against. A 29 February
-moved to a common year becomes the 28th. Years written inside a text (a note
-saying "2026 actuals") do not move. The files on disk never change.
+The dataset is written for 2026 and loads in the year of the load: the runner
+moves every date by the years between the two (one year in 2027).
+`--shift-years N` sets another number of years; `--shift-years 0` loads the
+dates as written. To run the loader again on a tenant loaded in an earlier
+year, pass the number of years of that load: the default would move its
+contracts and its budget to the current year.
+
+What moves: each `YYYY-MM-DD` in a cell, each `year` value (files 28 to 30),
+the metric columns of `01-companies.csv` and the companies import year, and the
+year the relative `y_*` budget columns are read against. A 29 February moved to
+a common year becomes the 28th. Years written inside a text (a note saying
+"2026 actuals") do not move. The files on disk never change.
 
 The portfolio is dated from the day of the load instead: the projects
 (`16-portfolio-projects.csv`, `16b-portfolio-projects-next.csv`), the requests
@@ -330,7 +335,7 @@ The loader sets no scheduling mode: every project takes the default, together
 (`portfolio-story.mjs` holds the teams, contributor cards, scores and
 dependencies; `src/portfolio/__tests__/sample-roadmap-scenario.spec.ts`
 checks the story in January, June and December). `--today YYYY-MM-DD` (command
-line only) loads the portfolio as on that day; without it, the day of the run,
+line only) loads the set as on that day, in its year; without it, the day of the run,
 on the server's clock (UTC in the API container): near midnight on a Sunday or
 Monday, a person in another time zone sees the roadmap a week before or after
 the load. The story is drawn for the days right after the load: progress does
@@ -339,8 +344,8 @@ later every gap has grown by a week, and seventeen of the nineteen open projects
 end a week or more after their planned end.
 
 Past events stay in the past whatever the day of the load. The incidents
-(`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) move
-one year less while their last day, 19 October, moved, is not yet past. The
+(`31-incidents.csv`, `32-incident-journal.csv`, `19b-incident-tasks.csv`) keep to
+the last year whose 19 October, their last day, is past. The
 logged time stops on the day before the load, or before the run when
 `--today` is in the future.
 
@@ -370,10 +375,6 @@ change of an effort, a team, a score or a dependency, take the new ones from
 Validating a version writes its dates on the projects, so the runner then writes
 the dates of the files again: that puts back the two promised ends, and nothing
 else.
-
-Without `--shift-years`, the runner behaves as before outside the portfolio:
-the dates as written, and the `y_*` budget columns read against the current
-year.
 
 ## Portfolio costs
 
