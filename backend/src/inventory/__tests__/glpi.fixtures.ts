@@ -1,3 +1,4 @@
+import { INVENTORY_RUN, takeTenantRunLock } from '../../common/tenant-run-lock';
 import type { GlpiInventoryView } from '../glpi/glpi-inventory-config.service';
 import { FakeGlpi } from './glpi.fake';
 import { createHarness, seed, type Harness, type World } from './inventory.fixtures';
@@ -35,12 +36,29 @@ export async function glpiWorld(h: Harness): Promise<GlpiWorld> {
   return { ...world, h: { ...h, controller }, glpi };
 }
 
-/** « Read now », and what the page then sees. */
-export async function readGlpi({ h: { controller }, ctx }: GlpiWorld): Promise<GlpiInventoryView> {
+const LOCK_WAIT_MS = 10_000;
+
+/** A reading writes its end, then gives its lock back: until then, the next run of the tenant is skipped. Taken as that run takes it. */
+async function lockGivenBack({ h: { dataSource }, tenantId }: GlpiWorld): Promise<void> {
+  const limit = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    const lock = await takeTenantRunLock(dataSource, INVENTORY_RUN, tenantId);
+    if (lock) return lock.release();
+    if (Date.now() > limit) throw new Error(`The GLPI reading of tenant ${tenantId} has ended, but its lock (${INVENTORY_RUN}) is still held after ${LOCK_WAIT_MS / 1000} s.`);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  }
+}
+
+/** « Read now », and what the page then sees, once another run can start. */
+export async function readGlpi(world: GlpiWorld): Promise<GlpiInventoryView> {
+  const { h: { controller }, ctx } = world;
   await controller.readGlpi(ctx);
   for (;;) {
     const view = await controller.glpiStatus(ctx);
-    if (view.last.status !== 'running') return view;
+    if (view.last.status !== 'running') {
+      await lockGivenBack(world);
+      return view;
+    }
     await new Promise((resolve) => { setTimeout(resolve, 20); });
   }
 }
