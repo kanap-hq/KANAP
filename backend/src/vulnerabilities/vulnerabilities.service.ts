@@ -8,7 +8,7 @@ import { InventoryNamesService } from '../inventory/inventory-names.service';
 import { applicationParticipantCondition, type ParticipationAccessScope } from '../auth/business-contributor-scope';
 import { assertSetFilterModes, escapeLikePattern } from '../common/ag-grid-filtering';
 import { BULK_MAX_ROWS, bulkListChanged, bulkTooMany, parseBulkConfirmation, parseBulkSelection } from '../common/bulk-edit/bulk-edit';
-import { languageOf } from '../common/csv-sheet';
+import { formatCsvBoolean, languageOf } from '../common/csv-sheet';
 import type { CsvLanguage } from '../common/csv-sheet/types';
 import { typedTextRows, writeListExport, type ListExportFile } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
@@ -36,6 +36,7 @@ import type { CatalogBranches } from './vulnerability-arbitration';
 import { KADRATIS_SOURCE, kadratisFeedOn, kadratisFeedShipped, kadratisGeneratedAt, presentVendorFix, vendorFixesOf } from './vendor-fixes';
 import { publishedCounts } from './vulnerability-published';
 import { withSqlServerUpdates } from './sql-server-names';
+import { VULNERABILITY_EXPORT_LABELS, vulnerabilityExportWords } from './vulnerability-export-labels';
 import { MATCH_SOURCES, NOT_RATED, severityOf, VULNERABILITY_STATES, type MatchBasis, type MatchSource, type VulnerabilityState } from './vulnerability-rules';
 import { systemAlertsOf } from './vulnerability-settings.service';
 import { SIGNAL_FEED_SOURCES, type SignalFeedSource } from './vulnerability-signals.service';
@@ -2394,46 +2395,44 @@ export class VulnerabilitiesService {
     format?: F,
   ): Promise<ListExportFile<F>> {
     const { items } = await this.listRows(filters, opts, applications, false);
-    const headers = ['CVE', 'Severity', 'Score', 'Published', 'Technology reference', 'Technology', 'Publisher', 'Version', 'Match', 'Source', 'State', 'Note', 'Servers', 'Applications', 'Exploited', 'KEV added', 'Ransomware', 'EPSS', 'EPSS percentile', 'EUVD', 'Alerts', 'Type', 'Software of', 'Exact versions'];
-    const kindLabel: Record<SoftwareKind, string> = { technology: 'Technology', utility: 'Utility', application: 'Application' };
-    const basisLabel: Record<MatchBasis, string> = {
-      version_in_range: 'Version in range',
-      sources_disagree: 'To confirm: the sources disagree',
-      version_not_comparable: 'Version not comparable',
-      version_unknown: 'Version unknown',
-    };
-    const stateLabel: Record<VulnerabilityState, string> = { to_review: 'To review', handled: 'Handled', not_affected: 'Not affected' };
+    const words = vulnerabilityExportWords(language);
+    const w = VULNERABILITY_EXPORT_LABELS[words];
+    const yesNo = (value: boolean) => formatCsvBoolean(value, words);
+    const headers = [
+      w.cve, w.severity, w.score, w.published, w.technologyReference, w.technology, w.publisher, w.version, w.match, w.source, w.state, w.note,
+      w.servers, w.applications, w.exploited, w.kevAdded, w.ransomware, w.epss, w.epssPercentile, w.euvd, w.alerts, w.type, w.softwareOf, w.exactVersions,
+    ];
     const lines = items.map((item) => [
       item.cve_id,
-      item.severity ?? '',
+      item.severity ? w[`severity_${item.severity}` as keyof typeof w] ?? item.severity : '',
       item.cvss_score == null ? '' : String(item.cvss_score),
       item.published_at ? new Date(item.published_at).toISOString().slice(0, 10) : '',
       item.technology.reference ?? '',
       item.technology.name,
       item.editor ?? '',
-      item.version ?? 'Unknown',
-      !item.matching ? (item.verdict_source ? 'Ruled out' : 'No longer matches')
-        : item.may_be_fixed && item.match_basis === 'version_in_range' ? 'Exact number unknown' : basisLabel[item.match_basis],
+      item.version ?? w.versionUnknown,
+      !item.matching ? (item.verdict_source ? w.match_ruled_out : w.match_no_longer)
+        : item.may_be_fixed && item.match_basis === 'version_in_range' ? w.exactNumberUnknown : w[`match_${item.match_basis}`],
       sourceLabel(item.match_sources),
-      stateLabel[item.state],
+      w[`state_${item.state}`],
       item.note ?? '',
       String(item.servers),
       item.applications == null ? '' : String(item.applications),
-      item.exploited ? 'yes' : 'no',
+      yesNo(item.exploited),
       item.kev_added_at ?? '',
-      item.kev_ransomware == null ? '' : item.kev_ransomware ? 'yes' : 'no',
+      item.kev_ransomware == null ? '' : yesNo(item.kev_ransomware),
       item.epss == null ? '' : String(item.epss),
       item.epss_percentile == null ? '' : String(item.epss_percentile),
       item.euvd_id ?? '',
-      item.alerts ? 'yes' : 'no',
-      kindLabel[item.technology.kind],
+      yesNo(item.alerts),
+      w[`kind_${item.technology.kind}`],
       item.software_of.map((application) => [application.reference, application.name].filter(Boolean).join(' ')).join('; '),
-      [...item.numbers.names, ...(item.numbers.unknown && item.numbers.total > 0 ? ['not recorded elsewhere'] : [])].join('; '),
+      [...item.numbers.names, ...(item.numbers.unknown && item.numbers.total > 0 ? [w.notRecordedElsewhere] : [])].join('; '),
     ]);
     const fileFormat = format ?? ('csv' as F);
     return writeListExport({
       format: fileFormat,
-      language: await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, language),
+      language: await languageOf(opts.manager, opts.tenantId, opts.userId ?? null, language && words),
       filename: 'vulnerabilities.csv',
       sheetNames: VULNERABILITIES_SHEET,
       headers,

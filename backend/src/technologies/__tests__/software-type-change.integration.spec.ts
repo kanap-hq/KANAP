@@ -73,7 +73,7 @@ function conversion(audit: AuditEntry[], storage: Storage, opts: { failDelete?: 
   };
   const incidents = new IncidentRelationsService(undefined as any, auditLog as any);
   const none = undefined as any;
-  const svc = new SoftwareTypeChangeService(technologies, none, deleteSvc, none, none, auditLog as any, storage as any, itOps as any, incidents);
+  const svc = new SoftwareTypeChangeService(technologies, none, deleteSvc, none, none, auditLog as any, storage as any, itOps as any, incidents, none);
   const body = (id: string, family?: string) => ({ to: 'technology', items: [{ kind: 'application', id }], ...(family ? { family } : {}) });
   return {
     svc,

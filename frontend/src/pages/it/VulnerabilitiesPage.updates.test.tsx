@@ -768,6 +768,20 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tomcat 9.0.80' })).toBeNull());
   });
 
+  it('keeps its panel behind the vulnerability opened from it, and comes back to that one', async () => {
+    renderPage();
+    act(() => grid.props!.onCellClicked({ data: UPDATE }));
+    const link = await screen.findByRole('button', { name: CVE });
+    const summary = screen.getByTestId('update-summary');
+    fireEvent.click(link);
+    await screen.findByRole('region', { name: CVE });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('region', { name: CVE })).toBeNull());
+    // The same panel, not another one from the top.
+    expect(screen.getByTestId('update-summary')).toBe(summary);
+    expect(link).toHaveFocus();
+  });
+
   it('says by its figures alone that a version closes nothing of what a filter shows', async () => {
     getMock.mockImplementation(async (url: string) => (url === '/vulnerabilities/updates/detail'
       ? { data: { ...UPDATE_DETAIL, ...only, cves: { closed: [], to_confirm: [], left: [cve(1005)] } } } : { data: { items: [] } }) as any);
@@ -788,7 +802,7 @@ describe('VulnerabilitiesPage, the updates to make', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: /CSV/ }));
     await waitFor(() => expect(downloads.names).toEqual(['vulnerability-updates.csv']));
     const sent = getMock.mock.calls.find(([url]) => url === '/vulnerabilities/updates/export')![1] as any;
-    expect([sent.params.filters, sent.params.format]).toEqual([JSON.stringify(SEVERITY), 'csv']);
+    expect([sent.params.filters, sent.params.format, sent.params.language]).toEqual([JSON.stringify(SEVERITY), 'csv', 'en']);
   });
 
   it('says why nothing is listed: nothing to update, or not looked up yet', () => {

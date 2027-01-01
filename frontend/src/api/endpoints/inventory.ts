@@ -263,7 +263,8 @@ export type InventoryApplication = {
   versions: { created: number; items: Array<{ technology: string; label: string }> };
   /** `items`: the first hundred created, then the first hundred updated. Absent from the reports kept before, as those of the operating systems. */
   links: { created: number; updated: number; /** Taken off their server, from a difference. */ removed?: number; unchanged: number; items?: Array<{ action: 'create' | 'update' | 'remove'; technology: string; version: string | null; server: string }> };
-  operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }> };
+  /** `technologies`: those of the ones above that only an operating system adds. Absent from the reports kept before. */
+  operating_systems: { written: number; unchanged: number; items?: Array<{ server: string; system: string }>; technologies?: { created: number; items: Array<{ target: InventoryTarget; servers: number }> } };
   /** `withheld`: left out, the person cannot read the application or write its servers. */
   applications: {
     assigned: number; withheld: number; items: Array<{ application: InventoryReportedApplication; server: { id: string; name: string }; /** Those of its deployment. */ environment?: string; deployment_name?: string | null }>;

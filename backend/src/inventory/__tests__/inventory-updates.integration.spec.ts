@@ -315,4 +315,50 @@ async function testRequests(world: World) {
   assert.deepEqual(await answer(world, 'take', unknown), { updated: 0, skipped: [{ id: unknown, reason: 'not_found' }] });
 }
 
-void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testKept, testAnswersHold, testHiddenApplication, testRenumbered, testRetired, testRefusedAnswer, testNewServers, testRequests]);
+/** The technology and the version of an operating system are said as those of a software, once, and described in the language of the person. */
+async function testNewSystem(world: World) {
+  const { controller } = world.h;
+  const systems = async (...names: string[]) => {
+    await world.mg.query('DELETE FROM asset_external_links WHERE tenant_id = $1', [world.tenantId]);
+    await read(world, names.map((name, index) => host(`auray-${index + 1}`, [software('F5 Networks', 'nginx', '1.24.0')], {}, { name })));
+    return controller.preview({}, world.ctx);
+  };
+  const named = ({ created, items }: Awaited<ReturnType<typeof systems>>['technologies']) => [created, items.map(({ target, servers }) => [(target as { name: string }).name, servers])];
+  const said = ({ technologies, versions, operating_systems }: Awaited<ReturnType<typeof systems>>) => ({
+    technologies: named(technologies),
+    ofSystems: named(operating_systems.technologies),
+    versions: [versions.created, versions.items.map(({ technology: of, label }) => `${of} ${label}`)],
+  });
+  for (const name of ['auray-1', 'auray-2', 'auray-3']) await asset(world, name);
+  await world.mg.query(`UPDATE users SET locale = 'fr' WHERE tenant_id = $1`, [world.tenantId]);
+  await technology(world, 'nginx', 'F5 Networks', ['1.24.0']);
+
+  const preview = await systems('Debian GNU/Linux 12 (bookworm)', 'Debian GNU/Linux 12 (bookworm)', 'Kerlinux 3');
+  const expected = { technologies: [2, [['Debian', 2], ['Kerlinux', 1]]], ofSystems: [2, [['Debian', 2], ['Kerlinux', 1]]], versions: [1, ['Kerlinux 3']] };
+  assert.deepEqual(said(preview), expected);
+  const count = async () => Number((await world.mg.query(`SELECT count(*)::int AS n FROM technologies WHERE tenant_id = $1`, [world.tenantId]))[0].n);
+  const before = await count();
+  assert.deepEqual(said(await controller.apply({ digest: preview.digest }, world.ctx)), expected);
+  assert.equal(await count(), before + 2, 'what was announced');
+  const [{ description }] = await world.mg.query(`SELECT description FROM technologies WHERE tenant_id = $1 AND catalog_key = 'debian'`, [world.tenantId]);
+  assert.match(description, /^Distribution Linux/);
+
+  // The workspace has them now.
+  for (const name of ['auray-1', 'auray-2', 'auray-3']) await world.mg.query('DELETE FROM assets WHERE tenant_id = $1 AND name = $2', [world.tenantId, name]);
+  await asset(world, 'auray-1');
+  assert.deepEqual(said(await systems('Debian GNU/Linux 12 (bookworm)')), { technologies: [0, []], ofSystems: [0, []], versions: [0, []] });
+
+  // Typed by hand under another name, bearing the published name of the entry: completed, not created.
+  await world.mg.query(`UPDATE technologies SET catalog_key = NULL, name = 'Our Debian', cve_names = '[{"vendor":"Debian","product":"Debian Linux"}]'::jsonb WHERE tenant_id = $1 AND catalog_key = 'debian'`, [world.tenantId]);
+  const typed = await systems('Debian GNU/Linux 12 (bookworm)');
+  const known = await count();
+  await controller.apply({ digest: typed.digest }, world.ctx);
+  assert.equal(await count() - known, typed.technologies.created);
+
+  // Beside a software that makes one too: which one the system adds is said.
+  await read(world, [host('auray-1', [MARIADB('10.11.13')], {}, { name: 'Penlinux 7' })]);
+  const both = said(await controller.preview({}, world.ctx));
+  assert.deepEqual([both.technologies[0], both.ofSystems], [2, [1, [['Penlinux', 1]]]]);
+}
+
+void runInventorySpec('inventory updates', [testNewApplication, testApplicationAlreadyThere, testVersion, testRecord, testNoLongerRead, testBackAndDeployed, testKept, testAnswersHold, testHiddenApplication, testRenumbered, testRetired, testRefusedAnswer, testNewServers, testNewSystem, testRequests]);

@@ -59,6 +59,8 @@ export class FakeInventory {
   /** The records typed by hand that Apply completes, and the deployments it creates. */
   identified: NonNullable<InventoryApplication['identified']>['items'] = [];
   deployments: NonNullable<InventoryApplication['applications']['deployments']>['items'] = [];
+  /** The technologies the operating systems of its servers add. */
+  systems: string[] = [];
   reports: Array<Record<string, unknown> & { id: string }> = [];
   kad: InventoryKad | undefined;
   glpi: InventoryGlpi = {
@@ -260,16 +262,18 @@ export class FakeInventory {
     const fresh = software.filter(({ target }) => target?.kind !== 'technology' && target?.kind !== 'application');
     const made = (type: InventorySoftwareType) => fresh.filter((row) => typeOf(row) === type);
     const createdAs = (type: InventorySoftwareType) => ({ created: made(type).length, items: made(type).slice(0, 100).map(({ target, servers: on }) => ({ target: target!, servers: on })) });
+    const systems = this.systems.map((name) => ({ target: { kind: 'new' as const, name, editor: null }, servers: 1 }));
+    const technologies = createdAs('technology');
     return {
       servers: { created: creates.length, linked: servers.length - creates.length, asked: 0, items: servers.slice(0, 100).map((row) => ({ id: row.id, name: row.name, action: row.proposal?.action ?? 'link', asset: row.asset, same_as: null })) },
-      technologies: createdAs('technology'),
+      technologies: { created: technologies.created + systems.length, items: [...technologies.items, ...systems] },
       utilities: createdAs('utility'),
       versions: { created: 0, items: software.slice(0, 0).map(({ target }) => ({ technology: named(target), label: '' })) },
       links: {
         created: software.reduce((sum, row) => sum + row.servers, 0), updated: 0, unchanged: 0,
         items: software.slice(0, 100).map(({ target }) => ({ action: 'create' as const, technology: named(target), version: '2.4.58', server: 'SRV-01' })),
       },
-      operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })) },
+      operating_systems: { written: servers.length + this.servers.filter((row) => row.updates).length, unchanged: 0, items: servers.slice(0, 100).map(({ name }) => ({ server: name, system: 'Debian 13' })), technologies: { created: systems.length, items: systems } },
       applications: { assigned: 0, created: made('application').length, created_names: made('application').map(({ target }) => named(target)), withheld: 0, items: [], deployments: { created: this.deployments.length, items: this.deployments }, placements: this.placements() },
       identified: { records: this.identified.length, items: this.identified },
       waiting: { software: this.software.filter(({ state }) => state === 'to_decide').length, servers: this.servers.filter(({ state }) => state === 'to_decide').length, installations: this.software.filter(({ state }) => state === 'to_decide').length },
@@ -303,6 +307,7 @@ export class FakeInventory {
     this.differences = this.differences.filter(({ answer }) => answer !== 'take');
     this.identified = [];
     this.deployments = [];
+    this.systems = [];
     this.version += 1;
     this.reports.unshift({
       id: report.id, kind: 'apply', at: '2026-12-26T11:00:00Z', by: 'Ada Example', source: null, filename: null,

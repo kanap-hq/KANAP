@@ -70,11 +70,13 @@ async function testWholePath(world: World) {
 
   // First application: the only server that has a record. The others wait, and are counted.
   const first = await controller.preview({}, world.ctx);
-  assert.deepEqual([first.servers.linked, first.servers.created, first.links.created, first.technologies.created, first.utilities.created], [1, 0, 1, 0, 1]);
+  assert.deepEqual([first.servers.linked, first.servers.created, first.links.created, first.technologies.created, first.utilities.created], [1, 0, 1, 1, 1], 'Windows, its operating system, is a new technology');
   assert.deepEqual([first.waiting.servers, first.waiting.software, first.waiting.installations], [2, 3, 7]);
   assert.equal((await rowsOf(world)).technologies, before.technologies, 'a preview writes nothing');
   const report = await apply(world, { digest: first.digest });
   assert.ok(report.id);
+  const count = (rows: Record<string, string>) => Number(rows.technologies.split(' ')[0]);
+  assert.equal(count(await rowsOf(world)) - count(before), first.technologies.created + first.utilities.created, 'as many as announced');
   assert.deepEqual(await linksOf(world, desk), [
     { technology: 'Mozilla Thunderbird', version: '140.2', number: '140.2.0', source: 'agent:file', os: false },
     { technology: 'Windows', version: '11', number: '10.0.26200.9711', source: 'agent:file', os: true },

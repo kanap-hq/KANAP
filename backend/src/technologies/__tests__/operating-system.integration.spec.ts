@@ -96,6 +96,26 @@ async function testResolveAndMark() {
   });
 }
 
+/** The product adopted on the way is described in the language of the person, else of the workspace: a scheduled synchronisation has nobody. */
+async function testDescriptionLanguage() {
+  await inRolledBackTransaction(async (runner) => {
+    const tenantId = await seedTenant(runner, 'os-language');
+    await runner.query(`UPDATE tenants SET metadata = '{"language":"de"}'::jsonb WHERE id = $1`, [tenantId]);
+    const [role] = await runner.query(`INSERT INTO roles (tenant_id, role_name) VALUES ($1, 'Reader') RETURNING id`, [tenantId]);
+    const person = async (locale: string | null) => (await runner.query(
+      `INSERT INTO users (tenant_id, email, role_id, status, locale) VALUES ($1, $2, $3, 'enabled', $4) RETURNING id`, [tenantId, `os-${locale}-${tenantId}@example.test`, role.id, locale]))[0].id as string;
+    const languageOf = async (label: string, userId: string | null) => {
+      const found = await service().resolve(runner.manager, tenantId, label, { create: true, userId });
+      const [row] = await runner.query(`SELECT description, catalog_state->>'description_language' AS language FROM technologies WHERE tenant_id = $1 AND id = $2`, [tenantId, found!.technology_id]);
+      assert.ok(row.description, label);
+      return row.language;
+    };
+    assert.equal(await languageOf('Debian 12', await person('fr')), 'fr');
+    assert.equal(await languageOf('Ubuntu 22.04', null), 'de');
+    assert.equal(await languageOf('windows_server_2019', await person(null)), 'de', 'somebody who never chose a language');
+  });
+}
+
 async function marks(runner: any, tenantId: string, assetId: string) {
   return runner.query(
     `SELECT at.id, at.technology_id, v.label AS version, at.is_operating_system AS os
@@ -296,6 +316,7 @@ async function testRemovingTheMarkedLinkPassesTheMark() {
 
 void runSpecs('Operating system resolver', [
   ['resolve and mark', testResolveAndMark],
+  ['the language of an adopted description', testDescriptionLanguage],
   ['changing the operating system removes the old link', testChangingTheOperatingSystem],
   ['the longest prefix wins between tenant and catalog', testLongestPrefixWins],
   ['deleting the marked version keeps an operating system', testDeletingTheMarkedVersion],

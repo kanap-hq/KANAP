@@ -57,7 +57,7 @@ type HostRow = {
 type Doubt = { host: HostRow; reason: string; candidates: string[]; installations: number };
 type InstallationRow = PlanInstallation & { assignment_id: string | null; software_id: string; target: SoftwareTarget; /** What the software is still stored as. */ stored: SoftwareTarget };
 type Group = SoftwareGroup & { links: PlanLink[]; plan: GroupPlan; given: PlanGroup };
-type System = { host: HostRow; label: string; installed_version: string | null; current: Mark | null; state: 'write' | 'unchanged' | 'differs' | 'removed' | /** Its number alone is written, on the link of somebody else. */ 'fill' | /** Several numbers are read for it: none is written. */ 'contested' | /** Its technology is to create, and nobody is there to say so. */ 'waits'; numbers?: string[] };
+type System = { host: HostRow; label: string; installed_version: string | null; current: Mark | null; state: 'write' | 'unchanged' | 'differs' | 'removed' | /** Its number alone is written, on the link of somebody else. */ 'fill' | /** Several numbers are read for it: none is written. */ 'contested' | /** Its technology is to create, and nobody is there to say so. */ 'waits'; numbers?: string[]; /** What writing it adds to the workspace (`SystemRead`). */ creates?: SystemRead['creates'] & { name: string } };
 /** The operating system a record has. `id`: its link, absent for one this application writes. */
 type Mark = { asset_id: string; id?: string; technology_id?: string; technology_version_id?: string | null; label: string; technology: string; version: string | null; installed_version: string | null; source: string; source_ref: string | null; filled?: string | null };
 /** An exact number to write on the link of somebody else, if it still is what it was. */
@@ -722,7 +722,7 @@ export class InventoryApplyService {
       if (outcome === 'unchanged' && contradicts(system, current!)) return { host, label, installed_version, current, state: 'contested', numbers: system.numbers };
       const state = outcome === 'write' && decided && !system.known ? 'waits' : outcome;
       if (state === 'write') byAsset.set(key, { asset_id: key, label, technology: system.technology, version: null, installed_version, source: INVENTORY_LINK_SOURCE, source_ref: host.source });
-      return { host, label, installed_version, current, state };
+      return { host, label, installed_version, current, state, ...(state === 'write' && !same && system.creates ? { creates: { ...system.creates, name: system.technology } } : {}) };
     });
   }
 
@@ -868,6 +868,19 @@ export class InventoryApplyService {
       links.unchanged += plan.unchanged + plan.held.length - plan.fills.reduce((sum, { installations }) => sum + installations.length, 0);
     }
     const written = state.systems.filter((system) => system.state === 'write' || system.state === 'fill');
+    const newSystems = await this.newSystems(mg, tenantId, written);
+    /** The technologies only an operating system adds, among those created. */
+    const ofSystems: typeof created.technology = new Map();
+    for (const { host, target, name, version } of newSystems) {
+      if (target) {
+        // A software of this name makes the same record.
+        const same = [...created.technology.values(), ...created.utility.values()].find((entry) => 'name' in entry.target && entry.target.name.toLowerCase() === target.name.toLowerCase());
+        const entry = same ?? { target, servers: new Set<string>() };
+        entry.servers.add(host.id);
+        if (!same) for (const added of [created.technology, ofSystems]) added.set(targetKey(target), entry);
+      }
+      if (version) versions.set(`system:${name}|${version}`.toLowerCase(), { technology: name, label: version });
+    }
     const records = (of: (fields: Fields) => string[]) => {
       const changed = state.fields.filter((item) => of(item).length > 0);
       return { servers: changed.length, items: changed.slice(0, ITEMS).map((item) => ({ id: item.host.id, name: item.host.name, asset: assetOf(item.host), fields: of(item) })) };
@@ -881,6 +894,7 @@ export class InventoryApplyService {
       state.doubts.map(({ host, reason, candidates }) => [host.id, reason, candidates]),
       state.groups.map(({ plan, ...group }) => [group.host.id, productKey(group), createdKind(group.target), group.of ? [targetKey(group.of.target), group.of.attach] : null, plan.writes.map((write) => [write.link_id, write.label, write.installed_version]), plan.fills.map((fill) => [fill.link_id, fill.number])]),
       written.map((system) => [system.host.id, system.label, system.installed_version]),
+      newSystems.map(({ host, target, version }) => [host.id, target && targetKey(target), version]),
       state.fields.filter(toFill).map(({ host, fills, taken }) => [host.id, fills, taken]),
       assigned.map((item) => [item.host.id, item.instance_id ?? [targetKey(shown(item)), deploymentIdentity(item.creates!)]]),
       state.drops.map(({ id }) => id),
@@ -925,6 +939,7 @@ export class InventoryApplyService {
       operating_systems: {
         written: written.length, unchanged: state.systems.filter((system) => system.state === 'unchanged').length,
         items: written.slice(0, ITEMS).map(({ host, label, installed_version }) => ({ server: assetOf(host)?.name ?? host.name, system: numbered(label, installed_version) })),
+        technologies: createdOf(ofSystems),
       },
       applications: {
         assigned: assigned.length,
@@ -938,6 +953,18 @@ export class InventoryApplyService {
       retired: { servers: state.retired.length, items: state.retired.slice(0, ITEMS).map(({ host_id, asset }) => ({ id: host_id, name: asset.name, asset })) },
       differences: new Set(open.map(({ key }) => key)).size,
     };
+  }
+
+  /** The technologies and the versions the operating systems to write add to the workspace. A record typed by hand that its entry of the catalog completes is not a new one. */
+  private async newSystems(mg: EntityManager, tenantId: string, systems: readonly System[]): Promise<Array<{ host: HostRow; name: string; target: SoftwareProduct | null; version: string | null }>> {
+    const adding = systems.flatMap(({ host, creates }) => (creates?.technology || creates?.version ? [{ host, ...creates }] : []));
+    if (adding.length === 0) return [];
+    const resolve = await this.names.resolver(mg, tenantId);
+    return adding.map(({ host, name, technology, version }) => {
+      const entry = technology === 'catalog' ? this.catalog.all().find((product) => product.name === name) : undefined;
+      const target: SoftwareProduct | null = !technology ? null : entry ? { kind: 'catalog', key: entry.key, name, editor: entry.editor } : { kind: 'new', name, editor: null };
+      return { host, name, target: target && !resolve(target).technology ? target : null, version };
+    });
   }
 
   // ==================== WRITING ====================
