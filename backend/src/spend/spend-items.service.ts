@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service';
 import { AllocationCalculatorService } from './allocation-calculator.service';
 import { SUMMARY_SCOPES, SummaryDeps, accountDisplayText } from './spend-summary.builder';
 import * as budgetList from './budget-list/budget-list.service';
+import type { BudgetLineRelationsContext } from './budget-line-relations';
 import type { BudgetListAccess } from './budget-list/budget-list.runtime';
 import type { AggregateSpec } from '../common/list-engine/list-aggregate';
 import { SpendBudgetOperationsService } from './spend-budget-operations.service';
@@ -369,14 +370,9 @@ export class SpendItemsService {
     return meta;
   }
 
-  /**
-   * The Relations tab badge: one statement instead of one request per relation. `technologies`: the
-   * caller reads the infrastructure (the technologies and the assets of the line's nature are
-   * counted for it only).
-   */
-  async relationCounts(id: string, opts?: { manager?: EntityManager; technologies?: boolean }) {
-    const mg = opts?.manager ?? this.repo.manager;
-    return countItemRelations(mg, this.nature, await this.findItem(id, mg), { technologies: opts?.technologies === true });
+  /** The Relations tab badge, counted for the person the tab is read for (`budgetLineRelationsContext`). */
+  async relationCounts(id: string, ctx: BudgetLineRelationsContext) {
+    return countItemRelations(ctx.manager, this.nature, await this.findItem(id, ctx.manager), ctx);
   }
 
   /** Per-year totals of the five columns for one item (multi-year trend chart). */

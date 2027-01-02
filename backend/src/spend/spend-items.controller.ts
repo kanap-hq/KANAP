@@ -1,7 +1,7 @@
 import { ImportRoute } from '../audit/security-events';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { canReadResource } from '../common/record-usages';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { budgetLineRelationsContext } from './budget-line-relations';
 import { CapexItemsService, SpendItemsService } from './spend-items.service';
 import { SpendItemsDeleteService } from './spend-items-delete.service';
 import { Response } from 'express';
@@ -236,7 +236,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.relationCounts(id, { manager: ctx.manager, technologies: canReadResource(ctx, 'infrastructure') });
+    return this.svc.relationCounts(id, await budgetLineRelationsContext(ctx));
   }
 
   @UseGuards(PermissionGuard)
