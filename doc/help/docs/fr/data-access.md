@@ -198,6 +198,8 @@ Pour une personne limitée, le budget et les contrats ne contiennent que ce que 
 
 **Lecture seule.** Une ligne ou un contrat visible en Lecture affiche « Lecture seule dans votre accès » en haut, sans commandes de modification.
 
+**Les noms des sociétés** restent visibles hors du budget et des contrats, par exemple dans la liste des sociétés proposées sur la fiche d'un site. Les lignes budgétaires et les contrats de ces sociétés suivent l'accès de la personne.
+
 **Liens vers des éléments cachés.**
 
 - Une ligne cachée apparaît par sa seule référence, comme `BL-12`, sans lien.

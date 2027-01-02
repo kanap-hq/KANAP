@@ -198,6 +198,8 @@ Para una persona limitada, el presupuesto y los contratos solo contienen lo que 
 
 **Solo lectura.** Una línea o un contrato visible en Lectura muestra «Solo lectura en su acceso» arriba, sin comandos de edición.
 
+**Los nombres de las empresas** siguen visibles fuera del presupuesto y de los contratos, por ejemplo en la lista de empresas que se ofrece en la ficha de una ubicación. Las líneas presupuestarias y los contratos de esas empresas siguen el acceso de la persona.
+
 **Enlaces a elementos ocultos.**
 
 - Una línea oculta aparece solo por su referencia, como `BL-12`, sin enlace.

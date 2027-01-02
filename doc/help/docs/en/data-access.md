@@ -198,6 +198,8 @@ For a limited person, the budget and the contracts hold only what their access c
 
 **Read only.** A line or a contract visible in Read shows "Read only in your access" at the top, without editing commands.
 
+**Company names** stay visible outside the budget and the contracts, for example in the list of companies offered on a location's page. The budget lines and contracts of those companies follow the person's access.
+
 **Links to hidden items.**
 
 - A hidden line shows by its reference only, such as `BL-12`, without a link.
