@@ -478,7 +478,7 @@ export function escapeMd(value: unknown, forTable = false): string {
     .replace(/\\/g, '\\\\')
     .replace(/\|/g, '\\|')
     .replace(/\*/g, '\\*')
-    .replace(/_/g, '\\_')
+    .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_')
     .replace(/`/g, '\\`')
     .replace(/#/g, '\\#')
     .replace(/\[/g, '\\[')

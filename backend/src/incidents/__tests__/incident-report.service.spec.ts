@@ -301,6 +301,9 @@ function testMarkdownLinkAndFenceEscaping() {
   assert.equal(escapeMd('[texte](https://example.com)').includes('[texte]'), false);
   assert.match(escapeMd('[texte](https://example.com)'), /\\\[texte\\\]/);
   assert.match(escapeMd('A & B'), /A &amp; B/);
+  // An underscore inside a word marks nothing up; escaped, it would cut the address of a link in two.
+  assert.equal(escapeMd('jean_paul@example.com', true), 'jean_paul@example.com');
+  assert.equal(escapeMd('_x_ __y__'), '\\_x\\_ \\_\\_y\\_\\_');
 
   const fences = escapeMd('para\n===\n---\n~~~\n- item\n1. numbered\n2) also\n    indented');
   assert.match(fences, /^\\===/m);
