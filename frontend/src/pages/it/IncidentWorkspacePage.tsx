@@ -751,6 +751,7 @@ export function IncidentWorkspacePage() {
         titleAutoEdit={isCreate}
         titleOnCancel={isCreate ? () => { void handleClose(); } : undefined}
         titleFocusRequest={titleCreation.focusRequest}
+        titleRequiredMessage={isCreate || creation.beingCreated ? t('common:creation.titleRequired') : undefined}
         isCreate={isCreate}
         forceDrawerOpen={isCreate}
         onSaveShortcut={() => { void flushAll(); }}

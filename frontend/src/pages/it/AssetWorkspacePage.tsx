@@ -1680,6 +1680,8 @@ function AssetWorkspaceRoute() {
           },
           refuse: (e, field) => refuseField(written.id, field, getApiErrorMessage(e, t, t('messages.saveAssetFailed'))),
         });
+        // Emptied meanwhile: the asset keeps the name it was created with, and one is asked for.
+        if (!title.current().trim()) refuseField(written.id, 'name', t('messages.nameRequired'));
         return {
           id: written.id,
           token: written.creation_token,

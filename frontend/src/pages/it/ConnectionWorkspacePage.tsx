@@ -444,6 +444,8 @@ export default function ConnectionWorkspacePage() {
             setRefusal((prev) => ({ fields: { ...prev?.fields, [place]: message }, id: saved.id }));
           },
         });
+        // Emptied meanwhile: the connection keeps the name it was created with, and one is asked for.
+        if (!title.current().trim()) setRefusal((prev) => ({ fields: { ...prev?.fields, name: t('messages.nameRequired') }, id: saved.id }));
         setCreateDirty(false);
         draftRef.current = EMPTY_CONNECTION;
         setDraft(EMPTY_CONNECTION);

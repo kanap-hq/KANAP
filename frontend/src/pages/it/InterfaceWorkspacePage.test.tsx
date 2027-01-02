@@ -111,6 +111,7 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       <h1>{props.title || props.titleFallback}</h1>
       <input
         aria-label="title"
+        data-required-message={props.titleRequiredMessage}
         defaultValue={props.title}
         onChange={(event) => props.onTitleDraftChange?.(event.target.value)}
         onBlur={(event) => props.onTitleSave?.(event.target.value)}
@@ -322,6 +323,8 @@ describe('InterfaceWorkspacePage (draft)', () => {
     }));
     expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    // A name emptied while the interface was written is still asked for.
+    expect(screen.getByLabelText('title')).toHaveAttribute('data-required-message', 'Name is required.');
 
     // Done ends the creation: back where it started, the interface kept.
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { describe, expect, it, vi } from 'vitest';
 import { createAppTheme } from '../../config/ThemeContext';
@@ -174,6 +174,72 @@ describe('EditableTitle', () => {
     rerender(titleIn('Billing'));
     expect(screen.getByRole('button', { name: LABEL })).toHaveTextContent('Billing');
     expect(next).toHaveFocus();
+  });
+
+  describe('typed over after it was sent', () => {
+    const titleIn = (value: string, onSave: (next: string) => void, error?: string) => (
+      <ThemeProvider theme={createAppTheme('light')}>
+        <EditableTitle value={value} fallback="New incident" canEdit autoEdit={!value} error={error} requiredMessage="Required" onSave={onSave} />
+        <input aria-label="next field" />
+      </ThemeProvider>
+    );
+    /** The name sent, then typed over, then `leave`; the value sent first arrives. */
+    function typeOver(text: string, leave: (input: HTMLElement) => void) {
+      const create = vi.fn();
+      const rename = vi.fn();
+      const { rerender } = render(titleIn('', create));
+      const input = screen.getByRole('textbox', { name: 'New incident' });
+      fireEvent.change(input, { target: { value: 'Billing' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.change(input, { target: { value: text } });
+      leave(input);
+      rerender(titleIn('Billing', rename));
+      return { create, rename };
+    }
+    const toNextField = () => act(() => screen.getByRole('textbox', { name: 'next field' }).focus());
+
+    it('renames the record with the name left in the field', () => {
+      const { create, rename } = typeOver('Payments', toNextField);
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(rename.mock.calls).toEqual([['Payments']]);
+      expect(screen.getByRole('button', { name: LABEL })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: 'next field' })).toHaveFocus();
+    });
+
+    it('renames the record with the name given again by Enter', () => {
+      const { rename } = typeOver('Payments', (input) => fireEvent.keyDown(input, { key: 'Enter' }));
+      expect(rename.mock.calls).toEqual([['Payments']]);
+    });
+
+    it('asks for the name emptied, without taking the focus back', () => {
+      const { rename } = typeOver('', toNextField);
+      expect(screen.getByRole('alert')).toHaveTextContent('Required');
+      expect(rename).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox', { name: 'next field' })).toHaveFocus();
+    });
+
+    it('waits for the person who still types, and saves nothing for the same name', () => {
+      const { rename } = typeOver('Pay', () => undefined);
+      expect(rename).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue('Pay')).toHaveFocus();
+      cleanup();
+      expect(typeOver('Billing', toNextField).rename).not.toHaveBeenCalled();
+    });
+
+    it('forgets what was typed over a name refused: the record takes the name given after', () => {
+      const onSave = vi.fn();
+      const { rerender } = render(titleIn('', onSave));
+      const input = screen.getByRole('textbox', { name: 'New incident' });
+      fireEvent.change(input, { target: { value: 'Billing' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      fireEvent.change(input, { target: { value: 'Bill' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      rerender(titleIn('', onSave, 'Taken'));
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onSave.mock.calls).toEqual([['Billing'], ['Bill'], ['Bill']]);
+      rerender(titleIn('Billing suite', onSave));
+      expect(onSave).toHaveBeenCalledTimes(3);
+    });
   });
 
   it('keeps a name still to give in the field on a blur, wherever the focus goes, and sends nothing', () => {

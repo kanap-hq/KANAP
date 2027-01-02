@@ -232,6 +232,8 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
 
   // ----- Autosave: every field saves itself; typed values after a pause, the rest at once -----
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  // The contract just created whose name was emptied while it was written: a name is asked for until one is typed.
+  const [nameMissingOn, setNameMissingOn] = React.useState<string | null>(null);
   const registry = useAutosaveRegistry();
   const autosave = useAutosave({
     onError: (e) => setSaveError(autosaveErrorMessage(e, t, t('contracts.messages.saveFailed'))),
@@ -450,10 +452,11 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
     post: async () => {
       const draft = formRef.current;
       if (!draft) return null;
+      const name = creationTitle.current().trim();
       setSaveError(null);
       try {
         const { data: created } = await api.post<{ id: string; item_number?: number | null; creation_token: string }>('/contracts', {
-          name: creationTitle.current().trim(),
+          name,
           supplier_id: draft.supplier_id,
           company_id: draft.company_id,
           ...(draft.cost_center_id ? { cost_center_id: draft.cost_center_id } : {}),
@@ -475,9 +478,15 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
         const createdRef = contractReference(created);
         await queryClient.fetchQuery({ queryKey: contractKey(createdRef ?? created.id), queryFn: () => fetchContract(created.id) }).catch(() => undefined);
         const now = formRef.current;
-        const late = now ? changedFields(draft, now, DRAFT_FIELDS) as ContractPatch | null : null;
-        if (late && patchBuffer.add(created.id, late)) autosave.schedule(flushPending);
-        setForm((prev) => (prev ? { ...prev, id: created.id, name: creationTitle.current().trim() } : prev));
+        // A name emptied meanwhile is asked for, and the contract keeps the one it was created with.
+        const nameNow = creationTitle.current().trim();
+        setNameMissingOn(nameNow ? null : created.id);
+        const late: ContractPatch = {
+          ...(now ? changedFields(draft, now, DRAFT_FIELDS) as ContractPatch | null : null),
+          ...(nameNow && nameNow !== name ? { name: nameNow } : {}),
+        };
+        if (Object.keys(late).length > 0 && patchBuffer.add(created.id, late)) autosave.schedule(flushPending);
+        setForm((prev) => (prev ? { ...prev, id: created.id, name: nameNow || name } : prev));
         return {
           id: created.id,
           token: created.creation_token,
@@ -551,6 +560,8 @@ function ContractEditor({ id, tab }: { id: string; tab: TabKey }) {
         {...(isCreate ? creationTitle.shellProps : {
           title: form?.name ?? '',
           canEditTitle: editable,
+          titleError: form && nameMissingOn === form.id ? t('contracts.messages.nameRequired') : null,
+          onTitleDraftChange: () => setNameMissingOn(null),
           onTitleSave: (next: string) => { if (form && next !== form.name) void patchNow({ name: next }); },
         })}
         itemReference={reference}

@@ -12,6 +12,7 @@ import api from '../../api';
 import { stateOf } from './documentTestSupport';
 import KnowledgeWorkspacePage from './KnowledgeWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // Creation at the title (lot V4): the title committed on the new page creates the document with
 // what the former Save sent and moves to it, ready to write; "Cancel" deletes it while the person
@@ -207,6 +208,22 @@ describe('Document creation at the title', () => {
     expect(screen.queryByText('workspace.actions.publish')).toBeNull();
     expect(screen.queryByText('workspace.actions.requestReview')).toBeNull();
     expect(mocked.post.mock.calls.filter(([url]) => String(url).endsWith('/locks'))).toEqual([]);
+  });
+
+  it('saves on the new document the title given while it was written', async () => {
+    renderPage(['/knowledge/new?library=runbooks']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, 'Another name');
+    await waitFor(() => expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith(expect.stringContaining('/knowledge/'), expect.objectContaining({ title: 'Another name' }), expect.anything()), { timeout: 5000 });
+    expect(mocked.post.mock.calls.filter(([url]) => url === '/knowledge')).toHaveLength(1);
+  });
+
+  it('asks for a title when it is emptied while the document is written, and keeps the one sent', async () => {
+    renderPage(['/knowledge/new?library=runbooks']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, '');
+    await waitFor(() => expect(location()).toBe('/knowledge/DOC-9?library=runbooks&allLibraries=0'));
+    await screen.findByText('common:creation.titleRequired');
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('creates from a template with its content and type', async () => {

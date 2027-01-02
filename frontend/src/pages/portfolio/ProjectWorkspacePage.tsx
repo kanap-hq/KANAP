@@ -411,6 +411,8 @@ export default function ProjectWorkspacePage() {
       queryClient.setQueriesData({ queryKey: ['portfolio-project', id] }, (old: any) => (
         old ? { ...old, ...patch } : old
       ));
+      // A read still under way (a project just created loads) may come with the former value.
+      if (queryClient.isFetching({ queryKey: ['portfolio-project', id] })) void queryClient.invalidateQueries({ queryKey: ['portfolio-project', id] });
       queryClient.invalidateQueries({ queryKey: ['portfolio-projects'] });
       // The planned dates (Timeline tab) and the IT lead change the costs, which the Costs tab reads.
       queryClient.invalidateQueries({ queryKey: ['portfolio-costs'] });
@@ -935,6 +937,7 @@ export default function ProjectWorkspacePage() {
         titleAutoEdit={isCreate}
         titleOnCancel={isCreate ? () => { void closeWorkspace(); } : undefined}
         titleFocusRequest={titleCreation.focusRequest}
+        titleRequiredMessage={isCreate || creation.beingCreated ? t('common:creation.titleRequired') : undefined}
         isCreate={isCreate}
         nav={!isCreate && total > 0 ? {
           currentIndex: index + 1,

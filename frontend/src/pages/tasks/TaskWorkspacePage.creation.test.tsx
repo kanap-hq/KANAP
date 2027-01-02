@@ -13,6 +13,7 @@ import { clearCreationFieldFocus } from '../../components/workspace/creation/cre
 import api from '../../api';
 import TaskWorkspacePage from './TaskWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // Creation at the title (lot V4): the title committed in the header creates the task through the
 // route of its relation, with the defaults of the former creation form; the page moves to it with
@@ -242,6 +243,22 @@ describe('Task creation at the title', () => {
 
     fireEvent.keyDown(edge, { key: 'ArrowLeft' });
     expect(screen.getByTestId('properties-panel-frame').style.getPropertyValue('--properties-panel-width')).toBe('296px');
+  });
+
+  it('saves on the new task the title given while it was written', async () => {
+    renderPage(['/portfolio/tasks/new/overview']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, 'Another name');
+    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith(expect.stringContaining('task-new'), expect.objectContaining({ title: 'Another name' })));
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a title when it is emptied while the task is written, and keeps the one sent', async () => {
+    renderPage(['/portfolio/tasks/new/overview']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, '');
+    await waitFor(() => expect(location()).toBe('/portfolio/tasks/T-9/overview'));
+    await screen.findByText('common:creation.titleRequired');
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('takes Ctrl+S as Create: the empty title is asked for, nothing created', async () => {

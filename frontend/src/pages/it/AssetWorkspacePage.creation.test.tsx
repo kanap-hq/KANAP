@@ -11,6 +11,7 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import api from '../../api';
 import AssetWorkspacePage from './AssetWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // An asset is born complete (lot L3b of 26.11.9): its title, its type and its site are open on the
 // new page, the rest is dimmed; nothing is written until the three are given, in any order, then one
@@ -367,6 +368,16 @@ describe('An asset born complete', () => {
     expect(screen.queryByTestId('creation-preview')).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
     expect(screen.getByRole('button', { name: TITLE })).toHaveTextContent('Web 1');
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
+  it('asks for a name when it is emptied while the asset is written, and keeps the one sent', async () => {
+    await startNewAsset();
+    await typeTitle('Web 1');
+    await pickType();
+    await typeOverTitleWhileWritten(mocked.post, async () => pickSite(), '');
+    await waitFor(() => expect(location()).toBe('/it/assets/AST-7/overview'));
+    await screen.findByText('messages.nameRequired');
     expect(mocked.patch).not.toHaveBeenCalled();
   });
 

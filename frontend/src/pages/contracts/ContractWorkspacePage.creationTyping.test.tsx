@@ -160,6 +160,44 @@ describe('ContractWorkspacePage typing while the contract is created', () => {
     await until(() => { if (!mocked.patch.mock.calls.some(([url, body]) => url === '/contracts/c-new' && body?.notes === 'Signed by the CIO')) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
   });
 
+  /** The contract answers with the name it was last given. */
+  function storeNames() {
+    let name = STORED.name;
+    const read = mocked.get.getMockImplementation() as (url: string) => Promise<unknown>;
+    mocked.get.mockImplementation(async (url: string) => (
+      url === '/contracts/c-new' || url === '/contracts/CTR-7' ? { data: { ...STORED, name } } : read(url)
+    ));
+    mocked.patch.mockImplementation(async (_url: string, body: { name?: string }) => {
+      name = body.name ?? name;
+      return { data: { ...STORED, name } };
+    });
+  }
+
+  it('saves on the new contract the name given while it was written', async () => {
+    storeNames();
+    const { finish } = await startWrite();
+    const title = screen.getByRole('textbox', { name: TITLE_FIELD });
+    fireEvent.change(title, { target: { value: 'Oracle licences' } });
+    fireEvent.blur(title);
+    await finish();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/contracts/CTR-7/overview'));
+    await until(() => { if (!mocked.patch.mock.calls.some(([url, body]) => url === '/contracts/c-new' && body?.name === 'Oracle licences')) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+    await until(() => { screen.getByDisplayValue('Oracle licences'); });
+  });
+
+  it('asks for a name when it is emptied while the contract is written, and keeps the name sent', async () => {
+    storeNames();
+    const { finish } = await startWrite();
+    const title = screen.getByRole('textbox', { name: TITLE_FIELD });
+    fireEvent.change(title, { target: { value: '' } });
+    fireEvent.blur(title);
+    await finish();
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/ops/contracts/CTR-7/overview'));
+    await until(() => { screen.getByText('contracts.messages.nameRequired'); });
+    expect(mocked.patch.mock.calls.filter(([, body]) => body && 'name' in body)).toEqual([]);
+  });
+
   it('keeps the amount typed while the contract is written, shows it and saves it on the new contract', async () => {
     let answer: (value: unknown) => void = () => undefined;
     mocked.post.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));

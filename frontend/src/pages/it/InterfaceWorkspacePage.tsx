@@ -955,7 +955,7 @@ export default function InterfaceWorkspacePage() {
         // The name left in the title goes to the draft; leaving the page does not write it.
         onTitleBlurDraft={isCreate ? handleTitleSave : undefined}
         onTitleDraftChange={isCreate ? (draft) => { if (draft.trim()) setCreateTitleError(null); } : undefined}
-        titleRequiredMessage={isCreate && canManage ? t('messages.nameRequired') : undefined}
+        titleRequiredMessage={(isCreate || creation.beingCreated) && canManage ? t('messages.nameRequired') : undefined}
         titleError={isCreate ? createTitleError : null}
         titleAutoEdit={isCreate && canManage}
         titleOnCancel={isCreate ? () => { void closeWorkspace(); } : undefined}

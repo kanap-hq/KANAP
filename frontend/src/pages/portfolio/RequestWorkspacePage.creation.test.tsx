@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@mui/material/styles';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -11,6 +11,7 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import api from '../../api';
 import RequestWorkspacePage from './RequestWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // Creation at the title (lot 1b): the name committed in the header creates the request with the
 // classification defaults, the page moves to it with every tab open, and "Cancel creation"
@@ -180,6 +181,45 @@ describe('Request creation at the title', () => {
     renderPage(['/portfolio/requests/new/summary']);
     await createDataPlatform();
     await waitFor(() => expect(screen.getByLabelText('purpose editor')).toHaveFocus());
+  });
+
+  it('saves on the new request the title given while it was written', async () => {
+    renderPage(['/portfolio/requests/new/summary']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, 'Another name');
+    await waitFor(() => expect(location()).toBe('/portfolio/requests/REQ-9/summary'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/portfolio/requests/REQ-9', expect.objectContaining({ name: 'Another name' })));
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps showing that title when the request read on arrival answers late, with the one sent', async () => {
+    renderPage(['/portfolio/requests/new/summary']);
+    const read = mocked.get.getMockImplementation()!;
+    let late: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => { late = resolve; });
+    let saved = false;
+    mocked.patch.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      saved = true;
+      return { data: {} } as never;
+    });
+    mocked.get.mockImplementation(async (url: string) => {
+      if (url !== '/portfolio/requests/REQ-9') return read(url);
+      if (saved) return { data: { ...detail, name: 'Another name' } } as never;
+      await answered;
+      return { data: detail } as never;
+    });
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, 'Another name');
+    await waitFor(() => expect(saved).toBe(true));
+    await act(async () => { late(); await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(screen.getByRole('button', { name: TITLE })).toHaveTextContent('Another name');
+  });
+
+  it('asks for a title when it is emptied while the request is written, and keeps the one sent', async () => {
+    renderPage(['/portfolio/requests/new/summary']);
+    await typeOverTitleWhileWritten(mocked.post, commitTitle, '');
+    await waitFor(() => expect(location()).toBe('/portfolio/requests/REQ-9/summary'));
+    await screen.findByText('common:creation.titleRequired');
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('takes Ctrl+S as Create: the empty title is asked for, nothing created', async () => {

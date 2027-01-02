@@ -379,14 +379,18 @@ export default function RequestWorkspacePage() {
     }
 
     setSaveError(null);
+    const requestKey = ['portfolio-request', id, requestInclude];
+    const shown = queryClient.getQueryData(requestKey);
     try {
       await track(api.patch(`/portfolio/requests/${id}`, patch));
+      // Read meanwhile (a request just created loads), it may have come with the former value.
+      if (queryClient.isFetching({ queryKey: requestKey }) || queryClient.getQueryData(requestKey) !== shown) void refetch();
       queryClient.invalidateQueries({ queryKey: ['portfolio-requests'] });
     } catch (error) {
       setSaveError(getApiErrorMessage(error, t, t('portfolio:workspace.request.messages.savePanelFailed')));
       await refetch();
     }
-  }, [canManage, id, isCreate, queryClient, refetch, t, track]);
+  }, [canManage, id, isCreate, queryClient, refetch, requestInclude, t, track]);
 
   const handleAddDependency = React.useCallback(async (target: DependencyTarget) => {
     const requestId = form?.id;
@@ -963,6 +967,7 @@ export default function RequestWorkspacePage() {
         titleAutoEdit={isCreate}
         titleOnCancel={isCreate ? () => { void closeWorkspace(); } : undefined}
         titleFocusRequest={titleCreation.focusRequest}
+        titleRequiredMessage={isCreate || creation.beingCreated ? t('common:creation.titleRequired') : undefined}
         isCreate={isCreate}
         nav={!isCreate && total > 0 ? {
           currentIndex: index + 1,

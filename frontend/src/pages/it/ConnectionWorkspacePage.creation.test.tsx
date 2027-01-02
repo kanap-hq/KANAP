@@ -12,6 +12,7 @@ import api from '../../api';
 import { isLeaveGuarded } from '../../hooks/leaveGuard';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // A connection is born complete (lot L3c): the new page is a draft whose topology, ends and
 // protocols are open beside the title; nothing is written until the name, the ends and a protocol
@@ -250,6 +251,23 @@ describe('Connection born complete', () => {
     await screen.findByRole('button', { name: TITLE });
     expect(mocked.patch).not.toHaveBeenCalled();
     expect(connectionPosts()).toHaveLength(1);
+  });
+
+  it.each(['Another name', ''])('keeps the title typed over while the connection is written ("%s")', async (text) => {
+    await typeName();
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => ({ data: { ...detail, ...(body as object) } }) as never);
+    await typeOverTitleWhileWritten(mocked.post, async () => {
+      click('workspace.connection.layers.source web');
+      click('workspace.connection.layers.destination internet');
+      click('add https');
+    }, text);
+    await waitFor(() => expect(location()).toBe('/it/connections/CONN-7/overview'));
+    if (text) {
+      expect(mocked.patch).toHaveBeenCalledWith('/connections/conn-new', { name: text });
+      return;
+    }
+    await screen.findByText('messages.nameRequired');
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('puts the cursor in the description of the connection its last required field wrote', async () => {

@@ -91,6 +91,8 @@ interface TaskDetailHeaderProps {
   titleToGive?: boolean;
   titleError?: string | null;
   titleFocusRequest?: number;
+  /** Shown under the title emptied on a task being created, which keeps the one it has. */
+  titleRequiredMessage?: string;
   onTitleDraftChange?: (draft: string) => void;
   /** Escape in the empty title of the new page. */
   onTitleCancel?: () => void;
@@ -143,6 +145,7 @@ export default function TaskDetailHeader({
   titleToGive = false,
   titleError,
   titleFocusRequest,
+  titleRequiredMessage,
   onTitleDraftChange,
   onTitleCancel,
 }: TaskDetailHeaderProps) {
@@ -291,6 +294,7 @@ export default function TaskDetailHeader({
                   emphasizeEmpty={titleToGive}
                   error={titleError}
                   focusRequest={titleFocusRequest}
+                  requiredMessage={titleRequiredMessage}
                   onDraftChange={onTitleDraftChange}
                   onCancel={onTitleCancel}
                   onSave={(next) => {
