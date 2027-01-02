@@ -19,7 +19,7 @@ const post = vi.fn();
 const get = vi.fn();
 const del = vi.fn();
 const patch = vi.mocked(api).patch;
-const auth = vi.hoisted(() => ({ admin: true }));
+const auth = vi.hoisted(() => ({ admin: true, processes: true }));
 vi.mock('../../api', () => ({
   default: {
     get: (...args: any[]) => get(...args),
@@ -30,7 +30,7 @@ vi.mock('../../api', () => ({
 }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'acme' }) }));
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ hasLevel: (_resource: string, level: string) => level !== 'admin' || auth.admin }),
+  useAuth: () => ({ hasLevel: (resource: string, level: string) => (resource === 'business_processes' ? auth.processes : level !== 'admin' || auth.admin) }),
 }));
 // What prev/next is asked for, render after render.
 const navCalls = vi.hoisted(() => [] as Array<Record<string, unknown>>);
@@ -711,6 +711,29 @@ describe('InterfaceWorkspacePage delete', () => {
     // Back on the list with its search and its selection, not the state of another screen.
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/it/interfaces?sort=bindings_count%3ADESC&q=orders&environment=qa&cross_environment=true'));
     expect(screen.getByTestId('where')).not.toHaveTextContent('legs_');
+  });
+
+  it('walks prev/next on the filters the list keeps: the process only for its readers', async () => {
+    const process = { business_process_id: { filterType: 'set', values: ['bp-1'] } };
+    const lifecycle = { lifecycle: { filterType: 'set', values: ['active'] } };
+    const filtersOf = (model: object) => JSON.stringify(model);
+    try {
+      for (const [processes, model, expected] of [
+        [true, { ...process, ...lifecycle }, filtersOf({ ...process, ...lifecycle })],
+        [false, { ...process, ...lifecycle }, filtersOf(lifecycle)],
+        [false, process, null],
+        [false, lifecycle, filtersOf(lifecycle)],
+      ] as Array<[boolean, object, string | null]>) {
+        auth.processes = processes;
+        navCalls.length = 0;
+        renderRecord(`/it/interfaces/int-1/overview?filters=${encodeURIComponent(filtersOf(model))}`);
+        await screen.findByRole('button', { name: 'Delete' });
+        expect(navCalls[navCalls.length - 1].filters, filtersOf(model)).toBe(expected);
+        cleanup();
+      }
+    } finally {
+      auth.processes = true;
+    }
   });
 
   it('deletes an interface with no bindings and returns to the list', async () => {

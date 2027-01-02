@@ -511,6 +511,8 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     if (follow && companyId) void dropDraftAccountOffChart(companyId);
   }, [currentDraft, dropDraftAccountOffChart, editDraft, followCostCenter]);
 
+  const { profile, hasLevel, dataAccess } = useAuth();
+
   // List context for prev/next + return navigation.
   // The list's sort, '' for the default one: prev/next and the list then use the current default.
   const budgetColumns = useBudgetColumns();
@@ -518,9 +520,10 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   // on another dimension falls back there, and here too.
   const analyticsAxes = useAnalyticsAxes({ scope: nature });
   const listAxes = useAnalyticsAxes({ scope: null });
+  const canReadContracts = hasLevel('contracts', 'reader');
   const isListField = React.useMemo(
-    () => budgetListFieldPredicate(listAxes.enabled.map((axis) => axis.id)),
-    [listAxes],
+    () => budgetListFieldPredicate(listAxes.enabled.map((axis) => axis.id), canReadContracts),
+    [canReadContracts, listAxes],
   );
   // Filters saved as a context (`ctx`: a link opened in a new tab, a reload) are read first.
   const listFilters = useListFilters(searchParams, storedListContext);
@@ -569,7 +572,6 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
   // ----- Autosave (overview metadata / drawer / notes / title) -----
   const dialogs = useKanapDialogs();
   const autosaveRegistry = useAutosaveRegistry();
-  const { profile, hasLevel, dataAccess } = useAuth();
   // A budget reader sees the line with no field, menu or tab control that writes; so does a person
   // whose data access leaves this line read only (`editable: false`, absent for unscoped persons).
   const lineEditable = isCreate || data?.editable !== false;

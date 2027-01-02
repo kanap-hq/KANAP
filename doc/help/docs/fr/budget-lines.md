@@ -114,7 +114,7 @@ La liste (dans **Budget > Lignes budgétaires**) contient les lignes OPEX et CAP
 
 **Colonnes supplémentaires** (masquées par défaut, activez-les via le sélecteur de colonnes) :
 
-- **Contrat** : Le nom du dernier contrat lié (ouvre l'espace de travail du Contrat)
+- **Contrat** : Le nom du dernier contrat lié (ouvre l'espace de travail du Contrat). Sans la lecture des contrats, une ligne qui en a un affiche **Contrat hors de votre accès**, et la colonne n'a ni filtre ni tri
 - **Ventilation** : Le libellé de la méthode de ventilation pour l'année en cours (ouvre l'onglet **Ventilations**)
 - **Tâche** : Le titre de la dernière tâche (ouvre l'onglet **Vue d'ensemble**, où se trouve le panneau des tâches)
 - **Colonnes de montants** : Chaque colonne budgétaire affichée pour A-1, A, A+1 et A+2, sous les noms choisis par votre organisation. L'en-tête indique la colonne, l'année par rapport à aujourd'hui et l'année civile, par exemple **Révision A+1 (2027)**. Les colonnes masquées ne sont pas proposées

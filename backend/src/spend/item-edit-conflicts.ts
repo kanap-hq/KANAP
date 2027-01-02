@@ -92,7 +92,10 @@ export function itemEditedFields(
   return fields;
 }
 
-/** The table each id field names, and the label the pickers show for it. Expressions are constants. */
+/**
+ * The table each id field names, and the label the pickers show for it. Expressions are constants.
+ * `contract_id` has none: no screen writes it, and a contract is named to its readers only.
+ */
 const LABEL_SOURCES: Record<string, { table: string; label: string }> = {
   supplier_id: { table: 'suppliers', label: 'name' },
   paying_company_id: { table: 'companies', label: 'name' },
@@ -100,7 +103,6 @@ const LABEL_SOURCES: Record<string, { table: string; label: string }> = {
   owner_it_id: { table: 'users', label: `COALESCE(NULLIF(trim(concat_ws(' ', NULLIF(trim(first_name), ''), NULLIF(trim(last_name), ''))), ''), email)` },
   owner_business_id: { table: 'users', label: `COALESCE(NULLIF(trim(concat_ws(' ', NULLIF(trim(first_name), ''), NULLIF(trim(last_name), ''))), ''), email)` },
   project_id: { table: 'portfolio_projects', label: 'name' },
-  contract_id: { table: 'contracts', label: 'name' },
   cost_center_id: { table: 'cost_centers', label: `code || ' · ' || name` },
   [ANALYTICS_FIELD_PREFIX]: { table: 'analytics_categories', label: 'name' },
 };

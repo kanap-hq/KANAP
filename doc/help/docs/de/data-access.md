@@ -198,6 +198,8 @@ Für eine begrenzte Person enthalten Budget und Verträge nur, was ihr Zugriff a
 
 **Schreibgeschützt.** Eine mit Lesen sichtbare Zeile oder ein solcher Vertrag zeigt oben „Schreibgeschützt in Ihrem Zugriff“, ohne Bearbeitungsbefehle.
 
+**Die Namen der Unternehmen** bleiben außerhalb von Budget und Verträgen sichtbar, zum Beispiel in der Liste der Unternehmen, die auf der Seite eines Standorts zur Auswahl stehen. Die Budgetzeilen und Verträge dieser Unternehmen folgen dem Zugriff der Person.
+
 **Links zu verborgenen Elementen.**
 
 - Eine verborgene Zeile erscheint nur mit ihrer Referenz, etwa `BL-12`, ohne Link.

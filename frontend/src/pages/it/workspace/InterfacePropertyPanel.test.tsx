@@ -10,7 +10,8 @@ vi.mock('react-i18next', () => {
   return { useTranslation: () => translation, initReactI18next: { type: '3rdParty', init: () => {} } };
 });
 vi.mock('../../../api', () => ({ default: { get: vi.fn() } }));
-vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'me' }, hasLevel: () => true }) }));
+const auth = vi.hoisted(() => ({ processes: true }));
+vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ profile: { id: 'me' }, hasLevel: (module: string) => module !== 'business_processes' || auth.processes }) }));
 vi.mock('../../../hooks/useApplicationClassificationCatalog', () => ({
   default: () => ({ data: { dataClasses: [], businessCriticalityLevels: [] } }),
 }));
@@ -26,7 +27,7 @@ vi.mock('../../../hooks/useItOpsEnumOptions', () => ({
   useItOpsEnumOptions: () => enumOptions,
 }));
 vi.mock('../../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
-vi.mock('../../../components/fields/BusinessProcessSelect', () => ({ default: () => null }));
+vi.mock('../../../components/fields/BusinessProcessSelect', () => ({ default: () => <div data-testid="process-picker" /> }));
 // The owners picker stands for itself: it shows the names it is given.
 vi.mock('../../../components/fields/TeamMemberMultiSelect', () => ({
   default: ({ label, value }: { label: string; value: Array<{ user_display_name?: string }> }) => (
@@ -43,12 +44,12 @@ const PEOPLE: Record<string, { id: string; first_name: string; last_name: string
   'u-2': { id: 'u-2', first_name: 'Marc', last_name: 'Zola' },
 };
 
-function panel(owners: Array<{ user_id: string; owner_type: 'business' | 'it' }>) {
+function panel(owners: Array<{ user_id: string; owner_type: 'business' | 'it' }>, extra: Record<string, unknown> = {}) {
   return (
     <InterfacePropertyPanel
       canManage
       isCreate={false}
-      data={{ id: 'int-1', owners, companies: [], data_residency: [] } as never}
+      data={{ id: 'int-1', owners, companies: [], data_residency: [], ...extra } as never}
       onPatch={async () => undefined}
       onReplaceCompanies={async () => undefined}
       onReplaceDataResidency={async () => undefined}
@@ -59,6 +60,7 @@ function panel(owners: Array<{ user_id: string; owner_type: 'business' | 'it' }>
 
 describe('InterfacePropertyPanel', () => {
   beforeEach(() => {
+    auth.processes = true;
     enumOptions.byField = {};
     apiGet.mockReset();
     apiGet.mockImplementation(async (url: string, config?: { params?: Record<string, unknown> }) => {
@@ -87,6 +89,21 @@ describe('InterfacePropertyPanel', () => {
     view.rerender(wrap(panel([{ user_id: 'u-2', owner_type: 'business' }])));
     expect(screen.getByTestId('it:workspace.interface.fields.businessOwners')).toHaveTextContent('Marc Zola');
     expect(apiGet.mock.calls.filter(([url]) => url === '/users/lookup')).toHaveLength(2);
+  });
+
+  it('offers the business process to its readers, and only says that one is set to the others', () => {
+    const wrap = (ui: React.ReactElement) => (
+      <QueryClientProvider client={new QueryClient()}><ThemeProvider theme={createAppTheme('light')}>{ui}</ThemeProvider></QueryClientProvider>
+    );
+    const view = render(wrap(panel([])));
+    expect(screen.getByTestId('process-picker')).toBeInTheDocument();
+    auth.processes = false;
+    view.rerender(wrap(panel([], { business_process_hidden: true })));
+    expect(screen.queryByTestId('process-picker')).toBeNull();
+    expect(screen.getByText('common:selects.valueUnavailable')).toBeInTheDocument();
+    view.rerender(wrap(panel([])));
+    expect(screen.queryByText('common:selects.valueUnavailable')).toBeNull();
+    expect(screen.getByText('common:selects.notSet')).toBeInTheDocument();
   });
 
   it('an owner who can no longer be read says so instead of loading for ever', async () => {

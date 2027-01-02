@@ -13,10 +13,10 @@ vi.mock('react-i18next', () => {
 vi.mock('../../api', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../../i18n/useLocale', () => ({ useLocale: () => 'en' }));
 vi.mock('../../tenant/TenantContext', () => ({ useTenant: () => ({ tenantSlug: 'test' }) }));
-const auth = vi.hoisted(() => ({ level: 'admin', limited: false, tasks: true }));
+const auth = vi.hoisted(() => ({ level: 'admin', limited: false, tasks: true, contracts: true }));
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({
   profile: { id: 'u-1' },
-  hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
+  hasLevel: (resource: string, level: string) => (resource !== 'tasks' || auth.tasks) && (resource !== 'contracts' || auth.contracts) && ['reader', 'member', 'manager', 'admin'].indexOf(level) <= ['reader', 'member', 'manager', 'admin'].indexOf(auth.level),
   dataAccess: auth.limited ? { available: true, mode: 'limited', nodes: [], modules: ['budget'] } : null,
 }) }));
 const header = vi.hoisted(() => ({ props: null as any }));
@@ -194,6 +194,7 @@ describe('BudgetListPage', () => {
     auth.level = 'admin';
     auth.limited = false;
     auth.tasks = true;
+    auth.contracts = true;
     dialogs.bulk = dialogs.import = dialogs.export = dialogs.edit = dialogs.align = null;
     grid.mockReset();
     get.mockReset();
@@ -799,6 +800,34 @@ describe('BudgetListPage', () => {
     );
     expect(screen.getByText('contracts.outsideYourAccess')).toBeInTheDocument();
     expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('filters and sorts on the contract only for a person who reads the contracts', async () => {
+    await renderPage();
+    expect(column('contract_name')).not.toHaveProperty('filter');
+    expect(column('contract_name')).not.toHaveProperty('sortable');
+    cleanup();
+    grid.mockClear();
+    auth.contracts = false;
+    await renderPage();
+    expect(column('contract_name')).toMatchObject({ filter: false, sortable: false });
+  });
+
+  it('opens whole for a person who does not read the contracts when the address or the tab keeps a filter and a sort on them', async () => {
+    auth.contracts = false;
+    const filters = JSON.stringify({ contract_name: { filterType: 'set', values: ['Zephyr'] }, currency: { filterType: 'set', values: ['EUR'] } });
+    const kept = { currency: { filterType: 'set', values: ['EUR'] } };
+    await renderPage(`/ops/budget?${new URLSearchParams({ sort: 'contract_name:ASC', filters })}`);
+    const address = () => new URLSearchParams(location.search);
+    expect(address().get('sort')).toBeNull();
+    expect(JSON.parse(address().get('filters')!)).toEqual(kept);
+    expect(lastProps().initialState?.filter?.filterModel).toEqual(kept);
+    cleanup();
+    grid.mockClear();
+    window.sessionStorage.setItem('budget-list-context', JSON.stringify({ sort: 'latest_contract_name:DESC', filters: JSON.stringify({ contract_name: { filterType: 'set', values: ['Zephyr'] } }) }));
+    await renderPage();
+    expect(address().get('sort')).toBeNull();
+    expect(address().get('filters')).toBeNull();
   });
 
   it('translates the allocation column and its filter, and keeps the server values', async () => {

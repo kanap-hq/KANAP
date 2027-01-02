@@ -1,7 +1,10 @@
 import { EntityManager } from 'typeorm';
+import { applicationParticipantCondition, projectParticipantCondition } from '../auth/business-contributor-scope';
+import { binder } from '../common/relations/related-objects';
 import { deriveStatusFromDisabledAt, StatusState } from '../common/status';
 import type { CostCenterKind } from '../cost-centers/cost-center.entity';
 import { AmountScope } from './amounts-write.util';
+import type { BudgetLineRelationKind, BudgetLineRelationsContext } from './budget-line-relations';
 import { linkedLineOf } from './budget-nature';
 import { kindAnd, RECORD_KINDS } from '../technologies/software-kind';
 
@@ -133,72 +136,58 @@ function costCenterReference(raw: Record<string, any>): CostCenterReference {
   };
 }
 
-export type ItemRelationCounts = {
-  contracts: number;
-  applications: number;
-  /**
-   * Technologies linked to the line: counted, and in `total`, for a caller who reads the
-   * infrastructure only (null otherwise).
-   */
-  technologies: number | null;
-  /**
-   * Assets linked to the line, of the line's nature (`asset_spend_items`): counted, and in
-   * `total`, for a caller who reads the infrastructure only (null otherwise). The same read as
-   * the technologies.
-   */
-  assets: number | null;
-  projects: number;
+/** A linked family has no number (null) for a caller who does not read its module. */
+export type ItemRelationCounts = Record<BudgetLineRelationKind, number | null> & {
   links: number;
   attachments: number;
   total: number;
 };
 
 /**
- * The counts the Relations tab lists: links to rows that exist (the lists join
- * their target), the line's websites and attachments. `technologies`: the caller
- * reads the infrastructure, so the tab shows its Technologies section and its Assets
- * section. Both are null, and out of `total`, otherwise.
+ * The tab badge: what the Relations tab lists to the same person (`readBudgetLineRelations`), from
+ * the same context. Each family joins its target, under its module's read and a Business
+ * Contributor's participation; one the person does not read is null and out of `total`. The line's
+ * websites and attachments show to every reader of the line. In one statement.
  */
 export async function countItemRelations(
   manager: EntityManager,
   scope: AmountScope,
   item: { id: string; tenant_id: string },
-  opts: { technologies: boolean } = { technologies: false },
+  ctx: Pick<BudgetLineRelationsContext, 'access' | 'applicationScope' | 'projectScope'>,
 ): Promise<ItemRelationCounts> {
   const t = SCOPES[scope];
+  const params: unknown[] = [item.tenant_id, item.id];
+  const bind = binder(params);
+  const { access } = ctx;
+  const scopes = {
+    applications: access.applications && ctx.applicationScope ? ` AND ${applicationParticipantCondition('a', bind(ctx.applicationScope.userId))}` : '',
+    projects: access.projects && ctx.projectScope ? ` AND ${projectParticipantCondition('p', bind(ctx.projectScope.userId))}` : '',
+  };
   // The asset links of this nature only: the table is shared, and a link to a line of the
   // other nature is not this line's (`spend/budget-nature.ts`).
   const assetNature = linkedLineOf('l.tenant_id', 'l.spend_item_id', scope);
+  const families: Record<BudgetLineRelationKind, string> = {
+    contracts: `${t.contracts.table} l JOIN contracts c ON c.tenant_id = l.tenant_id AND c.id = l.contract_id
+         WHERE l.tenant_id = $1 AND l.${t.contracts.fk} = $2`,
+    applications: `${t.applications.table} l JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
+         WHERE l.tenant_id = $1 AND l.${t.applications.fk} = $2${scopes.applications}`,
+    projects: `${t.projects.table} l JOIN portfolio_projects p ON p.tenant_id = l.tenant_id AND p.id = l.project_id
+         WHERE l.tenant_id = $1 AND l.${t.projects.fk} = $2${scopes.projects}`,
+    technologies: `technology_spend_items l JOIN technologies x ON x.tenant_id = l.tenant_id AND x.id = l.technology_id${kindAnd('x', RECORD_KINDS)}
+         WHERE l.tenant_id = $1 AND l.spend_item_id = $2`,
+    assets: `asset_spend_items l JOIN assets a ON a.tenant_id = l.tenant_id AND a.id = l.asset_id
+         WHERE l.tenant_id = $1 AND l.spend_item_id = $2${assetNature}`,
+  };
+  const kinds = Object.keys(families) as BudgetLineRelationKind[];
   const [row] = await manager.query(
     `SELECT
-       (SELECT count(*) FROM ${t.contracts.table} l JOIN contracts c ON c.tenant_id = l.tenant_id AND c.id = l.contract_id
-         WHERE l.tenant_id = $1 AND l.${t.contracts.fk} = $2)::int AS contracts,
-       (SELECT count(*) FROM ${t.applications.table} l JOIN applications a ON a.tenant_id = l.tenant_id AND a.id = l.application_id
-         WHERE l.tenant_id = $1 AND l.${t.applications.fk} = $2)::int AS applications,
-       (SELECT count(*) FROM ${t.projects.table} l JOIN portfolio_projects p ON p.tenant_id = l.tenant_id AND p.id = l.project_id
-         WHERE l.tenant_id = $1 AND l.${t.projects.fk} = $2)::int AS projects,
-       (SELECT count(*) FROM technology_spend_items l JOIN technologies x ON x.tenant_id = l.tenant_id AND x.id = l.technology_id${kindAnd('x', RECORD_KINDS)}
-         WHERE l.tenant_id = $1 AND l.spend_item_id = $2)::int AS technologies,
-       (SELECT count(*) FROM asset_spend_items l JOIN assets a ON a.tenant_id = l.tenant_id AND a.id = l.asset_id
-         WHERE l.tenant_id = $1 AND l.spend_item_id = $2${assetNature})::int AS assets,
+       ${kinds.map((kind) => `${access[kind] ? `(SELECT count(*) FROM ${families[kind]})::int` : 'NULL::int'} AS ${kind}`).join(',\n       ')},
        (SELECT count(*) FROM ${t.links.table} WHERE tenant_id = $1 AND ${t.links.fk} = $2)::int AS links,
        (SELECT count(*) FROM ${t.attachments.table} WHERE tenant_id = $1 AND ${t.attachments.fk} = $2)::int AS attachments`,
-    [item.tenant_id, item.id],
+    params,
   );
-  const counts = {
-    contracts: Number(row?.contracts) || 0,
-    applications: Number(row?.applications) || 0,
-    projects: Number(row?.projects) || 0,
-    links: Number(row?.links) || 0,
-    attachments: Number(row?.attachments) || 0,
-  };
-  const infrastructure = opts.technologies;
-  const technologies = infrastructure ? Number(row?.technologies) || 0 : null;
-  const assets = infrastructure ? Number(row?.assets) || 0 : null;
-  return {
-    ...counts,
-    technologies,
-    assets,
-    total: counts.contracts + counts.applications + (technologies ?? 0) + (assets ?? 0) + counts.projects + counts.links + counts.attachments,
-  };
+  const counts = Object.fromEntries(kinds.map((kind) => [kind, access[kind] ? Number(row?.[kind]) || 0 : null])) as Record<BudgetLineRelationKind, number | null>;
+  const links = Number(row?.links) || 0;
+  const attachments = Number(row?.attachments) || 0;
+  return { ...counts, links, attachments, total: kinds.reduce((sum, kind) => sum + (counts[kind] ?? 0), links + attachments) };
 }

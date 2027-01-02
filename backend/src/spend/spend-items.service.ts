@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service';
 import { AllocationCalculatorService } from './allocation-calculator.service';
 import { SUMMARY_SCOPES, SummaryDeps, accountDisplayText } from './spend-summary.builder';
 import * as budgetList from './budget-list/budget-list.service';
+import type { BudgetLineRelationsContext } from './budget-line-relations';
 import type { BudgetListAccess } from './budget-list/budget-list.runtime';
 import type { AggregateSpec } from '../common/list-engine/list-aggregate';
 import { SpendBudgetOperationsService } from './spend-budget-operations.service';
@@ -30,7 +31,7 @@ import { Application } from '../applications/application.entity';
 import { ApplicationSpendItemLink } from '../applications/application-spend-item.entity';
 import { CapexItemContactsService, SpendItemContactsService } from './spend-item-contacts.service';
 import { listItemApplications, replaceItemApplications } from './item-applications';
-import { replacedLinks } from '../common/relations/linked-reads';
+import { linkedModuleNotReadable, replacedLinks } from '../common/relations/linked-reads';
 import { listItemTechnologies, replaceItemTechnologies } from './item-technologies';
 import { PortfolioProjectOpex } from '../portfolio/portfolio-project-opex.entity';
 import { PortfolioProject } from '../portfolio/portfolio-project.entity';
@@ -102,6 +103,17 @@ function displayName(user?: User | null): string {
   const ln = (user as any).last_name ? String((user as any).last_name).trim() : '';
   const name = [fn, ln].filter(Boolean).join(' ');
   return name || (user as any).email || '';
+}
+
+/** A filter read on a column without a value: a model that asks for a blank keeps every line, another none. */
+function filterOnNoValue(operator: unknown): FindOperator<any> {
+  const sql = operator instanceof FindOperator && operator.type === 'raw' ? operator.getSql : undefined;
+  return sql ? Raw(() => sql('NULL::uuid'), (operator as FindOperator<any>).objectLiteralParameters ?? {}) : Raw(() => 'FALSE');
+}
+
+/** A line whose contract the person does not read: `contract_hidden` when it has one, no id. */
+function withoutContract<T extends Record<string, any>>(line: T): T {
+  return line.contract_id ? { ...line, contract_id: null, contract_hidden: true } : line;
 }
 
 /**
@@ -179,13 +191,27 @@ export class SpendItemsService {
     return native ? presentNativeLine(line) : presentLine(this.nature, line);
   }
 
-  async list(query: any, opts?: { manager?: EntityManager }) {
+  /**
+   * The write of a line's contract, for a person who does not read the contracts: refused with the
+   * same answer whatever the id (stored, another, unknown, or none on an existing line), before
+   * anything of it is read. A new line may say it has none.
+   */
+  private assertContractWritable(body: unknown, access: BudgetListAccess | undefined, creating: boolean): void {
+    if (this.nature !== 'opex' || access?.contracts !== false || !body || typeof body !== 'object') return;
+    if (!Object.prototype.hasOwnProperty.call(body, 'contract_id')) return;
+    const value = (body as { contract_id?: unknown }).contract_id;
+    if (creating && (value == null || value === '')) return;
+    throw linkedModuleNotReadable('contracts');
+  }
+
+  async list(query: any, opts?: { manager?: EntityManager; access?: BudgetListAccess }) {
     const mg = opts?.manager ?? this.repo.manager;
     const { page, limit, skip, sort, status, q, filters } = parsePagination(query);
     const { status: statusFromAg, matchNone, sanitizedFilters } = extractStatusFilterFromAgModel(filters);
     assertSetFilterModes(filters, ['status']);
     const filtersToApply = sanitizedFilters ?? filters;
     const capex = this.nature === 'capex';
+    const contractWithheld = !capex && opts?.access?.contracts === false;
     // Only real columns of the nature's line contract filter and sort.
     const allowedFields = capex ? CAPEX_LIST_FIELDS : OPEX_LIST_FIELDS;
     const where: any = {};
@@ -194,6 +220,8 @@ export class SpendItemsService {
     }
     // The number column filters the number the list shows, as it shows and sorts it.
     if ('item_number' in where) where.item_number = lineNumberFilter(where.item_number, this.nature);
+    // A contract the person does not read filters as no value, as in the budget list.
+    if (contractWithheld && 'contract_id' in where) where.contract_id = filterOnNoValue(where.contract_id);
     if (capex) {
       // The CAPEX title is the line's `product_name`.
       if ('description' in where) {
@@ -214,7 +242,7 @@ export class SpendItemsService {
     where.tenant_id = tenantId;
     // The lines of the nature only (`budget-nature.ts`); not a filterable field either.
     where.nature = this.nature;
-    const safeSortField = allowedFields.includes(sort.field) ? sort.field : 'created_at';
+    const safeSortField = allowedFields.includes(sort.field) && !(contractWithheld && sort.field === 'contract_id') ? sort.field : 'created_at';
     const direction = String(sort.direction).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
     if (!capex) {
       // The id breaks ties (lines imported together share their created_at), as the summary does:
@@ -222,7 +250,7 @@ export class SpendItemsService {
       // Text columns sort alphabetically, case and accents ignored (`sortedFindQuery`).
       const sorted = await sortedFindQuery(mg.getRepository(SpendItem), 'item', where, { field: safeSortField, direction });
       const [itemsRaw, total] = await sorted.offset(skip).limit(limit).getManyAndCount();
-      const items = itemsRaw.map((item) => this.present(item));
+      const items = itemsRaw.map((item) => (contractWithheld ? withoutContract(this.present(item)) : this.present(item)));
       return { items, total, page, limit };
     }
     // CAPEX: the line's columns of its contract, sorted on what the CAPEX list showed (title, CPX
@@ -295,30 +323,36 @@ export class SpendItemsService {
   }
 
   /** The line with its analytics values (see `item-analytics.util.ts`), as its nature's API shows it. */
-  private async withAnalytics(mg: EntityManager, item: SpendItem, native = false) {
-    const line = this.present({ ...item, analytics_values: await this.loadAnalytics(mg, item) }, native);
-    // A limited person's direct contract can be out of access (a link of another tenant, or data
-    // the rules no longer open): no id, no name, `contract_hidden` for the label (spec §5.4).
-    const contractId = (line as { contract_id?: string | null }).contract_id;
-    if (this.nature !== 'opex' || !contractId || !(await isLimitedTransaction(mg))) return line;
-    const [row] = await mg.query(`SELECT data_access_contract_visible($1::uuid) AS visible`, [contractId]);
-    if (row?.visible === true) return line;
-    return { ...line, contract_id: null, contract_hidden: true };
+  private async withAnalytics(mg: EntityManager, item: SpendItem, native = false, access?: BudgetListAccess) {
+    return this.withReadableContract(mg, this.present({ ...item, analytics_values: await this.loadAnalytics(mg, item) }, native), access);
   }
 
-  async get(id: string, opts?: { manager?: EntityManager }) {
+  /**
+   * A line as the person reads its direct contract: without the right on the contracts, or for a
+   * limited person whose contract is out of access (a link of another tenant, or data the rules no
+   * longer open), no id, no name, `contract_hidden` for the label (spec §5.4).
+   */
+  private async withReadableContract<T extends Record<string, any>>(mg: EntityManager, line: T, access?: BudgetListAccess) {
+    if (this.nature !== 'opex' || !line.contract_id) return line;
+    if (access?.contracts === false) return withoutContract(line);
+    if (!(await isLimitedTransaction(mg))) return line;
+    const [row] = await mg.query(`SELECT data_access_contract_visible($1::uuid) AS visible`, [line.contract_id]);
+    return row?.visible === true ? line : withoutContract(line);
+  }
+
+  async get(id: string, opts?: { manager?: EntityManager; access?: BudgetListAccess }) {
     const mg = opts?.manager ?? this.repo.manager;
-    return this.withAnalytics(mg, await this.findItem(id, mg));
+    return this.withAnalytics(mg, await this.findItem(id, mg), false, opts?.access);
   }
 
   /**
    * The workspace's read: the line, plus the labels its pickers show (see item-workspace.util.ts)
    * and the lines it follows or is replaced by after a change of type (`budget-line-lineage.ts`).
    */
-  async getDetail(id: string, opts?: { manager?: EntityManager; native?: boolean }) {
+  async getDetail(id: string, opts?: { manager?: EntityManager; native?: boolean; access?: BudgetListAccess }) {
     const mg = opts?.manager ?? this.repo.manager;
     const item = await this.findItem(id, mg, opts?.native);
-    const line = await this.withAnalytics(mg, item, opts?.native);
+    const line = await this.withAnalytics(mg, item, opts?.native, opts?.access);
     return {
       ...line,
       references: await loadItemReferences(mg, item),
@@ -336,14 +370,9 @@ export class SpendItemsService {
     return meta;
   }
 
-  /**
-   * The Relations tab badge: one statement instead of one request per relation. `technologies`: the
-   * caller reads the infrastructure (the technologies and the assets of the line's nature are
-   * counted for it only).
-   */
-  async relationCounts(id: string, opts?: { manager?: EntityManager; technologies?: boolean }) {
-    const mg = opts?.manager ?? this.repo.manager;
-    return countItemRelations(mg, this.nature, await this.findItem(id, mg), { technologies: opts?.technologies === true });
+  /** The Relations tab badge, counted for the person the tab is read for (`budgetLineRelationsContext`). */
+  async relationCounts(id: string, ctx: BudgetLineRelationsContext) {
+    return countItemRelations(ctx.manager, this.nature, await this.findItem(id, ctx.manager), ctx);
   }
 
   /** Per-year totals of the five columns for one item (multi-year trend chart). */
@@ -473,8 +502,11 @@ export class SpendItemsService {
       audit?: { source: string; sourceRef: string | null };
       /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or none. */
       linked?: LinkedFillOptions;
+      /** The rights of the person writing, from the route: what they may set of the contract, and read back. */
+      access?: BudgetListAccess;
     },
   ) {
+    this.assertContractWritable(body, opts?.access, true);
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(SpendItem);
     // Writable fields only (a CAPEX title in `product_name`, `company_id` the CAPEX alias of the paying
@@ -540,8 +572,11 @@ export class SpendItemsService {
       native?: boolean;
       /** How the write fills the line's linked fields (`item-linked-fill.ts`): a batch's catalog, or the bulk change's mode. */
       linked?: LinkedFillOptions;
+      /** The rights of the person writing, from the route: what they may set of the contract, and read back. */
+      access?: BudgetListAccess;
     },
   ) {
+    this.assertContractWritable(body, opts?.access, false);
     const mg = opts?.manager ?? this.repo.manager;
     const itemId = await resolveToUuid(id, this.contract.reference, mg);
     const tenantId = await this.resolveTenantId(mg);
@@ -599,7 +634,7 @@ export class SpendItemsService {
       }
     }
 
-    return this.present({ ...saved, analytics_values: analyticsAfter }, opts?.native);
+    return this.withReadableContract(mg, this.present({ ...saved, analytics_values: analyticsAfter }, opts?.native), opts?.access);
   }
 
   /** The list engine's dependencies; `access` is the caller's (the consolidation fields), from the controller. */

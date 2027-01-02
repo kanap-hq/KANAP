@@ -114,7 +114,7 @@ La lista (en **Presupuesto > Líneas presupuestarias**) reúne las líneas OPEX 
 
 **Columnas adicionales** (ocultas por defecto, habilítelas mediante el selector de columnas):
 
-- **Contrato**: El nombre del último contrato vinculado (enlaza al espacio de trabajo del Contrato)
+- **Contrato**: El nombre del último contrato vinculado (enlaza al espacio de trabajo del Contrato). Sin lectura de los contratos, una línea que tiene uno muestra **Contrato fuera de su acceso**, y la columna no tiene filtro ni orden
 - **Asignación**: La etiqueta del método de asignación del año actual (enlaza a la pestaña **Asignaciones**)
 - **Tarea**: El título de la última tarea (enlaza a la pestaña **Vista general**, donde está el panel de tareas)
 - **Columnas de importes**: Cada columna presupuestaria visible para A-1, A, A+1 y A+2, con los nombres que eligió su organización. El encabezado indica la columna, el año respecto a hoy y el año natural, por ejemplo **Revisión A+1 (2027)**. Las columnas ocultas no se ofrecen

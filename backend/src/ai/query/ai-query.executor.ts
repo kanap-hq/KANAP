@@ -551,7 +551,8 @@ function budgetItemMetadata(
     run_build: scalar(row.run_build),
     allocation_method: scalar(row.allocation_method_label),
     next_year_allocation_method: scalar(row.next_year_allocation_method_label),
-    contract: scalar(row.latest_contract_name),
+    // Left out when the person does not read it: an empty value would say the line has none.
+    ...(registry.fields.contract && (row.latest_contract_name || !row.contract_hidden) ? { contract: scalar(row.latest_contract_name) } : {}),
     currency: scalar(row.currency),
     effective_start: scalar(row.effective_start),
     end_of_validity: scalar(row.disabled_at),
@@ -3829,7 +3830,7 @@ export class AiQueryExecutor {
         entryChecks: checks,
         linkedValues: linked,
       },
-      { manager: context.manager, access: { accounts: access.accounts, tasks: access.tasks } },
+      { manager: context.manager, access: { accounts: access.accounts, tasks: access.tasks, contracts: access.contracts } },
     );
     // Null, not absent, without the tasks right: the detail then says that it is withheld.
     if (row && !access.tasks) (row as { latest_task: null }).latest_task = null;
@@ -4094,7 +4095,7 @@ export class AiQueryExecutor {
   }
 
   /**
-   * What a detail says of its linked lists of applications, projects or tasks, so that the answer never
+   * What a detail says of its linked lists of applications, contracts, projects or tasks, so that the answer never
    * turns a missing read into "none": `fields_withheld` for a list left null (the family is not
    * read), `fields_partial` for a Business Contributor, whose list holds their participation only.
    * Said whatever the list holds, so that it tells nothing of the records left out.
@@ -4102,7 +4103,7 @@ export class AiQueryExecutor {
   private async linkedListNotes(
     context: AiExecutionContextWithManager,
     row: Record<string, unknown>,
-    lists: Array<{ field: string; family: 'applications' | 'projects' | 'tasks' }>,
+    lists: Array<{ field: string; family: 'applications' | 'contracts' | 'projects' | 'tasks' }>,
   ): Promise<{ fields_withheld?: AiWithheldField[]; fields_partial?: AiWithheldField[] }> {
     const withheld: AiWithheldField[] = [];
     const partial: AiWithheldField[] = [];
@@ -4373,7 +4374,8 @@ export class AiQueryExecutor {
     if (entityType === 'budget_lines') {
       // The unified read engine resolves BL-n, a bare number, a UUID, or OPX-n / CPX-n (the line
       // number first, then the legacy number) and answers the line of either nature (`resolveBudgetLine`).
-      const row: any = await this.budgetLines.get(entityId, { manager: context.manager });
+      const access = await aiBudgetListAccess(this.policy, context);
+      const row: any = await this.budgetLines.get(entityId, { manager: context.manager, access });
       if (row.tenant_id && row.tenant_id !== context.tenantId) throw new NotFoundException('Budget line not found.');
       // The workspace's own read adds its picker references, its change-of-type lineage and, for a
       // limited person, whether the line is editable: none of them is part of the AI's detail.
@@ -4384,12 +4386,12 @@ export class AiQueryExecutor {
       const registry = await resolveAiEntityRegistry(context, entityType, this.readProbe(context));
       // The id, not the reference the caller may have given (`get` accepts both).
       Object.assign(row, await this.loadBudgetLineDeepDetail(context, row.id as string, row.nature, registry));
-      const access = await aiBudgetListAccess(this.policy, context);
       const consolidation = await this.consolidationLabels(context, [row], registry, access);
       return {
         ...this.toDetailResult(this.mapBudgetLine(row, registry, consolidation, await readAiScreenLanguage(context.manager, context.tenantId, context.userId)), row),
         ...await this.linkedListNotes(context, row, [
           { field: 'linked_applications', family: 'applications' },
+          { field: 'linked_contracts', family: 'contracts' },
           { field: 'projects', family: 'projects' },
           ...(access.tasks ? [] : [{ field: 'latest_task', family: 'tasks' as const }]),
         ]),

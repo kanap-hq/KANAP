@@ -52,7 +52,7 @@ Suchen Sie nach einer Anwendung, der Bezeichnung eines Datenflusses, dem Namen e
 
 **Zusätzliche Spalten** (über die Spaltenauswahl):
 
-- **Geschäftsprozess**: Verknüpfter Geschäftsprozess
+- **Geschäftsprozess**: Verknüpfter Geschäftsprozess. Ohne Leserecht auf Geschäftsprozesse zeigt eine Schnittstelle mit Geschäftsprozess **Wert, den Sie nicht anzeigen können**, und die Spalte hat weder Filter noch Sortierung
 - **Schnittstellencode**: Ihr eigener Kurzcode, sofern festgelegt
 - **Schnittstellentyp**: Ihre eigene Einteilung der Schnittstelle
 - **Datenkategorie**: Datentyp, der übertragen wird
@@ -144,7 +144,7 @@ Das Seitenpanel bleibt in jedem Reiter sichtbar. Klicken Sie auf seinen Reiter *
 - **Referenz**: Von Kadratis vergeben, schreibgeschützt
 - **Schnittstellencode**: Ihr eigener Kurzcode
 - **Unternehmen**: Die Unternehmen, denen die Schnittstelle dient. Siehe [Unternehmen einer Schnittstelle](#companies-of-an-interface)
-- **Geschäftsprozess**: Verknüpfung mit einem Geschäftsprozess aus den Stammdaten
+- **Geschäftsprozess**: Verknüpfung mit einem Geschäftsprozess aus den Stammdaten. Die Auswahl erfordert das Leserecht auf Geschäftsprozesse: Ohne dieses zeigt das Feld **Wert, den Sie nicht anzeigen können**, wenn ein Geschäftsprozess gesetzt ist, und beim Speichern der Schnittstelle bleibt er erhalten
 - **Lebenszyklus**
 - **Erstellt am** und **Aktualisiert am**: Schreibgeschützte Datumsangaben
 

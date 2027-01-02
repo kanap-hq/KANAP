@@ -15,6 +15,7 @@ import BusinessProcessSelect from '../../../components/fields/BusinessProcessSel
 import EnumAutocomplete from '../../../components/fields/EnumAutocomplete';
 import TeamMemberMultiSelect from '../../../components/fields/TeamMemberMultiSelect';
 import { PropertyGroup, PropertyRow } from '../../../components/design';
+import { useAuth } from '../../../auth/AuthContext';
 import MultiChoiceField from '../../../components/fields/MultiChoiceField';
 import InterfaceCompaniesField from './InterfaceCompaniesField';
 import { companyLabels, servedApart } from '../components/servedCompanies';
@@ -85,6 +86,7 @@ export default function InterfacePropertyPanel({
   const owners = (data?.owners || []) as InterfaceOwner[];
   const residency = (data?.data_residency || []) as InterfaceDataResidency[];
   const disabled = !canManage;
+  const { hasLevel } = useAuth();
   const served = servedApart(data?.served_companies, data?.effective_companies);
 
   // The owners' names, read by id (no people list): the names already read are kept, so adding or
@@ -217,17 +219,21 @@ export default function InterfacePropertyPanel({
           </PropertyRow>
         )}
         <PropertyRow label={t('it:workspace.interface.fields.businessProcess')}>
-          <BusinessProcessSelect
-            value={data?.business_process_id || null}
-            onChange={(value) => {
-              void runPersist(() => onPatch({ business_process_id: value || null }));
-            }}
-            disabled={disabled}
-            hideLabel
-            label={t('it:workspace.interface.fields.businessProcess')}
-            textFieldSx={drawerFieldValueSx}
-            placeholder={t('it:workspace.interface.fields.selectProcess')}
-          />
+          {hasLevel('business_processes', 'reader') ? (
+            <BusinessProcessSelect
+              value={data?.business_process_id || null}
+              onChange={(value) => {
+                void runPersist(() => onPatch({ business_process_id: value || null }));
+              }}
+              disabled={disabled}
+              hideLabel
+              label={t('it:workspace.interface.fields.businessProcess')}
+              textFieldSx={drawerFieldValueSx}
+              placeholder={t('it:workspace.interface.fields.selectProcess')}
+            />
+          ) : (
+            <ReadOnlyValue>{t(data?.business_process_hidden ? 'common:selects.valueUnavailable' : 'common:selects.notSet')}</ReadOnlyValue>
+          )}
         </PropertyRow>
         <PropertyRow label={t('it:common.lifecycle')}>
           <EnumAutocomplete

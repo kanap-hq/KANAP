@@ -52,11 +52,14 @@ import {
   type InterfaceDetailOptions,
   InterfacesBaseService,
   publicLeg,
+  readsBusinessProcesses,
   ServiceOpts,
+  withReadableProcess,
 } from './interfaces-base.service';
 import { markdownWorkBudget, normalizeMarkdownRichText } from '../../common/markdown-worker';
 import { checkIds, RecordInUseException, refusalDetails, refusalsFrom, type DeleteRefusal } from '../../common/record-in-use';
 import type { BulkDeleteResult } from '../../common/delete.types';
+import { linkedModuleNotReadable } from '../../common/relations/linked-reads';
 import { touchUpdatedAt } from '../../common/updated-at-trigger';
 import { assertRestrictionFollowsApplications, interfaceBadRequest, lockInterfaceWriteScope, readGroupCompanyIds, readInterfaceCompanies, restrictionKeptFor } from '../interface-companies';
 import { checkCopyCompany, planCopyForCompany, type CopyForCompanyPlan } from '../interface-copy-for-company';
@@ -158,6 +161,15 @@ export class InterfacesCrudService extends InterfacesBaseService {
   }
 
   /**
+   * A write that names the business process, for a person who does not read the business processes:
+   * refused with the same answer whatever the process (the stored one included), none included on an
+   * existing interface. A new interface may say it has none.
+   */
+  private assertProcessWritable(opts?: InterfaceDetailOptions): void {
+    if (!readsBusinessProcesses(opts)) throw linkedModuleNotReadable('business_processes');
+  }
+
+  /**
    * Get a single interface by ID with optional relations.
    */
   async get(id: string, query: any, opts?: InterfaceDetailOptions) {
@@ -200,6 +212,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     if (r.source_name == null) data.source_application_id = null;
     if (r.target_name == null) data.target_application_id = null;
     if (r.business_process_name == null) data.business_process_id = null;
+    Object.assign(data, withReadableProcess(data, opts));
 
     const includeRelations = include.has('relations');
     const where = { tenant_id: entity.tenant_id, interface_id: interfaceDbId };
@@ -399,6 +412,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
     const name = this.normalizeRequiredText(body.name, 'name');
     const interfaceId = this.normalizeNullable(body.interface_id);
     const businessPurpose = this.normalizeRequiredText(body.business_purpose, 'business_purpose');
+    if (body.business_process_id) this.assertProcessWritable(opts);
 
     if (!body.source_application_id) throw new BadRequestException('source_application_id is required');
     if (!body.target_application_id) throw new BadRequestException('target_application_id is required');
@@ -519,6 +533,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       existing.interface_id = this.normalizeNullable(body.interface_id);
     }
     if (has('business_process_id')) {
+      this.assertProcessWritable(opts);
       existing.business_process_id = body.business_process_id ? String(body.business_process_id) : null;
     }
     if (has('business_purpose')) {
@@ -644,7 +659,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       await writeAuditLogs(mg, [{ table: 'interface_legs', recordId: saved.id, action: 'update', before: oldLegs, after: newLegs, userId, ...source,
         parent: { table: 'interfaces', id: saved.id } }]);
     }
-    return saved;
+    return withReadableProcess(saved, opts);
   }
 
   /**
@@ -1064,7 +1079,7 @@ export class InterfacesCrudService extends InterfacesBaseService {
       { manager: mg },
     );
 
-    return savedInterface;
+    return withReadableProcess(savedInterface, opts);
   }
 }
 

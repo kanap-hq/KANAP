@@ -1,7 +1,7 @@
 import { ImportRoute } from '../audit/security-events';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
-import { canReadResource } from '../common/record-usages';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { budgetLineRelationsContext } from './budget-line-relations';
 import { CapexItemsService, SpendItemsService } from './spend-items.service';
 import { SpendItemsDeleteService } from './spend-items-delete.service';
 import { Response } from 'express';
@@ -73,7 +73,7 @@ export class SpendItemsController {
     @Query() query: ListSpendQueryInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.list(query, { manager: ctx.manager });
+    return this.svc.list(query, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -209,7 +209,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.getDetail(id, { manager: ctx.manager });
+    return this.svc.getDetail(id, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   /**
@@ -236,7 +236,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.relationCounts(id, { manager: ctx.manager, technologies: canReadResource(ctx, 'infrastructure') });
+    return this.svc.relationCounts(id, await budgetLineRelationsContext(ctx));
   }
 
   @UseGuards(PermissionGuard)
@@ -502,7 +502,7 @@ export class SpendItemsController {
     @Body() body: CreateSpendItemInput,
     @Tenant() ctx: TenantRequest,
   ) {
-    return this.svc.create(body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager });
+    return this.svc.create(body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @UseGuards(PermissionGuard)
@@ -514,7 +514,7 @@ export class SpendItemsController {
     @Tenant() ctx: TenantRequest,
   ) {
     const id = await this.resolveId(idOrRef, ctx.manager as EntityManager);
-    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager });
+    return this.svc.update(id, body as Record<string, unknown>, ctx.userId || undefined, { manager: ctx.manager, access: budgetListAccess(ctx) });
   }
 
   @ReservedToUnscopedDataAccess()

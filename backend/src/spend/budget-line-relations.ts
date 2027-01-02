@@ -3,8 +3,11 @@ import type { EntityManager } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import {
   applicationParticipantCondition,
+  resolveBusinessContributorScopeForUser,
   type ParticipationAccessScope,
 } from '../auth/business-contributor-scope';
+import type { TenantRequest } from '../common/decorators/tenant.decorator';
+import { buildRelationsAccess } from '../common/relations/relations-access';
 import { setOwnedLink, type OwnedLinkAudit, type OwnedRelationLink } from '../common/relations/owned-link';
 import { contractReference } from '../contracts/contract-reference';
 import { moduleRightRequired } from '../auth/module-right-required';
@@ -64,6 +67,20 @@ export type BudgetLineRelationsContext = {
   /** A Business Contributor's project scope. Absent for everyone else. */
   projectScope?: ParticipationAccessScope;
 };
+
+/**
+ * What the tab may show to the person of a request, and its badge count. One query after the other:
+ * the request's connection runs them in turn. A Business Contributor's scope hides an application or
+ * a project they do not take part in.
+ */
+export async function budgetLineRelationsContext(ctx: TenantRequest): Promise<BudgetLineRelationsContext> {
+  const manager = ctx.manager as EntityManager;
+  const who = { manager, userId: ctx.userId, tenantId: ctx.tenantId, isAdmin: ctx.isAdmin === true };
+  const { access } = buildRelationsAccess(ctx, { read: BUDGET_LINE_RELATION_READS });
+  const applicationScope = await resolveBusinessContributorScopeForUser(who, 'applications');
+  const projectScope = await resolveBusinessContributorScopeForUser(who, 'portfolio_projects');
+  return { manager, userId: ctx.userId || null, access, applicationScope, projectScope };
+}
 
 /** A suggestion, the contract tab's shape (`via.kind` is the reason, `label` is null). */
 export type BudgetLineSuggestion = {

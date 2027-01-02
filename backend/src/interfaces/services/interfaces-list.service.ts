@@ -46,7 +46,9 @@ import {
   assertInterfaceUsageReader,
   ENVIRONMENTS,
   InterfacesBaseService,
+  readsBusinessProcesses,
   ServiceOpts,
+  withReadableProcess,
   RouteType,
   type InterfaceDetailOptions,
   type InterfaceUsageReader,
@@ -74,6 +76,8 @@ const environmentRank = (code: string) => {
   const rank = (ENVIRONMENTS as readonly string[]).indexOf(code);
   return rank < 0 ? ENVIRONMENTS.length : rank;
 };
+/** The columns of the business process, for its readers only. */
+const isProcessField = (field: string) => field === 'business_process_id' || field === 'business_process_name';
 const isTargetCount = (field: string): field is TargetCount => (INTERFACE_TARGET_COUNTS as readonly string[]).includes(field);
 
 /**
@@ -289,10 +293,11 @@ export class InterfacesListService extends InterfacesBaseService {
    * `list` and `listIds` both start from it, so the rows and the prev/next ids always agree.
    * `computedIds` are the interfaces the filters on computed values keep (`computedFilterIds`, always read: they have no SQL here).
    * `keptInterfaceIds` (target projection with an instance filter, `targetRows`) keeps only these interfaces, by id.
+   * Without `readsProcesses`, a filter on the business process sees no value.
    */
   private buildFilteredQuery(
     repo: Repository<InterfaceEntity>, search: QuickSearch | undefined, filters: any, computedIds: ComputedFilterIds,
-    keptInterfaceIds?: string[],
+    readsProcesses: boolean, keptInterfaceIds?: string[],
   ): SelectQueryBuilder<InterfaceEntity> {
     const qb = repo.createQueryBuilder('i');
     qb.leftJoin('business_processes', 'bp', 'bp.id = i.business_process_id AND bp.tenant_id = i.tenant_id');
@@ -321,7 +326,7 @@ export class InterfacesListService extends InterfacesBaseService {
         if (kept) qb.andWhere(`i.id = ANY(CAST(:${param} AS uuid[]))`, { [param]: kept });
         continue;
       }
-      const target = INTERFACE_FILTER_TARGETS[field];
+      const target = !readsProcesses && isProcessField(field) ? { expression: 'CAST(NULL AS TEXT)' } : INTERFACE_FILTER_TARGETS[field];
       if (!target) continue;
       const condition = compileAgFilterCondition(model, target, nextParam);
       // Parenthesized, so no condition can widen the tenant predicate above.
@@ -435,10 +440,10 @@ export class InterfacesListService extends InterfacesBaseService {
    * target projection, or on a column of the ends, is made in `list` and `listIds`, on the values read by id.
    */
   private async applySort(
-    qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager,
+    qb: SelectQueryBuilder<InterfaceEntity>, sort: { field: string; direction: string }, mg: EntityManager, readsProcesses: boolean,
   ): Promise<void> {
     const expressions = INTERFACE_SORT_EXPRESSIONS;
-    const field = expressions[sort.field] ? sort.field : 'interface_reference';
+    const field = expressions[sort.field] && (readsProcesses || !isProcessField(sort.field)) ? sort.field : 'interface_reference';
     const direction = sort.direction === 'ASC' ? 'ASC' : 'DESC';
     if (field === 'criticality') {
       // The rows all belong to the session tenant (see buildFilteredQuery): rank with its catalog.
@@ -465,7 +470,7 @@ export class InterfacesListService extends InterfacesBaseService {
     const tenantId = opts?.usageReader?.tenantId ?? '';
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
     if (target?.interfaceIds?.length === 0) return { items: [], total: 0, page, limit };
-    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target?.interfaceIds);
+    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), readsBusinessProcesses(opts), target?.interfaceIds);
     qb.addSelect('bp.name', 'business_process_name');
 
     let total: number;
@@ -485,7 +490,7 @@ export class InterfacesListService extends InterfacesBaseService {
       qb.andWhere('i.id = ANY(CAST(:pageIds AS uuid[]))', { pageIds: order });
     } else {
       total = await qb.clone().getCount();
-      await this.applySort(qb, sort, mg);
+      await this.applySort(qb, sort, mg, readsBusinessProcesses(opts));
       qb.skip(skip).take(limit);
     }
 
@@ -604,7 +609,7 @@ export class InterfacesListService extends InterfacesBaseService {
         for (const field of INTERFACE_TARGET_COUNTS) base[field] = counts.get(entity.id)?.[field] ?? 0;
         base.interface_instance_environments = counts.get(entity.id)?.interface_instance_environments ?? [];
       }
-      return base;
+      return withReadableProcess(base, opts);
     });
 
     return { items, total, page, limit };
@@ -620,7 +625,7 @@ export class InterfacesListService extends InterfacesBaseService {
     // The kept instances only for an instance filter or a sort on a counter (no column filter reads them).
     const target = selection ? await this.targetRows(mg, tenantId, selection, sort.field) : null;
     if (target?.interfaceIds?.length === 0) return { ids: [], refs: [], total: 0 };
-    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), target?.interfaceIds)
+    const qb = this.buildFilteredQuery(repo, await this.quickSearch(mg, q), filters, await this.computedFilterIds(mg, filters), readsBusinessProcesses(opts), target?.interfaceIds)
       .select('i.id', 'id').addSelect('i.interface_reference', 'ref');
     if (opts?.interfaceIds) qb.andWhere('i.id = ANY(CAST(:restrictedIds AS uuid[]))', { restrictedIds: opts.interfaceIds });
     const total = await qb.clone().getCount();
@@ -636,7 +641,7 @@ export class InterfacesListService extends InterfacesBaseService {
       const refOf = new Map((await qb.getRawMany<{ id: string; ref: string | null }>()).map((row) => [row.id, row.ref]));
       rows = (await this.orderByEnds(mg, [...refOf.keys()], sort)).slice(0, limit).map((id) => ({ id, ref: refOf.get(id) ?? null }));
     } else {
-      await this.applySort(qb, sort, mg);
+      await this.applySort(qb, sort, mg, readsBusinessProcesses(opts));
       // limit, not take: with joins TypeORM only applies take through its entity paging.
       rows = await qb.limit(limit).getRawMany<{ id: string; ref: string | null }>();
     }
@@ -648,10 +653,10 @@ export class InterfacesListService extends InterfacesBaseService {
 
   /**
    * Values of the business process filter: the processes the tenant's interfaces use, by name,
-   * and null when some interface has none. Read with the interfaces permission, so a reader
-   * of interfaces needs no access to the business processes list.
+   * and null when some interface has none. Empty for a person who does not read the business processes.
    */
   async businessProcessFilterValues(opts?: ServiceOpts): Promise<Array<{ value: string | null; label: string | null }>> {
+    if (!readsBusinessProcesses(opts)) return [];
     const mg = opts?.manager ?? this.repo.manager;
     const rows: Array<{ id: string | null; name: string | null }> = await mg.query(
       `SELECT DISTINCT i.business_process_id AS id, bp.name
@@ -685,8 +690,7 @@ export class InterfacesListService extends InterfacesBaseService {
 
   /**
    * Values of the Companies filter: the names of the companies the tenant's interfaces serve, as the
-   * column shows them, and null when some interface has none. Read with the interfaces permission,
-   * as the business processes.
+   * column shows them, and null when some interface has none. Read with the interfaces permission.
    */
   async companyFilterValues(opts?: ServiceOpts): Promise<Array<{ value: string | null; label: string | null }>> {
     const mg = opts?.manager ?? this.repo.manager;

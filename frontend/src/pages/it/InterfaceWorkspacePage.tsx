@@ -46,7 +46,8 @@ import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
 import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
-import { carryListFilters } from '../../lib/listContext';
+import { carryListFilters, parseListFilters } from '../../lib/listContext';
+import { useListFilters } from '../../hooks/useListContextSearch';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { dropRefusals, joinRefusals, CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
@@ -274,14 +275,23 @@ export default function InterfaceWorkspacePage() {
   const workspaceRouteId = current?.interface_reference || (isCreate ? 'new' : idParam);
   const navSort = searchParams.get('sort') || null;
   const navQ = searchParams.get('q') || null;
-  const navFilters = searchParams.get('filters') || null;
+  // The list drops a filter on the business process for a person who does not read them: prev/next
+  // walks the same rows, from the address or from saved filters (`ctx`).
+  const canReadProcesses = hasLevel('business_processes', 'reader');
+  const listFilters = useListFilters(searchParams);
+  const { business_process_id: processFilter, ...readableFilters } = (canReadProcesses ? null : parseListFilters(listFilters.filters)) ?? {};
+  const navFilters = processFilter
+    ? (Object.keys(readableFilters).length > 0 ? JSON.stringify(readableFilters) : null)
+    : searchParams.get('filters') || null;
   const navSelection = readInstanceSelection(searchParams);
   const nav = useInterfaceItemNav({
     id: interfaceApiId,
     sort: navSort ? interfaceTargetSort(navSort) : navSort,
     q: navQ,
     filters: navFilters,
+    ...(processFilter ? { ctx: null } : {}),
     extraParams: { view: 'usages', ...navSelection },
+    enabled: canReadProcesses || listFilters.ready,
   });
   const routeEntityKey = routeMatchesLoadedInterface && data?.id ? data.id : idParam;
 

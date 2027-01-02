@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionGuard } from '../auth/permission.guard';
 import { RequireLevel } from '../auth/require-level.decorator';
 import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
-import { assertLinkedModuleRead } from '../common/relations/linked-reads';
+import { assertLinkedModuleRead, linkedReadsFromContext } from '../common/relations/linked-reads';
 import { ContractsService } from './contracts.service';
 
 /**
@@ -23,12 +23,14 @@ export class BudgetLineContractsController {
     return write ? resolveBudgetLineForWrite(ref, manager) : resolveBudgetLine(ref, manager);
   }
 
+  /** The line's contracts, or `{ items: null }` for a person who does not read the contracts. */
   @Get()
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'reader')
   async list(@Param('id') ref: string, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
     const line = await this.resolveLine(ref, req);
+    if (!linkedReadsFromContext(req).contracts) return { items: null };
     return line.nature === 'capex'
       ? this.svc.listContractsForCapexItem(line.id, { manager })
       : this.svc.listContractsForSpendItem(line.id, { manager });

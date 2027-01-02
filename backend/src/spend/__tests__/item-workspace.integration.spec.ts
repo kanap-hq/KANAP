@@ -6,6 +6,9 @@ import dataSource from '../../data-source';
 import { countItemRelations, loadItemReferences } from '../item-workspace.util';
 import { CAPEX_NUMBER_OFFSET } from './round-inputs.fixtures';
 
+const EVERY_READ = { access: { contracts: true, applications: true, projects: true, technologies: true, assets: true } };
+const WITHOUT_INFRASTRUCTURE = { access: { ...EVERY_READ.access, technologies: false, assets: false } };
+
 // What the OPEX and CAPEX workspaces read besides the line (item-workspace.util.ts):
 // the labels of the line's references (one statement, the pickers' option
 // shapes, the email only for a nameless owner) and the Relations tab counts
@@ -132,7 +135,7 @@ async function testRelationCounts() {
     const project = await one(`INSERT INTO portfolio_projects (tenant_id, name, item_number) VALUES ($1, 'Project W', 990001) RETURNING id`, [tenantId]);
 
     assert.deepEqual(
-      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }),
+      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, WITHOUT_INFRASTRUCTURE),
       { contracts: 0, applications: 0, projects: 0, links: 0, attachments: 0, technologies: null, assets: null, total: 0 },
     );
 
@@ -146,7 +149,7 @@ async function testRelationCounts() {
       [tenantId, ids.opex],
     );
     assert.deepEqual(
-      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }),
+      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, WITHOUT_INFRASTRUCTURE),
       { contracts: 1, applications: 1, projects: 1, links: 2, attachments: 1, technologies: null, assets: null, total: 6 },
       'without the right to read the infrastructure, the technologies and the assets are neither counted nor in the total',
     );
@@ -156,10 +159,10 @@ async function testRelationCounts() {
     const technology = await one(`INSERT INTO technologies (tenant_id, item_number, name, family) VALUES ($1, 1, 'Tech W', 'other') RETURNING id`, [tenantId]);
     await runner.query(`INSERT INTO technology_spend_items (tenant_id, technology_id, spend_item_id) VALUES ($1, $2, $3)`, [tenantId, technology, ids.opex]);
     assert.deepEqual(
-      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, { technologies: true }),
+      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, EVERY_READ),
       { contracts: 1, applications: 1, projects: 1, links: 2, attachments: 1, technologies: 1, assets: 0, total: 7 },
     );
-    assert.equal((await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId })).total, 6);
+    assert.equal((await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, WITHOUT_INFRASTRUCTURE)).total, 6);
 
     const asset = await one(
       `INSERT INTO assets (tenant_id, name, kind, environment, status, created_at, updated_at)
@@ -168,14 +171,14 @@ async function testRelationCounts() {
     );
     await runner.query(`INSERT INTO asset_spend_items (tenant_id, asset_id, spend_item_id) VALUES ($1, $2, $3)`, [tenantId, asset, ids.opex]);
     assert.deepEqual(
-      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, { technologies: true }),
+      await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, EVERY_READ),
       { contracts: 1, applications: 1, projects: 1, links: 2, attachments: 1, technologies: 1, assets: 1, total: 8 },
     );
-    const hidden = await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId });
+    const hidden = await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: tenantId }, WITHOUT_INFRASTRUCTURE);
     assert.equal(hidden.assets, null);
     assert.equal(hidden.total, 6, 'the asset stays out of the total without the infrastructure read');
     assert.equal(
-      (await countItemRelations(runner.manager, 'capex', { id: ids.opex, tenant_id: tenantId }, { technologies: true })).assets,
+      (await countItemRelations(runner.manager, 'capex', { id: ids.opex, tenant_id: tenantId }, EVERY_READ)).assets,
       0,
       'an asset link counts for the line nature asked: this OPEX line is not a CAPEX line',
     );
@@ -192,17 +195,17 @@ async function testRelationCounts() {
     );
     await runner.query(`INSERT INTO asset_spend_items (tenant_id, asset_id, spend_item_id) VALUES ($1, $2, $3)`, [tenantId, capexAsset, ids.capex]);
     assert.deepEqual(
-      await countItemRelations(runner.manager, 'capex', { id: ids.capex, tenant_id: tenantId }, { technologies: true }),
+      await countItemRelations(runner.manager, 'capex', { id: ids.capex, tenant_id: tenantId }, EVERY_READ),
       { contracts: 1, applications: 0, projects: 1, links: 1, attachments: 0, technologies: 1, assets: 1, total: 5 },
     );
     assert.equal(
-      (await countItemRelations(runner.manager, 'opex', { id: ids.capex, tenant_id: tenantId }, { technologies: true })).assets,
+      (await countItemRelations(runner.manager, 'opex', { id: ids.capex, tenant_id: tenantId }, EVERY_READ)).assets,
       0,
       'the CAPEX line asset is not an OPEX count',
     );
 
     assert.equal(
-      (await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: randomUUID() })).total,
+      (await countItemRelations(runner.manager, 'opex', { id: ids.opex, tenant_id: randomUUID() }, EVERY_READ)).total,
       0,
       'counted under the line tenant only',
     );

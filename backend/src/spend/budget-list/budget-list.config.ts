@@ -732,6 +732,8 @@ export class BudgetListConfig implements ListConfig {
     // Own keys only: a request key such as `constructor` or `__proto__` names no column.
     if (Object.prototype.hasOwnProperty.call(this.columns, key)) {
       const kind = this.columns[key];
+      // A caller who does not read the contracts filters and sorts on none.
+      if (key === 'contract_id' && !this.rt.canReadContracts) return { kind, sql: 'NULL::text', joins: [] };
       const column = key === 'project_id'
         ? `(SELECT p.id FROM portfolio_projects p WHERE p.tenant_id = ${stmt.tenant} AND p.id = i.project_id
               AND ${visibleProject(this.rt.projects, id => stmt.bind(id, 'uuid'))})`
@@ -821,11 +823,13 @@ export class BudgetListConfig implements ListConfig {
         return { kind: 'text', sql: `${cc}.holder_name`, joins: [cc] };
       }
       case 'latest_contract_id': {
+        if (!this.rt.canReadContracts) return { kind: 'uuid', sql: 'NULL::text', joins: [] };
         const lc = this.latestContract(stmt);
         return { kind: 'uuid', sql: `${lc}.contract_id::text`, joins: [lc] };
       }
       case 'latest_contract_name':
       case 'contract_name': {
+        if (!this.rt.canReadContracts) return { kind: 'text', sql: 'NULL::text', joins: [] };
         const lc = this.latestContract(stmt);
         return { kind: 'text', sql: `${lc}.contract_name`, joins: [lc] };
       }
@@ -889,7 +893,7 @@ export class BudgetListConfig implements ListConfig {
     this.costCenter(stmt);
     stmt.cte('qs_cc', () => `SELECT x.id FROM cc_nodes x WHERE ${matchAny(['x.code', 'x.name', 'x.path', 'x.holder_name'])}`);
     this.projectsCte(stmt);
-    this.latestContract(stmt);
+    if (this.rt.canReadContracts) this.latestContract(stmt);
     const axes = this.rt.axes;
     if (!axes) throw new Error('Analytics dimensions were not loaded for this statement');
     // A dimension that applies to one nature only links the lines of that nature (`axisLink`): the
@@ -905,8 +909,8 @@ export class BudgetListConfig implements ListConfig {
           OR (li.nature = 'opex' AND a.axis_id = ANY(${stmt.bind(natureLists.opex, 'uuid[]')}))
           OR (li.nature = 'capex' AND a.axis_id = ANY(${stmt.bind(natureLists.capex, 'uuid[]')})))`
       : '';
-    stmt.cte('qs_items', () => `SELECT x.item_id FROM proj x WHERE ${matchAny(['x.project_name', 'x.project_stream_name', 'x.project_category_name'])}
-      UNION SELECT x.item_id FROM lc x WHERE ${match('x.contract_name')}
+    stmt.cte('qs_items', () => `SELECT x.item_id FROM proj x WHERE ${matchAny(['x.project_name', 'x.project_stream_name', 'x.project_category_name'])}${this.rt.canReadContracts ? `
+      UNION SELECT x.item_id FROM lc x WHERE ${match('x.contract_name')}` : ''}
       UNION SELECT a.item_id FROM ${s.analyticsLink.table} a${axisNatures}
         WHERE a.tenant_id = ${t} AND a.axis_id = ANY(${stmt.bind(axes.ids, 'uuid[]')})
           AND a.category_id IN (SELECT c.id FROM analytics_categories c WHERE c.tenant_id = ${t} AND ${match('c.name')})`);

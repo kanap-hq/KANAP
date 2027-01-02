@@ -30,7 +30,7 @@ process.env.AWS_SECRET_ACCESS_KEY ||= 'test';
 
 type Harness = { app: any; dataSource: DataSource; executor: any; aggregates: any; entities: any; tools: any };
 
-type UserKey = 'landscape' | 'full' | 'budgetOnly' | 'contractsOnly' | 'processes' | 'noProcesses';
+type UserKey = 'landscape' | 'full' | 'budgetOnly' | 'contractsOnly' | 'processes' | 'noProcesses' | 'administrator';
 
 type Seed = {
   tenantId: string;
@@ -103,6 +103,7 @@ async function seed(runner: QueryRunner): Promise<Seed> {
     budgetOnly: await user('Budget', await role('Budget only', ['budget'])),
     contractsOnly: await user('Contracts', await role('Contracts only', ['contracts'])),
     processes: await user('Processes', await role('Processes', ['portfolio_projects', 'portfolio_requests', 'business_processes'])),
+    administrator: await user('Admin', await role('Administrator', [])),
     noProcesses: await user('NoProcesses', await role('No processes', ['portfolio_projects', 'portfolio_requests'])),
   };
 
@@ -147,13 +148,13 @@ async function seed(runner: QueryRunner): Promise<Seed> {
   return { tenantId, users, application, asset, opex, capex, contract, project, request, businessProcess };
 }
 
-function ctx(runner: QueryRunner, s: Seed, user: UserKey) {
+function ctx(runner: QueryRunner, s: Seed, user: UserKey, surface: 'chat' | 'mcp' = 'mcp') {
   return {
     tenantId: s.tenantId,
     userId: s.users[user],
     isPlatformHost: false,
-    surface: 'mcp' as const,
-    authMethod: 'api_key' as const,
+    surface,
+    authMethod: surface === 'chat' ? 'jwt' as const : 'api_key' as const,
     manager: runner.manager,
   };
 }
@@ -233,6 +234,27 @@ async function testBudgetAndContractDetails(h: Harness, runner: QueryRunner, s: 
   const fullContract = await h.executor.executeDetail(ctx(runner, s, 'full'), { entity_type: 'contracts', entity_id: s.contract });
   assert.equal(items(fullContract.data.linked_budget_lines), 2, 'full reader: both budget lines on the contract');
   assert.deepEqual(fullContract.data.linked_budget_lines.items.map((line: any) => line.nature).sort(), ['capex', 'opex'], 'each with its nature');
+}
+
+/** The detail of a line names its contract to the readers of the contracts, in Kad and through MCP. */
+async function testContractOfALine(h: Harness, runner: QueryRunner, s: Seed) {
+  const withheld = (answer: any) => (answer.fields_withheld ?? []).filter((entry: any) => entry.field === 'linked_contracts');
+  for (const surface of ['chat', 'mcp'] as const) {
+    for (const line of [s.opex, s.capex]) {
+      const read = (user: UserKey) => h.tools.execute(ctx(runner, s, user, surface), 'get_entity_detail', { entity_type: 'budget_lines', entity_id: line });
+      for (const user of ['full', 'administrator'] as const) {
+        const shown = await read(user);
+        assert.equal(shown.entity.metadata.contract, 'Secret contract', `${surface}, ${user}: the contract of the line`);
+        assert.equal(shown.data.linked_contracts.items[0].name, 'Secret contract', `${surface}, ${user}: in its contracts too`);
+        assert.deepEqual(withheld(shown), [], `${surface}, ${user}: nothing withheld`);
+      }
+      const hidden = await read('budgetOnly');
+      assert.ok(!JSON.stringify(hidden).includes('Secret contract'), `${surface}: no name without the right`);
+      assert.ok(!('contract' in hidden.entity.metadata), `${surface}: no empty contract, which would read as "none"`);
+      assert.equal(hidden.data.linked_contracts, null);
+      assert.match(withheld(hidden)[0]?.reason ?? '', /does not mean there are none/, `${surface}: withheld is not "none"`);
+    }
+  }
 }
 
 /** Refused, in a savepoint so a failed statement does not end the transaction. */
@@ -316,6 +338,7 @@ async function run() {
       await testApplicationDetail(harness, runner, s);
       await testAssetDetail(harness, runner, s);
       await testBudgetAndContractDetails(harness, runner, s);
+      await testContractOfALine(harness, runner, s);
       await testApplicationList(harness, runner, s);
       await testContexts(harness, runner, s);
       await testProcessContexts(harness, runner, s);

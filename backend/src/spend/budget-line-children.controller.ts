@@ -9,7 +9,6 @@ import { PermissionGuard } from '../auth/permission.guard';
 import { ReadOnlyRoute, RequireLevel } from '../auth/require-level.decorator';
 import { Tenant, TenantRequest } from '../common/decorators/tenant.decorator';
 import { contentDisposition } from '../common/content-disposition';
-import { canReadResource } from '../common/record-usages';
 import { resolveBudgetLine, resolveBudgetLineForWrite } from '../common/resolve-item-id';
 import { LongRunningRequest, BULK_WRITE_TIMEOUTS } from '../common/request-db-timeouts';
 import { StorageService } from '../common/storage/storage.service';
@@ -18,6 +17,7 @@ import { SupplierContactRole } from '../contacts/supplier-contact.entity';
 import { FreezeService } from '../freeze/freeze.service';
 import { ShareItemDto } from '../notifications/dto/share-item.dto';
 import { ShareRateLimit } from '../notifications/share-rate-limit';
+import { budgetLineRelationsContext } from './budget-line-relations';
 import { BudgetFileService } from './budget-file/budget-file.service';
 import { BudgetFileSizeInterceptor, budgetFileMulterOptions } from './budget-file/upload';
 import { budgetLineNatureOfChild } from './budget-line-links';
@@ -223,7 +223,7 @@ export class BudgetLineChildrenController {
   @Get(':id/relation-counts')
   async relationCounts(@Param('id') ref: string, @Tenant() ctx: TenantRequest) {
     const line = await this.resolveLine(ref, ctx);
-    return this.items(line.nature).relationCounts(line.id, { manager: ctx.manager, technologies: canReadResource(ctx, 'infrastructure') });
+    return this.items(line.nature).relationCounts(line.id, await budgetLineRelationsContext(ctx));
   }
 
   @ShareRateLimit()

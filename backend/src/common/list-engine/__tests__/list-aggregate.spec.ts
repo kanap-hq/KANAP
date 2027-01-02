@@ -20,6 +20,7 @@ const Y = 2026;
 function runtime(scope: 'opex' | 'capex' = 'opex', canReadAccounts = true): BudgetListRuntime {
   return {
     canReadAccounts,
+    canReadContracts: true,
     scope: SUMMARY_SCOPES[scope],
     tenantId: TENANT,
     currentYear: Y,

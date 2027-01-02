@@ -111,6 +111,8 @@ export type InterfaceDetail = {
   source_application_name?: string | null;
   target_application_name?: string | null;
   business_process_name?: string | null;
+  /** The interface has a process the person does not read: no id, no name. */
+  business_process_hidden?: boolean;
   middleware_application_ids?: string[];
   owners?: InterfaceOwner[];
   companies?: InterfaceCompany[];

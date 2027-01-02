@@ -61,11 +61,28 @@ export type RouteType = (typeof ROUTE_TYPES)[number];
  */
 export interface ServiceOpts {
   manager?: EntityManager;
+  /** The person the answer is for, when the call has no usage reader: their rights on the linked modules. */
+  reader?: Pick<TenantRequest, 'permissions' | 'isAdmin'>;
 }
 
 /** Only the server composes this context. Public routes pass the request manager alone. */
 export type InterfaceUsageReader = Pick<TenantRequest, 'tenantId' | 'userId' | 'permissions' | 'isAdmin'>;
 export type InterfaceDetailOptions = ServiceOpts & { usageReader?: InterfaceUsageReader };
+
+/**
+ * Whether the person of a call reads the business processes: the process of an interface is named,
+ * sorted, filtered and changed by their readers only. A call for nobody (a copy, an import) does.
+ */
+export function readsBusinessProcesses(opts?: InterfaceDetailOptions): boolean {
+  const reader = opts?.usageReader ?? opts?.reader;
+  return !reader || hasLevel(reader, 'business_processes', 'reader');
+}
+
+/** An interface as the person of the call reads it: a process they cannot read is `business_process_hidden`, without id or name. */
+export function withReadableProcess<T extends { business_process_id: string | null }>(row: T, opts?: InterfaceDetailOptions): T {
+  if (!row.business_process_id || readsBusinessProcesses(opts)) return row;
+  return { ...row, business_process_id: null, ...('business_process_name' in row ? { business_process_name: null } : {}), business_process_hidden: true };
+}
 
 export async function assertInterfaceUsageReader(manager: EntityManager, reader: InterfaceUsageReader) {
   const [scope] = await manager.query('SELECT app_current_tenant() AS tenant_id');

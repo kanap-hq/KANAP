@@ -55,6 +55,8 @@ type InterfaceRow = {
   name: string;
   business_process_id?: string | null;
   business_process_name?: string | null;
+  /** The interface has a process the person does not read: no id, no name. */
+  business_process_hidden?: boolean;
   source_application_name: string;
   target_application_name: string;
   integration_route_type: 'direct' | 'via_middleware' | null;
@@ -408,10 +410,13 @@ export default function InterfacesPage() {
       headerName: t('pages.interfaces.columns.businessProcess'),
       field: 'business_process_id',
       width: 200,
-      valueFormatter: (p) => p.data?.business_process_name || '',
-      filter: CheckboxSetFilter,
-      floatingFilterComponent: CheckboxSetFloatingFilter,
-      filterParams: { getValues: getBusinessProcessValues },
+      valueFormatter: (p) => (p.data?.business_process_hidden ? t('common:selects.valueUnavailable') : p.data?.business_process_name || ''),
+      // Without the business processes, the column says which interfaces have one: no name to filter or sort on.
+      ...(hasLevel('business_processes', 'reader') ? {
+        filter: CheckboxSetFilter,
+        floatingFilterComponent: CheckboxSetFloatingFilter,
+        filterParams: { getValues: getBusinessProcessValues },
+      } : { filter: false, sortable: false, withheld: true }),
       cellRenderer: ClickToWorkspace,
       defaultHidden: true,
     },

@@ -4,24 +4,28 @@ import type { AiReadProbe } from './registries';
 import { resolveAiParticipationAccessScope } from './ai-query-scope.util';
 
 /**
- * The fields of a list or an aggregate that name another module's records and follow a Business
- * Contributor's participation: the task's and the incident's linked applications, the incident's
- * count of tasks, and the phase and classification of the task's project (their column, their filter, their sort and their group).
+ * The fields of a list or an aggregate that name another module's records (their column, their
+ * filter, their sort and their group): the task's and the incident's linked applications, the
+ * incident's count of tasks, and the phase and classification of the task's project, which follow a
+ * Business Contributor's participation; the contract of a budget line and the
+ * business process of an interface, read whole or not at all.
  */
-const PARTICIPATION_LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects' | 'tasks'>>> = {
+const LINKED_FIELDS: Partial<Record<AiQueryEntityType, Record<string, 'applications' | 'projects' | 'tasks' | 'contracts' | 'business_processes'>>> = {
   tasks: { application: 'applications', phase: 'projects', project_stream: 'projects', project_category: 'projects' },
   incidents: { application: 'applications', task_count: 'tasks' },
+  budget_lines: { contract: 'contracts' },
+  interfaces: { business_process: 'business_processes' },
 };
 
 /** The other names a call may give the linked application field (the registries' aliases). */
 const FIELD_ALIASES: Record<string, string> = { application_id: 'application', app: 'application', linked_application: 'application' };
 
 /**
- * What a list or an aggregate says of its linked applications when the person reads only part of
+ * What a list or an aggregate says of its linked records when the person reads only part of
  * them, so that the answer never turns a missing read into "none": `fields_withheld` when the
  * module is not read, `fields_partial` for a Business Contributor, whose rows, filters and groups
- * hold the applications of their participation only. `fields`: the fields the call touches (all of
- * the family's when omitted). Nothing for a person who reads every application.
+ * hold the records of their participation only. `fields`: the fields the call touches (all of
+ * the family's when omitted). Nothing for a person who reads every one of them.
  */
 export async function aiLinkedReadNotes(
   context: AiExecutionContextWithManager,
@@ -29,17 +33,18 @@ export async function aiLinkedReadNotes(
   canRead: AiReadProbe,
   fields?: Array<string | null | undefined>,
 ): Promise<{ fields_withheld?: AiWithheldField[]; fields_partial?: AiWithheldField[] }> {
-  const linked = PARTICIPATION_LINKED_FIELDS[entityType];
+  const linked = LINKED_FIELDS[entityType];
   if (!linked) return {};
   const touched = fields ? new Set(fields.filter((field): field is string => !!field).map((field) => FIELD_ALIASES[field] ?? field)) : null;
   const withheld: AiWithheldField[] = [];
   const partial: AiWithheldField[] = [];
   for (const [field, family] of Object.entries(linked)) {
     if (touched && !touched.has(field)) continue;
+    const records = family.replace('_', ' ');
     if (!(await canRead(family))) {
       withheld.push({
         field,
-        reason: `This person does not read ${family}: the ${family} linked to each record are not read here, which does not mean there are none: a record is not "without ${family}".`,
+        reason: `This person does not read ${records}: the ${records} linked to each record are not read here, which does not mean there are none: a record is not "without ${records}".`,
       });
     } else if (await resolveAiParticipationAccessScope(context, family)) {
       partial.push({

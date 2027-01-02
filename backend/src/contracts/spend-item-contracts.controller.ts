@@ -5,7 +5,7 @@ import { RequireLevel } from '../auth/require-level.decorator';
 import { ContractsService } from './contracts.service';
 import { resolveToUuid } from '../common/resolve-item-id';
 import { EntityManager } from 'typeorm';
-import { assertLinkedModuleRead } from '../common/relations/linked-reads';
+import { assertLinkedModuleRead, linkedReadsFromContext } from '../common/relations/linked-reads';
 
 @UseGuards(JwtAuthGuard)
 @Controller('spend-items/:id/contracts')
@@ -16,12 +16,14 @@ export class SpendItemContractsController {
     return resolveToUuid(id, 'spend', manager);
   }
 
+  /** The line's contracts, or `{ items: null }` for a person who does not read the contracts. */
   @Get()
   @UseGuards(PermissionGuard)
   @RequireLevel('budget', 'reader')
   async list(@Param('id') idOrRef: string, @Req() req: any) {
     const manager = req?.queryRunner?.manager as EntityManager;
     const spendItemId = await this.resolveItemId(idOrRef, manager);
+    if (!linkedReadsFromContext(req).contracts) return { items: null };
     return this.svc.listContractsForSpendItem(spendItemId, { manager });
   }
 

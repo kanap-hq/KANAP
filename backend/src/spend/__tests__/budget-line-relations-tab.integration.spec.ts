@@ -7,7 +7,10 @@ import { REQUIRE_LEVEL_KEY } from '../../auth/require-level.decorator';
 import { assert, captureAudit, inRolledBackTransaction, runSpecs, seedTenant, setTenant } from './round-inputs.fixtures';
 import { BudgetLinesController } from '../budget-lines.controller';
 import { BudgetLinesService } from '../budget-lines.service';
-import { countItemRelations } from '../item-workspace.util';
+import { BudgetLineChildrenController } from '../budget-line-children.controller';
+import { BUDGET_LINE_RELATION_KINDS } from '../budget-line-relations';
+import { SpendItemsController } from '../spend-items.controller';
+import { itemService } from './cost-center.fixtures';
 import { addDaysYmd, addMonthsYmd } from '../../contracts/contract-terms';
 import { utcDateYmd } from '../../notifications/expiry-reminder-schedule';
 
@@ -483,6 +486,48 @@ async function testContributor() {
   });
 }
 
+/** `GET :id/relation-counts`, the tab's badge, on both routes of a line. */
+function badgeOf() {
+  const [opex, capex] = [itemService('opex'), itemService('capex')];
+  const neutral = new (BudgetLineChildrenController as any)(opex, capex) as BudgetLineChildrenController;
+  const plain = new (SpendItemsController as any)(opex) as SpendItemsController;
+  return { neutral, plain };
+}
+
+/** The badge counts what the tab lists to the same person; a family it does not list has no number. */
+async function testBadge() {
+  await inRolledBackTransaction(async (runner) => {
+    const seed = await seedTab(runner, 'blrel-badge');
+    const { http } = httpOf();
+    const { neutral, plain } = badgeOf();
+    await runner.query(`INSERT INTO spend_links (tenant_id, spend_item_id, url) VALUES ($1, $2, 'https://a.invalid')`, [seed.tenantId, seed.opexId]);
+    const without = (resource: string) => ctx(runner, seed, { ...ALL, [resource]: 'none' });
+    const people: Array<[string, any]> = [
+      ['every right', ctx(runner, seed, ALL)],
+      ['an administrator', ctx(runner, seed, {}, seed.readerId, true)],
+      ['the budget only', ctx(runner, seed, { budget: 'reader' })],
+      ...['contracts', 'applications', 'portfolio_projects', 'infrastructure'].map((resource): [string, any] => [`without ${resource}`, without(resource)]),
+      ['a Business Contributor', ctx(runner, seed, ALL, seed.contributorId)],
+    ];
+    for (const [line, id] of [['OPEX', seed.opexId], ['CAPEX', seed.capexId]] as const) {
+      for (const [who, person] of people) {
+        const tab = await http.relations(id, person);
+        const answers = [await neutral.relationCounts(id, person), ...(line === 'OPEX' ? [await plain.relationCounts(id, person)] : [])];
+        for (const counts of answers) {
+          for (const kind of BUDGET_LINE_RELATION_KINDS) assert.equal(counts[kind], tab[kind]?.length ?? null, `${line}, ${who}: ${kind}`);
+          const listed = BUDGET_LINE_RELATION_KINDS.reduce((sum, kind) => sum + (tab[kind]?.length ?? 0), 0);
+          assert.equal(counts.total, listed + counts.links + counts.attachments, `${line}, ${who}: total`);
+          if (line === 'OPEX') assert.equal(counts.links, 1);
+        }
+      }
+    }
+    // The fixture tells the cases apart.
+    const all = await neutral.relationCounts(seed.opexId, people[0][1]);
+    assert.ok(BUDGET_LINE_RELATION_KINDS.every((kind) => (all[kind] ?? 0) > 0), 'each family has a link');
+    assert.equal((await neutral.relationCounts(seed.opexId, people[2][1])).total, 1, 'the budget only: the web link');
+  });
+}
+
 async function testLinksAndAudit() {
   await inRolledBackTransaction(async (runner) => {
     const seed = await seedTab(runner, 'blrel-write');
@@ -562,12 +607,10 @@ async function testLinksAndAudit() {
       parent: { table: 'spend_items', id: seed.opexId },
     });
 
-    const opexBadge = await countItemRelations(runner.manager, 'opex', { id: seed.opexId, tenant_id: seed.tenantId }, { technologies: true });
+    const { neutral } = badgeOf();
+    const opexBadge = await neutral.relationCounts(seed.opexId, writer);
     assert.equal(opexBadge.assets, 1, 'the free asset replaced the alpha asset');
     assert.equal(opexBadge.technologies, 1);
-    const hiddenBadge = await countItemRelations(runner.manager, 'opex', { id: seed.opexId, tenant_id: seed.tenantId });
-    assert.equal(hiddenBadge.assets, null);
-    assert.equal(hiddenBadge.total, opexBadge.total - (opexBadge.technologies ?? 0) - (opexBadge.assets ?? 0));
 
     // A CAPEX line keeps the CAPEX audit labels. Technologies keep the one table name.
     assert.deepEqual(await http.linkRelation(seed.capexId, 'applications', { id: seed.apps.cedar.id }, writer), { ok: true, changed: true });
@@ -598,12 +641,7 @@ async function testLinksAndAudit() {
       'the OPEX link stays when the CAPEX link is written',
     );
 
-    const capexBadge = await countItemRelations(runner.manager, 'capex', { id: seed.capexId, tenant_id: seed.tenantId }, { technologies: true });
-    assert.equal(capexBadge.assets, 2);
-    assert.equal(
-      (await countItemRelations(runner.manager, 'opex', { id: seed.capexId, tenant_id: seed.tenantId }, { technologies: true })).assets,
-      0,
-    );
+    assert.equal((await neutral.relationCounts(seed.capexId, writer)).assets, 2);
   });
 }
 
@@ -742,6 +780,7 @@ void runSpecs('budget-line-relations-tab.integration.spec', [
   ['testPermissionMetadata', testPermissionMetadata],
   ['testPayload', testPayload],
   ['testContributor', testContributor],
+  ['testBadge', testBadge],
   ['testLinksAndAudit', testLinksAndAudit],
   ['testRefusals', testRefusals],
   ['testSuggestionCap', testSuggestionCap],
