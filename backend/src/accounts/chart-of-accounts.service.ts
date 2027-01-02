@@ -15,6 +15,7 @@ import { andCondition, assertSetFilterModes, escapeLikePattern } from '../common
 import type { CsvDateOrder, CsvImportMode, CsvLanguage, DecimalMark } from '../common/csv-sheet';
 import { CURRENT_TENANT, lockTenantCharts, resyncFromChart } from './consolidation';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { assertNameGiven } from '../common/required-name';
 
 /** The chart flags a grid can filter and sort on, with its columns. */
 const LIST_FIELDS = ['code', 'name', 'country_iso', 'scope', 'is_default', 'is_global_default', 'is_consolidation', 'created_at', 'updated_at'];
@@ -169,7 +170,7 @@ export class ChartOfAccountsService {
   async create(body: ChartOfAccountsUpsertDto, userId?: string | null, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
     const mg = opts?.manager ?? this.repo.manager;
     if (!body.code) throw new BadRequestException('code is required');
-    if (!body.name) throw new BadRequestException('name is required');
+    assertNameGiven(body.name, 'create');
     // Back-compat: treat country_iso='ZZ' as GLOBAL scope when scope not provided
     let scope: 'GLOBAL' | 'COUNTRY' = (body.scope as any) || undefined as any;
     if (!scope) {
@@ -224,9 +225,10 @@ export class ChartOfAccountsService {
     await lockTenantCharts(mg);
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Chart of Accounts not found');
+    assertNameGiven(body.name, 'update');
     const before = { ...existing };
     if (body.code !== undefined && body.code !== null) existing.code = String(body.code);
-    if (body.name !== undefined && body.name !== null) existing.name = String(body.name);
+    if (body.name !== undefined) existing.name = String(body.name);
     // Scope transition handling and country validation
     if (body.scope !== undefined && body.scope !== null) {
       if (body.scope === 'GLOBAL') {

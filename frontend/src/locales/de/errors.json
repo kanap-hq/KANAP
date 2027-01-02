@@ -423,6 +423,7 @@
   "currency_invalid": "Unbekannter Währungscode: Geben Sie dreistellige ISO-4217-Codes ein, zum Beispiel EUR, USD, CHF.",
   "turnover_fx_missing_all": "Keines der ausgewählten Unternehmen hat einen Wechselkurs in die Reporting-Währung. Ihr Umsatz kann nicht verglichen werden. Geben Sie die Kurse ein, oder wählen Sie ein anderes Zuordnungskriterium.",
   "name_required": "Geben Sie einen Namen ein.",
+  "code_required": "Geben Sie einen Code ein.",
   "name_taken": "Eine Anwendung trägt diesen Namen bereits: {{ref}}.",
   "name_too_long": "Der Name ist zu lang: höchstens {{max}} Zeichen.",
   "lifecycle_invalid": "Unbekannter Lebenszyklus: {{value}}. Verwenden Sie einen Lebenszyklus aus der Liste, mit Namen oder Code. Mögliche Werte: {{allowed}}.",

@@ -270,7 +270,11 @@ export default function AnalyticsDimensionWorkspacePage() {
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => getAnalyticsAxis(created.id) }).catch(() => undefined);
         await saveEditsSince({
           sent: form,
-          now: draftAsSent,
+          now: () => {
+            const now = draftAsSent();
+            // An emptied name proposes no code: the one sent stays, and only the name is asked for.
+            return now.code || codeTouchedRef.current ? now : { ...now, code: form.code };
+          },
           // A person who cannot set the open values never changes them on the draft.
           fields: canSetOpenValues ? DRAFT_FIELDS : DRAFT_FIELDS.filter((field) => field !== 'open_values'),
           save: async (edits) => {

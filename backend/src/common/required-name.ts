@@ -2,15 +2,19 @@ import { BadRequestException, HttpStatus } from '@nestjs/common';
 
 export const NAME_REQUIRED_MESSAGE = 'Name is required.';
 
-/** The refusal of an empty name: the field it names, and the code the screens word it with (`errors:name_required`). */
+/** A 400 that names the field and carries the code the screens word it with (`errors:<code>`). */
+function requiredException(code: string, field: string, message: string): BadRequestException {
+  return new BadRequestException({ statusCode: HttpStatus.BAD_REQUEST, error: 'Bad Request', code, field, message });
+}
+
+/** The refusal of an empty name. */
 export function nameRequiredException(field = 'name'): BadRequestException {
-  return new BadRequestException({
-    statusCode: HttpStatus.BAD_REQUEST,
-    error: 'Bad Request',
-    code: 'name_required',
-    field,
-    message: NAME_REQUIRED_MESSAGE,
-  });
+  return requiredException('name_required', field, NAME_REQUIRED_MESSAGE);
+}
+
+/** The refusal of an empty code the person types (a dimension, a cost center, a calendar). */
+export function codeRequiredException(): BadRequestException {
+  return requiredException('code_required', 'code', 'Code is required.');
 }
 
 /** Refuses an empty name, spaces only included. An update that does not send it keeps the stored one. */

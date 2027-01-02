@@ -14,6 +14,7 @@ import { headerMismatchError } from '../../common/csv-sheet';
 import { CsvDecodeError } from '../../common/csv-sheet/decode';
 import { ACCOUNT_NUMBER_MAX_DIGITS, ACCOUNT_NUMBER_RULE, parseAccountNumber, readAccountNumber } from '../../accounts/account-number';
 import { uploadedBytes } from '../../common/upload';
+import { assertNameGiven } from '../../common/required-name';
 
 /** The OPEX/CAPEX nature of a template account (`nature` column, optional, empty = both). */
 const NATURES = ['opex', 'capex'] as const;
@@ -223,7 +224,7 @@ export class AdminCoaTemplatesService {
       if (!country_iso || country_iso.length !== 2) throw new BadRequestException('country_iso is required and must be 2 letters');
     }
     if (!template_code) throw new BadRequestException('template_code is required');
-    if (!template_name) throw new BadRequestException('template_name is required');
+    assertNameGiven(template_name, 'create', 'template_name');
     if (!version) throw new BadRequestException('version is required');
     try {
       if (is_global && body.loaded_by_default) {
@@ -257,6 +258,7 @@ export class AdminCoaTemplatesService {
     const repo = this.getRepo(opts?.manager);
     const existing = await repo.findOne({ where: { id } });
     if (!existing) throw new NotFoundException('Template not found');
+    assertNameGiven(body.template_name, 'update', 'template_name');
     const before = this.toTemplateAuditSnapshot(existing);
     if (body.is_global != null) {
       existing.is_global = !!body.is_global;
@@ -264,7 +266,7 @@ export class AdminCoaTemplatesService {
     }
     if (body.country_iso !== undefined && !existing.is_global) existing.country_iso = (body.country_iso ?? '').toString().toUpperCase();
     if (body.template_code != null) existing.template_code = String(body.template_code);
-    if (body.template_name != null) existing.template_name = String(body.template_name);
+    if (body.template_name !== undefined) existing.template_name = String(body.template_name);
     if (body.version != null) existing.version = String(body.version);
     if (body.csv_payload !== undefined) existing.csv_payload = body.csv_payload;
     if (body.loaded_by_default != null) {

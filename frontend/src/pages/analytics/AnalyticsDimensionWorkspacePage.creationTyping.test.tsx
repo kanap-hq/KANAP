@@ -189,6 +189,19 @@ describe('AnalyticsDimensionWorkspacePage typing while the dimension is created'
     expect(updatesWith('code', 'nature-2')).toHaveLength(1);
   });
 
+  it('asks for the name alone when it is emptied while the dimension is written: the code sent stays', async () => {
+    mocked.updateAnalyticsAxis.mockImplementation(async (_id: string, body: { name?: string }) => {
+      if (body.name === '') throw { response: { status: 400, data: { message: 'Name needed', field: 'name' } } };
+      return server;
+    });
+    const { finish } = await startWrite();
+    fireEvent.change(screen.getByRole('textbox', { name: TITLE_FIELD }), { target: { value: '' } });
+    await finish();
+
+    expect(await screen.findByText('Name needed')).toBeInTheDocument();
+    expect(mocked.updateAnalyticsAxis.mock.calls.map(([, body]) => body)).toEqual([{ name: '' }]);
+  });
+
   it('keeps in its field, with the refusal under it, a value refused while the dimension is written, and saves the rest', async () => {
     // The person keeps the properties panel closed: it stays open on a refusal shown in it.
     localStorage.setItem('kanap.analyticsDimensions.drawerOpen', 'false');

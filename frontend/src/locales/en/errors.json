@@ -423,6 +423,7 @@
   "currency_invalid": "Unknown currency code: enter three-letter ISO 4217 codes, for example EUR, USD, CHF.",
   "turnover_fx_missing_all": "None of the selected companies has an exchange rate into the reporting currency. Their turnover cannot be compared. Enter the rates, or choose another allocation driver.",
   "name_required": "Enter a name.",
+  "code_required": "Enter a code.",
   "name_taken": "An application already has this name: {{ref}}.",
   "name_too_long": "The name is too long: {{max}} characters at most.",
   "lifecycle_invalid": "Unknown lifecycle: {{value}}. Use a lifecycle from the list, by its name or its code. Use one of: {{allowed}}.",

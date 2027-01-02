@@ -132,6 +132,7 @@ import { amountCell, dayCell, ListExportCell, ListExportFile, numberCell, writeL
 import type { ExportFileFormat } from '../common/xlsx/format';
 import { CONTRACT_CSV_COLUMNS, CONTRACT_CSV_HEADERS, CONTRACT_CSV_KEYS } from './contract-csv-headers';
 import { parseReferenceStart } from '../common/parse-item-number';
+import { assertNameGiven } from '../common/required-name';
 import { CONTRACT_REFERENCE_PREFIX, contractReference, contractReferenceFilter, contractReferenceNumber } from './contract-reference';
 
 /**
@@ -1042,7 +1043,7 @@ export class ContractsService {
   async create(rawBody: ContractUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions }) {
     const mg = opts?.manager ?? this.repo.manager;
     const repo = mg.getRepository(Contract);
-    if (!rawBody?.name) throw new BadRequestException('name is required');
+    assertNameGiven(rawBody?.name, 'create');
     this.validateInput(rawBody, rawBody);
     const body = await this.writableBody(mg, rawBody);
     // The notes are rich text.
@@ -1092,6 +1093,7 @@ export class ContractsService {
     // A contract read but not modifiable (an owner out of the edit nodes, a contract opened
     // through a visible line): the clear 403 before the UPDATE policy would touch no row.
     await assertContractsEditable(mg, [id]);
+    assertNameGiven(rawBody?.name, 'update');
     this.validateInput({ ...existing, ...rawBody }, rawBody, existing);
     const body = await this.writableBody(mg, rawBody, existing);
     // The notes are rich text: a changed text is checked as a write, the stored one is kept as it is.
