@@ -687,7 +687,7 @@ async function testOwnersAndResidency(h: Harness, runner: QueryRunner, s: Seed) 
 
   const task = [{ column: 'title', source: 1, confidence: 'high' }];
   await approve('tâches.csv', 'Tâche\nInventaire des caves\n', 'tasks', task);
-  const viewers = await approve('observateurs.csv', `Tâche;Observateur;Responsable\nInventaire des caves;${email};${email}\n`, 'tasks', [
+  const viewers = await approve('observateurs.csv', `Tâche;Observateur;E-mail du responsable 1\nInventaire des caves;${email};${email}\n`, 'tasks', [
     ...task,
     { column: 'viewer_email_1', source: 2, confidence: 'high' },
     { column: 'owner_email_1', source: 3, confidence: 'high' },

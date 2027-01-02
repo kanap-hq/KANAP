@@ -241,6 +241,17 @@ function ImportMappingPreview({ mapping, onChoices, choicesDisabled }: ImportMap
           {t('ai:previewCard.importMapping.rowsMissingRequired', { count: mapping.rows_missing_required })}
         </Typography>
       )}
+      {(mapping.rows_unread_required ?? 0) > 0 && (
+        <Typography sx={{ fontSize: 12, color: 'kanap.orangeText' }}>
+          {t('ai:previewCard.importMapping.rowsUnreadRequired', {
+            count: mapping.rows_unread_required,
+            values: mapping.columns
+              .filter((column) => column.required && column.unread > 0)
+              .map((column) => `${column.title} (${(mapping.unread_values?.[column.column] ?? []).join(', ')})`)
+              .join(', '),
+          })}
+        </Typography>
+      )}
       {mapping.unplaced.length > 0 && (
         <Typography sx={{ fontSize: 12, color: 'kanap.text.secondary' }}>
           {t('ai:previewCard.importMapping.unplaced', {

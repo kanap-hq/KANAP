@@ -391,6 +391,8 @@
       "missingRequired": "Obligatorias y ausentes del archivo: {{columns}}",
       "rowsMissingRequired_one": "{{count}} fila sin valor obligatorio.",
       "rowsMissingRequired_other": "{{count}} filas sin valor obligatorio.",
+      "rowsUnreadRequired_one": "{{count}} fila con un valor obligatorio ilegible: {{values}}",
+      "rowsUnreadRequired_other": "{{count}} filas con un valor obligatorio ilegible: {{values}}",
       "unplaced": "No utilizadas: {{columns}}",
       "assumptions": "Suposiciones",
       "firstRows": "Primeras filas",

@@ -42,6 +42,7 @@ import {
 } from '../ai-task-mutation-support.service';
 import { findImgSourceValues } from '../../../common/text-scan';
 import { AiWriteLanguage, previewSummaryText, quoted, taskDetailText, taskPriorityText, ticketImportCardText, ticketImportDetailText, writeActionText } from '../../ai-write-texts';
+import { TASK_STANDALONE, taskCardRecordText } from '../../ai-code-names';
 import { AGENT_NAME } from '../../../config/product';
 import { TimeLimitError, withinTotalTime } from '../../../admin/ops/with-timeout';
 
@@ -100,7 +101,7 @@ function toDisplayRelation(mutation: Record<string, unknown>): string {
   const relationType = textOrNull(mutation.relation_type) ?? 'standalone';
   const relationLabel = textOrNull(mutation.relation_label);
   if (relationType === 'standalone') {
-    return 'Standalone';
+    return TASK_STANDALONE;
   }
   return relationLabel ?? relationType;
 }
@@ -952,7 +953,7 @@ abstract class BaseImportTicketAiMutationOperation<TInput extends LegacyImportTi
         relation: {
           label: 'Relation',
           from: null,
-          to: toDisplayRelation(mutation),
+          to: taskCardRecordText(language, toDisplayRelation(mutation)),
           format: 'text',
         },
         title: {

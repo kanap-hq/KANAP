@@ -17,6 +17,7 @@ import {
 import { TasksUnifiedService } from '../../../tasks/tasks-unified.service';
 import { buildAiMutationAudit } from '../ai-mutation-audit.util';
 import { AiWriteLanguage, previewSummaryText, quoted, taskDetailText, taskPriorityText, writeActionText } from '../../ai-write-texts';
+import { TASK_STANDALONE, taskCardRecordText } from '../../ai-code-names';
 import { AGENT_NAME } from '../../../config/product';
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -68,7 +69,7 @@ function toDisplayRelation(mutation: Record<string, unknown>): string {
   const relationType = textOrNull(mutation.relation_type) ?? 'standalone';
   const relationLabel = textOrNull(mutation.relation_label);
   if (relationType === 'standalone') {
-    return 'Standalone';
+    return TASK_STANDALONE;
   }
   return relationLabel ?? relationType;
 }
@@ -350,7 +351,7 @@ export class CreateTaskAiMutationOperation implements AiMutationOperation<Create
         relation: {
           label: 'Relation',
           from: null,
-          to: toDisplayRelation(mutation),
+          to: taskCardRecordText(language, toDisplayRelation(mutation)),
           format: 'text',
         },
         title: {

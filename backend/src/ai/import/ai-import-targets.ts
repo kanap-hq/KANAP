@@ -269,6 +269,7 @@ export const AI_IMPORT_TARGETS: Record<AiImportKey, AiImportTarget> = {
     // Its columns named as the import screen names them (`TASK_COLUMN_TITLES`).
     columns: () => withTitles(fromCsvConfig(taskCsvConfig, {
       ...owners('viewer_email'),
+      assignee_email: { hint: 'the e-mail of the person in charge of the task: a column such as Owner, Responsable or Verantwortlich goes here when the file has no column of assignees' },
       ...owners('owner_email'),
       labels: { multi: true, hint: 'labels separated by commas' },
       related_object_id: { hint: 'the id of the record the task belongs to' },

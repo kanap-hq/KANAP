@@ -427,6 +427,18 @@ describe('IncidentWorkspacePage — review draft is flushed before every transit
     expect(saveOrder).toBeLessThan(exportOrder);
   });
 
+  it('says in the language of the page that the PDF report failed', async () => {
+    vi.mocked(incidentsApi.exportReport).mockRejectedValueOnce({
+      response: { status: 500, data: new Blob([JSON.stringify({ statusCode: 500, message: 'Document export failed', error: 'Internal Server Error' })]) },
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByText('workspace.incident.actions.exportPdf'));
+
+    await waitFor(() => expect(dialogsMock.alert).toHaveBeenCalled());
+    expect((dialogsMock.alert.mock.calls[0] as any[])[0].message).toBe('workspace.incident.messages.exportPdfFailed');
+  });
+
   it('saves the review before a status change freezes it', async () => {
     renderPage();
     await typeInReview('Resolved after reboot');

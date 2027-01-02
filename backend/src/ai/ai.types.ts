@@ -606,8 +606,10 @@ export type AiImportMappingPreviewDto = {
    * not read, shown as the file writes them. The model reads them too.
    */
   sample: { columns: string[]; rows: string[][]; unread: boolean[][] };
-  /** Rows a required column leaves blank or unread: the import will refuse them. */
+  /** Rows a required column leaves blank: the import will refuse them. */
   rows_missing_required: number;
+  /** Rows whose required cell holds a value not read (`unread_values` quotes it): the import will refuse them too. */
+  rows_unread_required: number;
   /** The import's own check of the file the mapping builds (its dry run), when the card was prepared. */
   validation?: AiImportRunDto | null;
   /** The import itself, once the card is approved. */

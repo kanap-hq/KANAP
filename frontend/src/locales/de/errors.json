@@ -181,6 +181,7 @@
   "CSV_TASK_CLASSIFICATION_CLEARED": "„{{value}}“ wird entfernt: Nur eine eigenständige Aufgabe oder eine Projektaufgabe hat eine Klassifizierung.",
   "CSV_TASK_DETACH_CONFLICT": "„-“ in {{column}} macht die Aufgabe eigenständig, während {{other}} ihr Objekt nennt. Schreiben Sie „-“ in beide oder lassen Sie eine der beiden Zellen leer.",
   "CSV_TASK_OBJECT_REQUIRED": "Geben Sie related_object_id oder related_object_name an, um die Aufgabe zu verknüpfen.",
+  "CSV_TASK_OBJECT_TYPE_REQUIRED": "Geben Sie related_object_type an: den Typ des Datensatzes, mit dem die Aufgabe verknüpft ist.",
   "CSV_JSON_INVALID": "Diese Zelle enthält kein gültiges JSON.",
   "CSV_JSON_OBJECT_REQUIRED": "Diese Zelle muss ein JSON-Objekt enthalten.",
   "CSV_JSON_ARRAY_REQUIRED": "Diese Zelle muss eine JSON-Liste enthalten.",

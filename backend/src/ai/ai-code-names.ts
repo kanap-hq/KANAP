@@ -312,6 +312,19 @@ export const TASK_RELATED_LABELS = codeLabels({
   incident: ['Incident', 'Incident', 'Vorfall', 'Incidente'],
 });
 
+/** What a task card says of a task without a record, and of a record the person does not see: stored in English, shown in their language. */
+export const TASK_STANDALONE = TASK_RELATED_LABELS.en.standalone;
+export const TASK_RECORD_OUTSIDE_ACCESS = 'Record outside your access';
+const TASK_CARD_RECORDS = codeLabels({
+  [TASK_STANDALONE]: [TASK_STANDALONE, TASK_RELATED_LABELS.fr.standalone, TASK_RELATED_LABELS.de.standalone, TASK_RELATED_LABELS.es.standalone],
+  [TASK_RECORD_OUTSIDE_ACCESS]: [TASK_RECORD_OUTSIDE_ACCESS, 'Fiche hors de votre accès', 'Datensatz außerhalb Ihres Zugriffs', 'Registro fuera de su acceso'],
+});
+
+/** The record of a task as its card shows it: its reference and name as they are, those two words in the person's language. */
+export function taskCardRecordText(language: CsvLanguage, text: string | null): string | null {
+  return text === null ? null : TASK_CARD_RECORDS[language][text] ?? text;
+}
+
 /** The grain a budget version is entered in, as the history names it. */
 export const INPUT_GRAIN_LABELS = codeLabels({
   annual: ['Annual', 'Annuel', 'Jährlich', 'Anual'],

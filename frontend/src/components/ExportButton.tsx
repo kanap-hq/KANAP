@@ -3,6 +3,7 @@ import { Button, Menu, MenuItem } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { exportDocument, DocumentExportFormat } from '../api/endpoints/export';
 import { downloadBlob } from '../utils/downloadBlob';
+import { csvRequestErrorMessage } from './csv/csvRequestError';
 import { useKanapDialogs, WorkingLabel } from './design';
 
 interface ExportButtonProps {
@@ -62,25 +63,11 @@ export default function ExportButton({
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error('Document export failed', error);
-      // Extract error message from blob response (axios returns blob even for errors when responseType is 'blob')
-      const blobData = (error as any)?.response?.data;
-      if (blobData instanceof Blob) {
-        try {
-          const text = await blobData.text();
-          // eslint-disable-next-line no-console
-          console.error('[ExportButton] server error body:', text);
-          try {
-            const parsed = JSON.parse(text);
-            await dialogs.alert({ message: t('export.exportFailed', { message: parsed?.message || text }), intent: 'danger' });
-          } catch {
-            await dialogs.alert({ message: t('export.exportFailed', { message: text }), intent: 'danger' });
-          }
-        } catch {
-          await dialogs.alert({ message: t('export.exportFailedGeneric'), intent: 'danger' });
-        }
-      } else {
-        await dialogs.alert({ message: t('export.exportFailedGeneric'), intent: 'danger' });
-      }
+      const message = await csvRequestErrorMessage(error, t, '');
+      await dialogs.alert({
+        message: message ? t('export.exportFailed', { message }) : t('export.exportFailedGeneric'),
+        intent: 'danger',
+      });
     } finally {
       setExporting(null);
     }

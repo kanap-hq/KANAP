@@ -537,7 +537,7 @@ Drei Exportmodi sind verfügbar:
 
 | CSV-Spalte | Beschreibung | Erforderlich | Hinweise |
 |------------|-------------|----------|-------|
-| `related_object_type` | Entitätstyp | Nein | Leer für eigenständige Aufgaben; akzeptiert Code oder Bezeichnung |
+| `related_object_type` | Entitätstyp | Bedingt | Erforderlich, wenn `related_object_id` oder `related_object_name` angegeben ist; leer für eigenständige Aufgaben; akzeptiert Code oder Bezeichnung |
 | `related_object_id` | Entitäts-UUID | Bedingt | Erforderlich, wenn verknüpfte Aufgabe und `related_object_name` nicht angegeben |
 | `related_object_name` | Entitätsname | Bedingt | Erforderlich, wenn verknüpfte Aufgabe und `related_object_id` nicht angegeben |
 | `phase_name` | Projektphase | Nein | Eine Phase des Projekts der Aufgabe (nur Projektaufgaben) |
@@ -629,7 +629,7 @@ Aufgaben werden nach **Titel + verknüpftem Objekt** abgeglichen, ohne Rücksich
 
 Eine neue Aufgabe erhält die Standardwerte.
 
-Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf Titel + verwandtes Objekt zurück. Bezeichnet `related_object_id` keinen Datensatz Ihres Arbeitsbereichs, wird das Objekt über `related_object_name` gefunden.
+Wenn Sie die Spalte `id` mit einer gültigen UUID einschließen, verwendet der Abgleich zuerst die ID und greift dann auf Titel + verwandtes Objekt zurück. Bezeichnet `related_object_id` keinen Datensatz Ihres Arbeitsbereichs, wird das Objekt über `related_object_name` gefunden. Ohne diesen Namen wird die Zeile abgelehnt.
 
 **Hinweis**: Wenn Sie `related_object_name` anstelle von `related_object_id` angeben, löst das System den Namen vor dem Abgleich zur ID auf. Das bedeutet, Sie können in Ihrer Importdatei durchgehend für Menschen lesbare Namen verwenden. Für einen Vertrag nimmt `related_object_name` auch seine Referenz an, etwa `CTR-12`. Name und Phase werden unabhängig von Groß- und Kleinschreibung gefunden, und auch unabhängig von Akzenten bei einem Projekt, einem Vertrag oder einer Budgetzeile, die Sie lesen dürfen. Siehe [Namen von Datensätzen](csv-files.md#names-of-records). **Preflight** lehnt eine Zeile ab, deren verknüpftes Objekt nicht gefunden wird oder mehrere Datensätze nennt. Es lehnt auch eine Zeile ab, die eine Aufgabe mit einer Art von Datensatz verknüpft, die Ihre Rolle nicht liest; eine Zeile, die das verknüpfte Objekt ihrer Aufgabe behält, wird angenommen. Es lehnt auch eine Phase ab, auf die mehrere Phasen des Projekts passen oder die nur ein anderes Projekt hat. Gibt eine Zeile beides an, gilt die ID. Eine Aufgabe, die ohne Phase in der Datei in ein anderes Projekt verschoben wird, behält ihre Phase, wenn dieses Projekt eine gleichnamige hat; sonst leert **Preflight** sie und meldet es. Eine Aufgabe, die ein Projekt verlässt, verliert ihre Phase auf dieselbe Weise, und auch ihre Quelle, Kategorie, ihren Stream und ihr Unternehmen, wenn sie zu einer Budgetzeile, einem Vertrag oder einem Vorfall wechselt; eine Phase oder eine Klassifizierung, die die Datei einer Aufgabe gibt, die sie nicht haben kann, wird nicht importiert, und **Preflight** meldet es an ihrer Zelle. Ein Vorfall, den Sie nicht sehen, wird nicht gefunden, ob die Zeile seine Referenz (`INC-4`) oder seine ID angibt.
 

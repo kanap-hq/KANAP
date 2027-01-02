@@ -381,6 +381,27 @@ function givesRelatedObjectId(row: CsvImportRow): boolean {
   return cellText(row, 'related_object_id') !== '';
 }
 
+/** The ids among `ids` of records of one type the person sees here, in one read: a restricted incident they do not see is none. */
+async function knownObjectIds(type: string, ids: string[], context: CsvImportContext): Promise<Set<string>> {
+  const wanted = [...new Set(ids.filter((id) => TASK_UUID_RE.test(id)))];
+  if (wanted.length === 0) return new Set();
+  const params: unknown[] = [context.tenantId, wanted];
+  const visible = type === 'incident' ? incidentVisibilitySql('o', incidentViewerForSql(context.viewer), params) : '';
+  const read: Array<{ id: string }> = await context.manager.query(
+    `SELECT o.id::text AS id FROM ${RELATED_OBJECT_TABLES[type].table} o WHERE o.tenant_id = $1 AND o.id = ANY($2::uuid[])${visible}`, params,
+  );
+  return new Set(read.map(({ id }) => id));
+}
+
+/** The id a row's own cell gives its related object, in lower case; '' for none. */
+const givenObjectId = (row: CsvImportRow) => cellText(row, 'related_object_id').toLowerCase();
+
+/** Whether the row's id is the one its task already has: that link stays, whatever became of the record. */
+function keepsStoredObject(row: CsvImportRow): boolean {
+  return givenObjectId(row) === String(row.existingEntity?.related_object_id ?? '').toLowerCase()
+    && importedObjectType(row) === row.existingEntity?.related_object_type;
+}
+
 /**
  * An id that names no object the person sees here (a file of another workspace), beside a name: the row is
  * read by its name, as with a blank id. The id a stored task has stays its own.
@@ -388,19 +409,12 @@ function givesRelatedObjectId(row: CsvImportRow): boolean {
 async function nameObjectsOfUnknownIds(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
   const giving = rows.filter((row) => row.errors.length === 0 && !skippedByOperation(row, context.params.operation)
     && givesRelatedObjectId(row) && cellText(row, 'related_object_name')
-    && cellText(row, 'related_object_id').toLowerCase() !== String(row.existingEntity?.related_object_id ?? '').toLowerCase());
-  for (const [type, { table }] of Object.entries(RELATED_OBJECT_TABLES)) {
-    const idOf = (row: CsvImportRow) => cellText(row, 'related_object_id').toLowerCase();
+    && givenObjectId(row) !== String(row.existingEntity?.related_object_id ?? '').toLowerCase());
+  for (const type of Object.keys(RELATED_OBJECT_TABLES)) {
     const typed = giving.filter((row) => importedObjectType(row) === type);
-    if (typed.length === 0) continue;
-    const params: unknown[] = [context.tenantId, [...new Set(typed.map(idOf).filter((id) => TASK_UUID_RE.test(id)))]];
-    const visible = type === 'incident' ? incidentVisibilitySql('o', incidentViewerForSql(context.viewer), params) : '';
-    const read: Array<{ id: string }> = await context.manager.query(
-      `SELECT o.id::text AS id FROM ${table} o WHERE o.tenant_id = $1 AND o.id = ANY($2::uuid[])${visible}`, params,
-    );
-    const known = new Set(read.map(({ id }) => id));
+    const known = await knownObjectIds(type, typed.map(givenObjectId), context);
     for (const row of typed) {
-      if (known.has(idOf(row))) continue;
+      if (known.has(givenObjectId(row))) continue;
       row.raw = { ...row.raw, related_object_id: '' };
       row.parsed.related_object_id = row.existingEntity?.related_object_id ?? null;
     }
@@ -557,6 +571,20 @@ function requireRelatedObject(rows: CsvImportRow[], operation: string): void {
   }
 }
 
+/** A record named by its id or its name, on a task that would have no type of record: the link would be lost in silence. */
+function requireObjectType(rows: CsvImportRow[], operation: string): void {
+  for (const row of rows) {
+    if (row.errors.length > 0 || skippedByOperation(row, operation) || importedObjectType(row)) continue;
+    if (!givesRelatedObjectId(row) && !cellText(row, 'related_object_name')) continue;
+    row.errors.push({
+      row: row.rowNumber,
+      column: 'related_object_type',
+      message: 'Give related_object_type: the type of the record the task is linked to.',
+      code: 'CSV_TASK_OBJECT_TYPE_REQUIRED',
+    });
+  }
+}
+
 /**
  * A row that gives its task another related object, of a module the person does not read, is refused
  * by the same words whether that object exists or not. A row that names the object the task has, by
@@ -589,28 +617,22 @@ async function refuseUnreadObjects(rows: CsvImportRow[], context: CsvImportConte
 }
 
 /**
- * A row that gives an incident by its id (lot I3 of 26.11.9, fixes E): the incident must be one the
- * person sees, as by its `INC-n` (`relatedObjectsByName`). A restricted incident the `viewer` does not
- * see (neither incidents:admin, its reporter nor its owner) is refused as not found, like an id that
- * names no incident.
+ * A row that gives its task's object by its id: the record must be one the person sees, of the type the
+ * row names. An id of no record here is refused as not found, and so is a restricted incident the
+ * `viewer` does not see. A row that gives the object its task has keeps it (`keepsStoredObject`): an
+ * export reads back.
  */
-async function checkIncidentIds(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
+async function checkObjectIds(rows: CsvImportRow[], context: CsvImportContext): Promise<void> {
   const giving = rows.filter((row) => row.errors.length === 0 && !skippedByOperation(row, context.params.operation)
-    && givesRelatedObjectId(row) && importedObjectType(row) === 'incident');
-  if (giving.length === 0) return;
-  const idOf = (row: CsvImportRow) => cellText(row, 'related_object_id');
-  const ids = [...new Set(giving.map(idOf).filter((id) => TASK_UUID_RE.test(id)).map((id) => id.toLowerCase()))];
-  const params: unknown[] = [context.tenantId, ids];
-  const visible = incidentVisibilitySql('i', incidentViewerForSql(context.viewer), params);
-  const seen: Array<{ id: string }> = ids.length === 0 ? [] : await context.manager.query(
-    `SELECT i.id::text AS id FROM incidents i WHERE i.tenant_id = $1 AND i.id = ANY($2::uuid[])${visible}`,
-    params,
-  );
-  const found = new Set(seen.map((row) => row.id.toLowerCase()));
-  for (const row of giving) {
-    const id = idOf(row);
-    if (found.has(id.toLowerCase())) continue;
-    row.errors.push({ row: row.rowNumber, column: 'related_object_id', message: `"${id}" was not found.`, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: id } });
+    && givesRelatedObjectId(row) && !keepsStoredObject(row));
+  for (const type of Object.keys(RELATED_OBJECT_TABLES)) {
+    const typed = giving.filter((row) => importedObjectType(row) === type);
+    const known = await knownObjectIds(type, typed.map(givenObjectId), context);
+    for (const row of typed) {
+      if (known.has(givenObjectId(row))) continue;
+      const id = cellText(row, 'related_object_id');
+      row.errors.push({ row: row.rowNumber, column: 'related_object_id', message: `"${id}" was not found.`, code: 'CSV_REFERENCE_NOT_FOUND', params: { value: id } });
+    }
   }
 }
 
@@ -1207,10 +1229,11 @@ export const taskCsvConfig: CsvEntityConfig = {
    */
   afterValidate: async (rows, context) => {
     detachTasks(rows, context.params.operation);
+    requireObjectType(rows, context.params.operation);
     await nameObjectsOfUnknownIds(rows, context);
     keepObjectsOutsideAccess(rows, context.params.operation);
     await refuseUnreadObjects(rows, context);
-    await checkIncidentIds(rows, context);
+    await checkObjectIds(rows, context);
     await resolveRelatedObjects(rows, context);
     requireRelatedObject(rows, context.params.operation);
     await anchorPhases(rows, context);

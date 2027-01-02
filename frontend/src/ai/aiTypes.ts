@@ -117,7 +117,10 @@ export type AiImportMapping = {
   unplaced: Array<{ position: number; header: string | null }>;
   assumptions: string[];
   sample: { columns: string[]; rows: string[][]; unread?: boolean[][] };
+  /** Rows whose required cell is blank. */
   rows_missing_required: number;
+  /** Rows whose required cell holds a value not read; absent from a card made before it was counted apart. */
+  rows_unread_required?: number;
   /** The import's check of the file built from the mapping (its dry run): approving runs the import. */
   validation?: AiImportRun | null;
   /** What the import did, once the card is approved. */
