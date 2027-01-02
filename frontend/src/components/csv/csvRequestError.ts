@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 
 /**
- * The message of a failed CSV request, for the dialog to show. A download asks
+ * The message of a failed CSV or document request, for the dialog to show. A download asks
  * for a blob, so the server's JSON error arrives as a blob too: read it first.
  */
 export async function csvRequestErrorMessage(error: unknown, t: TFunction, fallback: string): Promise<string> {

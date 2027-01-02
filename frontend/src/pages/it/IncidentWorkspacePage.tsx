@@ -28,6 +28,7 @@ import { useIncidentItemNav } from '../../hooks/useModuleItemNav';
 import { useLocale } from '../../i18n/useLocale';
 import { formatShortInstantDate } from '../../lib/dateFormat';
 import { drawerMenuItemSx } from '../../theme/formSx';
+import { csvRequestErrorMessage } from '../../components/csv/csvRequestError';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { formatItemRef } from '../../utils/item-ref';
@@ -542,18 +543,7 @@ export function IncidentWorkspacePage() {
       const fallback = `${formatItemRef('incident', data.item_number)}-incident-report.pdf`;
       downloadBlob(result.blob, result.filename || fallback);
     } catch (e) {
-      let message = t('workspace.incident.messages.exportPdfFailed');
-      const blobData = (e as { response?: { data?: unknown } })?.response?.data;
-      if (blobData instanceof Blob) {
-        try {
-          const parsed = JSON.parse(await blobData.text()) as { message?: unknown };
-          if (typeof parsed?.message === 'string' && parsed.message.trim()) message = parsed.message;
-        } catch {
-          // keep the fallback
-        }
-      } else {
-        message = getApiErrorMessage(e, t, message);
-      }
+      const message = await csvRequestErrorMessage(e, t, t('workspace.incident.messages.exportPdfFailed'));
       await dialogs.alert({ message, intent: 'danger' });
     } finally {
       setExportingPdf(false);

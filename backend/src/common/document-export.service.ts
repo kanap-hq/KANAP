@@ -33,6 +33,17 @@ const ODT_MAX_IMAGE_WIDTH_CM = 16;
 const ODT_SIZE_RE = /^([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*(cm|mm|in|pt|px)$/i;
 const EXPORT_ATTRIBUTE_ENTITIES = { amp: '&', quot: '"', '#39': '\'', lt: '<', gt: '>' };
 
+// The page text of Pandoc's Typst template is 6in wide, and a cell has 6pt of inset on each side.
+const PDF_TEXT_WIDTH_PT = 432;
+const CELL_INSETS_PT = 12;
+/** Type size of a table of declared widths. No character of the font is wider than its size. */
+const DECLARED_TABLE_TEXT_PT = 9;
+/** The texts, spaces and breaks of one paragraph in a table cell: about 1,000 words. */
+const MAX_CELL_PARAGRAPH_INLINES = 2_000;
+/** Up to this size (`textSize`), a cell of the narrowest column stays well under the height of a page. */
+const MAX_WHOLE_ROW_CELL_SIZE = 120;
+const MAX_HEADER_CELL_SIZE = 500;
+
 /**
  * Règles d'impression des PDF, écrites en Typst et confiées à Pandoc par
  * `--include-in-header` (son gabarit Typst les insère avant le corps). Elles reprennent les
@@ -40,7 +51,8 @@ const EXPORT_ATTRIBUTE_ENTITIES = { amp: '&', quot: '"', '#39': '\'', lt: '<', g
  * - `sticky` garde un titre avec le bloc qui le suit (`break-after: avoid`) ;
  * - la figure qui porte une table redevient sécable (Pandoc l'enveloppe dans une figure
  *   insécable par défaut), pour que les lignes continuent sur la page suivante ;
- * - une cellule de tableau insécable garde sa ligne sur une page (`break-inside: avoid`) ;
+ * - une cellule de tableau insécable garde sa ligne sur une page (`break-inside: avoid`) ; une ligne
+ *   plus haute que la page, dont Typst perdait la fin sans le dire, continue sur les suivantes ;
  * - les cellules ne sont pas coupées par césure, ce qui laisse les mots entiers dans une
  *   colonne de contenu élargie.
  */
@@ -52,32 +64,37 @@ const TYPST_PRINT_RULES = [
   '#show figure.where(kind: table): set block(breakable: true)',
   '// A table row stays on one page: no cell is split across two pages.',
   '#set table.cell(breakable: false)',
+  '// A row that may be taller than the page comes with breakable cells (see fitTableCells). It still moves',
+  '// whole to the next page, each cell being one block, unless it fills most of a page (a header line',
+  '// repeats above it): it then goes on from page to page.',
+  '#show table.cell.where(breakable: true): it => layout(page-text => {',
+  '  let whole = measure(it, width: page-text.width).height <= 0.75 * page-text.height',
+  '  if whole { block(breakable: false, it) } else { it }',
+  '})',
   '// No hyphenation in table cells: a wide content column gets whole words.',
   '#show table.cell: set text(hyphenate: false)',
-  '// A table of declared widths (`shares` of the page text, 6in wide, 6pt of inset on each side):',
-  '// a word wider than its column fills each line, after its separators when a piece fits on a line,',
-  '// else letter by letter. Each line is a box: the word breaks between two of them, without a',
-  '// character of its own in the text copied from the PDF.',
-  '#let fitted-table(shares, body) = {',
-  '  set text(size: 9pt)',
+  '// The paragraphs of a cell follow each other as the lines of one (the spacing is the leading).',
+  '#show table.cell: set par(spacing: 0.65em)',
+  '// A table of declared widths: small type, and spaces of their natural width.',
+  '#let fitted-table(body) = {',
+  `  set text(size: ${DECLARED_TABLE_TEXT_PT}pt)`,
   '  set par(justify: false)',
-  '  show table.cell: it => {',
-  '    let room = shares.at(it.x) * 6in - 12pt',
-  '    show regex("\\S+"): word => context {',
-  '      let fits(text) = measure(text).width <= room',
-  '      if fits(word) { return word }',
-  '      let lines = ("",)',
-  '      for piece in word.text.matches(regex("[^@._/\\\\-]+[@._/\\\\-]*|[@._/\\\\-]+")) {',
-  '        let parts = if fits(piece.text) { (piece.text,) } else { piece.text.clusters() }',
-  '        for part in parts {',
-  '          if fits(lines.last() + part) { lines.last() += part } else { lines.push(part) }',
-  '        }',
-  '      }',
-  '      lines.filter(line => line != "").map(line => box(line)).join()',
-  '    }',
-  '    it',
-  '  }',
   '  body',
+  '}',
+  '// A word wider than its column (`room`) fills each line, after its separators when a piece fits on',
+  '// a line, else letter by letter. Each line is a box: the word breaks between two of them, without a',
+  '// character of its own in the text copied from the PDF.',
+  '#let fitted-word(room, word) = context {',
+  '  let fits(text) = measure(text).width <= room',
+  '  if fits(word) { return word }',
+  '  let lines = ("",)',
+  '  for piece in word.matches(regex("[^@._/\\\\-]+[@._/\\\\-]*|[@._/\\\\-]+")) {',
+  '    let parts = if fits(piece.text) { (piece.text,) } else { piece.text.clusters() }',
+  '    for part in parts {',
+  '      if fits(lines.last() + part) { lines.last() += part } else { lines.push(part) }',
+  '    }',
+  '  }',
+  '  lines.filter(line => line != "").map(line => box(line)).join()',
   '}',
 ].join('\n');
 const TYPST_PRINT_RULES_FILE = 'print-rules.typ';
@@ -168,7 +185,10 @@ export class DocumentExportService {
       const parsedAst = await this.readAstFile(parsedAstFile, MAX_PARSED_AST_JSON_BYTES);
       this.applyDeclaredTableWidths(parsedAst);
       this.readBareUrls(parsedAst.blocks);
-      if (config.pandocTarget === 'pdf') this.keepLeadingMarksAsText(parsedAst.blocks);
+      if (config.pandocTarget === 'pdf') {
+        this.fitTableCells(parsedAst.blocks);
+        this.keepLeadingMarksAsText(parsedAst.blocks);
+      }
       // A link to a heading that was renamed is a Typst label that does not exist.
       // `typst compile` then rejects the PDF. Drop that link before the writer runs.
       this.rewriteMissingInternalLinks(parsedAst);
@@ -303,7 +323,7 @@ export class DocumentExportService {
    * (`ColWidthDefault` for every column), so a Markdown table cannot widen one column through
    * its dashes. A table declared with `<!-- kanap:table-widths=3,3,3,3,10 -->` on the line
    * before it gets the relative widths here, before the Typst pass. The marker is removed, and the
-   * PDF keeps every word of that table inside its column (`fitted-table` in the print rules).
+   * PDF keeps every word of that table inside its column (`fitTableCells`).
    */
   private applyDeclaredTableWidths(ast: any): void {
     if (!ast || typeof ast !== 'object') return;
@@ -318,11 +338,11 @@ export class DocumentExportService {
         const weights = this.tableWidthMarker(child);
         const table = node[index + 1];
         if (weights && table?.t === 'Table') {
-          const shares = this.setTableColumnWidths(table, weights);
+          const declared = this.setTableColumnWidths(table, weights);
           const fitted = this.rewriteTableWidths(table);
           // Only the Typst writer keeps these two blocks: the Word and ODT ones drop them.
-          rewritten.push(...(shares
-            ? [{ t: 'RawBlock', c: ['typst', `#fitted-table((${shares.join(', ')},))[`] }, fitted, { t: 'RawBlock', c: ['typst', ']'] }]
+          rewritten.push(...(declared
+            ? [{ t: 'RawBlock', c: ['typst', '#fitted-table['] }, fitted, { t: 'RawBlock', c: ['typst', ']'] }]
             : [fitted]));
           index += 1;
           continue;
@@ -349,22 +369,21 @@ export class DocumentExportService {
     return weights.length > 0 ? weights : null;
   }
 
-  /** Gives the table its relative widths, and returns them; null when they do not match its columns. */
-  private setTableColumnWidths(table: any, weights: number[]): number[] | null {
+  /** Gives the table its relative widths; false when they do not match its columns. */
+  private setTableColumnWidths(table: any, weights: number[]): boolean {
     // Pandoc 3's Table node is [attr, caption, colspecs, head, bodies, foot]; older ASTs
     // started at the caption. Take the first array of column specs in either shape.
     const node = table?.c;
     const colspecIndex = Array.isArray(node?.[2]) && node.length >= 6 ? 2 : 1;
     const colspecs = node?.[colspecIndex];
-    if (!Array.isArray(colspecs) || colspecs.length !== weights.length) return null;
+    if (!Array.isArray(colspecs) || colspecs.length !== weights.length) return false;
     const total = weights.reduce((sum, weight) => sum + weight, 0);
-    if (!total) return null;
-    const shares = weights.map((weight) => weight / total);
+    if (!total) return false;
     node[colspecIndex] = colspecs.map((spec, index) => [
       Array.isArray(spec) ? spec[0] : { t: 'AlignDefault' },
-      { t: 'ColWidth', c: shares[index] },
+      { t: 'ColWidth', c: weights[index] / total },
     ]);
-    return shares;
+    return true;
   }
 
   /**
@@ -399,6 +418,74 @@ export class DocumentExportService {
         node.splice(index, 0, { t: 'RawInline', c: ['typst', '#[]'] });
       }
     }
+  }
+
+  /**
+   * Makes the text of the table cells fit a PDF, at a cost that stays in proportion to its length.
+   * - A long text becomes several paragraphs, set as one: Typst takes ever longer for each line of a paragraph
+   *   that grows.
+   * - In a table of declared widths, a word that may be wider than its column becomes a call to `fitted-word`,
+   *   which measures it. The others, nearly all of them, stay text: Typst refuses a rule applied to every word
+   *   of a long cell.
+   */
+  private fitTableCells(node: any): void {
+    if (!node || typeof node !== 'object') return;
+    if (node.t !== 'Table') {
+      for (const value of Object.values(node)) this.fitTableCells(value);
+      return;
+    }
+    const [, , colspecs, head, bodies] = node.c;
+    // Typst never splits a header line: one that long reads as the first line of the table.
+    const isLong = (limit: number) => ([, cells]: any) => cells.some((cell: any) => this.textSize(cell[4]) > limit);
+    if (bodies.length && head[1].some(isLong(MAX_HEADER_CELL_SIZE))) bodies[0][3].unshift(...head[1].splice(0));
+    for (const row of [...head[1], ...bodies.flatMap((body: any) => body[3])]) {
+      const mayOverflow = isLong(MAX_WHOLE_ROW_CELL_SIZE)(row);
+      row[1].forEach((cell: any, index: number) => {
+        if (mayOverflow) cell[0][2].push(['typst:breakable', 'true']);
+        // Only a declared table carries widths: the GFM reader gives none.
+        const width = colspecs[index]?.[1];
+        if (width?.t === 'ColWidth') this.fitWords(cell[4], width.c * PDF_TEXT_WIDTH_PT - CELL_INSETS_PT);
+        cell[4] = cell[4].flatMap((block: any) => this.splitLongText(block));
+      });
+    }
+  }
+
+  /** The characters of a text. A line break counts for a short line, an image for a tall text. */
+  private textSize(node: any): number {
+    if (!node || typeof node !== 'object') return 0;
+    if (node.t === 'Str') return node.c.length;
+    if (node.t === 'Code' || node.t === 'Math' || node.t === 'RawInline') return node.c[1].length;
+    if (node.t === 'LineBreak') return 4;
+    if (node.t === 'Image') return MAX_WHOLE_ROW_CELL_SIZE + 1;
+    return Object.values(node).reduce((sum: number, value) => sum + this.textSize(value), 0);
+  }
+
+  private fitWords(node: any, room: number): void {
+    if (!node || typeof node !== 'object') return;
+    if (node.t === 'Str' && node.c.length * DECLARED_TABLE_TEXT_PT > room) {
+      const word = node.c.replace(/["\\]/g, '\\$&');
+      node.t = 'RawInline';
+      node.c = ['typst', `#fitted-word(${room.toFixed(2)}pt, "${word}");`];
+      return;
+    }
+    for (const value of Object.values(node)) this.fitWords(value, room);
+  }
+
+  /** Cuts at a line break of the text when there is one in reach, else between two words. */
+  private splitLongText(block: any): any[] {
+    if (block.t !== 'Plain' || block.c.length <= MAX_CELL_PARAGRAPH_INLINES) return [block];
+    const parts: any[] = [];
+    let start = 0;
+    while (block.c.length - start > MAX_CELL_PARAGRAPH_INLINES) {
+      const reach = block.c.slice(start, start + MAX_CELL_PARAGRAPH_INLINES);
+      const lastOf = (...types: string[]) => reach.findLastIndex((inline: any) => types.includes(inline.t));
+      const lineBreak = lastOf('LineBreak');
+      const cut = lineBreak > 0 ? lineBreak : lastOf('Space', 'SoftBreak');
+      if (cut <= 0) break;
+      parts.push({ t: 'Para', c: reach.slice(0, cut) });
+      start += cut + 1;
+    }
+    return [...parts, { t: 'Para', c: block.c.slice(start) }];
   }
 
   /**
