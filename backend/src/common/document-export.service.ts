@@ -168,6 +168,7 @@ export class DocumentExportService {
       const parsedAst = await this.readAstFile(parsedAstFile, MAX_PARSED_AST_JSON_BYTES);
       this.applyDeclaredTableWidths(parsedAst);
       this.readBareUrls(parsedAst.blocks);
+      if (config.pandocTarget === 'pdf') this.keepLeadingMarksAsText(parsedAst.blocks);
       // A link to a heading that was renamed is a Typst label that does not exist.
       // `typst compile` then rejects the PDF. Drop that link before the writer runs.
       this.rewriteMissingInternalLinks(parsedAst);
@@ -381,6 +382,23 @@ export class DocumentExportService {
       return;
     }
     for (const value of Object.values(node)) this.readBareUrls(value);
+  }
+
+  /**
+   * Pandoc writes a text that opens a table cell, a list item or a link as it is, and Typst reads its first
+   * mark again: `3. Dez. 2026` became a numbered list, `- x` a bullet, `= x` a heading. An empty Typst
+   * content before the mark keeps it a text. A list of the document is a list in the tree: it has no mark.
+   */
+  private keepLeadingMarksAsText(node: any): void {
+    if (!node || typeof node !== 'object') return;
+    for (const value of Object.values(node)) this.keepLeadingMarksAsText(value);
+    if (!Array.isArray(node)) return;
+    for (let index = node.length - 1; index >= 0; index -= 1) {
+      const opens = index === 0 || node[index - 1]?.t === 'LineBreak' || node[index - 1]?.t === 'SoftBreak';
+      if (opens && node[index]?.t === 'Str' && /^(\d+\.|[-+/]|=+)$/.test(node[index].c)) {
+        node.splice(index, 0, { t: 'RawInline', c: ['typst', '#[]'] });
+      }
+    }
   }
 
   /**
