@@ -7,10 +7,12 @@ import { RequireLevel } from '../auth/require-level.decorator';
 import { contentDisposition } from '../common/content-disposition';
 import { csvExportBody } from '../common/csv/send-csv-export';
 import { parseExportFormat } from '../common/xlsx/format';
+import { zipOneFile } from '../common/zip-stream';
 import { completeExport } from './export-events.interceptor';
 import { Tenant, TenantRequest } from '../common/decorators';
 import { RATE_LIMITS } from '../common/rate-limit';
 import { RateLimitGuard } from '../common/rate-limit.guard';
+import { LongRunningRequest } from '../common/request-db-timeouts';
 import { ClientAbortedError } from '../common/request-finalizer.middleware';
 import { AUDIT_LOG_EXPORT_TRUNCATED_HEADER, AuditLogsService } from './audit-logs.service';
 import { ReservedToUnscopedDataAccess } from '../data-access/reserved-operations';
@@ -21,7 +23,7 @@ import { incidentViewerFromContext } from '../incidents/incident-visibility';
  * buffer is full, so a slow client holds back the next database read instead of filling memory.
  * Rejects with ClientAbortedError when the connection is gone.
  */
-function writePart(res: Response, part: string): Promise<void> {
+function writePart(res: Response, part: string | Buffer): Promise<void> {
   if (res.destroyed || res.writableEnded) return Promise.reject(new ClientAbortedError());
   if (res.write(part)) return Promise.resolve();
   return new Promise<void>((resolve, reject) => {
@@ -74,15 +76,18 @@ export class AuditLogsController {
     });
   }
 
-  // The list's rows as a CSV file or a workbook (`format`), same query as `GET /audit-logs`.
-  // Declared before ':id'. Recorded in the audit log itself, like every `/export` route
-  // (export-events.interceptor.ts), with the format and the row count, written before the file is
-  // read: the export's own row in the file carries them. The CSV is written to the client batch by
-  // batch while the request's tenant transaction stays open: the handler returns, and the
-  // transaction is committed, after the last part. The workbook is written batch by batch, then sent.
+  // The list's rows as a CSV file, that file in a ZIP archive, or a workbook (`format`), same query as
+  // `GET /audit-logs`. Declared before ':id'. Recorded in the audit log itself, like every `/export`
+  // route (export-events.interceptor.ts), with the format and the row count, written before the file is
+  // read: the export's own row in the file carries them. The CSV, zipped or not, holds every row: it is
+  // written to the client batch by batch while the request's tenant transaction stays open: the handler
+  // returns, and the transaction is committed, after the last part. The workbook stops at the row limit
+  // and is written batch by batch, then sent.
   @UseGuards(PermissionGuard, RateLimitGuard)
   @RequireLevel('organization', 'reader')
   @Throttle({ default: RATE_LIMITS.documentExport })
+  // Counting and sorting a log of millions of rows may take more than the default 30 s of a statement.
+  @LongRunningRequest({ statementTimeoutMs: 120_000 })
   @Get('export')
   async export(
     @Query() query: any,
@@ -90,7 +95,7 @@ export class AuditLogsController {
     @Res() res: Response,
   ): Promise<void> {
     if (!ctx.manager) throw new BadRequestException('The audit log export needs a tenant.');
-    const format = parseExportFormat(query?.format);
+    const format = parseExportFormat(query?.format, ['zip']);
     const opts = {
       manager: ctx.manager,
       tenantId: ctx.tenantId,
@@ -104,12 +109,12 @@ export class AuditLogsController {
       return;
     }
     const result = await this.svc.exportCsv(query, opts);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', contentDisposition(result.filename));
-    if (result.truncated) res.setHeader(AUDIT_LOG_EXPORT_TRUNCATED_HEADER, String(result.limit));
+    const zipped = format === 'zip';
+    res.setHeader('Content-Type', zipped ? 'application/zip' : 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', contentDisposition(zipped ? result.filename.replace(/\.csv$/, '.zip') : result.filename));
     await completeExport(res, { rows: result.rows });
     try {
-      for await (const part of result.chunks) await writePart(res, part);
+      for await (const part of zipped ? zipOneFile(result.filename, result.chunks) : result.chunks) await writePart(res, part);
     } catch (error) {
       // The status went out with the first part, so the answer can no longer become an error:
       // closing the connection marks the file as incomplete for the client. The error still

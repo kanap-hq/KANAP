@@ -61,7 +61,7 @@ Les événements de connexion et de session sont supprimés après **365 jours**
   - Les montants mensuels, les répartitions, les responsables et les liens d'une fiche se lisent comme dans l'onglet **Historique** de la fiche : la fiche à laquelle ils appartiennent, puis une ligne par changement (par exemple **Budget**, 100,00 puis 250,00, pour un mois de 2026). Une fiche liée dont vous ne pouvez pas lire le module affiche son type sans son nom
   - **Voir les données brutes** affiche le JSON complet avant et après
   - **Fermer** ou `Escape` ferme les détails
-- Exporter le journal en CSV ou Excel (voir ci-dessous)
+- Exporter le journal en CSV zippé ou en Excel (voir ci-dessous)
 
 ## Colonnes
 
@@ -86,10 +86,11 @@ Les événements de connexion et de session sont supprimés après **365 jours**
 
 ## Export
 
-Cliquez sur **Exporter** en haut de la page, puis choisissez **CSV** ou **Excel (.xlsx)**, pour télécharger le journal sous forme de fichier. Votre navigateur mémorise ce choix pour l'export suivant.
+Cliquez sur **Exporter** en haut de la page, puis choisissez **CSV (zippé)** ou **Excel (.xlsx)**, pour télécharger le journal sous forme de fichier. Votre navigateur mémorise ce choix pour l'export suivant.
 
 - Le fichier contient les entrées qui correspondent aux filtres, à la recherche et au tri affichés à l'écran. Effacez les filtres pour exporter tout le journal.
-- Un fichier contient au plus **100 000 entrées**, les plus récentes d'abord par défaut. Quand le journal est plus grand, Kadratis vous indique que le fichier s'arrête là. Affinez les filtres (une plage de dates, par exemple) et exportez à nouveau pour obtenir le reste.
+- **CSV (zippé)** contient toutes les entrées correspondantes, quel que soit leur nombre, les plus récentes d'abord par défaut. Le téléchargement est une archive ZIP avec un seul fichier CSV. Un grand journal demande plus de temps : gardez la page ouverte jusqu'à l'arrivée du fichier.
+- **Excel** contient au plus **100 000 entrées**. Quand il y en a davantage, Kadratis vous indique que le fichier s'arrête là. Exportez le CSV zippé pour les obtenir toutes.
 - Vous ne pouvez lancer que quelques exports par minute. Si vous cliquez de nouveau trop tôt, Kadratis vous demande d'attendre une minute.
 - L'export est enregistré dans le journal, comme tout autre export.
 
@@ -101,7 +102,7 @@ Le fichier CSV a toujours le même format, quelle que soit votre langue, pour qu
 - dates au format ISO 8601, en UTC (par exemple `2026-10-09T14:32:05.000Z`) ;
 - colonnes `before` et `after` en JSON compact.
 
-Si Excel utilise le point-virgule comme séparateur de liste sur votre poste (fréquent avec les paramètres régionaux français ou allemands), ne double-cliquez pas sur le fichier CSV. Utilisez **Données > À partir d'un fichier texte/CSV**, choisissez UTF-8 comme origine du fichier et la virgule comme délimiteur, ou exportez plutôt en Excel.
+Si Excel utilise le point-virgule comme séparateur de liste sur votre poste (fréquent avec les paramètres régionaux français ou allemands), ne double-cliquez pas sur le fichier CSV une fois extrait. Utilisez **Données > À partir d'un fichier texte/CSV**, choisissez UTF-8 comme origine du fichier et la virgule comme délimiteur, ou exportez plutôt en Excel.
 
 Le fichier Excel contient les mêmes colonnes et les mêmes valeurs sur une feuille, toutes en texte : les dates gardent leur forme ISO 8601, avec l'heure.
 

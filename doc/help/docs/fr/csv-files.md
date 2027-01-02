@@ -4,7 +4,7 @@ Chaque page du référentiel dispose de **Exporter** et **Importer** dans sa bar
 
 ## Export
 
-**Format.** La fenêtre d'export propose **CSV** ou **Excel (.xlsx)**. Le choix est mémorisé par votre navigateur et vaut pour chaque fenêtre et chaque menu d'export. Le fichier contient les lignes que la liste affiche, avec ses filtres et sa recherche, sauf si vous demandez tout le référentiel dans la fenêtre.
+**Format.** La fenêtre d'export propose **CSV** ou **Excel (.xlsx)**. Le choix est mémorisé par votre navigateur et vaut pour chaque fenêtre et chaque menu d'export. Le fichier contient les lignes que la liste affiche, avec ses filtres et sa recherche, sauf si vous demandez tout le référentiel dans la fenêtre. Le [journal d'audit](audit-log.md) propose son CSV dans une archive ZIP.
 
 **Construit par Kadratis.** Kadratis écrit chaque fichier d'export, CSV ou Excel, et l'enregistre dans le [journal d'audit](audit-log.md) : qui a exporté quoi, avec quels filtres, dans quel format, et combien de lignes.
 

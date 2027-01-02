@@ -61,7 +61,7 @@ Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelös
   - Monatsbeträge, Aufteilungen, Verantwortliche und Verknüpfungen eines Datensatzes erscheinen wie im Tab **Verlauf** des Datensatzes: der Datensatz, zu dem sie gehören, dann eine Zeile pro Änderung (zum Beispiel **Budget**, 100,00 dann 250,00, für einen Monat von 2026). Ein verknüpfter Datensatz, dessen Modul Sie nicht lesen dürfen, zeigt seine Art ohne seinen Namen
   - **Rohdaten anzeigen** zeigt das vollständige JSON vorher und nachher
   - **Schließen** oder `Escape` schließt die Details
-- Das Protokoll als CSV oder Excel exportieren (siehe unten)
+- Das Protokoll als gezippte CSV-Datei oder als Excel exportieren (siehe unten)
 
 ## Spalten
 
@@ -86,10 +86,11 @@ Anmelde- und Sitzungsereignisse werden standardmäßig nach **365 Tagen** gelös
 
 ## Export
 
-Klicken Sie oben auf der Seite auf **Exportieren** und wählen Sie **CSV** oder **Excel (.xlsx)**, um das Protokoll als Datei herunterzuladen. Ihr Browser merkt sich die Wahl für den nächsten Export.
+Klicken Sie oben auf der Seite auf **Exportieren** und wählen Sie **CSV (gezippt)** oder **Excel (.xlsx)**, um das Protokoll als Datei herunterzuladen. Ihr Browser merkt sich die Wahl für den nächsten Export.
 
 - Die Datei enthält die Einträge, die zu den auf dem Bildschirm angezeigten Filtern, der Suche und der Sortierung passen. Entfernen Sie die Filter, um das gesamte Protokoll zu exportieren.
-- Eine Datei enthält höchstens **100.000 Einträge**, standardmäßig die neuesten zuerst. Ist das Protokoll größer, weist Kadratis darauf hin, dass die Datei dort endet. Grenzen Sie die Filter ein (zum Beispiel auf einen Zeitraum) und exportieren Sie erneut, um den Rest zu erhalten.
+- **CSV (gezippt)** enthält alle passenden Einträge, unabhängig von ihrer Anzahl, standardmäßig die neuesten zuerst. Der Download ist ein ZIP-Archiv mit einer einzigen CSV-Datei. Bei einem großen Protokoll dauert es länger: Lassen Sie die Seite geöffnet, bis die Datei da ist.
+- **Excel** enthält höchstens **100.000 Einträge**. Gibt es mehr passende Einträge, weist Kadratis darauf hin, dass die Datei dort endet. Exportieren Sie die gezippte CSV-Datei, um alle zu erhalten.
 - Sie können nur wenige Exporte pro Minute starten. Klicken Sie zu früh erneut, bittet Kadratis Sie, eine Minute zu warten.
 - Der Export wird wie jeder andere Export im Protokoll aufgezeichnet.
 
@@ -101,7 +102,7 @@ Die CSV-Datei hat unabhängig von Ihrer Sprache immer dasselbe Format, damit ein
 - Datumsangaben nach ISO 8601, in UTC (zum Beispiel `2026-10-09T14:32:05.000Z`);
 - die Spalten `before` und `after` als kompaktes JSON.
 
-Verwendet Excel auf Ihrem Rechner das Semikolon als Listentrennzeichen (üblich bei deutschen oder französischen Regionaleinstellungen), öffnen Sie die CSV-Datei nicht per Doppelklick. Verwenden Sie **Daten > Aus Text/CSV**, wählen Sie UTF-8 als Dateiursprung und das Komma als Trennzeichen, oder exportieren Sie stattdessen als Excel.
+Verwendet Excel auf Ihrem Rechner das Semikolon als Listentrennzeichen (üblich bei deutschen oder französischen Regionaleinstellungen), öffnen Sie die CSV-Datei nach dem Entpacken nicht per Doppelklick. Verwenden Sie **Daten > Aus Text/CSV**, wählen Sie UTF-8 als Dateiursprung und das Komma als Trennzeichen, oder exportieren Sie stattdessen als Excel.
 
 Die Excel-Datei enthält dieselben Spalten und dieselben Werte auf einem Blatt, alle als Text: Die Datumsangaben behalten ihre ISO-8601-Form, mit der Uhrzeit.
 

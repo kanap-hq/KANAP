@@ -4,7 +4,7 @@ Cada página de datos maestros tiene **Exportar** e **Importar** en su barra de 
 
 ## Exportación
 
-**Formato.** El diálogo de exportación ofrece **CSV** o **Excel (.xlsx)**. Su navegador recuerda la elección, que vale para cada diálogo y cada menú de exportación. El archivo contiene las filas que muestra la lista, con sus filtros y su búsqueda, salvo que pida todo el registro en el diálogo.
+**Formato.** El diálogo de exportación ofrece **CSV** o **Excel (.xlsx)**. Su navegador recuerda la elección, que vale para cada diálogo y cada menú de exportación. El archivo contiene las filas que muestra la lista, con sus filtros y su búsqueda, salvo que pida todo el registro en el diálogo. El [registro de auditoría](audit-log.md) ofrece su CSV en un archivo ZIP.
 
 **Generado por Kadratis.** Kadratis escribe cada archivo de exportación, CSV o Excel, y lo anota en el [registro de auditoría](audit-log.md): quién exportó qué, con qué filtros, en qué formato y cuántas filas.
 

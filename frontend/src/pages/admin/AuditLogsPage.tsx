@@ -77,7 +77,7 @@ type AuditLogItem = {
   history?: AuditHistoryPresentation;
 };
 
-/** The header the server sets on an export that stopped at its row limit (the limit). */
+/** The header the server sets on a workbook that stopped at its row limit (the limit). */
 const EXPORT_TRUNCATED_HEADER = 'x-export-truncated';
 /** Plain text in the secondary colour, like the other text columns of the grid. */
 const SECONDARY_CELL_STYLE: Record<string, string> = { color: 'var(--kanap-text-secondary)' };
@@ -140,8 +140,9 @@ export default function AuditLogsPage() {
   const [exporting, setExporting] = React.useState(false);
   const [exportNotice, setExportNotice] = React.useState<{ severity: 'info' | 'error'; text: string } | null>(null);
 
-  // The rows the list shows (its filters, search and sort), as a CSV file or a workbook made by the server.
-  const handleExport = React.useCallback(async (format: ExportFormat) => {
+  // The rows the list shows (its filters, search and sort), as a workbook or a zipped CSV made by the server.
+  const handleExport = React.useCallback(async (choice: ExportFormat) => {
+    const format = choice === 'csv' ? 'zip' : choice;
     setExporting(true);
     setExportNotice(null);
     try {
@@ -152,7 +153,8 @@ export default function AuditLogsPage() {
       if (state?.filterModel && Object.keys(state.filterModel).length > 0) params.filters = JSON.stringify(state.filterModel);
       // Filters too long for a URL go as the list's saved context.
       const sent = await withListContext('/audit-logs', params);
-      const res = await api.get<Blob>('/audit-logs/export', { params: sent, responseType: 'blob' });
+      // The zipped CSV has no row limit: no time limit either, the file arrives as the server reads the log.
+      const res = await api.get<Blob>('/audit-logs/export', { params: sent, responseType: 'blob', timeout: 0 });
       const headers = (res.headers ?? {}) as Record<string, unknown>;
       const disposition = (headers['content-disposition'] ?? headers['Content-Disposition']) as string | undefined;
       const filename = extractFilenameFromDisposition(disposition) || `audit-log.${format}`;
@@ -219,9 +221,10 @@ export default function AuditLogsPage() {
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;
   const referencedRecords = detailQuery.data?.referenced_records;
+  const year = detail?.created_at ? new Date(detail.created_at).getFullYear() : undefined;
   const valueContext = React.useMemo<AuditValueContext>(
-    () => ({ locale, t, snapshot, table: detail?.table_name || undefined, catalogLabel, linkedRecords, referencedRecords }),
-    [locale, t, snapshot, detail?.table_name, catalogLabel, linkedRecords, referencedRecords],
+    () => ({ locale, t, snapshot, year, table: detail?.table_name || undefined, catalogLabel, linkedRecords, referencedRecords }),
+    [locale, t, snapshot, year, detail?.table_name, catalogLabel, linkedRecords, referencedRecords],
   );
 
   const getFilterValues = React.useCallback((field: 'table_name' | 'action' | 'source') => {
@@ -361,7 +364,7 @@ export default function AuditLogsPage() {
       <PageHeader
         title={t('auditLogs.title')}
         actions={(
-          <ExportFormatButton label={t('common:export.button')} onExport={handleExport} disabled={exporting} />
+          <ExportFormatButton label={t('common:export.button')} onExport={handleExport} disabled={exporting} csvLabel={t('auditLogs.export.zippedCsv')} />
         )}
       />
       {exportNotice && (

@@ -397,7 +397,8 @@ function testExportFormat() {
   assert.equal(exportFormatOfContentType('application/vnd.openxmlformats-officedocument.wordprocessingml.document'), 'docx');
   assert.equal(exportFormatOfContentType('application/vnd.oasis.opendocument.text'), 'odt');
   assert.equal(exportFormatOfContentType('text/markdown; charset=utf-8'), 'markdown');
-  assert.equal(exportFormatOfContentType(['application/zip']), 'application/zip', 'another type: the bare media type');
+  assert.equal(exportFormatOfContentType('application/zip'), 'zip');
+  assert.equal(exportFormatOfContentType(['image/png']), 'image/png', 'another type: the bare media type');
   assert.equal(exportFormatOfContentType(`application/${'x'.repeat(80)}; a=b`), `application/${'x'.repeat(28)}`, 'cut to 40 characters');
   for (const none of [undefined, null, '', ' ; charset=utf-8', 42]) {
     assert.equal(exportFormatOfContentType(none), undefined, `no format for ${String(none)}`);

@@ -377,7 +377,8 @@
     "export": {
       "failed": "The audit log could not be exported.",
       "tooMany": "Too many exports in a short time. Try again in a minute.",
-      "truncated": "The file holds the first {{limit}} entries. Narrow the filters to export the rest."
+      "truncated": "The Excel file holds the first {{limit}} entries. The zipped CSV holds them all.",
+      "zippedCsv": "CSV (zipped)"
     },
     "exportResources": {
       "accounts": "Accounts",

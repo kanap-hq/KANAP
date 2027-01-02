@@ -4,7 +4,7 @@ Jede Stammdatenseite hat **Exportieren** und **Importieren** in ihrer Symbolleis
 
 ## Export
 
-**Format.** Der Exportdialog bietet **CSV** oder **Excel (.xlsx)** an. Ihr Browser merkt sich die Wahl, und sie gilt für jeden Exportdialog und jedes Exportmenü. Die Datei enthält die Zeilen, die die Liste zeigt, mit ihren Filtern und ihrer Suche, sofern Sie im Dialog nicht das ganze Verzeichnis wählen.
+**Format.** Der Exportdialog bietet **CSV** oder **Excel (.xlsx)** an. Ihr Browser merkt sich die Wahl, und sie gilt für jeden Exportdialog und jedes Exportmenü. Die Datei enthält die Zeilen, die die Liste zeigt, mit ihren Filtern und ihrer Suche, sofern Sie im Dialog nicht das ganze Verzeichnis wählen. Das [Audit-Protokoll](audit-log.md) bietet seine CSV-Datei in einem ZIP-Archiv an.
 
 **Von Kadratis erstellt.** Kadratis schreibt jede Exportdatei, CSV oder Excel, und zeichnet sie im [Audit-Protokoll](audit-log.md) auf: wer was exportiert hat, mit welchen Filtern, in welchem Format und wie viele Zeilen.
 
