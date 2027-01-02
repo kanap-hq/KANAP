@@ -3,7 +3,6 @@ import { keepStoredEndOfValidity, matchCode, type CsvLanguage } from '../../comm
 import {
   ANALYTICS_NAME_CHARACTERS_MESSAGE,
   ANALYTICS_NAME_MAX,
-  ANALYTICS_NAME_REQUIRED_MESSAGE,
   ANALYTICS_NAME_TOO_LONG_MESSAGE,
   normalizeAnalyticsName,
 } from '../../analytics/analytics-context';
@@ -22,6 +21,7 @@ import { columnOfMeasure } from './columns';
 import { hintState, LineIndex, lineState, RowKeys, rowSums, unusual } from './lookalikes';
 import { rowsWithKey } from '../../common/list-index';
 import { isEmailShape } from '../../common/text-scan';
+import { NAME_REQUIRED_MESSAGE } from '../../common/required-name';
 import { DATA_ACCESS_LEAVES_ACCESS_MESSAGE, DATA_ACCESS_PLACEMENT_MESSAGE } from '../../data-access/line-write-checks';
 import {
   accentFreeKey,
@@ -2155,7 +2155,7 @@ function analyticsMessage(err: unknown, name: string, value: string): BudgetFile
     ? String((response as { message: unknown }).message)
     : (err as Error).message || 'The dimension value is not valid.';
   switch (message) {
-    case ANALYTICS_NAME_REQUIRED_MESSAGE:
+    case NAME_REQUIRED_MESSAGE:
       return { message, code: 'CSV_VALUE_REQUIRED' };
     case ANALYTICS_NAME_TOO_LONG_MESSAGE:
       return { message, code: 'BUDGET_FILE_DIMENSION_VALUE_TOO_LONG', params: { name, max: ANALYTICS_NAME_MAX } };

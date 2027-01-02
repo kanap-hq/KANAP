@@ -64,6 +64,7 @@ import {
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { assertNameGiven } from '../common/required-name';
 
 type DepartmentLookupItem = { id: string; name: string; company_id: string };
 
@@ -295,7 +296,7 @@ export class DepartmentsService {
     const repo = this.getRepo(opts?.manager);
     const compRepo = this.getCompanyRepo(opts?.manager);
     if (!body.company_id) throw new BadRequestException('company_id is required');
-    if (!body.name) throw new BadRequestException('name is required');
+    assertNameGiven(body.name, 'create');
     const comp = await compRepo.findOne({ where: { id: body.company_id as string } });
     if (!comp) throw new BadRequestException('company_id is invalid');
     if (!opts?.namesChecked) await this.assertNameFree(repo.manager, body.company_id as string, body.name as string);
@@ -330,6 +331,7 @@ export class DepartmentsService {
     const repo = this.getRepo(opts?.manager);
     const compRepo = this.getCompanyRepo(opts?.manager);
     const existing = await this.get(id, { manager: opts?.manager });
+    assertNameGiven(body?.name, 'update');
     if (body.company_id && String(body.company_id).toLowerCase() !== existing.company_id.toLowerCase()) {
       const comp = await compRepo.findOne({ where: { id: body.company_id as string } });
       if (!comp) throw new BadRequestException('company_id is invalid');

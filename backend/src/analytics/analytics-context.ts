@@ -1,6 +1,7 @@
 import { BadRequestException, InternalServerErrorException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AuditSourceOptions } from '../audit/audit.service';
+import { nameRequiredException } from '../common/required-name';
 import { parseEndOfValidityInput, resolveLifecycleState, StatusState } from '../common/status';
 
 /** Every analytics write runs in the caller's tenant transaction. */
@@ -40,15 +41,14 @@ export function analyticsRefusal(message: string, field?: string): BadRequestExc
 export const ANALYTICS_NAME_MAX = 200;
 const CONTROL_OR_FORMAT = /[\p{Cc}\p{Cf}]/u;
 
-/** The refusals of `normalizeAnalyticsName`, which the budget file turns into codes it translates. */
-export const ANALYTICS_NAME_REQUIRED_MESSAGE = 'Name is required.';
+/** The refusals of `normalizeAnalyticsName` (with `NAME_REQUIRED_MESSAGE`), which the budget file turns into codes it translates. */
 export const ANALYTICS_NAME_TOO_LONG_MESSAGE = `Name must be ${ANALYTICS_NAME_MAX} characters or fewer.`;
 export const ANALYTICS_NAME_CHARACTERS_MESSAGE = 'Name cannot contain control or invisible characters.';
 
 /** A trimmed, non-empty name of 200 characters at most. */
 export function normalizeAnalyticsName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : raw == null ? '' : String(raw).trim();
-  if (!name) throw analyticsRefusal(ANALYTICS_NAME_REQUIRED_MESSAGE, 'name');
+  if (!name) throw nameRequiredException();
   if ([...name].length > ANALYTICS_NAME_MAX) throw analyticsRefusal(ANALYTICS_NAME_TOO_LONG_MESSAGE, 'name');
   if (CONTROL_OR_FORMAT.test(name)) throw analyticsRefusal(ANALYTICS_NAME_CHARACTERS_MESSAGE, 'name');
   return name;
