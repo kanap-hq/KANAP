@@ -96,6 +96,23 @@ export function datasetYears({ loadDay, today = loadDay, shift = null }) {
   return { years, budgetYear: DATASET_YEAR + years, incidentYears: Math.min(years, lastPast) };
 }
 
+const MONTH_COLUMNS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** The rows of 29-budget-rows.csv with the actuals of the months that are over on `loadDay`; the others are 0. */
+export function actualsToDate(rows, loadDay) {
+  return rows.map((row) => {
+    if (row.measure !== 'actual') return row;
+    const open = MONTH_COLUMNS.filter((_, index) => `${row.year}-${pad(index + 1, 2)}` >= loadDay.slice(0, 7));
+    return { ...row, ...Object.fromEntries(open.map((month) => [month, '0'])) };
+  });
+}
+
+/** The budget lines with the actuals of the year before `budgetYear`, once it is over on `loadDay`: its landing. */
+export function withPreviousYearActuals(rows, budgetYear, loadDay) {
+  if (budgetYear > Number(loadDay.slice(0, 4))) return rows;
+  return rows.map((row) => ({ ...row, y_minus1_actual: row.y_minus1_landing }));
+}
+
 function normalizeValue(value) {
   if (value == null) return '';
   return String(value).trim();

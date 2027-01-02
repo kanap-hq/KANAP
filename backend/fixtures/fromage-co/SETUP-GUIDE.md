@@ -35,6 +35,8 @@ e-mail to such an address. Tenants loaded before this change hold the same
 users on the old `.com`, `.nl` and `.it` domains, and are left as they are.
 Re-running the runner on such a tenant would create every demo user a second
 time under its new address: load the current dataset on a new tenant instead.
+The same goes for a tenant that holds the project under its former name,
+"E-invoicing 2026": the runner would create "E-invoicing" beside it.
 
 The dataset is written in English and loads in French, German or Spanish too
 (see "Languages" below); each company keeps a few local names (French, Dutch
@@ -97,7 +99,7 @@ its own: load the current dataset on a new tenant instead.
    **Budget data**: right after the spend and CAPEX imports, the runner writes
    the quantity × price lines of the external staffing items (`30-costed-lines.csv`,
    keyed by item name, resolved to versions) and imports the monthly amounts
-   (`29-budget-rows.csv`: 2026 actuals January to August for every item, a
+   (`29-budget-rows.csv`: 2026 actuals for every item, all year, a
    forecast on some). 2027 is left empty on purpose: the
    budget demo initialises it by copying the 2026 landing. Re-running the
    runner restores the budget data, except on frozen columns: unfreeze them
@@ -304,6 +306,11 @@ year the relative `y_*` budget columns are read against. A 29 February moved to
 a common year becomes the 28th. Years written inside a text (a note saying
 "2026 actuals") do not move. The files on disk never change.
 
+The actuals of the budget stop at the last month that is over on the day of the
+load, and the year before is complete: each of its lines spent its landing. A
+load in January shows no actuals for the current year, a load in September shows
+January to August.
+
 The portfolio is dated from the day of the load instead: the projects
 (`16-portfolio-projects.csv`, `16b-portfolio-projects-next.csv`), the requests
 (`17-portfolio-requests.csv`), every task of `19-tasks.csv`, the project phases
@@ -318,9 +325,9 @@ whatever the day (dates of the anchor week):
   no IT work before Digital Cheese Passport starts, in the fourth month;
 - the planned dates are those of the version in force, so the board, that version
   and a simulation nobody changed say the same. Two ends were promised earlier and
-  do not hold: E-invoicing 2026 (PRJ-15, three weeks, held by Sophie Laurent) and
+  do not hold: E-invoicing (PRJ-15, three weeks, held by Sophie Laurent) and
   Endpoint Compliance Automation (PRJ-14, five weeks, held by Lucas Bernard);
-- E-invoicing 2026 is due on 31 December and Workday Global Rollout on
+- E-invoicing is due on 31 December and Workday Global Rollout on
   12 February. They miss it by two and five weeks, even served first;
 - simulating AI Cheese Grading pushes PostgreSQL 13 Retirement nineteen weeks,
   Digital Cheese Passport fifteen weeks and three other projects two weeks past

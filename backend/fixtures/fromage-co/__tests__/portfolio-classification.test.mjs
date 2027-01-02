@@ -67,7 +67,7 @@ const PAIRS = [
   ['Customer 360 Data Contracts', 'Data & Analytics', 'Data Platform'],
   ['Branch Network Segmentation', 'Security & Compliance', 'Cyber Resilience'],
   ['Endpoint Compliance Automation', 'Security & Compliance', 'Cyber Resilience'],
-  ['E-invoicing 2026', 'Business Applications', 'Core Business Systems'],
+  ['E-invoicing', 'Business Applications', 'Core Business Systems'],
   ['Virtualization Cluster Renewal', 'Infrastructure', 'IT Foundation'],
   ['PostgreSQL 13 Retirement', 'Infrastructure', 'IT Foundation'],
   ['Retailer Ordering Portal', 'Digital Transformation', 'Digital Commerce'],
@@ -139,7 +139,7 @@ test('translated project tasks still name their project in each sample workspace
     const tasks = parseCsv(readFileSync(path.join(dir, '19-tasks.csv'), 'utf8'));
     for (const [title, project] of [
       ['CaveGuard full site rollout planning', 'Connected cheese maturation monitoring'],
-      ['Track rejected invoices after launch', 'E-invoicing 2026'],
+      ['Track rejected invoices after launch', 'E-invoicing'],
     ]) {
       const task = tasks.find(row => row.title === t(title));
       assert.equal(task?.related_object_name, t(project), language);

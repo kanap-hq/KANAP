@@ -35,7 +35,7 @@ export function projectPhases(t) {
       [t('Italy Rollout'), '2026-09-01', '2027-01-29', 'in_progress'],
       [t('US Rollout'), '2027-01-11', '2027-03-19', 'pending'],
     ],
-    'E-invoicing 2026': [
+    'E-invoicing': [
       [t('Platform selection'), '2025-04-07', '2025-07-25', 'completed'],
       [t('Receiving supplier invoices'), '2025-09-01', '2026-08-28', 'completed'],
       [t('Issuing customer invoices'), '2026-02-02', '2026-12-18', 'in_progress'],
@@ -79,7 +79,7 @@ export function projectMilestones(t) {
       [t('First Italian payroll in Workday'), t('Italy Rollout'), '2027-01-27', 'pending'],
       [t('First US payroll in Workday'), t('US Rollout'), '2027-03-17', 'pending'],
     ],
-    'E-invoicing 2026': [
+    'E-invoicing': [
       [t('Supplier invoices received electronically'), t('Receiving supplier invoices'), '2026-08-28', 'achieved'],
       [t('First customer invoices issued electronically'), t('Issuing customer invoices'), '2026-09-01', 'achieved'],
       [t('Every distributor invoiced electronically'), t('Issuing customer invoices'), '2026-11-27', 'missed'],

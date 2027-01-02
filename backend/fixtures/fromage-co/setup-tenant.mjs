@@ -58,7 +58,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDemoAgent } from './sample-story.mjs';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
-import { DATASET_YEAR, datasetYears, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
+import { DATASET_YEAR, actualsToDate, datasetYears, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks, withPreviousYearActuals } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
 import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.mjs';
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
@@ -964,7 +964,8 @@ function disabledWithoutDate(rows) {
 /** One item file, converted to a lines file and loaded through the two routes. */
 async function importBudgetLines(scope, tenantDimensions, existingNumbers, language) {
   const name = BUDGET_ITEM_FILES[scope];
-  const rows = withFixtureDimensionValues(withTenantDimensions(readCsv(name), scope, tenantDimensions), language);
+  const source = withPreviousYearActuals(readCsv(name), BUDGET_YEAR, PORTFOLIO_DAY);
+  const rows = withFixtureDimensionValues(withTenantDimensions(source, scope, tenantDimensions), language);
   const dated = disabledWithoutDate(rows);
   if (dated.length) {
     info(`${name}: ${dated.length} disabled rows without a date are written as ended on ${BUDGET_YEAR - 1}-12-31`);
@@ -989,7 +990,7 @@ async function importBudgetItems(language, tenantDimensions) {
 /** The monthly amounts (file 29), one budget file per scope. */
 async function importMonthlyBudgetFiles(index) {
   info('Importing monthly budget rows');
-  const rows = readCsv('29-budget-rows.csv');
+  const rows = actualsToDate(readCsv('29-budget-rows.csv'), PORTFOLIO_DAY);
   const partial = rows.filter((row) => !/^\d{4}-01-01$/.test(row.period_start) || !/^\d{4}-12-31$/.test(row.period_end));
   if (partial.length) {
     info(`${partial.length} of ${rows.length} budget rows cover part of the year only (the file has no period column)`);
@@ -2284,7 +2285,7 @@ async function ensurePortfolioCosts() {
 /**
  * Two saved versions of the roadmap. The planned dates of the files are those of the version in force
  * (`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts` checks it): importing them again only puts
- * back the ends promised for E-invoicing 2026 and Endpoint Compliance Automation, which the version
+ * back the ends promised for E-invoicing and Endpoint Compliance Automation, which the version
  * does not hold.
  */
 async function ensurePortfolioVersions() {

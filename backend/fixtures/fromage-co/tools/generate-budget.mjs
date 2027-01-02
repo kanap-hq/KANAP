@@ -340,12 +340,17 @@ function flat(total, startMonth = 1, endMonth = 12) {
   const per = Math.round((total / n) * 100) / 100;
   return MONTHS.map((_, i) => (i + 1 >= startMonth && i + 1 <= endMonth ? per : 0));
 }
-/** Actuals January to August from monthly landing values, with small noise. */
+/**
+ * Actuals of the whole year from monthly landing values, with small noise. The loader keeps the
+ * months that are over on the day of the load (actualsToDate). September to December take the noise
+ * of January to April, so the other files keep their random draws.
+ */
 function actuals(landingMonths) {
-  return landingMonths.map((v, i) => (i < 8 ? round(v * between(0.97, 1.03), 1) : 0));
+  const noise = Array.from({ length: 8 }, () => between(0.97, 1.03));
+  return landingMonths.map((v, i) => round(v * noise[i % 8], 1));
 }
 function pushActuals(type, name, landingMonths) {
-  budgetRows.push([type, name, 2026, 'actual', '2026-01-01', '2026-08-31', ...actuals(landingMonths)]);
+  budgetRows.push([type, name, 2026, 'actual', '2026-01-01', '2026-12-31', ...actuals(landingMonths)]);
 }
 function pushForecast(type, name, months) {
   budgetRows.push([type, name, 2026, 'forecast', '2026-01-01', '2026-12-31', ...months]);
@@ -417,7 +422,7 @@ const NEW_LINES = [
   ['Atlassian Cloud (Jira, Confluence)', 'Project management and documentation tools', 'Atlassian', 'FR-TRV-500', 'saas', 'Productivity', 'saas', 'run', 'yes', '', 52000, '2023-01-01', '', 1.0],
   ['Lotus Notes — end-of-life support', 'Residual vendor support until decommissioning', '', 'FR-TRV-500', 'maint', 'Productivity', 'licence', 'run', 'yes', '', 15000, '2022-01-01', '2026-12-31', 1.0],
   ['Legacy HR System (PeopleSoft) — maintenance', 'Maintenance of the legacy HR system until the Workday cutover', '', 'FR-TRV-500', 'maint', 'HR', 'licence', 'run', 'yes', '', 62000, '2020-01-01', '2026-12-31', 1.0],
-  ['Old Intranet — hosting', 'Hosting of the legacy intranet, shut down in June 2026', '', 'FR-TRV-500', 'cloud', 'Productivity', 'cloud', 'run', 'yes', '', 9000, '2019-01-01', '2026-06-30', 0.5],
+  ['Old Intranet — hosting', 'Hosting of the legacy intranet, shut down at the end of June', '', 'FR-TRV-500', 'cloud', 'Productivity', 'cloud', 'run', 'yes', '', 9000, '2019-01-01', '2026-06-30', 0.5],
   // Security
   ['Tenable.io', 'Vulnerability management, subscription', '', 'FR-TRV-600', 'security', 'Security', 'saas', 'run', 'yes', 'zt', 36000, '2024-01-01', '', 1.0],
   ['Outsourced SOC', '24/7 monitoring and incident response', 'Axians', 'FR-TRV-600', 'security', 'Security', 'managed', 'run', 'yes', '', 144000, '2025-01-01', '', 1.0],
@@ -425,7 +430,7 @@ const NEW_LINES = [
   ['Annual penetration tests', 'External and internal penetration tests, two campaigns', '', 'FR-TRV-600', 'consulting', 'Security', 'consulting', 'build', 'no', 'zt', 45000, '2024-01-01', '', 1.0],
   ['Certificates and PKI', 'TLS certificates, code signing and internal PKI', 'DocuSign', 'FR-TRV-600', 'security', 'Security', 'saas', 'run', 'yes', '', 12000, '2023-01-01', '', 1.0],
   // IT management
-  ['Consulting — IT master plan', 'Support for the 2027-2030 IT master plan', '', 'FR-TRV-700', 'consulting', 'IT Management', 'consulting', 'build', 'no', '', 90000, '2026-01-01', '', 1.1],
+  ['Consulting — IT master plan', 'Support for the four-year IT master plan', '', 'FR-TRV-700', 'consulting', 'IT Management', 'consulting', 'build', 'no', '', 90000, '2026-01-01', '', 1.1],
   ['License audit', 'Annual review of vendor usage rights', '', 'FR-TRV-700', 'consulting', 'IT Management', 'consulting', 'run', 'no', '', 25000, '2024-01-01', '', 1.0],
   ['Analyst research subscriptions', 'Research and technology watch subscriptions', '', 'FR-TRV-700', 'travel', 'IT Management', 'travel', 'run', 'yes', '', 28000, '2023-01-01', '', 1.0],
   ['IT recruitment', 'Recruitment firm fees for IT roles', '', 'FR-TRV-700', 'consulting', 'IT Management', 'consulting', 'run', 'no', '', 40000, '2024-01-01', '', 1.3],

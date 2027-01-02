@@ -50,6 +50,7 @@ const DETAIL_SAME_NAME = [
 /** Old relative amount columns: [source, file column, year offset from Y]. */
 const AMOUNT_SOURCE = [
   ['y_minus1_budget', 'budget', -1],
+  ['y_minus1_actual', 'actual', -1],
   ['y_minus1_landing', 'landing', -1],
   ['y_budget', 'budget', 0],
   ['y_follow_up', 'actual', 0],

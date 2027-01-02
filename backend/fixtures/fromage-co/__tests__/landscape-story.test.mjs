@@ -130,7 +130,7 @@ for (const day of ['2027-01-15', '2027-06-10', '2027-12-06']) {
 }
 
 test('the invoicing platform is chosen before its contract starts, whatever the day of the load', () => {
-  const [, , chosen] = projectPhases(english)['E-invoicing 2026'].find(([name]) => name === 'Platform selection');
+  const [, , chosen] = projectPhases(english)['E-invoicing'].find(([name]) => name === 'Platform selection');
   for (const day of ['2026-12-31', '2027-01-01', '2027-01-15', '2027-06-10', '2027-12-06', '2027-12-31']) {
     const shift = { years: Number(day.slice(0, 4)) - DATASET_YEAR, weeks: portfolioWeekShift(day) };
     const contract = parseCsv(shiftFixtureText('13-contracts.csv', text('13-contracts.csv'), shift)).find((row) => row.name === 'Factuvallon: electronic invoices');

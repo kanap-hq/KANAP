@@ -16,6 +16,7 @@ import {
   DATASET_YEAR,
   INCIDENTS_LAST_DAY,
   PORTFOLIO_ANCHOR_DAY,
+  actualsToDate,
   datasetYears,
   parseCsv,
   portfolioWeekShift,
@@ -23,6 +24,7 @@ import {
   shiftFixtureText,
   shiftIsoDate,
   shiftIsoDateByWeeks,
+  withPreviousYearActuals,
 } from '../fixture-csv.mjs';
 
 const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/fromage-co');
@@ -79,6 +81,41 @@ test('the costed lines are in the year of the budget, and no incident is after i
       assert.ok(dates.at(-1) < day, `${name}: ${dates.at(-1)} is before ${day}`);
       assert.ok(dates.at(-1) <= shiftIsoDate(INCIDENTS_LAST_DAY, incidentYears), name);
     }
+  }
+});
+
+test('the actuals stop at the last month that is over, and the year before is complete', () => {
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const spent = (day, shift = null) => {
+    const { years, budgetYear } = datasetYears({ loadDay: day, shift });
+    const source = rowsOf('29-budget-rows.csv', years);
+    const rows = actualsToDate(source, day);
+    assert.deepEqual(rows.filter((row) => row.measure !== 'actual'), source.filter((row) => row.measure !== 'actual'), 'the forecast is whole');
+    const actuals = rows.filter((row) => row.measure === 'actual');
+    return { months: MONTHS.filter((month) => actuals.some((row) => Number(row[month]) > 0)).length, years, budgetYear };
+  };
+  const months = { '2027-01-02': 0, '2027-03-15': 2, '2027-09-01': 8, '2026-12-31': 11, '2030-12-07': 11 };
+  for (const [day, count] of Object.entries(months)) assert.equal(spent(day).months, count, day);
+  assert.equal(spent('2027-01-02', 0).months, 12, 'the dates as written, a year later');
+
+  for (const name of ['14-spend-items.csv', '15-capex-items.csv']) {
+    const lines = rowsOf(name, 1);
+    for (const row of withPreviousYearActuals(lines, 2027, '2027-01-02')) assert.equal(row.y_minus1_actual, row.y_minus1_landing, name);
+    assert.equal(withPreviousYearActuals(lines, 2028, '2027-01-02'), lines, 'a year that is not over has no total');
+  }
+});
+
+test('no text holds a year that does not move with the dates', () => {
+  // Product versions, and the end of support of PostgreSQL 13, a date of the real world.
+  const real = /Windows Server 2022|Amazon Linux 2023|SQL Server 2017|2025R1|since November 2025/g;
+  for (const name of CSV_FILES) {
+    parseCsv(read(name)).forEach((row, index) => {
+      for (const [column, value] of Object.entries(row)) {
+        if (column === 'year' || /^[\d.]+$/.test(value)) continue;
+        const text = value.replace(real, '').replace(/\d{4}-\d{2}-\d{2}/g, '');
+        assert.ok(!/(?<![\d-])20[2-3]\d(?!\d)/.test(text), `${name} line ${index + 2} ${column}: ${/.{0,30}20[2-3]\d.{0,20}/.exec(text)?.[0]}`);
+      }
+    });
   }
 });
 
@@ -181,7 +218,7 @@ test('a shift of one year, file by file', () => {
   assert.ok(calendars.length > 0 && calendars.every((row) => Number(row.year) >= 2026), 'calendar years moved');
 
   const actual = find('29-budget-rows.csv', (row) => row.item_name.startsWith('Microsoft Enterprise') && row.measure === 'actual');
-  assert.deepEqual([actual.year, actual.period_start, actual.period_end], ['2027', '2027-01-01', '2027-08-31']);
+  assert.deepEqual([actual.year, actual.period_start, actual.period_end], ['2027', '2027-01-01', '2027-12-31']);
 
   const staffing = find('30-costed-lines.csv', (row) => row.label === 'EDI project manager');
   assert.deepEqual([staffing.year, staffing.period_start, staffing.period_end], ['2027', '2027-01-01', '2027-12-31']);
