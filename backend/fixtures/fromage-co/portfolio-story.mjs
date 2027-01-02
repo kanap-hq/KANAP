@@ -81,7 +81,7 @@ export const PROJECT_TEAMS = {
     it: ['isabelle.moreau@fromage-co.example', 'maria.casanova@fromage-co.example'],
     business: ['maria.casanova@fromage-co.example', 'isabelle.moreau@fromage-co.example'],
   },
-  'E-invoicing 2026': {
+  'E-invoicing': {
     it: ['sophie.laurent@fromage-co.example', 'pierre.martin@fromage-co.example'],
     business: ['maria.casanova@fromage-co.example'],
   },
@@ -167,7 +167,7 @@ export const REQUEST_TEAMS = {
  * each by score; AI Cheese Grading (about 43.96) enters above every project not started.
  */
 export const PROJECT_SCORES = [
-  score('E-invoicing 2026', ['Mandatory', 'High', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '>50 MD', '0-10 MD']),
+  score('E-invoicing', ['Mandatory', 'High', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '>50 MD', '0-10 MD']),
   score('Zero Trust Fromage', ['50-200k€', 'Top', '50-200k€', 'Not quantifiable', 'Medium', 'Critical', '>50 MD', '0-10 MD']),
   score('Workday Global Rollout', ['200-500k€', 'High', '200-500k€', '2-5y', 'Medium', 'Critical', '>50 MD', '10-20 MD']),
   score('Fromage-as-a-Service', ['>500k€', 'High', '200-500k€', '1-2y', 'Medium', 'Medium', '>50 MD', '10-20 MD']),
@@ -204,7 +204,7 @@ export const PROJECT_APPLICATIONS = {
   'Customer 360 Data Contracts': ['Salesforce Sales Cloud', 'Salesforce Service Cloud', 'Snowflake'],
   'Branch Network Segmentation': ['Fortinet FortiGate', 'Cisco Meraki'],
   'Endpoint Compliance Automation': ['Sophos Intercept X'],
-  'E-invoicing 2026': ['SAP S/4HANA', 'Factuvallon'],
+  'E-invoicing': ['SAP S/4HANA', 'Factuvallon'],
   'Cave Climate Digital Twin': ['CaveGuard IoT'],
   'Virtualization Cluster Renewal': ['VMware vSphere'],
   'PostgreSQL 13 Retirement': ['Fromage B2B Portal'],

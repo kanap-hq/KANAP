@@ -23,7 +23,11 @@
 // --today <YYYY-MM-DD>: the day the portfolio is dated from (default: the day of the run). Its
 // projects, requests, tasks and phases move by whole weeks from the week of 7 December 2026 to
 // that day's week, so the roadmap tells the same story whatever the day; time is still booked in
-// the past only. The rest of the dataset follows --shift-years.
+// the past only.
+//
+// --shift-years <N>: the years added to every other date of the dataset, written for 2026 (budget,
+// costed lines, contracts, incidents...). Default: from 2026 to the year of the load, so the whole
+// set tells the current year. 0 loads the dates as written.
 //
 // --contact-suppliers-only: on a tenant already loaded, only links the demo contacts
 // to their suppliers (09b-contact-suppliers.csv), then stops. --demo-password is not needed.
@@ -54,7 +58,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDemoAgent } from './sample-story.mjs';
 import { buildLinesFile, buildMonthlyFile, loadBudgetFile } from '../../scripts/lib/budget-file.mjs';
-import { DATASET_YEAR, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks } from '../../scripts/lib/fixture-csv.mjs';
+import { DATASET_YEAR, actualsToDate, datasetYears, parseCsv, portfolioWeekShift, shiftFixtureText, shiftIsoDate, shiftIsoDateByWeeks, withPreviousYearActuals } from '../../scripts/lib/fixture-csv.mjs';
 import { createHttpClient } from '../../scripts/lib/http-client.mjs';
 import { listAllPages as paginatedList } from '../../scripts/lib/list-all-pages.mjs';
 import { analyticsValuesText, fixtureDimensions, resolveFixtureLanguage, withFixtureDimensionValues } from './fixture-dimensions.mjs';
@@ -91,7 +95,7 @@ const options = {
   activationToken: '',
   demoPassword: null, // required: set by --demo-password ('' = no password)
   year: DEFAULTS.year,
-  yearShift: null, // --shift-years; null = the dataset's dates as written
+  yearShift: null, // --shift-years; null = the year of the load
   today: null, // --today; null = the day of the run (the portfolio's dates)
   skipRelations: false,
   skipAgents: false,
@@ -203,9 +207,6 @@ if (serverMode) {
 
 const slug = tenantHost.split('.')[0];
 
-/** Years added to every date of the dataset (0: the files as written). */
-const YEAR_SHIFT = options.yearShift ?? 0;
-
 // Server mode: steps on stdout, everything a person reads on stderr.
 const say = serverMode ? (message) => process.stderr.write(`${message}\n`) : (message) => console.log(message);
 let warnings = 0;
@@ -244,14 +245,19 @@ function localDay(days = 0) {
   return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - days)).toISOString().slice(0, 10);
 }
 
-// The incidents are past events: their register, journal and corrective tasks move together, one
-// year less than the rest of the dataset while their last day (INCIDENTS_LAST_DAY, moved) is not
-// yet past, so a load made before it does not date them in the future.
-const INCIDENT_FILES = new Set(['19b-incident-tasks.csv', '31-incidents.csv', '32-incident-journal.csv']);
-const INCIDENTS_LAST_DAY = '2026-10-19';
-const INCIDENT_YEAR_SHIFT = shiftIsoDate(INCIDENTS_LAST_DAY, YEAR_SHIFT) < localDay() ? YEAR_SHIFT : YEAR_SHIFT - 1;
-
 const PORTFOLIO_DAY = options.today ?? localDay();
+
+/**
+ * YEAR_SHIFT: years added to every date of the dataset (0: the files as written). BUDGET_YEAR: the
+ * calendar year the source files' relative `y_*` columns are read against.
+ */
+const { years: YEAR_SHIFT, budgetYear: BUDGET_YEAR, incidentYears: INCIDENT_YEAR_SHIFT } =
+  datasetYears({ loadDay: PORTFOLIO_DAY, today: localDay(), shift: options.yearShift });
+
+// The incidents are past events: their register, journal and corrective tasks move together, by
+// INCIDENT_YEAR_SHIFT, so a load made before their last day of the year does not date them in the future.
+const INCIDENT_FILES = new Set(['19b-incident-tasks.csv', '31-incidents.csv', '32-incident-journal.csv']);
+
 /** Whole weeks the portfolio's dates move by: from the week of 7 December 2026 to the week of the load. */
 const PORTFOLIO_WEEKS = portfolioWeekShift(PORTFOLIO_DAY);
 
@@ -893,7 +899,7 @@ async function ensureCostedLines(index) {
     const year = Number(group.year);
     const versions = items(await apiGet(`/budget-lines/${item.id}/versions`));
     let version = versions.find((v) => Number(v.budget_year) === year);
-    if (!version) version = await apiPost(`/budget-lines/${item.id}/versions`, { budget_year: year });
+    if (!version) version = await apiPost(`/budget-lines/${item.id}/versions`, { budget_year: year, version_name: `Y${year}` });
     const keyOf = (line) => JSON.stringify([item.id, group.measure, line.label]);
     const lines = group.lines.map((line) => {
       const calendar = line.calendar_code ? calendarId(line.calendar_code) : null;
@@ -938,12 +944,6 @@ async function budgetRequest(method, route, { bytes, filename, snapshot } = {}) 
   }
 }
 
-/**
- * Y: the calendar year the source files' relative `y_*` columns are read against. The dataset's
- * year moved by the shift when one is given (server mode, --shift-years), else the current year.
- */
-const BUDGET_YEAR = options.yearShift === null ? new Date().getFullYear() : DATASET_YEAR + YEAR_SHIFT;
-
 const BUDGET_ITEM_FILES = { opex: '14-spend-items.csv', capex: '15-capex-items.csv' };
 
 /**
@@ -964,7 +964,8 @@ function disabledWithoutDate(rows) {
 /** One item file, converted to a lines file and loaded through the two routes. */
 async function importBudgetLines(scope, tenantDimensions, existingNumbers, language) {
   const name = BUDGET_ITEM_FILES[scope];
-  const rows = withFixtureDimensionValues(withTenantDimensions(readCsv(name), scope, tenantDimensions), language);
+  const source = withPreviousYearActuals(readCsv(name), BUDGET_YEAR, PORTFOLIO_DAY);
+  const rows = withFixtureDimensionValues(withTenantDimensions(source, scope, tenantDimensions), language);
   const dated = disabledWithoutDate(rows);
   if (dated.length) {
     info(`${name}: ${dated.length} disabled rows without a date are written as ended on ${BUDGET_YEAR - 1}-12-31`);
@@ -989,7 +990,7 @@ async function importBudgetItems(language, tenantDimensions) {
 /** The monthly amounts (file 29), one budget file per scope. */
 async function importMonthlyBudgetFiles(index) {
   info('Importing monthly budget rows');
-  const rows = readCsv('29-budget-rows.csv');
+  const rows = actualsToDate(readCsv('29-budget-rows.csv'), PORTFOLIO_DAY);
   const partial = rows.filter((row) => !/^\d{4}-01-01$/.test(row.period_start) || !/^\d{4}-12-31$/.test(row.period_end));
   if (partial.length) {
     info(`${partial.length} of ${rows.length} budget rows cover part of the year only (the file has no period column)`);
@@ -2284,7 +2285,7 @@ async function ensurePortfolioCosts() {
 /**
  * Two saved versions of the roadmap. The planned dates of the files are those of the version in force
  * (`src/portfolio/__tests__/sample-roadmap-scenario.spec.ts` checks it): importing them again only puts
- * back the ends promised for E-invoicing 2026 and Endpoint Compliance Automation, which the version
+ * back the ends promised for E-invoicing and Endpoint Compliance Automation, which the version
  * does not hold.
  */
 async function ensurePortfolioVersions() {

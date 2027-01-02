@@ -891,7 +891,7 @@ export async function portfolioFingerprint(tenantId: string): Promise<Record<str
 /**
  * The board, the version in force and a simulation nobody changed give every project the same dates,
  * whatever the day of the load. Two promised ends are earlier than the version holds: E-invoicing
- * 2026 (three weeks) and Endpoint Compliance Automation (five).
+ * (three weeks) and Endpoint Compliance Automation (five).
  */
 async function checkRoadmapInForce(port: number, host: string, token: string) {
   const call = async (method: string, path: string, body?: unknown) => {
