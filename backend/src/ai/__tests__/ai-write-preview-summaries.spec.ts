@@ -1306,6 +1306,12 @@ function testCostCards() {
     'Set the share of BL-111 "Licences" for 2026 on PRJ-5 "Zero trust": Whole line → 2500 EUR.');
   // French, German and Spanish: their quotation marks, their word for the whole line, the amount
   // with the language's separators and the currency (Intl: a narrow no-break space in French groups).
+  // A percentage carried over from an earlier year, in the card as in the sentence: the person's language.
+  const carried = { ...card, mutation_input: { ...card.mutation_input, share: { pct: 100 } }, current_values: { ...card.current_values, share: { pct: 5 }, share_from: 2025, after: { share: { pct: 100 } } } } as AiMutationPreview;
+  for (const [language, words] of [['en', '5 % (carried over from 2025)'], ['fr', '5 % (repris de 2025)'], ['de', '5 % (aus 2025 übernommen)'], ['es', '5 % (tomado de 2025)']] as const) {
+    assert.deepEqual(share.presentPreview(carried, language).changes.cost_share, { label: 'Share 2026', from: words, to: '100 %', format: 'text' });
+    assert.ok(summary(share, carried, language).includes(`${words} → 100 %`), language);
+  }
   const whole = { ...card, current_values: { ...card.current_values, share: null } } as AiMutationPreview;
   assert.equal(summary(share, { ...card, status: 'executed' } as AiMutationPreview, 'fr'),
     'Appliqué : modification de la part de BL-111 « Licences » pour 2026 sur PRJ-5 « Zero trust » (25 % → 2\u202f500\u00a0€).');

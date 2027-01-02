@@ -2703,7 +2703,7 @@ function changesFor(row: AuditRow, kind: RecordHistoryChildKind | null, ctx: Pag
   }
 }
 
-/** A share entered for a year, as stored: `{ pct }` or `{ amount }`; null for the whole line. */
+/** A share entered for a year, as stored: `{ pct }` or `{ amount }`; null when none was entered. */
 function costShareValue(value: unknown): { pct: number } | { amount: number } | null {
   if (!isPlainObject(value)) return null;
   if (typeof value.amount === 'number') return { amount: value.amount };

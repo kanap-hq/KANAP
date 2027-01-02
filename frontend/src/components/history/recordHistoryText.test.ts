@@ -647,7 +647,7 @@ describe('costs entries of a project or a request', () => {
       { field: 'cost_share', year: 2027, before: { pct: 40 }, after: { amount: 12000 } },
     ]), context);
     expect(shares.map((line) => [line.label, line.before, line.after])).toEqual([
-      ['Share 2026', 'Whole line', '40%'],
+      ['Share 2026', 'No share entered', '40%'],
       ['Share 2027', '40%', '12,000'],
     ]);
     const covered = historyLines(item({ kind: 'cost_share', label: 'BL-3: Workday' }, [

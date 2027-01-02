@@ -1874,7 +1874,7 @@
       "coveredRateCard": "Coste del perfil de colaborador",
       "coveredRateUnnamed": "Línea valorada sin descripción",
       "costAmountYear": "Importe {{year}}",
-      "wholeLine": "Línea completa",
+      "noShare": "Ninguna parte introducida",
       "costItemCreated": "{{title}} añadido",
       "costItemDeleted": "{{title}} eliminado",
       "endOfSupport": "Fin de soporte",

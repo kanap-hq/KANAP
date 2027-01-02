@@ -884,13 +884,13 @@ export class PortfolioProjectsController {
     return this.writeCostsLine(idOrRef, lineId, false, ctx);
   }
 
-  /** The share of a linked line for one fiscal year: `{ year, pct }`, `{ year, amount }`, or `{ year }` for the whole line. */
+  /** The share of a linked line for one fiscal year: `{ year, pct }`, `{ year, amount }`, or `{ year }` to clear it. */
   @UseGuards(PermissionGuard)
   @RequireLevel('portfolio_costs', 'member')
   @Put(':id/costs/lines/:lineId/shares')
-  async setCostsShare(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Tenant() ctx: TenantRequest) {
+  async setCostsShare(@Param('id') idOrRef: string, @Param('lineId') lineId: string, @Body() body: unknown, @Tenant() ctx: TenantRequest, @Query('tz') tz?: string) {
     const id = await this.costsOwner(idOrRef, ctx);
-    return this.costWrites.setShare('project', ctx.tenantId, id, lineId, body, { manager: this.requireManager(ctx), userId: ctx.userId ?? null });
+    return this.costWrites.setShare('project', ctx.tenantId, id, lineId, body, { manager: this.requireManager(ctx), userId: ctx.userId ?? null, timeZone: tz });
   }
 
   /** The team members a linked line covers: `{ user_ids }`. */

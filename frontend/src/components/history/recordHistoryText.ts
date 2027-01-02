@@ -1067,11 +1067,11 @@ function outsideLine(change: RecordHistoryChange, changes: RecordHistoryChange[]
   };
 }
 
-/** A share as stored for a year: a percentage, an amount, or the whole line (null). */
+/** A share as stored for a year: a percentage, an amount, or none entered (null). */
 function costShareText(value: unknown, context: HistoryTextContext): string {
   if (isPlainObject(value) && typeof value.pct === 'number') return percentText(value.pct, context.locale);
   if (isPlainObject(value) && typeof value.amount === 'number') return amountText(value.amount, context.locale);
-  return context.t('auditLogs.history.wholeLine');
+  return context.t('auditLogs.history.noShare');
 }
 
 /** The row a covered member's time is valued at: its label, or the contributor profile's cost (null). */

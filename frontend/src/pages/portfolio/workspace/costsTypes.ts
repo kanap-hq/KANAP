@@ -32,14 +32,17 @@ export type CostPerson = {
 export type CostEffortLine = { category: 'it' | 'business'; days: number; amount: number; daily_rate: number | null };
 export type CostBlock = { employment_type_id: string | null; years: Figures[]; people?: CostPerson[]; efforts?: CostEffortLine[] };
 
-/** What was entered for a year: a percentage or an amount, the last value entered; null: the whole line. */
+/** A share of a line for a year: a percentage or an amount, the last value entered; null: the whole line. */
 export type CostShare = { pct: number } | { amount: number };
 
 export type CostLineYear = {
   year: number;
   /** The line's amount on the column read; null without a version that year or without a rate. */
   line_amount: number | null;
+  /** The share the year counts with, entered for it or carried over. */
   share: CostShare | null;
+  /** The earlier year the percentage is carried over from; absent when the year has its own share, or none. */
+  share_from?: number;
   pct: number | null;
   amount: number;
   fx_missing?: true;

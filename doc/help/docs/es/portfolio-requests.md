@@ -277,7 +277,7 @@ La estimación toma el esfuerzo IT y de negocio elegido en los criterios de esti
 
 El nivel **Lector** ve el importe por tipo de contrato. A partir de **Lector detallado**, la pestaña muestra también las líneas IT y de negocio, con sus días y el coste diario aplicado.
 
-Las líneas presupuestarias vinculadas a la solicitud y los costes introducidos a mano se suman a la estimación, como en un [proyecto](portfolio-projects.md#costs): la parte de cada línea por año, en porcentaje o en importe, las líneas fuera de su acceso en una sola fila, y los costes introducidos agrupados por la dimensión **Tipo de coste**. Cuentan en el ejercicio fiscal en curso, y en los años para los que se introdujo una parte o un importe. Una solicitud no tiene miembros cubiertos por una línea: su esfuerzo se valora a un único coste diario.
+Las líneas presupuestarias vinculadas a la solicitud y los costes introducidos a mano se suman a la estimación, como en un [proyecto](portfolio-projects.md#costs): la parte de cada línea por año, en porcentaje o en importe, las líneas fuera de su acceso en una sola fila, y los costes introducidos agrupados por la dimensión **Tipo de coste**. Cuentan en el ejercicio fiscal en curso, y en los años para los que se introdujo una parte o un importe. Un año sin parte toma el último porcentaje introducido para un año anterior (vea [Líneas presupuestarias](portfolio-projects.md#lineas-presupuestarias)). Una solicitud no tiene miembros cubiertos por una línea: su esfuerzo se valora a un único coste diario.
 
 Cuando la solicitud se convierte en proyecto, sus vínculos con sus partes y sus costes introducidos pasan al proyecto, donde cuentan a partir de las fechas previstas. Solo se trasladan los vínculos que puede leer la persona que convierte.
 

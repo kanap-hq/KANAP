@@ -1874,7 +1874,7 @@
       "coveredRateCard": "Coût du profil de contributeur",
       "coveredRateUnnamed": "Ligne chiffrée sans description",
       "costAmountYear": "Montant {{year}}",
-      "wholeLine": "Ligne entière",
+      "noShare": "Aucune part saisie",
       "costItemCreated": "{{title}} ajouté",
       "costItemDeleted": "{{title}} supprimé",
       "endOfSupport": "Fin de support",

@@ -201,9 +201,56 @@ async function testShares(h: Harness, runner: QueryRunner, w: World) {
   refused(await share('mia', randomUUID(), { year: 2026, pct: 5 }), 404, 'COST_LINE_NOT_LINKED', 'a line not linked');
   refused(await share('lena', w.lineD, { year: 2026, pct: 5 }), 404, 'COST_LINE_NOT_LINKED', 'Lena on D');
   assert.deepEqual((await link(runner, w, 'project_id', w.project, w.lineD)).shares, {}, 'nothing written on D');
-  // Clearing the year counts the whole line again.
+  // Clearing the only year of D leaves no share.
   assert.deepEqual((await share('mia', w.lineD, { year: 2026, pct: 50 })).value?.shares, { 2026: { pct: 50 } });
   assert.deepEqual((await share('mia', w.lineD, { year: 2026 })).value?.shares, {});
+}
+
+/**
+ * An amount changes its year only: the first later year of the record that took the percentage it
+ * replaces receives it, in the same write. Nothing is written outside the record's years.
+ */
+async function testAnAmountKeepsTheLaterYears(h: Harness, runner: QueryRunner, w: World) {
+  await runner.query('SAVEPOINT later_years');
+  const five = { pct: 5 };
+  const amount = { amount: 3000 };
+  /** The shares after `bodies`, sent one after the other, on a project that ends in `end`. */
+  const write = async (end: number, shares: object, ...bodies: object[]) => {
+    await runner.query(`UPDATE portfolio_projects SET planned_end = $3 WHERE tenant_id = $1 AND id = $2`, [w.tenantId, w.project, `${end}-12-31`]);
+    await runner.query(`UPDATE portfolio_project_opex SET shares = $3 WHERE tenant_id = $1 AND opex_id = $2`, [w.tenantId, w.lineA, JSON.stringify(shares)]);
+    let result: any;
+    for (const body of bodies) result = await as(runner, w, 'mia', () => h.projects.setCostsShare(w.project, w.lineA, body, ctxOf(w, runner, 'mia')));
+    assert.equal(result.error, undefined);
+    assert.deepEqual((await link(runner, w, 'project_id', w.project, w.lineA)).shares, result.value.shares);
+    return result.value.shares;
+  };
+  const before = (await auditRows(runner, w, 'portfolio_cost_shares', w.project)).length;
+  assert.deepEqual(await write(2028, { 2026: five }, { year: 2026, ...amount }), { 2026: amount, 2027: five });
+  const rows = await auditRows(runner, w, 'portfolio_cost_shares', w.project);
+  assert.equal(rows.length, before + 1, 'one entry for the write');
+  assert.ok(rows.some((row: any) => JSON.stringify(row.after_json.shares) === JSON.stringify({ 2026: amount, 2027: five })), 'which holds the two years');
+  const page = await new RecordHistoryService().list(
+    { tenantId: w.tenantId, userId: w.people.mia, isAdmin: false, permissions: MEMBER, manager: runner.manager } as any, 'portfolio_projects', w.project, { limit: '100' });
+  assert.ok(page.items.some((item: any) => item.changes.map((change: any) => change.year).join() === '2026,2027'), 'History shows the two years in one entry');
+
+  assert.deepEqual(await write(2028, { 2025: { pct: 3 }, 2026: five }, { year: 2026, ...amount }), { 2025: { pct: 3 }, 2026: amount, 2027: five }, 'not the older percentage');
+  assert.deepEqual(await write(2028, { 2026: five, 2027: { amount: 50 } }, { year: 2026, ...amount }), { 2026: amount, 2027: { amount: 50 }, 2028: five });
+  assert.deepEqual(await write(2026, { 2026: five }, { year: 2026, ...amount }), { 2026: amount }, 'no year after the end of the project');
+  assert.deepEqual(await write(2028, { 2025: five }, { year: 2026, ...amount }), { 2025: five, 2026: amount }, 'the year after still takes 2025');
+  assert.deepEqual(await write(2028, { 2026: five, 2027: { pct: 20 } }, { year: 2026, ...amount }), { 2026: amount, 2027: { pct: 20 } });
+  // A new percentage and a cleared year still reach the later years.
+  assert.deepEqual(await write(2028, { 2026: five }, { year: 2026, pct: 8 }), { 2026: { pct: 8 } });
+  assert.deepEqual(await write(2028, { 2026: five }, { year: 2026 }), {});
+  // The window sends the emptied years first.
+  assert.deepEqual(await write(2028, { 2026: five, 2027: { pct: 100 } }, { year: 2027 }, { year: 2026, ...amount }), { 2026: amount, 2027: five });
+
+  // A request counts on the current year.
+  const now = new Date().getUTCFullYear();
+  await runner.query(`INSERT INTO portfolio_request_opex (tenant_id, request_id, opex_id, shares) VALUES ($1, $2, $3, $4)`, [w.tenantId, w.request, w.lineA, JSON.stringify({ [now - 1]: five })]);
+  const request = async (year: number) => (await as(runner, w, 'mia', () => h.requests.setCostsShare(w.request, w.lineA, { year, ...amount }, reqOf(w, runner, 'mia')))).value?.shares;
+  assert.deepEqual(await request(now - 1), { [now - 1]: amount, [now]: five });
+  assert.deepEqual(await request(now), { [now - 1]: amount, [now]: amount }, 'nothing on the year after');
+  await runner.query('ROLLBACK TO SAVEPOINT later_years');
 }
 
 async function testCovered(h: Harness, runner: QueryRunner, w: World) {
@@ -410,6 +457,7 @@ async function run() {
       const w = await seedWorld(runner);
       await testLinks(h, runner, w);
       await testShares(h, runner, w);
+      await testAnAmountKeepsTheLaterYears(h, runner, w);
       await testCovered(h, runner, w);
       await testItems(h, runner, w);
       await testTheRequest(h, runner, w);

@@ -17,7 +17,7 @@ export class PortfolioRequestOpex {
 
   /**
    * The share of the line per fiscal year in the costs of the request: `{ "2026": { "pct": 10 } }` or
-   * `{ "2026": { "amount": 3000 } }`, the last value entered; a year absent counts the whole line.
+   * `{ "2026": { "amount": 3000 } }`, the last value entered; a year absent follows `shareOfYear`.
    */
   @Column('jsonb', { default: () => "'{}'::jsonb" })
   shares!: Record<string, { pct: number } | { amount: number }>;

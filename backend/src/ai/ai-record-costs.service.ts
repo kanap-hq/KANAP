@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { hasLevel } from '../common/relations/relations-access';
-import { PortfolioCostsService, type CostShare, type RecordCosts } from '../portfolio/portfolio-costs.service';
+import { PortfolioCostsService, type RecordCosts, type YearShare } from '../portfolio/portfolio-costs.service';
 import { PortfolioCostBaselinesService, type ProjectCosts } from '../portfolio/portfolio-cost-baselines.service';
 import { costsViewOf } from '../portfolio/portfolio-time-costs.service';
 import { AiPolicyService } from './ai-policy.service';
@@ -231,9 +231,9 @@ export async function resolveAiCostOwner(
 /** The refusal of a line that is not linked to the record, or that the person does not read: the screen's words. */
 export const COST_LINE_NOT_LINKED = { code: 'COST_LINE_NOT_LINKED', message: 'This budget line is not linked here.' };
 
-/** A share as the card shows it: "30 %", "3000 EUR", or the whole line. */
-export function costShareText(share: CostShare | null, currency: string): string {
-  return costShareWords('en', share, currency);
+/** A share as the card shows it: "30 %", "5 % (carried over from 2026)", "3000 EUR", or the whole line. */
+export function costShareText({ share, share_from }: YearShare, currency: string): string {
+  return costShareWords('en', share, currency, share_from);
 }
 
 /**

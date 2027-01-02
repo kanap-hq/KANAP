@@ -13,7 +13,7 @@ const selection = z.object({
   amount: z.number().finite().nonnegative(),
 }).strict();
 
-/** Reserve the other projects' shares first. An implicit share takes the entire line.
+/** Reserve the other projects' shares first. No share takes the entire line.
  * Work in cents, rounding fractional reservations up. */
 export function shareOptions(lineAmount: number, bought: number, rate: number, reserved: (CostShare | null)[],
   planned: number, actual: number) {
@@ -76,5 +76,5 @@ export async function alignFunding(ctx: FundingCaller, costs: PortfolioCostsServ
   if (check.revision !== revision || entry?.options?.[basis] !== amount) {
     throw new ConflictException('Refresh the funding comparison.');
   }
-  return writes.setShare('project', tenantId, id, lineId, { year, amount }, { manager, userId: ctx.userId });
+  return writes.setShare('project', tenantId, id, lineId, { year, amount }, { manager, userId: ctx.userId, timeZone: ctx.timeZone });
 }

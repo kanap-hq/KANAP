@@ -1874,7 +1874,7 @@
       "coveredRateCard": "Contributor profile cost",
       "coveredRateUnnamed": "Costed line without description",
       "costAmountYear": "Amount {{year}}",
-      "wholeLine": "Whole line",
+      "noShare": "No share entered",
       "costItemCreated": "{{title}} added",
       "costItemDeleted": "{{title}} deleted",
       "endOfSupport": "End of support",

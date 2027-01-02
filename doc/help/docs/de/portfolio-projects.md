@@ -388,12 +388,14 @@ Wählen Sie unter **Quelle** eine Referenz, um Projektanteil, abgezogene Arbeits
 
 Die gelesene Spalte wird unter [Budgetspalten](budget-operations.md#budgetspalten) gewählt. Standardmäßig ist es die Standardspalte des Budgets, und sie folgt dieser Spalte, wenn sie sich ändert. Die Beträge sind in der Berichtswährung. Ein Warnsymbol markiert ein Jahr ohne Wechselkurs für die Währung der Zeile: Dieser Betrag wird nicht gezählt.
 
-Eine Zeile zählt ganz, solange kein Anteil erfasst ist. Der Anteil wird pro Jahr erfasst, in Prozent oder als Betrag, und beide werden zusammen angezeigt: Die Eingabe des einen berechnet den anderen. Der zuletzt eingegebene Wert gilt:
+Eine Zeile zählt ganz, solange kein Anteil erfasst ist, und die Jahre vor dem ersten Anteil zählen weiterhin ganz. Der Anteil wird pro Jahr erfasst, in Prozent oder als Betrag, und beide werden zusammen angezeigt: Die Eingabe des einen berechnet den anderen. Der zuletzt eingegebene Wert gilt:
 
-- **Ein Prozentsatz** folgt der Zeile: Überarbeiten Sie die Zeile, und die Kosten des Projekts ändern sich mit ihr
-- **Ein Betrag** bleibt fest, was auch immer mit der Zeile geschieht
+- **Ein Prozentsatz** folgt der Zeile: Überarbeiten Sie die Zeile, und die Kosten des Projekts ändern sich mit ihr. Er gilt auch für die späteren Jahre ohne eigenen Anteil
+- **Ein Betrag** bleibt fest, was auch immer mit der Zeile geschieht. Er ändert nur sein Jahr: Die späteren Jahre behalten ihren bisherigen Prozentsatz
 
-Leeren Sie das Feld, um die Zeile wieder ganz zu zählen. Ein Jahr, in dem die Zeile keinen Betrag hat, zählt null, auch mit einem Anteil als Betrag.
+Ein Jahr ohne Anteil übernimmt den letzten Prozentsatz, der für ein früheres Jahr erfasst wurde. Mit 5 % für 2026 und ohne Angabe für 2027 zählt das Projekt zum Beispiel auch 2027 5 % der Zeile. Das Fenster des Anteils zeigt diesen Prozentsatz in Grau, und das Infosymbol neben dem Jahr nennt das Jahr, aus dem er stammt. Wenn Sie danach für 2026 oder 2027 einen Betrag erfassen, behalten die anderen Jahre ihre 5 %.
+
+Leeren Sie das Feld, um diesen früheren Prozentsatz wieder zu übernehmen. Um die Zeile ab einem Jahr ganz zu zählen, geben Sie 100 % ein. Ein Jahr, in dem die Zeile keinen Betrag hat, zählt null, auch mit einem Anteil als Betrag.
 
 Eine Zeile, die das Projekt in der Budgetdatei nennt, zählt ganz. Ein Infosymbol sagt es, und ihr Anteil kann hier nicht geändert werden: Ändern Sie stattdessen die Budgetdatei.
 

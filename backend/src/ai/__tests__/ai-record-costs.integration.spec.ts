@@ -559,7 +559,7 @@ async function testTheTwoWrites(): Promise<void> {
     assert.deepEqual([shareAudit.source, shareAudit.source_ref], ['ai_chat', share.preview_id], 'History: a change by Kad');
 
     // The whole line again, asked by name; a share the model forgot to give clears nothing.
-    assert.match(await refusal(() => card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y })), /one of the three/);
+    assert.match(await refusal(() => card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y })), /one of the four/);
     const whole = await card(ctx, 'set_cost_share', { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: Y, whole_line: true });
     assert.deepEqual(whole.changes.cost_share, { label: `Share ${Y}`, from: '30 %', to: 'Whole line', format: 'text' });
     const reset = await app.get(AiMutationPreviewService).executePreview(ctx, whole.preview_id);
@@ -890,6 +890,62 @@ async function testFundedEffort() {
     assert.equal((await routeCosts(runner, s, 'member', 'projects', project) as any).budget.baseline.total, 18200);
   });
 }
+/** A year that takes the percentage of an earlier one: the same figure in Kad and on the tab, and its writes. */
+async function testTheShareCarriedOver(): Promise<void> {
+  const { AiMutationPreviewService } = require('../ai-mutation-preview.service');
+  const { AiRecordCostsService } = require('../ai-record-costs.service');
+  await inTransaction(async (runner, s) => {
+    const ctx = aiContext(runner, s, 'member');
+    const next = Y + 1;
+    await runner.query(`UPDATE portfolio_projects SET planned_end = $3 WHERE tenant_id = $1 AND id = $2`, [s.tenantId, s.project, `${next}-12-31`]);
+    const version = await one(runner,
+      `INSERT INTO spend_versions (tenant_id, spend_item_id, version_name, as_of_date, budget_year) VALUES ($1, $2, 'Next', $3, $4) RETURNING id`, [s.tenantId, s.lines.A, `${next}-01-01`, next]);
+    await runner.query(`INSERT INTO spend_amounts (tenant_id, version_id, period, planned) VALUES ($1, $2, $3, 20000)`, [s.tenantId, version, `${next}-01-01`]);
+    const stored = async (table = 'portfolio_project_opex') => (await runner.query(`SELECT shares FROM ${table} WHERE tenant_id = $1 AND opex_id = $2`, [s.tenantId, s.lines.A]))[0].shares;
+    const change = { entity_type: 'projects', ref: 'PRJ-1', line: 'BL-1', year: next };
+    const approve = async (preview: any) => {
+      const executed = await app.get(AiMutationPreviewService).executePreview(ctx, preview.preview_id);
+      assert.equal(executed.status, 'executed', executed.error_message);
+    };
+
+    const route: any = await routeCosts(runner, s, 'member', 'projects', s.project);
+    const { cost } = await app.get(AiRecordCostsService).costBlock(ctx, 'projects', s.project);
+    assertSameFigures(cost, route, 'a share carried over');
+    const entry = (cost as any).lines.find((line: any) => line.product_name === 'Line A').years.find((year: any) => year.year === next);
+    assert.deepEqual([entry.amount, entry.share, entry.share_from], [2000, { pct: 10 }, Y]);
+
+    assert.match(await refusal(() => card(ctx, 'set_cost_share', { ...change, carry_over: true })), new RegExp(`already 10 % \\(carried over from ${Y}\\)`));
+    const whole = await card(ctx, 'set_cost_share', { ...change, whole_line: true });
+    assert.deepEqual(whole.changes.cost_share, { label: `Share ${next}`, from: `10 % (carried over from ${Y})`, to: '100 %', format: 'text' });
+    await approve(whole);
+    assert.deepEqual(await stored(), { [Y]: { pct: 10 }, [next]: { pct: 100 } });
+
+    const clear = await card(ctx, 'set_cost_share', { ...change, carry_over: true });
+    assert.deepEqual(clear.changes.cost_share, { label: `Share ${next}`, from: '100 %', to: `10 % (carried over from ${Y})`, format: 'text' });
+    // The percentage the card promises changes before the approval: refused.
+    await runner.query('SAVEPOINT moved');
+    await runner.query(`UPDATE portfolio_project_opex SET shares = jsonb_set(shares, ARRAY[$3], '{"pct":20}') WHERE tenant_id = $1 AND opex_id = $2`, [s.tenantId, s.lines.A, String(Y)]);
+    const refused = await app.get(AiMutationPreviewService).executePreview(ctx, clear.preview_id);
+    assert.equal(refused.status, 'failed');
+    assert.match(refused.error_message, /changed after the preview/);
+    await runner.query('ROLLBACK TO SAVEPOINT moved');
+    await approve(clear);
+    assert.deepEqual(await stored(), { [Y]: { pct: 10 } });
+
+    // An amount on the first year: the next one keeps its 10 %, as by the window.
+    await approve(await card(ctx, 'set_cost_share', { ...change, year: Y, amount: 2500 }));
+    assert.deepEqual(await stored(), { [Y]: { amount: 2500 }, [next]: { pct: 10 } });
+
+    // A request, on a year its tab does not show yet.
+    await runner.query(`UPDATE portfolio_request_opex SET shares = $3 WHERE tenant_id = $1 AND opex_id = $2`, [s.tenantId, s.lines.A, JSON.stringify({ [Y]: { pct: 25 } })]);
+    const request = await card(ctx, 'set_cost_share', { ...change, entity_type: 'requests', ref: 'REQ-1', whole_line: true });
+    assert.deepEqual([request.changes.cost_share.from, request.changes.cost_share.to], [`25 % (carried over from ${Y})`, '100 %']);
+    await approve(request);
+    assert.deepEqual(await stored('portfolio_request_opex'), { [Y]: { pct: 25 }, [next]: { pct: 100 } });
+  });
+  console.log('ok - a share carried over: the same figure for Kad and the tab, 100 % for the whole line, and back');
+}
+
 async function run(): Promise<void> {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for ai-record-costs.integration.spec.ts.');
   const { AppModule } = require('../../app.module');
@@ -910,6 +966,7 @@ async function run(): Promise<void> {
       ['language', testTheRightInThePersonsLanguage],
       ['limits', async () => testTheLimitsSpeakOfTheTab()],
       ['two writes', testTheTwoWrites],
+      ['share carried over', testTheShareCarriedOver],
       ['funded effort', testFundedEffort],
       ['business contributors', testTheBusinessContributors],
       ['mcp', testTheMcpServer],
