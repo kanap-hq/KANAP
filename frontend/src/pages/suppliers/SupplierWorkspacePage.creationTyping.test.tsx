@@ -65,6 +65,7 @@ let server: typeof STORED;
 describe('SupplierWorkspacePage typing while the supplier is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -147,6 +148,8 @@ describe('SupplierWorkspacePage typing while the supplier is created', () => {
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the supplier is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.suppliers.drawerOpen', 'false');
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if ('erp_supplier_id' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'erp_supplier_id' } } };
       server = { ...server, ...body };

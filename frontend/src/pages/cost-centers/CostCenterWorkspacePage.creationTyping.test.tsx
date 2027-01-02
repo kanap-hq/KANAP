@@ -79,6 +79,7 @@ function renderNew() {
 describe('CostCenterWorkspacePage typing while the cost center is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -160,6 +161,8 @@ describe('CostCenterWorkspacePage typing while the cost center is created', () =
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the cost center is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.costCenters.drawerOpen', 'false');
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if ('code' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'code' } } };
       server = { ...server, ...body };

@@ -69,6 +69,7 @@ function renderNew() {
 describe('ContactWorkspacePage typing while the contact is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -154,6 +155,8 @@ describe('ContactWorkspacePage typing while the contact is created', () => {
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the contact is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.contacts.drawerOpen', 'false');
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if ('email' in body) throw { response: { status: 400, data: { message: 'Refused', code: 'CONTACT_EMAIL_TAKEN' } } };
       server = { ...server, ...body };
@@ -178,6 +181,7 @@ describe('ContactWorkspacePage typing while the contact is created', () => {
 describe('ContactWorkspacePage draft: leaving writes nothing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {

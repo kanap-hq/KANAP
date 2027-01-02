@@ -70,6 +70,8 @@ function mergeDraftDays(days: CalendarDays, patch: Record<string, string[] | nul
  * creation only, and a standard calendar's days come from the server.
  */
 const DRAFT_FIELDS = ['code', 'name', 'description', 'status', 'disabled_at', 'days_by_year'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['code', 'country_iso', 'disabled_at'] as const;
 
 /** The years of `now` that differ from `sent`, a year no longer there as `null`: what a patch sends. */
 function yearsChanged(sent: CalendarDays, now: CalendarDays): Record<string, string[] | null> {
@@ -394,7 +396,8 @@ export default function WorkingDayCalendarWorkspacePage() {
         titleFallback={isCreate ? t('workingDayCalendars.newCalendar') : t('workingDayCalendars.fallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

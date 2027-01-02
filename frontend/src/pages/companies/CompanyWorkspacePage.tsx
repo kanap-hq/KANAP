@@ -84,6 +84,8 @@ const DRAFT_FIELDS = [
   'name', 'coa_id', 'country_iso', 'base_currency', 'city', 'address1', 'address2', 'postal_code', 'state',
   'reg_number', 'vat_number', 'notes', 'status', 'disabled_at',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['country_iso', 'base_currency', 'coa_id', 'disabled_at'] as const;
 
 const fetchCompany = async (companyId: string) => (await api.get<Company>(`/companies/${companyId}`)).data;
 
@@ -574,7 +576,8 @@ export default function CompanyWorkspacePage() {
         titleFallback={isCreate ? t('companies.newCompany') : t('companies.companyFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={data && !isCreate ? (
           <CompanyNameTitle
             key={data.id}

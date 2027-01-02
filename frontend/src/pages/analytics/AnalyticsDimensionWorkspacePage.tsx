@@ -64,6 +64,8 @@ type PatchSource = AnalyticsField | 'title';
 const DRAWER_KEY = 'kanap.analyticsDimensions.drawerOpen';
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'code', 'description', 'applies_to', 'required', 'open_values', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['code', 'required', 'open_values', 'applies_to', 'disabled_at'] as const;
 /** What a new dimension starts from. */
 const NEW_DIMENSION: AnalyticsAxisDetail = {
   id: '', code: '', name: '', description: null, sort_order: 0, applies_to: null, required: false,
@@ -360,7 +362,8 @@ export default function AnalyticsDimensionWorkspacePage() {
         titleFallback={isCreate ? t('analytics.newDimension') : t('analytics.dimensionFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

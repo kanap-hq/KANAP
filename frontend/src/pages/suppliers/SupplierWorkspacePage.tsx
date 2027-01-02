@@ -56,6 +56,8 @@ const NEW_SUPPLIER: Supplier = { id: '', item_number: null, name: '', erp_suppli
 
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'erp_supplier_id', 'notes', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['erp_supplier_id', 'disabled_at'] as const;
 
 const fetchSupplier = async (supplierId: string) => (await api.get<Supplier>(`/suppliers/${supplierId}`)).data;
 
@@ -467,7 +469,8 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
         titleFallback={isCreate ? t('suppliers.newSupplier') : t('suppliers.supplierFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={data && !isCreate ? (
           <SupplierNameTitle
             name={data.name}

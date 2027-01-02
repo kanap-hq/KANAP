@@ -49,6 +49,8 @@ const CREATE_FIELDS: ReadonlySet<CostCenterField> = new Set<CostCenterField>([
 const DRAFT_FIELDS = [
   'code', 'name', 'kind', 'parent_id', 'company_id', 'owner_user_id', 'description', 'status', 'disabled_at',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['code', 'kind', 'parent_id', 'company_id', 'owner_user_id', 'disabled_at'] as const;
 const UNAVAILABLE_FOR_PARENT: CostCenterKind[] = ['cost_center'];
 
 type TabKey = 'overview' | 'access';
@@ -429,7 +431,8 @@ export default function CostCenterWorkspacePage() {
         titleFallback={isCreate ? t('costCenters.newCostCenter') : t('costCenters.fallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

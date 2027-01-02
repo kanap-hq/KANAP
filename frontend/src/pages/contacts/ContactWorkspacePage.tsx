@@ -76,6 +76,8 @@ function withGuessedCountry(patch: ContactPatch, phone: string | null, country: 
 const DRAFT_FIELDS = [
   'email', 'first_name', 'last_name', 'job_title', 'phone', 'mobile', 'country', 'supplier_id', 'supplier_role', 'notes', 'active',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['supplier_id', 'supplier_role', 'email', 'job_title', 'phone', 'mobile', 'country'] as const;
 
 /** A contact as Create sends it: the names trimmed, the type only with a supplier. */
 const asSent = (values: Contact): Contact => ({
@@ -631,7 +633,8 @@ function ContactEditor({ id }: { id: string }) {
         titleFallback={isCreate ? t('contacts.newContact') : t('contacts.contactFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={isCreate ? (
           <ContactNameDraft
             firstName={draft.first_name ?? ''}

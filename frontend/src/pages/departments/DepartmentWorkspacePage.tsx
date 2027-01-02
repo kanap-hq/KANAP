@@ -52,6 +52,8 @@ const NEW_DEPARTMENT: Department = { id: '', name: '', company_id: '', descripti
 
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'company_id', 'description', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['company_id', 'disabled_at'] as const;
 
 const fetchDepartment = async (departmentId: string) => (await api.get<Department>(`/departments/${departmentId}`)).data;
 
@@ -384,7 +386,8 @@ export default function DepartmentWorkspacePage() {
         onCopyReference={reference ? () => { void navigator.clipboard?.writeText(reference); } : undefined}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

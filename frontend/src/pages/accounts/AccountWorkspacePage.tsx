@@ -93,6 +93,8 @@ const DRAFT_FIELDS = [
   'account_name', 'account_number', 'coa_id', 'native_name', 'description', 'consolidation_account_number', 'nature',
   'quantity_price_expected', 'expected_units', 'status', 'disabled_at',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['coa_id', 'account_number', 'nature', 'quantity_price_expected', 'expected_units', 'disabled_at'] as const;
 
 const fetchAccount = async (accountId: string) => (await api.get<Account>(`/accounts/${accountId}`)).data;
 
@@ -548,7 +550,8 @@ export default function AccountWorkspacePage() {
         titleFallback={isCreate ? t('accounts.newAccount') : t('accounts.accountFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         actions={isCreate || creation.beingCreated ? (
           <CreationActions
             onCreate={handleCreate}

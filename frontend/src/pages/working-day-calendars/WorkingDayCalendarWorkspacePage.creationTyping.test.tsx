@@ -86,6 +86,7 @@ const monthInput = (month: number) => screen.getByLabelText(`workingDayCalendars
 describe('WorkingDayCalendarWorkspacePage typing while the calendar is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.listCountries.mockResolvedValue([]);
@@ -175,6 +176,8 @@ describe('WorkingDayCalendarWorkspacePage typing while the calendar is created',
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the calendar is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.workingDayCalendars.drawerOpen', 'false');
     mocked.updateWorkingDayProfile.mockImplementation(async (_id: string, body: object) => {
       if ('code' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'code' } } };
       server = { ...server, ...body };

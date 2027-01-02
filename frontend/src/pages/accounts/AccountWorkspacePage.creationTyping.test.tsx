@@ -66,6 +66,7 @@ function renderNew() {
 describe('AccountWorkspacePage typing while the account is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -136,6 +137,8 @@ describe('AccountWorkspacePage typing while the account is created', () => {
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the account is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.accounts.drawerOpen', 'false');
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if ('account_number' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'account_number' } } };
       server = { ...server, ...body };

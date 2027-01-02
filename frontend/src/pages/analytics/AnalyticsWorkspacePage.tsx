@@ -61,6 +61,8 @@ const NEW_VALUE: AnalyticsValueDetail = {
 const LIST_CONTEXT_KEYS = ['sort', 'q', 'filters', 'scope'];
 /** The draft's fields that Create sends and a patch can change (the dimension is chosen at creation only). */
 const DRAFT_FIELDS = ['name', 'description', 'applies_to', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['axis_id', 'applies_to', 'disabled_at'] as const;
 
 /** A value of an analytics dimension, on the standard workspace shell with autosave. */
 export default function AnalyticsWorkspacePage() {
@@ -382,7 +384,8 @@ export default function AnalyticsWorkspacePage() {
         titleFallback={isCreate ? t('analytics.newValue') : t('analytics.valueFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

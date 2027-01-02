@@ -81,6 +81,7 @@ function renderNew() {
 describe('AnalyticsWorkspacePage typing while the value is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.getAnalyticsValue.mockImplementation(async () => server);
@@ -151,6 +152,8 @@ describe('AnalyticsWorkspacePage typing while the value is created', () => {
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the value is written', async () => {
+    // The person keeps the properties panel closed: a refusal shown beside it leaves it so.
+    localStorage.setItem('kanap.analyticsValues.drawerOpen', 'false');
     mocked.updateAnalyticsValue.mockImplementation(async (_id: string, body: object) => {
       if ('description' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'description' } } };
       server = { ...server, ...body };
@@ -166,5 +169,16 @@ describe('AnalyticsWorkspacePage typing while the value is created', () => {
     const shown = screen.getByLabelText('analytics.fields.description', { selector: PAGE_FIELD });
     await waitFor(() => expect(shown).toBeInvalid());
     expect(shown).toHaveValue('Servers');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('keeps the properties panel open on a refusal shown in it, for a person who keeps it closed', async () => {
+    localStorage.setItem('kanap.analyticsValues.drawerOpen', 'false');
+    mocked.updateAnalyticsValue.mockRejectedValue({ response: { status: 400, data: { message: 'Refused line type', field: 'applies_to' } } });
+    const { finish } = await startWrite();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'shared.lineTypeUsage.label' }));
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: 'master-data:shared.lineTypeUsage.capex' }));
+    await finish();
+    expect(await screen.findByText('Refused line type')).toBeInTheDocument();
   });
 });

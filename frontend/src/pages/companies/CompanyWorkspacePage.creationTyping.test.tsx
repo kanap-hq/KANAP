@@ -72,6 +72,7 @@ function renderNew() {
 describe('CompanyWorkspacePage typing while the company is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -198,6 +199,8 @@ describe('CompanyWorkspacePage typing while the company is created', () => {
   });
 
   it('keeps in its field, with the refusal under it, a value refused while the company is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: a refusal shown beside it leaves it so.
+    localStorage.setItem('kanap.companies.drawerOpen', 'false');
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if ('vat_number' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'vat_number' } } };
       server = { ...server, ...body };
@@ -218,6 +221,16 @@ describe('CompanyWorkspacePage typing while the company is created', () => {
     await waitFor(() => expect(shown).toBeInvalid());
     expect(shown).toHaveValue('DE123');
     expect(screen.getByLabelText('companies.fields.notes', { selector: PAGE_FIELD })).toHaveValue('Main entity');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('keeps the properties panel open on a refusal shown in it, for a person who keeps it closed', async () => {
+    localStorage.setItem('kanap.companies.drawerOpen', 'false');
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { message: 'Refused date', field: 'disabled_at' } } });
+    const { finish } = await startWrite();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'statuses.enabled' }));
+    await finish();
+    expect(await screen.findByText('Refused date')).toBeInTheDocument();
   });
 });
 
