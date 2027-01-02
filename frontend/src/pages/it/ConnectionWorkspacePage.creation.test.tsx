@@ -12,6 +12,7 @@ import api from '../../api';
 import { isLeaveGuarded } from '../../hooks/leaveGuard';
 import ConnectionWorkspacePage from './ConnectionWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // A connection is born complete (lot L3c): the new page is a draft whose topology, ends and
 // protocols are open beside the title; nothing is written until the name, the ends and a protocol
@@ -250,6 +251,23 @@ describe('Connection born complete', () => {
     await screen.findByRole('button', { name: TITLE });
     expect(mocked.patch).not.toHaveBeenCalled();
     expect(connectionPosts()).toHaveLength(1);
+  });
+
+  it.each(['Another name', ''])('keeps the title typed over while the connection is written ("%s")', async (text) => {
+    await typeName();
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => ({ data: { ...detail, ...(body as object) } }) as never);
+    await typeOverTitleWhileWritten(mocked.post, async () => {
+      click('workspace.connection.layers.source web');
+      click('workspace.connection.layers.destination internet');
+      click('add https');
+    }, text);
+    await waitFor(() => expect(location()).toBe('/it/connections/CONN-7/overview'));
+    if (text) {
+      expect(mocked.patch).toHaveBeenCalledWith('/connections/conn-new', { name: text });
+      return;
+    }
+    await screen.findByText('messages.nameRequired');
+    expect(mocked.patch).not.toHaveBeenCalled();
   });
 
   it('puts the cursor in the description of the connection its last required field wrote', async () => {
@@ -491,5 +509,41 @@ describe('Connection born complete', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'common:buttons.done' }));
     await waitFor(() => expect(location()).toBe('/start'));
     expect(mocked.delete).not.toHaveBeenCalled();
+  });
+
+  it('saves the protocol given with an end the connection refuses', async () => {
+    await typeName();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('destination_asset_id' in (body as object)) {
+        throw { response: { status: 400, data: { code: 'connection_same_endpoint', message: 'The source and the destination are the same asset.' } } };
+      }
+      return { data: { ...detail, ...(body as object), absorbed: [] } } as never;
+    });
+    click('workspace.connection.layers.source web');
+    click('workspace.connection.layers.destination internet');
+    click('add https');
+    await waitFor(() => expect(connectionPosts()).toHaveLength(1));
+    click('workspace.connection.layers.destination web');
+    click('add ssh');
+    await settle();
+    answer({ data: { ...created } });
+    await waitFor(() => expect(location()).toBe('/it/connections/CONN-7/overview'));
+    await settle();
+    expect(mocked.patch).toHaveBeenCalledWith('/connections/conn-new', {
+      protocols: [{ code: 'https', port_override: '8443' }, { code: 'ssh', port_override: null }],
+    });
+    const destination = () => screen.getByRole('textbox', { name: 'workspace.connection.layers.destination' }).closest('[data-creation-field]') as HTMLElement;
+    expect(within(destination()).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+    // Another field saved leaves it; another end answers it.
+    const saves = mocked.patch.mock.calls.length;
+    click('add https');
+    await waitFor(() => expect(mocked.patch.mock.calls.length).toBeGreaterThan(saves));
+    await settle();
+    expect(within(destination()).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+    click('workspace.connection.layers.source internet');
+    await settle();
+    expect(within(destination()).queryByRole('alert')).toBeNull();
   });
 });

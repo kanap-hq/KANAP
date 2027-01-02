@@ -270,10 +270,35 @@ export default function EditableTitle({
   const tabbed = React.useRef(false);
   // The name was sent by Enter: the focus comes back to the title once it rests. Sent by Tab, the focus is elsewhere and stays there.
   const sentByEnter = React.useRef(false);
+  // The name was typed over after it was sent: the record being created does not have it.
+  const retyped = React.useRef(false);
 
   React.useEffect(() => {
+    // Refused: nothing was created, the next name given is the one sent.
+    if (!error) return;
+    if (retyped.current) submitted.current = null;
+    retyped.current = false;
+  }, [error]);
+
+  React.useEffect(() => {
+    if (!editing || !value) return;
+    // A name given, or left in the field, while the record was written is saved on it, as a rename;
+    // emptied, it is asked for. A draft saves its own title (`onBlurDraft`), and a field still being
+    // typed is saved when the person leaves it.
+    if (retyped.current) {
+      retyped.current = false;
+      const given = submitted.current ?? draft.trim();
+      if (submitted.current !== null || document.activeElement !== inputRef.current) {
+        if (!given) {
+          setEmptyError(true);
+          return;
+        }
+        if (given !== value) onSave?.(given);
+        submitted.current = given;
+      }
+    }
     // The caller's value arrived for the name sent: the title rests, and the focus goes to it after an Enter.
-    if (!editing || submitted.current === null || !value) return;
+    if (submitted.current === null) return;
     submitted.current = null;
     closing.current = true;
     // Only while the focus is still in the title or nowhere: a person who went on to another field keeps it.
@@ -283,6 +308,8 @@ export default function EditableTitle({
     sentByEnter.current = false;
     tabbed.current = false;
     setEditing(false);
+    // What the field holds and the handler are read when the value arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, value]);
 
   React.useEffect(() => {
@@ -408,6 +435,7 @@ export default function EditableTitle({
           setEmptyError(false);
           // Typing again after an Escape that did not leave: the field counts again.
           closing.current = false;
+          if (pendingTitle && !onBlurDraft && (submitted.current !== null || isCreationWriting(inputRef.current))) retyped.current = true;
           submitted.current = null;
           onDraftChange?.(next);
         }}

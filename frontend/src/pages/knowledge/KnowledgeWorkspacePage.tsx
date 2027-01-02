@@ -1399,6 +1399,7 @@ function DocumentPage({ id, tab, onBecomes, onAddresses }: DocumentPageProps) {
           emphasizeEmpty={isCreate}
           error={isCreate ? titleCreation.titleError : undefined}
           focusRequest={titleCreation.focusRequest}
+          requiredMessage={isCreate || creation.beingCreated ? t('common:creation.titleRequired') : undefined}
           onDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
           onCancel={isCreate ? () => { void cancelAction(); } : undefined}
           onSave={(value) => {

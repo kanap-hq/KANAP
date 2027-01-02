@@ -70,6 +70,8 @@ function mergeDraftDays(days: CalendarDays, patch: Record<string, string[] | nul
  * creation only, and a standard calendar's days come from the server.
  */
 const DRAFT_FIELDS = ['code', 'name', 'description', 'status', 'disabled_at', 'days_by_year'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['code', 'country_iso', 'disabled_at'] as const;
 
 /** The years of `now` that differ from `sent`, a year no longer there as `null`: what a patch sends. */
 function yearsChanged(sent: CalendarDays, now: CalendarDays): Record<string, string[] | null> {
@@ -125,9 +127,11 @@ export default function WorkingDayCalendarWorkspacePage() {
   currentIdRef.current = id;
 
   React.useEffect(() => {
+    // The draft's refusals stay on the record it became.
+    if (fromDraft) return;
     setErrors({});
     setPageError(null);
-  }, [id]);
+  }, [fromDraft, id]);
 
   const listContext = React.useMemo(() => {
     const sp = new URLSearchParams();
@@ -164,6 +168,14 @@ export default function WorkingDayCalendarWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ['working-day-profiles-ids'] });
   }, [queryClient]);
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: WorkingDayCalendarField | 'status') => {
+    const message = getApiErrorMessage(e, t, t('workingDayCalendars.messages.saveFailed'));
+    const target = refusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    if (target === 'name') setPageError(message);
+    else setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: WorkingDayProfilePatch, field: WorkingDayCalendarField): Promise<boolean> => {
       if (isCreate) {
@@ -187,10 +199,7 @@ export default function WorkingDayCalendarWorkspacePage() {
           return true;
         } catch (e) {
           if (currentIdRef.current !== recordId) return false;
-          const message = getApiErrorMessage(e, t, t('workingDayCalendars.messages.saveFailed'));
-          const target = refusalField(e) ?? field;
-          if (target === 'name') setPageError(message);
-          else setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
           return false;
         }
       };
@@ -198,7 +207,7 @@ export default function WorkingDayCalendarWorkspacePage() {
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [afterWrite, canEdit, data?.id, isCreate, lang, queryClient, t],
+    [afterWrite, canEdit, data?.id, isCreate, lang, queryClient, showRefusal],
   );
 
   const saveYear = React.useCallback(
@@ -299,26 +308,21 @@ export default function WorkingDayCalendarWorkspacePage() {
         // draft was sent (the next field, while the calendar was written): saved on the calendar.
         const createdKey = workingDayProfileDetailKey(created.id, lang);
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => getWorkingDayProfile(created.id, lang) }).catch(() => undefined);
-        try {
-          let daysSaved = form.days_by_year;
-          await saveEditsSince({
-            sent: form,
-            now: () => ({ ...draftRef.current, name: title.current().trim() }),
-            fields: DRAFT_FIELDS,
-            save: async ({ days_by_year: days, ...rest }) => {
-              const body: WorkingDayProfilePatch = { ...rest };
-              if (days) {
-                body.days_by_year = yearsChanged(daysSaved, days);
-                daysSaved = days;
-              }
-              queryClient.setQueryData(createdKey, await updateWorkingDayProfile(created.id, body, lang));
-              afterWrite();
-              if (days) void queryClient.invalidateQueries({ queryKey: workingDayProfileYearsKey(created.id) });
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('workingDayCalendars.messages.saveFailed')));
-        }
+        let daysSaved = form.days_by_year;
+        await saveEditsSince({
+          sent: form,
+          now: () => ({ ...draftRef.current, name: title.current().trim() }),
+          fields: DRAFT_FIELDS,
+          save: async ({ days_by_year: days, ...rest }) => {
+            const body: WorkingDayProfilePatch = { ...rest };
+            if (days) body.days_by_year = yearsChanged(daysSaved, days);
+            queryClient.setQueryData(createdKey, await updateWorkingDayProfile(created.id, body, lang));
+            if (days) daysSaved = days;
+            afterWrite();
+            if (days) void queryClient.invalidateQueries({ queryKey: workingDayProfileYearsKey(created.id) });
+          },
+          refuse: showRefusal,
+        });
         return { id: created.id, token: created.creation_token, path: `${WORKING_DAY_CALENDARS_PATH}/${created.id}/overview${listContext ? `?${listContext}` : ''}` };
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('workingDayCalendars.messages.createFailed'));
@@ -392,7 +396,8 @@ export default function WorkingDayCalendarWorkspacePage() {
         titleFallback={isCreate ? t('workingDayCalendars.newCalendar') : t('workingDayCalendars.fallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,
@@ -480,7 +485,7 @@ function DescriptionField({
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled ? undefined : ''}>
       <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 }}>

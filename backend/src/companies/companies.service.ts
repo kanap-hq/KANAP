@@ -77,6 +77,7 @@ import { FxRateService } from '../currency/fx-rate.service';
 import { convertTurnovers, yearRateSetId } from '../spend/allocation-distribution';
 import { amountCell, endOfValidityDay, ListExportCell, ListExportFile, numberCell, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { assertNameGiven } from '../common/required-name';
 
 /** A metric column of any year (`headcount_2031`), inside or outside the list's window. */
 const METRIC_COLUMN = /^(headcount|it_users|turnover)_(\d{4})$/i;
@@ -794,12 +795,13 @@ export class CompaniesService {
 
   /**
    * Name, country and city are NOT NULL columns: an empty one is refused with a 400 naming the
-   * field (`code: 'required'`) before the database. Create requires them; update refuses them
+   * field (`code`: `name_required` or `required`) before the database. Create requires them; update refuses them
    * only when the body sends them. The starting company of a workspace has no city yet: its city is
    * stored empty, and an update that sends it back empty leaves it so (`withoutBlankCity`).
    */
   private assertRequiredFields(body: CompanyUpsertDto, mode: 'create' | 'update', startingCompany = false) {
-    for (const [field, label] of [['name', 'Name'], ['country_iso', 'Country'], ['city', 'City']] as const) {
+    assertNameGiven(body.name, mode);
+    for (const [field, label] of [['country_iso', 'Country'], ['city', 'City']] as const) {
       const value = body[field];
       if (mode === 'update' && value === undefined) continue;
       if (startingCompany && field === 'city') continue;

@@ -24,6 +24,7 @@ import {
   normalizeDaysByYear,
 } from './working-day-profiles.util';
 import { assertSetFilterModes } from '../common/ag-grid-filtering';
+import { codeRequiredException, nameRequiredException } from '../common/required-name';
 
 /** Every call runs in the caller's tenant transaction; there is no fallback manager. */
 export interface WorkingDayProfileContext {
@@ -141,7 +142,7 @@ export function calendarRefusal(message: string, field?: WorkingDayProfileField)
 
 export function normalizeCalendarCode(raw: unknown): string {
   const code = typeof raw === 'string' ? raw.trim() : raw == null ? '' : String(raw).trim();
-  if (!code) throw calendarRefusal('Code is required.', 'code');
+  if (!code) throw codeRequiredException();
   if ([...code].length > WORKING_DAY_PROFILE_CODE_MAX) {
     throw calendarRefusal(`Code must be ${WORKING_DAY_PROFILE_CODE_MAX} characters or fewer.`, 'code');
   }
@@ -151,7 +152,7 @@ export function normalizeCalendarCode(raw: unknown): string {
 
 export function normalizeCalendarName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : raw == null ? '' : String(raw).trim();
-  if (!name) throw calendarRefusal('Name is required.', 'name');
+  if (!name) throw nameRequiredException();
   if ([...name].length > WORKING_DAY_PROFILE_NAME_MAX) {
     throw calendarRefusal(`Name must be ${WORKING_DAY_PROFILE_NAME_MAX} characters or fewer.`, 'name');
   }

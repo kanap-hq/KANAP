@@ -84,6 +84,8 @@ const DRAFT_FIELDS = [
   'name', 'coa_id', 'country_iso', 'base_currency', 'city', 'address1', 'address2', 'postal_code', 'state',
   'reg_number', 'vat_number', 'notes', 'status', 'disabled_at',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['country_iso', 'base_currency', 'coa_id', 'disabled_at'] as const;
 
 const fetchCompany = async (companyId: string) => (await api.get<Company>(`/companies/${companyId}`)).data;
 
@@ -208,8 +210,9 @@ export default function CompanyWorkspacePage() {
   currentIdRef.current = stored?.id;
 
   React.useEffect(() => {
-    setErrors({});
-  }, [stored?.id]);
+    // The draft's refusals stay on the record it became.
+    if (!fromDraft) setErrors({});
+  }, [fromDraft, stored?.id]);
 
   const listContext = React.useMemo(() => {
     const sp = new URLSearchParams();
@@ -242,6 +245,15 @@ export default function CompanyWorkspacePage() {
     if (targetId) navigate(withContext(`${LIST_PATH}/${targetId}/${nextTab}`));
   };
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: CompanyField | 'status') => {
+    const target = companyRefusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    const message = target === 'name' && isDuplicateError(e)
+      ? t('companies.messages.nameTaken')
+      : getApiErrorMessage(e, t, t('companies.messages.saveFailed'));
+    setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: Partial<Company>, field: CompanyField): Promise<boolean> => {
       if (isCreate) {
@@ -264,11 +276,7 @@ export default function CompanyWorkspacePage() {
           return true;
         } catch (e) {
           if (currentIdRef.current !== recordId) return false;
-          const target = companyRefusalField(e) ?? field;
-          const message = target === 'name' && isDuplicateError(e)
-            ? t('companies.messages.nameTaken')
-            : getApiErrorMessage(e, t, t('companies.messages.saveFailed'));
-          setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
           return false;
         }
       };
@@ -276,7 +284,7 @@ export default function CompanyWorkspacePage() {
       chainRef.current = result.then(() => undefined, () => undefined);
       return result;
     },
-    [canEdit, data, id, isCreate, queryClient, t],
+    [canEdit, data, id, isCreate, queryClient, showRefusal],
   );
 
   // Fields saved on blur show Saving, then Saved. A skipped or refused save does not.
@@ -391,19 +399,16 @@ export default function CompanyWorkspacePage() {
         const createdRef = companyReference(created) ?? created.id;
         const createdKey = companyKey(createdRef);
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => fetchCompany(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: () => ({ ...draftRef.current, name: title.current().trim() }),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const res = await api.patch<Company>(`/companies/${created.id}`, edits);
-              queryClient.setQueryData<Company>(createdKey, res.data);
-            },
-          });
-        } catch (e) {
-          setCreateError(getApiErrorMessage(e, t, t('companies.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: () => ({ ...draftRef.current, name: title.current().trim() }),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const res = await api.patch<Company>(`/companies/${created.id}`, edits);
+            queryClient.setQueryData<Company>(createdKey, res.data);
+          },
+          refuse: showRefusal,
+        });
         return {
           id: created.id,
           token: created.creation_token,
@@ -571,7 +576,8 @@ export default function CompanyWorkspacePage() {
         titleFallback={isCreate ? t('companies.newCompany') : t('companies.companyFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={data && !isCreate ? (
           <CompanyNameTitle
             key={data.id}
@@ -800,7 +806,7 @@ function CompanyTextRow({
   onCommit: (next: string | null) => boolean;
   onEdit: () => void;
 }) {
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <PropertyRow label={label} required={required} missing={missing}>
       <TextField
@@ -843,7 +849,7 @@ function NotesField({
   onEdit: () => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled ? undefined : ''}>
       <Typography sx={sectionLabelSx}>{t('companies.fields.notes')}</Typography>

@@ -64,6 +64,8 @@ type PatchSource = AnalyticsField | 'title';
 const DRAWER_KEY = 'kanap.analyticsDimensions.drawerOpen';
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'code', 'description', 'applies_to', 'required', 'open_values', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['code', 'required', 'open_values', 'applies_to', 'disabled_at'] as const;
 /** What a new dimension starts from. */
 const NEW_DIMENSION: AnalyticsAxisDetail = {
   id: '', code: '', name: '', description: null, sort_order: 0, applies_to: null, required: false,
@@ -120,9 +122,11 @@ export default function AnalyticsDimensionWorkspacePage() {
   currentIdRef.current = id;
 
   React.useEffect(() => {
+    // The draft's refusals stay on the record it became.
+    if (fromDraft) return;
     setErrors({});
     setPageError(null);
-  }, [id]);
+  }, [fromDraft, id]);
 
   const nav = useAnalyticsDimensionNav(id, { enabled: !isCreate });
 
@@ -136,6 +140,17 @@ export default function AnalyticsDimensionWorkspacePage() {
   const handleClose = React.useCallback(() => {
     navigate(isCreate || !id ? ANALYTICS_LIST_PATH : `${ANALYTICS_LIST_PATH}?axis=${encodeURIComponent(id)}`);
   }, [id, isCreate, navigate]);
+
+  /** Shows a refusal under the field it names, else under the one saved; a name's in the page's notice. */
+  const showRefusal = React.useCallback((e: unknown, source: PatchSource | 'status') => {
+    const message = getApiErrorMessage(e, t, t('analytics.messages.dimensionSaveFailed'));
+    if (source === 'title' || source === 'name') {
+      setPageError(message);
+      return;
+    }
+    const target = analyticsRefusalField(e) ?? (source === 'status' ? 'disabled_at' : source);
+    setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
 
   const patch = React.useCallback(
     (body: AnalyticsAxisPatch, source: PatchSource): Promise<boolean> => {
@@ -164,13 +179,7 @@ export default function AnalyticsDimensionWorkspacePage() {
           return true;
         } catch (e) {
           if (currentIdRef.current !== recordId) return false;
-          const message = getApiErrorMessage(e, t, t('analytics.messages.dimensionSaveFailed'));
-          if (source === 'title') {
-            setPageError(message);
-          } else {
-            const target = analyticsRefusalField(e) ?? source;
-            setErrors((prev) => ({ ...prev, [target]: message }));
-          }
+          showRefusal(e, source);
           return false;
         }
       };
@@ -178,7 +187,7 @@ export default function AnalyticsDimensionWorkspacePage() {
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [canEdit, data?.id, isCreate, queryClient, t],
+    [canEdit, data?.id, isCreate, queryClient, showRefusal],
   );
 
   /** `force`: the values go too, and the lines lose their value on it (the confirmation said so). */
@@ -259,21 +268,22 @@ export default function AnalyticsDimensionWorkspacePage() {
         // draft was sent (the next field, while the dimension was written): saved on the dimension.
         const createdKey = [...ANALYTICS_AXIS_DETAIL_KEY, created.id];
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => getAnalyticsAxis(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent: form,
-            now: draftAsSent,
-            // A person who cannot set the open values never changes them on the draft.
-            fields: canSetOpenValues ? DRAFT_FIELDS : DRAFT_FIELDS.filter((field) => field !== 'open_values'),
-            save: async (edits) => {
-              const saved = await updateAnalyticsAxis(created.id, edits);
-              queryClient.setQueryData<AnalyticsAxisDetail>(createdKey, (prev) => (prev ? { ...prev, ...saved } : saved));
-              void queryClient.invalidateQueries({ queryKey: ANALYTICS_AXES_QUERY_KEY, exact: true });
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('analytics.messages.dimensionSaveFailed')));
-        }
+        await saveEditsSince({
+          sent: form,
+          now: () => {
+            const now = draftAsSent();
+            // An emptied name proposes no code: the one sent stays, and only the name is asked for.
+            return now.code || codeTouchedRef.current ? now : { ...now, code: form.code };
+          },
+          // A person who cannot set the open values never changes them on the draft.
+          fields: canSetOpenValues ? DRAFT_FIELDS : DRAFT_FIELDS.filter((field) => field !== 'open_values'),
+          save: async (edits) => {
+            const saved = await updateAnalyticsAxis(created.id, edits);
+            queryClient.setQueryData<AnalyticsAxisDetail>(createdKey, (prev) => (prev ? { ...prev, ...saved } : saved));
+            void queryClient.invalidateQueries({ queryKey: ANALYTICS_AXES_QUERY_KEY, exact: true });
+          },
+          refuse: showRefusal,
+        });
         return { id: created.id, token: created.creation_token, path: `${ANALYTICS_DIMENSIONS_PATH}/${created.id}/overview` };
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('analytics.messages.dimensionCreateFailed'));
@@ -356,7 +366,8 @@ export default function AnalyticsDimensionWorkspacePage() {
         titleFallback={isCreate ? t('analytics.newDimension') : t('analytics.dimensionFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,
@@ -490,7 +501,7 @@ function DimensionProperties({
 }) {
   const { t } = useTranslation(['master-data', 'common']);
   // A refused value stays in its field so it can be corrected; a stored change replaces it.
-  const codeDraft = useFieldDraft(axis.code);
+  const codeDraft = useFieldDraft(axis.code, undefined, !!errors.code);
   const code = codeDraft.draft;
 
   const commitCode = () => {

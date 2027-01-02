@@ -93,6 +93,8 @@ const DRAFT_FIELDS = [
   'account_name', 'account_number', 'coa_id', 'native_name', 'description', 'consolidation_account_number', 'nature',
   'quantity_price_expected', 'expected_units', 'status', 'disabled_at',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['coa_id', 'account_number', 'nature', 'quantity_price_expected', 'expected_units', 'disabled_at'] as const;
 
 const fetchAccount = async (accountId: string) => (await api.get<Account>(`/accounts/${accountId}`)).data;
 
@@ -178,9 +180,11 @@ export default function AccountWorkspacePage() {
   currentIdRef.current = id;
 
   React.useEffect(() => {
+    // The draft's refusals stay on the record it became.
+    if (fromDraft) return;
     setErrors({});
     setPageError(null);
-  }, [id]);
+  }, [fromDraft, id]);
 
   const listContext = React.useMemo(() => {
     const sp = new URLSearchParams();
@@ -210,6 +214,14 @@ export default function AccountWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: COA_LIST_QUERY_KEY });
   }, [consolidationChartId, queryClient]);
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: AccountField | 'status') => {
+    const message = getApiErrorMessage(e, t, t('accounts.messages.saveFailed'));
+    const target = accountRefusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    if (target === 'account_name') setPageError(message);
+    else setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: Partial<Account>, field: AccountField): Promise<void> => {
       if (isCreate) {
@@ -235,17 +247,14 @@ export default function AccountWorkspacePage() {
           afterWrite([chartBefore, res.data?.coa_id]);
         } catch (e) {
           if (currentIdRef.current !== recordId) return;
-          const message = getApiErrorMessage(e, t, t('accounts.messages.saveFailed'));
-          const target = accountRefusalField(e) ?? field;
-          if (target === 'account_name') setPageError(message);
-          else setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
         }
       };
       const result = chainRef.current.then(run, run);
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [afterWrite, canEdit, data?.id, isCreate, queryClient, t],
+    [afterWrite, canEdit, data?.id, isCreate, queryClient, showRefusal],
   );
 
   // The last value sent per field while its writes are in flight (keyed by account and field):
@@ -363,20 +372,17 @@ export default function AccountWorkspacePage() {
         // draft was sent (the next field, while the account was written): saved on the account.
         const createdKey = ['accounts', created.id] as const;
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => fetchAccount(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: draftAsSent,
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const res = await api.patch<Account>(`/accounts/${created.id}`, edits);
-              queryClient.setQueryData<Account>(createdKey, (prev) => ({ ...(prev as Account), ...res.data }));
-              afterWrite([coaId, res.data?.coa_id]);
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('accounts.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: draftAsSent,
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const res = await api.patch<Account>(`/accounts/${created.id}`, edits);
+            queryClient.setQueryData<Account>(createdKey, (prev) => ({ ...(prev as Account), ...res.data }));
+            afterWrite([coaId, res.data?.coa_id]);
+          },
+          refuse: showRefusal,
+        });
         return { id: created.id, token: created.creation_token, path: withContext(`${ACCOUNT_PATH}/${created.id}/overview`) };
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('accounts.messages.createFailed'));
@@ -544,7 +550,8 @@ export default function AccountWorkspacePage() {
         titleFallback={isCreate ? t('accounts.newAccount') : t('accounts.accountFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         actions={isCreate || creation.beingCreated ? (
           <CreationActions
             onCreate={handleCreate}
@@ -786,7 +793,7 @@ function AccountNumberRow({
 }) {
   const { t } = useTranslation(['master-data']);
   // A refused number stays in the field so it can be corrected.
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   const label = t('accounts.fields.accountNumber');
   return (
     <PropertyRow label={label} required missing={missing}>
@@ -829,7 +836,7 @@ function AccountTextRow({
   error?: string;
   onCommit: (next: string | null) => void;
 }) {
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     // One-line content fields fill the row up to the width used on the company workspace.
     <PropertyRow label={label} valueSx={{ maxWidth: 520 }}>
@@ -869,7 +876,7 @@ function DescriptionField({
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   const label = t('accounts.fields.description');
   return (
     <Box data-creation-description={disabled ? undefined : ''}>

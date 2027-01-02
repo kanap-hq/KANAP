@@ -91,8 +91,9 @@ vi.mock('./workspace/InterfaceOverviewTab', () => ({
   ),
 }));
 vi.mock('./workspace/InterfacePropertyPanel', () => ({
-  default: ({ onPatch }: { onPatch: (patch: Record<string, unknown>) => Promise<void> }) => (
+  default: ({ onPatch, refusals }: { onPatch: (patch: Record<string, unknown>) => Promise<void>; refusals?: { interface_id?: string } }) => (
     <>
+      <span data-testid="code-refusal">{refusals?.interface_id}</span>
       <button type="button" onClick={() => void onPatch({ interface_type: 'partner', data_category: 'orders' })}>pick type and category</button>
       <button type="button" onClick={() => void onPatch({ specification_markdown: 'One file a day' })}>type a specification</button>
       <button type="button" onClick={() => void onPatch({ owners: [{ user_id: 'user-1', owner_type: 'business' }] as never })}>pick owner</button>
@@ -110,6 +111,7 @@ vi.mock('../portfolio/workspace/PortfolioDetailWorkspaceShell', () => ({
       <h1>{props.title || props.titleFallback}</h1>
       <input
         aria-label="title"
+        data-required-message={props.titleRequiredMessage}
         defaultValue={props.title}
         onChange={(event) => props.onTitleDraftChange?.(event.target.value)}
         onBlur={(event) => props.onTitleSave?.(event.target.value)}
@@ -321,6 +323,8 @@ describe('InterfaceWorkspacePage (draft)', () => {
     }));
     expect(await screen.findByRole('button', { name: 'Cancel' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    // A name emptied while the interface was written is still asked for.
+    expect(screen.getByLabelText('title')).toHaveAttribute('data-required-message', 'Name is required.');
 
     // Done ends the creation: back where it started, the interface kept.
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
@@ -396,6 +400,36 @@ describe('InterfaceWorkspacePage (draft)', () => {
       { headers: { 'X-Lock-Token': 'lock-1' } },
     );
     patch.mockReset();
+  });
+
+  it('saves the category given with a type the interface refuses', async () => {
+    patch.mockReset();
+    patch.mockImplementation(async (url: string, body?: unknown) => {
+      if (url === '/interfaces/int-9' && 'interface_type' in (body as object)) throw { response: { status: 400, data: { message: 'Type refused' } } };
+      return { data: {} } as never;
+    });
+    let answer: (value: unknown) => void = () => undefined;
+    post.mockImplementation((url: string) => (url === '/interfaces' ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve({ data: {} })));
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'pick type and category' }));
+    await act(async () => { answer({ data: CREATED }); });
+    await waitFor(() => expect(screen.getByTestId('workspace-notices')).toHaveTextContent('Type refused'));
+    expect(patch).toHaveBeenCalledWith('/interfaces/int-9', { data_category: 'orders' });
+    patch.mockReset();
+  });
+
+  it('says under the code of the draft that another interface has it, and writes nothing', async () => {
+    post.mockImplementation(async (url: string) => {
+      if (url === '/interfaces') throw { response: { status: 409, data: { code: 'duplicate', message: 'This record already exists.' } } };
+      return { data: {} };
+    });
+    renderNew();
+    await fillDraft();
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByTestId('code-refusal')).toHaveTextContent('Another interface already has this code.'));
+    expect(screen.getByTestId('workspace-notices')).not.toHaveTextContent('already exists');
   });
 
   it('leaves the draft it is writing alone when the person opens another interface', async () => {

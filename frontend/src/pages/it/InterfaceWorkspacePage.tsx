@@ -38,10 +38,10 @@ import InterfaceFlowTab from './workspace/InterfaceFlowTab';
 import InterfaceMappingTab, { type InterfaceMappingTabHandle } from './workspace/InterfaceMappingTab';
 import InterfaceMetadataBar from './workspace/InterfaceMetadataBar';
 import InterfaceOverviewTab from './workspace/InterfaceOverviewTab';
-import InterfacePropertyPanel from './workspace/InterfacePropertyPanel';
+import InterfacePropertyPanel, { type InterfaceTextRefusals } from './workspace/InterfacePropertyPanel';
 import InterfaceRelationsTab from './workspace/InterfaceRelationsTab';
 import { useTranslation } from 'react-i18next';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
@@ -49,7 +49,7 @@ import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import { dropRefusals, joinRefusals, CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
 import { noteCreationWrite } from '../../components/workspace/creation/creationFieldFocus';
 import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
@@ -216,6 +216,7 @@ export default function InterfaceWorkspacePage() {
   const [createDirty, setCreateDirty] = React.useState(false);
   const [mappingDirty, setMappingDirty] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [refusals, setRefusals] = React.useState<InterfaceTextRefusals>({});
   const [createTitleError, setCreateTitleError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const { status: saveStatus, track } = useRecordSaveStatus(id);
@@ -295,6 +296,7 @@ export default function InterfaceWorkspacePage() {
     const request = ++latestLoad.current;
     setLoading(true);
     setError(null);
+    setRefusals({});
     setNotFound(false);
     try {
       const response = await api.get<InterfaceDetail>(`/interfaces/${id}`, {
@@ -364,6 +366,7 @@ export default function InterfaceWorkspacePage() {
   const [routeChange, setRouteChange] = React.useState<InterfaceRouteChangeCommand | null>(null);
   /** Resolves `false` when nothing was written: the route change waits for its preview. */
   const writePatch = React.useCallback(async (patch: Partial<InterfaceDetail>): Promise<void | false> => {
+    setRefusals((prev) => dropRefusals(prev, patch));
     if (isCreate) {
       applyLocalPatch(patch, { markCreateDirty: true });
       if (patch.name !== undefined && String(patch.name).trim()) setCreateTitleError(null);
@@ -616,6 +619,7 @@ export default function InterfaceWorkspacePage() {
     ready: () => isComplete(createFormRef.current),
     post: async () => {
       setError(null);
+      setRefusals({});
       const draft = createFormRef.current;
       try {
         const response = await api.post<InterfaceDetail & { creation_token: string }>('/interfaces', buildCreatePayload(draft));
@@ -633,9 +637,13 @@ export default function InterfaceWorkspacePage() {
           dataRef.current = response?.data ?? null;
           setData(dataRef.current);
         };
-        let refusal: unknown = null;
-        const keepRefusal = (error: unknown) => { refusal ??= error; };
-        await persistAdditionalState(created.id, draft).catch(keepRefusal);
+        // A refused text is said on its field, which keeps it; any other refusal above the page.
+        const refuse = (e: unknown, field?: string) => {
+          const message = isDuplicateError(e) ? t('messages.interfaceCodeTaken') : getApiErrorMessage(e, t, t('messages.saveInterfaceFailed'));
+          if (field === 'interface_id' || field === 'pii_description') setRefusals((prev) => ({ ...prev, [field]: message }));
+          else setError((prev) => joinRefusals(prev, message));
+        };
+        await persistAdditionalState(created.id, draft).catch(refuse);
         await read();
         // What was typed since the draft was sent (the next field, while the interface was written)
         // is saved on the interface.
@@ -653,8 +661,8 @@ export default function InterfaceWorkspacePage() {
             await persistAdditionalState(created.id, state, edits);
             await read();
           },
-        }).catch(keepRefusal);
-        if (refusal) setError(getApiErrorMessage(refusal, t, t('messages.saveInterfaceFailed')));
+          refuse,
+        });
         // The specification being typed goes on in the interface's own editor: the cursor waits for it
         // where the keys are kept.
         if (onDraft() && document.activeElement?.closest('[data-creation-description]')) noteCreationWrite();
@@ -662,7 +670,9 @@ export default function InterfaceWorkspacePage() {
         const qs = searchParams.toString();
         return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
       } catch (saveError: any) {
-        setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
+        // The code is the one value two interfaces cannot share.
+        if (isDuplicateError(saveError)) setRefusals({ interface_id: t('messages.interfaceCodeTaken') });
+        else setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
         return null;
       }
     },
@@ -945,7 +955,7 @@ export default function InterfaceWorkspacePage() {
         // The name left in the title goes to the draft; leaving the page does not write it.
         onTitleBlurDraft={isCreate ? handleTitleSave : undefined}
         onTitleDraftChange={isCreate ? (draft) => { if (draft.trim()) setCreateTitleError(null); } : undefined}
-        titleRequiredMessage={isCreate && canManage ? t('messages.nameRequired') : undefined}
+        titleRequiredMessage={(isCreate || creation.beingCreated) && canManage ? t('messages.nameRequired') : undefined}
         titleError={isCreate ? createTitleError : null}
         titleAutoEdit={isCreate && canManage}
         titleOnCancel={isCreate ? () => { void closeWorkspace(); } : undefined}
@@ -953,7 +963,8 @@ export default function InterfaceWorkspacePage() {
         titleOnTab={isCreate && routeTab !== 'flow' ? () => handleTabChange('flow') : undefined}
         titleFocusRequest={titleFocusRequest}
         isCreate={isCreate}
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || !!refusals.interface_id || !!refusals.pii_description}
         metadata={metadata}
         actions={actions}
         nav={!isCreate && current && nav.total > 0 ? {
@@ -972,9 +983,12 @@ export default function InterfaceWorkspacePage() {
         }}
         properties={(
           <InterfacePropertyPanel
+            // The same panel from the draft to the interface it creates, another for each interface.
+            key={isCreate || creation.beingCreated ? 'draft' : current?.id}
             canManage={canManage}
             data={current}
             isCreate={isCreate}
+            refusals={refusals}
             onPatch={persistPatch}
             onReplaceCompanies={persistCompanies}
             onReplaceDataResidency={persistDataResidency}

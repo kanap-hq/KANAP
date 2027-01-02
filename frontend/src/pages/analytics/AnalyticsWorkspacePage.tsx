@@ -61,6 +61,8 @@ const NEW_VALUE: AnalyticsValueDetail = {
 const LIST_CONTEXT_KEYS = ['sort', 'q', 'filters', 'scope'];
 /** The draft's fields that Create sends and a patch can change (the dimension is chosen at creation only). */
 const DRAFT_FIELDS = ['name', 'description', 'applies_to', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['axis_id', 'applies_to', 'disabled_at'] as const;
 
 /** A value of an analytics dimension, on the standard workspace shell with autosave. */
 export default function AnalyticsWorkspacePage() {
@@ -120,9 +122,11 @@ export default function AnalyticsWorkspacePage() {
   currentIdRef.current = id;
 
   React.useEffect(() => {
+    // The draft's refusals stay on the record it became.
+    if (fromDraft) return;
     setErrors({});
     setPageError(null);
-  }, [id]);
+  }, [fromDraft, id]);
 
   // The value's own dimension once loaded (a stale link may name another), so prev/next and the way
   // back stay in it; the list's until then.
@@ -169,6 +173,14 @@ export default function AnalyticsWorkspacePage() {
     void queryClient.invalidateQueries({ queryKey: ANALYTICS_AXES_QUERY_KEY });
   }, [queryClient]);
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: AnalyticsField | 'status') => {
+    const message = getApiErrorMessage(e, t, t('analytics.messages.saveFailed'));
+    const target = analyticsRefusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    if (target === 'name') setPageError(message);
+    else setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: AnalyticsValuePatch, field: AnalyticsField): Promise<boolean> => {
       if (isCreate) {
@@ -189,10 +201,7 @@ export default function AnalyticsWorkspacePage() {
           return true;
         } catch (e) {
           if (currentIdRef.current !== recordId) return false;
-          const message = getApiErrorMessage(e, t, t('analytics.messages.saveFailed'));
-          const target = analyticsRefusalField(e) ?? field;
-          if (target === 'name') setPageError(message);
-          else setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
           return false;
         }
       };
@@ -200,7 +209,7 @@ export default function AnalyticsWorkspacePage() {
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [afterWrite, canEdit, data?.id, isCreate, queryClient, t],
+    [afterWrite, canEdit, data?.id, isCreate, queryClient, showRefusal],
   );
 
   /** `force`: the budget lines using the value lose it (the confirmation said so). */
@@ -281,20 +290,17 @@ export default function AnalyticsWorkspacePage() {
         // draft was sent (the next field, while the value was written): saved on the value.
         const createdKey = ['analytics-categories', 'detail', created.id] as const;
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => getAnalyticsValue(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: draftAsSent,
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const saved = await updateAnalyticsValue(created.id, edits);
-              queryClient.setQueryData(createdKey, (prev: AnalyticsValueDetail | undefined) => ({ ...prev, ...saved }));
-              afterWrite(created.id);
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('analytics.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: draftAsSent,
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const saved = await updateAnalyticsValue(created.id, edits);
+            queryClient.setQueryData(createdKey, (prev: AnalyticsValueDetail | undefined) => ({ ...prev, ...saved }));
+            afterWrite(created.id);
+          },
+          refuse: showRefusal,
+        });
         return { id: created.id, token: created.creation_token, path: `${ANALYTICS_LIST_PATH}/${created.id}/overview${listContext ? `?${listContext}` : ''}` };
       } catch (e) {
         const message = getApiErrorMessage(e, t, t('analytics.messages.createFailed'));
@@ -378,7 +384,8 @@ export default function AnalyticsWorkspacePage() {
         titleFallback={isCreate ? t('analytics.newValue') : t('analytics.valueFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,

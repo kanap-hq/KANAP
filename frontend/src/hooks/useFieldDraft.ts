@@ -9,8 +9,11 @@ import React from 'react';
  * `normalize`: the page's form of a text as the server stores it (trimmed, for example). Leaving
  * the field shows the stored value when the text typed is that value in another form, so the
  * server's form shows even when it landed while the user was editing.
+ *
+ * `refused`: the field shows a refusal. The text it took from a draft stays when the record the draft
+ * became, which refused it, gives its own value (`saveEditsSince`).
  */
-export function useFieldDraft(value: string, normalize?: (text: string) => string) {
+export function useFieldDraft(value: string, normalize?: (text: string) => string, refused = false) {
   const [draft, setDraftState] = React.useState(value);
   // The text on screen, read at once (a refusal compares it with the value refused).
   const draftRef = React.useRef(value);
@@ -20,7 +23,13 @@ export function useFieldDraft(value: string, normalize?: (text: string) => strin
   }, []);
   const focusedRef = React.useRef(false);
   const dirtyRef = React.useRef(false);
+  const refusedRef = React.useRef(refused);
+  refusedRef.current = refused;
+  const followedRef = React.useRef(value);
   React.useEffect(() => {
+    const before = followedRef.current;
+    followedRef.current = value;
+    if (refusedRef.current && value !== before && draftRef.current === before) return;
     if (!(focusedRef.current && dirtyRef.current)) show(value);
   }, [value, show]);
   const setDraft = React.useCallback((next: string) => {

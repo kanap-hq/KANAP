@@ -9,6 +9,7 @@ import { isActiveAt, parseEndOfValidityInput, resolveLifecycleState, StatusState
 import { COST_CENTER_KINDS, CostCenterKind } from './cost-center.entity';
 import { CostCenterTreeNode, loadCostCenterTree } from './cost-center-tree.util';
 import { assertSetFilterModes } from '../common/ag-grid-filtering';
+import { codeRequiredException, nameRequiredException } from '../common/required-name';
 
 /** Every call runs in the caller's tenant transaction; there is no fallback manager. */
 export interface CostCenterContext {
@@ -237,7 +238,7 @@ export function costCenterRefusal(
 
 export function normalizeCostCenterCode(raw: unknown): string {
   const code = typeof raw === 'string' ? raw.trim() : '';
-  if (!code) throw costCenterRefusal('Code is required.', 'code');
+  if (!code) throw codeRequiredException();
   if ([...code].length > COST_CENTER_CODE_MAX) {
     throw costCenterRefusal(`Code must be ${COST_CENTER_CODE_MAX} characters or fewer.`, 'code');
   }
@@ -247,7 +248,7 @@ export function normalizeCostCenterCode(raw: unknown): string {
 
 export function normalizeCostCenterName(raw: unknown): string {
   const name = typeof raw === 'string' ? raw.trim() : '';
-  if (!name) throw costCenterRefusal('Name is required.', 'name');
+  if (!name) throw nameRequiredException();
   if ([...name].length > COST_CENTER_NAME_MAX) {
     throw costCenterRefusal(`Name must be ${COST_CENTER_NAME_MAX} characters or fewer.`, 'name');
   }

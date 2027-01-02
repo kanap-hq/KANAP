@@ -38,7 +38,7 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
-import { CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { dropRefusals, joinRefusals, CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 type TabKey = 'overview' | 'contacts' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 
 type LocationRecord = {
@@ -77,6 +77,8 @@ const TAB_KEYS: TabKey[] = ['overview', 'contacts', 'relations', RECORD_HISTORY_
 // The History tab loads with its tab; a failed chunk shows a retry button in its place.
 const historyTab = retryableLazy(() => import('../../components/history/RecordHistoryTab'));
 const HistoryTab = historyTab.Component;
+
+type LocationRefusals = Partial<Record<'city' | 'region' | 'additional_info', string>>;
 
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = [
@@ -131,6 +133,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   const [pendingHostingType, setPendingHostingType] = React.useState<string | null>(null);
 
   const [createError, setCreateError] = React.useState<string | null>(null);
+  // What the site refused of its draft, said on the texts it holds.
+  const [refusals, setRefusals] = React.useState<LocationRefusals>({});
   // The draft is the live site until it is written: the write reads what was typed since it was sent.
   const dataRef = React.useRef(data);
   dataRef.current = data;
@@ -210,7 +214,13 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
     if (handedOver.current && routeId.toUpperCase() === handedOver.current.toUpperCase()) return;
     void load();
   }, [load, routeId]);
-  React.useEffect(() => { setNameError(null); }, [routeId]);
+  React.useEffect(() => {
+    // The draft's refusals stay on the site it became.
+    if (handedOver.current === routeId) return;
+    setNameError(null);
+    setCreateError(null);
+    setRefusals({});
+  }, [routeId]);
 
   React.useEffect(() => {
     if (isCreate || !data?.location_reference) return;
@@ -237,6 +247,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   const savesPending = React.useRef(0);
   const patchLocation = React.useCallback(
     (patch: Partial<LocationRecord>): Promise<void> => {
+      setRefusals((prev) => dropRefusals(prev, patch));
       if (isCreate) {
         setCreateError(null);
         setData((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -320,20 +331,27 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
         const { data: created } = await api.post<LocationRecord & { creation_token: string }>('/locations', sent);
         // The page moves to the site with its data in hand, and keeps what was typed since the
         // draft was sent (the next field, while the site was written): saved on the site.
-        try {
-          await saveEditsSince({
-            sent,
-            now: () => ({ ...(dataRef.current ?? sent), name: creationTitle.current().trim() }),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => { await api.patch(`/locations/${created.id}`, edits); },
-          });
-        } catch (e: any) {
-          setCreateError(getApiErrorMessage(e, t, t('messages.saveLocationFailed')));
-        }
+        const kept = { ...sent };
+        await saveEditsSince({
+          sent,
+          now: () => ({ ...(dataRef.current ?? sent), name: creationTitle.current().trim() }),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            await api.patch(`/locations/${created.id}`, edits);
+            Object.assign(kept, edits);
+          },
+          refuse: (e, field) => {
+            const message = getApiErrorMessage(e, t, t('messages.saveLocationFailed'));
+            if (field === 'name' && !creationTitle.current().trim()) setNameError(t('messages.nameRequired'));
+            else if (field === 'name') setNameError(isDuplicateError(e) ? t('messages.locationNameTaken') : message);
+            else if (field === 'city' || field === 'region' || field === 'additional_info') setRefusals((prev) => ({ ...prev, [field]: message }));
+            else setCreateError((prev) => joinRefusals(prev, message));
+          },
+        });
         const address = created.location_reference || created.id;
         handedOver.current = address;
         onDraftWritten(address);
-        setData((prev) => (prev ? { ...prev, id: created.id, location_reference: created.location_reference, name: creationTitle.current().trim() } : prev));
+        setData((prev) => (prev ? { ...prev, ...kept, id: created.id, location_reference: created.location_reference } : prev));
         const qs = listContextParams.toString();
         return {
           id: created.id,
@@ -579,6 +597,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
       category={category}
       disabled={!canManage}
       missing={creation.marked}
+      refusals={refusals}
       onHostingTypeChange={handleHostingTypeChange}
       onOperatingCompanyChange={handleOperatingCompanyChange}
       onProviderChange={handleProviderChange}
@@ -687,7 +706,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
         titleFallback={isCreate ? t('workspace.location.newTitle') : t('workspace.location.untitled')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || !!refusals.city || !!refusals.region}
         nav={!isCreate && total > 0 ? {
           currentIndex: index + 1,
           totalCount: total,
@@ -711,6 +731,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
               <LocationOverviewTab
                 locationId={isCreate ? '' : data.id}
                 initialNotes={isCreate ? '' : data.additional_info || ''}
+                notesRefusal={refusals.additional_info}
                 canManage={canManage}
                 notesFlushRef={isCreate ? undefined : notesFlushRef}
                 onNotesSaved={isCreate ? undefined : handleNotesSaved}

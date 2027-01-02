@@ -11,6 +11,7 @@ import api from '../../api';
 import { incidentsApi, type Incident } from '../../api/endpoints/incidents';
 import IncidentWorkspacePage from './IncidentWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // Creation at the title (lot 1b): the title committed in the header creates the incident with
 // severity "minor", the page moves to it with every tab open, and "Cancel creation" deletes it
@@ -117,10 +118,14 @@ function location() {
   return screen.getByTestId('location').textContent;
 }
 
-async function createMailOutage() {
+async function commitTitle() {
   const input = await screen.findByRole('textbox', { name: TITLE_FIELD });
   fireEvent.change(input, { target: { value: 'Mail outage' } });
   fireEvent.keyDown(input, { key: 'Enter' });
+}
+
+async function createMailOutage() {
+  await commitTitle();
   await waitFor(() => expect(location()).toBe('/it/incidents/INC-4/overview'));
 }
 
@@ -170,6 +175,22 @@ describe('Incident creation at the title', () => {
     expect(urls.filter((url) => /undefined|null|\/\/|\/incidents\/new\b/.test(url))).toEqual([]);
     expect(incidents.get).not.toHaveBeenCalled();
     expect(incidents.create).not.toHaveBeenCalled();
+  });
+
+  it('saves on the new incident the title given while it was written', async () => {
+    renderPage(['/it/incidents/new/overview']);
+    await typeOverTitleWhileWritten(incidents.create, commitTitle, 'Another name');
+    await waitFor(() => expect(location()).toBe('/it/incidents/INC-4/overview'));
+    await waitFor(() => expect(incidents.update).toHaveBeenCalledWith('inc-new', expect.objectContaining({ title: 'Another name' })));
+    expect(incidents.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a title when it is emptied while the incident is written, and keeps the one sent', async () => {
+    renderPage(['/it/incidents/new/overview']);
+    await typeOverTitleWhileWritten(incidents.create, commitTitle, '');
+    await waitFor(() => expect(location()).toBe('/it/incidents/INC-4/overview'));
+    await screen.findByText('common:creation.titleRequired');
+    expect(incidents.update).not.toHaveBeenCalled();
   });
 
   it('takes Ctrl+S as Create: the empty title is asked for, nothing created', async () => {

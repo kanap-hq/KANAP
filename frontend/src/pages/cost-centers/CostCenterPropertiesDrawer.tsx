@@ -62,7 +62,7 @@ export default function CostCenterPropertiesDrawer({
   const { t } = useTranslation(['master-data', 'common']);
   // A refused code stays in the field so it can be corrected; a stored change replaces it,
   // except while the user is typing in the field.
-  const { draft: code, setDraft: setCode, onFocus: onCodeFocus, onBlur: onCodeBlur } = useFieldDraft(node.code);
+  const { draft: code, setDraft: setCode, onFocus: onCodeFocus, onBlur: onCodeBlur } = useFieldDraft(node.code, undefined, !!errors.code);
 
   const commitCode = () => {
     onCodeBlur();

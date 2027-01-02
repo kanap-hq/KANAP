@@ -15,7 +15,7 @@ import {
 } from '../../spend/__tests__/round-inputs.fixtures';
 
 // Name, country and city are NOT NULL columns: create without one of them, or update with one of
-// them null or empty, is refused with a 400 naming the field (`code: 'required'`) before the
+// them null or empty, is refused with a 400 naming the field (`code`: `name_required` or `required`) before the
 // database, instead of the 500 a NOT NULL violation used to give.
 
 function service(runner: QueryRunner) {
@@ -35,7 +35,7 @@ async function expectRequired(field: string, fn: () => Promise<unknown>) {
   assert.ok(caught instanceof BadRequestException, `${field}: expected a 400, got ${String(caught)}`);
   const body = (caught as BadRequestException).getResponse() as { code?: string; field?: string; statusCode?: number };
   assert.strictEqual(body.statusCode, 400);
-  assert.strictEqual(body.code, 'required');
+  assert.strictEqual(body.code, field === 'name' ? 'name_required' : 'required');
   assert.strictEqual(body.field, field);
 }
 

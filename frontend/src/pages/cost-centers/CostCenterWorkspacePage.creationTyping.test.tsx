@@ -79,6 +79,7 @@ function renderNew() {
 describe('CostCenterWorkspacePage typing while the cost center is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -157,5 +158,30 @@ describe('CostCenterWorkspacePage typing while the cost center is created', () =
     fireEvent.blur(shown);
     await until(() => { if (patchesWith('code', 'CC-78').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
     expect(patchesWith('code', 'CC-78')).toHaveLength(1);
+  });
+
+  it('keeps in its field, with the refusal under it, a value refused while the cost center is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.costCenters.drawerOpen', 'false');
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('code' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'code' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { finish } = await startWrite();
+    const other = screen.getByLabelText('costCenters.fields.description', { selector: PAGE_FIELD });
+    pressInto(other);
+    fireEvent.change(other, { target: { value: 'Paris office' } });
+    fireEvent.blur(other);
+    const field = screen.getByLabelText('costCenters.fields.code');
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'CC-78' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('costCenters.fields.code');
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('CC-78');
+    expect(screen.getByLabelText('costCenters.fields.description', { selector: PAGE_FIELD })).toHaveValue('Paris office');
   });
 });

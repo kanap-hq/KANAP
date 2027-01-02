@@ -1793,6 +1793,7 @@ export default function TaskWorkspacePage() {
         titleToGive={isCreate}
         titleError={isCreate ? titleCreation.titleError : undefined}
         titleFocusRequest={titleCreation.focusRequest}
+        titleRequiredMessage={creating ? t('common:creation.titleRequired') : undefined}
         onTitleDraftChange={isCreate ? titleCreation.onTitleDraftChange : undefined}
         onTitleCancel={isCreate ? () => { void cancelAction(); } : undefined}
       />

@@ -69,6 +69,7 @@ function renderNew() {
 describe('ContactWorkspacePage typing while the contact is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -152,11 +153,35 @@ describe('ContactWorkspacePage typing while the contact is created', () => {
     fireEvent.blur(shown);
     await until(() => { if (patchesWith('notes', 'Prefers email').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
   });
+
+  it('keeps in its field, with the refusal under it, a value refused while the contact is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.contacts.drawerOpen', 'false');
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('email' in body) throw { response: { status: 400, data: { message: 'Refused', code: 'CONTACT_EMAIL_TAKEN' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { drawer, finish } = await startWrite();
+    for (const [label, text] of [['contacts.fields.jobTitle', 'CTO'], ['contacts.fields.email', 'taken@example.com']]) {
+      const field = within(drawer).getByLabelText(label);
+      pressInto(field);
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.blur(field);
+    }
+    await finish();
+
+    const email = within(screen.getByRole('complementary')).getByLabelText('contacts.fields.email');
+    await waitFor(() => expect(email).toBeInvalid());
+    expect(email).toHaveValue('taken@example.com');
+    expect(screen.getByLabelText('contacts.fields.jobTitle')).toHaveValue('CTO');
+  });
 });
 
 describe('ContactWorkspacePage draft: leaving writes nothing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {

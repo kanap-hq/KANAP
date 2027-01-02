@@ -24,6 +24,8 @@ type Props = {
   disabled?: boolean;
   /** The required fields Create found missing: their label turns red. */
   missing?: ReadonlySet<string>;
+  /** What the site refused of its draft, said under the texts it holds. */
+  refusals?: { city?: string; region?: string };
   onHostingTypeChange: (next: string) => void;
   onOperatingCompanyChange: (companyId: string | null) => void;
   onProviderChange: (next: string) => void;
@@ -37,6 +39,7 @@ export default function LocationPropertiesDrawer({
   category,
   disabled = false,
   missing,
+  refusals,
   onHostingTypeChange,
   onOperatingCompanyChange,
   onProviderChange,
@@ -113,6 +116,7 @@ export default function LocationPropertiesDrawer({
                 onCommit={onRegionChange}
                 placeholder={t('workspace.location.fields.regionPlaceholder')}
                 disabled={disabled}
+                error={refusals?.region}
               />
             </PropertyRow>
           </>
@@ -145,6 +149,7 @@ export default function LocationPropertiesDrawer({
             onCommit={onCityChange}
             placeholder={t('workspace.location.fields.cityPlaceholder')}
             disabled={disabled}
+            error={refusals?.city}
           />
         </PropertyRow>
       </PropertyGroup>

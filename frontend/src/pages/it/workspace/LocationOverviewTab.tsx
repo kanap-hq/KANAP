@@ -14,6 +14,8 @@ import { useUnloadGuard } from '../../../hooks/useUnloadGuard';
 type Props = {
   locationId: string;
   initialNotes: string;
+  /** Why the site refused the notes of its draft: they stay, unsaved, with the reason. */
+  notesRefusal?: string;
   canManage: boolean;
   /** The text just saved, with the site it was saved on (it may no longer be the one shown). */
   onNotesSaved?: (next: string, locationId: string) => void;
@@ -36,6 +38,7 @@ const writeNotes = (locationId: string, next: string) =>
 export default function LocationOverviewTab({
   locationId,
   initialNotes,
+  notesRefusal,
   canManage,
   onNotesSaved,
   onNotesDraft,
@@ -67,13 +70,20 @@ export default function LocationOverviewTab({
   // what this tab saved last (the page handing the saved text back changes nothing: a newer text
   // being typed stays).
   const shownIdRef = React.useRef(locationId);
+  const notesRefusalRef = React.useRef(notesRefusal);
+  notesRefusalRef.current = notesRefusal;
   React.useEffect(() => {
     const sameSite = shownIdRef.current === locationId;
     shownIdRef.current = locationId;
     if (sameSite && blank(initialNotes) === blank(baselineRef.current)) return;
+    baselineRef.current = initialNotes;
+    if (!sameSite && notesRefusalRef.current) {
+      setStatus('error');
+      setError(notesRefusalRef.current);
+      return;
+    }
     setNotes(initialNotes);
     latestRef.current = initialNotes;
-    baselineRef.current = initialNotes;
   }, [initialNotes, locationId]);
 
   const persist = React.useCallback(

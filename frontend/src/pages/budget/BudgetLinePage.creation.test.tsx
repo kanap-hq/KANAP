@@ -622,6 +622,58 @@ describe('Budget line born complete', () => {
     expect(field('opex.fields.costCenter')).toHaveValue('cc-company-1');
   });
 
+  it('saves the cost center given with an account the line refuses, and says why', async () => {
+    await startNewLine();
+    let answer: () => void = () => undefined;
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
+      answer = () => resolve({ data: { ...server.line, ...(body as object), creation_token: 'token-1' } });
+    }) as never);
+    await giveTitle();
+    pick('opex.fields.payingCompany', 'company-1');
+    pick('opex.fields.account', 'account-1');
+    await waitFor(() => expect(lineWrites()).toHaveLength(1));
+    const save = mocked.patch.getMockImplementation()!;
+    mocked.patch.mockImplementation(async (url: string, body?: unknown) => {
+      if ('account_id' in (body as object)) throw { response: { status: 400, data: { message: 'Account not found.' } } };
+      return save(url, body);
+    });
+    pick('opex.fields.account', 'account-9');
+    pick('opex.fields.costCenter', 'cc-company-1');
+    await act(async () => { answer(); });
+    await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith(`/budget-lines/${ITEM_ID}`, { cost_center_id: 'cc-company-1' }));
+    expect(await screen.findByText('Account not found.')).toBeTruthy();
+    await waitFor(() => expect(field('opex.fields.costCenter')).toHaveValue('cc-company-1'));
+    expect(field('opex.fields.account')).toHaveValue('account-1');
+    // Another field saved leaves the reason; another account answers it.
+    const saves = mocked.patch.mock.calls.length;
+    pick('opex.fields.costCenter', '');
+    await waitFor(() => expect(mocked.patch.mock.calls.length).toBeGreaterThan(saves));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(screen.getByText('Account not found.')).toBeTruthy();
+    mocked.patch.mockImplementation(save);
+    pick('opex.fields.account', 'account-2');
+    await waitFor(() => expect(screen.queryByText('Account not found.')).toBeNull());
+  });
+
+  it('says in the language of the person that the title emptied while the line is written is needed', async () => {
+    await startNewLine();
+    let answer: () => void = () => undefined;
+    onNextLineWrite(async (_url: string, body?: unknown) => new Promise((resolve) => {
+      answer = () => resolve({ data: { ...server.line, ...(body as object), creation_token: 'token-1' } });
+    }) as never);
+    await giveTitle();
+    pick('opex.fields.payingCompany', 'company-1');
+    pick('opex.fields.account', 'account-1');
+    await waitFor(() => expect(lineWrites()).toHaveLength(1));
+    mocked.patch.mockImplementation(async () => { throw { response: { status: 400, data: { message: 'Title is required.', field: 'product_name' } } }; });
+    fireEvent.change(screen.getByRole('textbox', { name: TITLE_FIELD }), { target: { value: '' } });
+    await act(async () => { answer(); });
+    await waitFor(() => expect(location()).toBe('/ops/budget/BL-12/overview'));
+    expect(await screen.findByText('common:creation.titleRequired')).toBeTruthy();
+    expect(screen.queryByText('Title is required.')).toBeNull();
+  });
+
   it('saves on the line a dimension changed while the line is written', async () => {
     await startNewLine({ axes: [SITE_AXIS] });
     let answer: () => void = () => undefined;

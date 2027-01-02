@@ -11,6 +11,7 @@ import { resetCreationStore } from '../../components/workspace/creation/creation
 import api from '../../api';
 import AssetWorkspacePage from './AssetWorkspacePage';
 import { TITLE_FIELD } from '../../test/titleField';
+import { typeOverTitleWhileWritten } from '../../test/titleTypedOver';
 
 // An asset is born complete (lot L3b of 26.11.9): its title, its type and its site are open on the
 // new page, the rest is dimmed; nothing is written until the three are given, in any order, then one
@@ -81,6 +82,7 @@ vi.mock('../../components/fields/LocationSelect', () => ({
     <>
       <input aria-label="site" value={value ?? ''} readOnly />
       <button type="button" onClick={() => onChange('loc-1')}>pick-location</button>
+      <button type="button" onClick={() => onChange('loc-2')}>pick-other-location</button>
       {helperText ? <span>{helperText}</span> : null}
     </>
   ),
@@ -176,6 +178,9 @@ function renderPage(entries: string[], sites = [PARIS, LYON], strict = false) {
     </Mode>,
   );
 }
+
+/** The title with the message under it. */
+const titleMessage = () => document.querySelector('[data-creation-title]')?.textContent ?? '';
 
 function location() {
   return screen.getByTestId('location').textContent;
@@ -363,6 +368,16 @@ describe('An asset born complete', () => {
     expect(screen.queryByTestId('creation-preview')).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toBeTruthy();
     expect(screen.getByRole('button', { name: TITLE })).toHaveTextContent('Web 1');
+    expect(mocked.patch).not.toHaveBeenCalled();
+  });
+
+  it('asks for a name when it is emptied while the asset is written, and keeps the one sent', async () => {
+    await startNewAsset();
+    await typeTitle('Web 1');
+    await pickType();
+    await typeOverTitleWhileWritten(mocked.post, async () => pickSite(), '');
+    await waitFor(() => expect(location()).toBe('/it/assets/AST-7/overview'));
+    await screen.findByText('messages.nameRequired');
     expect(mocked.patch).not.toHaveBeenCalled();
   });
 
@@ -613,5 +628,62 @@ describe('An asset born complete', () => {
       await waitFor(() => expect(assetPosts()).toHaveLength(1));
       expect(assetPosts()[0][1]).toMatchObject({ environment: 'prod', location_id: 'loc-1' });
     });
+  });
+
+  it('saves on the asset what was given while it was written, and keeps on it the reason of what it refuses', async () => {
+    await startNewAsset();
+    let answer: (value: unknown) => void = () => undefined;
+    mocked.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }) as never);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('name' in (body as object)) throw { response: { status: 409, data: { message: 'This name is taken' } } };
+      if ('location_id' in (body as object)) throw { response: { status: 400, data: { message: 'This site is refused' } } };
+      return { data: { ...detail, ...(body as object) } } as never;
+    });
+    await typeTitle('Web 1');
+    await pickType();
+    pickSite();
+    await waitFor(() => expect(assetPosts()).toHaveLength(1));
+    await typeTitle('Web 2');
+    await pickType('Physical server');
+    fireEvent.click(screen.getByRole('button', { name: 'pick-other-location' }));
+    answer({ data: { ...created } });
+    await waitFor(() => expect(location()).toBe('/it/assets/AST-7/overview'));
+    await waitFor(() => expect(titleMessage()).toMatch(/This name is taken/));
+    expect(siteLabel().closest('[data-required-field]')?.textContent).toMatch(/This site is refused/);
+    expect(screen.getByLabelText('site')).toHaveValue('loc-1');
+    expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { kind: 'physical_server' });
+
+    // Another field saved leaves both; a new name, taken or not, answers the first.
+    const saves = mocked.patch.mock.calls.length;
+    await pickType('Physical server');
+    await waitFor(() => expect(mocked.patch.mock.calls.length).toBeGreaterThan(saves));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(titleMessage()).toMatch(/This name is taken/);
+    expect(siteLabel().closest('[data-required-field]')?.textContent).toMatch(/This site is refused/);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => ({ data: { ...detail, ...(body as object) } }) as never);
+    // The cursor the creation sends to the description comes first: the title opens after it.
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: TITLE }));
+      screen.getByRole('textbox', { name: TITLE_FIELD });
+    });
+    await typeTitle('Web 3');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { name: 'Web 3' }));
+    await waitFor(() => expect(titleMessage()).not.toMatch(/This name is taken/));
+  });
+
+  it('says the refusal of a new name under the title, where another field saved leaves it', async () => {
+    renderPage(['/it/assets/AST-7/overview']);
+    fireEvent.click(await screen.findByRole('button', { name: TITLE }));
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('name' in (body as object)) throw { response: { status: 409, data: { message: 'This name is taken' } } };
+      return { data: { ...detail, ...(body as object) } } as never;
+    });
+    await typeTitle('Web 2');
+    await waitFor(() => expect(titleMessage()).toMatch(/This name is taken/));
+    await pickType('Physical server');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { kind: 'physical_server' }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(titleMessage()).toMatch(/This name is taken/);
+    expect(titleMessage()).toMatch(/Web 1/);
   });
 });

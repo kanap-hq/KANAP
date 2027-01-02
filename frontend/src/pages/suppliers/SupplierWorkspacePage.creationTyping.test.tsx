@@ -65,6 +65,7 @@ let server: typeof STORED;
 describe('SupplierWorkspacePage typing while the supplier is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -144,5 +145,30 @@ describe('SupplierWorkspacePage typing while the supplier is created', () => {
     expect(shown.value).toBe('Net 30');
     fireEvent.blur(shown);
     await until(() => { if (patchesWith('notes', 'Net 30').length === 0) throw new Error(`patches: ${JSON.stringify(mocked.patch.mock.calls)}`); });
+  });
+
+  it('keeps in its field, with the refusal under it, a value refused while the supplier is written, and saves the rest', async () => {
+    // The person keeps the properties panel closed: it stays open on a refusal shown in it.
+    localStorage.setItem('kanap.suppliers.drawerOpen', 'false');
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('erp_supplier_id' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'erp_supplier_id' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { finish } = await startWrite();
+    const other = screen.getByLabelText('suppliers.fields.notes', { selector: PAGE_FIELD });
+    pressInto(other);
+    fireEvent.change(other, { target: { value: 'Main supplier' } });
+    fireEvent.blur(other);
+    const field = screen.getByLabelText('suppliers.fields.erpSupplierId');
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'ERP-1' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('suppliers.fields.erpSupplierId');
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('ERP-1');
+    expect(screen.getByLabelText('suppliers.fields.notes', { selector: PAGE_FIELD })).toHaveValue('Main supplier');
   });
 });

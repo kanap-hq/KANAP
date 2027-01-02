@@ -50,6 +50,7 @@ import { namedSql } from '../common/name-matching';
 import { uploadedBytes } from '../common/upload';
 import { endOfValidityDay, ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { assertNameGiven } from '../common/required-name';
 import { SUPPLIER_FILE_COLUMNS, SUPPLIER_CSV_HEADERS } from './supplier-csv-headers';
 import { SupplierContactsService } from './supplier-contacts.service';
 
@@ -254,6 +255,7 @@ export class SuppliersService {
   async create(body: SupplierUpsertDto, userId?: string, opts?: { manager?: EntityManager; audit?: AuditSourceOptions; namesChecked?: boolean }) {
     const repo = this.getRepo(opts?.manager);
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
+    assertNameGiven(rest.name, 'create');
     const lifecycle = resolveLifecycleState({ nextStatus: statusInput, nextDisabledAt: disabled_at });
     if (!opts?.namesChecked) await this.assertNameFree(repo.manager, rest.name);
     const entity = repo.create({
@@ -285,6 +287,7 @@ export class SuppliersService {
     const existing = await this.get(id, { manager: opts?.manager });
     const before = { ...existing };
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
+    assertNameGiven(rest.name, 'update');
     if (!opts?.namesChecked && rest.name !== undefined && !sameSpelling(rest.name, before.name)) await this.assertNameFree(repo.manager, rest.name, id);
     Object.assign(existing, rest);
     const lifecycle = resolveLifecycleState({

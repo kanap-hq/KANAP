@@ -76,6 +76,8 @@ function withGuessedCountry(patch: ContactPatch, phone: string | null, country: 
 const DRAFT_FIELDS = [
   'email', 'first_name', 'last_name', 'job_title', 'phone', 'mobile', 'country', 'supplier_id', 'supplier_role', 'notes', 'active',
 ] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['supplier_id', 'supplier_role', 'email', 'job_title', 'phone', 'mobile', 'country'] as const;
 
 /** A contact as Create sends it: the names trimmed, the type only with a supplier. */
 const asSent = (values: Contact): Contact => ({
@@ -186,6 +188,15 @@ function ContactEditor({ id }: { id: string }) {
   // The notes save after a pause in typing; their error shows under them (see `save`).
   const autosave = useAutosave({ registry, onError: () => undefined });
 
+  /** Shows a refusal under the field saved; a name's in the page's notice. */
+  const showRefusal = React.useCallback((e: unknown, field: FieldKey | 'first_name' | 'last_name') => {
+    const message = field === 'email' && getApiErrorCode(e as Parameters<typeof getApiErrorCode>[0]) === 'CONTACT_EMAIL_TAKEN'
+      ? t('contacts.messages.emailTaken')
+      : getApiErrorMessage(e, t, t('contacts.messages.saveFailed'));
+    if (field === 'name' || field === 'first_name' || field === 'last_name') setPageError(message);
+    else setErrors((prev) => ({ ...prev, [field]: message }));
+  }, [t]);
+
   /**
    * Saves the fields the person changed, and no other: a page open since long never writes its
    * older email back. A select, a toggle or a supplier shows its new value at once (`optimistic`);
@@ -222,11 +233,7 @@ function ContactEditor({ id }: { id: string }) {
           void queryClient.invalidateQueries({ queryKey: recordUsagesKey('contacts', contactId), exact: true });
         }
       } catch (e) {
-        const message = field === 'email' && getApiErrorCode(e as Parameters<typeof getApiErrorCode>[0]) === 'CONTACT_EMAIL_TAKEN'
-          ? t('contacts.messages.emailTaken')
-          : getApiErrorMessage(e, t, t('contacts.messages.saveFailed'));
-        if (field === 'name') setPageError(message);
-        else setErrors((prev) => ({ ...prev, [field]: message }));
+        showRefusal(e, field);
         if (optimistic) void queryClient.invalidateQueries({ queryKey: recordKey, exact: true });
         throw e;
       }
@@ -234,7 +241,7 @@ function ContactEditor({ id }: { id: string }) {
     const result = chainRef.current.then(run, run);
     chainRef.current = result.catch(() => undefined);
     return result;
-  }, [canEdit, detailKey, id, isCreate, queryClient, t]);
+  }, [canEdit, detailKey, id, isCreate, queryClient, showRefusal]);
 
   // The notes scheduled on the draft are saved by the contact's page once the draft has created it.
   const saveRef = React.useRef(save);
@@ -368,26 +375,23 @@ function ContactEditor({ id }: { id: string }) {
         const createdRef = contactReference(created) ?? created.id;
         const createdKey = contactKey(createdRef);
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => fetchContact(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: () => asSent(draftRef.current),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              // A supplier is saved with its type.
-              const now = asSent(draftRef.current);
-              const withType = 'supplier_id' in edits || 'supplier_role' in edits ? { supplier_id: now.supplier_id, supplier_role: now.supplier_role } : {};
-              const res = await api.patch<Contact>(`/contacts/${created.id}`, { ...edits, ...withType });
-              queryClient.setQueryData<Contact>(createdKey, (prev) => ({
-                ...(prev as Contact),
-                ...res.data,
-                supplier_name: res.data.supplier_id === prev?.supplier_id ? prev?.supplier_name ?? null : null,
-              }));
-            },
-          });
-        } catch (e) {
-          setPageError(getApiErrorMessage(e, t, t('contacts.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: () => asSent(draftRef.current),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            // A supplier is saved with its type.
+            const now = asSent(draftRef.current);
+            const withType = 'supplier_id' in edits || 'supplier_role' in edits ? { supplier_id: now.supplier_id, supplier_role: now.supplier_role } : {};
+            const res = await api.patch<Contact>(`/contacts/${created.id}`, { ...edits, ...withType });
+            queryClient.setQueryData<Contact>(createdKey, (prev) => ({
+              ...(prev as Contact),
+              ...res.data,
+              supplier_name: res.data.supplier_id === prev?.supplier_id ? prev?.supplier_name ?? null : null,
+            }));
+          },
+          refuse: showRefusal,
+        });
         // Its back arrow still leads to the supplier it came from.
         const back = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : '';
         const path = returnTo ? `${LIST_PATH}/${createdRef}/overview${back}` : withContext(`${LIST_PATH}/${createdRef}/overview`);
@@ -629,7 +633,8 @@ function ContactEditor({ id }: { id: string }) {
         titleFallback={isCreate ? t('contacts.newContact') : t('contacts.contactFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={isCreate ? (
           <ContactNameDraft
             firstName={draft.first_name ?? ''}
@@ -725,7 +730,7 @@ function ContactTextRow({
   inputType?: string;
   onCommit: (next: string) => void;
 }) {
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <PropertyRow label={label} required={required} missing={missing}>
       <TextField
@@ -767,7 +772,7 @@ function ContactNotes({
   onCommit: () => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box data-creation-description={disabled ? undefined : ''}>
       <Typography sx={sectionLabelSx}>{t('contacts.fields.notes')}</Typography>

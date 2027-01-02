@@ -245,4 +245,37 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(patchesWith('additional_info', 'Rack 4, row B')).toHaveLength(1);
   });
+
+  it('asks for a name when it is emptied while the site is written', async () => {
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { message: 'name is required' } } });
+    const { finish } = await startWrite();
+    fireEvent.change(document.querySelector<HTMLInputElement>('[data-creation-title] input')!, { target: { value: '' } });
+    await finish();
+    expect(screen.getByText('messages.nameRequired')).toBeInTheDocument();
+    expect(screen.queryByText('name is required')).toBeNull();
+  });
+
+  it.each(['city', 'additional_info'] as const)('keeps on the new site, with its refusal, a text refused while the site is written (%s), and saves the other', async (refused) => {
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if (refused in body) throw { response: { status: 400, data: { message: 'Refused' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { drawer, finish } = await startWrite();
+    const city = within(drawer).getByPlaceholderText('workspace.location.fields.cityPlaceholder');
+    pressInto(city);
+    fireEvent.change(city, { target: { value: 'Lorient' } });
+    fireEvent.blur(city);
+    const notes = screen.getByLabelText('markdown-editor', { selector: PAGE_FIELD });
+    pressInto(notes);
+    fireEvent.change(notes, { target: { value: 'Rack 4' } });
+    await finish();
+
+    const field = within(screen.getByRole('complementary')).getByPlaceholderText('workspace.location.fields.cityPlaceholder');
+    expect(field).toHaveValue('Lorient');
+    expect(field.getAttribute('aria-invalid') === 'true').toBe(refused === 'city');
+    expect(screen.getByLabelText('markdown-editor', { selector: PAGE_FIELD })).toHaveValue('Rack 4');
+    expect(screen.getAllByText(/Refused/)).toHaveLength(1);
+    expect(server).toMatchObject(refused === 'city' ? { additional_info: 'Rack 4' } : { city: 'Lorient' });
+  });
 });

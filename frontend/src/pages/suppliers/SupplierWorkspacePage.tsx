@@ -56,6 +56,8 @@ const NEW_SUPPLIER: Supplier = { id: '', item_number: null, name: '', erp_suppli
 
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'erp_supplier_id', 'notes', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['erp_supplier_id', 'disabled_at'] as const;
 
 const fetchSupplier = async (supplierId: string) => (await api.get<Supplier>(`/suppliers/${supplierId}`)).data;
 
@@ -171,6 +173,14 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
   // The notes save after a pause in typing; their error shows under them (see `save`).
   const autosave = useAutosave({ registry, onError: () => undefined });
 
+  /** Shows a refusal under the field saved. */
+  const showRefusal = React.useCallback((e: unknown, field: FieldKey) => {
+    const message = field === 'name' && isDuplicateError(e)
+      ? t('suppliers.messages.nameTaken')
+      : getApiErrorMessage(e, t, t('suppliers.messages.saveFailed'));
+    setErrors((prev) => ({ ...prev, [field]: message }));
+  }, [t]);
+
   /**
    * Saves fields of the supplier. A status shows its new value at once (`optimistic`); a refusal
    * shows under the field and the stored values come back.
@@ -199,10 +209,7 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
           predicate: (query) => query.queryKey[1] !== recordRef && query.queryKey[1] !== supplierId,
         });
       } catch (e) {
-        const message = field === 'name' && isDuplicateError(e)
-          ? t('suppliers.messages.nameTaken')
-          : getApiErrorMessage(e, t, t('suppliers.messages.saveFailed'));
-        setErrors((prev) => ({ ...prev, [field]: message }));
+        showRefusal(e, field);
         if (optimistic) void queryClient.invalidateQueries({ queryKey: recordKey, exact: true });
         throw e;
       }
@@ -210,7 +217,7 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
     const result = chainRef.current.then(run, run);
     chainRef.current = result.catch(() => undefined);
     return result;
-  }, [canEdit, detailKey, id, isCreate, queryClient, t]);
+  }, [canEdit, detailKey, id, isCreate, queryClient, showRefusal]);
 
   // The notes scheduled on the draft are saved by the supplier's page once the draft has created it.
   const saveRef = React.useRef(save);
@@ -292,19 +299,16 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
         const createdRef = supplierReference(created) ?? created.id;
         const createdKey = supplierKey(createdRef);
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => fetchSupplier(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: () => ({ ...draftRef.current, name: title.current().trim() }),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const res = await api.patch<Supplier>(`/suppliers/${created.id}`, edits);
-              queryClient.setQueryData<Supplier>(createdKey, (prev) => ({ ...(prev as Supplier), ...res.data }));
-            },
-          });
-        } catch (e) {
-          setCreateError(getApiErrorMessage(e, t, t('suppliers.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: () => ({ ...draftRef.current, name: title.current().trim() }),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const res = await api.patch<Supplier>(`/suppliers/${created.id}`, edits);
+            queryClient.setQueryData<Supplier>(createdKey, (prev) => ({ ...(prev as Supplier), ...res.data }));
+          },
+          refuse: showRefusal,
+        });
         return {
           id: created.id,
           token: created.creation_token,
@@ -465,7 +469,8 @@ function SupplierEditor({ id, tab }: { id: string; tab: TabKey }) {
         titleFallback={isCreate ? t('suppliers.newSupplier') : t('suppliers.supplierFallback')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         titleEditor={data && !isCreate ? (
           <SupplierNameTitle
             name={data.name}

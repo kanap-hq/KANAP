@@ -873,6 +873,9 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
             minHeight: 40,
             '& > :not([class*="_editImageToolbar_"])': { gridArea: '1 / 1' },
             '& > :has(> [class*="_imageResizer_"])': { position: 'relative', pointerEvents: 'none', '& > *': { pointerEvents: 'auto' } },
+            // No line of text under the image, and the handles below it as far out as those above.
+            '& img': { display: 'block' },
+            '& [class*="_imageResizerS"]': { bottom: '-6px' },
           },
           '.kanap-mdx-root [data-radix-popper-content-wrapper]': {
             zIndex: `${theme.zIndex.modal + 2} !important`,
@@ -1081,8 +1084,9 @@ const MarkdownEditor = React.memo(function MarkdownEditor({
             '& img': {
               maxWidth: '100%',
               borderRadius: 1,
-              my: 1,
             },
+            // On the frame, which the resize handles follow.
+            '& [class*="_imageWrapper_"]': { my: 1 },
           },
           // Read-mode content overrides: see `unfocusedContentSx` above (height
           // cap + no internal wheel scroll until the editor is focused).

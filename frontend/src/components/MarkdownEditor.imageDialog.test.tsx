@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { CONTROLLED_TEXT_INSERTION_COMMAND, type LexicalEditor } from 'lexical';
 import { caretOf, mountEditor, mountEditorPair } from './markdownEditorTestSupport';
 
 const { t } = vi.hoisted(() => ({ t: (key: string) => key }));
+
+// jsdom gives a selection no rectangle to scroll to.
+if (!Range.prototype.getBoundingClientRect) Range.prototype.getBoundingClientRect = () => new DOMRect();
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t }),
@@ -180,6 +184,32 @@ describe('MarkdownEditor: the size of an image', () => {
     await waitFor(() => expect(editor.lastChange()).toMatch(/width="400"/));
     expect(editor.lastChange()).toMatch(/height="200"/);
     await waitFor(() => expect(sizeOf(picture)).toEqual({ width: '400px', height: '200px' }));
+    editor.unmount();
+  });
+
+  it.each([
+    ['an image alone on its line', 'Avant\n\n![](/api/a.png)\n\nSuite', '12', 'Avant\n\n![](/api/a.png)12\n\nSuite'],
+    ['an image in a line', 'Avant ![](/api/a.png) après', '12', 'Avant ![](/api/a.png)12 après'],
+    ['an image that is a link', 'Avant\n\n[![](/api/a.png)](https://kadratis.example)', '12', 'Avant\n\n[![](/api/a.png)](https://kadratis.example)12'],
+    ['an image, after Enter', 'Avant\n\n![](/api/a.png)\n\nSuite', '\n12', 'Avant\n\n![](/api/a.png)\n\n12\n\nSuite'],
+  ])('writes what is typed on a selected picture right after it, in order: %s', async (_name, text, typed, expected) => {
+    const editor = await mountEditor(text, { onImageUpload: UPLOAD });
+    const content = editor.content();
+    const picture = await pictureOf(content);
+    await act(async () => { content.focus(); });
+    fireEvent.click(picture);
+    await waitFor(() => expect(picture.className).toMatch(/focusedImage/));
+    const lexical = (content as unknown as { __lexicalEditor: LexicalEditor }).__lexicalEditor;
+    for (const character of typed) {
+      await act(async () => {
+        fireEvent.keyDown(content, { key: character === '\n' ? 'Enter' : character });
+        if (character !== '\n') lexical.dispatchCommand(CONTROLLED_TEXT_INSERTION_COMMAND, character);
+      });
+    }
+    await waitFor(() => expect(editor.lastChange()).toBe(expected));
+
+    for (let step = 0; step < typed.length; step += 1) fireEvent.keyDown(content, { key: 'z', ctrlKey: true });
+    await waitFor(() => expect(editor.lastChange()).toBe(text));
     editor.unmount();
   });
 

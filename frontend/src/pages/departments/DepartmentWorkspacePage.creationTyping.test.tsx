@@ -76,6 +76,7 @@ function renderNew() {
 describe('DepartmentWorkspacePage typing while the department is created', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     resetCreationStore();
     server = { ...STORED };
     mocked.get.mockImplementation(async (url: string) => {
@@ -151,6 +152,36 @@ describe('DepartmentWorkspacePage typing while the department is created', () =>
     expect(screen.queryAllByText(/Required$/)).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'pick company' }));
     expect(markedLabels()).toEqual([]);
+  });
+
+  it('keeps in its field, with the refusal under it, a value refused while the department is written', async () => {
+    // The person keeps the properties panel closed: a refusal shown beside it leaves it so.
+    localStorage.setItem('kanap.departments.drawerOpen', 'false');
+    mocked.patch.mockImplementation(async (_url: string, body: object) => {
+      if ('description' in body) throw { response: { status: 400, data: { message: 'Refused', field: 'description' } } };
+      server = { ...server, ...body };
+      return { data: server };
+    });
+    const { finish } = await startWrite();
+    const field = screen.getByLabelText('departments.fields.description', { selector: PAGE_FIELD });
+    pressInto(field);
+    fireEvent.change(field, { target: { value: 'Accounting' } });
+    fireEvent.blur(field);
+    await finish();
+
+    const shown = screen.getByLabelText('departments.fields.description', { selector: PAGE_FIELD });
+    await waitFor(() => expect(shown).toBeInvalid());
+    expect(shown).toHaveValue('Accounting');
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('keeps the properties panel open on a refusal shown in it, for a person who keeps it closed', async () => {
+    localStorage.setItem('kanap.departments.drawerOpen', 'false');
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { message: 'Refused date', field: 'disabled_at' } } });
+    const { finish } = await startWrite();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'statuses.enabled' }));
+    await finish();
+    expect(await screen.findByText('Refused date')).toBeInTheDocument();
   });
 });
 

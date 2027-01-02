@@ -52,6 +52,8 @@ const NEW_DEPARTMENT: Department = { id: '', name: '', company_id: '', descripti
 
 /** The draft's fields that Create sends and a patch can change. */
 const DRAFT_FIELDS = ['name', 'company_id', 'description', 'status', 'disabled_at'] as const;
+/** The fields whose refusal shows in the properties drawer. */
+const DRAWER_FIELDS = ['company_id', 'disabled_at'] as const;
 
 const fetchDepartment = async (departmentId: string) => (await api.get<Department>(`/departments/${departmentId}`)).data;
 
@@ -141,8 +143,9 @@ export default function DepartmentWorkspacePage() {
   currentIdRef.current = stored?.id;
 
   React.useEffect(() => {
-    setErrors({});
-  }, [stored?.id]);
+    // The draft's refusals stay on the record it became.
+    if (!fromDraft) setErrors({});
+  }, [fromDraft, stored?.id]);
 
   const listContext = React.useMemo(() => {
     const sp = new URLSearchParams();
@@ -168,6 +171,16 @@ export default function DepartmentWorkspacePage() {
     if (targetId) navigate(withContext(`${LIST_PATH}/${targetId}/${nextTab}`));
   };
 
+  /** Shows a refusal under the field it names, else under the one saved. */
+  const showRefusal = React.useCallback((e: unknown, field: DepartmentField | 'status') => {
+    const target = departmentRefusalField(e) ?? (field === 'status' ? 'disabled_at' : field);
+    // A name another department of the company has shows under the field saved (the name or the company).
+    const message = isDuplicateError(e)
+      ? t('departments.messages.nameTaken')
+      : getApiErrorMessage(e, t, t('departments.messages.saveFailed'));
+    setErrors((prev) => ({ ...prev, [target]: message }));
+  }, [t]);
+
   const patch = React.useCallback(
     (body: Partial<Department>, field: DepartmentField): Promise<void> => {
       if (isCreate) {
@@ -188,12 +201,7 @@ export default function DepartmentWorkspacePage() {
           void queryClient.invalidateQueries({ queryKey: ['departments'], predicate: (q) => q.queryKey[1] !== recordRef && q.queryKey[1] !== recordId });
         } catch (e) {
           if (currentIdRef.current !== recordId) return;
-          const target = departmentRefusalField(e) ?? field;
-          // A name another department of the company has shows under the field saved (the name or the company).
-          const message = isDuplicateError(e)
-            ? t('departments.messages.nameTaken')
-            : getApiErrorMessage(e, t, t('departments.messages.saveFailed'));
-          setErrors((prev) => ({ ...prev, [target]: message }));
+          showRefusal(e, field);
           if ('company_id' in body) setCompanyReset((count) => count + 1);
         }
       };
@@ -201,7 +209,7 @@ export default function DepartmentWorkspacePage() {
       chainRef.current = result.catch(() => undefined);
       return result;
     },
-    [canEdit, data, id, isCreate, queryClient, t],
+    [canEdit, data, id, isCreate, queryClient, showRefusal],
   );
 
   // The one company of the workspace is given to a new department (lot A2), as the person's choice.
@@ -255,19 +263,16 @@ export default function DepartmentWorkspacePage() {
         const createdRef = departmentReference(created) ?? created.id;
         const createdKey = departmentKey(createdRef);
         await queryClient.fetchQuery({ queryKey: createdKey, queryFn: () => fetchDepartment(created.id) }).catch(() => undefined);
-        try {
-          await saveEditsSince({
-            sent,
-            now: () => ({ ...draftRef.current, name: title.current().trim() }),
-            fields: DRAFT_FIELDS,
-            save: async (edits) => {
-              const res = await api.patch<Department>(`/departments/${created.id}`, edits);
-              queryClient.setQueryData<Department>(createdKey, res.data);
-            },
-          });
-        } catch (e) {
-          setCreateError(getApiErrorMessage(e, t, t('departments.messages.saveFailed')));
-        }
+        await saveEditsSince({
+          sent,
+          now: () => ({ ...draftRef.current, name: title.current().trim() }),
+          fields: DRAFT_FIELDS,
+          save: async (edits) => {
+            const res = await api.patch<Department>(`/departments/${created.id}`, edits);
+            queryClient.setQueryData<Department>(createdKey, res.data);
+          },
+          refuse: showRefusal,
+        });
         return {
           id: created.id,
           token: created.creation_token,
@@ -381,7 +386,8 @@ export default function DepartmentWorkspacePage() {
         onCopyReference={reference ? () => { void navigator.clipboard?.writeText(reference); } : undefined}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || DRAWER_FIELDS.some((field) => errors[field])}
         nav={!isCreate && nav.total > 0 ? {
           currentIndex: nav.index + 1,
           totalCount: nav.total,
@@ -462,7 +468,7 @@ function DescriptionField({
   onCommit: (next: string | null) => void;
 }) {
   const { t } = useTranslation(['master-data']);
-  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value);
+  const { draft, setDraft, onFocus, onBlur } = useFieldDraft(value, undefined, !!error);
   return (
     <Box sx={{ maxWidth: 900 }} data-creation-description={disabled ? undefined : ''}>
       <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'kanap.text.tertiary', mb: 1 }}>

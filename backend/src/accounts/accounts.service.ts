@@ -54,6 +54,7 @@ import { uploadedBytes } from '../common/upload';
 import { readAccountExpectations } from '../spend/budget-line-entry-check';
 import { ListExportCell, ListExportFile, writeListExport } from '../common/csv/list-export';
 import type { ExportFileFormat } from '../common/xlsx/format';
+import { assertNameGiven } from '../common/required-name';
 
 const ACCOUNTS_SHEET = { en: 'Accounts', fr: 'Comptes', de: 'Konten', es: 'Cuentas' };
 
@@ -648,6 +649,7 @@ export class AccountsService {
     if (!rest.coa_id) {
       throw new BadRequestException('coa_id is required');
     }
+    assertNameGiven(rest.account_name, 'create', 'account_name');
     const entityLike: DeepPartial<Account> = {
       ...rest,
       // `account_name` is NOT NULL: a null from the DTO must stay unset, not be written as NULL.
@@ -713,6 +715,7 @@ export class AccountsService {
     const repo = mg.getRepository(Account);
     const before = { ...existing };
     const { status: statusInput, disabled_at, ...rest } = body ?? {};
+    assertNameGiven(rest.account_name, 'update', 'account_name');
     // A field the body leaves undefined keeps its value (the save would skip it anyway).
     for (const [key, value] of Object.entries(rest)) {
       if (value !== undefined) (existing as any)[key] = value;

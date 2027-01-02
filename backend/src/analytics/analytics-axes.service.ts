@@ -3,6 +3,7 @@ import { RecordInUseException } from '../common/record-in-use';
 import { takenRefusal } from '../common/duplicate-name';
 import { AuditService } from '../audit/audit.service';
 import { deriveStatusFromDisabledAt, StatusState } from '../common/status';
+import { codeRequiredException } from '../common/required-name';
 import {
   AnalyticsContext,
   analyticsRefusal,
@@ -123,7 +124,7 @@ const INT_MAX = 2147483647;
 
 export function normalizeAnalyticsAxisCode(raw: unknown): string {
   const code = typeof raw === 'string' ? raw.trim() : raw == null ? '' : String(raw).trim();
-  if (!code) throw analyticsRefusal('Code is required.', 'code');
+  if (!code) throw codeRequiredException();
   if (!ANALYTICS_AXIS_CODE_PATTERN.test(code)) {
     throw analyticsRefusal('Use lowercase letters, digits, - or _ (40 at most).', 'code');
   }
