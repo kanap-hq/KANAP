@@ -178,6 +178,9 @@ function renderPage(entries: string[], sites = [PARIS, LYON], strict = false) {
   );
 }
 
+/** The title with the message under it. */
+const titleMessage = () => document.querySelector('[data-creation-title]')?.textContent ?? '';
+
 function location() {
   return screen.getByTestId('location').textContent;
 }
@@ -634,9 +637,42 @@ describe('An asset born complete', () => {
     fireEvent.click(screen.getByRole('button', { name: 'pick-other-location' }));
     answer({ data: { ...created } });
     await waitFor(() => expect(location()).toBe('/it/assets/AST-7/overview'));
-    await waitFor(() => expect(screen.getByText(/This name is taken/)).toBeTruthy());
+    await waitFor(() => expect(titleMessage()).toMatch(/This name is taken/));
     expect(siteLabel().closest('[data-required-field]')?.textContent).toMatch(/This site is refused/);
     expect(screen.getByLabelText('site')).toHaveValue('loc-1');
     expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { kind: 'physical_server' });
+
+    // Another field saved leaves both; a new name, taken or not, answers the first.
+    const saves = mocked.patch.mock.calls.length;
+    await pickType('Physical server');
+    await waitFor(() => expect(mocked.patch.mock.calls.length).toBeGreaterThan(saves));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(titleMessage()).toMatch(/This name is taken/);
+    expect(siteLabel().closest('[data-required-field]')?.textContent).toMatch(/This site is refused/);
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => ({ data: { ...detail, ...(body as object) } }) as never);
+    // The cursor the creation sends to the description comes first: the title opens after it.
+    await waitFor(() => {
+      fireEvent.click(screen.getByRole('button', { name: TITLE }));
+      screen.getByRole('textbox', { name: TITLE_FIELD });
+    });
+    await typeTitle('Web 3');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { name: 'Web 3' }));
+    await waitFor(() => expect(titleMessage()).not.toMatch(/This name is taken/));
+  });
+
+  it('says the refusal of a new name under the title, where another field saved leaves it', async () => {
+    renderPage(['/it/assets/AST-7/overview']);
+    fireEvent.click(await screen.findByRole('button', { name: TITLE }));
+    mocked.patch.mockImplementation(async (_url: string, body?: unknown) => {
+      if ('name' in (body as object)) throw { response: { status: 409, data: { message: 'This name is taken' } } };
+      return { data: { ...detail, ...(body as object) } } as never;
+    });
+    await typeTitle('Web 2');
+    await waitFor(() => expect(titleMessage()).toMatch(/This name is taken/));
+    await pickType('Physical server');
+    await waitFor(() => expect(mocked.patch).toHaveBeenCalledWith('/assets/asset-new', { kind: 'physical_server' }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+    expect(titleMessage()).toMatch(/This name is taken/);
+    expect(titleMessage()).toMatch(/Web 1/);
   });
 });

@@ -34,7 +34,7 @@ import { connectionDeleteUsageMessage } from './connectionDeleteMessage';
 import { useConnectionInterfaceLinks } from './components/connection-interface-links/connectionInterfaceLinks';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { dropRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { useLeaveGuard } from '../../hooks/leaveGuard';
 
 type TabKey = 'overview' | 'path' | typeof RECORD_HISTORY_TAB_KEY;
@@ -189,6 +189,26 @@ function refusedField(error: unknown): string | null {
   return null;
 }
 
+/** Where the page says the refusal of a field. */
+const FIELD_PLACES: Record<(typeof DRAFT_FIELDS)[number], string> = {
+  name: 'name',
+  topology: 'topology',
+  source_asset_id: 'source',
+  source_entity_code: 'source',
+  destination_asset_id: 'destination',
+  destination_entity_code: 'destination',
+  servers: 'servers',
+  protocols: 'protocols',
+  protocol_codes: 'protocols',
+};
+
+/** The places whose refusal a change answers: the topology, the ends and the servers depend on each other. */
+function placesOf(patch: object): Record<string, true> {
+  const places = Object.keys(patch).map((field) => FIELD_PLACES[field as keyof typeof FIELD_PLACES]).filter(Boolean);
+  const ends = places.some((place) => place !== 'name' && place !== 'protocols');
+  return Object.fromEntries([...places, ...(ends ? ['topology', 'source', 'destination', 'servers'] : [])].map((place) => [place, true]));
+}
+
 export default function ConnectionWorkspacePage() {
   const { t } = useTranslation(['it', 'common']);
   const { hasLevel } = useAuth();
@@ -223,8 +243,6 @@ export default function ConnectionWorkspacePage() {
   // The server refused the draft (no id) or what was given while it was written (the written id):
   // said on that field, on the draft or on that connection, until the field changes.
   const [refusal, setRefusal] = React.useState<{ fields: Record<string, string>; id: string | null } | null>(null);
-  // A refusal no field names, kept across the load of the connection just written.
-  const carriedErrorRef = React.useRef<string | null>(null);
 
   const descriptionFlushRef = React.useRef<(() => Promise<void>) | null>(null);
   const protocolsFlushRef = React.useRef<(() => void) | null>(null);
@@ -276,8 +294,6 @@ export default function ConnectionWorkspacePage() {
       });
       setData(res.data);
       setLegs(res.data.legs || []);
-      if (carriedErrorRef.current) setError(carriedErrorRef.current);
-      carriedErrorRef.current = null;
     } catch (e: any) {
       const status = e?.response?.status;
       setLoadFailure(typeof status === 'number' ? status : 0);
@@ -330,6 +346,7 @@ export default function ConnectionWorkspacePage() {
       const id = isCreate ? writtenIdRef.current : connectionId;
       if (!id) return;
       setSaving(true);
+      setRefusal((prev) => prev && { ...prev, fields: dropRefusals(prev.fields, placesOf(patch)) });
       setData((prev) => (prev ? { ...prev, ...(local as any) } as ConnectionDetail : prev));
       try {
         const res = await api.patch<ConnectionDetail & { absorbed?: AbsorbedAsset[] }>(`/connections/${id}`, patch);
@@ -340,7 +357,6 @@ export default function ConnectionWorkspacePage() {
         setData((prev) => (prev ? { ...prev, ...saved } : saved as ConnectionDetail));
         notifyAbsorbed(absorbedItems);
         setError(null);
-        setRefusal(null);
       } catch (e: any) {
         const message = getApiErrorMessage(e, t, t('messages.saveConnectionFailed'));
         // The reload clears the page error: say why the write was refused once it is done.
@@ -421,12 +437,11 @@ export default function ConnectionWorkspacePage() {
             notifyAbsorbed(absorbedNow);
             setData(connection);
           },
-          // Said on the connection the page moves to: under the field the refusal names, else above it.
-          refuse: (e) => {
+          // Said on the connection the page moves to, until the field changes.
+          refuse: (e, field) => {
             const message = getApiErrorMessage(e, t, t('messages.saveConnectionFailed'));
-            const field = refusedField(e);
-            if (field) setRefusal((prev) => ({ fields: { ...prev?.fields, [field]: message }, id: saved.id }));
-            else carriedErrorRef.current = joinRefusals(carriedErrorRef.current, message);
+            const place = refusedField(e) ?? FIELD_PLACES[field];
+            setRefusal((prev) => ({ fields: { ...prev?.fields, [place]: message }, id: saved.id }));
           },
         });
         setCreateDirty(false);
@@ -846,7 +861,7 @@ export default function ConnectionWorkspacePage() {
       canUnlink={canManage && hasLevel('applications', 'member')}
       derivedInterfaceCount={shownDerivedCount ?? 0}
       missingFields={creation.marked}
-      refusals={refusal && refusal.id === (isCreate ? null : connection.id) ? refusal.fields : undefined}
+      refusals={refusals}
       descriptionFlushRef={connection.id ? descriptionFlushRef : undefined}
       protocolsFlushRef={protocolsFlushRef}
       onDescriptionSaved={(next, savedId) => setData((prev) => (prev && prev.id === savedId ? { ...prev, description: next } : prev))}
@@ -856,6 +871,12 @@ export default function ConnectionWorkspacePage() {
       onLinkedInterfacesChanged={handleLinkedInterfacesChanged}
     />
   );
+
+  // A refusal whose field the topology hides is said above the page.
+  const refusals = refusal && refusal.id === (isCreate ? null : shown?.id) ? refusal.fields : undefined;
+  const hiddenPlaces = shown?.topology === 'multi_server' ? ['topology', 'source', 'destination'] : ['topology', 'servers'];
+  const unplaced = Object.entries(refusals ?? {}).filter(([place]) => hiddenPlaces.includes(place));
+  const notice = [error, ...unplaced.map(([, message]) => message)].filter(Boolean).join(' ');
 
   // A connection that could not be read is a screen of its own: the empty record stays hidden.
   // Only a 404 is "not found" (the English refusal stays hidden); any other failure says what
@@ -888,9 +909,9 @@ export default function ConnectionWorkspacePage() {
   return (
     <Box sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
-        notices={error ? (
-          <Alert severity="error" onClose={() => setError(null)}>
-            {error}
+        notices={notice ? (
+          <Alert severity="error" onClose={() => { setError(null); setRefusal((prev) => prev && { ...prev, fields: dropRefusals(prev.fields, Object.fromEntries(unplaced)) }); }}>
+            {notice}
           </Alert>
         ) : undefined}
         activeTab={isCreate ? 'overview' : validTab}
@@ -908,7 +929,7 @@ export default function ConnectionWorkspacePage() {
         }
         {...(isCreate
           ? { ...title.shellProps, canEditTitle: canManage }
-          : { title: data?.name || '', canEditTitle: canManage, onTitleSave: handleTitleSave })}
+          : { title: data?.name || '', canEditTitle: canManage, titleError: refusals?.name, onTitleSave: handleTitleSave })}
         titleFallback={isCreate ? t('workspace.connection.newTitle') : t('workspace.connection.untitled')}
         titleRequiredMessage={t('messages.nameRequired')}
         isCreate={isCreate}

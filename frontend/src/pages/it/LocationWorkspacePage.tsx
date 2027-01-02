@@ -38,7 +38,7 @@ import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTa
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import { useRecordSaveStatus } from '../../hooks/useRecordSaveStatus';
 
-import { joinRefusals, CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { dropRefusals, joinRefusals, CreationActions, saveEditsSince, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 type TabKey = 'overview' | 'contacts' | 'relations' | typeof RECORD_HISTORY_TAB_KEY;
 
 type LocationRecord = {
@@ -247,8 +247,7 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
   const savesPending = React.useRef(0);
   const patchLocation = React.useCallback(
     (patch: Partial<LocationRecord>): Promise<void> => {
-      setRefusals((prev) => (Object.keys(patch).some((field) => field in prev)
-        ? Object.fromEntries(Object.entries(prev).filter(([field]) => !(field in patch))) : prev));
+      setRefusals((prev) => dropRefusals(prev, patch));
       if (isCreate) {
         setCreateError(null);
         setData((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -343,7 +342,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
           },
           refuse: (e, field) => {
             const message = getApiErrorMessage(e, t, t('messages.saveLocationFailed'));
-            if (field === 'name') setNameError(isDuplicateError(e) ? t('messages.locationNameTaken') : message);
+            if (field === 'name' && !creationTitle.current().trim()) setNameError(t('messages.nameRequired'));
+            else if (field === 'name') setNameError(isDuplicateError(e) ? t('messages.locationNameTaken') : message);
             else if (field === 'city' || field === 'region' || field === 'additional_info') setRefusals((prev) => ({ ...prev, [field]: message }));
             else setCreateError((prev) => joinRefusals(prev, message));
           },
@@ -706,7 +706,8 @@ function LocationEditor({ onDraftWritten }: { onDraftWritten: (address: string) 
         titleFallback={isCreate ? t('workspace.location.newTitle') : t('workspace.location.untitled')}
         isCreate={isCreate}
         // A new record's required fields sit in the drawer: it stays open.
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || !!refusals.city || !!refusals.region}
         nav={!isCreate && total > 0 ? {
           currentIndex: index + 1,
           totalCount: total,

@@ -24,6 +24,13 @@ export function joinRefusals(shown: string | null, message: string): string {
   return !shown || shown.includes(message) ? shown || message : `${shown} ${message}`;
 }
 
+/** The refusals left once `patch` gives some fields a new value: a refusal stays until its field changes. */
+export function dropRefusals<T extends Partial<Record<string, string>>>(refusals: T, patch: object): T {
+  return Object.keys(patch).some((field) => field in refusals)
+    ? Object.fromEntries(Object.entries(refusals).filter(([field]) => !(field in patch))) as T
+    : refusals;
+}
+
 /**
  * Saves, on the record the draft has just created, what changed in the draft since it was sent,
  * and looks again until nothing is left: a field edited while a save is under way is saved as

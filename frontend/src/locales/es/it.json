@@ -4949,6 +4949,7 @@
     "removeLayerFailed": "Error al eliminar la capa",
     "loadInterfaceFailed": "Error al cargar la interfaz",
     "saveInterfaceFailed": "Error al guardar la interfaz",
+    "interfaceCodeTaken": "Otra interfaz ya tiene este código.",
     "deleteInterfaceFailed": "Error al eliminar la interfaz",
     "loadLocationFailed": "Error al cargar la ubicación",
     "saveLocationFailed": "Error al guardar la ubicación",

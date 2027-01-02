@@ -246,6 +246,15 @@ describe('LocationWorkspacePage typing while the site is created', () => {
     expect(patchesWith('additional_info', 'Rack 4, row B')).toHaveLength(1);
   });
 
+  it('asks for a name when it is emptied while the site is written', async () => {
+    mocked.patch.mockRejectedValue({ response: { status: 400, data: { message: 'name is required' } } });
+    const { finish } = await startWrite();
+    fireEvent.change(document.querySelector<HTMLInputElement>('[data-creation-title] input')!, { target: { value: '' } });
+    await finish();
+    expect(screen.getByText('messages.nameRequired')).toBeInTheDocument();
+    expect(screen.queryByText('name is required')).toBeNull();
+  });
+
   it.each(['city', 'additional_info'] as const)('keeps on the new site, with its refusal, a text refused while the site is written (%s), and saves the other', async (refused) => {
     mocked.patch.mockImplementation(async (_url: string, body: object) => {
       if (refused in body) throw { response: { status: 400, data: { message: 'Refused' } } };

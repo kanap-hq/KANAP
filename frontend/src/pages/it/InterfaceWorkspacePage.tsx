@@ -41,7 +41,7 @@ import InterfaceOverviewTab from './workspace/InterfaceOverviewTab';
 import InterfacePropertyPanel, { type InterfaceTextRefusals } from './workspace/InterfacePropertyPanel';
 import InterfaceRelationsTab from './workspace/InterfaceRelationsTab';
 import { useTranslation } from 'react-i18next';
-import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { getApiErrorMessage, isDuplicateError } from '../../utils/apiErrorMessage';
 import { useInterfaceItemNav } from '../../hooks/useModuleItemNav';
 import { useRecordTab } from '../../hooks/useRecordTab';
 import { interfaceTargetSort, readInstanceSelection, writeInstanceSelection } from './components/interface-selection/instanceSelection';
@@ -49,7 +49,7 @@ import { useRecentlyViewed } from '../workspace/hooks/useRecentlyViewed';
 import { carryListFilters } from '../../lib/listContext';
 import { RECORD_HISTORY_TAB_KEY } from '../../components/history/recordHistoryTabKey';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
-import { joinRefusals, CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
+import { dropRefusals, joinRefusals, CreationActions, focusWhenMounted, saveEditsSince, useCreationReturn, useDraftCreation, useMissingMarks } from '../../components/workspace/creation';
 import { noteCreationWrite } from '../../components/workspace/creation/creationFieldFocus';
 import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import RecordNotFound, { isNotFound } from '../../components/workspace/RecordNotFound';
@@ -366,8 +366,7 @@ export default function InterfaceWorkspacePage() {
   const [routeChange, setRouteChange] = React.useState<InterfaceRouteChangeCommand | null>(null);
   /** Resolves `false` when nothing was written: the route change waits for its preview. */
   const writePatch = React.useCallback(async (patch: Partial<InterfaceDetail>): Promise<void | false> => {
-    setRefusals((prev) => (Object.keys(patch).some((field) => field in prev)
-      ? Object.fromEntries(Object.entries(prev).filter(([field]) => !(field in patch))) : prev));
+    setRefusals((prev) => dropRefusals(prev, patch));
     if (isCreate) {
       applyLocalPatch(patch, { markCreateDirty: true });
       if (patch.name !== undefined && String(patch.name).trim()) setCreateTitleError(null);
@@ -640,7 +639,7 @@ export default function InterfaceWorkspacePage() {
         };
         // A refused text is said on its field, which keeps it; any other refusal above the page.
         const refuse = (e: unknown, field?: string) => {
-          const message = getApiErrorMessage(e, t, t('messages.saveInterfaceFailed'));
+          const message = isDuplicateError(e) ? t('messages.interfaceCodeTaken') : getApiErrorMessage(e, t, t('messages.saveInterfaceFailed'));
           if (field === 'interface_id' || field === 'pii_description') setRefusals((prev) => ({ ...prev, [field]: message }));
           else setError((prev) => joinRefusals(prev, message));
         };
@@ -671,7 +670,9 @@ export default function InterfaceWorkspacePage() {
         const qs = searchParams.toString();
         return { id: created.id, token, path: `/it/interfaces/${created.interface_reference || created.id}/${routeTabRef.current}${qs ? `?${qs}` : ''}` };
       } catch (saveError: any) {
-        setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
+        // The code is the one value two interfaces cannot share.
+        if (isDuplicateError(saveError)) setRefusals({ interface_id: t('messages.interfaceCodeTaken') });
+        else setError(getApiErrorMessage(saveError, t, t('messages.saveInterfaceFailed')));
         return null;
       }
     },
@@ -962,7 +963,8 @@ export default function InterfaceWorkspacePage() {
         titleOnTab={isCreate && routeTab !== 'flow' ? () => handleTabChange('flow') : undefined}
         titleFocusRequest={titleFocusRequest}
         isCreate={isCreate}
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || !!refusals.interface_id || !!refusals.pii_description}
         metadata={metadata}
         actions={actions}
         nav={!isCreate && current && nav.total > 0 ? {

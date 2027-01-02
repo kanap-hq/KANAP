@@ -23,7 +23,7 @@ import { filterCountryOptions, useCountryOptions } from '../../../i18n/countries
 import { useFieldDraft } from '../../../hooks/useFieldDraft';
 import useItOpsEnumOptions from '../../../hooks/useItOpsEnumOptions';
 import { drawerFieldValueSx } from '../../../theme/formSx';
-import { getApiErrorMessage } from '../../../utils/apiErrorMessage';
+import { getApiErrorMessage, isDuplicateError } from '../../../utils/apiErrorMessage';
 import { catalogOptionLabel, offeredCatalogOptions } from '../../../utils/catalogOffered';
 import { formatShortInstantDate } from '../../../lib/dateFormat';
 import { useLocale } from '../../../i18n/useLocale';
@@ -105,7 +105,9 @@ export default function InterfacePropertyPanel({
     try {
       await action();
     } catch (panelSaveError: any) {
-      setPanelError(getApiErrorMessage(panelSaveError, t, t('messages.saveInterfaceFailed')));
+      setPanelError(isDuplicateError(panelSaveError)
+        ? t('it:messages.interfaceCodeTaken')
+        : getApiErrorMessage(panelSaveError, t, t('messages.saveInterfaceFailed')));
     }
   }, [t]);
 

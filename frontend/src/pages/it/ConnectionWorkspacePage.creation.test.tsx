@@ -516,7 +516,16 @@ describe('Connection born complete', () => {
     expect(mocked.patch).toHaveBeenCalledWith('/connections/conn-new', {
       protocols: [{ code: 'https', port_override: '8443' }, { code: 'ssh', port_override: null }],
     });
-    const destination = screen.getByRole('textbox', { name: 'workspace.connection.layers.destination' }).closest('[data-creation-field]') as HTMLElement;
-    expect(within(destination).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+    const destination = () => screen.getByRole('textbox', { name: 'workspace.connection.layers.destination' }).closest('[data-creation-field]') as HTMLElement;
+    expect(within(destination()).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+    // Another field saved leaves it; another end answers it.
+    const saves = mocked.patch.mock.calls.length;
+    click('add https');
+    await waitFor(() => expect(mocked.patch.mock.calls.length).toBeGreaterThan(saves));
+    await settle();
+    expect(within(destination()).getByRole('alert').textContent).toMatch(/connection_same_endpoint|same asset/);
+    click('workspace.connection.layers.source internet');
+    await settle();
+    expect(within(destination()).queryByRole('alert')).toBeNull();
   });
 });

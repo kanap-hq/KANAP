@@ -25,8 +25,13 @@ export const GANTT_LIBRARY_SX = {
     '&.wxi-menu-right::before': { transform: 'rotate(-90deg)' },
     '&.wxi-arrow-up::before': { transform: 'rotate(180deg)' },
   },
-  // The padding of the dark theme would push the end of the header under the chart.
-  '& .wx-table .wx-header .wx-cell': { boxSizing: 'border-box' },
+  // The header's padding, which only the dark theme gives: counted in the width, it does not push
+  // the end of the header under the chart.
+  '& .wx-table .wx-header .wx-cell': {
+    boxSizing: 'border-box',
+    '--wx-grid-cell-padding-x': '12px',
+    '--wx-grid-header-sort-padding-right': '4px',
+  },
   '& .wx-willow-dark-theme': {
     height: '100%',
     fontFamily: 'inherit',

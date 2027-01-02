@@ -71,7 +71,7 @@ import { deleteFailureReason } from '../../utils/deleteRefusal';
 import { isValidHostname, sanitizeHostname } from '../../utils/hostname';
 import { KanapDialog, PropertyGroup, PropertyRow, useKanapDialogs } from '../../components/design';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { dropRefusals, CreationActions, CreationPreview, saveEditsSince, useCreatedFromDraft, useCreationLeave, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { MONO_FONT_FAMILY } from '../../config/ThemeContext';
 import { drawerAutocompleteListboxSx, drawerFieldValueSx, drawerMenuItemSx, drawerSelectSx } from '../../theme/formSx';
 import MultiChoiceField from '../../components/fields/MultiChoiceField';
@@ -394,6 +394,8 @@ function loadAssetRecord(url: string, fresh = false): Promise<AssetLoadResult> {
   return pending;
 }
 
+const NO_REFUSAL: Partial<Record<string, string>> = {};
+
 export default function AssetWorkspacePage() {
   const routeId = String(useParams().id || '');
   // The asset its draft has just written keeps the page of the draft: the field the person is in stays.
@@ -493,8 +495,13 @@ function AssetWorkspaceRoute() {
   const setValidationError = React.useCallback((kind: AssetBannerError['kind'], message: string) => {
     setErrorState({ message, kind });
   }, []);
-  // A refusal of what was given while the draft was written, kept across the load of the asset.
-  const carriedErrorRef = React.useRef<string | null>(null);
+  // A refusal of what was given while the draft was written, and of a name: it stays, on that asset,
+  // until its field changes.
+  const [refused, setRefused] = React.useState<{ id: string; fields: Partial<Record<string, string>> } | null>(null);
+  const refusals = refused && refused.id === data?.id ? refused.fields : NO_REFUSAL;
+  const refuseField = React.useCallback((id: string, field: string, message: string) => {
+    setRefused((prev) => ({ id, fields: { ...(prev?.id === id ? prev.fields : {}), [field]: message } }));
+  }, []);
   // The HTTP status of the last failed read of the asset (0 without a response), null once read.
   const [loadFailure, setLoadFailure] = React.useState<number | null>(null);
   // A support or hardware save that runs after the panel has left reports here. While the panel
@@ -567,8 +574,6 @@ function AssetWorkspaceRoute() {
       shownAssetIdRef.current = result.data.id;
       setData(result.data);
       setCanonicalAssetId(result.data.id);
-      if (carriedErrorRef.current) setError(carriedErrorRef.current);
-      carriedErrorRef.current = null;
       return;
     }
     if (result.status === 404) assetLoadNotFound.set(url, result);
@@ -1506,6 +1511,7 @@ function AssetWorkspaceRoute() {
     }
     setSaving(true);
     setError(null);
+    setRefused((prev) => prev && { ...prev, fields: dropRefusals(prev.fields, safePatch) });
     setData((prev) => (prev && prev.id === targetId ? ({ ...prev, ...safePatch } as AssetRecord) : prev));
     const entry = { patch: safePatch as Record<string, unknown> };
     pendingPatches.current.push(entry);
@@ -1536,7 +1542,8 @@ function AssetWorkspaceRoute() {
         const shownOnField = Object.prototype.hasOwnProperty.call(safePatch, 'ip_addresses');
         await load();
         if (shownAssetIdRef.current !== targetId) return false;
-        if (!shownOnField) setError(message);
+        if ('name' in safePatch) refuseField(targetId, 'name', message);
+        else if (!shownOnField) setError(message);
         throw e;
       }
     };
@@ -1549,7 +1556,7 @@ function AssetWorkspaceRoute() {
       if (saveTail.current === tail) saveTail.current = null;
     });
     return result;
-  }, [assetVulnerabilitiesKey, isCreate, load, netboxManaged, netboxOwns, queryClient, t, track]);
+  }, [assetVulnerabilitiesKey, isCreate, load, netboxManaged, netboxOwns, queryClient, refuseField, t, track]);
 
   // A field saves on blur. The banner already shows a refusal; the rejected promise must not
   // reach the console (a host name that duplicates another FQDN answers 409).
@@ -1671,12 +1678,7 @@ function AssetWorkspaceRoute() {
           save: async (edits) => {
             await api.patch(`/assets/${written.id}`, 'location_id' in edits ? { ...edits, sub_location_id: null } : edits);
           },
-          refuse: (e, field) => {
-            const message = getApiErrorMessage(e, t, t('messages.saveAssetFailed'));
-            if (field === 'location_id') setSiteError(message);
-            else if (field === 'kind') setKindError(message);
-            else carriedErrorRef.current = joinRefusals(carriedErrorRef.current, message);
-          },
+          refuse: (e, field) => refuseField(written.id, field, getApiErrorMessage(e, t, t('messages.saveAssetFailed'))),
         });
         return {
           id: written.id,
@@ -1948,8 +1950,8 @@ function AssetWorkspaceRoute() {
                 {...params}
                 variant="standard"
                 placeholder={t('workspace.asset.overview.searchAssetTypes')}
-                error={!!kindError}
-                helperText={kindError ?? undefined}
+                error={!!(kindError ?? refusals.kind)}
+                helperText={kindError ?? refusals.kind}
                 sx={drawerFieldValueSx}
               />
             )}
@@ -2069,8 +2071,8 @@ function AssetWorkspaceRoute() {
               onChange={updateLocation}
               label={t('workspace.asset.overview.location')}
               required
-              error={!!siteError}
-              helperText={siteError ?? undefined}
+              error={!!(siteError ?? refusals.location_id)}
+              helperText={siteError ?? refusals.location_id}
               size="small"
               hideLabel
               textFieldSx={drawerFieldValueSx}
@@ -2270,11 +2272,13 @@ function AssetWorkspaceRoute() {
     );
   }
 
+  const notice = [error?.message, refusals.environment, refusals.status, refusals.is_cluster].filter(Boolean).join(' ');
+
   return (
     <ApplicationFeedbackProvider onError={setError} capture={feedbackRef}>
     <Box sx={{ height: '100%', minHeight: 0, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
-        notices={error ? <Alert severity="error">{error.message}</Alert> : undefined}
+        notices={notice ? <Alert severity="error">{notice}</Alert> : undefined}
         activeTab={validTab}
         tabs={workspaceTabs}
         onTabChange={handleTabChange}
@@ -2292,6 +2296,7 @@ function AssetWorkspaceRoute() {
         {...(isCreate ? title.shellProps : {
           title: data?.name || name || '',
           canEditTitle: canEditNetboxField('name') && !assetLoading,
+          titleError: refusals.name,
           onTitleSave: (value: string) => {
             const next = value.trim().slice(0, ASSET_NAME_MAX);
             if (!next) return;

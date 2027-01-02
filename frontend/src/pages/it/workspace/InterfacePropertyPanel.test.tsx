@@ -288,4 +288,28 @@ describe('InterfacePropertyPanel', () => {
     expect(screen.getByDisplayValue('INT-X')).toBeInvalid();
     expect(screen.getByText('This code is taken')).toBeTruthy();
   });
+
+  it('says that another interface has the code given to this one', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ThemeProvider theme={createAppTheme('light')}>
+          <InterfacePropertyPanel
+            canManage
+            isCreate={false}
+            data={{ id: 'int-1', interface_id: 'INT-X', owners: [], companies: [], data_residency: [] } as never}
+            onPatch={async () => { throw { response: { status: 409, data: { code: 'duplicate', message: 'This record already exists.' } } }; }}
+            onReplaceCompanies={async () => undefined}
+            onReplaceDataResidency={async () => undefined}
+            onReplaceOwners={async () => undefined}
+          />
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+    const code = screen.getByDisplayValue('INT-X');
+    fireEvent.focus(code);
+    fireEvent.change(code, { target: { value: 'INT-Y' } });
+    fireEvent.blur(code);
+    expect(await screen.findByText('it:messages.interfaceCodeTaken')).toBeTruthy();
+  });
 });

@@ -53,7 +53,7 @@ import { invalidateBudgetLists } from '../../components/finance/budgetFile';
 import { WorkspaceTabBoundary, retryableLazy } from '../../components/workspace/WorkspaceTabBoundary';
 import BudgetMetadataBar from './workspace/BudgetMetadataBar';
 import BudgetPropertiesDrawer, { RunBuild } from './workspace/BudgetPropertiesDrawer';
-import { joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
+import { dropRefusals, joinRefusals, CreationActions, CreationPreview, saveEditsSince, useCreationReturn, useCreationTitle, useDraftCreation } from '../../components/workspace/creation';
 import { useCreationPresence } from '../../components/workspace/creation/creationDeparture';
 import { lineRefusalField, refusedValueName } from '../../components/finance/lineFieldRefusal';
 import type { BudgetTabHandle } from '../../components/finance/BudgetTab';
@@ -233,6 +233,9 @@ function toForm(data: any): BudgetLineForm {
 
 /** The fields a new line's draft holds and writes, and saves once written when they change meanwhile. */
 const DRAFT_FIELDS = ['product_name', 'paying_company_id', 'account_id', 'cost_center_id', 'currency', 'effective_start', 'analytics_values', 'run_build'] as const;
+type LineRefusals = Partial<Record<(typeof DRAFT_FIELDS)[number], string>>;
+/** The refusals with no place of their own: said above the page. */
+const NOTICE_FIELDS = ['currency', 'effective_start', 'analytics_values', 'run_build'] as const;
 
 /** The value of a field a line needs, by key (`paying_company`, `account`, `cost_center`, `dimension:<id>`, `effective_start`). */
 function creationFieldValue(form: BudgetLineForm, key: string): unknown {
@@ -392,6 +395,8 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     [defaultSpendCurrency, filterCurrency, yearParam],
   );
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  // What the line refused of its draft: it stays, on that line, until the field changes.
+  const [refused, setRefused] = React.useState<{ id: string; fields: LineRefusals } | null>(null);
   // A person with limited data access: the one company the access allows is filled in
   // (`useLinePlacementDefault`); otherwise they choose, and the cost center is required when the
   // company is open to them only through its cost centers.
@@ -704,6 +709,9 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     const base = baseFor(patch);
     setForm((prev) => mergePatch(prev, patch));
     setSaveError(null);
+    // A new place answers the refusal of both of the place's fields, as on the draft.
+    const place = 'paying_company_id' in patch || 'cost_center_id' in patch ? { paying_company_id: true, cost_center_id: true } : {};
+    setRefused((prev) => prev && { ...prev, fields: dropRefusals(prev.fields, { ...patch, ...place }) });
     // Text still waiting for its typing pause goes first, in a request of its own: a refusal
     // of one never drops the other (lot 3C review).
     await autosave.flush();
@@ -1191,8 +1199,13 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
         const res = await api.patch(`/budget-lines/${line.id}`, normalizePatch(edits));
         if (res?.data) queryClient.setQueryData(detailKey, res.data);
       },
-      // As for a change of the line: the stored value shows again, and the page says why.
-      refuse: (e) => setSaveError((prev) => joinRefusals(prev, getApiErrorMessage(e, t, t('opex.editor.failedToSave')))),
+      // The stored value shows again, with the reason under its field.
+      refuse: (e, field) => {
+        const message = field === 'product_name' && !title.current().trim()
+          ? t('common:creation.titleRequired')
+          : getApiErrorMessage(e, t, t('opex.editor.failedToSave'));
+        setRefused((prev) => ({ id: line.id, fields: { ...(prev?.id === line.id ? prev?.fields : {}), [field]: message } }));
+      },
     });
     // Opened from a record's "Add": the line is linked to it.
     const linkPath = ownerLinkPath(searchParams.get(OWNER_PARAM));
@@ -1456,10 +1469,20 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
     );
   }
 
+  const refusals: LineRefusals = (!isCreate && refused && refused.id === uuid ? refused.fields : null) ?? {};
+  const drawerRefusals = Object.fromEntries(Object.entries({
+    paying_company: refusals.paying_company_id, cost_center: refusals.cost_center_id, account: refusals.account_id,
+  }).filter((entry): entry is [string, string] => !!entry[1]));
+  const notice = [saveError, ...NOTICE_FIELDS.map((field) => refusals[field])].filter(Boolean).join(' ');
+  const closeNotice = () => {
+    setSaveError(null);
+    setRefused((prev) => prev && { ...prev, fields: dropRefusals(prev.fields, Object.fromEntries(NOTICE_FIELDS.map((field) => [field, true]))) });
+  };
+
   return (
     <Box ref={rootRef} sx={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <PortfolioDetailWorkspaceShell
-        notices={(!isCreate || !!error || !!saveError) ? (
+        notices={(!isCreate || !!error || !!notice) ? (
           <>
             {!!error && (
               <Alert
@@ -1469,7 +1492,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
                 {getApiErrorMessage(error, t, t('opex.workspace.failedToLoad'))}
               </Alert>
             )}
-            {!!saveError && <Alert severity="error" onClose={() => setSaveError(null)}>{saveError}</Alert>}
+            {!!notice && <Alert severity="error" onClose={closeNotice}>{notice}</Alert>}
             {!isCreate && (
               <EditConflictBanner
                 conflicts={conflicts}
@@ -1519,11 +1542,14 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
         {...(isCreate ? title.shellProps : {
           title: form.product_name,
           canEditTitle: canEdit,
+          titleError: refusals.product_name,
+          titleRequiredMessage: t('common:creation.titleRequired'),
           onTitleSave: (value: string) => { void patchNow({ product_name: value }); },
         })}
         titleFallback={isCreate ? t(config.newTitle) : t('budget.line')}
         isCreate={isCreate}
-        forceDrawerOpen={isCreate}
+        // A refusal said in the drawer stays in sight.
+        forceDrawerOpen={isCreate || Object.values(drawerRefusals).some(Boolean)}
         drawerOpenRequest={requiredLeave.drawerOpenRequest + fieldDrawerRequest}
         nav={!isCreate && total > 0 ? {
           currentIndex: index + 1,
@@ -1639,7 +1665,7 @@ export default function BudgetLinePage({ nature }: { nature: LineType }) {
             createdAt={isCreate ? null : form.created_at}
             updatedAt={isCreate ? null : form.updated_at}
             missingFields={markedFields}
-            fieldErrors={isCreate ? fieldErrors : undefined}
+            fieldErrors={isCreate ? fieldErrors : drawerRefusals}
             fieldMarks={isCreate ? undefined : linkedMarks}
             onSupplierChange={isCreate ? ignoreDraftChange : (v) => void patchNow({ supplier_id: v })}
             onPayingCompanyChange={isCreate ? pickDraftCompany : (v) => void changePayingCompany(v)}
