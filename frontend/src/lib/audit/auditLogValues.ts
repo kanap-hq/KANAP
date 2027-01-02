@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next';
+import { amountColumnHeader, fteColumnHeader, parseAmountField, parseFteField } from '../../components/finance/amountColumns';
 import { activeMonths, isYmd, lineText, type Frequency, type PriceBasis, type QuantityUnit } from '../../components/finance/roundPeriod';
 import { DASH } from '../../components/workspace/relations/helpers';
 import { AGENT_NAME } from '../../config/product';
@@ -82,6 +83,8 @@ export type AuditValueContext = {
   snapshot?: unknown;
   /** The names of the users the dialog read in one lookup. */
   users?: ReadonlyMap<string, string>;
+  /** The calendar year of the entry: the year "Y" of an exported budget list. */
+  year?: number;
   /** The audited table. `status` and `mode` name different lists on different tables. */
   table?: string;
   /**
@@ -2464,6 +2467,17 @@ const EXPORT_RESOURCE_CSV_FIELDS: Readonly<Record<string, string>> = {
   'technologies/application-links': 'technologies_application-links',
   'technologies/asset-links': 'technologies_asset-links',
 };
+/** The budget list, exported whole or its OPEX lines alone. Its amount columns are read by `amountColumnName`. */
+const BUDGET_LIST_COLUMN_KEYS: Record<string, string> = {
+  account_display: 'ops:opex.columns.account',
+  allocation_label: 'ops:opex.columns.allocation',
+  budget_holder_name: 'ops:opex.columns.budgetHolder',
+  cost_center_label: 'ops:opex.columns.costCenter',
+  has_fte: 'ops:shared.fteDeclared',
+  latest_task_text: 'ops:opex.columns.task',
+  to_check: 'ops:shared.toCheck',
+  updated_at: 'ops:opex.columns.updated',
+};
 export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string, string>>> = {
   'analytics-categories': { updated_at: 'master-data:shared.columns.updated' },
   applications: {
@@ -2473,6 +2487,7 @@ export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string,
     contracts_count: 'it:pages.applications.columns.contracts',
     components_count: 'it:pages.applications.columns.components',
   },
+  assets: { network_segment: 'it:pages.assets.columns.networkZone' },
   'audit-logs': {
     created_at: 'auditLogs.columns.date',
     table_name: 'auditLogs.columns.table',
@@ -2485,22 +2500,14 @@ export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string,
     source_ref: 'auditLogs.columns.sourceRef',
     tenant_id: 'auditLogs.columns.tenantId',
   },
-  'budget-lines/budget-file': {
-    account_display: 'ops:opex.columns.account',
-    allocation_label: 'ops:opex.columns.allocation',
-    budget_holder_name: 'ops:opex.columns.budgetHolder',
-    cost_center_label: 'ops:opex.columns.costCenter',
-    has_fte: 'ops:shared.fteDeclared',
-    latest_task_text: 'ops:opex.columns.task',
-    to_check: 'ops:shared.toCheck',
-    updated_at: 'ops:opex.columns.updated',
-  },
+  'budget-lines/budget-file': BUDGET_LIST_COLUMN_KEYS,
+  'spend-items/budget-file': BUDGET_LIST_COLUMN_KEYS,
   'business-processes': {
     owner_name: 'master-data:businessProcesses.columns.processOwner',
     updated_at: 'master-data:shared.columns.updated',
   },
   // The header of a yearly figure holds the year of the screen: the same figure is named without it.
-  companies: { headcount_year: 'auditLogs.fields.headcount', it_users_year: 'auditLogs.fields.it_users' },
+  companies: { headcount_year: 'auditLogs.fields.headcount', it_users_year: 'auditLogs.fields.it_users', turnover_year: 'auditLogs.fields.turnover' },
   contracts: {
     next_due_date: 'ops:contracts.columns.nextDue',
     budget_committed: 'ops:contracts.budget.coverage.columns.committed',
@@ -2512,11 +2519,19 @@ export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string,
   },
   'cost-centers': { owner_name: 'master-data:costCenters.columns.owner' },
   departments: { headcount_year: 'auditLogs.fields.headcount' },
+  incidents: { owner_name: 'it:pages.incidents.columns.owner' },
+  'interface-files': {
+    environment_coverage: 'it:pages.interfaces.columns.envCoverage',
+    bindings_count: 'it:pages.interfaces.columns.bindings',
+    interface_instance_count: 'it:pages.interfaces.columns.instances',
+  },
   'portfolio/projects': {
+    priority_score: 'portfolio:projects.columns.priority',
     involved_team_id: 'portfolio:reports.weekly.filters.team',
     updated_at: 'portfolio:projects.columns.lastChanged',
   },
   'portfolio/requests': {
+    priority_score: 'portfolio:requests.columns.priority',
     involved_team_id: 'portfolio:reports.weekly.filters.team',
     linked_project_id: 'portfolio:reports.weekly.filters.project',
     updated_at: 'portfolio:requests.columns.lastChanged',
@@ -2527,7 +2542,11 @@ export const EXPORT_RESOURCE_COLUMN_KEYS: Readonly<Record<string, Record<string,
     updated_at: 'portfolio:tasks.columns.lastChanged',
   },
   users: { account_type: 'admin:users.columns.accountType', data_access: 'admin:users.columns.dataAccess' },
-  vulnerabilities: { cvss_score: 'it:pages.vulnerabilities.columns.score' },
+  vulnerabilities: {
+    cvss_score: 'it:pages.vulnerabilities.columns.score',
+    epss: 'it:pages.vulnerabilities.columns.epss',
+    technology: 'it:pages.vulnerabilities.columns.technology',
+  },
   'working-day-profiles': { updated_at: 'master-data:workingDayCalendars.columns.updated' },
   'technologies/reports/end-of-support': {
     subject_type: 'it:pages.endOfSupport.columns.type',
@@ -2566,13 +2585,30 @@ function familyContext(context: AuditValueContext): AuditValueContext {
   return table ? { ...context, table } : context;
 }
 
-/** The label of a list's column (a filter, a sort, an exported column), from the list's own field labels. Null when the app has none. */
-function columnName(field: string, context: AuditValueContext): string | null {
+/** An amount column of the budget list (`yBudget`), or its FTE, as the list heads it: with its year when the entry's is known. */
+function amountColumnName(field: string, context: AuditValueContext): string | null {
+  const amount = parseAmountField(field);
+  const parsed = amount ?? parseFteField(field);
+  const name = parsed ? screenLabel(context, parsed.column.labelKey) : null;
+  if (!parsed || !name || context.year === undefined) return name;
+  return (amount ? amountColumnHeader : fteColumnHeader)(context.t as TFunction, parsed.slot, name, context.year);
+}
+
+/**
+ * The label of a list's column (a filter, a sort), or of a column of its file (`inFile`), from the
+ * list's own field labels. Null when the app has none.
+ */
+function columnName(field: string, context: AuditValueContext, inFile = false): string | null {
+  const amount = amountColumnName(field, context);
+  if (amount) return amount;
   const resource = isPlainObject(context.snapshot) && typeof context.snapshot.resource === 'string' ? context.snapshot.resource : null;
   if (resource) {
     const named = own(own(EXPORT_RESOURCE_COLUMN_KEYS, resource), field);
-    const csv = screenLabel(context, named ?? `common:csv.fields.${own(EXPORT_RESOURCE_CSV_FIELDS, resource) ?? resource}.${field}`);
-    if (csv) return csv;
+    const inList = named ? screenLabel(context, named) : null;
+    const label = (inFile ? null : inList)
+      ?? screenLabel(context, `common:csv.fields.${own(EXPORT_RESOURCE_CSV_FIELDS, resource) ?? resource}.${field}`)
+      ?? inList;
+    if (label) return label;
   }
   const family = familyContext(context);
   if (family.table && family.table !== context.table) {
@@ -2581,14 +2617,16 @@ function columnName(field: string, context: AuditValueContext): string | null {
   }
   const label = storedFieldLabel(field, context) ?? columnLabel(field, context);
   if (label) return label;
+  // A dimension's own column (`analytics_<dimension id>`).
+  if (field.startsWith('analytics_') && isFreeValue(field.slice('analytics_'.length))) return screenLabel(context, 'ops:reports.filters.dimension');
   // The row's own id, and the name a list shows for a linked record (`supplier_name`, `task_type_name`): the record's label.
   if (field === 'id') return screenLabel(context, 'auditLogs.exportParams.idColumn');
   const linked = /^(.+)_name$/.exec(field);
   return linked ? columnName(`${linked[1]}_id`, context) : null;
 }
 
-function filterName(field: string, context: AuditValueContext): ExportPiece {
-  const label = columnName(field, context);
+function filterName(field: string, context: AuditValueContext, inFile = false): ExportPiece {
+  const label = columnName(field, context, inFile);
   return label ? plainPiece(label) : rawValue(field, context);
 }
 
@@ -2653,7 +2691,7 @@ function oneParamToken(key: string, part: string, context: AuditValueContext): E
     if (label) return plainPiece(label);
   }
   // The columns a list export holds, named as the list names them.
-  if (key === 'fields') return filterName(code, context);
+  if (key === 'fields') return filterName(code, context, true);
   // A sort: its column and its direction (`created_at:DESC`), or its column alone.
   if (key === 'sort') {
     const sort = /^(.+?)(?::(asc|desc))?$/i.exec(code)!;

@@ -959,6 +959,11 @@ describe('AuditLogsPage', () => {
     expect(Array.from(french.querySelectorAll('pre'), (node) => node.textContent).join('\n')).toContain('/budget-lines/budget-file/export');
   });
 
+  it('names the amount column a budget export is sorted on, with the year of the entry', async () => {
+    const dialog = await openExport(exportEntry('budget-lines/budget-file', '/budget-lines/budget-file/export', { sort: 'yBudget:DESC' }, 'csv'));
+    expect(dialog.textContent).toContain('Sort: Budget Y (2026), descending');
+  });
+
   it('names a report export and keeps an identifier out of the parameter text', async () => {
     const entry = exportEntry(
       'reports/budget/top-lines',

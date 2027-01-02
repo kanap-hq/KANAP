@@ -1257,6 +1257,23 @@ describe('values the screens write that the detail read raw', () => {
     }
     expect(sort('audit-logs', 'unheard_of')).toBe('Sort: unheard_of, ascending');
   });
+
+  it('names an amount column of the budget list with the year of the export, and the priority as the lists do', () => {
+    const sort = (resource: string, field: string, options: Partial<AuditValueContext> = {}) => formatAuditValue(
+      { sort: `${field}:DESC` }, 'query', context({ table: 'export', snapshot: { resource }, ...options }),
+    ).text;
+    expect(sort('budget-lines/budget-file', 'yBudget', { year: 2027 })).toBe('Sort: Budget Y (2027), descending');
+    expect(sort('budget-lines/budget-file', 'yMinus1Landing', { year: 2027 })).toBe('Sort: Expected landing Y-1 (2026), descending');
+    expect(sort('budget-lines/budget-file', 'fte_yPlus1Budget', { year: 2027 })).toBe('Sort: Budget FTE (2028), descending');
+    expect(sort('budget-lines/budget-file', 'yBudget', { year: 2027, t: tFr, locale: 'fr' })).toMatch(/^Tri\s: Budget A \(2027\), décroissant$/);
+    expect(sort('budget-lines/budget-file', 'yBudget')).toBe('Sort: Budget, descending');
+    expect(sort('budget-lines/budget-file', `analytics_${uuid}`)).toBe('Sort: Dimension, descending');
+    for (const resource of ['portfolio/projects', 'portfolio/requests']) {
+      expect(sort(resource, 'priority_score')).toBe('Sort: Priority, descending');
+      // The file's own column keeps the name the file gives it.
+      expect(formatAuditValue({ fields: 'priority_score' }, 'query', context({ table: 'export', snapshot: { resource } })).text).toMatch(/: Priority score$/);
+    }
+  });
 });
 
 describe('nested values', () => {

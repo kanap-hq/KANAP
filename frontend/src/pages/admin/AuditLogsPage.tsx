@@ -221,9 +221,10 @@ export default function AuditLogsPage() {
   // The linked records of a budget line's link entry come with the detail, never from the list row.
   const linkedRecords = detailQuery.data?.linked_records;
   const referencedRecords = detailQuery.data?.referenced_records;
+  const year = detail?.created_at ? new Date(detail.created_at).getFullYear() : undefined;
   const valueContext = React.useMemo<AuditValueContext>(
-    () => ({ locale, t, snapshot, table: detail?.table_name || undefined, catalogLabel, linkedRecords, referencedRecords }),
-    [locale, t, snapshot, detail?.table_name, catalogLabel, linkedRecords, referencedRecords],
+    () => ({ locale, t, snapshot, year, table: detail?.table_name || undefined, catalogLabel, linkedRecords, referencedRecords }),
+    [locale, t, snapshot, year, detail?.table_name, catalogLabel, linkedRecords, referencedRecords],
   );
 
   const getFilterValues = React.useCallback((field: 'table_name' | 'action' | 'source') => {
